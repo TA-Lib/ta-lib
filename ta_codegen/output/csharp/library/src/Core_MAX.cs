@@ -485,8 +485,6 @@ public partial class Core
    /// </remarks>
    public sealed class MaxStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double highest;
       internal int trailingIdx;
       internal int highestIdx;
@@ -498,7 +496,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal MaxStream( Core core ) { this.core = core; }
+      internal MaxStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -535,8 +533,6 @@ public partial class Core
 
       internal MaxStream( MaxStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.highest = other.highest;
          this.trailingIdx = other.trailingIdx;
          this.highestIdx = other.highestIdx;
@@ -573,7 +569,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("MAX", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MAX", "update", nameof(inReal));
-         core.MaxStepImpl(this, inReal);
+         Core.MaxStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -639,7 +635,7 @@ public partial class Core
       }
    }
 
-   private void MaxStepImpl( MaxStream sp, double inReal )
+   private static void MaxStepImpl( MaxStream sp, double inReal )
    {
       double tmp;
       sp.x_inReal[sp.today & sp.xMask] = inReal;
@@ -766,7 +762,6 @@ public partial class Core
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.highest = highest;
       sp.trailingIdx = trailingIdx;
       sp.highestIdx = highestIdx;
@@ -781,7 +776,7 @@ public partial class Core
    /* MaxOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal MaxStream MaxOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      MaxStream sp = new MaxStream(this);
+      MaxStream sp = new MaxStream();
       RetCode retCode = MaxOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -797,7 +792,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind MaxOpen (composition seam). */
    internal MaxStream MaxOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      MaxStream sp = new MaxStream(this);
+      MaxStream sp = new MaxStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = MaxOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

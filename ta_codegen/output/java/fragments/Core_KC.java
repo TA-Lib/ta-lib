@@ -572,9 +572,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class KcStream {
-      private Core core;
-      private int optInTimePeriod;
-      private int optInATRPeriod;
       private double optInNbDev;
       private double cur_outRealUpperBand;
       private double cur_outRealMiddleBand;
@@ -585,7 +582,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private KcStream( Core core ) { this.core = core; }
+      private KcStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -622,9 +619,6 @@
       }
 
       private KcStream( KcStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInATRPeriod = other.optInATRPeriod;
          this.optInNbDev = other.optInNbDev;
          this.cur_outRealUpperBand = other.cur_outRealUpperBand;
          this.cur_outRealMiddleBand = other.cur_outRealMiddleBand;
@@ -660,7 +654,7 @@
          requireArgument("KC update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("KC update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.kcStepImpl(this, inHigh, inLow, inClose);
+         Core.kcStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.realUpperBand = this.cur_outRealUpperBand;
          out.realMiddleBand = this.cur_outRealMiddleBand;
@@ -722,9 +716,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -760,7 +752,7 @@
       /** Centre line minus the scaled Average True Range. */
       public double realLowerBand;
    }
-   private void kcStepImpl( KcStream sp, double inHigh, double inLow, double inClose )
+   private static void kcStepImpl( KcStream sp, double inHigh, double inLow, double inClose )
    {
       double middle = 0.0;
       double tempReal = 0.0;
@@ -929,8 +921,6 @@
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInATRPeriod = optInATRPeriod;
       sp.optInNbDev = optInNbDev;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
@@ -943,7 +933,7 @@
    /* kcOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    KcStream kcOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, int optInATRPeriod, double optInNbDev, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
    {
-      KcStream sp = new KcStream(this);
+      KcStream sp = new KcStream();
       RetCode retCode = kcOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInATRPeriod, optInNbDev, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -958,7 +948,7 @@
    /* Internal startIdx-anchored open behind kcOpen (composition seam). */
    KcStream kcOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, int optInATRPeriod, double optInNbDev )
    {
-      KcStream sp = new KcStream(this);
+      KcStream sp = new KcStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outRealUpperBand = new double[1];

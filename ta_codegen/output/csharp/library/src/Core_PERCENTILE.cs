@@ -671,22 +671,17 @@ public partial class Core
    /// </remarks>
    public sealed class PercentileStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
-      internal double optInPercentile;
       internal int lookbackTotal;
       internal int rank;
       internal int ring_Idx;
       internal int maxIdx_ring;
-      internal int sorted_Idx;
-      internal int maxIdx_sorted;
       internal double[] cb_ring = [];
       internal double[] cb_sorted = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal PercentileStream( Core core ) { this.core = core; }
+      internal PercentileStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -723,15 +718,10 @@ public partial class Core
 
       internal PercentileStream( PercentileStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInPercentile = other.optInPercentile;
          this.lookbackTotal = other.lookbackTotal;
          this.rank = other.rank;
          this.ring_Idx = other.ring_Idx;
          this.maxIdx_ring = other.maxIdx_ring;
-         this.sorted_Idx = other.sorted_Idx;
-         this.maxIdx_sorted = other.maxIdx_sorted;
          this.cb_ring = new double[other.cb_ring.Length];
          Array.Copy( other.cb_ring, this.cb_ring, other.cb_ring.Length );
          this.cb_sorted = new double[other.cb_sorted.Length];
@@ -764,7 +754,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("PERCENTILE", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("PERCENTILE", "update", nameof(inReal));
-         core.PercentileStepImpl(this, inReal);
+         Core.PercentileStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -823,7 +813,7 @@ public partial class Core
       }
    }
 
-   private void PercentileStepImpl( PercentileStream sp, double inReal )
+   private static void PercentileStepImpl( PercentileStream sp, double inReal )
    {
       double newValue;
       double oldValue;
@@ -947,7 +937,6 @@ public partial class Core
       int ring_Idx = 0;
       int maxIdx_ring = 0;
       double[] sorted = [];
-      int sorted_Idx = 0;
       int maxIdx_sorted = 0;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
@@ -986,7 +975,6 @@ public partial class Core
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       sorted = new double[optInTimePeriod];
       maxIdx_sorted = (optInTimePeriod)-1;
-      sorted_Idx = 0;
       /* Never read: set so two handles opened over the same bars hold the same
        * state.
        */
@@ -1131,14 +1119,10 @@ public partial class Core
       if( capCb_sorted > historyLen + 1 ) {
          return RetCode.InternalError;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInPercentile = optInPercentile;
       sp.lookbackTotal = lookbackTotal;
       sp.rank = rank;
       sp.ring_Idx = ring_Idx;
       sp.maxIdx_ring = maxIdx_ring;
-      sp.sorted_Idx = sorted_Idx;
-      sp.maxIdx_sorted = maxIdx_sorted;
       sp.cb_ring = ring;
       sp.cb_sorted = sorted;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
@@ -1166,7 +1150,6 @@ public partial class Core
       int ring_Idx = 0;
       int maxIdx_ring = 0;
       double[] sorted = [];
-      int sorted_Idx = 0;
       int maxIdx_sorted = 0;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
@@ -1205,7 +1188,6 @@ public partial class Core
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       sorted = new double[optInTimePeriod];
       maxIdx_sorted = (optInTimePeriod)-1;
-      sorted_Idx = 0;
       /* Never read: set so two handles opened over the same bars hold the same
        * state.
        */
@@ -1440,14 +1422,10 @@ public partial class Core
       if( capCb_sorted > historyLen + 1 ) {
          return RetCode.InternalError;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInPercentile = optInPercentile;
       sp.lookbackTotal = lookbackTotal;
       sp.rank = rank;
       sp.ring_Idx = ring_Idx;
       sp.maxIdx_ring = maxIdx_ring;
-      sp.sorted_Idx = sorted_Idx;
-      sp.maxIdx_sorted = maxIdx_sorted;
       sp.cb_ring = ring;
       sp.cb_sorted = sorted;
       sp.cur_outReal = outReal[0];
@@ -1457,7 +1435,7 @@ public partial class Core
    /* PercentileOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal PercentileStream PercentileOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInPercentile, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      PercentileStream sp = new PercentileStream(this);
+      PercentileStream sp = new PercentileStream();
       RetCode retCode = PercentileOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInPercentile, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1473,7 +1451,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind PercentileOpen (composition seam). */
    internal PercentileStream PercentileOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInPercentile )
    {
-      PercentileStream sp = new PercentileStream(this);
+      PercentileStream sp = new PercentileStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = PercentileOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInPercentile, out int outBegIdx, out int outNBElement, sink_outReal);
       sp.outRangeBegIdx = outBegIdx;

@@ -244,8 +244,6 @@ func (c *Core) FOSC(startIdx, endIdx int, inReal []float64, optInTimePeriod int,
 //
 // A stream belongs to one goroutine; [FOSCStream.Clone] forks it.
 type FOSCStream struct {
-	core            *Core
-	lag1_inReal     float64
 	outRangeBegIdx  int
 	outRangeCount   int
 	optInTimePeriod int32
@@ -350,7 +348,6 @@ func (sp *FOSCStream) Update(inReal float64) (float64, error) {
 		sp.cur_outReal = 0.0
 	}
 	sp.today += 1
-	sp.lag1_inReal = inReal
 	return sp.cur_outReal, nil
 }
 
@@ -592,7 +589,6 @@ func (c *Core) foscOpenImpl(sp *FOSCStream, inReal []float64, startIdx, optInTim
 	sp.sumAbs = sumAbs
 	sp.j = j
 	sp.today = today
-	sp.lag1_inReal = inReal[historyLen-1]
 	sp.xMask = physX - 1
 	sp.x_inReal = capX_inReal
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
@@ -600,7 +596,7 @@ func (c *Core) foscOpenImpl(sp *FOSCStream, inReal []float64, startIdx, optInTim
 }
 
 func (c *Core) foscOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*FOSCStream, error) {
-	sp := &FOSCStream{core: c}
+	sp := &FOSCStream{}
 	if retCode := c.foscOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -610,7 +606,7 @@ func (c *Core) foscOpenAndFillInternal(inReal []float64, startIdx, optInTimePeri
 }
 
 func (c *Core) foscOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*FOSCStream, error) {
-	sp := &FOSCStream{core: c}
+	sp := &FOSCStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.foscOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

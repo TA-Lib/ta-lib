@@ -536,7 +536,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class MinusDmStream {
-      private Core core;
       private int optInTimePeriod;
       private double prevHigh;
       private double prevLow;
@@ -546,7 +545,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MinusDmStream( Core core ) { this.core = core; }
+      private MinusDmStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -583,7 +582,6 @@
       }
 
       private MinusDmStream( MinusDmStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.prevHigh = other.prevHigh;
          this.prevLow = other.prevLow;
@@ -617,7 +615,7 @@
             throw failure("MINUS_DM update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("MINUS_DM update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.minusDmStepImpl(this, inHigh, inLow);
+         Core.minusDmStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -687,9 +685,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -701,7 +697,7 @@
          return new MinusDmStream(this);
       }
    }
-   private void minusDmStepImpl( MinusDmStream sp, double inHigh, double inLow )
+   private static void minusDmStepImpl( MinusDmStream sp, double inHigh, double inLow )
    {
       if( sp.optInTimePeriod <= 1 ) {
          double tempReal;
@@ -1055,7 +1051,7 @@
    /* minusDmOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MinusDmStream minusDmOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MinusDmStream sp = new MinusDmStream(this);
+      MinusDmStream sp = new MinusDmStream();
       RetCode retCode = minusDmOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1070,7 +1066,7 @@
    /* Internal startIdx-anchored open behind minusDmOpen (composition seam). */
    MinusDmStream minusDmOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod )
    {
-      MinusDmStream sp = new MinusDmStream(this);
+      MinusDmStream sp = new MinusDmStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

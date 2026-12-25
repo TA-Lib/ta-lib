@@ -389,7 +389,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlgapsidesidewhiteStream {
-      private Core core;
       private double NearPeriodTotal;
       private double EqualPeriodTotal;
       private double lag1_inOpen;
@@ -416,7 +415,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlgapsidesidewhiteStream( Core core ) { this.core = core; }
+      private CdlgapsidesidewhiteStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -453,7 +452,6 @@
       }
 
       private CdlgapsidesidewhiteStream( CdlgapsidesidewhiteStream other ) {
-         this.core = other.core;
          this.NearPeriodTotal = other.NearPeriodTotal;
          this.EqualPeriodTotal = other.EqualPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
@@ -504,7 +502,7 @@
             throw failure("CDLGAPSIDESIDEWHITE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLGAPSIDESIDEWHITE update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlgapsidesidewhiteStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlgapsidesidewhiteStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -558,9 +556,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -572,7 +568,7 @@
          return new CdlgapsidesidewhiteStream(this);
       }
    }
-   private void cdlgapsidesidewhiteStepImpl( CdlgapsidesidewhiteStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlgapsidesidewhiteStepImpl( CdlgapsidesidewhiteStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_EqualTrailingIdx;
       int ringPosL_NearTrailingIdx;
@@ -923,7 +919,7 @@
    /* cdlgapsidesidewhiteOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlgapsidesidewhiteStream cdlgapsidesidewhiteOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlgapsidesidewhiteStream sp = new CdlgapsidesidewhiteStream(this);
+      CdlgapsidesidewhiteStream sp = new CdlgapsidesidewhiteStream();
       RetCode retCode = cdlgapsidesidewhiteOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -938,7 +934,7 @@
    /* Internal startIdx-anchored open behind cdlgapsidesidewhiteOpen (composition seam). */
    CdlgapsidesidewhiteStream cdlgapsidesidewhiteOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlgapsidesidewhiteStream sp = new CdlgapsidesidewhiteStream(this);
+      CdlgapsidesidewhiteStream sp = new CdlgapsidesidewhiteStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];

@@ -480,9 +480,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class AdoscStream {
-      private Core core;
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
       private double slowEMA;
       private double slowk;
       private double one_minus_slowk;
@@ -494,7 +491,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AdoscStream( Core core ) { this.core = core; }
+      private AdoscStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -531,9 +528,6 @@
       }
 
       private AdoscStream( AdoscStream other ) {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
          this.slowEMA = other.slowEMA;
          this.slowk = other.slowk;
          this.one_minus_slowk = other.one_minus_slowk;
@@ -569,7 +563,7 @@
             throw failure("ADOSC update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("ADOSC update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : !Double.isFinite(inClose) ? "inClose" : "inVolume");
-         core.adoscStepImpl(this, inHigh, inLow, inClose, inVolume);
+         Core.adoscStepImpl(this, inHigh, inLow, inClose, inVolume);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -619,9 +613,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -633,7 +625,7 @@
          return new AdoscStream(this);
       }
    }
-   private void adoscStepImpl( AdoscStream sp, double inHigh, double inLow, double inClose, double inVolume )
+   private static void adoscStepImpl( AdoscStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
       double high;
       double low;
@@ -788,8 +780,6 @@
       }
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
       sp.slowEMA = slowEMA;
       sp.slowk = slowk;
       sp.one_minus_slowk = one_minus_slowk;
@@ -803,7 +793,7 @@
    /* adoscOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AdoscStream adoscOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AdoscStream sp = new AdoscStream(this);
+      AdoscStream sp = new AdoscStream();
       RetCode retCode = adoscOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -818,7 +808,7 @@
    /* Internal startIdx-anchored open behind adoscOpen (composition seam). */
    AdoscStream adoscOpenInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInFastPeriod, int optInSlowPeriod )
    {
-      AdoscStream sp = new AdoscStream(this);
+      AdoscStream sp = new AdoscStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

@@ -220,12 +220,11 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class AsinStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AsinStream( Core core ) { this.core = core; }
+      private AsinStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -262,7 +261,6 @@
       }
 
       private AsinStream( AsinStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -291,7 +289,7 @@
             throw failure("ASIN update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ASIN update", "inReal");
-         core.asinStepImpl(this, inReal);
+         Core.asinStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -325,9 +323,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -339,7 +335,7 @@
          return new AsinStream(this);
       }
    }
-   private void asinStepImpl( AsinStream sp, double inReal )
+   private static void asinStepImpl( AsinStream sp, double inReal )
    {
       sp.cur_outReal = Math.asin(inReal);
    }
@@ -369,7 +365,7 @@
    /* asinOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AsinStream asinOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AsinStream sp = new AsinStream(this);
+      AsinStream sp = new AsinStream();
       RetCode retCode = asinOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -384,7 +380,7 @@
    /* Internal startIdx-anchored open behind asinOpen (composition seam). */
    AsinStream asinOpenInternal( double inReal[], int startIdx )
    {
-      AsinStream sp = new AsinStream(this);
+      AsinStream sp = new AsinStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

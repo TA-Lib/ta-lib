@@ -253,9 +253,7 @@ func (c *Core) VAR(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [VARStream.Clone] forks it.
 type VARStream struct {
-	core                   *Core
 	optInTimePeriod        int32
-	optInNbDev             float64
 	shift                  float64
 	periodTotal1           float64
 	periodTotal2           float64
@@ -674,7 +672,6 @@ func (c *Core) varOpenImpl(sp *VARStream, inReal []float64, startIdx, optInTimeP
 		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
 	}
 	sp.optInTimePeriod = optInTimePeriod
-	sp.optInNbDev = optInNbDev
 	sp.shift = shift
 	sp.periodTotal1 = periodTotal1
 	sp.periodTotal2 = periodTotal2
@@ -890,7 +887,6 @@ func (c *Core) varOpenSinkFrame(sp *VARStream, inReal []float64, startIdx, optIn
 		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
 	}
 	sp.optInTimePeriod = optInTimePeriod
-	sp.optInNbDev = optInNbDev
 	sp.shift = shift
 	sp.periodTotal1 = periodTotal1
 	sp.periodTotal2 = periodTotal2
@@ -909,7 +905,7 @@ func (c *Core) varOpenSinkFrame(sp *VARStream, inReal []float64, startIdx, optIn
 }
 
 func (c *Core) varOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, optInNbDev float64, outBegIdx, outNBElement *int32, outReal []float64) (*VARStream, error) {
-	sp := &VARStream{core: c}
+	sp := &VARStream{}
 	if retCode := c.varOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -919,7 +915,7 @@ func (c *Core) varOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 }
 
 func (c *Core) varOpenInternal(inReal []float64, startIdx, optInTimePeriod int32, optInNbDev float64) (*VARStream, error) {
-	sp := &VARStream{core: c}
+	sp := &VARStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.varOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInNbDev, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {

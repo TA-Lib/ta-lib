@@ -186,7 +186,6 @@ func (c *Core) VHF(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [VHFStream.Clone] forks it.
 type VHFStream struct {
-	core            *Core
 	optInTimePeriod int32
 	winPos_i        int32
 	winCap_i        int32
@@ -434,7 +433,7 @@ func (c *Core) vhfOpenImpl(sp *VHFStream, inReal []float64, startIdx, optInTimeP
 }
 
 func (c *Core) vhfOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*VHFStream, error) {
-	sp := &VHFStream{core: c}
+	sp := &VHFStream{}
 	if retCode := c.vhfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -444,7 +443,7 @@ func (c *Core) vhfOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 }
 
 func (c *Core) vhfOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*VHFStream, error) {
-	sp := &VHFStream{core: c}
+	sp := &VHFStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.vhfOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

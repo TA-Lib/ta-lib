@@ -545,8 +545,6 @@ public partial class Core
    /// </remarks>
    public sealed class MidpriceStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double lowest;
       internal double highest;
       internal int trailingIdx;
@@ -561,7 +559,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal MidpriceStream( Core core ) { this.core = core; }
+      internal MidpriceStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -598,8 +596,6 @@ public partial class Core
 
       internal MidpriceStream( MidpriceStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.trailingIdx = other.trailingIdx;
@@ -641,7 +637,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("MIDPRICE", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("MIDPRICE", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.MidpriceStepImpl(this, inHigh, inLow);
+         Core.MidpriceStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return cur_outReal;
       }
@@ -728,7 +724,7 @@ public partial class Core
       }
    }
 
-   private void MidpriceStepImpl( MidpriceStream sp, double inHigh, double inLow )
+   private static void MidpriceStepImpl( MidpriceStream sp, double inHigh, double inLow )
    {
       double tmpLow;
       double tmpHigh;
@@ -911,7 +907,6 @@ public partial class Core
          capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.trailingIdx = trailingIdx;
@@ -929,7 +924,7 @@ public partial class Core
    /* MidpriceOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal MidpriceStream MidpriceOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      MidpriceStream sp = new MidpriceStream(this);
+      MidpriceStream sp = new MidpriceStream();
       RetCode retCode = MidpriceOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -945,7 +940,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind MidpriceOpen (composition seam). */
    internal MidpriceStream MidpriceOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod )
    {
-      MidpriceStream sp = new MidpriceStream(this);
+      MidpriceStream sp = new MidpriceStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = MidpriceOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

@@ -641,9 +641,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class MassiStream {
-      private Core core;
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
       private double optInK_1;
       private double emaBeta;
       private double ema1;
@@ -656,7 +653,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MassiStream( Core core ) { this.core = core; }
+      private MassiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -693,9 +690,6 @@
       }
 
       private MassiStream( MassiStream other ) {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
          this.optInK_1 = other.optInK_1;
          this.emaBeta = other.emaBeta;
          this.ema1 = other.ema1;
@@ -732,7 +726,7 @@
             throw failure("MASSI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("MASSI update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.massiStepImpl(this, inHigh, inLow);
+         Core.massiStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -784,9 +778,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -798,7 +790,7 @@
          return new MassiStream(this);
       }
    }
-   private void massiStepImpl( MassiStream sp, double inHigh, double inLow )
+   private static void massiStepImpl( MassiStream sp, double inHigh, double inLow )
    {
       double hl;
       double ratio;
@@ -1034,8 +1026,6 @@
       if( capCb_ratioRing > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
       sp.optInK_1 = optInK_1;
       sp.emaBeta = emaBeta;
       sp.ema1 = ema1;
@@ -1050,7 +1040,7 @@
    /* massiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MassiStream massiOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MassiStream sp = new MassiStream(this);
+      MassiStream sp = new MassiStream();
       RetCode retCode = massiOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1065,7 +1055,7 @@
    /* Internal startIdx-anchored open behind massiOpen (composition seam). */
    MassiStream massiOpenInternal( double inHigh[], double inLow[], int startIdx, int optInFastPeriod, int optInSlowPeriod )
    {
-      MassiStream sp = new MassiStream(this);
+      MassiStream sp = new MassiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

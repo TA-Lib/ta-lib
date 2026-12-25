@@ -654,10 +654,8 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class SharpeStream {
-      private Core core;
       private int optInTimePeriod;
       private double optInRiskFreeRate;
-      private double optInAnnualization;
       private double shift;
       private double periodTotal1;
       private double periodTotal2;
@@ -677,7 +675,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SharpeStream( Core core ) { this.core = core; }
+      private SharpeStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -714,10 +712,8 @@
       }
 
       private SharpeStream( SharpeStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.optInRiskFreeRate = other.optInRiskFreeRate;
-         this.optInAnnualization = other.optInAnnualization;
          this.shift = other.shift;
          this.periodTotal1 = other.periodTotal1;
          this.periodTotal2 = other.periodTotal2;
@@ -761,7 +757,7 @@
             throw failure("SHARPE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SHARPE update", "inReal");
-         core.sharpeStepImpl(this, inReal);
+         Core.sharpeStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -924,9 +920,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -938,7 +932,7 @@
          return new SharpeStream(this);
       }
    }
-   private void sharpeStepImpl( SharpeStream sp, double inReal )
+   private static void sharpeStepImpl( SharpeStream sp, double inReal )
    {
       double price;
       double trailingPrevPrice;
@@ -1292,7 +1286,6 @@
       }
       sp.optInTimePeriod = optInTimePeriod;
       sp.optInRiskFreeRate = optInRiskFreeRate;
-      sp.optInAnnualization = optInAnnualization;
       sp.shift = shift;
       sp.periodTotal1 = periodTotal1;
       sp.periodTotal2 = periodTotal2;
@@ -1653,7 +1646,6 @@
       }
       sp.optInTimePeriod = optInTimePeriod;
       sp.optInRiskFreeRate = optInRiskFreeRate;
-      sp.optInAnnualization = optInAnnualization;
       sp.shift = shift;
       sp.periodTotal1 = periodTotal1;
       sp.periodTotal2 = periodTotal2;
@@ -1675,7 +1667,7 @@
    /* sharpeOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SharpeStream sharpeOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInRiskFreeRate, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SharpeStream sp = new SharpeStream(this);
+      SharpeStream sp = new SharpeStream();
       RetCode retCode = sharpeOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInRiskFreeRate, optInAnnualization, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1690,7 +1682,7 @@
    /* Internal startIdx-anchored open behind sharpeOpen (composition seam). */
    SharpeStream sharpeOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInRiskFreeRate, double optInAnnualization )
    {
-      SharpeStream sp = new SharpeStream(this);
+      SharpeStream sp = new SharpeStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

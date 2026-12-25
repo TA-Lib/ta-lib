@@ -240,18 +240,16 @@ func (c *Core) MAX(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [MAXStream.Clone] forks it.
 type MAXStream struct {
-	core            *Core
-	optInTimePeriod int32
-	highest         float64
-	trailingIdx     int32
-	highestIdx      int32
-	i               int32
-	today           int32
-	xMask           int32
-	x_inReal        []float64
-	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	highest        float64
+	trailingIdx    int32
+	highestIdx     int32
+	i              int32
+	today          int32
+	xMask          int32
+	x_inReal       []float64
+	cur_outReal    float64
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.MAX] reports
@@ -484,7 +482,6 @@ func (c *Core) maxOpenImpl(sp *MAXStream, inReal []float64, startIdx, optInTimeP
 	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
 		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.highest = highest
 	sp.trailingIdx = trailingIdx
 	sp.highestIdx = highestIdx
@@ -497,7 +494,7 @@ func (c *Core) maxOpenImpl(sp *MAXStream, inReal []float64, startIdx, optInTimeP
 }
 
 func (c *Core) maxOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*MAXStream, error) {
-	sp := &MAXStream{core: c}
+	sp := &MAXStream{}
 	if retCode := c.maxOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -507,7 +504,7 @@ func (c *Core) maxOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 }
 
 func (c *Core) maxOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*MAXStream, error) {
-	sp := &MAXStream{core: c}
+	sp := &MAXStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.maxOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

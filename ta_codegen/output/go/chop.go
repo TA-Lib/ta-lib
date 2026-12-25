@@ -219,7 +219,6 @@ func (c *Core) CHOP(startIdx, endIdx int, inHigh, inLow, inClose []float64, optI
 //
 // A stream belongs to one goroutine; [CHOPStream.Clone] forks it.
 type CHOPStream struct {
-	core            *Core
 	optInTimePeriod int32
 	logPeriod       float64
 	winPos_i        int32
@@ -584,7 +583,7 @@ func (c *Core) chopOpenImpl(sp *CHOPStream, inHigh, inLow, inClose []float64, st
 }
 
 func (c *Core) chopOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*CHOPStream, error) {
-	sp := &CHOPStream{core: c}
+	sp := &CHOPStream{}
 	if retCode := c.chopOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -594,7 +593,7 @@ func (c *Core) chopOpenAndFillInternal(inHigh, inLow, inClose []float64, startId
 }
 
 func (c *Core) chopOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32) (*CHOPStream, error) {
-	sp := &CHOPStream{core: c}
+	sp := &CHOPStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.chopOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

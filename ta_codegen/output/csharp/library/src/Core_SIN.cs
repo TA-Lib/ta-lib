@@ -293,12 +293,11 @@ public partial class Core
    /// </remarks>
    public sealed class SinStream
    {
-      internal Core core;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal SinStream( Core core ) { this.core = core; }
+      internal SinStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -335,7 +334,6 @@ public partial class Core
 
       internal SinStream( SinStream other )
       {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -364,7 +362,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("SIN", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("SIN", "update", nameof(inReal));
-         core.SinStepImpl(this, inReal);
+         Core.SinStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -406,7 +404,7 @@ public partial class Core
       }
    }
 
-   private void SinStepImpl( SinStream sp, double inReal )
+   private static void SinStepImpl( SinStream sp, double inReal )
    {
       sp.cur_outReal = Math.Sin(inReal);
    }
@@ -440,7 +438,7 @@ public partial class Core
    /* SinOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal SinStream SinOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      SinStream sp = new SinStream(this);
+      SinStream sp = new SinStream();
       RetCode retCode = SinOpenImpl(sp, inReal, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -456,7 +454,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind SinOpen (composition seam). */
    internal SinStream SinOpenInternal( ReadOnlySpan<double> inReal, int startIdx )
    {
-      SinStream sp = new SinStream(this);
+      SinStream sp = new SinStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = SinOpenImpl(sp, inReal, startIdx + 1 < inReal.Length ? inReal.Length - 1 : startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       if( retCode == RetCode.Success ) {

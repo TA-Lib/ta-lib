@@ -275,8 +275,6 @@ func (c *Core) SKEW(startIdx, endIdx int, inReal []float64, optInTimePeriod int,
 //
 // A stream belongs to one goroutine; [SKEWStream.Clone] forks it.
 type SKEWStream struct {
-	core                   *Core
-	optInTimePeriod        int32
 	shift                  float64
 	total1                 float64
 	total2                 float64
@@ -749,7 +747,6 @@ func (c *Core) skewOpenImpl(sp *SKEWStream, inReal []float64, startIdx, optInTim
 	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
 		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.shift = shift
 	sp.total1 = total1
 	sp.total2 = total2
@@ -993,7 +990,6 @@ func (c *Core) skewOpenSinkFrame(sp *SKEWStream, inReal []float64, startIdx, opt
 	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
 		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.shift = shift
 	sp.total1 = total1
 	sp.total2 = total2
@@ -1015,7 +1011,7 @@ func (c *Core) skewOpenSinkFrame(sp *SKEWStream, inReal []float64, startIdx, opt
 }
 
 func (c *Core) skewOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*SKEWStream, error) {
-	sp := &SKEWStream{core: c}
+	sp := &SKEWStream{}
 	if retCode := c.skewOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1025,7 +1021,7 @@ func (c *Core) skewOpenAndFillInternal(inReal []float64, startIdx, optInTimePeri
 }
 
 func (c *Core) skewOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*SKEWStream, error) {
-	sp := &SKEWStream{core: c}
+	sp := &SKEWStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.skewOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {

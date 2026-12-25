@@ -849,7 +849,6 @@ public partial class Core
    /// </remarks>
    public sealed class BetaStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double S_xx;
       internal double S_xy;
@@ -876,7 +875,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal BetaStream( Core core ) { this.core = core; }
+      internal BetaStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -913,7 +912,6 @@ public partial class Core
 
       internal BetaStream( BetaStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.S_xx = other.S_xx;
          this.S_xy = other.S_xy;
@@ -967,7 +965,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("BETA", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal0) || !double.IsFinite(inReal1) ) throw Core.NonFiniteBar("BETA", "update", !double.IsFinite(inReal0) ? nameof(inReal0) : nameof(inReal1));
-         core.BetaStepImpl(this, inReal0, inReal1);
+         Core.BetaStepImpl(this, inReal0, inReal1);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1186,7 +1184,7 @@ public partial class Core
       }
    }
 
-   private void BetaStepImpl( BetaStream sp, double inReal0, double inReal1 )
+   private static void BetaStepImpl( BetaStream sp, double inReal0, double inReal1 )
    {
       double tmp_real;
       double denom;
@@ -1764,7 +1762,7 @@ public partial class Core
    /* BetaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal BetaStream BetaOpenAndFillInternal( ReadOnlySpan<double> inReal0, ReadOnlySpan<double> inReal1, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      BetaStream sp = new BetaStream(this);
+      BetaStream sp = new BetaStream();
       RetCode retCode = BetaOpenImpl(sp, inReal0, inReal1, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1780,7 +1778,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind BetaOpen (composition seam). */
    internal BetaStream BetaOpenInternal( ReadOnlySpan<double> inReal0, ReadOnlySpan<double> inReal1, int startIdx, int optInTimePeriod )
    {
-      BetaStream sp = new BetaStream(this);
+      BetaStream sp = new BetaStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = BetaOpenImpl(sp, inReal0, inReal1, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

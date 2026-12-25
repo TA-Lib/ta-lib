@@ -431,16 +431,13 @@ public partial class Core
    /// </remarks>
    public sealed class RvirStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
-      internal int optInStdDevPeriod;
       internal double cur_outReal;
       internal RviStream sub0 = null!;
       internal RviStream sub1 = null!;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal RvirStream( Core core ) { this.core = core; }
+      internal RvirStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -477,9 +474,6 @@ public partial class Core
 
       internal RvirStream( RvirStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInStdDevPeriod = other.optInStdDevPeriod;
          this.cur_outReal = other.cur_outReal;
          this.sub0 = new RviStream(other.sub0);
          this.sub1 = new RviStream(other.sub1);
@@ -511,7 +505,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("RVIR", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("RVIR", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.RvirStepImpl(this, inHigh, inLow);
+         Core.RvirStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return cur_outReal;
       }
@@ -560,7 +554,7 @@ public partial class Core
       }
    }
 
-   private void RvirStepImpl( RvirStream sp, double inHigh, double inLow )
+   private static void RvirStepImpl( RvirStream sp, double inHigh, double inLow )
    {
       double cur_tempHigh = 0.0;
       double cur_outReal = 0.0;
@@ -662,8 +656,6 @@ public partial class Core
       if( outNBElement < 1 ) {
          return RetCode.InsufficientHistory;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInStdDevPeriod = optInStdDevPeriod;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.cur_outReal = sc_outReal[outNBElement - 1];
@@ -673,7 +665,7 @@ public partial class Core
    /* RvirOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal RvirStream RvirOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod, int optInStdDevPeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      RvirStream sp = new RvirStream(this);
+      RvirStream sp = new RvirStream();
       RetCode retCode = RvirOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, optInStdDevPeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -689,7 +681,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind RvirOpen (composition seam). */
    internal RvirStream RvirOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod, int optInStdDevPeriod )
    {
-      RvirStream sp = new RvirStream(this);
+      RvirStream sp = new RvirStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = RvirOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, optInStdDevPeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

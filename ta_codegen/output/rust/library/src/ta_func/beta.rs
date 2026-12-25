@@ -589,9 +589,9 @@ struct BetaStreamState {
     n: f64,
     barsSinceReseed: usize,
     S_xx: f64,
-    x_inReal0: Vec<f64>,
+    x_inReal0: Box<[f64]>,
     S_xy: f64,
-    x_inReal1: Vec<f64>,
+    x_inReal1: Box<[f64]>,
     S_x: f64,
     _pad0: u64,
     S_y: f64,
@@ -645,8 +645,8 @@ struct BetaStreamState {
     j: i32,
     i: i32,
     xMask: i32,
-    x_inReal0: Vec<f64>,
-    x_inReal1: Vec<f64>,
+    x_inReal0: Box<[f64]>,
+    x_inReal1: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -1241,8 +1241,8 @@ impl Core {
             i: i as i32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
-            x_inReal0,
-            x_inReal1,
+            x_inReal0: x_inReal0.into_boxed_slice(),
+            x_inReal1: x_inReal1.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]

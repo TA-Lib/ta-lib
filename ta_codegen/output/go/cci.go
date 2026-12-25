@@ -297,7 +297,6 @@ func (c *Core) CCI(startIdx, endIdx int, inHigh, inLow, inClose []float64, optIn
 //
 // A stream belongs to one goroutine; [CCIStream.Clone] forks it.
 type CCIStream struct {
-	core              *Core
 	prevValue         float64
 	outRangeBegIdx    int
 	outRangeCount     int
@@ -781,7 +780,7 @@ func (c *Core) cciOpenImpl(sp *CCIStream, inHigh, inLow, inClose []float64, star
 }
 
 func (c *Core) cciOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*CCIStream, error) {
-	sp := &CCIStream{core: c}
+	sp := &CCIStream{}
 	if retCode := c.cciOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -791,7 +790,7 @@ func (c *Core) cciOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx
 }
 
 func (c *Core) cciOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32) (*CCIStream, error) {
-	sp := &CCIStream{core: c}
+	sp := &CCIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.cciOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

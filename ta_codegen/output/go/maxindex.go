@@ -187,18 +187,16 @@ func (c *Core) MAXINDEX(startIdx, endIdx int, inReal []float64, optInTimePeriod 
 //
 // A stream belongs to one goroutine; [MAXINDEXStream.Clone] forks it.
 type MAXINDEXStream struct {
-	core            *Core
-	optInTimePeriod int32
-	highest         float64
-	trailingIdx     int32
-	highestIdx      int32
-	i               int32
-	today           int32
-	xMask           int32
-	x_inReal        []float64
-	cur_outInteger  int32
-	outRangeBegIdx  int
-	outRangeCount   int
+	highest        float64
+	trailingIdx    int32
+	highestIdx     int32
+	i              int32
+	today          int32
+	xMask          int32
+	x_inReal       []float64
+	cur_outInteger int32
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.MAXINDEX]
@@ -432,7 +430,6 @@ func (c *Core) maxindexOpenImpl(sp *MAXINDEXStream, inReal []float64, startIdx, 
 	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
 		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.highest = highest
 	sp.trailingIdx = trailingIdx
 	sp.highestIdx = highestIdx
@@ -445,7 +442,7 @@ func (c *Core) maxindexOpenImpl(sp *MAXINDEXStream, inReal []float64, startIdx, 
 }
 
 func (c *Core) maxindexOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outInteger []int32) (*MAXINDEXStream, error) {
-	sp := &MAXINDEXStream{core: c}
+	sp := &MAXINDEXStream{}
 	if retCode := c.maxindexOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -455,7 +452,7 @@ func (c *Core) maxindexOpenAndFillInternal(inReal []float64, startIdx, optInTime
 }
 
 func (c *Core) maxindexOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*MAXINDEXStream, error) {
-	sp := &MAXINDEXStream{core: c}
+	sp := &MAXINDEXStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.maxindexOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outInteger[:], 0); retCode != Success {

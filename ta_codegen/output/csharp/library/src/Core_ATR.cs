@@ -534,8 +534,6 @@ public partial class Core
    /// </remarks>
    public sealed class AtrStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double prevATR;
       internal double wAlpha;
       internal double wBeta;
@@ -544,7 +542,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal AtrStream( Core core ) { this.core = core; }
+      internal AtrStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -581,8 +579,6 @@ public partial class Core
 
       internal AtrStream( AtrStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.prevATR = other.prevATR;
          this.wAlpha = other.wAlpha;
          this.wBeta = other.wBeta;
@@ -617,7 +613,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("ATR", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("ATR", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.AtrStepImpl(this, inHigh, inLow, inClose);
+         Core.AtrStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outReal;
       }
@@ -680,7 +676,7 @@ public partial class Core
       }
    }
 
-   private void AtrStepImpl( AtrStream sp, double inHigh, double inLow, double inClose )
+   private static void AtrStepImpl( AtrStream sp, double inHigh, double inLow, double inClose )
    {
       double val2;
       double val3;
@@ -856,7 +852,6 @@ public partial class Core
       outBegIdx = startIdx;
       outNBElement = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.prevATR = prevATR;
       sp.wAlpha = wAlpha;
       sp.wBeta = wBeta;
@@ -868,7 +863,7 @@ public partial class Core
    /* AtrOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal AtrStream AtrOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      AtrStream sp = new AtrStream(this);
+      AtrStream sp = new AtrStream();
       RetCode retCode = AtrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -884,7 +879,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind AtrOpen (composition seam). */
    internal AtrStream AtrOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod )
    {
-      AtrStream sp = new AtrStream(this);
+      AtrStream sp = new AtrStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = AtrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

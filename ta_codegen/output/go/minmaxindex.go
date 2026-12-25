@@ -228,21 +228,19 @@ func (c *Core) MINMAXINDEX(startIdx, endIdx int, inReal []float64, optInTimePeri
 //
 // A stream belongs to one goroutine; [MINMAXINDEXStream.Clone] forks it.
 type MINMAXINDEXStream struct {
-	core            *Core
-	optInTimePeriod int32
-	highest         float64
-	lowest          float64
-	trailingIdx     int32
-	highestIdx      int32
-	lowestIdx       int32
-	i               int32
-	today           int32
-	xMask           int32
-	x_inReal        []float64
-	cur_outMinIdx   int32
-	cur_outMaxIdx   int32
-	outRangeBegIdx  int
-	outRangeCount   int
+	highest        float64
+	lowest         float64
+	trailingIdx    int32
+	highestIdx     int32
+	lowestIdx      int32
+	i              int32
+	today          int32
+	xMask          int32
+	x_inReal       []float64
+	cur_outMinIdx  int32
+	cur_outMaxIdx  int32
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.MINMAXINDEX]
@@ -582,7 +580,6 @@ func (c *Core) minmaxindexOpenImpl(sp *MINMAXINDEXStream, inReal []float64, star
 	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
 		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.highest = highest
 	sp.lowest = lowest
 	sp.trailingIdx = trailingIdx
@@ -598,7 +595,7 @@ func (c *Core) minmaxindexOpenImpl(sp *MINMAXINDEXStream, inReal []float64, star
 }
 
 func (c *Core) minmaxindexOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outMinIdx, outMaxIdx []int32) (*MINMAXINDEXStream, error) {
-	sp := &MINMAXINDEXStream{core: c}
+	sp := &MINMAXINDEXStream{}
 	if retCode := c.minmaxindexOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outMinIdx, outMaxIdx, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -608,7 +605,7 @@ func (c *Core) minmaxindexOpenAndFillInternal(inReal []float64, startIdx, optInT
 }
 
 func (c *Core) minmaxindexOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*MINMAXINDEXStream, error) {
-	sp := &MINMAXINDEXStream{core: c}
+	sp := &MINMAXINDEXStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outMinIdx [1]int32
 	var sink_outMaxIdx [1]int32

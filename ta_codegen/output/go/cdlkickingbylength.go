@@ -439,7 +439,6 @@ func (c *Core) CDLKICKINGBYLENGTH(startIdx, endIdx int, inOpen, inHigh, inLow, i
 //
 // A stream belongs to one goroutine; [CDLKICKINGBYLENGTHStream.Clone] forks it.
 type CDLKICKINGBYLENGTHStream struct {
-	core                                    *Core
 	lag1_inOpen                             float64
 	lag1_inHigh                             float64
 	lag1_inLow                              float64
@@ -1680,7 +1679,7 @@ func (c *Core) cdlkickingbylengthOpenSinkFrame(sp *CDLKICKINGBYLENGTHStream, inO
 }
 
 func (c *Core) cdlkickingbylengthOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLKICKINGBYLENGTHStream, error) {
-	sp := &CDLKICKINGBYLENGTHStream{core: c}
+	sp := &CDLKICKINGBYLENGTHStream{}
 	if retCode := c.cdlkickingbylengthOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1690,7 +1689,7 @@ func (c *Core) cdlkickingbylengthOpenAndFillInternal(inOpen, inHigh, inLow, inCl
 }
 
 func (c *Core) cdlkickingbylengthOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLKICKINGBYLENGTHStream, error) {
-	sp := &CDLKICKINGBYLENGTHStream{core: c}
+	sp := &CDLKICKINGBYLENGTHStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlkickingbylengthOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

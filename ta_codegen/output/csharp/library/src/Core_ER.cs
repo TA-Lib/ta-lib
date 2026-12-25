@@ -520,7 +520,6 @@ public partial class Core
    /// </remarks>
    public sealed class ErStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal int nullRun;
       internal double sumROC1;
@@ -533,7 +532,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal ErStream( Core core ) { this.core = core; }
+      internal ErStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -570,7 +569,6 @@ public partial class Core
 
       internal ErStream( ErStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.nullRun = other.nullRun;
          this.sumROC1 = other.sumROC1;
@@ -608,7 +606,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("ER", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("ER", "update", nameof(inReal));
-         core.ErStepImpl(this, inReal);
+         Core.ErStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -677,7 +675,7 @@ public partial class Core
       }
    }
 
-   private void ErStepImpl( ErStream sp, double inReal )
+   private static void ErStepImpl( ErStream sp, double inReal )
    {
       int live;
       double periodROC;
@@ -893,7 +891,7 @@ public partial class Core
    /* ErOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal ErStream ErOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      ErStream sp = new ErStream(this);
+      ErStream sp = new ErStream();
       RetCode retCode = ErOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -909,7 +907,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind ErOpen (composition seam). */
    internal ErStream ErOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      ErStream sp = new ErStream(this);
+      ErStream sp = new ErStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = ErOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

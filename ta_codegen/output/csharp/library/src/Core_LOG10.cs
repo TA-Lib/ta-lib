@@ -297,12 +297,11 @@ public partial class Core
    /// </remarks>
    public sealed class Log10Stream
    {
-      internal Core core;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal Log10Stream( Core core ) { this.core = core; }
+      internal Log10Stream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -339,7 +338,6 @@ public partial class Core
 
       internal Log10Stream( Log10Stream other )
       {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -368,7 +366,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("LOG10", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("LOG10", "update", nameof(inReal));
-         core.Log10StepImpl(this, inReal);
+         Core.Log10StepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -410,7 +408,7 @@ public partial class Core
       }
    }
 
-   private void Log10StepImpl( Log10Stream sp, double inReal )
+   private static void Log10StepImpl( Log10Stream sp, double inReal )
    {
       sp.cur_outReal = Math.Log10(inReal);
    }
@@ -444,7 +442,7 @@ public partial class Core
    /* Log10OpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal Log10Stream Log10OpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      Log10Stream sp = new Log10Stream(this);
+      Log10Stream sp = new Log10Stream();
       RetCode retCode = Log10OpenImpl(sp, inReal, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -460,7 +458,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind Log10Open (composition seam). */
    internal Log10Stream Log10OpenInternal( ReadOnlySpan<double> inReal, int startIdx )
    {
-      Log10Stream sp = new Log10Stream(this);
+      Log10Stream sp = new Log10Stream();
       double[] sink_outReal = new double[1];
       RetCode retCode = Log10OpenImpl(sp, inReal, startIdx + 1 < inReal.Length ? inReal.Length - 1 : startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       if( retCode == RetCode.Success ) {

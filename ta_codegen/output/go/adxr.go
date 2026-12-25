@@ -179,15 +179,13 @@ func (c *Core) ADXR(startIdx, endIdx int, inHigh, inLow, inClose []float64, optI
 //
 // A stream belongs to one goroutine; [ADXRStream.Clone] forks it.
 type ADXRStream struct {
-	core            *Core
-	optInTimePeriod int32
-	cur_outReal     float64
-	lagPos0         int32
-	lagCap0         int32
-	lagBuf0         []float64
-	sub0            *ADXStream
-	outRangeBegIdx  int
-	outRangeCount   int
+	cur_outReal    float64
+	lagPos0        int32
+	lagCap0        int32
+	lagBuf0        []float64
+	sub0           *ADXStream
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.ADXR] reports
@@ -351,7 +349,6 @@ func (c *Core) adxrOpenImpl(sp *ADXRStream, inHigh, inLow, inClose []float64, st
 	if *outNBElement < 1 {
 		return InsufficientHistory
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.sub0 = sub0
 	sp.lagPos0 = lagPos0
 	sp.lagCap0 = lagCap0
@@ -361,7 +358,7 @@ func (c *Core) adxrOpenImpl(sp *ADXRStream, inHigh, inLow, inClose []float64, st
 }
 
 func (c *Core) adxrOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*ADXRStream, error) {
-	sp := &ADXRStream{core: c}
+	sp := &ADXRStream{}
 	if retCode := c.adxrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -371,7 +368,7 @@ func (c *Core) adxrOpenAndFillInternal(inHigh, inLow, inClose []float64, startId
 }
 
 func (c *Core) adxrOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32) (*ADXRStream, error) {
-	sp := &ADXRStream{core: c}
+	sp := &ADXRStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.adxrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

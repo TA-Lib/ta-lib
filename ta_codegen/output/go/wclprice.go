@@ -154,7 +154,6 @@ func (c *Core) WCLPRICE(startIdx, endIdx int, inHigh, inLow, inClose, outReal []
 //
 // A stream belongs to one goroutine; [WCLPRICEStream.Clone] forks it.
 type WCLPRICEStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -246,7 +245,7 @@ func (c *Core) wclpriceOpenImpl(sp *WCLPRICEStream, inHigh, inLow, inClose []flo
 }
 
 func (c *Core) wclpriceOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*WCLPRICEStream, error) {
-	sp := &WCLPRICEStream{core: c}
+	sp := &WCLPRICEStream{}
 	if retCode := c.wclpriceOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -256,7 +255,7 @@ func (c *Core) wclpriceOpenAndFillInternal(inHigh, inLow, inClose []float64, sta
 }
 
 func (c *Core) wclpriceOpenInternal(inHigh, inLow, inClose []float64, startIdx int32) (*WCLPRICEStream, error) {
-	sp := &WCLPRICEStream{core: c}
+	sp := &WCLPRICEStream{}
 	anchor := startIdx
 	if n := len(inHigh); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

@@ -431,7 +431,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdleveningstarStream {
-      private Core core;
       private double optInPenetration;
       private double BodyShortPeriodTotal;
       private double BodyLongPeriodTotal;
@@ -461,7 +460,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdleveningstarStream( Core core ) { this.core = core; }
+      private CdleveningstarStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -498,7 +497,6 @@
       }
 
       private CdleveningstarStream( CdleveningstarStream other ) {
-         this.core = other.core;
          this.optInPenetration = other.optInPenetration;
          this.BodyShortPeriodTotal = other.BodyShortPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
@@ -552,7 +550,7 @@
             throw failure("CDLEVENINGSTAR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLEVENINGSTAR update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdleveningstarStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdleveningstarStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -603,9 +601,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -617,7 +613,7 @@
          return new CdleveningstarStream(this);
       }
    }
-   private void cdleveningstarStepImpl( CdleveningstarStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdleveningstarStepImpl( CdleveningstarStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_BodyShortTrailingIdx;
@@ -990,7 +986,7 @@
    /* cdleveningstarOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdleveningstarStream cdleveningstarOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdleveningstarStream sp = new CdleveningstarStream(this);
+      CdleveningstarStream sp = new CdleveningstarStream();
       RetCode retCode = cdleveningstarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1005,7 +1001,7 @@
    /* Internal startIdx-anchored open behind cdleveningstarOpen (composition seam). */
    CdleveningstarStream cdleveningstarOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration )
    {
-      CdleveningstarStream sp = new CdleveningstarStream(this);
+      CdleveningstarStream sp = new CdleveningstarStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];

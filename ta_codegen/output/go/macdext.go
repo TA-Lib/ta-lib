@@ -309,13 +309,6 @@ func (c *Core) MACDEXT(startIdx, endIdx int, inReal []float64, optInFastPeriod i
 //
 // A stream belongs to one goroutine; [MACDEXTStream.Clone] forks it.
 type MACDEXTStream struct {
-	core              *Core
-	optInFastPeriod   int32
-	optInFastMAType   int32
-	optInSlowPeriod   int32
-	optInSlowMAType   int32
-	optInSignalPeriod int32
-	optInSignalMAType int32
 	cur_outMACD       float64
 	cur_outMACDSignal float64
 	cur_outMACDHist   float64
@@ -463,12 +456,6 @@ func (c *Core) macdextOpenArm(sp *MACDEXTStream, inReal []float64, startIdx, opt
 		outMACDHist[0] = arm.cur_outMACDHist
 	}
 	sp.arm = arm
-	sp.optInFastPeriod = optInFastPeriod
-	sp.optInFastMAType = optInFastMAType
-	sp.optInSlowPeriod = optInSlowPeriod
-	sp.optInSlowMAType = optInSlowMAType
-	sp.optInSignalPeriod = optInSignalPeriod
-	sp.optInSignalMAType = optInSignalMAType
 	sp.cur_outMACD = arm.cur_outMACD
 	sp.cur_outMACDSignal = arm.cur_outMACDSignal
 	sp.cur_outMACDHist = arm.cur_outMACDHist
@@ -633,12 +620,6 @@ func (c *Core) macdextOpenImpl(sp *MACDEXTStream, inReal []float64, startIdx, op
 	if lagNb2-*outNBElement != 0 {
 		return InternalError
 	}
-	sp.optInFastPeriod = optInFastPeriod
-	sp.optInFastMAType = optInFastMAType
-	sp.optInSlowPeriod = optInSlowPeriod
-	sp.optInSlowMAType = optInSlowMAType
-	sp.optInSignalPeriod = optInSignalPeriod
-	sp.optInSignalMAType = optInSignalMAType
 	sp.sub0 = sub0
 	sp.sub1 = sub1
 	sp.sub2 = sub2
@@ -649,7 +630,7 @@ func (c *Core) macdextOpenImpl(sp *MACDEXTStream, inReal []float64, startIdx, op
 }
 
 func (c *Core) macdextOpenAndFillInternal(inReal []float64, startIdx, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType int32, outBegIdx, outNBElement *int32, outMACD, outMACDSignal, outMACDHist []float64) (*MACDEXTStream, error) {
-	sp := &MACDEXTStream{core: c}
+	sp := &MACDEXTStream{}
 	if retCode := c.macdextOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -659,7 +640,7 @@ func (c *Core) macdextOpenAndFillInternal(inReal []float64, startIdx, optInFastP
 }
 
 func (c *Core) macdextOpenInternal(inReal []float64, startIdx, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType int32) (*MACDEXTStream, error) {
-	sp := &MACDEXTStream{core: c}
+	sp := &MACDEXTStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outMACD [1]float64
 	var sink_outMACDSignal [1]float64

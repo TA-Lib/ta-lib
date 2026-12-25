@@ -271,10 +271,6 @@ func (c *Core) ICHIMOKU(startIdx, endIdx int, inHigh, inLow []float64, optInTenk
 //
 // A stream belongs to one goroutine; [ICHIMOKUStream.Clone] forks it.
 type ICHIMOKUStream struct {
-	core               *Core
-	optInTenkanPeriod  int32
-	optInKijunPeriod   int32
-	optInSenkouBPeriod int32
 	cur_outTenkanSen   float64
 	cur_outKijunSen    float64
 	cur_outSenkouSpanA float64
@@ -524,9 +520,6 @@ func (c *Core) ichimokuOpenImpl(sp *ICHIMOKUStream, inHigh, inLow []float64, sta
 	if lagNb2-*outNBElement != 0 {
 		return InternalError
 	}
-	sp.optInTenkanPeriod = optInTenkanPeriod
-	sp.optInKijunPeriod = optInKijunPeriod
-	sp.optInSenkouBPeriod = optInSenkouBPeriod
 	sp.sub0 = sub0
 	sp.sub1 = sub1
 	sp.sub2 = sub2
@@ -539,7 +532,7 @@ func (c *Core) ichimokuOpenImpl(sp *ICHIMOKUStream, inHigh, inLow []float64, sta
 }
 
 func (c *Core) ichimokuOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod int32, outBegIdx, outNBElement *int32, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB []float64) (*ICHIMOKUStream, error) {
-	sp := &ICHIMOKUStream{core: c}
+	sp := &ICHIMOKUStream{}
 	if retCode := c.ichimokuOpenImpl(sp, inHigh, inLow, startIdx, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outBegIdx, outNBElement, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -549,7 +542,7 @@ func (c *Core) ichimokuOpenAndFillInternal(inHigh, inLow []float64, startIdx, op
 }
 
 func (c *Core) ichimokuOpenInternal(inHigh, inLow []float64, startIdx, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod int32) (*ICHIMOKUStream, error) {
-	sp := &ICHIMOKUStream{core: c}
+	sp := &ICHIMOKUStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outTenkanSen [1]float64
 	var sink_outKijunSen [1]float64

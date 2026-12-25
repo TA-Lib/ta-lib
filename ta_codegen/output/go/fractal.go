@@ -241,7 +241,6 @@ func (c *Core) FRACTAL(startIdx, endIdx int, inHigh, inLow []float64, optInLeftB
 //
 // A stream belongs to one goroutine; [FRACTALStream.Clone] forks it.
 type FRACTALStream struct {
-	core             *Core
 	optInLeftBars    int32
 	optInRightBars   int32
 	winPos_i         int32
@@ -578,7 +577,7 @@ func (c *Core) fractalOpenImpl(sp *FRACTALStream, inHigh, inLow []float64, start
 }
 
 func (c *Core) fractalOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInLeftBars, optInRightBars int32, outBegIdx, outNBElement *int32, outSwingHigh, outSwingLow []int32) (*FRACTALStream, error) {
-	sp := &FRACTALStream{core: c}
+	sp := &FRACTALStream{}
 	if retCode := c.fractalOpenImpl(sp, inHigh, inLow, startIdx, optInLeftBars, optInRightBars, outBegIdx, outNBElement, outSwingHigh, outSwingLow, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -588,7 +587,7 @@ func (c *Core) fractalOpenAndFillInternal(inHigh, inLow []float64, startIdx, opt
 }
 
 func (c *Core) fractalOpenInternal(inHigh, inLow []float64, startIdx, optInLeftBars, optInRightBars int32) (*FRACTALStream, error) {
-	sp := &FRACTALStream{core: c}
+	sp := &FRACTALStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outSwingHigh [1]int32
 	var sink_outSwingLow [1]int32

@@ -654,7 +654,6 @@ func (c *Core) CDLADVANCEBLOCK(startIdx, endIdx int, inOpen, inHigh, inLow, inCl
 //
 // A stream belongs to one goroutine; [CDLADVANCEBLOCKStream.Clone] forks it.
 type CDLADVANCEBLOCKStream struct {
-	core                                *Core
 	lag1_inOpen                         float64
 	lag2_inOpen                         float64
 	lag1_inHigh                         float64
@@ -2829,7 +2828,7 @@ func (c *Core) cdladvanceblockOpenSinkFrame(sp *CDLADVANCEBLOCKStream, inOpen, i
 }
 
 func (c *Core) cdladvanceblockOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLADVANCEBLOCKStream, error) {
-	sp := &CDLADVANCEBLOCKStream{core: c}
+	sp := &CDLADVANCEBLOCKStream{}
 	if retCode := c.cdladvanceblockOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -2839,7 +2838,7 @@ func (c *Core) cdladvanceblockOpenAndFillInternal(inOpen, inHigh, inLow, inClose
 }
 
 func (c *Core) cdladvanceblockOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLADVANCEBLOCKStream, error) {
-	sp := &CDLADVANCEBLOCKStream{core: c}
+	sp := &CDLADVANCEBLOCKStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdladvanceblockOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

@@ -405,14 +405,13 @@ public partial class Core
    /// </remarks>
    public sealed class WadStream
    {
-      internal Core core;
       internal double sum;
       internal double prevClose;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal WadStream( Core core ) { this.core = core; }
+      internal WadStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -449,7 +448,6 @@ public partial class Core
 
       internal WadStream( WadStream other )
       {
-         this.core = other.core;
          this.sum = other.sum;
          this.prevClose = other.prevClose;
          this.cur_outReal = other.cur_outReal;
@@ -482,7 +480,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("WAD", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("WAD", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.WadStepImpl(this, inHigh, inLow, inClose);
+         Core.WadStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outReal;
       }
@@ -540,7 +538,7 @@ public partial class Core
       }
    }
 
-   private void WadStepImpl( WadStream sp, double inHigh, double inLow, double inClose )
+   private static void WadStepImpl( WadStream sp, double inHigh, double inLow, double inClose )
    {
       double close;
       double trueExtreme;
@@ -649,7 +647,7 @@ public partial class Core
    /* WadOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal WadStream WadOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      WadStream sp = new WadStream(this);
+      WadStream sp = new WadStream();
       RetCode retCode = WadOpenImpl(sp, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -665,7 +663,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind WadOpen (composition seam). */
    internal WadStream WadOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      WadStream sp = new WadStream(this);
+      WadStream sp = new WadStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = WadOpenImpl(sp, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

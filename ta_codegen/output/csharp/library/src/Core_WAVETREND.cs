@@ -1127,9 +1127,6 @@ public partial class Core
    /// </remarks>
    public sealed class WavetrendStream
    {
-      internal Core core;
-      internal int optInChannelPeriod;
-      internal int optInAveragePeriod;
       internal int optInSignalPeriod;
       internal double k1;
       internal double beta1;
@@ -1155,7 +1152,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal WavetrendStream( Core core ) { this.core = core; }
+      internal WavetrendStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1195,9 +1192,6 @@ public partial class Core
 
       internal WavetrendStream( WavetrendStream other )
       {
-         this.core = other.core;
-         this.optInChannelPeriod = other.optInChannelPeriod;
-         this.optInAveragePeriod = other.optInAveragePeriod;
          this.optInSignalPeriod = other.optInSignalPeriod;
          this.k1 = other.k1;
          this.beta1 = other.beta1;
@@ -1248,7 +1242,7 @@ public partial class Core
          if( outRangeCount >= nextEvent )
             return UpdateEvent(inHigh, inLow, inClose);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("WAVETREND", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.WavetrendStepImpl(this, inHigh, inLow, inClose);
+         Core.WavetrendStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return new WavetrendValue(cur_outWT1, cur_outWT2);
       }
@@ -1271,7 +1265,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("WAVETREND", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("WAVETREND", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.WavetrendStepImpl(this, inHigh, inLow, inClose);
+         Core.WavetrendStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          RunEvents();
          return new WavetrendValue(cur_outWT1, cur_outWT2);
@@ -1411,7 +1405,7 @@ public partial class Core
       return t0 + t1 + (t2 + t3);
    }
 
-   private void WavetrendStepImpl( WavetrendStream sp, double inHigh, double inLow, double inClose )
+   private static void WavetrendStepImpl( WavetrendStream sp, double inHigh, double inLow, double inClose )
    {
       double ap;
       double dev;
@@ -1770,8 +1764,6 @@ public partial class Core
       if( capCb_wtBuffer > historyLen + 1 ) {
          return RetCode.InternalError;
       }
-      sp.optInChannelPeriod = optInChannelPeriod;
-      sp.optInAveragePeriod = optInAveragePeriod;
       sp.optInSignalPeriod = optInSignalPeriod;
       sp.k1 = k1;
       sp.beta1 = beta1;
@@ -1797,7 +1789,7 @@ public partial class Core
    /* WavetrendOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal WavetrendStream WavetrendOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInChannelPeriod, int optInAveragePeriod, int optInSignalPeriod, out int outBegIdx, out int outNBElement, Span<double> outWT1, Span<double> outWT2 )
    {
-      WavetrendStream sp = new WavetrendStream(this);
+      WavetrendStream sp = new WavetrendStream();
       RetCode retCode = WavetrendOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, out outBegIdx, out outNBElement, outWT1, outWT2, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1814,7 +1806,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind WavetrendOpen (composition seam). */
    internal WavetrendStream WavetrendOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInChannelPeriod, int optInAveragePeriod, int optInSignalPeriod )
    {
-      WavetrendStream sp = new WavetrendStream(this);
+      WavetrendStream sp = new WavetrendStream();
       double[] sink_outWT1 = new double[1];
       double[] sink_outWT2 = new double[1];
       RetCode retCode = WavetrendOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, out int outBegIdx, out int outNBElement, sink_outWT1, sink_outWT2, 0);

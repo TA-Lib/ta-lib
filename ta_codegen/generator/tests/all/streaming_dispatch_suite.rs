@@ -991,15 +991,15 @@ fn the_transition_tier_is_step_impl_in_every_backend() {
             "java",
             &java,
             "void smaStepImpl( SmaStream sp,",
-            &["core.smaStepImpl(this,"],
+            &["Core.smaStepImpl(this,"],
             "StreamStep",
         ),
         (
             "csharp",
             &csharp,
-            "private void SmaStepImpl( SmaStream sp,",
+            "private static void SmaStepImpl( SmaStream sp,",
             // Only `Update`'s. `Peek` runs a frame inline and calls no step.
-            &["core.SmaStepImpl(this,"],
+            &["Core.SmaStepImpl(this,"],
             "StreamStep",
         ),
         (

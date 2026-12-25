@@ -796,7 +796,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class BetaStream {
-      private Core core;
       private int optInTimePeriod;
       private double S_xx;
       private double S_xy;
@@ -823,7 +822,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private BetaStream( Core core ) { this.core = core; }
+      private BetaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -860,7 +859,6 @@
       }
 
       private BetaStream( BetaStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.S_xx = other.S_xx;
          this.S_xy = other.S_xy;
@@ -911,7 +909,7 @@
             throw failure("BETA update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal0) || !Double.isFinite(inReal1) )
             throw nonFiniteBar("BETA update", !Double.isFinite(inReal0) ? "inReal0" : "inReal1");
-         core.betaStepImpl(this, inReal0, inReal1);
+         Core.betaStepImpl(this, inReal0, inReal1);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -1122,9 +1120,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1136,7 +1132,7 @@
          return new BetaStream(this);
       }
    }
-   private void betaStepImpl( BetaStream sp, double inReal0, double inReal1 )
+   private static void betaStepImpl( BetaStream sp, double inReal0, double inReal1 )
    {
       double tmp_real;
       double denom;
@@ -1714,7 +1710,7 @@
    /* betaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    BetaStream betaOpenAndFillInternal( double inReal0[], double inReal1[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      BetaStream sp = new BetaStream(this);
+      BetaStream sp = new BetaStream();
       RetCode retCode = betaOpenImpl(sp, inReal0, inReal1, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1729,7 +1725,7 @@
    /* Internal startIdx-anchored open behind betaOpen (composition seam). */
    BetaStream betaOpenInternal( double inReal0[], double inReal1[], int startIdx, int optInTimePeriod )
    {
-      BetaStream sp = new BetaStream(this);
+      BetaStream sp = new BetaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

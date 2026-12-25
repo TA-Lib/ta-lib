@@ -566,7 +566,6 @@ public partial class Core
    /// </remarks>
    public sealed class ZscoreStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double shift;
       internal double periodTotal1;
@@ -585,7 +584,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal ZscoreStream( Core core ) { this.core = core; }
+      internal ZscoreStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -622,7 +621,6 @@ public partial class Core
 
       internal ZscoreStream( ZscoreStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.shift = other.shift;
          this.periodTotal1 = other.periodTotal1;
@@ -666,7 +664,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("ZSCORE", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("ZSCORE", "update", nameof(inReal));
-         core.ZscoreStepImpl(this, inReal);
+         Core.ZscoreStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -812,7 +810,7 @@ public partial class Core
       }
    }
 
-   private void ZscoreStepImpl( ZscoreStream sp, double inReal )
+   private static void ZscoreStepImpl( ZscoreStream sp, double inReal )
    {
       double x;
       double numer;
@@ -1400,7 +1398,7 @@ public partial class Core
    /* ZscoreOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal ZscoreStream ZscoreOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      ZscoreStream sp = new ZscoreStream(this);
+      ZscoreStream sp = new ZscoreStream();
       RetCode retCode = ZscoreOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1416,7 +1414,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind ZscoreOpen (composition seam). */
    internal ZscoreStream ZscoreOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      ZscoreStream sp = new ZscoreStream(this);
+      ZscoreStream sp = new ZscoreStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = ZscoreOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal);
       sp.outRangeBegIdx = outBegIdx;

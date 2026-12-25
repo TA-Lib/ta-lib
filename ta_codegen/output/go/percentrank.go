@@ -174,7 +174,6 @@ func (c *Core) PERCENTRANK(startIdx, endIdx int, inReal []float64, optInTimePeri
 //
 // A stream belongs to one goroutine; [PERCENTRANKStream.Clone] forks it.
 type PERCENTRANKStream struct {
-	core            *Core
 	optInTimePeriod int32
 	winPos_i        int32
 	winCap_i        int32
@@ -372,7 +371,7 @@ func (c *Core) percentrankOpenImpl(sp *PERCENTRANKStream, inReal []float64, star
 }
 
 func (c *Core) percentrankOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*PERCENTRANKStream, error) {
-	sp := &PERCENTRANKStream{core: c}
+	sp := &PERCENTRANKStream{}
 	if retCode := c.percentrankOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -382,7 +381,7 @@ func (c *Core) percentrankOpenAndFillInternal(inReal []float64, startIdx, optInT
 }
 
 func (c *Core) percentrankOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*PERCENTRANKStream, error) {
-	sp := &PERCENTRANKStream{core: c}
+	sp := &PERCENTRANKStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.percentrankOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

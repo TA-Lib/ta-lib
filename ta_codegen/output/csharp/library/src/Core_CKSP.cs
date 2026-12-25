@@ -1051,10 +1051,7 @@ public partial class Core
    /// </remarks>
    public sealed class CkspStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double optInMultiplier;
-      internal int optInStopPeriod;
       internal int lastP;
       internal int lastQ;
       internal double prevATR;
@@ -1067,11 +1064,7 @@ public partial class Core
       internal int hhBuf_Idx;
       internal int hsBuf_Idx;
       internal int maxIdx_hhBuf;
-      internal int llBuf_Idx;
-      internal int maxIdx_llBuf;
       internal int maxIdx_hsBuf;
-      internal int lsBuf_Idx;
-      internal int maxIdx_lsBuf;
       internal double lag1_inClose;
       internal double[] cb_hhBuf = [];
       internal double[] cb_llBuf = [];
@@ -1082,7 +1075,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CkspStream( Core core ) { this.core = core; }
+      internal CkspStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1119,10 +1112,7 @@ public partial class Core
 
       internal CkspStream( CkspStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInMultiplier = other.optInMultiplier;
-         this.optInStopPeriod = other.optInStopPeriod;
          this.lastP = other.lastP;
          this.lastQ = other.lastQ;
          this.prevATR = other.prevATR;
@@ -1135,11 +1125,7 @@ public partial class Core
          this.hhBuf_Idx = other.hhBuf_Idx;
          this.hsBuf_Idx = other.hsBuf_Idx;
          this.maxIdx_hhBuf = other.maxIdx_hhBuf;
-         this.llBuf_Idx = other.llBuf_Idx;
-         this.maxIdx_llBuf = other.maxIdx_llBuf;
          this.maxIdx_hsBuf = other.maxIdx_hsBuf;
-         this.lsBuf_Idx = other.lsBuf_Idx;
-         this.maxIdx_lsBuf = other.maxIdx_lsBuf;
          this.lag1_inClose = other.lag1_inClose;
          this.cb_hhBuf = new double[other.cb_hhBuf.Length];
          Array.Copy( other.cb_hhBuf, this.cb_hhBuf, other.cb_hhBuf.Length );
@@ -1180,7 +1166,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CKSP", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CKSP", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CkspStepImpl(this, inHigh, inLow, inClose);
+         Core.CkspStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return new CkspValue(cur_outHighStop, cur_outLowStop);
       }
@@ -1287,7 +1273,7 @@ public partial class Core
       }
    }
 
-   private void CkspStepImpl( CkspStream sp, double inHigh, double inLow, double inClose )
+   private static void CkspStepImpl( CkspStream sp, double inHigh, double inLow, double inClose )
    {
       int ip;
       int iq;
@@ -1407,13 +1393,11 @@ public partial class Core
       int hhBuf_Idx = 0;
       int maxIdx_hhBuf = 0;
       double[] llBuf = [];
-      int llBuf_Idx = 0;
       int maxIdx_llBuf = 0;
       double[] hsBuf = [];
       int hsBuf_Idx = 0;
       int maxIdx_hsBuf = 0;
       double[] lsBuf = [];
-      int lsBuf_Idx = 0;
       int maxIdx_lsBuf = 0;
       int i;
       int ip;
@@ -1501,7 +1485,6 @@ public partial class Core
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       llBuf = new double[optInTimePeriod];
       maxIdx_llBuf = (optInTimePeriod)-1;
-      llBuf_Idx = 0;
       if( optInStopPeriod < 1 ) return RetCode.InternalError;
       hsBuf = new double[optInStopPeriod];
       maxIdx_hsBuf = (optInStopPeriod)-1;
@@ -1509,7 +1492,6 @@ public partial class Core
       if( optInStopPeriod < 1 ) return RetCode.InternalError;
       lsBuf = new double[optInStopPeriod];
       maxIdx_lsBuf = (optInStopPeriod)-1;
-      lsBuf_Idx = 0;
       lastP = optInTimePeriod - 1;
       lastQ = optInStopPeriod - 1;
       /* The Average True Range is carried inline rather than taken from a call,
@@ -1784,9 +1766,7 @@ public partial class Core
       if( capCb_lsBuf > historyLen + 1 ) {
          return RetCode.InternalError;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInMultiplier = optInMultiplier;
-      sp.optInStopPeriod = optInStopPeriod;
       sp.lastP = lastP;
       sp.lastQ = lastQ;
       sp.prevATR = prevATR;
@@ -1799,11 +1779,7 @@ public partial class Core
       sp.hhBuf_Idx = hhBuf_Idx;
       sp.hsBuf_Idx = hsBuf_Idx;
       sp.maxIdx_hhBuf = maxIdx_hhBuf;
-      sp.llBuf_Idx = llBuf_Idx;
-      sp.maxIdx_llBuf = maxIdx_llBuf;
       sp.maxIdx_hsBuf = maxIdx_hsBuf;
-      sp.lsBuf_Idx = lsBuf_Idx;
-      sp.maxIdx_lsBuf = maxIdx_lsBuf;
       sp.lag1_inClose = inClose[historyLen - 1];
       sp.cb_hhBuf = hhBuf;
       sp.cb_llBuf = llBuf;
@@ -1817,7 +1793,7 @@ public partial class Core
    /* CkspOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CkspStream CkspOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, double optInMultiplier, int optInStopPeriod, out int outBegIdx, out int outNBElement, Span<double> outHighStop, Span<double> outLowStop )
    {
-      CkspStream sp = new CkspStream(this);
+      CkspStream sp = new CkspStream();
       RetCode retCode = CkspOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, optInStopPeriod, out outBegIdx, out outNBElement, outHighStop, outLowStop, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1833,7 +1809,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CkspOpen (composition seam). */
    internal CkspStream CkspOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, double optInMultiplier, int optInStopPeriod )
    {
-      CkspStream sp = new CkspStream(this);
+      CkspStream sp = new CkspStream();
       double[] sink_outHighStop = new double[1];
       double[] sink_outLowStop = new double[1];
       RetCode retCode = CkspOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, optInStopPeriod, out int outBegIdx, out int outNBElement, sink_outHighStop, sink_outLowStop, 0);

@@ -303,9 +303,6 @@ func (c *Core) KC(startIdx, endIdx int, inHigh, inLow, inClose []float64, optInT
 //
 // A stream belongs to one goroutine; [KCStream.Clone] forks it.
 type KCStream struct {
-	core                  *Core
-	optInTimePeriod       int32
-	optInATRPeriod        int32
 	optInNbDev            float64
 	cur_outRealUpperBand  float64
 	cur_outRealMiddleBand float64
@@ -572,8 +569,6 @@ func (c *Core) kcOpenImpl(sp *KCStream, inHigh, inLow, inClose []float64, startI
 	if *outNBElement < 1 {
 		return InsufficientHistory
 	}
-	sp.optInTimePeriod = optInTimePeriod
-	sp.optInATRPeriod = optInATRPeriod
 	sp.optInNbDev = optInNbDev
 	sp.sub0 = sub0
 	sp.sub1 = sub1
@@ -585,7 +580,7 @@ func (c *Core) kcOpenImpl(sp *KCStream, inHigh, inLow, inClose []float64, startI
 }
 
 func (c *Core) kcOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod, optInATRPeriod int32, optInNbDev float64, outBegIdx, outNBElement *int32, outRealUpperBand, outRealMiddleBand, outRealLowerBand []float64) (*KCStream, error) {
-	sp := &KCStream{core: c}
+	sp := &KCStream{}
 	if retCode := c.kcOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInATRPeriod, optInNbDev, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -595,7 +590,7 @@ func (c *Core) kcOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx,
 }
 
 func (c *Core) kcOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod, optInATRPeriod int32, optInNbDev float64) (*KCStream, error) {
-	sp := &KCStream{core: c}
+	sp := &KCStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outRealUpperBand [1]float64
 	var sink_outRealMiddleBand [1]float64

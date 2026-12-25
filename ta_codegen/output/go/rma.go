@@ -218,14 +218,12 @@ func (c *Core) RMA(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [RMAStream.Clone] forks it.
 type RMAStream struct {
-	core            *Core
-	optInTimePeriod int32
-	prevRMA         float64
-	wAlpha          float64
-	wBeta           float64
-	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	prevRMA        float64
+	wAlpha         float64
+	wBeta          float64
+	cur_outReal    float64
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.RMA] reports
@@ -361,7 +359,6 @@ func (c *Core) rmaOpenImpl(sp *RMAStream, inReal []float64, startIdx, optInTimeP
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
-	sp.optInTimePeriod = optInTimePeriod
 	sp.prevRMA = prevRMA
 	sp.wAlpha = wAlpha
 	sp.wBeta = wBeta
@@ -370,7 +367,7 @@ func (c *Core) rmaOpenImpl(sp *RMAStream, inReal []float64, startIdx, optInTimeP
 }
 
 func (c *Core) rmaOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*RMAStream, error) {
-	sp := &RMAStream{core: c}
+	sp := &RMAStream{}
 	if retCode := c.rmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -380,7 +377,7 @@ func (c *Core) rmaOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 }
 
 func (c *Core) rmaOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*RMAStream, error) {
-	sp := &RMAStream{core: c}
+	sp := &RMAStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.rmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

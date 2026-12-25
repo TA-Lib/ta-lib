@@ -565,8 +565,6 @@ public partial class Core
    /// </remarks>
    public sealed class MinmaxStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double highest;
       internal double lowest;
       internal int trailingIdx;
@@ -581,7 +579,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal MinmaxStream( Core core ) { this.core = core; }
+      internal MinmaxStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -618,8 +616,6 @@ public partial class Core
 
       internal MinmaxStream( MinmaxStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.highest = other.highest;
          this.lowest = other.lowest;
          this.trailingIdx = other.trailingIdx;
@@ -659,7 +655,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("MINMAX", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MINMAX", "update", nameof(inReal));
-         core.MinmaxStepImpl(this, inReal);
+         Core.MinmaxStepImpl(this, inReal);
          outRangeCount++;
          return new MinmaxValue(cur_outMin, cur_outMax);
       }
@@ -745,7 +741,7 @@ public partial class Core
       }
    }
 
-   private void MinmaxStepImpl( MinmaxStream sp, double inReal )
+   private static void MinmaxStepImpl( MinmaxStream sp, double inReal )
    {
       double tmpHigh;
       double tmpLow;
@@ -920,7 +916,6 @@ public partial class Core
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.highest = highest;
       sp.lowest = lowest;
       sp.trailingIdx = trailingIdx;
@@ -938,7 +933,7 @@ public partial class Core
    /* MinmaxOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal MinmaxStream MinmaxOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outMin, Span<double> outMax )
    {
-      MinmaxStream sp = new MinmaxStream(this);
+      MinmaxStream sp = new MinmaxStream();
       RetCode retCode = MinmaxOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outMin, outMax, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -954,7 +949,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind MinmaxOpen (composition seam). */
    internal MinmaxStream MinmaxOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      MinmaxStream sp = new MinmaxStream(this);
+      MinmaxStream sp = new MinmaxStream();
       double[] sink_outMin = new double[1];
       double[] sink_outMax = new double[1];
       RetCode retCode = MinmaxOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outMin, sink_outMax, 0);

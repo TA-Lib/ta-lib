@@ -32,10 +32,10 @@ BUDGET = 325
 TAPE_SIG = r"\(io\.github\.talib\.Core\$MaStream, double\[\], int, int, double\);"
 FRAMES = [
     ("Core$MaStream", "peek", re.compile(r"^\s+public double peek\(double\);")),
-    ("Core", "maStepImpl", re.compile(r"^\s+private double maStepImpl\(io\.github\.talib\.Core\$MaStream, double\);")),
+    ("Core", "maStepImpl", re.compile(r"^\s+private static double maStepImpl\(io\.github\.talib\.Core\$MaStream, double\);")),
     ("Core", "maStepTape", re.compile(r"^\s+private double maStepTape" + TAPE_SIG)),
     ("Core", "maPeekTape", re.compile(r"^\s+private double maPeekTape" + TAPE_SIG)),
-    ("Core", "maStepImplRest", re.compile(r"^\s+private double maStepImplRest\(io\.github\.talib\.Core\$MaStream, double\);")),
+    ("Core", "maStepImplRest", re.compile(r"^\s+private static double maStepImplRest\(io\.github\.talib\.Core\$MaStream, double\);")),
     ("Core", "maStepTapeRest", re.compile(r"^\s+private double maStepTapeRest" + TAPE_SIG)),
     ("Core", "maPeekTapeRest", re.compile(r"^\s+private double maPeekTapeRest" + TAPE_SIG)),
 ]

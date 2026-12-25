@@ -423,27 +423,20 @@ func (c *Core) ALLIGATOR(startIdx, endIdx int, inHigh, inLow []float64, optInJaw
 //
 // A stream belongs to one goroutine; [ALLIGATORStream.Clone] forks it.
 type ALLIGATORStream struct {
-	core             *Core
-	optInJawPeriod   int32
-	optInJawShift    int32
-	optInTeethPeriod int32
-	optInTeethShift  int32
-	optInLipsPeriod  int32
-	optInLipsShift   int32
-	jaw              float64
-	jawAlpha         float64
-	jawBeta          float64
-	teeth            float64
-	teethAlpha       float64
-	teethBeta        float64
-	lips             float64
-	lipsAlpha        float64
-	lipsBeta         float64
-	cur_outJaw       float64
-	cur_outTeeth     float64
-	cur_outLips      float64
-	outRangeBegIdx   int
-	outRangeCount    int
+	jaw            float64
+	jawAlpha       float64
+	jawBeta        float64
+	teeth          float64
+	teethAlpha     float64
+	teethBeta      float64
+	lips           float64
+	lipsAlpha      float64
+	lipsBeta       float64
+	cur_outJaw     float64
+	cur_outTeeth   float64
+	cur_outLips    float64
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.ALLIGATOR]
@@ -650,12 +643,6 @@ func (c *Core) alligatorOpenImpl(sp *ALLIGATORStream, inHigh, inLow []float64, s
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
-	sp.optInJawPeriod = optInJawPeriod
-	sp.optInJawShift = optInJawShift
-	sp.optInTeethPeriod = optInTeethPeriod
-	sp.optInTeethShift = optInTeethShift
-	sp.optInLipsPeriod = optInLipsPeriod
-	sp.optInLipsShift = optInLipsShift
 	sp.jaw = jaw
 	sp.jawAlpha = jawAlpha
 	sp.jawBeta = jawBeta
@@ -672,7 +659,7 @@ func (c *Core) alligatorOpenImpl(sp *ALLIGATORStream, inHigh, inLow []float64, s
 }
 
 func (c *Core) alligatorOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift int32, outBegIdx, outNBElement *int32, outJaw, outTeeth, outLips []float64) (*ALLIGATORStream, error) {
-	sp := &ALLIGATORStream{core: c}
+	sp := &ALLIGATORStream{}
 	if retCode := c.alligatorOpenImpl(sp, inHigh, inLow, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outJaw, outTeeth, outLips, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -682,7 +669,7 @@ func (c *Core) alligatorOpenAndFillInternal(inHigh, inLow []float64, startIdx, o
 }
 
 func (c *Core) alligatorOpenInternal(inHigh, inLow []float64, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift int32) (*ALLIGATORStream, error) {
-	sp := &ALLIGATORStream{core: c}
+	sp := &ALLIGATORStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outJaw [1]float64
 	var sink_outTeeth [1]float64

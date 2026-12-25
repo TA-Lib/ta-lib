@@ -598,22 +598,17 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class PercentileStream {
-      private Core core;
-      private int optInTimePeriod;
-      private double optInPercentile;
       private int lookbackTotal;
       private int rank;
       private int ring_Idx;
       private int maxIdx_ring;
-      private int sorted_Idx;
-      private int maxIdx_sorted;
       private double[] cb_ring;
       private double[] cb_sorted;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private PercentileStream( Core core ) { this.core = core; }
+      private PercentileStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -650,15 +645,10 @@
       }
 
       private PercentileStream( PercentileStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInPercentile = other.optInPercentile;
          this.lookbackTotal = other.lookbackTotal;
          this.rank = other.rank;
          this.ring_Idx = other.ring_Idx;
          this.maxIdx_ring = other.maxIdx_ring;
-         this.sorted_Idx = other.sorted_Idx;
-         this.maxIdx_sorted = other.maxIdx_sorted;
          this.cb_ring = other.cb_ring.clone();
          this.cb_sorted = other.cb_sorted.clone();
          this.cur_outReal = other.cur_outReal;
@@ -689,7 +679,7 @@
             throw failure("PERCENTILE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("PERCENTILE update", "inReal");
-         core.percentileStepImpl(this, inReal);
+         Core.percentileStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -739,9 +729,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -753,7 +741,7 @@
          return new PercentileStream(this);
       }
    }
-   private void percentileStepImpl( PercentileStream sp, double inReal )
+   private static void percentileStepImpl( PercentileStream sp, double inReal )
    {
       double newValue;
       double oldValue;
@@ -1058,14 +1046,10 @@
       if( capCb_sorted > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInPercentile = optInPercentile;
       sp.lookbackTotal = lookbackTotal;
       sp.rank = rank;
       sp.ring_Idx = ring_Idx;
       sp.maxIdx_ring = maxIdx_ring;
-      sp.sorted_Idx = sorted_Idx;
-      sp.maxIdx_sorted = maxIdx_sorted;
       sp.cb_ring = ring;
       sp.cb_sorted = sorted;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -1364,14 +1348,10 @@
       if( capCb_sorted > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInPercentile = optInPercentile;
       sp.lookbackTotal = lookbackTotal;
       sp.rank = rank;
       sp.ring_Idx = ring_Idx;
       sp.maxIdx_ring = maxIdx_ring;
-      sp.sorted_Idx = sorted_Idx;
-      sp.maxIdx_sorted = maxIdx_sorted;
       sp.cb_ring = ring;
       sp.cb_sorted = sorted;
       sp.cur_outReal = outReal[0];
@@ -1380,7 +1360,7 @@
    /* percentileOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    PercentileStream percentileOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInPercentile, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      PercentileStream sp = new PercentileStream(this);
+      PercentileStream sp = new PercentileStream();
       RetCode retCode = percentileOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInPercentile, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1395,7 +1375,7 @@
    /* Internal startIdx-anchored open behind percentileOpen (composition seam). */
    PercentileStream percentileOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInPercentile )
    {
-      PercentileStream sp = new PercentileStream(this);
+      PercentileStream sp = new PercentileStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

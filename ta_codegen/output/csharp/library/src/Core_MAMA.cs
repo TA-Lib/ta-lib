@@ -1051,7 +1051,6 @@ public partial class Core
    /// </remarks>
    public sealed class MamaStream
    {
-      internal Core core;
       internal double optInFastLimit;
       internal double optInSlowLimit;
       internal double period;
@@ -1106,7 +1105,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal MamaStream( Core core ) { this.core = core; }
+      internal MamaStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1143,7 +1142,6 @@ public partial class Core
 
       internal MamaStream( MamaStream other )
       {
-         this.core = other.core;
          this.optInFastLimit = other.optInFastLimit;
          this.optInSlowLimit = other.optInSlowLimit;
          this.period = other.period;
@@ -1231,7 +1229,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("MAMA", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MAMA", "update", nameof(inReal));
-         core.MamaStepImpl(this, inReal);
+         Core.MamaStepImpl(this, inReal);
          outRangeCount++;
          return new MamaValue(cur_outMAMA, cur_outFAMA);
       }
@@ -1379,7 +1377,7 @@ public partial class Core
       }
    }
 
-   private void MamaStepImpl( MamaStream sp, double inReal )
+   private static void MamaStepImpl( MamaStream sp, double inReal )
    {
       double tempReal;
       double tempReal2;
@@ -2013,7 +2011,7 @@ public partial class Core
    /* MamaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal MamaStream MamaOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, double optInFastLimit, double optInSlowLimit, out int outBegIdx, out int outNBElement, Span<double> outMAMA, Span<double> outFAMA )
    {
-      MamaStream sp = new MamaStream(this);
+      MamaStream sp = new MamaStream();
       RetCode retCode = MamaOpenImpl(sp, inReal, startIdx, optInFastLimit, optInSlowLimit, out outBegIdx, out outNBElement, outMAMA, outFAMA, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -2029,7 +2027,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind MamaOpen (composition seam). */
    internal MamaStream MamaOpenInternal( ReadOnlySpan<double> inReal, int startIdx, double optInFastLimit, double optInSlowLimit )
    {
-      MamaStream sp = new MamaStream(this);
+      MamaStream sp = new MamaStream();
       double[] sink_outMAMA = new double[1];
       double[] sink_outFAMA = new double[1];
       RetCode retCode = MamaOpenImpl(sp, inReal, startIdx, optInFastLimit, optInSlowLimit, out int outBegIdx, out int outNBElement, sink_outMAMA, sink_outFAMA, 0);

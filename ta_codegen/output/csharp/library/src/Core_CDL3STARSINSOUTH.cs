@@ -694,7 +694,6 @@ public partial class Core
    /// </remarks>
    public sealed class Cdl3starsinsouthStream
    {
-      internal Core core;
       internal double BodyLongPeriodTotal;
       internal double BodyShortPeriodTotal;
       internal double ShadowLongPeriodTotal;
@@ -739,7 +738,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal Cdl3starsinsouthStream( Core core ) { this.core = core; }
+      internal Cdl3starsinsouthStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -776,7 +775,6 @@ public partial class Core
 
       internal Cdl3starsinsouthStream( Cdl3starsinsouthStream other )
       {
-         this.core = other.core;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.BodyShortPeriodTotal = other.BodyShortPeriodTotal;
          this.ShadowLongPeriodTotal = other.ShadowLongPeriodTotal;
@@ -853,7 +851,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDL3STARSINSOUTH", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDL3STARSINSOUTH", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.Cdl3starsinsouthStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.Cdl3starsinsouthStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -931,7 +929,7 @@ public partial class Core
       }
    }
 
-   private void Cdl3starsinsouthStepImpl( Cdl3starsinsouthStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void Cdl3starsinsouthStepImpl( Cdl3starsinsouthStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double ShadowVeryShortPeriodTotalRange0;
       double ShadowVeryShortPeriodTotalTrailRange0;
@@ -1871,7 +1869,7 @@ public partial class Core
    /* Cdl3starsinsouthOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal Cdl3starsinsouthStream Cdl3starsinsouthOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      Cdl3starsinsouthStream sp = new Cdl3starsinsouthStream(this);
+      Cdl3starsinsouthStream sp = new Cdl3starsinsouthStream();
       RetCode retCode = Cdl3starsinsouthOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1887,7 +1885,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind Cdl3starsinsouthOpen (composition seam). */
    internal Cdl3starsinsouthStream Cdl3starsinsouthOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      Cdl3starsinsouthStream sp = new Cdl3starsinsouthStream(this);
+      Cdl3starsinsouthStream sp = new Cdl3starsinsouthStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = Cdl3starsinsouthOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

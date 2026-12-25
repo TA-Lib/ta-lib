@@ -258,13 +258,10 @@ func (c *Core) ROOFING(startIdx, endIdx int, inReal []float64, optInLPPeriod, op
 //
 // A stream belongs to one goroutine; [ROOFINGStream.Clone] forks it.
 type ROOFINGStream struct {
-	core           *Core
 	x1             float64
 	x2             float64
 	outRangeBegIdx int
 	outRangeCount  int
-	optInLPPeriod  int32
-	optInHPPeriod  int32
 	c0             float64
 	hp1            float64
 	a1             float64
@@ -465,8 +462,6 @@ func (c *Core) roofingOpenImpl(sp *ROOFINGStream, inReal []float64, startIdx, op
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
-	sp.optInLPPeriod = optInLPPeriod
-	sp.optInHPPeriod = optInHPPeriod
 	sp.c0 = c0
 	sp.x1 = x1
 	sp.x2 = x2
@@ -484,7 +479,7 @@ func (c *Core) roofingOpenImpl(sp *ROOFINGStream, inReal []float64, startIdx, op
 }
 
 func (c *Core) roofingOpenAndFillInternal(inReal []float64, startIdx, optInLPPeriod, optInHPPeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*ROOFINGStream, error) {
-	sp := &ROOFINGStream{core: c}
+	sp := &ROOFINGStream{}
 	if retCode := c.roofingOpenImpl(sp, inReal, startIdx, optInLPPeriod, optInHPPeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -494,7 +489,7 @@ func (c *Core) roofingOpenAndFillInternal(inReal []float64, startIdx, optInLPPer
 }
 
 func (c *Core) roofingOpenInternal(inReal []float64, startIdx, optInLPPeriod, optInHPPeriod int32) (*ROOFINGStream, error) {
-	sp := &ROOFINGStream{core: c}
+	sp := &ROOFINGStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.roofingOpenImpl(sp, inReal, startIdx, optInLPPeriod, optInHPPeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

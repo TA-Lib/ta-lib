@@ -229,19 +229,16 @@ func (c *Core) SWAK_BP(startIdx, endIdx int, inReal []float64, optInTimePeriod i
 //
 // A stream belongs to one goroutine; [SWAK_BPStream.Clone] forks it.
 type SWAK_BPStream struct {
-	core            *Core
-	x1              float64
-	x2              float64
-	outRangeBegIdx  int
-	outRangeCount   int
-	optInTimePeriod int32
-	optInDelta      float64
-	c0              float64
-	a1              float64
-	a2              float64
-	y1              float64
-	y2              float64
-	cur_outReal     float64
+	x1             float64
+	x2             float64
+	outRangeBegIdx int
+	outRangeCount  int
+	c0             float64
+	a1             float64
+	a2             float64
+	y1             float64
+	y2             float64
+	cur_outReal    float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.SWAK_BP]
@@ -399,8 +396,6 @@ func (c *Core) swakBpOpenImpl(sp *SWAK_BPStream, inReal []float64, startIdx, opt
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
-	sp.optInTimePeriod = optInTimePeriod
-	sp.optInDelta = optInDelta
 	sp.c0 = c0
 	sp.a1 = a1
 	sp.a2 = a2
@@ -413,7 +408,7 @@ func (c *Core) swakBpOpenImpl(sp *SWAK_BPStream, inReal []float64, startIdx, opt
 }
 
 func (c *Core) swakBpOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, optInDelta float64, outBegIdx, outNBElement *int32, outReal []float64) (*SWAK_BPStream, error) {
-	sp := &SWAK_BPStream{core: c}
+	sp := &SWAK_BPStream{}
 	if retCode := c.swakBpOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInDelta, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -423,7 +418,7 @@ func (c *Core) swakBpOpenAndFillInternal(inReal []float64, startIdx, optInTimePe
 }
 
 func (c *Core) swakBpOpenInternal(inReal []float64, startIdx, optInTimePeriod int32, optInDelta float64) (*SWAK_BPStream, error) {
-	sp := &SWAK_BPStream{core: c}
+	sp := &SWAK_BPStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.swakBpOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInDelta, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

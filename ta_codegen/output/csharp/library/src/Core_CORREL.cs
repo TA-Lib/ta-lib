@@ -725,7 +725,6 @@ public partial class Core
    /// </remarks>
    public sealed class CorrelStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double sumXY;
       internal double sumX;
@@ -749,7 +748,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CorrelStream( Core core ) { this.core = core; }
+      internal CorrelStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -786,7 +785,6 @@ public partial class Core
 
       internal CorrelStream( CorrelStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.sumXY = other.sumXY;
          this.sumX = other.sumX;
@@ -837,7 +835,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CORREL", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal0) || !double.IsFinite(inReal1) ) throw Core.NonFiniteBar("CORREL", "update", !double.IsFinite(inReal0) ? nameof(inReal0) : nameof(inReal1));
-         core.CorrelStepImpl(this, inReal0, inReal1);
+         Core.CorrelStepImpl(this, inReal0, inReal1);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1057,7 +1055,7 @@ public partial class Core
       }
    }
 
-   private void CorrelStepImpl( CorrelStream sp, double inReal0, double inReal1 )
+   private static void CorrelStepImpl( CorrelStream sp, double inReal0, double inReal1 )
    {
       double x;
       double y;
@@ -1552,7 +1550,7 @@ public partial class Core
    /* CorrelOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CorrelStream CorrelOpenAndFillInternal( ReadOnlySpan<double> inReal0, ReadOnlySpan<double> inReal1, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      CorrelStream sp = new CorrelStream(this);
+      CorrelStream sp = new CorrelStream();
       RetCode retCode = CorrelOpenImpl(sp, inReal0, inReal1, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1568,7 +1566,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CorrelOpen (composition seam). */
    internal CorrelStream CorrelOpenInternal( ReadOnlySpan<double> inReal0, ReadOnlySpan<double> inReal1, int startIdx, int optInTimePeriod )
    {
-      CorrelStream sp = new CorrelStream(this);
+      CorrelStream sp = new CorrelStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = CorrelOpenImpl(sp, inReal0, inReal1, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

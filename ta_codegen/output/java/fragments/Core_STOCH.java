@@ -1220,12 +1220,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class StochStream {
-      private Core core;
-      private int optInFastK_Period;
-      private int optInSlowK_Period;
-      private MAType optInSlowK_MAType;
-      private int optInSlowD_Period;
-      private MAType optInSlowD_MAType;
       private double lowest;
       private double highest;
       private int lowestIdx;
@@ -1244,7 +1238,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private StochStream( Core core ) { this.core = core; }
+      private StochStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -1281,12 +1275,6 @@
       }
 
       private StochStream( StochStream other ) {
-         this.core = other.core;
-         this.optInFastK_Period = other.optInFastK_Period;
-         this.optInSlowK_Period = other.optInSlowK_Period;
-         this.optInSlowK_MAType = other.optInSlowK_MAType;
-         this.optInSlowD_Period = other.optInSlowD_Period;
-         this.optInSlowD_MAType = other.optInSlowD_MAType;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.lowestIdx = other.lowestIdx;
@@ -1330,7 +1318,7 @@
          requireArgument("STOCH update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("STOCH update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.stochStepImpl(this, inHigh, inLow, inClose);
+         Core.stochStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.slowK = this.cur_outSlowK;
          out.slowD = this.cur_outSlowD;
@@ -1435,9 +1423,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1471,7 +1457,7 @@
       /** Signal line: SlowK smoothed by SlowD_Period MA. */
       public double slowD;
    }
-   private void stochStepImpl( StochStream sp, double inHigh, double inLow, double inClose )
+   private static void stochStepImpl( StochStream sp, double inHigh, double inLow, double inClose )
    {
       double tmp = 0.0;
       double cur_tempBuffer = 0.0;
@@ -1778,11 +1764,6 @@
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
          capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
-      sp.optInFastK_Period = optInFastK_Period;
-      sp.optInSlowK_Period = optInSlowK_Period;
-      sp.optInSlowK_MAType = optInSlowK_MAType;
-      sp.optInSlowD_Period = optInSlowD_Period;
-      sp.optInSlowD_MAType = optInSlowD_MAType;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.lowestIdx = lowestIdx;
@@ -1803,7 +1784,7 @@
    /* stochOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    StochStream stochOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType, MInteger outBegIdx, MInteger outNBElement, double outSlowK[], double outSlowD[] )
    {
-      StochStream sp = new StochStream(this);
+      StochStream sp = new StochStream();
       RetCode retCode = stochOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outSlowK, outSlowD, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1818,7 +1799,7 @@
    /* Internal startIdx-anchored open behind stochOpen (composition seam). */
    StochStream stochOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType )
    {
-      StochStream sp = new StochStream(this);
+      StochStream sp = new StochStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outSlowK = new double[1];

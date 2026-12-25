@@ -479,7 +479,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlmatholdStream {
-      private Core core;
       private double optInPenetration;
       private double[] BodyPeriodTotal;
       private double BodyPeriodTotalRange2;
@@ -520,7 +519,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlmatholdStream( Core core ) { this.core = core; }
+      private CdlmatholdStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -557,7 +556,6 @@
       }
 
       private CdlmatholdStream( CdlmatholdStream other ) {
-         this.core = other.core;
          this.optInPenetration = other.optInPenetration;
          this.BodyPeriodTotal = other.BodyPeriodTotal.clone();
          this.BodyPeriodTotalRange2 = other.BodyPeriodTotalRange2;
@@ -622,7 +620,7 @@
             throw failure("CDLMATHOLD update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLMATHOLD update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlmatholdStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlmatholdStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -682,9 +680,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -696,7 +692,7 @@
          return new CdlmatholdStream(this);
       }
    }
-   private void cdlmatholdStepImpl( CdlmatholdStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlmatholdStepImpl( CdlmatholdStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double BodyPeriodTotalRange1;
       double BodyPeriodTotalTrailRange1;
@@ -1185,7 +1181,7 @@
    /* cdlmatholdOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlmatholdStream cdlmatholdOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlmatholdStream sp = new CdlmatholdStream(this);
+      CdlmatholdStream sp = new CdlmatholdStream();
       RetCode retCode = cdlmatholdOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1200,7 +1196,7 @@
    /* Internal startIdx-anchored open behind cdlmatholdOpen (composition seam). */
    CdlmatholdStream cdlmatholdOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration )
    {
-      CdlmatholdStream sp = new CdlmatholdStream(this);
+      CdlmatholdStream sp = new CdlmatholdStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];

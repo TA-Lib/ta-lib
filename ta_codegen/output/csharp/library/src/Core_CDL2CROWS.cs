@@ -626,7 +626,6 @@ public partial class Core
    /// </remarks>
    public sealed class Cdl2crowsStream
    {
-      internal Core core;
       internal double BodyLongPeriodTotal;
       internal double lag1_inOpen;
       internal double lag2_inOpen;
@@ -646,7 +645,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal Cdl2crowsStream( Core core ) { this.core = core; }
+      internal Cdl2crowsStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -683,7 +682,6 @@ public partial class Core
 
       internal Cdl2crowsStream( Cdl2crowsStream other )
       {
-         this.core = other.core;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
          this.lag2_inOpen = other.lag2_inOpen;
@@ -731,7 +729,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDL2CROWS", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDL2CROWS", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.Cdl2crowsStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.Cdl2crowsStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -793,7 +791,7 @@ public partial class Core
       }
    }
 
-   private void Cdl2crowsStepImpl( Cdl2crowsStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void Cdl2crowsStepImpl( Cdl2crowsStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int BodyLong_rangeType = sp.cs_BodyLong_rangeType;
@@ -1534,7 +1532,7 @@ public partial class Core
    /* Cdl2crowsOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal Cdl2crowsStream Cdl2crowsOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      Cdl2crowsStream sp = new Cdl2crowsStream(this);
+      Cdl2crowsStream sp = new Cdl2crowsStream();
       RetCode retCode = Cdl2crowsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1550,7 +1548,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind Cdl2crowsOpen (composition seam). */
    internal Cdl2crowsStream Cdl2crowsOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      Cdl2crowsStream sp = new Cdl2crowsStream(this);
+      Cdl2crowsStream sp = new Cdl2crowsStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = Cdl2crowsOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

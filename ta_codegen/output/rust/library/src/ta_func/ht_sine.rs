@@ -732,9 +732,9 @@ struct HtSineStreamState {
     detrender_Even: [f64; 3 as usize],
     ringCap_trailingWMAIdx: usize,
     prev_detrender_Odd: f64,
-    ring_trailingWMAIdx_inReal: Vec<f64>,
+    ring_trailingWMAIdx_inReal: Box<[f64]>,
     prev_detrender_Even: f64,
-    cb_smoothPrice: Vec<f64>,
+    cb_smoothPrice: Box<[f64]>,
     prev_detrender_input_Odd: f64,
     _pad0: u64,
     prev_detrender_input_Even: f64,
@@ -858,8 +858,8 @@ struct HtSineStreamState {
     streamParity: usize,
     ringPos_trailingWMAIdx: usize,
     ringCap_trailingWMAIdx: usize,
-    ring_trailingWMAIdx_inReal: Vec<f64>,
-    cb_smoothPrice: Vec<f64>,
+    ring_trailingWMAIdx_inReal: Box<[f64]>,
+    cb_smoothPrice: Box<[f64]>,
     cur_outSine: f64,
     cur_outLeadSine: f64,
 }
@@ -1644,8 +1644,8 @@ impl Core {
             cur_outLeadSine: outLeadSine[(*outNBElement - 1) * outStride],
             ringPos_trailingWMAIdx: 0_usize,
             ringCap_trailingWMAIdx: cap_trailingWMAIdx as usize,
-            ring_trailingWMAIdx_inReal,
-            cb_smoothPrice: smoothPrice,
+            ring_trailingWMAIdx_inReal: ring_trailingWMAIdx_inReal.into_boxed_slice(),
+            cb_smoothPrice: smoothPrice.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]

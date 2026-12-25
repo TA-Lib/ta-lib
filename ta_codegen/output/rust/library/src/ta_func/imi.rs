@@ -291,8 +291,8 @@ struct ImiStreamState {
     optInTimePeriod: i32,
     winPos_i: usize,
     winCap_i: usize,
-    win_i_inOpen: Vec<f64>,
-    win_i_inClose: Vec<f64>,
+    win_i_inOpen: Box<[f64]>,
+    win_i_inClose: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -407,8 +407,8 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             winPos_i: 0_usize,
             winCap_i: cap_i as usize,
-            win_i_inOpen,
-            win_i_inClose,
+            win_i_inOpen: win_i_inOpen.into_boxed_slice(),
+            win_i_inClose: win_i_inClose.into_boxed_slice(),
         };
         Ok(ImiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

@@ -517,7 +517,7 @@ struct MassiStreamState {
     ema1: f64,
     maxIdx_ratioRing: usize,
     ema2: f64,
-    cb_ratioRing: Vec<f64>,
+    cb_ratioRing: Box<[f64]>,
     total: f64,
     _pad0: u64,
     cur_outReal: f64,
@@ -533,7 +533,7 @@ struct MassiStreamState {
     total: f64,
     ratioRing_Idx: usize,
     maxIdx_ratioRing: usize,
-    cb_ratioRing: Vec<f64>,
+    cb_ratioRing: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -814,7 +814,7 @@ impl Core {
             ratioRing_Idx,
             maxIdx_ratioRing,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            cb_ratioRing: ratioRing,
+            cb_ratioRing: ratioRing.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
         };

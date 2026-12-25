@@ -1212,11 +1212,8 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class BbandsStream {
-      private Core core;
-      private int optInTimePeriod;
       private double optInNbDevUp;
       private double optInNbDevDn;
-      private MAType optInMAType;
       private double cur_outRealUpperBand;
       private double cur_outRealMiddleBand;
       private double cur_outRealLowerBand;
@@ -1226,7 +1223,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private BbandsStream( Core core ) { this.core = core; }
+      private BbandsStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -1263,11 +1260,8 @@
       }
 
       private BbandsStream( BbandsStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInNbDevUp = other.optInNbDevUp;
          this.optInNbDevDn = other.optInNbDevDn;
-         this.optInMAType = other.optInMAType;
          this.cur_outRealUpperBand = other.cur_outRealUpperBand;
          this.cur_outRealMiddleBand = other.cur_outRealMiddleBand;
          this.cur_outRealLowerBand = other.cur_outRealLowerBand;
@@ -1302,7 +1296,7 @@
          requireArgument("BBANDS update", "out", out);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("BBANDS update", "inReal");
-         core.bbandsStepImpl(this, inReal);
+         Core.bbandsStepImpl(this, inReal);
          this.outRangeCount++;
          out.realUpperBand = this.cur_outRealUpperBand;
          out.realMiddleBand = this.cur_outRealMiddleBand;
@@ -1370,9 +1364,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1408,7 +1400,7 @@
       /** Middle band minus nbDevDn standard deviations. */
       public double realLowerBand;
    }
-   private void bbandsStepImpl( BbandsStream sp, double inReal )
+   private static void bbandsStepImpl( BbandsStream sp, double inReal )
    {
       double tempReal = 0.0;
       double tempReal2 = 0.0;
@@ -1532,10 +1524,8 @@
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInNbDevUp = optInNbDevUp;
       sp.optInNbDevDn = optInNbDevDn;
-      sp.optInMAType = optInMAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.isSma = isSma;
@@ -1547,7 +1537,7 @@
    /* bbandsOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    BbandsStream bbandsOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
    {
-      BbandsStream sp = new BbandsStream(this);
+      BbandsStream sp = new BbandsStream();
       RetCode retCode = bbandsOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1562,7 +1552,7 @@
    /* Internal startIdx-anchored open behind bbandsOpen (composition seam). */
    BbandsStream bbandsOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType )
    {
-      BbandsStream sp = new BbandsStream(this);
+      BbandsStream sp = new BbandsStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outRealUpperBand = new double[1];

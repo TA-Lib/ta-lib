@@ -641,8 +641,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class FramaStream {
-      private Core core;
-      private int optInTimePeriod;
       private double expScale;
       private double preHigh;
       private double preLow;
@@ -658,7 +656,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private FramaStream( Core core ) { this.core = core; }
+      private FramaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -695,8 +693,6 @@
       }
 
       private FramaStream( FramaStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.expScale = other.expScale;
          this.preHigh = other.preHigh;
          this.preLow = other.preLow;
@@ -736,7 +732,7 @@
             throw failure("FRAMA update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("FRAMA update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.framaStepImpl(this, inHigh, inLow);
+         Core.framaStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -827,9 +823,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -841,7 +835,7 @@
          return new FramaStream(this);
       }
    }
-   private void framaStepImpl( FramaStream sp, double inHigh, double inLow )
+   private static void framaStepImpl( FramaStream sp, double inHigh, double inLow )
    {
       double tmpHigh;
       double tmpLow;
@@ -1140,7 +1134,6 @@
       if( capCb_slot > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.expScale = expScale;
       sp.preHigh = preHigh;
       sp.preLow = preLow;
@@ -1158,7 +1151,7 @@
    /* framaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    FramaStream framaOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      FramaStream sp = new FramaStream(this);
+      FramaStream sp = new FramaStream();
       RetCode retCode = framaOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1173,7 +1166,7 @@
    /* Internal startIdx-anchored open behind framaOpen (composition seam). */
    FramaStream framaOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod )
    {
-      FramaStream sp = new FramaStream(this);
+      FramaStream sp = new FramaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

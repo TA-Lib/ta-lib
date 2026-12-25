@@ -426,7 +426,7 @@ struct SmaStreamState {
     advancedCount: usize,
     ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
-    ring_trailingIdx_inReal: Vec<f64>,
+    ring_trailingIdx_inReal: Box<[f64]>,
     optInTimePeriod: i32,
 }
 
@@ -440,7 +440,7 @@ struct SmaStreamState {
     advancedCount: usize,
     ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
-    ring_trailingIdx_inReal: Vec<f64>,
+    ring_trailingIdx_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -578,7 +578,7 @@ impl Core {
                 advancedCount: 0_usize,
                 ringPos_trailingIdx: 0_usize,
                 ringCap_trailingIdx: 0_usize,
-                ring_trailingIdx_inReal: vec![0.0_f64; 1],
+                ring_trailingIdx_inReal: vec![0.0_f64; 1].into_boxed_slice(),
             };
             *outBegIdx = fillLb;
             *outNBElement = historyLen - fillLb;
@@ -686,7 +686,7 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             ringPos_trailingIdx: 0_usize,
             ringCap_trailingIdx: cap_trailingIdx as usize,
-            ring_trailingIdx_inReal,
+            ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
         };
         Ok(SmaStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }
@@ -982,7 +982,7 @@ impl SmaStream {
 
     pub(crate) fn tape_detach(&mut self) -> usize {
         let mut reach: usize = 0;
-        self.state.ring_trailingIdx_inReal = Vec::new();
+        self.state.ring_trailingIdx_inReal = Box::default();
         if self.state.ringCap_trailingIdx > reach {
             reach = self.state.ringCap_trailingIdx;
         }

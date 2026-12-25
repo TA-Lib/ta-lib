@@ -1245,9 +1245,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class PsoStream {
-      private Core core;
-      private int optInFastK_Period;
-      private int optInEMAPeriod;
       private double emaK;
       private double emaBeta;
       private double highest;
@@ -1267,7 +1264,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private PsoStream( Core core ) { this.core = core; }
+      private PsoStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -1304,9 +1301,6 @@
       }
 
       private PsoStream( PsoStream other ) {
-         this.core = other.core;
-         this.optInFastK_Period = other.optInFastK_Period;
-         this.optInEMAPeriod = other.optInEMAPeriod;
          this.emaK = other.emaK;
          this.emaBeta = other.emaBeta;
          this.highest = other.highest;
@@ -1350,7 +1344,7 @@
             throw failure("PSO update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("PSO update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.psoStepImpl(this, inHigh, inLow, inClose);
+         Core.psoStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -1442,9 +1436,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1456,7 +1448,7 @@
          return new PsoStream(this);
       }
    }
-   private void psoStepImpl( PsoStream sp, double inHigh, double inLow, double inClose )
+   private static void psoStepImpl( PsoStream sp, double inHigh, double inLow, double inClose )
    {
       double tmp;
       double fastK;
@@ -1826,8 +1818,6 @@
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
          capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
-      sp.optInFastK_Period = optInFastK_Period;
-      sp.optInEMAPeriod = optInEMAPeriod;
       sp.emaK = emaK;
       sp.emaBeta = emaBeta;
       sp.highest = highest;
@@ -1849,7 +1839,7 @@
    /* psoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    PsoStream psoOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInEMAPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      PsoStream sp = new PsoStream(this);
+      PsoStream sp = new PsoStream();
       RetCode retCode = psoOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInEMAPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1864,7 +1854,7 @@
    /* Internal startIdx-anchored open behind psoOpen (composition seam). */
    PsoStream psoOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInEMAPeriod )
    {
-      PsoStream sp = new PsoStream(this);
+      PsoStream sp = new PsoStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

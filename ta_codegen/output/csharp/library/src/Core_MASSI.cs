@@ -704,9 +704,6 @@ public partial class Core
    /// </remarks>
    public sealed class MassiStream
    {
-      internal Core core;
-      internal int optInFastPeriod;
-      internal int optInSlowPeriod;
       internal double optInK_1;
       internal double emaBeta;
       internal double ema1;
@@ -719,7 +716,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal MassiStream( Core core ) { this.core = core; }
+      internal MassiStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -756,9 +753,6 @@ public partial class Core
 
       internal MassiStream( MassiStream other )
       {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
          this.optInK_1 = other.optInK_1;
          this.emaBeta = other.emaBeta;
          this.ema1 = other.ema1;
@@ -797,7 +791,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("MASSI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("MASSI", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.MassiStepImpl(this, inHigh, inLow);
+         Core.MassiStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return cur_outReal;
       }
@@ -857,7 +851,7 @@ public partial class Core
       }
    }
 
-   private void MassiStepImpl( MassiStream sp, double inHigh, double inLow )
+   private static void MassiStepImpl( MassiStream sp, double inHigh, double inLow )
    {
       double hl;
       double ratio;
@@ -1096,8 +1090,6 @@ public partial class Core
       if( capCb_ratioRing > historyLen + 1 ) {
          return RetCode.InternalError;
       }
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
       sp.optInK_1 = optInK_1;
       sp.emaBeta = emaBeta;
       sp.ema1 = ema1;
@@ -1113,7 +1105,7 @@ public partial class Core
    /* MassiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal MassiStream MassiOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInFastPeriod, int optInSlowPeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      MassiStream sp = new MassiStream(this);
+      MassiStream sp = new MassiStream();
       RetCode retCode = MassiOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1129,7 +1121,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind MassiOpen (composition seam). */
    internal MassiStream MassiOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInFastPeriod, int optInSlowPeriod )
    {
-      MassiStream sp = new MassiStream(this);
+      MassiStream sp = new MassiStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = MassiOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

@@ -689,7 +689,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class AccbandsStream {
-      private Core core;
       private int optInTimePeriod;
       private double periodTotalUpper;
       private double periodTotalMiddle;
@@ -711,7 +710,7 @@
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private AccbandsStream( Core core ) { this.core = core; }
+      private AccbandsStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -751,7 +750,6 @@
       }
 
       private AccbandsStream( AccbandsStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotalUpper = other.periodTotalUpper;
          this.periodTotalMiddle = other.periodTotalMiddle;
@@ -793,7 +791,7 @@
       public void update( double inHigh, double inLow, double inClose, AccbandsOut out ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inHigh) && Double.isFinite(inLow) && Double.isFinite(inClose) ) {
             requireArgument("ACCBANDS update", "out", out);
-            core.accbandsStepImpl(this, inHigh, inLow, inClose);
+            Core.accbandsStepImpl(this, inHigh, inLow, inClose);
             this.outRangeCount++;
          } else {
             updateEvent(inHigh, inLow, inClose, out);
@@ -822,7 +820,7 @@
          requireArgument("ACCBANDS update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("ACCBANDS update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.accbandsStepImpl(this, inHigh, inLow, inClose);
+         Core.accbandsStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          runEvents();
       }
@@ -907,9 +905,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1143,7 +1139,7 @@
       return l0 + l1 + (l2 + l3);
    }
 
-   private void accbandsStepImpl( AccbandsStream sp, double inHigh, double inLow, double inClose )
+   private static void accbandsStepImpl( AccbandsStream sp, double inHigh, double inLow, double inClose )
    {
       double tempUpper;
       double tempLower;
@@ -1429,7 +1425,7 @@
    /* accbandsOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AccbandsStream accbandsOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
    {
-      AccbandsStream sp = new AccbandsStream(this);
+      AccbandsStream sp = new AccbandsStream();
       RetCode retCode = accbandsOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1445,7 +1441,7 @@
    /* Internal startIdx-anchored open behind accbandsOpen (composition seam). */
    AccbandsStream accbandsOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      AccbandsStream sp = new AccbandsStream(this);
+      AccbandsStream sp = new AccbandsStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outRealUpperBand = new double[1];

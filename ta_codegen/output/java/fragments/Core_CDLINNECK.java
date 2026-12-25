@@ -382,7 +382,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlinneckStream {
-      private Core core;
       private double EqualPeriodTotal;
       private double BodyLongPeriodTotal;
       private double lag1_inOpen;
@@ -407,7 +406,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlinneckStream( Core core ) { this.core = core; }
+      private CdlinneckStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -444,7 +443,6 @@
       }
 
       private CdlinneckStream( CdlinneckStream other ) {
-         this.core = other.core;
          this.EqualPeriodTotal = other.EqualPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
@@ -493,7 +491,7 @@
             throw failure("CDLINNECK update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLINNECK update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlinneckStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlinneckStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -543,9 +541,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -557,7 +553,7 @@
          return new CdlinneckStream(this);
       }
    }
-   private void cdlinneckStepImpl( CdlinneckStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlinneckStepImpl( CdlinneckStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_EqualTrailingIdx;
@@ -884,7 +880,7 @@
    /* cdlinneckOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlinneckStream cdlinneckOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlinneckStream sp = new CdlinneckStream(this);
+      CdlinneckStream sp = new CdlinneckStream();
       RetCode retCode = cdlinneckOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -899,7 +895,7 @@
    /* Internal startIdx-anchored open behind cdlinneckOpen (composition seam). */
    CdlinneckStream cdlinneckOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlinneckStream sp = new CdlinneckStream(this);
+      CdlinneckStream sp = new CdlinneckStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];

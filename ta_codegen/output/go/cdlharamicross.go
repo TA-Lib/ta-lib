@@ -307,7 +307,6 @@ func (c *Core) CDLHARAMICROSS(startIdx, endIdx int, inOpen, inHigh, inLow, inClo
 //
 // A stream belongs to one goroutine; [CDLHARAMICROSSStream.Clone] forks it.
 type CDLHARAMICROSSStream struct {
-	core                             *Core
 	lag1_inOpen                      float64
 	lag1_inHigh                      float64
 	lag1_inLow                       float64
@@ -1074,7 +1073,7 @@ func (c *Core) cdlharamicrossOpenSinkFrame(sp *CDLHARAMICROSSStream, inOpen, inH
 }
 
 func (c *Core) cdlharamicrossOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLHARAMICROSSStream, error) {
-	sp := &CDLHARAMICROSSStream{core: c}
+	sp := &CDLHARAMICROSSStream{}
 	if retCode := c.cdlharamicrossOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1084,7 +1083,7 @@ func (c *Core) cdlharamicrossOpenAndFillInternal(inOpen, inHigh, inLow, inClose 
 }
 
 func (c *Core) cdlharamicrossOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLHARAMICROSSStream, error) {
-	sp := &CDLHARAMICROSSStream{core: c}
+	sp := &CDLHARAMICROSSStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlharamicrossOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

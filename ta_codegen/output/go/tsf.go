@@ -231,7 +231,6 @@ func (c *Core) TSF(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [TSFStream.Clone] forks it.
 type TSFStream struct {
-	core            *Core
 	optInTimePeriod int32
 	lookbackTotal   int32
 	trailingIdx     int32
@@ -553,7 +552,7 @@ func (c *Core) tsfOpenImpl(sp *TSFStream, inReal []float64, startIdx, optInTimeP
 }
 
 func (c *Core) tsfOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*TSFStream, error) {
-	sp := &TSFStream{core: c}
+	sp := &TSFStream{}
 	if retCode := c.tsfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -563,7 +562,7 @@ func (c *Core) tsfOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 }
 
 func (c *Core) tsfOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*TSFStream, error) {
-	sp := &TSFStream{core: c}
+	sp := &TSFStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.tsfOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

@@ -677,8 +677,6 @@ public partial class Core
    /// </remarks>
    public sealed class SupertrendStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double optInMultiplier;
       internal int isUptrend;
       internal double prevATR;
@@ -693,7 +691,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal SupertrendStream( Core core ) { this.core = core; }
+      internal SupertrendStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -730,8 +728,6 @@ public partial class Core
 
       internal SupertrendStream( SupertrendStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInMultiplier = other.optInMultiplier;
          this.isUptrend = other.isUptrend;
          this.prevATR = other.prevATR;
@@ -772,7 +768,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("SUPERTREND", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("SUPERTREND", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.SupertrendStepImpl(this, inHigh, inLow, inClose);
+         Core.SupertrendStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return new SupertrendValue(cur_outSupertrend, cur_outTrend);
       }
@@ -882,7 +878,7 @@ public partial class Core
       }
    }
 
-   private void SupertrendStepImpl( SupertrendStream sp, double inHigh, double inLow, double inClose )
+   private static void SupertrendStepImpl( SupertrendStream sp, double inHigh, double inLow, double inClose )
    {
       double val2;
       double val3;
@@ -1131,7 +1127,6 @@ public partial class Core
       outBegIdx = startIdx;
       outNBElement = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInMultiplier = optInMultiplier;
       sp.isUptrend = isUptrend;
       sp.prevATR = prevATR;
@@ -1149,7 +1144,7 @@ public partial class Core
    /* SupertrendOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal SupertrendStream SupertrendOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, double optInMultiplier, out int outBegIdx, out int outNBElement, Span<double> outSupertrend, Span<int> outTrend )
    {
-      SupertrendStream sp = new SupertrendStream(this);
+      SupertrendStream sp = new SupertrendStream();
       RetCode retCode = SupertrendOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, out outBegIdx, out outNBElement, outSupertrend, outTrend, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1165,7 +1160,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind SupertrendOpen (composition seam). */
    internal SupertrendStream SupertrendOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, double optInMultiplier )
    {
-      SupertrendStream sp = new SupertrendStream(this);
+      SupertrendStream sp = new SupertrendStream();
       double[] sink_outSupertrend = new double[1];
       int[] sink_outTrend = new int[1];
       RetCode retCode = SupertrendOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, out int outBegIdx, out int outNBElement, sink_outSupertrend, sink_outTrend, 0);

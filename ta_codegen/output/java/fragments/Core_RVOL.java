@@ -523,7 +523,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class RvolStream {
-      private Core core;
       private int optInTimePeriod;
       private double periodTotal;
       private double trailingVolume;
@@ -542,7 +541,7 @@
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private RvolStream( Core core ) { this.core = core; }
+      private RvolStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -582,7 +581,6 @@
       }
 
       private RvolStream( RvolStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
          this.trailingVolume = other.trailingVolume;
@@ -620,7 +618,7 @@
        */
       public double update( double inVolume ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inVolume) ) {
-            core.rvolStepImpl(this, inVolume);
+            Core.rvolStepImpl(this, inVolume);
             this.outRangeCount++;
          } else {
             updateEvent(inVolume);
@@ -643,7 +641,7 @@
             throw failure("RVOL update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inVolume) )
             throw nonFiniteBar("RVOL update", "inVolume");
-         core.rvolStepImpl(this, inVolume);
+         Core.rvolStepImpl(this, inVolume);
          this.outRangeCount++;
          runEvents();
       }
@@ -684,9 +682,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -725,7 +721,7 @@
       return tempReal;
    }
 
-   private void rvolStepImpl( RvolStream sp, double inVolume )
+   private static void rvolStepImpl( RvolStream sp, double inVolume )
    {
       double baseline;
       double todayVolume;
@@ -899,7 +895,7 @@
    /* rvolOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    RvolStream rvolOpenAndFillInternal( double inVolume[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      RvolStream sp = new RvolStream(this);
+      RvolStream sp = new RvolStream();
       RetCode retCode = rvolOpenImpl(sp, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -915,7 +911,7 @@
    /* Internal startIdx-anchored open behind rvolOpen (composition seam). */
    RvolStream rvolOpenInternal( double inVolume[], int startIdx, int optInTimePeriod )
    {
-      RvolStream sp = new RvolStream(this);
+      RvolStream sp = new RvolStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

@@ -493,11 +493,6 @@ public partial class Core
    /// </remarks>
    public sealed class MaenvStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
-      internal double optInPercentUp;
-      internal double optInPercentDn;
-      internal MAType optInMAType;
       internal double cur_outRealUpperBand;
       internal double cur_outRealMiddleBand;
       internal double cur_outRealLowerBand;
@@ -507,7 +502,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal MaenvStream( Core core ) { this.core = core; }
+      internal MaenvStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -544,11 +539,6 @@ public partial class Core
 
       internal MaenvStream( MaenvStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInPercentUp = other.optInPercentUp;
-         this.optInPercentDn = other.optInPercentDn;
-         this.optInMAType = other.optInMAType;
          this.cur_outRealUpperBand = other.cur_outRealUpperBand;
          this.cur_outRealMiddleBand = other.cur_outRealMiddleBand;
          this.cur_outRealLowerBand = other.cur_outRealLowerBand;
@@ -582,7 +572,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("MAENV", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MAENV", "update", nameof(inReal));
-         core.MaenvStepImpl(this, inReal);
+         Core.MaenvStepImpl(this, inReal);
          outRangeCount++;
          return new MaenvValue(cur_outRealUpperBand, cur_outRealMiddleBand, cur_outRealLowerBand);
       }
@@ -635,7 +625,7 @@ public partial class Core
       }
    }
 
-   private void MaenvStepImpl( MaenvStream sp, double inReal )
+   private static void MaenvStepImpl( MaenvStream sp, double inReal )
    {
       double middle = 0.0;
       double cur_outRealMiddleBand = 0.0;
@@ -717,10 +707,6 @@ public partial class Core
       if( outNBElement < 1 ) {
          return RetCode.InsufficientHistory;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInPercentUp = optInPercentUp;
-      sp.optInPercentDn = optInPercentDn;
-      sp.optInMAType = optInMAType;
       sp.sub0 = sub0;
       sp.dnFactor = dnFactor;
       sp.upFactor = upFactor;
@@ -733,7 +719,7 @@ public partial class Core
    /* MaenvOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal MaenvStream MaenvOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInPercentUp, double optInPercentDn, MAType optInMAType, out int outBegIdx, out int outNBElement, Span<double> outRealUpperBand, Span<double> outRealMiddleBand, Span<double> outRealLowerBand )
    {
-      MaenvStream sp = new MaenvStream(this);
+      MaenvStream sp = new MaenvStream();
       RetCode retCode = MaenvOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, out outBegIdx, out outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -749,7 +735,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind MaenvOpen (composition seam). */
    internal MaenvStream MaenvOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInPercentUp, double optInPercentDn, MAType optInMAType )
    {
-      MaenvStream sp = new MaenvStream(this);
+      MaenvStream sp = new MaenvStream();
       double[] sink_outRealUpperBand = new double[1];
       double[] sink_outRealMiddleBand = new double[1];
       double[] sink_outRealLowerBand = new double[1];

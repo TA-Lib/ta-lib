@@ -333,15 +333,13 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class StddevStream {
-      private Core core;
-      private int optInTimePeriod;
       private double optInNbDev;
       private double cur_outReal;
       private VarStream sub0;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private StddevStream( Core core ) { this.core = core; }
+      private StddevStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -378,8 +376,6 @@
       }
 
       private StddevStream( StddevStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInNbDev = other.optInNbDev;
          this.cur_outReal = other.cur_outReal;
          this.sub0 = new VarStream(other.sub0);
@@ -410,7 +406,7 @@
             throw failure("STDDEV update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("STDDEV update", "inReal");
-         core.stddevStepImpl(this, inReal);
+         Core.stddevStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -451,9 +447,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -465,7 +459,7 @@
          return new StddevStream(this);
       }
    }
-   private void stddevStepImpl( StddevStream sp, double inReal )
+   private static void stddevStepImpl( StddevStream sp, double inReal )
    {
       double cur_outReal = 0.0;
       /* Pipeline the new bar through the sub-streams (batch tail order). */
@@ -552,7 +546,6 @@
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInNbDev = optInNbDev;
       sp.sub0 = sub0;
       sp.cur_outReal = sc_outReal[outNBElement.value - 1];
@@ -561,7 +554,7 @@
    /* stddevOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    StddevStream stddevOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDev, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      StddevStream sp = new StddevStream(this);
+      StddevStream sp = new StddevStream();
       RetCode retCode = stddevOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -576,7 +569,7 @@
    /* Internal startIdx-anchored open behind stddevOpen (composition seam). */
    StddevStream stddevOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDev )
    {
-      StddevStream sp = new StddevStream(this);
+      StddevStream sp = new StddevStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

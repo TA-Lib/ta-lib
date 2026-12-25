@@ -151,7 +151,6 @@ func (c *Core) PVI(startIdx, endIdx int, inClose, inVolume, outReal []float64) (
 //
 // A stream belongs to one goroutine; [PVIStream.Clone] forks it.
 type PVIStream struct {
-	core           *Core
 	prevClose      float64
 	prevVolume     float64
 	outRangeBegIdx int
@@ -294,7 +293,7 @@ func (c *Core) pviOpenImpl(sp *PVIStream, inClose, inVolume []float64, startIdx 
 }
 
 func (c *Core) pviOpenAndFillInternal(inClose, inVolume []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*PVIStream, error) {
-	sp := &PVIStream{core: c}
+	sp := &PVIStream{}
 	if retCode := c.pviOpenImpl(sp, inClose, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -304,7 +303,7 @@ func (c *Core) pviOpenAndFillInternal(inClose, inVolume []float64, startIdx int3
 }
 
 func (c *Core) pviOpenInternal(inClose, inVolume []float64, startIdx int32) (*PVIStream, error) {
-	sp := &PVIStream{core: c}
+	sp := &PVIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.pviOpenImpl(sp, inClose, inVolume, startIdx, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

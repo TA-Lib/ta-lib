@@ -606,7 +606,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdlsticksandwichStream
    {
-      internal Core core;
       internal double EqualPeriodTotal;
       internal double lag1_inOpen;
       internal double lag2_inOpen;
@@ -627,7 +626,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdlsticksandwichStream( Core core ) { this.core = core; }
+      internal CdlsticksandwichStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -664,7 +663,6 @@ public partial class Core
 
       internal CdlsticksandwichStream( CdlsticksandwichStream other )
       {
-         this.core = other.core;
          this.EqualPeriodTotal = other.EqualPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
          this.lag2_inOpen = other.lag2_inOpen;
@@ -713,7 +711,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLSTICKSANDWICH", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLSTICKSANDWICH", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdlsticksandwichStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdlsticksandwichStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -772,7 +770,7 @@ public partial class Core
       }
    }
 
-   private void CdlsticksandwichStepImpl( CdlsticksandwichStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdlsticksandwichStepImpl( CdlsticksandwichStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_EqualTrailingIdx;
       int Equal_rangeType = sp.cs_Equal_rangeType;
@@ -1491,7 +1489,7 @@ public partial class Core
    /* CdlsticksandwichOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdlsticksandwichStream CdlsticksandwichOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdlsticksandwichStream sp = new CdlsticksandwichStream(this);
+      CdlsticksandwichStream sp = new CdlsticksandwichStream();
       RetCode retCode = CdlsticksandwichOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1507,7 +1505,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdlsticksandwichOpen (composition seam). */
    internal CdlsticksandwichStream CdlsticksandwichOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdlsticksandwichStream sp = new CdlsticksandwichStream(this);
+      CdlsticksandwichStream sp = new CdlsticksandwichStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdlsticksandwichOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

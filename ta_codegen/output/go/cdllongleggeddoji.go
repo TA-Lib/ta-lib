@@ -290,7 +290,6 @@ func (c *Core) CDLLONGLEGGEDDOJI(startIdx, endIdx int, inOpen, inHigh, inLow, in
 //
 // A stream belongs to one goroutine; [CDLLONGLEGGEDDOJIStream.Clone] forks it.
 type CDLLONGLEGGEDDOJIStream struct {
-	core                               *Core
 	BodyDojiPeriodTotal                float64
 	ShadowLongPeriodTotal              float64
 	ringPos_BodyDojiTrailingIdx        int32
@@ -1023,7 +1022,7 @@ func (c *Core) cdllongleggeddojiOpenSinkFrame(sp *CDLLONGLEGGEDDOJIStream, inOpe
 }
 
 func (c *Core) cdllongleggeddojiOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLLONGLEGGEDDOJIStream, error) {
-	sp := &CDLLONGLEGGEDDOJIStream{core: c}
+	sp := &CDLLONGLEGGEDDOJIStream{}
 	if retCode := c.cdllongleggeddojiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1033,7 +1032,7 @@ func (c *Core) cdllongleggeddojiOpenAndFillInternal(inOpen, inHigh, inLow, inClo
 }
 
 func (c *Core) cdllongleggeddojiOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLLONGLEGGEDDOJIStream, error) {
-	sp := &CDLLONGLEGGEDDOJIStream{core: c}
+	sp := &CDLLONGLEGGEDDOJIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdllongleggeddojiOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

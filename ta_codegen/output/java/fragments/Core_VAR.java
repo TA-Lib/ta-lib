@@ -513,9 +513,7 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class VarStream {
-      private Core core;
       private int optInTimePeriod;
-      private double optInNbDev;
       private double shift;
       private double periodTotal1;
       private double periodTotal2;
@@ -533,7 +531,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private VarStream( Core core ) { this.core = core; }
+      private VarStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -570,9 +568,7 @@
       }
 
       private VarStream( VarStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
-         this.optInNbDev = other.optInNbDev;
          this.shift = other.shift;
          this.periodTotal1 = other.periodTotal1;
          this.periodTotal2 = other.periodTotal2;
@@ -614,7 +610,7 @@
             throw failure("VAR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("VAR update", "inReal");
-         core.varStepImpl(this, inReal);
+         Core.varStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -740,9 +736,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -754,7 +748,7 @@
          return new VarStream(this);
       }
    }
-   private void varStepImpl( VarStream sp, double inReal )
+   private static void varStepImpl( VarStream sp, double inReal )
    {
       double tempReal;
       double meanValue1;
@@ -1017,7 +1011,6 @@
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
       sp.optInTimePeriod = optInTimePeriod;
-      sp.optInNbDev = optInNbDev;
       sp.shift = shift;
       sp.periodTotal1 = periodTotal1;
       sp.periodTotal2 = periodTotal2;
@@ -1291,7 +1284,6 @@
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
       sp.optInTimePeriod = optInTimePeriod;
-      sp.optInNbDev = optInNbDev;
       sp.shift = shift;
       sp.periodTotal1 = periodTotal1;
       sp.periodTotal2 = periodTotal2;
@@ -1311,7 +1303,7 @@
    /* varOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    VarStream varOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDev, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      VarStream sp = new VarStream(this);
+      VarStream sp = new VarStream();
       RetCode retCode = varOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1326,7 +1318,7 @@
    /* Internal startIdx-anchored open behind varOpen (composition seam). */
    VarStream varOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDev )
    {
-      VarStream sp = new VarStream(this);
+      VarStream sp = new VarStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

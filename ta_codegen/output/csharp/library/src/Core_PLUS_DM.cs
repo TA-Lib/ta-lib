@@ -604,7 +604,6 @@ public partial class Core
    /// </remarks>
    public sealed class PlusDmStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double prevHigh;
       internal double prevLow;
@@ -614,7 +613,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal PlusDmStream( Core core ) { this.core = core; }
+      internal PlusDmStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -651,7 +650,6 @@ public partial class Core
 
       internal PlusDmStream( PlusDmStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.prevHigh = other.prevHigh;
          this.prevLow = other.prevLow;
@@ -686,7 +684,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("PLUS_DM", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("PLUS_DM", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.PlusDmStepImpl(this, inHigh, inLow);
+         Core.PlusDmStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return cur_outReal;
       }
@@ -766,7 +764,7 @@ public partial class Core
       }
    }
 
-   private void PlusDmStepImpl( PlusDmStream sp, double inHigh, double inLow )
+   private static void PlusDmStepImpl( PlusDmStream sp, double inHigh, double inLow )
    {
       if( sp.optInTimePeriod <= 1 ) {
          double tempReal;
@@ -1123,7 +1121,7 @@ public partial class Core
    /* PlusDmOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal PlusDmStream PlusDmOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      PlusDmStream sp = new PlusDmStream(this);
+      PlusDmStream sp = new PlusDmStream();
       RetCode retCode = PlusDmOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1139,7 +1137,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind PlusDmOpen (composition seam). */
    internal PlusDmStream PlusDmOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod )
    {
-      PlusDmStream sp = new PlusDmStream(this);
+      PlusDmStream sp = new PlusDmStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = PlusDmOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

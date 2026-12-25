@@ -267,7 +267,6 @@ func (c *Core) SMA(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [SMAStream.Clone] forks it.
 type SMAStream struct {
-	core                    *Core
 	optInTimePeriod         int32
 	periodTotal             float64
 	lookbackTotal           int32
@@ -575,7 +574,7 @@ func (c *Core) smaOpenImpl(sp *SMAStream, inReal []float64, startIdx, optInTimeP
 }
 
 func (c *Core) smaOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*SMAStream, error) {
-	sp := &SMAStream{core: c}
+	sp := &SMAStream{}
 	if retCode := c.smaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -586,7 +585,7 @@ func (c *Core) smaOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 }
 
 func (c *Core) smaOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*SMAStream, error) {
-	sp := &SMAStream{core: c}
+	sp := &SMAStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.smaOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

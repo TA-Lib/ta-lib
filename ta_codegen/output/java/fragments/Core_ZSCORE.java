@@ -511,7 +511,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class ZscoreStream {
-      private Core core;
       private int optInTimePeriod;
       private double shift;
       private double periodTotal1;
@@ -530,7 +529,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private ZscoreStream( Core core ) { this.core = core; }
+      private ZscoreStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -567,7 +566,6 @@
       }
 
       private ZscoreStream( ZscoreStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.shift = other.shift;
          this.periodTotal1 = other.periodTotal1;
@@ -610,7 +608,7 @@
             throw failure("ZSCORE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ZSCORE update", "inReal");
-         core.zscoreStepImpl(this, inReal);
+         Core.zscoreStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -749,9 +747,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -763,7 +759,7 @@
          return new ZscoreStream(this);
       }
    }
-   private void zscoreStepImpl( ZscoreStream sp, double inReal )
+   private static void zscoreStepImpl( ZscoreStream sp, double inReal )
    {
       double x;
       double numer;
@@ -1352,7 +1348,7 @@
    /* zscoreOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    ZscoreStream zscoreOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      ZscoreStream sp = new ZscoreStream(this);
+      ZscoreStream sp = new ZscoreStream();
       RetCode retCode = zscoreOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1367,7 +1363,7 @@
    /* Internal startIdx-anchored open behind zscoreOpen (composition seam). */
    ZscoreStream zscoreOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      ZscoreStream sp = new ZscoreStream(this);
+      ZscoreStream sp = new ZscoreStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

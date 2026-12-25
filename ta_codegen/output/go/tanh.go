@@ -124,7 +124,6 @@ func (c *Core) TANH(startIdx, endIdx int, inReal, outReal []float64) (OutRange, 
 //
 // A stream belongs to one goroutine; [TANHStream.Clone] forks it.
 type TANHStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -210,7 +209,7 @@ func (c *Core) tanhOpenImpl(sp *TANHStream, inReal []float64, startIdx int32, ou
 }
 
 func (c *Core) tanhOpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*TANHStream, error) {
-	sp := &TANHStream{core: c}
+	sp := &TANHStream{}
 	if retCode := c.tanhOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -220,7 +219,7 @@ func (c *Core) tanhOpenAndFillInternal(inReal []float64, startIdx int32, outBegI
 }
 
 func (c *Core) tanhOpenInternal(inReal []float64, startIdx int32) (*TANHStream, error) {
-	sp := &TANHStream{core: c}
+	sp := &TANHStream{}
 	anchor := startIdx
 	if n := len(inReal); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

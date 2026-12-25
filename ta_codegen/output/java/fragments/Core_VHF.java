@@ -362,7 +362,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class VhfStream {
-      private Core core;
       private int optInTimePeriod;
       private int winPos_i;
       private int winCap_i;
@@ -371,7 +370,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private VhfStream( Core core ) { this.core = core; }
+      private VhfStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -408,7 +407,6 @@
       }
 
       private VhfStream( VhfStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.winPos_i = other.winPos_i;
          this.winCap_i = other.winCap_i;
@@ -441,7 +439,7 @@
             throw failure("VHF update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("VHF update", "inReal");
-         core.vhfStepImpl(this, inReal);
+         Core.vhfStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -518,9 +516,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -532,7 +528,7 @@
          return new VhfStream(this);
       }
    }
-   private void vhfStepImpl( VhfStream sp, double inReal )
+   private static void vhfStepImpl( VhfStream sp, double inReal )
    {
       int i;
       double highest;
@@ -671,7 +667,7 @@
    /* vhfOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    VhfStream vhfOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      VhfStream sp = new VhfStream(this);
+      VhfStream sp = new VhfStream();
       RetCode retCode = vhfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -686,7 +682,7 @@
    /* Internal startIdx-anchored open behind vhfOpen (composition seam). */
    VhfStream vhfOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      VhfStream sp = new VhfStream(this);
+      VhfStream sp = new VhfStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

@@ -632,7 +632,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class VwmaStream {
-      private Core core;
       private int optInTimePeriod;
       private double sumPV;
       private double sumV;
@@ -651,7 +650,7 @@
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private VwmaStream( Core core ) { this.core = core; }
+      private VwmaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -691,7 +690,6 @@
       }
 
       private VwmaStream( VwmaStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.sumPV = other.sumPV;
          this.sumV = other.sumV;
@@ -729,7 +727,7 @@
        */
       public double update( double inReal, double inVolume ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inReal) && Double.isFinite(inVolume) ) {
-            core.vwmaStepImpl(this, inReal, inVolume);
+            Core.vwmaStepImpl(this, inReal, inVolume);
             this.outRangeCount++;
          } else {
             updateEvent(inReal, inVolume);
@@ -756,7 +754,7 @@
             throw failure("VWMA update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("VWMA update", !Double.isFinite(inReal) ? "inReal" : "inVolume");
-         core.vwmaStepImpl(this, inReal, inVolume);
+         Core.vwmaStepImpl(this, inReal, inVolume);
          this.outRangeCount++;
          runEvents();
       }
@@ -815,9 +813,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -903,7 +899,7 @@
       return u0 + u1 + (u2 + u3);
    }
 
-   private void vwmaStepImpl( VwmaStream sp, double inReal, double inVolume )
+   private static void vwmaStepImpl( VwmaStream sp, double inReal, double inVolume )
    {
       double tempReal;
       double pvSum;
@@ -1133,7 +1129,7 @@
    /* vwmaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    VwmaStream vwmaOpenAndFillInternal( double inReal[], double inVolume[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      VwmaStream sp = new VwmaStream(this);
+      VwmaStream sp = new VwmaStream();
       RetCode retCode = vwmaOpenImpl(sp, inReal, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1149,7 +1145,7 @@
    /* Internal startIdx-anchored open behind vwmaOpen (composition seam). */
    VwmaStream vwmaOpenInternal( double inReal[], double inVolume[], int startIdx, int optInTimePeriod )
    {
-      VwmaStream sp = new VwmaStream(this);
+      VwmaStream sp = new VwmaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

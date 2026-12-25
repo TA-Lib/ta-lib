@@ -543,7 +543,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdlgapsidesidewhiteStream
    {
-      internal Core core;
       internal double NearPeriodTotal;
       internal double EqualPeriodTotal;
       internal double lag1_inOpen;
@@ -570,7 +569,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdlgapsidesidewhiteStream( Core core ) { this.core = core; }
+      internal CdlgapsidesidewhiteStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -607,7 +606,6 @@ public partial class Core
 
       internal CdlgapsidesidewhiteStream( CdlgapsidesidewhiteStream other )
       {
-         this.core = other.core;
          this.NearPeriodTotal = other.NearPeriodTotal;
          this.EqualPeriodTotal = other.EqualPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
@@ -663,7 +661,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLGAPSIDESIDEWHITE", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLGAPSIDESIDEWHITE", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdlgapsidesidewhiteStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdlgapsidesidewhiteStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -729,7 +727,7 @@ public partial class Core
       }
    }
 
-   private void CdlgapsidesidewhiteStepImpl( CdlgapsidesidewhiteStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdlgapsidesidewhiteStepImpl( CdlgapsidesidewhiteStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_EqualTrailingIdx;
       int ringPosL_NearTrailingIdx;
@@ -1306,7 +1304,7 @@ public partial class Core
    /* CdlgapsidesidewhiteOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdlgapsidesidewhiteStream CdlgapsidesidewhiteOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdlgapsidesidewhiteStream sp = new CdlgapsidesidewhiteStream(this);
+      CdlgapsidesidewhiteStream sp = new CdlgapsidesidewhiteStream();
       RetCode retCode = CdlgapsidesidewhiteOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1322,7 +1320,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdlgapsidesidewhiteOpen (composition seam). */
    internal CdlgapsidesidewhiteStream CdlgapsidesidewhiteOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdlgapsidesidewhiteStream sp = new CdlgapsidesidewhiteStream(this);
+      CdlgapsidesidewhiteStream sp = new CdlgapsidesidewhiteStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdlgapsidesidewhiteOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

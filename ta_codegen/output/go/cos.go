@@ -122,7 +122,6 @@ func (c *Core) COS(startIdx, endIdx int, inReal, outReal []float64) (OutRange, e
 //
 // A stream belongs to one goroutine; [COSStream.Clone] forks it.
 type COSStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -208,7 +207,7 @@ func (c *Core) cosOpenImpl(sp *COSStream, inReal []float64, startIdx int32, outB
 }
 
 func (c *Core) cosOpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*COSStream, error) {
-	sp := &COSStream{core: c}
+	sp := &COSStream{}
 	if retCode := c.cosOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -218,7 +217,7 @@ func (c *Core) cosOpenAndFillInternal(inReal []float64, startIdx int32, outBegId
 }
 
 func (c *Core) cosOpenInternal(inReal []float64, startIdx int32) (*COSStream, error) {
-	sp := &COSStream{core: c}
+	sp := &COSStream{}
 	anchor := startIdx
 	if n := len(inReal); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

@@ -154,7 +154,6 @@ func (c *Core) CDLXSIDEGAP3METHODS(startIdx, endIdx int, inOpen, inHigh, inLow, 
 // A stream belongs to one goroutine; [CDLXSIDEGAP3METHODSStream.Clone] forks
 // it.
 type CDLXSIDEGAP3METHODSStream struct {
-	core           *Core
 	lag1_inOpen    float64
 	lag2_inOpen    float64
 	lag1_inClose   float64
@@ -360,7 +359,7 @@ func (c *Core) cdlxsidegap3methodsOpenSinkFrame(sp *CDLXSIDEGAP3METHODSStream, i
 }
 
 func (c *Core) cdlxsidegap3methodsOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLXSIDEGAP3METHODSStream, error) {
-	sp := &CDLXSIDEGAP3METHODSStream{core: c}
+	sp := &CDLXSIDEGAP3METHODSStream{}
 	if retCode := c.cdlxsidegap3methodsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -370,7 +369,7 @@ func (c *Core) cdlxsidegap3methodsOpenAndFillInternal(inOpen, inHigh, inLow, inC
 }
 
 func (c *Core) cdlxsidegap3methodsOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLXSIDEGAP3METHODSStream, error) {
-	sp := &CDLXSIDEGAP3METHODSStream{core: c}
+	sp := &CDLXSIDEGAP3METHODSStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlxsidegap3methodsOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

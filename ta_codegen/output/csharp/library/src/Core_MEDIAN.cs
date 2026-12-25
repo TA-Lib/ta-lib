@@ -688,22 +688,18 @@ public partial class Core
    /// </remarks>
    public sealed class MedianStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal int lookbackTotal;
       internal int lowerIdx;
       internal int upperIdx;
       internal int ring_Idx;
       internal int maxIdx_ring;
-      internal int sorted_Idx;
-      internal int maxIdx_sorted;
       internal double[] cb_ring = [];
       internal double[] cb_sorted = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal MedianStream( Core core ) { this.core = core; }
+      internal MedianStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -740,15 +736,11 @@ public partial class Core
 
       internal MedianStream( MedianStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.lowerIdx = other.lowerIdx;
          this.upperIdx = other.upperIdx;
          this.ring_Idx = other.ring_Idx;
          this.maxIdx_ring = other.maxIdx_ring;
-         this.sorted_Idx = other.sorted_Idx;
-         this.maxIdx_sorted = other.maxIdx_sorted;
          this.cb_ring = new double[other.cb_ring.Length];
          Array.Copy( other.cb_ring, this.cb_ring, other.cb_ring.Length );
          this.cb_sorted = new double[other.cb_sorted.Length];
@@ -781,7 +773,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("MEDIAN", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MEDIAN", "update", nameof(inReal));
-         core.MedianStepImpl(this, inReal);
+         Core.MedianStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -876,7 +868,7 @@ public partial class Core
       }
    }
 
-   private void MedianStepImpl( MedianStream sp, double inReal )
+   private static void MedianStepImpl( MedianStream sp, double inReal )
    {
       double newValue;
       double oldValue;
@@ -1005,7 +997,6 @@ public partial class Core
       int ring_Idx = 0;
       int maxIdx_ring = 0;
       double[] sorted = [];
-      int sorted_Idx = 0;
       int maxIdx_sorted = 0;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
@@ -1039,7 +1030,6 @@ public partial class Core
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       sorted = new double[optInTimePeriod];
       maxIdx_sorted = (optInTimePeriod)-1;
-      sorted_Idx = 0;
       /* Never read: set so two handles opened over the same bars hold the same
        * state.
        */
@@ -1196,14 +1186,11 @@ public partial class Core
       if( capCb_sorted > historyLen + 1 ) {
          return RetCode.InternalError;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lookbackTotal = lookbackTotal;
       sp.lowerIdx = lowerIdx;
       sp.upperIdx = upperIdx;
       sp.ring_Idx = ring_Idx;
       sp.maxIdx_ring = maxIdx_ring;
-      sp.sorted_Idx = sorted_Idx;
-      sp.maxIdx_sorted = maxIdx_sorted;
       sp.cb_ring = ring;
       sp.cb_sorted = sorted;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
@@ -1234,7 +1221,6 @@ public partial class Core
       int ring_Idx = 0;
       int maxIdx_ring = 0;
       double[] sorted = [];
-      int sorted_Idx = 0;
       int maxIdx_sorted = 0;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
@@ -1268,7 +1254,6 @@ public partial class Core
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       sorted = new double[optInTimePeriod];
       maxIdx_sorted = (optInTimePeriod)-1;
-      sorted_Idx = 0;
       /* Never read: set so two handles opened over the same bars hold the same
        * state.
        */
@@ -1515,14 +1500,11 @@ public partial class Core
       if( capCb_sorted > historyLen + 1 ) {
          return RetCode.InternalError;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lookbackTotal = lookbackTotal;
       sp.lowerIdx = lowerIdx;
       sp.upperIdx = upperIdx;
       sp.ring_Idx = ring_Idx;
       sp.maxIdx_ring = maxIdx_ring;
-      sp.sorted_Idx = sorted_Idx;
-      sp.maxIdx_sorted = maxIdx_sorted;
       sp.cb_ring = ring;
       sp.cb_sorted = sorted;
       sp.cur_outReal = outReal[0];
@@ -1532,7 +1514,7 @@ public partial class Core
    /* MedianOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal MedianStream MedianOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      MedianStream sp = new MedianStream(this);
+      MedianStream sp = new MedianStream();
       RetCode retCode = MedianOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1548,7 +1530,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind MedianOpen (composition seam). */
    internal MedianStream MedianOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      MedianStream sp = new MedianStream(this);
+      MedianStream sp = new MedianStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = MedianOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal);
       sp.outRangeBegIdx = outBegIdx;

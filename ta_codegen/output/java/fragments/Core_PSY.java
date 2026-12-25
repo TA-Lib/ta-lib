@@ -349,8 +349,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class PsyStream {
-      private Core core;
-      private int optInTimePeriod;
       private int count;
       private double period;
       private double prevValue;
@@ -362,7 +360,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private PsyStream( Core core ) { this.core = core; }
+      private PsyStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -399,8 +397,6 @@
       }
 
       private PsyStream( PsyStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.count = other.count;
          this.period = other.period;
          this.prevValue = other.prevValue;
@@ -436,7 +432,7 @@
             throw failure("PSY update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("PSY update", "inReal");
-         core.psyStepImpl(this, inReal);
+         Core.psyStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -478,9 +474,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -492,7 +486,7 @@
          return new PsyStream(this);
       }
    }
-   private void psyStepImpl( PsyStream sp, double inReal )
+   private static void psyStepImpl( PsyStream sp, double inReal )
    {
       double tempReal;
       int ringPosL_trailingIdx;
@@ -591,7 +585,6 @@
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
       double[] capRing_trailingIdx_inReal = new double[allocN_trailingIdx];
       System.arraycopy(inReal, historyLen - cap_trailingIdx, capRing_trailingIdx_inReal, 0, cap_trailingIdx);
-      sp.optInTimePeriod = optInTimePeriod;
       sp.count = count;
       sp.period = period;
       sp.prevValue = prevValue;
@@ -605,7 +598,7 @@
    /* psyOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    PsyStream psyOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      PsyStream sp = new PsyStream(this);
+      PsyStream sp = new PsyStream();
       RetCode retCode = psyOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -620,7 +613,7 @@
    /* Internal startIdx-anchored open behind psyOpen (composition seam). */
    PsyStream psyOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      PsyStream sp = new PsyStream(this);
+      PsyStream sp = new PsyStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

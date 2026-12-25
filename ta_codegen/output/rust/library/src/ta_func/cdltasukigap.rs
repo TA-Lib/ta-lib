@@ -960,7 +960,7 @@ struct CdltasukigapStreamState {
     NearPeriodTotal: f64,
     ringCap_NearTrailingIdx: usize,
     ringLag_NearTrailingIdx: usize,
-    ring_NearTrailingIdx_derived: Vec<f64>,
+    ring_NearTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -977,7 +977,7 @@ struct CdltasukigapStreamState {
     ringPos_NearTrailingIdx: usize,
     ringCap_NearTrailingIdx: usize,
     ringLag_NearTrailingIdx: usize,
-    ring_NearTrailingIdx_derived: Vec<f64>,
+    ring_NearTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -1280,7 +1280,7 @@ impl Core {
                 ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
                 ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
                 ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
-                ring_NearTrailingIdx_derived,
+                ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if Near_rangeType == 1 && Near_avgPeriod != 0 {
@@ -1434,7 +1434,7 @@ impl Core {
                 ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
                 ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
                 ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
-                ring_NearTrailingIdx_derived,
+                ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if Near_rangeType == 2 && Near_avgPeriod != 0 {
@@ -1588,7 +1588,7 @@ impl Core {
                 ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
                 ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
                 ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
-                ring_NearTrailingIdx_derived,
+                ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1742,7 +1742,7 @@ impl Core {
                 ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
                 ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
                 ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
-                ring_NearTrailingIdx_derived,
+                ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }
@@ -1979,7 +1979,7 @@ impl Core {
                 ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
                 ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
                 ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
-                ring_NearTrailingIdx_derived,
+                ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if Near_rangeType == 1 && Near_avgPeriod != 0 {
@@ -2180,7 +2180,7 @@ impl Core {
                 ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
                 ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
                 ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
-                ring_NearTrailingIdx_derived,
+                ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if Near_rangeType == 2 && Near_avgPeriod != 0 {
@@ -2381,7 +2381,7 @@ impl Core {
                 ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
                 ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
                 ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
-                ring_NearTrailingIdx_derived,
+                ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -2582,7 +2582,7 @@ impl Core {
                 ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
                 ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
                 ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
-                ring_NearTrailingIdx_derived,
+                ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }

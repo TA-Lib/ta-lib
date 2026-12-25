@@ -810,7 +810,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class HtDcperiodStream {
-      private Core core;
       private double period;
       private double periodWMASum;
       private double periodWMASub;
@@ -860,7 +859,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private HtDcperiodStream( Core core ) { this.core = core; }
+      private HtDcperiodStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -897,7 +896,6 @@
       }
 
       private HtDcperiodStream( HtDcperiodStream other ) {
-         this.core = other.core;
          this.period = other.period;
          this.periodWMASum = other.periodWMASum;
          this.periodWMASub = other.periodWMASub;
@@ -971,7 +969,7 @@
             throw failure("HT_DCPERIOD update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("HT_DCPERIOD update", "inReal");
-         core.htDcperiodStepImpl(this, inReal);
+         Core.htDcperiodStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -1151,9 +1149,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1165,7 +1161,7 @@
          return new HtDcperiodStream(this);
       }
    }
-   private void htDcperiodStepImpl( HtDcperiodStream sp, double inReal )
+   private static void htDcperiodStepImpl( HtDcperiodStream sp, double inReal )
    {
       double tempReal;
       double tempReal2;
@@ -1719,7 +1715,7 @@
    /* htDcperiodOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    HtDcperiodStream htDcperiodOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      HtDcperiodStream sp = new HtDcperiodStream(this);
+      HtDcperiodStream sp = new HtDcperiodStream();
       RetCode retCode = htDcperiodOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1734,7 +1730,7 @@
    /* Internal startIdx-anchored open behind htDcperiodOpen (composition seam). */
    HtDcperiodStream htDcperiodOpenInternal( double inReal[], int startIdx )
    {
-      HtDcperiodStream sp = new HtDcperiodStream(this);
+      HtDcperiodStream sp = new HtDcperiodStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

@@ -491,10 +491,10 @@ pub struct FramaStream {
 #[derive(Debug, Clone)]
 struct FramaStreamState {
     scalars: FramaStreamScalars,
-    cb_slot_sufHigh: Vec<f64>,
-    cb_slot_sufLow: Vec<f64>,
-    cb_slot_oldHigh: Vec<f64>,
-    cb_slot_oldLow: Vec<f64>,
+    cb_slot_sufHigh: Box<[f64]>,
+    cb_slot_sufLow: Box<[f64]>,
+    cb_slot_oldHigh: Box<[f64]>,
+    cb_slot_oldLow: Box<[f64]>,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -832,10 +832,10 @@ impl Core {
                 maxIdx_slot,
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
             },
-            cb_slot_sufHigh: slot_sufHigh,
-            cb_slot_sufLow: slot_sufLow,
-            cb_slot_oldHigh: slot_oldHigh,
-            cb_slot_oldLow: slot_oldLow,
+            cb_slot_sufHigh: slot_sufHigh.into_boxed_slice(),
+            cb_slot_sufLow: slot_sufLow.into_boxed_slice(),
+            cb_slot_oldHigh: slot_oldHigh.into_boxed_slice(),
+            cb_slot_oldLow: slot_oldLow.into_boxed_slice(),
         };
         Ok(FramaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

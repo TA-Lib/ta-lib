@@ -593,7 +593,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdlmatchinglowStream
    {
-      internal Core core;
       internal double EqualPeriodTotal;
       internal double lag1_inOpen;
       internal double lag1_inHigh;
@@ -610,7 +609,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdlmatchinglowStream( Core core ) { this.core = core; }
+      internal CdlmatchinglowStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -647,7 +646,6 @@ public partial class Core
 
       internal CdlmatchinglowStream( CdlmatchinglowStream other )
       {
-         this.core = other.core;
          this.EqualPeriodTotal = other.EqualPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
          this.lag1_inHigh = other.lag1_inHigh;
@@ -692,7 +690,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLMATCHINGLOW", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLMATCHINGLOW", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdlmatchinglowStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdlmatchinglowStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -749,7 +747,7 @@ public partial class Core
       }
    }
 
-   private void CdlmatchinglowStepImpl( CdlmatchinglowStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdlmatchinglowStepImpl( CdlmatchinglowStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_EqualTrailingIdx;
       int Equal_rangeType = sp.cs_Equal_rangeType;
@@ -1406,7 +1404,7 @@ public partial class Core
    /* CdlmatchinglowOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdlmatchinglowStream CdlmatchinglowOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdlmatchinglowStream sp = new CdlmatchinglowStream(this);
+      CdlmatchinglowStream sp = new CdlmatchinglowStream();
       RetCode retCode = CdlmatchinglowOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1422,7 +1420,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdlmatchinglowOpen (composition seam). */
    internal CdlmatchinglowStream CdlmatchinglowOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdlmatchinglowStream sp = new CdlmatchinglowStream(this);
+      CdlmatchinglowStream sp = new CdlmatchinglowStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdlmatchinglowOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

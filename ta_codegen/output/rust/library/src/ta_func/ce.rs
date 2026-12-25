@@ -567,8 +567,8 @@ pub struct CeStream {
 #[derive(Debug, Clone)]
 struct CeStreamState {
     scalars: CeStreamScalars,
-    cb_hhBuf: Vec<f64>,
-    cb_llBuf: Vec<f64>,
+    cb_hhBuf: Box<[f64]>,
+    cb_llBuf: Box<[f64]>,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -958,8 +958,8 @@ impl Core {
                 #[cfg(target_arch = "aarch64")]
                 _pad1: 0,
             },
-            cb_hhBuf: hhBuf,
-            cb_llBuf: llBuf,
+            cb_hhBuf: hhBuf.into_boxed_slice(),
+            cb_llBuf: llBuf.into_boxed_slice(),
         };
         Ok(CeStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

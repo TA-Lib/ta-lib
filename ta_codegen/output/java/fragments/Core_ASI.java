@@ -383,7 +383,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class AsiStream {
-      private Core core;
       private double optInLimitMove;
       private double prevClose;
       private double prevBody;
@@ -392,7 +391,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AsiStream( Core core ) { this.core = core; }
+      private AsiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -429,7 +428,6 @@
       }
 
       private AsiStream( AsiStream other ) {
-         this.core = other.core;
          this.optInLimitMove = other.optInLimitMove;
          this.prevClose = other.prevClose;
          this.prevBody = other.prevBody;
@@ -462,7 +460,7 @@
             throw failure("ASI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("ASI update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.asiStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.asiStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -530,9 +528,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -544,7 +540,7 @@
          return new AsiStream(this);
       }
    }
-   private void asiStepImpl( AsiStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void asiStepImpl( AsiStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double tempOpen;
       double tempHigh;
@@ -669,7 +665,7 @@
    /* asiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AsiStream asiOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInLimitMove, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AsiStream sp = new AsiStream(this);
+      AsiStream sp = new AsiStream();
       RetCode retCode = asiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInLimitMove, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -684,7 +680,7 @@
    /* Internal startIdx-anchored open behind asiOpen (composition seam). */
    AsiStream asiOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInLimitMove )
    {
-      AsiStream sp = new AsiStream(this);
+      AsiStream sp = new AsiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

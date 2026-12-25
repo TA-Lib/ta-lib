@@ -465,8 +465,6 @@ public partial class Core
    /// </remarks>
    public sealed class RmaStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double prevRMA;
       internal double wAlpha;
       internal double wBeta;
@@ -474,7 +472,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal RmaStream( Core core ) { this.core = core; }
+      internal RmaStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -511,8 +509,6 @@ public partial class Core
 
       internal RmaStream( RmaStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.prevRMA = other.prevRMA;
          this.wAlpha = other.wAlpha;
          this.wBeta = other.wBeta;
@@ -544,7 +540,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("RMA", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("RMA", "update", nameof(inReal));
-         core.RmaStepImpl(this, inReal);
+         Core.RmaStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -589,7 +585,7 @@ public partial class Core
       }
    }
 
-   private void RmaStepImpl( RmaStream sp, double inReal )
+   private static void RmaStepImpl( RmaStream sp, double inReal )
    {
       sp.prevRMA = Math.FusedMultiplyAdd(sp.wBeta, sp.prevRMA, sp.wAlpha * inReal);
       sp.cur_outReal = sp.prevRMA;
@@ -682,7 +678,6 @@ public partial class Core
       outBegIdx = startIdx;
       outNBElement = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.prevRMA = prevRMA;
       sp.wAlpha = wAlpha;
       sp.wBeta = wBeta;
@@ -693,7 +688,7 @@ public partial class Core
    /* RmaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal RmaStream RmaOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      RmaStream sp = new RmaStream(this);
+      RmaStream sp = new RmaStream();
       RetCode retCode = RmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -709,7 +704,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind RmaOpen (composition seam). */
    internal RmaStream RmaOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      RmaStream sp = new RmaStream(this);
+      RmaStream sp = new RmaStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = RmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

@@ -560,10 +560,10 @@ struct CdlharamicrossStreamState {
     BodyDojiPeriodTotal: f64,
     ringCap_BodyDojiTrailingIdx: usize,
     BodyLongPeriodTotal: f64,
-    ring_BodyDojiTrailingIdx_derived: Vec<f64>,
+    ring_BodyDojiTrailingIdx_derived: Box<[f64]>,
     ringPos_BodyLongTrailingIdx: usize,
     ringCap_BodyLongTrailingIdx: usize,
-    ring_BodyLongTrailingIdx_derived: Vec<f64>,
+    ring_BodyLongTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -578,10 +578,10 @@ struct CdlharamicrossStreamState {
     lag1_inClose: f64,
     ringPos_BodyDojiTrailingIdx: usize,
     ringCap_BodyDojiTrailingIdx: usize,
-    ring_BodyDojiTrailingIdx_derived: Vec<f64>,
+    ring_BodyDojiTrailingIdx_derived: Box<[f64]>,
     ringPos_BodyLongTrailingIdx: usize,
     ringCap_BodyLongTrailingIdx: usize,
-    ring_BodyLongTrailingIdx_derived: Vec<f64>,
+    ring_BodyLongTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -955,10 +955,10 @@ impl Core {
                 lag1_inClose: inClose[historyLen - 1],
                 ringPos_BodyDojiTrailingIdx: 0_usize,
                 ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
-                ring_BodyDojiTrailingIdx_derived,
+                ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
                 ringPos_BodyLongTrailingIdx: 0_usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlharamicrossStream { cs_body_doji: self.candle_settings.body_doji, cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1112,10 +1112,10 @@ impl Core {
                 lag1_inClose: inClose[historyLen - 1],
                 ringPos_BodyDojiTrailingIdx: 0_usize,
                 ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
-                ring_BodyDojiTrailingIdx_derived,
+                ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
                 ringPos_BodyLongTrailingIdx: 0_usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlharamicrossStream { cs_body_doji: self.candle_settings.body_doji, cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }
@@ -1335,10 +1335,10 @@ impl Core {
                 lag1_inClose: inClose[historyLen - 1],
                 ringPos_BodyDojiTrailingIdx: 0_usize,
                 ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
-                ring_BodyDojiTrailingIdx_derived,
+                ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
                 ringPos_BodyLongTrailingIdx: 0_usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlharamicrossStream { cs_body_doji: self.candle_settings.body_doji, cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1517,10 +1517,10 @@ impl Core {
                 lag1_inClose: inClose[historyLen - 1],
                 ringPos_BodyDojiTrailingIdx: 0_usize,
                 ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
-                ring_BodyDojiTrailingIdx_derived,
+                ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
                 ringPos_BodyLongTrailingIdx: 0_usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlharamicrossStream { cs_body_doji: self.candle_settings.body_doji, cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }

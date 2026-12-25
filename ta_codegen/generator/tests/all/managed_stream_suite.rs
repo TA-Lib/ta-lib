@@ -709,3 +709,33 @@ TA_RetCode apo( int startIdx, int endIdx, const double inReal[],
         }
     }
 }
+
+/// A trim that stops working regenerates cleanly and passes every value gate: it
+/// only makes handles larger.
+#[test]
+fn no_handle_keeps_a_field_no_line_reads() {
+    let re = |p: &str| regex::Regex::new(p).expect("a pattern");
+    let comment = re(r"(?s)/\*.*?\*/|//[^\n]*");
+    let store = re(r"(?m)^ +(?:this|sp)\.\w+ = (?:other\.\w+;)?");
+    for (lang, class, field, core) in [
+        ("java", r"(?s)\n   public static final class \w+Stream \{\n.*?\n   \}\n", r"(?m)^      private [\w\[\]]+ (\w+);$", "private Core core;"),
+        ("csharp", r"(?s)\n   public sealed class \w+Stream\n.*?\n   \}\n", r"(?m)^      internal [\w\[\]?]+ (\w+);$", "internal Core core;"),
+    ] {
+        let (class, field) = (re(class), re(field));
+        let mut seen = 0;
+        for name in streaming_funcs() {
+            let text = section(&name, lang);
+            let text = comment.replace_all(&text, "");
+            assert_eq!(text.contains(core), name == "mavp", "{lang} {name}: only a period bank's step needs the Core");
+            let reads = store.replace_all(&text, "");
+            let own = class.find(&reads).unwrap_or_else(|| panic!("{lang} {name}: no handle")).as_str();
+            for c in field.captures_iter(own) {
+                seen += 1;
+                let of_a_handle = re(&format!(r"\.{}\b", &c[1])).is_match(&reads);
+                let bare = re(&format!(r"[^.\w]{}\b", &c[1])).find_iter(own).count() > 1;
+                assert!(of_a_handle || bare, "{lang} {name}: no line reads {}", &c[1]);
+            }
+        }
+        assert!(common::sweep_filtered() || seen >= 1500, "{lang}: only {seen} fields");
+    }
+}

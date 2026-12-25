@@ -520,7 +520,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdlbeltholdStream
    {
-      internal Core core;
       internal double BodyLongPeriodTotal;
       internal double ShadowVeryShortPeriodTotal;
       internal int ringPos_BodyLongTrailingIdx;
@@ -539,7 +538,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdlbeltholdStream( Core core ) { this.core = core; }
+      internal CdlbeltholdStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -576,7 +575,6 @@ public partial class Core
 
       internal CdlbeltholdStream( CdlbeltholdStream other )
       {
-         this.core = other.core;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal;
          this.ringPos_BodyLongTrailingIdx = other.ringPos_BodyLongTrailingIdx;
@@ -624,7 +622,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLBELTHOLD", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLBELTHOLD", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdlbeltholdStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdlbeltholdStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -685,7 +683,7 @@ public partial class Core
       }
    }
 
-   private void CdlbeltholdStepImpl( CdlbeltholdStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdlbeltholdStepImpl( CdlbeltholdStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_ShadowVeryShortTrailingIdx;
@@ -1181,7 +1179,7 @@ public partial class Core
    /* CdlbeltholdOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdlbeltholdStream CdlbeltholdOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdlbeltholdStream sp = new CdlbeltholdStream(this);
+      CdlbeltholdStream sp = new CdlbeltholdStream();
       RetCode retCode = CdlbeltholdOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1197,7 +1195,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdlbeltholdOpen (composition seam). */
    internal CdlbeltholdStream CdlbeltholdOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdlbeltholdStream sp = new CdlbeltholdStream(this);
+      CdlbeltholdStream sp = new CdlbeltholdStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdlbeltholdOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

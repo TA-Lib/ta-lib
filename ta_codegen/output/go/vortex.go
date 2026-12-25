@@ -311,7 +311,6 @@ func (c *Core) VORTEX(startIdx, endIdx int, inHigh, inLow, inClose []float64, op
 //
 // A stream belongs to one goroutine; [VORTEXStream.Clone] forks it.
 type VORTEXStream struct {
-	core                     *Core
 	lag1_inHigh              float64
 	lag1_inLow               float64
 	lag1_inClose             float64
@@ -851,7 +850,7 @@ func (c *Core) vortexOpenImpl(sp *VORTEXStream, inHigh, inLow, inClose []float64
 }
 
 func (c *Core) vortexOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outPlusVI, outMinusVI []float64) (*VORTEXStream, error) {
-	sp := &VORTEXStream{core: c}
+	sp := &VORTEXStream{}
 	if retCode := c.vortexOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outPlusVI, outMinusVI, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -861,7 +860,7 @@ func (c *Core) vortexOpenAndFillInternal(inHigh, inLow, inClose []float64, start
 }
 
 func (c *Core) vortexOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32) (*VORTEXStream, error) {
-	sp := &VORTEXStream{core: c}
+	sp := &VORTEXStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outPlusVI [1]float64
 	var sink_outMinusVI [1]float64

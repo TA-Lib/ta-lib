@@ -328,7 +328,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlspinningtopStream {
-      private Core core;
       private double BodyPeriodTotal;
       private int ringPos_BodyTrailingIdx;
       private int ringCap_BodyTrailingIdx;
@@ -340,7 +339,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlspinningtopStream( Core core ) { this.core = core; }
+      private CdlspinningtopStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -377,7 +376,6 @@
       }
 
       private CdlspinningtopStream( CdlspinningtopStream other ) {
-         this.core = other.core;
          this.BodyPeriodTotal = other.BodyPeriodTotal;
          this.ringPos_BodyTrailingIdx = other.ringPos_BodyTrailingIdx;
          this.ringCap_BodyTrailingIdx = other.ringCap_BodyTrailingIdx;
@@ -413,7 +411,7 @@
             throw failure("CDLSPINNINGTOP update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLSPINNINGTOP update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlspinningtopStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlspinningtopStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -454,9 +452,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -468,7 +464,7 @@
          return new CdlspinningtopStream(this);
       }
    }
-   private void cdlspinningtopStepImpl( CdlspinningtopStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlspinningtopStepImpl( CdlspinningtopStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyTrailingIdx;
       int BodyShort_rangeType = sp.cs_BodyShort_rangeType;
@@ -686,7 +682,7 @@
    /* cdlspinningtopOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlspinningtopStream cdlspinningtopOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlspinningtopStream sp = new CdlspinningtopStream(this);
+      CdlspinningtopStream sp = new CdlspinningtopStream();
       RetCode retCode = cdlspinningtopOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -701,7 +697,7 @@
    /* Internal startIdx-anchored open behind cdlspinningtopOpen (composition seam). */
    CdlspinningtopStream cdlspinningtopOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlspinningtopStream sp = new CdlspinningtopStream(this);
+      CdlspinningtopStream sp = new CdlspinningtopStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];

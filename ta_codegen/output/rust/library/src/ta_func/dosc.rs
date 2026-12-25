@@ -733,7 +733,7 @@ struct DoscStreamState {
     prevValue: f64,
     advancedCount: usize,
     ema1: f64,
-    cb_dsBuffer: Vec<f64>,
+    cb_dsBuffer: Box<[f64]>,
     ema2: f64,
     _pad0: u64,
     sumSignal: f64,
@@ -766,7 +766,7 @@ struct DoscStreamState {
     maxIdx_dsBuffer: usize,
     resumIntervalMask: usize,
     advancedCount: usize,
-    cb_dsBuffer: Vec<f64>,
+    cb_dsBuffer: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -1282,7 +1282,7 @@ impl Core {
             resumIntervalMask: resumInterval - 1,
             advancedCount: 0,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            cb_dsBuffer: dsBuffer,
+            cb_dsBuffer: dsBuffer.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]

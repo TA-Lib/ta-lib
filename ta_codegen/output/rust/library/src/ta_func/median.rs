@@ -430,8 +430,8 @@ pub struct MedianStream {
 #[derive(Debug, Clone)]
 struct MedianStreamState {
     scalars: MedianStreamScalars,
-    cb_ring: Vec<f64>,
-    cb_sorted: Vec<f64>,
+    cb_ring: Box<[f64]>,
+    cb_sorted: Box<[f64]>,
 }
 
 #[derive(Debug, Clone)]
@@ -851,8 +851,8 @@ impl Core {
                 maxIdx_ring,
                 cur_outReal: outReal[0],
             },
-            cb_ring: ring,
-            cb_sorted: sorted,
+            cb_ring: ring.into_boxed_slice(),
+            cb_sorted: sorted.into_boxed_slice(),
         };
         Ok(MedianStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
@@ -1064,8 +1064,8 @@ impl Core {
                 maxIdx_ring,
                 cur_outReal: outReal[*outNBElement - 1],
             },
-            cb_ring: ring,
-            cb_sorted: sorted,
+            cb_ring: ring.into_boxed_slice(),
+            cb_sorted: sorted.into_boxed_slice(),
         };
         Ok(MedianStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

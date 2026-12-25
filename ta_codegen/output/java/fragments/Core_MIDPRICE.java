@@ -790,8 +790,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class MidpriceStream {
-      private Core core;
-      private int optInTimePeriod;
       private double lowest;
       private double highest;
       private int trailingIdx;
@@ -806,7 +804,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MidpriceStream( Core core ) { this.core = core; }
+      private MidpriceStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -843,8 +841,6 @@
       }
 
       private MidpriceStream( MidpriceStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.trailingIdx = other.trailingIdx;
@@ -883,7 +879,7 @@
             throw failure("MIDPRICE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("MIDPRICE update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.midpriceStepImpl(this, inHigh, inLow);
+         Core.midpriceStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -960,9 +956,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -974,7 +968,7 @@
          return new MidpriceStream(this);
       }
    }
-   private void midpriceStepImpl( MidpriceStream sp, double inHigh, double inLow )
+   private static void midpriceStepImpl( MidpriceStream sp, double inHigh, double inLow )
    {
       double tmpLow;
       double tmpHigh;
@@ -1154,7 +1148,6 @@
          capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.trailingIdx = trailingIdx;
@@ -1171,7 +1164,7 @@
    /* midpriceOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MidpriceStream midpriceOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MidpriceStream sp = new MidpriceStream(this);
+      MidpriceStream sp = new MidpriceStream();
       RetCode retCode = midpriceOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1186,7 +1179,7 @@
    /* Internal startIdx-anchored open behind midpriceOpen (composition seam). */
    MidpriceStream midpriceOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod )
    {
-      MidpriceStream sp = new MidpriceStream(this);
+      MidpriceStream sp = new MidpriceStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

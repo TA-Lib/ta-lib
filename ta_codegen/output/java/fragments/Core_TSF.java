@@ -494,7 +494,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class TsfStream {
-      private Core core;
       private int optInTimePeriod;
       private int lookbackTotal;
       private int trailingIdx;
@@ -513,7 +512,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private TsfStream( Core core ) { this.core = core; }
+      private TsfStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -550,7 +549,6 @@
       }
 
       private TsfStream( TsfStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.trailingIdx = other.trailingIdx;
@@ -593,7 +591,7 @@
             throw failure("TSF update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("TSF update", "inReal");
-         core.tsfStepImpl(this, inReal);
+         Core.tsfStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -724,9 +722,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -738,7 +734,7 @@
          return new TsfStream(this);
       }
    }
-   private void tsfStepImpl( TsfStream sp, double inReal )
+   private static void tsfStepImpl( TsfStream sp, double inReal )
    {
       double m;
       double b;
@@ -1054,7 +1050,7 @@
    /* tsfOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    TsfStream tsfOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      TsfStream sp = new TsfStream(this);
+      TsfStream sp = new TsfStream();
       RetCode retCode = tsfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1069,7 +1065,7 @@
    /* Internal startIdx-anchored open behind tsfOpen (composition seam). */
    TsfStream tsfOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      TsfStream sp = new TsfStream(this);
+      TsfStream sp = new TsfStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

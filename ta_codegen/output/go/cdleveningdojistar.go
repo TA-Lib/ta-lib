@@ -338,7 +338,6 @@ func (c *Core) CDLEVENINGDOJISTAR(startIdx, endIdx int, inOpen, inHigh, inLow, i
 //
 // A stream belongs to one goroutine; [CDLEVENINGDOJISTARStream.Clone] forks it.
 type CDLEVENINGDOJISTARStream struct {
-	core                              *Core
 	lag1_inOpen                       float64
 	lag2_inOpen                       float64
 	lag1_inHigh                       float64
@@ -1244,7 +1243,7 @@ func (c *Core) cdleveningdojistarOpenSinkFrame(sp *CDLEVENINGDOJISTARStream, inO
 }
 
 func (c *Core) cdleveningdojistarOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, optInPenetration float64, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLEVENINGDOJISTARStream, error) {
-	sp := &CDLEVENINGDOJISTARStream{core: c}
+	sp := &CDLEVENINGDOJISTARStream{}
 	if retCode := c.cdleveningdojistarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1254,7 +1253,7 @@ func (c *Core) cdleveningdojistarOpenAndFillInternal(inOpen, inHigh, inLow, inCl
 }
 
 func (c *Core) cdleveningdojistarOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, optInPenetration float64) (*CDLEVENINGDOJISTARStream, error) {
-	sp := &CDLEVENINGDOJISTARStream{core: c}
+	sp := &CDLEVENINGDOJISTARStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdleveningdojistarOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

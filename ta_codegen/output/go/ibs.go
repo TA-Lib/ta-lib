@@ -167,7 +167,6 @@ func (c *Core) IBS(startIdx, endIdx int, inHigh, inLow, inClose, outReal []float
 //
 // A stream belongs to one goroutine; [IBSStream.Clone] forks it.
 type IBSStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -273,7 +272,7 @@ func (c *Core) ibsOpenImpl(sp *IBSStream, inHigh, inLow, inClose []float64, star
 }
 
 func (c *Core) ibsOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*IBSStream, error) {
-	sp := &IBSStream{core: c}
+	sp := &IBSStream{}
 	if retCode := c.ibsOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -283,7 +282,7 @@ func (c *Core) ibsOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx
 }
 
 func (c *Core) ibsOpenInternal(inHigh, inLow, inClose []float64, startIdx int32) (*IBSStream, error) {
-	sp := &IBSStream{core: c}
+	sp := &IBSStream{}
 	anchor := startIdx
 	if n := len(inHigh); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

@@ -216,12 +216,11 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class Log10Stream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private Log10Stream( Core core ) { this.core = core; }
+      private Log10Stream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -258,7 +257,6 @@
       }
 
       private Log10Stream( Log10Stream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -287,7 +285,7 @@
             throw failure("LOG10 update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("LOG10 update", "inReal");
-         core.log10StepImpl(this, inReal);
+         Core.log10StepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -321,9 +319,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -335,7 +331,7 @@
          return new Log10Stream(this);
       }
    }
-   private void log10StepImpl( Log10Stream sp, double inReal )
+   private static void log10StepImpl( Log10Stream sp, double inReal )
    {
       sp.cur_outReal = Math.log10(inReal);
    }
@@ -365,7 +361,7 @@
    /* log10OpenAndFill anchored at startIdx — the composed-open fusion seam. */
    Log10Stream log10OpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      Log10Stream sp = new Log10Stream(this);
+      Log10Stream sp = new Log10Stream();
       RetCode retCode = log10OpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -380,7 +376,7 @@
    /* Internal startIdx-anchored open behind log10Open (composition seam). */
    Log10Stream log10OpenInternal( double inReal[], int startIdx )
    {
-      Log10Stream sp = new Log10Stream(this);
+      Log10Stream sp = new Log10Stream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

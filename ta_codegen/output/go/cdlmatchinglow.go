@@ -337,7 +337,6 @@ func (c *Core) CDLMATCHINGLOW(startIdx, endIdx int, inOpen, inHigh, inLow, inClo
 //
 // A stream belongs to one goroutine; [CDLMATCHINGLOWStream.Clone] forks it.
 type CDLMATCHINGLOWStream struct {
-	core                          *Core
 	lag1_inOpen                   float64
 	lag1_inHigh                   float64
 	lag1_inLow                    float64
@@ -1051,7 +1050,7 @@ func (c *Core) cdlmatchinglowOpenSinkFrame(sp *CDLMATCHINGLOWStream, inOpen, inH
 }
 
 func (c *Core) cdlmatchinglowOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLMATCHINGLOWStream, error) {
-	sp := &CDLMATCHINGLOWStream{core: c}
+	sp := &CDLMATCHINGLOWStream{}
 	if retCode := c.cdlmatchinglowOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1061,7 +1060,7 @@ func (c *Core) cdlmatchinglowOpenAndFillInternal(inOpen, inHigh, inLow, inClose 
 }
 
 func (c *Core) cdlmatchinglowOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLMATCHINGLOWStream, error) {
-	sp := &CDLMATCHINGLOWStream{core: c}
+	sp := &CDLMATCHINGLOWStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlmatchinglowOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

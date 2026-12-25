@@ -345,24 +345,22 @@ func (c *Core) FISHER(startIdx, endIdx int, inHigh, inLow []float64, optInTimePe
 //
 // A stream belongs to one goroutine; [FISHERStream.Clone] forks it.
 type FISHERStream struct {
-	core            *Core
-	optInTimePeriod int32
-	highest         float64
-	lowest          float64
-	smoothed        float64
-	prevFish        float64
-	trailingIdx     int32
-	highestIdx      int32
-	lowestIdx       int32
-	i               int32
-	today           int32
-	xMask           int32
-	x_inHigh        []float64
-	x_inLow         []float64
-	cur_outFisher   float64
-	cur_outTrigger  float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	highest        float64
+	lowest         float64
+	smoothed       float64
+	prevFish       float64
+	trailingIdx    int32
+	highestIdx     int32
+	lowestIdx      int32
+	i              int32
+	today          int32
+	xMask          int32
+	x_inHigh       []float64
+	x_inLow        []float64
+	cur_outFisher  float64
+	cur_outTrigger float64
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.FISHER]
@@ -835,7 +833,6 @@ func (c *Core) fisherOpenImpl(sp *FISHERStream, inHigh, inLow []float64, startId
 		capX_inHigh[fillJ&(physX-1)] = inHigh[fillJ]
 		capX_inLow[fillJ&(physX-1)] = inLow[fillJ]
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.highest = highest
 	sp.lowest = lowest
 	sp.smoothed = smoothed
@@ -854,7 +851,7 @@ func (c *Core) fisherOpenImpl(sp *FISHERStream, inHigh, inLow []float64, startId
 }
 
 func (c *Core) fisherOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outFisher, outTrigger []float64) (*FISHERStream, error) {
-	sp := &FISHERStream{core: c}
+	sp := &FISHERStream{}
 	if retCode := c.fisherOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outFisher, outTrigger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -864,7 +861,7 @@ func (c *Core) fisherOpenAndFillInternal(inHigh, inLow []float64, startIdx, optI
 }
 
 func (c *Core) fisherOpenInternal(inHigh, inLow []float64, startIdx, optInTimePeriod int32) (*FISHERStream, error) {
-	sp := &FISHERStream{core: c}
+	sp := &FISHERStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outFisher [1]float64
 	var sink_outTrigger [1]float64

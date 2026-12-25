@@ -130,7 +130,6 @@ func (c *Core) ACOS(startIdx, endIdx int, inReal, outReal []float64) (OutRange, 
 //
 // A stream belongs to one goroutine; [ACOSStream.Clone] forks it.
 type ACOSStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -216,7 +215,7 @@ func (c *Core) acosOpenImpl(sp *ACOSStream, inReal []float64, startIdx int32, ou
 }
 
 func (c *Core) acosOpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*ACOSStream, error) {
-	sp := &ACOSStream{core: c}
+	sp := &ACOSStream{}
 	if retCode := c.acosOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -226,7 +225,7 @@ func (c *Core) acosOpenAndFillInternal(inReal []float64, startIdx int32, outBegI
 }
 
 func (c *Core) acosOpenInternal(inReal []float64, startIdx int32) (*ACOSStream, error) {
-	sp := &ACOSStream{core: c}
+	sp := &ACOSStream{}
 	anchor := startIdx
 	if n := len(inReal); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

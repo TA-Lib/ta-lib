@@ -656,10 +656,8 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class SortinoStream {
-      private Core core;
       private int optInTimePeriod;
       private double optInMAR;
-      private double optInAnnualization;
       private double periodTotal;
       private double downTotal;
       private double absTotal;
@@ -681,7 +679,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SortinoStream( Core core ) { this.core = core; }
+      private SortinoStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -718,10 +716,8 @@
       }
 
       private SortinoStream( SortinoStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.optInMAR = other.optInMAR;
-         this.optInAnnualization = other.optInAnnualization;
          this.periodTotal = other.periodTotal;
          this.downTotal = other.downTotal;
          this.absTotal = other.absTotal;
@@ -767,7 +763,7 @@
             throw failure("SORTINO update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SORTINO update", "inReal");
-         core.sortinoStepImpl(this, inReal);
+         Core.sortinoStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -925,9 +921,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -939,7 +933,7 @@
          return new SortinoStream(this);
       }
    }
-   private void sortinoStepImpl( SortinoStream sp, double inReal )
+   private static void sortinoStepImpl( SortinoStream sp, double inReal )
    {
       double windowTotal;
       double windowDown;
@@ -1281,7 +1275,6 @@
       }
       sp.optInTimePeriod = optInTimePeriod;
       sp.optInMAR = optInMAR;
-      sp.optInAnnualization = optInAnnualization;
       sp.periodTotal = periodTotal;
       sp.downTotal = downTotal;
       sp.absTotal = absTotal;
@@ -1629,7 +1622,6 @@
       }
       sp.optInTimePeriod = optInTimePeriod;
       sp.optInMAR = optInMAR;
-      sp.optInAnnualization = optInAnnualization;
       sp.periodTotal = periodTotal;
       sp.downTotal = downTotal;
       sp.absTotal = absTotal;
@@ -1653,7 +1645,7 @@
    /* sortinoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SortinoStream sortinoOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInMAR, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SortinoStream sp = new SortinoStream(this);
+      SortinoStream sp = new SortinoStream();
       RetCode retCode = sortinoOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAR, optInAnnualization, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1668,7 +1660,7 @@
    /* Internal startIdx-anchored open behind sortinoOpen (composition seam). */
    SortinoStream sortinoOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInMAR, double optInAnnualization )
    {
-      SortinoStream sp = new SortinoStream(this);
+      SortinoStream sp = new SortinoStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

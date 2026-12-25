@@ -303,8 +303,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class SumStream {
-      private Core core;
-      private int optInTimePeriod;
       private double periodTotal;
       private int ringPos_trailingIdx;
       private int ringCap_trailingIdx;
@@ -313,7 +311,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SumStream( Core core ) { this.core = core; }
+      private SumStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -350,8 +348,6 @@
       }
 
       private SumStream( SumStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
@@ -384,7 +380,7 @@
             throw failure("SUM update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SUM update", "inReal");
-         core.sumStepImpl(this, inReal);
+         Core.sumStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -423,9 +419,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -437,7 +431,7 @@
          return new SumStream(this);
       }
    }
-   private void sumStepImpl( SumStream sp, double inReal )
+   private static void sumStepImpl( SumStream sp, double inReal )
    {
       double tempReal;
       int ringPosL_trailingIdx;
@@ -524,7 +518,6 @@
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
       double[] capRing_trailingIdx_inReal = new double[allocN_trailingIdx];
       System.arraycopy(inReal, historyLen - cap_trailingIdx, capRing_trailingIdx_inReal, 0, cap_trailingIdx);
-      sp.optInTimePeriod = optInTimePeriod;
       sp.periodTotal = periodTotal;
       sp.ringPos_trailingIdx = 0;
       sp.ringCap_trailingIdx = cap_trailingIdx;
@@ -535,7 +528,7 @@
    /* sumOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SumStream sumOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SumStream sp = new SumStream(this);
+      SumStream sp = new SumStream();
       RetCode retCode = sumOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -550,7 +543,7 @@
    /* Internal startIdx-anchored open behind sumOpen (composition seam). */
    SumStream sumOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      SumStream sp = new SumStream(this);
+      SumStream sp = new SumStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

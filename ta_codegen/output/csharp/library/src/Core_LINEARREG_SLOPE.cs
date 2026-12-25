@@ -547,7 +547,6 @@ public partial class Core
    /// </remarks>
    public sealed class LinearregSlopeStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal int lookbackTotal;
       internal int trailingIdx;
@@ -566,7 +565,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal LinearregSlopeStream( Core core ) { this.core = core; }
+      internal LinearregSlopeStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -603,7 +602,6 @@ public partial class Core
 
       internal LinearregSlopeStream( LinearregSlopeStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.trailingIdx = other.trailingIdx;
@@ -647,7 +645,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("LINEARREG_SLOPE", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("LINEARREG_SLOPE", "update", nameof(inReal));
-         core.LinearregSlopeStepImpl(this, inReal);
+         Core.LinearregSlopeStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -783,7 +781,7 @@ public partial class Core
       }
    }
 
-   private void LinearregSlopeStepImpl( LinearregSlopeStream sp, double inReal )
+   private static void LinearregSlopeStepImpl( LinearregSlopeStream sp, double inReal )
    {
       int windowStart;
       double tempValue1;
@@ -1093,7 +1091,7 @@ public partial class Core
    /* LinearregSlopeOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal LinearregSlopeStream LinearregSlopeOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      LinearregSlopeStream sp = new LinearregSlopeStream(this);
+      LinearregSlopeStream sp = new LinearregSlopeStream();
       RetCode retCode = LinearregSlopeOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1109,7 +1107,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind LinearregSlopeOpen (composition seam). */
    internal LinearregSlopeStream LinearregSlopeOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      LinearregSlopeStream sp = new LinearregSlopeStream(this);
+      LinearregSlopeStream sp = new LinearregSlopeStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = LinearregSlopeOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

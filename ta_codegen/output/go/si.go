@@ -216,7 +216,6 @@ func (c *Core) SI(startIdx, endIdx int, inOpen, inHigh, inLow, inClose []float64
 //
 // A stream belongs to one goroutine; [SIStream.Clone] forks it.
 type SIStream struct {
-	core           *Core
 	prevClose      float64
 	prevBody       float64
 	outRangeBegIdx int
@@ -432,7 +431,7 @@ func (c *Core) siOpenImpl(sp *SIStream, inOpen, inHigh, inLow, inClose []float64
 }
 
 func (c *Core) siOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, optInLimitMove float64, outBegIdx, outNBElement *int32, outReal []float64) (*SIStream, error) {
-	sp := &SIStream{core: c}
+	sp := &SIStream{}
 	if retCode := c.siOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInLimitMove, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -442,7 +441,7 @@ func (c *Core) siOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, s
 }
 
 func (c *Core) siOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, optInLimitMove float64) (*SIStream, error) {
-	sp := &SIStream{core: c}
+	sp := &SIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.siOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInLimitMove, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

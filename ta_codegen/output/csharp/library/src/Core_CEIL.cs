@@ -315,12 +315,11 @@ public partial class Core
    /// </remarks>
    public sealed class CeilStream
    {
-      internal Core core;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CeilStream( Core core ) { this.core = core; }
+      internal CeilStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -357,7 +356,6 @@ public partial class Core
 
       internal CeilStream( CeilStream other )
       {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -386,7 +384,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CEIL", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("CEIL", "update", nameof(inReal));
-         core.CeilStepImpl(this, inReal);
+         Core.CeilStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -428,7 +426,7 @@ public partial class Core
       }
    }
 
-   private void CeilStepImpl( CeilStream sp, double inReal )
+   private static void CeilStepImpl( CeilStream sp, double inReal )
    {
       sp.cur_outReal = Math.Ceiling(inReal);
    }
@@ -463,7 +461,7 @@ public partial class Core
    /* CeilOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CeilStream CeilOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      CeilStream sp = new CeilStream(this);
+      CeilStream sp = new CeilStream();
       RetCode retCode = CeilOpenImpl(sp, inReal, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -479,7 +477,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CeilOpen (composition seam). */
    internal CeilStream CeilOpenInternal( ReadOnlySpan<double> inReal, int startIdx )
    {
-      CeilStream sp = new CeilStream(this);
+      CeilStream sp = new CeilStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = CeilOpenImpl(sp, inReal, startIdx + 1 < inReal.Length ? inReal.Length - 1 : startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       if( retCode == RetCode.Success ) {

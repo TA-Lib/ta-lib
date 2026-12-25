@@ -497,7 +497,6 @@ func (c *Core) AC(startIdx, endIdx int, inHigh, inLow []float64, optInFastPeriod
 //
 // A stream belongs to one goroutine; [ACStream.Clone] forks it.
 type ACStream struct {
-	core                         *Core
 	optInFastPeriod              int32
 	optInSlowPeriod              int32
 	optInSignalPeriod            int32
@@ -1195,7 +1194,7 @@ func (c *Core) acOpenImpl(sp *ACStream, inHigh, inLow []float64, startIdx, optIn
 }
 
 func (c *Core) acOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*ACStream, error) {
-	sp := &ACStream{core: c}
+	sp := &ACStream{}
 	if retCode := c.acOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1206,7 +1205,7 @@ func (c *Core) acOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInFas
 }
 
 func (c *Core) acOpenInternal(inHigh, inLow []float64, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod int32) (*ACStream, error) {
-	sp := &ACStream{core: c}
+	sp := &ACStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.acOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

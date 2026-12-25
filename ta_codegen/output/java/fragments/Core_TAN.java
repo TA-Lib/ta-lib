@@ -212,12 +212,11 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class TanStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private TanStream( Core core ) { this.core = core; }
+      private TanStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -254,7 +253,6 @@
       }
 
       private TanStream( TanStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -283,7 +281,7 @@
             throw failure("TAN update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("TAN update", "inReal");
-         core.tanStepImpl(this, inReal);
+         Core.tanStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -317,9 +315,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -331,7 +327,7 @@
          return new TanStream(this);
       }
    }
-   private void tanStepImpl( TanStream sp, double inReal )
+   private static void tanStepImpl( TanStream sp, double inReal )
    {
       sp.cur_outReal = Math.tan(inReal);
    }
@@ -361,7 +357,7 @@
    /* tanOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    TanStream tanOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      TanStream sp = new TanStream(this);
+      TanStream sp = new TanStream();
       RetCode retCode = tanOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -376,7 +372,7 @@
    /* Internal startIdx-anchored open behind tanOpen (composition seam). */
    TanStream tanOpenInternal( double inReal[], int startIdx )
    {
-      TanStream sp = new TanStream(this);
+      TanStream sp = new TanStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

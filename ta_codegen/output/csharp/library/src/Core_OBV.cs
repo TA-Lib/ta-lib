@@ -312,14 +312,13 @@ public partial class Core
    /// </remarks>
    public sealed class ObvStream
    {
-      internal Core core;
       internal double prevReal;
       internal double prevOBV;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal ObvStream( Core core ) { this.core = core; }
+      internal ObvStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -356,7 +355,6 @@ public partial class Core
 
       internal ObvStream( ObvStream other )
       {
-         this.core = other.core;
          this.prevReal = other.prevReal;
          this.prevOBV = other.prevOBV;
          this.cur_outReal = other.cur_outReal;
@@ -388,7 +386,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("OBV", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("OBV", "update", !double.IsFinite(inReal) ? nameof(inReal) : nameof(inVolume));
-         core.ObvStepImpl(this, inReal, inVolume);
+         Core.ObvStepImpl(this, inReal, inVolume);
          outRangeCount++;
          return cur_outReal;
       }
@@ -440,7 +438,7 @@ public partial class Core
       }
    }
 
-   private void ObvStepImpl( ObvStream sp, double inReal, double inVolume )
+   private static void ObvStepImpl( ObvStream sp, double inReal, double inVolume )
    {
       double tempReal;
       tempReal = inReal;
@@ -492,7 +490,7 @@ public partial class Core
    /* ObvOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal ObvStream ObvOpenAndFillInternal( ReadOnlySpan<double> inReal, ReadOnlySpan<double> inVolume, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      ObvStream sp = new ObvStream(this);
+      ObvStream sp = new ObvStream();
       RetCode retCode = ObvOpenImpl(sp, inReal, inVolume, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -508,7 +506,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind ObvOpen (composition seam). */
    internal ObvStream ObvOpenInternal( ReadOnlySpan<double> inReal, ReadOnlySpan<double> inVolume, int startIdx )
    {
-      ObvStream sp = new ObvStream(this);
+      ObvStream sp = new ObvStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = ObvOpenImpl(sp, inReal, inVolume, startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

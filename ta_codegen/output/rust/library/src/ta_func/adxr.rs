@@ -326,7 +326,7 @@ struct AdxrStreamState {
     sub0: AdxStream,
     lagPos0: usize,
     lagCap0: usize,
-    lagBuf0: Vec<f64>,
+    lagBuf0: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -467,7 +467,7 @@ impl Core {
             sub0,
             lagPos0,
             lagCap0,
-            lagBuf0,
+            lagBuf0: lagBuf0.into_boxed_slice(),
         };
         state.cur_outReal = sc_outReal[*outNBElement - 1];
         if outStride != 1 && *outNBElement > 0 {

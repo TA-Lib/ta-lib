@@ -413,7 +413,6 @@ public partial class Core
    /// </remarks>
    public sealed class VhfStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal int winPos_i;
       internal int winCap_i;
@@ -422,7 +421,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal VhfStream( Core core ) { this.core = core; }
+      internal VhfStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -459,7 +458,6 @@ public partial class Core
 
       internal VhfStream( VhfStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.winPos_i = other.winPos_i;
          this.winCap_i = other.winCap_i;
@@ -493,7 +491,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("VHF", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("VHF", "update", nameof(inReal));
-         core.VhfStepImpl(this, inReal);
+         Core.VhfStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -575,7 +573,7 @@ public partial class Core
       }
    }
 
-   private void VhfStepImpl( VhfStream sp, double inReal )
+   private static void VhfStepImpl( VhfStream sp, double inReal )
    {
       int i;
       double highest;
@@ -710,7 +708,7 @@ public partial class Core
    /* VhfOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal VhfStream VhfOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      VhfStream sp = new VhfStream(this);
+      VhfStream sp = new VhfStream();
       RetCode retCode = VhfOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -726,7 +724,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind VhfOpen (composition seam). */
    internal VhfStream VhfOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      VhfStream sp = new VhfStream(this);
+      VhfStream sp = new VhfStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = VhfOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

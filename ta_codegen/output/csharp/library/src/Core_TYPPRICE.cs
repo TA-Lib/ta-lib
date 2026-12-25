@@ -352,12 +352,11 @@ public partial class Core
    /// </remarks>
    public sealed class TyppriceStream
    {
-      internal Core core;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal TyppriceStream( Core core ) { this.core = core; }
+      internal TyppriceStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -394,7 +393,6 @@ public partial class Core
 
       internal TyppriceStream( TyppriceStream other )
       {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -425,7 +423,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("TYPPRICE", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("TYPPRICE", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.TyppriceStepImpl(this, inHigh, inLow, inClose);
+         Core.TyppriceStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outReal;
       }
@@ -469,7 +467,7 @@ public partial class Core
       }
    }
 
-   private void TyppriceStepImpl( TyppriceStream sp, double inHigh, double inLow, double inClose )
+   private static void TyppriceStepImpl( TyppriceStream sp, double inHigh, double inLow, double inClose )
    {
       sp.cur_outReal = (inHigh + inLow + inClose) / 3.0;
    }
@@ -508,7 +506,7 @@ public partial class Core
    /* TyppriceOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal TyppriceStream TyppriceOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      TyppriceStream sp = new TyppriceStream(this);
+      TyppriceStream sp = new TyppriceStream();
       RetCode retCode = TyppriceOpenImpl(sp, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -524,7 +522,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind TyppriceOpen (composition seam). */
    internal TyppriceStream TyppriceOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      TyppriceStream sp = new TyppriceStream(this);
+      TyppriceStream sp = new TyppriceStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = TyppriceOpenImpl(sp, inHigh, inLow, inClose, startIdx + 1 < inHigh.Length ? inHigh.Length - 1 : startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       if( retCode == RetCode.Success ) {

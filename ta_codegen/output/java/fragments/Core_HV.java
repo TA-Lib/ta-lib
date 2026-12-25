@@ -572,9 +572,7 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class HvStream {
-      private Core core;
       private int optInTimePeriod;
-      private double optInAnnualization;
       private double shift;
       private double periodTotal1;
       private double periodTotal2;
@@ -592,7 +590,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private HvStream( Core core ) { this.core = core; }
+      private HvStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -629,9 +627,7 @@
       }
 
       private HvStream( HvStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
-         this.optInAnnualization = other.optInAnnualization;
          this.shift = other.shift;
          this.periodTotal1 = other.periodTotal1;
          this.periodTotal2 = other.periodTotal2;
@@ -673,7 +669,7 @@
             throw failure("HV update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("HV update", "inReal");
-         core.hvStepImpl(this, inReal);
+         Core.hvStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -776,9 +772,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -790,7 +784,7 @@
          return new HvStream(this);
       }
    }
-   private void hvStepImpl( HvStream sp, double inReal )
+   private static void hvStepImpl( HvStream sp, double inReal )
    {
       double price;
       double ret;
@@ -1032,7 +1026,6 @@
          return RetCode.INTERNAL_ERROR;
       }
       sp.optInTimePeriod = optInTimePeriod;
-      sp.optInAnnualization = optInAnnualization;
       sp.shift = shift;
       sp.periodTotal1 = periodTotal1;
       sp.periodTotal2 = periodTotal2;
@@ -1282,7 +1275,6 @@
          return RetCode.INTERNAL_ERROR;
       }
       sp.optInTimePeriod = optInTimePeriod;
-      sp.optInAnnualization = optInAnnualization;
       sp.shift = shift;
       sp.periodTotal1 = periodTotal1;
       sp.periodTotal2 = periodTotal2;
@@ -1302,7 +1294,7 @@
    /* hvOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    HvStream hvOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      HvStream sp = new HvStream(this);
+      HvStream sp = new HvStream();
       RetCode retCode = hvOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1317,7 +1309,7 @@
    /* Internal startIdx-anchored open behind hvOpen (composition seam). */
    HvStream hvOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInAnnualization )
    {
-      HvStream sp = new HvStream(this);
+      HvStream sp = new HvStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

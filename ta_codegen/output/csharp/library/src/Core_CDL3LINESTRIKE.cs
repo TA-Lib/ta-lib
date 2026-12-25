@@ -745,7 +745,6 @@ public partial class Core
    /// </remarks>
    public sealed class Cdl3linestrikeStream
    {
-      internal Core core;
       internal double[] NearPeriodTotal = [];
       internal double NearPeriodTotalRange3;
       internal double NearPeriodTotalTrailRange3;
@@ -772,7 +771,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal Cdl3linestrikeStream( Core core ) { this.core = core; }
+      internal Cdl3linestrikeStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -809,7 +808,6 @@ public partial class Core
 
       internal Cdl3linestrikeStream( Cdl3linestrikeStream other )
       {
-         this.core = other.core;
          this.NearPeriodTotal = new double[other.NearPeriodTotal.Length];
          Array.Copy( other.NearPeriodTotal, this.NearPeriodTotal, other.NearPeriodTotal.Length );
          this.NearPeriodTotalRange3 = other.NearPeriodTotalRange3;
@@ -865,7 +863,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDL3LINESTRIKE", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDL3LINESTRIKE", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.Cdl3linestrikeStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.Cdl3linestrikeStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -935,7 +933,7 @@ public partial class Core
       }
    }
 
-   private void Cdl3linestrikeStepImpl( Cdl3linestrikeStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void Cdl3linestrikeStepImpl( Cdl3linestrikeStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double NearPeriodTotalRange2;
       double NearPeriodTotalTrailRange2;
@@ -1920,7 +1918,7 @@ public partial class Core
    /* Cdl3linestrikeOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal Cdl3linestrikeStream Cdl3linestrikeOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      Cdl3linestrikeStream sp = new Cdl3linestrikeStream(this);
+      Cdl3linestrikeStream sp = new Cdl3linestrikeStream();
       RetCode retCode = Cdl3linestrikeOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1936,7 +1934,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind Cdl3linestrikeOpen (composition seam). */
    internal Cdl3linestrikeStream Cdl3linestrikeOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      Cdl3linestrikeStream sp = new Cdl3linestrikeStream(this);
+      Cdl3linestrikeStream sp = new Cdl3linestrikeStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = Cdl3linestrikeOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

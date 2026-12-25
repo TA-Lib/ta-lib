@@ -781,7 +781,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdlconcealbabyswallStream
    {
-      internal Core core;
       internal double[] ShadowVeryShortPeriodTotal = [];
       internal double ShadowVeryShortPeriodTotalRange2;
       internal double ShadowVeryShortPeriodTotalTrailRange2;
@@ -810,7 +809,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdlconcealbabyswallStream( Core core ) { this.core = core; }
+      internal CdlconcealbabyswallStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -847,7 +846,6 @@ public partial class Core
 
       internal CdlconcealbabyswallStream( CdlconcealbabyswallStream other )
       {
-         this.core = other.core;
          this.ShadowVeryShortPeriodTotal = new double[other.ShadowVeryShortPeriodTotal.Length];
          Array.Copy( other.ShadowVeryShortPeriodTotal, this.ShadowVeryShortPeriodTotal, other.ShadowVeryShortPeriodTotal.Length );
          this.ShadowVeryShortPeriodTotalRange2 = other.ShadowVeryShortPeriodTotalRange2;
@@ -905,7 +903,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLCONCEALBABYSWALL", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLCONCEALBABYSWALL", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdlconcealbabyswallStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdlconcealbabyswallStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -971,7 +969,7 @@ public partial class Core
       }
    }
 
-   private void CdlconcealbabyswallStepImpl( CdlconcealbabyswallStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdlconcealbabyswallStepImpl( CdlconcealbabyswallStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double ShadowVeryShortPeriodTotalRange1;
       double ShadowVeryShortPeriodTotalTrailRange1;
@@ -2011,7 +2009,7 @@ public partial class Core
    /* CdlconcealbabyswallOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdlconcealbabyswallStream CdlconcealbabyswallOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdlconcealbabyswallStream sp = new CdlconcealbabyswallStream(this);
+      CdlconcealbabyswallStream sp = new CdlconcealbabyswallStream();
       RetCode retCode = CdlconcealbabyswallOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -2027,7 +2025,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdlconcealbabyswallOpen (composition seam). */
    internal CdlconcealbabyswallStream CdlconcealbabyswallOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdlconcealbabyswallStream sp = new CdlconcealbabyswallStream(this);
+      CdlconcealbabyswallStream sp = new CdlconcealbabyswallStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdlconcealbabyswallOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

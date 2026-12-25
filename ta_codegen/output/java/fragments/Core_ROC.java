@@ -335,8 +335,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class RocStream {
-      private Core core;
-      private int optInTimePeriod;
       private int ringPos_trailingIdx;
       private int ringCap_trailingIdx;
       private double[] ring_trailingIdx_inReal;
@@ -344,7 +342,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private RocStream( Core core ) { this.core = core; }
+      private RocStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -381,8 +379,6 @@
       }
 
       private RocStream( RocStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_inReal = other.ring_trailingIdx_inReal.clone();
@@ -414,7 +410,7 @@
             throw failure("ROC update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ROC update", "inReal");
-         core.rocStepImpl(this, inReal);
+         Core.rocStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -454,9 +450,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -468,7 +462,7 @@
          return new RocStream(this);
       }
    }
-   private void rocStepImpl( RocStream sp, double inReal )
+   private static void rocStepImpl( RocStream sp, double inReal )
    {
       double tempReal;
       int ringPosL_trailingIdx;
@@ -574,7 +568,6 @@
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
       double[] capRing_trailingIdx_inReal = new double[allocN_trailingIdx];
       System.arraycopy(inReal, historyLen - cap_trailingIdx, capRing_trailingIdx_inReal, 0, cap_trailingIdx);
-      sp.optInTimePeriod = optInTimePeriod;
       sp.ringPos_trailingIdx = 0;
       sp.ringCap_trailingIdx = cap_trailingIdx;
       sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal;
@@ -584,7 +577,7 @@
    /* rocOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    RocStream rocOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      RocStream sp = new RocStream(this);
+      RocStream sp = new RocStream();
       RetCode retCode = rocOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -599,7 +592,7 @@
    /* Internal startIdx-anchored open behind rocOpen (composition seam). */
    RocStream rocOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      RocStream sp = new RocStream(this);
+      RocStream sp = new RocStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

@@ -736,7 +736,7 @@ struct Cdl2crowsStreamState {
     ringPos_BodyLongTrailingIdx: usize,
     BodyLongPeriodTotal: f64,
     ringCap_BodyLongTrailingIdx: usize,
-    ring_BodyLongTrailingIdx_derived: Vec<f64>,
+    ring_BodyLongTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -754,7 +754,7 @@ struct Cdl2crowsStreamState {
     lag2_inClose: f64,
     ringPos_BodyLongTrailingIdx: usize,
     ringCap_BodyLongTrailingIdx: usize,
-    ring_BodyLongTrailingIdx_derived: Vec<f64>,
+    ring_BodyLongTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -1026,7 +1026,7 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 ringPos_BodyLongTrailingIdx: 0_usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(Cdl2crowsStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if BodyLong_rangeType == 1 && BodyLong_avgPeriod != 0 {
@@ -1142,7 +1142,7 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 ringPos_BodyLongTrailingIdx: 0_usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(Cdl2crowsStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if BodyLong_rangeType == 2 && BodyLong_avgPeriod != 0 {
@@ -1258,7 +1258,7 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 ringPos_BodyLongTrailingIdx: 0_usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(Cdl2crowsStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1374,7 +1374,7 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 ringPos_BodyLongTrailingIdx: 0_usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(Cdl2crowsStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }
@@ -1555,7 +1555,7 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 ringPos_BodyLongTrailingIdx: 0_usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(Cdl2crowsStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if BodyLong_rangeType == 1 && BodyLong_avgPeriod != 0 {
@@ -1700,7 +1700,7 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 ringPos_BodyLongTrailingIdx: 0_usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(Cdl2crowsStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if BodyLong_rangeType == 2 && BodyLong_avgPeriod != 0 {
@@ -1845,7 +1845,7 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 ringPos_BodyLongTrailingIdx: 0_usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(Cdl2crowsStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1990,7 +1990,7 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 ringPos_BodyLongTrailingIdx: 0_usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(Cdl2crowsStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }

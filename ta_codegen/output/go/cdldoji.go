@@ -275,7 +275,6 @@ func (c *Core) CDLDOJI(startIdx, endIdx int, inOpen, inHigh, inLow, inClose []fl
 //
 // A stream belongs to one goroutine; [CDLDOJIStream.Clone] forks it.
 type CDLDOJIStream struct {
-	core                             *Core
 	BodyDojiPeriodTotal              float64
 	ringPos_BodyDojiTrailingIdx      int32
 	ringCap_BodyDojiTrailingIdx      int32
@@ -810,7 +809,7 @@ func (c *Core) cdldojiOpenSinkFrame(sp *CDLDOJIStream, inOpen, inHigh, inLow, in
 }
 
 func (c *Core) cdldojiOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLDOJIStream, error) {
-	sp := &CDLDOJIStream{core: c}
+	sp := &CDLDOJIStream{}
 	if retCode := c.cdldojiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -820,7 +819,7 @@ func (c *Core) cdldojiOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float
 }
 
 func (c *Core) cdldojiOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLDOJIStream, error) {
-	sp := &CDLDOJIStream{core: c}
+	sp := &CDLDOJIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdldojiOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

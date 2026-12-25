@@ -169,8 +169,6 @@ func (c *Core) ROC(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [ROCStream.Clone] forks it.
 type ROCStream struct {
-	core                    *Core
-	optInTimePeriod         int32
 	ringPos_trailingIdx     int32
 	ringCap_trailingIdx     int32
 	ring_trailingIdx_inReal []float64
@@ -308,7 +306,6 @@ func (c *Core) rocOpenImpl(sp *ROCStream, inReal []float64, startIdx, optInTimeP
 	}
 	capRing_trailingIdx_inReal := make([]float64, max(cap_trailingIdx, 1))
 	copy(capRing_trailingIdx_inReal, inReal[historyLen-cap_trailingIdx:historyLen])
-	sp.optInTimePeriod = optInTimePeriod
 	sp.ringPos_trailingIdx = 0
 	sp.ringCap_trailingIdx = cap_trailingIdx
 	sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal
@@ -317,7 +314,7 @@ func (c *Core) rocOpenImpl(sp *ROCStream, inReal []float64, startIdx, optInTimeP
 }
 
 func (c *Core) rocOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*ROCStream, error) {
-	sp := &ROCStream{core: c}
+	sp := &ROCStream{}
 	if retCode := c.rocOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -327,7 +324,7 @@ func (c *Core) rocOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 }
 
 func (c *Core) rocOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*ROCStream, error) {
-	sp := &ROCStream{core: c}
+	sp := &ROCStream{}
 	anchor := startIdx
 	if n := len(inReal); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

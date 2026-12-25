@@ -666,7 +666,6 @@ public partial class Core
    /// </remarks>
    public sealed class Cdlidentical3crowsStream
    {
-      internal Core core;
       internal double[] ShadowVeryShortPeriodTotal = [];
       internal double[] EqualPeriodTotal = [];
       internal double ShadowVeryShortPeriodTotalRange1;
@@ -700,7 +699,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal Cdlidentical3crowsStream( Core core ) { this.core = core; }
+      internal Cdlidentical3crowsStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -737,7 +736,6 @@ public partial class Core
 
       internal Cdlidentical3crowsStream( Cdlidentical3crowsStream other )
       {
-         this.core = other.core;
          this.ShadowVeryShortPeriodTotal = new double[other.ShadowVeryShortPeriodTotal.Length];
          Array.Copy( other.ShadowVeryShortPeriodTotal, this.ShadowVeryShortPeriodTotal, other.ShadowVeryShortPeriodTotal.Length );
          this.EqualPeriodTotal = new double[other.EqualPeriodTotal.Length];
@@ -802,7 +800,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLIDENTICAL3CROWS", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLIDENTICAL3CROWS", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.Cdlidentical3crowsStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.Cdlidentical3crowsStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -870,7 +868,7 @@ public partial class Core
       }
    }
 
-   private void Cdlidentical3crowsStepImpl( Cdlidentical3crowsStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void Cdlidentical3crowsStepImpl( Cdlidentical3crowsStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double ShadowVeryShortPeriodTotalRange0;
       double ShadowVeryShortPeriodTotalTrailRange0;
@@ -1649,7 +1647,7 @@ public partial class Core
    /* Cdlidentical3crowsOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal Cdlidentical3crowsStream Cdlidentical3crowsOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      Cdlidentical3crowsStream sp = new Cdlidentical3crowsStream(this);
+      Cdlidentical3crowsStream sp = new Cdlidentical3crowsStream();
       RetCode retCode = Cdlidentical3crowsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1665,7 +1663,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind Cdlidentical3crowsOpen (composition seam). */
    internal Cdlidentical3crowsStream Cdlidentical3crowsOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      Cdlidentical3crowsStream sp = new Cdlidentical3crowsStream(this);
+      Cdlidentical3crowsStream sp = new Cdlidentical3crowsStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = Cdlidentical3crowsOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

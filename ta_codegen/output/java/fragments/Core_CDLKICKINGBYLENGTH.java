@@ -437,7 +437,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlkickingbylengthStream {
-      private Core core;
       private double[] ShadowVeryShortPeriodTotal;
       private double[] BodyLongPeriodTotal;
       private double BodyLongPeriodTotalRange1;
@@ -464,7 +463,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlkickingbylengthStream( Core core ) { this.core = core; }
+      private CdlkickingbylengthStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -501,7 +500,6 @@
       }
 
       private CdlkickingbylengthStream( CdlkickingbylengthStream other ) {
-         this.core = other.core;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal.clone();
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal.clone();
          this.BodyLongPeriodTotalRange1 = other.BodyLongPeriodTotalRange1;
@@ -552,7 +550,7 @@
             throw failure("CDLKICKINGBYLENGTH update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLKICKINGBYLENGTH update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlkickingbylengthStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlkickingbylengthStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -607,9 +605,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -621,7 +617,7 @@
          return new CdlkickingbylengthStream(this);
       }
    }
-   private void cdlkickingbylengthStepImpl( CdlkickingbylengthStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlkickingbylengthStepImpl( CdlkickingbylengthStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double BodyLongPeriodTotalRange0;
       double BodyLongPeriodTotalTrailRange0;
@@ -1047,7 +1043,7 @@
    /* cdlkickingbylengthOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlkickingbylengthStream cdlkickingbylengthOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlkickingbylengthStream sp = new CdlkickingbylengthStream(this);
+      CdlkickingbylengthStream sp = new CdlkickingbylengthStream();
       RetCode retCode = cdlkickingbylengthOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1062,7 +1058,7 @@
    /* Internal startIdx-anchored open behind cdlkickingbylengthOpen (composition seam). */
    CdlkickingbylengthStream cdlkickingbylengthOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlkickingbylengthStream sp = new CdlkickingbylengthStream(this);
+      CdlkickingbylengthStream sp = new CdlkickingbylengthStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];

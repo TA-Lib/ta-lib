@@ -201,13 +201,11 @@ func (c *Core) MCGD(startIdx, endIdx int, inReal []float64, optInTimePeriod int,
 //
 // A stream belongs to one goroutine; [MCGDStream.Clone] forks it.
 type MCGDStream struct {
-	core            *Core
-	optInTimePeriod int32
-	prevMD          float64
-	period          float64
-	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	prevMD         float64
+	period         float64
+	cur_outReal    float64
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.MCGD] reports
@@ -354,7 +352,6 @@ func (c *Core) mcgdOpenImpl(sp *MCGDStream, inReal []float64, startIdx, optInTim
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
-	sp.optInTimePeriod = optInTimePeriod
 	sp.prevMD = prevMD
 	sp.period = period
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
@@ -362,7 +359,7 @@ func (c *Core) mcgdOpenImpl(sp *MCGDStream, inReal []float64, startIdx, optInTim
 }
 
 func (c *Core) mcgdOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*MCGDStream, error) {
-	sp := &MCGDStream{core: c}
+	sp := &MCGDStream{}
 	if retCode := c.mcgdOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -372,7 +369,7 @@ func (c *Core) mcgdOpenAndFillInternal(inReal []float64, startIdx, optInTimePeri
 }
 
 func (c *Core) mcgdOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*MCGDStream, error) {
-	sp := &MCGDStream{core: c}
+	sp := &MCGDStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.mcgdOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

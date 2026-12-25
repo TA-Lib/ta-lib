@@ -626,9 +626,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class TsiStream {
-      private Core core;
-      private int optInFirstPeriod;
-      private int optInSecondPeriod;
       private double betaFirst;
       private double betaSecond;
       private double emaFirstNum;
@@ -640,7 +637,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private TsiStream( Core core ) { this.core = core; }
+      private TsiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -677,9 +674,6 @@
       }
 
       private TsiStream( TsiStream other ) {
-         this.core = other.core;
-         this.optInFirstPeriod = other.optInFirstPeriod;
-         this.optInSecondPeriod = other.optInSecondPeriod;
          this.betaFirst = other.betaFirst;
          this.betaSecond = other.betaSecond;
          this.emaFirstNum = other.emaFirstNum;
@@ -715,7 +709,7 @@
             throw failure("TSI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("TSI update", "inReal");
-         core.tsiStepImpl(this, inReal);
+         Core.tsiStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -769,9 +763,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -783,7 +775,7 @@
          return new TsiStream(this);
       }
    }
-   private void tsiStepImpl( TsiStream sp, double inReal )
+   private static void tsiStepImpl( TsiStream sp, double inReal )
    {
       double mom;
       double absMom;
@@ -1007,8 +999,6 @@
       }
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInFirstPeriod = optInFirstPeriod;
-      sp.optInSecondPeriod = optInSecondPeriod;
       sp.betaFirst = betaFirst;
       sp.betaSecond = betaSecond;
       sp.emaFirstNum = emaFirstNum;
@@ -1022,7 +1012,7 @@
    /* tsiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    TsiStream tsiOpenAndFillInternal( double inReal[], int startIdx, int optInFirstPeriod, int optInSecondPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      TsiStream sp = new TsiStream(this);
+      TsiStream sp = new TsiStream();
       RetCode retCode = tsiOpenImpl(sp, inReal, startIdx, optInFirstPeriod, optInSecondPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1037,7 +1027,7 @@
    /* Internal startIdx-anchored open behind tsiOpen (composition seam). */
    TsiStream tsiOpenInternal( double inReal[], int startIdx, int optInFirstPeriod, int optInSecondPeriod )
    {
-      TsiStream sp = new TsiStream(this);
+      TsiStream sp = new TsiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

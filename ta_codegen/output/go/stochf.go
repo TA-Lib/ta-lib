@@ -307,26 +307,22 @@ func (c *Core) STOCHF(startIdx, endIdx int, inHigh, inLow, inClose []float64, op
 //
 // A stream belongs to one goroutine; [STOCHFStream.Clone] forks it.
 type STOCHFStream struct {
-	core              *Core
-	optInFastK_Period int32
-	optInFastD_Period int32
-	optInFastD_MAType int32
-	lowest            float64
-	highest           float64
-	lowestIdx         int32
-	highestIdx        int32
-	trailingIdx       int32
-	i                 int32
-	today             int32
-	xMask             int32
-	x_inHigh          []float64
-	x_inLow           []float64
-	x_inClose         []float64
-	cur_outFastK      float64
-	cur_outFastD      float64
-	sub0              *MAStream
-	outRangeBegIdx    int
-	outRangeCount     int
+	lowest         float64
+	highest        float64
+	lowestIdx      int32
+	highestIdx     int32
+	trailingIdx    int32
+	i              int32
+	today          int32
+	xMask          int32
+	x_inHigh       []float64
+	x_inLow        []float64
+	x_inClose      []float64
+	cur_outFastK   float64
+	cur_outFastD   float64
+	sub0           *MAStream
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.STOCHF]
@@ -775,9 +771,6 @@ func (c *Core) stochfOpenImpl(sp *STOCHFStream, inHigh, inLow, inClose []float64
 		capX_inLow[fillJ&(physX-1)] = inLow[fillJ]
 		capX_inClose[fillJ&(physX-1)] = inClose[fillJ]
 	}
-	sp.optInFastK_Period = optInFastK_Period
-	sp.optInFastD_Period = optInFastD_Period
-	sp.optInFastD_MAType = optInFastD_MAType
 	sp.lowest = lowest
 	sp.highest = highest
 	sp.lowestIdx = lowestIdx
@@ -796,7 +789,7 @@ func (c *Core) stochfOpenImpl(sp *STOCHFStream, inHigh, inLow, inClose []float64
 }
 
 func (c *Core) stochfOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInFastK_Period, optInFastD_Period, optInFastD_MAType int32, outBegIdx, outNBElement *int32, outFastK, outFastD []float64) (*STOCHFStream, error) {
-	sp := &STOCHFStream{core: c}
+	sp := &STOCHFStream{}
 	if retCode := c.stochfOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -806,7 +799,7 @@ func (c *Core) stochfOpenAndFillInternal(inHigh, inLow, inClose []float64, start
 }
 
 func (c *Core) stochfOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInFastK_Period, optInFastD_Period, optInFastD_MAType int32) (*STOCHFStream, error) {
-	sp := &STOCHFStream{core: c}
+	sp := &STOCHFStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outFastK [1]float64
 	var sink_outFastD [1]float64

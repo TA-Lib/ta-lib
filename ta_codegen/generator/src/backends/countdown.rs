@@ -11,6 +11,7 @@
 //! that `TA_*_Advance` counts swaps them. In Go and Rust every `peek` would wait for the
 //! count that picks its slot, so there they are fields.
 
+use crate::backends::handle_trim;
 use crate::ir::{BinOp, Expr, Statement, VarType};
 use crate::streaming::{assigned_in, count_writes, StreamModel, StreamPlan};
 use regex::{Captures, Regex};
@@ -607,7 +608,8 @@ pub fn java_dispatch(text: &str, class: &str) -> String {
 pub fn managed(text: &str, class: &str, lang: &Managed, paired: bool) -> String {
     let Managed { max, min, field, update } = lang;
     let count = |t: &str, pattern: &str, to: &str, at_least: usize| swap(t, class, pattern, to, at_least);
-    let mut o = count(text, r"(this\.|sp\.)?outRangeBegIdx \+ (?:this\.|sp\.)?outRangeCount > [\w.]+", "(${1}left & 0x7FFFFFFF) == 0", 1);
+    let o = handle_trim::without_core(text);
+    let mut o = count(&o, r"(this\.|sp\.)?outRangeBegIdx \+ (?:this\.|sp\.)?outRangeCount > [\w.]+", "(${1}left & 0x7FFFFFFF) == 0", 1);
 
     // `left` is read once, and written after the step's own fields. C#'s Update is
     // written with it.
@@ -629,13 +631,6 @@ pub fn managed(text: &str, class: &str, lang: &Managed, paired: bool) -> String 
         1,
     );
     o = count(&o, &format!(r"\bsp\.{} == 1\b", leaf_parameter(text, class)), "sp.left < 0", 1);
-    // The step reads the handle alone, so it needs no Core and the handle none.
-    o = count(&o, r"\bcore\.(\w+StepImpl)\(", "Core.${1}(", 2);
-    o = count(&o, r"private void (\w+StepImpl)\(", "private static void ${1}(", 2);
-    o = count(&o, &format!(r"{class}\( Core core \) \{{ this\.core = core; \}}"), &format!("{class}() {{ }}"), 1);
-    o = count(&o, &format!(r"{class} sp = new {class}\(this\);"), &format!("{class} sp = new {class}();"), 1);
-    o = count(&o, r"recursively; the\n +\* \{@link Core\} reference is shared, [^.]+\.\n", "recursively.\n", 0);
-
     if paired {
         if let Some(general) = without_leaf(&o, "if( sp.left < 0 )") {
             let units = unit("${1}   ", "sp.", ["/* ", " */"]);
@@ -653,27 +648,23 @@ pub fn managed(text: &str, class: &str, lang: &Managed, paired: bool) -> String 
         o = for_hotspot(&o, class, paired);
     }
 
+    o = handle_trim::unread(&o, if *field == JAVA.field { &handle_trim::JAVA } else { &handle_trim::CSHARP });
+
     // The fields, in an order of their own.
+    let kept = "outRangeBegIdx";
     let decl = re(&format!(r"(?m)^      {field} (\S+) (\w+)(?: = [^;]+)?;\n"));
-    let at = o.find(&format!("      {field} Core core;\n")).expect("the handle's first field");
+    let at = decl.find(&o).expect("the handle's first field").start();
     let end = o.find(&format!("      {field} {class}() ")).expect("the handle's constructor");
     let old = o[at..end].to_string();
     let mut fields: Vec<(String, String, String)> = Vec::new();
     for c in decl.captures_iter(&old) {
         let name = c[2].to_string();
-        let parameter = name.starts_with("optIn");
-        let read = |f: &str| {
-            let uses = re(&format!(r"\bsp\.{f}\b")).find_iter(&o).count();
-            uses > re(&format!(r"\bsp\.{f} = {f};")).find_iter(&o).count()
-        };
-        if ["core", "nextEvent", "outRangeCount", "outRangeBegIdx"].contains(&name.as_str()) || (parameter && !read(&name)) {
+        if name == kept {
             o = count(&o, &format!(r" +this\.{name} = other\.{name};\n"), "", 1);
-            o = count(&o, &format!(r" +sp\.{name} = {name};\n"), "", 0);
         } else {
             fields.push((name, c[1].to_string(), c[0].to_string()));
         }
     }
-    let kept = "outRangeBegIdx";
     let at_copy = re(&format!(r"\n( +)this\.{}", fields.first().expect("a handle holds state").0)).find(&o).expect("the copying constructor").start() + 1;
     o.insert_str(at_copy, &format!("         this.left = other.left;\n         this.{kept} = other.{kept};\n"));
 

@@ -368,8 +368,8 @@ struct FractalStreamState {
     optInRightBars: i32,
     winPos_i: usize,
     winCap_i: usize,
-    win_i_inHigh: Vec<f64>,
-    win_i_inLow: Vec<f64>,
+    win_i_inHigh: Box<[f64]>,
+    win_i_inLow: Box<[f64]>,
     cur_outSwingHigh: i32,
     cur_outSwingLow: i32,
 }
@@ -532,8 +532,8 @@ impl Core {
             cur_outSwingLow: outSwingLow[(*outNBElement - 1) * outStride],
             winPos_i: 0_usize,
             winCap_i: cap_i as usize,
-            win_i_inHigh,
-            win_i_inLow,
+            win_i_inHigh: win_i_inHigh.into_boxed_slice(),
+            win_i_inLow: win_i_inLow.into_boxed_slice(),
         };
         Ok(FractalStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

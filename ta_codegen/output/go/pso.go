@@ -431,27 +431,24 @@ func (c *Core) PSO(startIdx, endIdx int, inHigh, inLow, inClose []float64, optIn
 //
 // A stream belongs to one goroutine; [PSOStream.Clone] forks it.
 type PSOStream struct {
-	core              *Core
-	optInFastK_Period int32
-	optInEMAPeriod    int32
-	emaK              float64
-	emaBeta           float64
-	highest           float64
-	lowest            float64
-	ema1              float64
-	ema2              float64
-	trailingIdx       int32
-	highestIdx        int32
-	lowestIdx         int32
-	i                 int32
-	today             int32
-	xMask             int32
-	x_inHigh          []float64
-	x_inLow           []float64
-	x_inClose         []float64
-	cur_outReal       float64
-	outRangeBegIdx    int
-	outRangeCount     int
+	emaK           float64
+	emaBeta        float64
+	highest        float64
+	lowest         float64
+	ema1           float64
+	ema2           float64
+	trailingIdx    int32
+	highestIdx     int32
+	lowestIdx      int32
+	i              int32
+	today          int32
+	xMask          int32
+	x_inHigh       []float64
+	x_inLow        []float64
+	x_inClose      []float64
+	cur_outReal    float64
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.PSO] reports
@@ -1017,8 +1014,6 @@ func (c *Core) psoOpenImpl(sp *PSOStream, inHigh, inLow, inClose []float64, star
 		capX_inLow[fillJ&(physX-1)] = inLow[fillJ]
 		capX_inClose[fillJ&(physX-1)] = inClose[fillJ]
 	}
-	sp.optInFastK_Period = optInFastK_Period
-	sp.optInEMAPeriod = optInEMAPeriod
 	sp.emaK = emaK
 	sp.emaBeta = emaBeta
 	sp.highest = highest
@@ -1039,7 +1034,7 @@ func (c *Core) psoOpenImpl(sp *PSOStream, inHigh, inLow, inClose []float64, star
 }
 
 func (c *Core) psoOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInFastK_Period, optInEMAPeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*PSOStream, error) {
-	sp := &PSOStream{core: c}
+	sp := &PSOStream{}
 	if retCode := c.psoOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInEMAPeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1049,7 +1044,7 @@ func (c *Core) psoOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx
 }
 
 func (c *Core) psoOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInFastK_Period, optInEMAPeriod int32) (*PSOStream, error) {
-	sp := &PSOStream{core: c}
+	sp := &PSOStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.psoOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInEMAPeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

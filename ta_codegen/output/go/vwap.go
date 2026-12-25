@@ -165,7 +165,6 @@ func (c *Core) VWAP(startIdx, endIdx int, inHigh, inLow, inClose, inVolume, outR
 //
 // A stream belongs to one goroutine; [VWAPStream.Clone] forks it.
 type VWAPStream struct {
-	core           *Core
 	sumPV          float64
 	sumV           float64
 	vwap           float64
@@ -310,7 +309,7 @@ func (c *Core) vwapOpenImpl(sp *VWAPStream, inHigh, inLow, inClose, inVolume []f
 }
 
 func (c *Core) vwapOpenAndFillInternal(inHigh, inLow, inClose, inVolume []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*VWAPStream, error) {
-	sp := &VWAPStream{core: c}
+	sp := &VWAPStream{}
 	if retCode := c.vwapOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -320,7 +319,7 @@ func (c *Core) vwapOpenAndFillInternal(inHigh, inLow, inClose, inVolume []float6
 }
 
 func (c *Core) vwapOpenInternal(inHigh, inLow, inClose, inVolume []float64, startIdx int32) (*VWAPStream, error) {
-	sp := &VWAPStream{core: c}
+	sp := &VWAPStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.vwapOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

@@ -243,15 +243,13 @@ func (c *Core) CMO(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [CMOStream.Clone] forks it.
 type CMOStream struct {
-	core            *Core
-	optInTimePeriod int32
-	prevGain        float64
-	prevLoss        float64
-	invPeriod       float64
-	prevValue       float64
-	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	prevGain       float64
+	prevLoss       float64
+	invPeriod      float64
+	prevValue      float64
+	cur_outReal    float64
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CMO] reports
@@ -432,7 +430,6 @@ func (c *Core) cmoOpenImpl(sp *CMOStream, inReal []float64, startIdx, optInTimeP
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
-	sp.optInTimePeriod = optInTimePeriod
 	sp.prevGain = prevGain
 	sp.prevLoss = prevLoss
 	sp.invPeriod = invPeriod
@@ -442,7 +439,7 @@ func (c *Core) cmoOpenImpl(sp *CMOStream, inReal []float64, startIdx, optInTimeP
 }
 
 func (c *Core) cmoOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*CMOStream, error) {
-	sp := &CMOStream{core: c}
+	sp := &CMOStream{}
 	if retCode := c.cmoOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -452,7 +449,7 @@ func (c *Core) cmoOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 }
 
 func (c *Core) cmoOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*CMOStream, error) {
-	sp := &CMOStream{core: c}
+	sp := &CMOStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.cmoOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

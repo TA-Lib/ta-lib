@@ -345,7 +345,6 @@ type T3Stream struct {
 	left            int32
 	outRangeBegIdx  int32
 	optInTimePeriod int32
-	optInVFactor    float64
 	k               float64
 	one_minus_k     float64
 	e1              float64
@@ -508,7 +507,6 @@ func (c *Core) t3OpenImpl(sp *T3Stream, inReal []float64, startIdx, optInTimePer
 			return InsufficientHistory
 		}
 		sp.optInTimePeriod = optInTimePeriod
-		sp.optInVFactor = optInVFactor
 		sp.k = 0
 		sp.one_minus_k = 0
 		sp.e1 = 0
@@ -628,7 +626,6 @@ func (c *Core) t3OpenImpl(sp *T3Stream, inReal []float64, startIdx, optInTimePer
 	}
 	*outNBElement = outIdx
 	sp.optInTimePeriod = optInTimePeriod
-	sp.optInVFactor = optInVFactor
 	sp.k = k
 	sp.one_minus_k = one_minus_k
 	sp.e1 = e1

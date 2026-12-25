@@ -529,8 +529,6 @@ public partial class Core
    /// </remarks>
    public sealed class TrixStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double prevEMA1;
       internal double emaBeta;
       internal double prevEMA2;
@@ -539,7 +537,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal TrixStream( Core core ) { this.core = core; }
+      internal TrixStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -576,8 +574,6 @@ public partial class Core
 
       internal TrixStream( TrixStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.prevEMA1 = other.prevEMA1;
          this.emaBeta = other.emaBeta;
          this.prevEMA2 = other.prevEMA2;
@@ -610,7 +606,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("TRIX", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("TRIX", "update", nameof(inReal));
-         core.TrixStepImpl(this, inReal);
+         Core.TrixStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -665,7 +661,7 @@ public partial class Core
       }
    }
 
-   private void TrixStepImpl( TrixStream sp, double inReal )
+   private static void TrixStepImpl( TrixStream sp, double inReal )
    {
       double tempReal;
       tempReal = sp.prevEMA3;
@@ -824,7 +820,6 @@ public partial class Core
       outBegIdx = startIdx;
       outNBElement = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.prevEMA1 = prevEMA1;
       sp.emaBeta = emaBeta;
       sp.prevEMA2 = prevEMA2;
@@ -836,7 +831,7 @@ public partial class Core
    /* TrixOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal TrixStream TrixOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      TrixStream sp = new TrixStream(this);
+      TrixStream sp = new TrixStream();
       RetCode retCode = TrixOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -852,7 +847,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind TrixOpen (composition seam). */
    internal TrixStream TrixOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      TrixStream sp = new TrixStream(this);
+      TrixStream sp = new TrixStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = TrixOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

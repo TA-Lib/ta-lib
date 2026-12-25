@@ -536,7 +536,6 @@ func (c *Core) CDL3WHITESOLDIERS(startIdx, endIdx int, inOpen, inHigh, inLow, in
 //
 // A stream belongs to one goroutine; [CDL3WHITESOLDIERSStream.Clone] forks it.
 type CDL3WHITESOLDIERSStream struct {
-	core                                    *Core
 	lag1_inOpen                             float64
 	lag2_inOpen                             float64
 	lag1_inHigh                             float64
@@ -2263,7 +2262,7 @@ func (c *Core) cdl3whitesoldiersOpenSinkFrame(sp *CDL3WHITESOLDIERSStream, inOpe
 }
 
 func (c *Core) cdl3whitesoldiersOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDL3WHITESOLDIERSStream, error) {
-	sp := &CDL3WHITESOLDIERSStream{core: c}
+	sp := &CDL3WHITESOLDIERSStream{}
 	if retCode := c.cdl3whitesoldiersOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -2273,7 +2272,7 @@ func (c *Core) cdl3whitesoldiersOpenAndFillInternal(inOpen, inHigh, inLow, inClo
 }
 
 func (c *Core) cdl3whitesoldiersOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDL3WHITESOLDIERSStream, error) {
-	sp := &CDL3WHITESOLDIERSStream{core: c}
+	sp := &CDL3WHITESOLDIERSStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdl3whitesoldiersOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

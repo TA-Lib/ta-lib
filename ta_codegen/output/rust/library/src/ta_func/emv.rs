@@ -415,7 +415,7 @@ struct EmvStreamState {
     optInVolumeDivisor: f64,
     maxIdx_rawBuffer: usize,
     periodTotal: f64,
-    cb_rawBuffer: Vec<f64>,
+    cb_rawBuffer: Box<[f64]>,
     periodError: f64,
     _pad0: u64,
     cur_outReal: f64,
@@ -432,7 +432,7 @@ struct EmvStreamState {
     prevMid: f64,
     rawBuffer_Idx: usize,
     maxIdx_rawBuffer: usize,
-    cb_rawBuffer: Vec<f64>,
+    cb_rawBuffer: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -632,7 +632,7 @@ impl Core {
             rawBuffer_Idx,
             maxIdx_rawBuffer,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            cb_rawBuffer: rawBuffer,
+            cb_rawBuffer: rawBuffer.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
         };

@@ -445,8 +445,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class LrsiStream {
-      private Core core;
-      private double optInGamma;
       private double prevL0;
       private double pole;
       private double prevL1;
@@ -457,7 +455,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private LrsiStream( Core core ) { this.core = core; }
+      private LrsiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -494,8 +492,6 @@
       }
 
       private LrsiStream( LrsiStream other ) {
-         this.core = other.core;
-         this.optInGamma = other.optInGamma;
          this.prevL0 = other.prevL0;
          this.pole = other.pole;
          this.prevL1 = other.prevL1;
@@ -530,7 +526,7 @@
             throw failure("LRSI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("LRSI update", "inReal");
-         core.lrsiStepImpl(this, inReal);
+         Core.lrsiStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -603,9 +599,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -617,7 +611,7 @@
          return new LrsiStream(this);
       }
    }
-   private void lrsiStepImpl( LrsiStream sp, double inReal )
+   private static void lrsiStepImpl( LrsiStream sp, double inReal )
    {
       double x0;
       double l0;
@@ -772,7 +766,6 @@
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInGamma = optInGamma;
       sp.prevL0 = prevL0;
       sp.pole = pole;
       sp.prevL1 = prevL1;
@@ -785,7 +778,7 @@
    /* lrsiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    LrsiStream lrsiOpenAndFillInternal( double inReal[], int startIdx, double optInGamma, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      LrsiStream sp = new LrsiStream(this);
+      LrsiStream sp = new LrsiStream();
       RetCode retCode = lrsiOpenImpl(sp, inReal, startIdx, optInGamma, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -800,7 +793,7 @@
    /* Internal startIdx-anchored open behind lrsiOpen (composition seam). */
    LrsiStream lrsiOpenInternal( double inReal[], int startIdx, double optInGamma )
    {
-      LrsiStream sp = new LrsiStream(this);
+      LrsiStream sp = new LrsiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

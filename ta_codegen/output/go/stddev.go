@@ -206,13 +206,11 @@ func (c *Core) STDDEV(startIdx, endIdx int, inReal []float64, optInTimePeriod in
 //
 // A stream belongs to one goroutine; [STDDEVStream.Clone] forks it.
 type STDDEVStream struct {
-	core            *Core
-	optInTimePeriod int32
-	optInNbDev      float64
-	cur_outReal     float64
-	sub0            *VARStream
-	outRangeBegIdx  int
-	outRangeCount   int
+	optInNbDev     float64
+	cur_outReal    float64
+	sub0           *VARStream
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.STDDEV]
@@ -344,7 +342,6 @@ func (c *Core) stddevOpenImpl(sp *STDDEVStream, inReal []float64, startIdx, optI
 	if *outNBElement < 1 {
 		return InsufficientHistory
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.optInNbDev = optInNbDev
 	sp.sub0 = sub0
 	sp.cur_outReal = sc_outReal[*outNBElement-1]
@@ -352,7 +349,7 @@ func (c *Core) stddevOpenImpl(sp *STDDEVStream, inReal []float64, startIdx, optI
 }
 
 func (c *Core) stddevOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, optInNbDev float64, outBegIdx, outNBElement *int32, outReal []float64) (*STDDEVStream, error) {
-	sp := &STDDEVStream{core: c}
+	sp := &STDDEVStream{}
 	if retCode := c.stddevOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -362,7 +359,7 @@ func (c *Core) stddevOpenAndFillInternal(inReal []float64, startIdx, optInTimePe
 }
 
 func (c *Core) stddevOpenInternal(inReal []float64, startIdx, optInTimePeriod int32, optInNbDev float64) (*STDDEVStream, error) {
-	sp := &STDDEVStream{core: c}
+	sp := &STDDEVStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.stddevOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDev, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

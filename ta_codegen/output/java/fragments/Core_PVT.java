@@ -280,14 +280,13 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class PvtStream {
-      private Core core;
       private double prevPVT;
       private double prevClose;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private PvtStream( Core core ) { this.core = core; }
+      private PvtStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -324,7 +323,6 @@
       }
 
       private PvtStream( PvtStream other ) {
-         this.core = other.core;
          this.prevPVT = other.prevPVT;
          this.prevClose = other.prevClose;
          this.cur_outReal = other.cur_outReal;
@@ -355,7 +353,7 @@
             throw failure("PVT update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("PVT update", !Double.isFinite(inClose) ? "inClose" : "inVolume");
-         core.pvtStepImpl(this, inClose, inVolume);
+         Core.pvtStepImpl(this, inClose, inVolume);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -399,9 +397,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -413,7 +409,7 @@
          return new PvtStream(this);
       }
    }
-   private void pvtStepImpl( PvtStream sp, double inClose, double inVolume )
+   private static void pvtStepImpl( PvtStream sp, double inClose, double inVolume )
    {
       double tempClose;
       tempClose = inClose;
@@ -473,7 +469,7 @@
    /* pvtOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    PvtStream pvtOpenAndFillInternal( double inClose[], double inVolume[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      PvtStream sp = new PvtStream(this);
+      PvtStream sp = new PvtStream();
       RetCode retCode = pvtOpenImpl(sp, inClose, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -488,7 +484,7 @@
    /* Internal startIdx-anchored open behind pvtOpen (composition seam). */
    PvtStream pvtOpenInternal( double inClose[], double inVolume[], int startIdx )
    {
-      PvtStream sp = new PvtStream(this);
+      PvtStream sp = new PvtStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

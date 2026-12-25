@@ -682,11 +682,11 @@ struct CdlgapsidesidewhiteStreamState {
     ringCap_EqualTrailingIdx: usize,
     EqualPeriodTotal: f64,
     ringLag_EqualTrailingIdx: usize,
-    ring_EqualTrailingIdx_derived: Vec<f64>,
+    ring_EqualTrailingIdx_derived: Box<[f64]>,
     ringPos_NearTrailingIdx: usize,
     ringCap_NearTrailingIdx: usize,
     ringLag_NearTrailingIdx: usize,
-    ring_NearTrailingIdx_derived: Vec<f64>,
+    ring_NearTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -704,11 +704,11 @@ struct CdlgapsidesidewhiteStreamState {
     ringPos_EqualTrailingIdx: usize,
     ringCap_EqualTrailingIdx: usize,
     ringLag_EqualTrailingIdx: usize,
-    ring_EqualTrailingIdx_derived: Vec<f64>,
+    ring_EqualTrailingIdx_derived: Box<[f64]>,
     ringPos_NearTrailingIdx: usize,
     ringCap_NearTrailingIdx: usize,
     ringLag_NearTrailingIdx: usize,
-    ring_NearTrailingIdx_derived: Vec<f64>,
+    ring_NearTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -1110,11 +1110,11 @@ impl Core {
                 ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
                 ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
                 ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
-                ring_EqualTrailingIdx_derived,
+                ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
                 ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
                 ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
                 ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
-                ring_NearTrailingIdx_derived,
+                ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlgapsidesidewhiteStream { cs_equal: self.candle_settings.equal, cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1332,11 +1332,11 @@ impl Core {
                 ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
                 ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
                 ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
-                ring_EqualTrailingIdx_derived,
+                ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
                 ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
                 ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
                 ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
-                ring_NearTrailingIdx_derived,
+                ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlgapsidesidewhiteStream { cs_equal: self.candle_settings.equal, cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }
@@ -1620,11 +1620,11 @@ impl Core {
                 ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
                 ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
                 ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
-                ring_EqualTrailingIdx_derived,
+                ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
                 ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
                 ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
                 ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
-                ring_NearTrailingIdx_derived,
+                ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlgapsidesidewhiteStream { cs_equal: self.candle_settings.equal, cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1867,11 +1867,11 @@ impl Core {
                 ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
                 ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
                 ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
-                ring_EqualTrailingIdx_derived,
+                ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
                 ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
                 ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
                 ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
-                ring_NearTrailingIdx_derived,
+                ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlgapsidesidewhiteStream { cs_equal: self.candle_settings.equal, cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }

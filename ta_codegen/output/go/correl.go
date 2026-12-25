@@ -312,7 +312,6 @@ func (c *Core) CORREL(startIdx, endIdx int, inReal0, inReal1 []float64, optInTim
 //
 // A stream belongs to one goroutine; [CORRELStream.Clone] forks it.
 type CORRELStream struct {
-	core            *Core
 	optInTimePeriod int32
 	sumXY           float64
 	sumX            float64
@@ -957,7 +956,7 @@ func (c *Core) correlOpenImpl(sp *CORRELStream, inReal0, inReal1 []float64, star
 }
 
 func (c *Core) correlOpenAndFillInternal(inReal0, inReal1 []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*CORRELStream, error) {
-	sp := &CORRELStream{core: c}
+	sp := &CORRELStream{}
 	if retCode := c.correlOpenImpl(sp, inReal0, inReal1, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -967,7 +966,7 @@ func (c *Core) correlOpenAndFillInternal(inReal0, inReal1 []float64, startIdx, o
 }
 
 func (c *Core) correlOpenInternal(inReal0, inReal1 []float64, startIdx, optInTimePeriod int32) (*CORRELStream, error) {
-	sp := &CORRELStream{core: c}
+	sp := &CORRELStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.correlOpenImpl(sp, inReal0, inReal1, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

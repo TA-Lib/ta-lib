@@ -711,7 +711,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class MaxddStream {
-      private Core core;
       private int optInTimePeriod;
       private int winPos_i;
       private int winCap_i;
@@ -720,7 +719,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MaxddStream( Core core ) { this.core = core; }
+      private MaxddStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -757,7 +756,6 @@
       }
 
       private MaxddStream( MaxddStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.winPos_i = other.winPos_i;
          this.winCap_i = other.winCap_i;
@@ -790,7 +788,7 @@
             throw failure("MAXDD update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MAXDD update", "inReal");
-         core.maxddStepImpl(this, inReal);
+         Core.maxddStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -860,9 +858,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -874,7 +870,7 @@
          return new MaxddStream(this);
       }
    }
-   private void maxddStepImpl( MaxddStream sp, double inReal )
+   private static void maxddStepImpl( MaxddStream sp, double inReal )
    {
       double peak;
       double trough;
@@ -1003,7 +999,7 @@
    /* maxddOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MaxddStream maxddOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MaxddStream sp = new MaxddStream(this);
+      MaxddStream sp = new MaxddStream();
       RetCode retCode = maxddOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1018,7 +1014,7 @@
    /* Internal startIdx-anchored open behind maxddOpen (composition seam). */
    MaxddStream maxddOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      MaxddStream sp = new MaxddStream(this);
+      MaxddStream sp = new MaxddStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

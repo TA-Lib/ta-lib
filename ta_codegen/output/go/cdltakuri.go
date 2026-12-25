@@ -314,7 +314,6 @@ func (c *Core) CDLTAKURI(startIdx, endIdx int, inOpen, inHigh, inLow, inClose []
 //
 // A stream belongs to one goroutine; [CDLTAKURIStream.Clone] forks it.
 type CDLTAKURIStream struct {
-	core                                    *Core
 	BodyDojiPeriodTotal                     float64
 	ShadowVeryShortPeriodTotal              float64
 	ShadowVeryLongPeriodTotal               float64
@@ -1161,7 +1160,7 @@ func (c *Core) cdltakuriOpenSinkFrame(sp *CDLTAKURIStream, inOpen, inHigh, inLow
 }
 
 func (c *Core) cdltakuriOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLTAKURIStream, error) {
-	sp := &CDLTAKURIStream{core: c}
+	sp := &CDLTAKURIStream{}
 	if retCode := c.cdltakuriOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1171,7 +1170,7 @@ func (c *Core) cdltakuriOpenAndFillInternal(inOpen, inHigh, inLow, inClose []flo
 }
 
 func (c *Core) cdltakuriOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLTAKURIStream, error) {
-	sp := &CDLTAKURIStream{core: c}
+	sp := &CDLTAKURIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdltakuriOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

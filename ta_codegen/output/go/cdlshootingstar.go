@@ -314,7 +314,6 @@ func (c *Core) CDLSHOOTINGSTAR(startIdx, endIdx int, inOpen, inHigh, inLow, inCl
 //
 // A stream belongs to one goroutine; [CDLSHOOTINGSTARStream.Clone] forks it.
 type CDLSHOOTINGSTARStream struct {
-	core                                    *Core
 	lag1_inOpen                             float64
 	lag1_inClose                            float64
 	outRangeBegIdx                          int
@@ -1181,7 +1180,7 @@ func (c *Core) cdlshootingstarOpenSinkFrame(sp *CDLSHOOTINGSTARStream, inOpen, i
 }
 
 func (c *Core) cdlshootingstarOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLSHOOTINGSTARStream, error) {
-	sp := &CDLSHOOTINGSTARStream{core: c}
+	sp := &CDLSHOOTINGSTARStream{}
 	if retCode := c.cdlshootingstarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1191,7 +1190,7 @@ func (c *Core) cdlshootingstarOpenAndFillInternal(inOpen, inHigh, inLow, inClose
 }
 
 func (c *Core) cdlshootingstarOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLSHOOTINGSTARStream, error) {
-	sp := &CDLSHOOTINGSTARStream{core: c}
+	sp := &CDLSHOOTINGSTARStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlshootingstarOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

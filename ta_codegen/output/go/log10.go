@@ -129,7 +129,6 @@ func (c *Core) LOG10(startIdx, endIdx int, inReal, outReal []float64) (OutRange,
 //
 // A stream belongs to one goroutine; [LOG10Stream.Clone] forks it.
 type LOG10Stream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -215,7 +214,7 @@ func (c *Core) log10OpenImpl(sp *LOG10Stream, inReal []float64, startIdx int32, 
 }
 
 func (c *Core) log10OpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*LOG10Stream, error) {
-	sp := &LOG10Stream{core: c}
+	sp := &LOG10Stream{}
 	if retCode := c.log10OpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -225,7 +224,7 @@ func (c *Core) log10OpenAndFillInternal(inReal []float64, startIdx int32, outBeg
 }
 
 func (c *Core) log10OpenInternal(inReal []float64, startIdx int32) (*LOG10Stream, error) {
-	sp := &LOG10Stream{core: c}
+	sp := &LOG10Stream{}
 	anchor := startIdx
 	if n := len(inReal); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

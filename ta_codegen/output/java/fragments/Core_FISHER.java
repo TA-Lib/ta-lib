@@ -547,8 +547,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class FisherStream {
-      private Core core;
-      private int optInTimePeriod;
       private double highest;
       private double lowest;
       private double smoothed;
@@ -566,7 +564,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private FisherStream( Core core ) { this.core = core; }
+      private FisherStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -603,8 +601,6 @@
       }
 
       private FisherStream( FisherStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.highest = other.highest;
          this.lowest = other.lowest;
          this.smoothed = other.smoothed;
@@ -647,7 +643,7 @@
          requireArgument("FISHER update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("FISHER update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.fisherStepImpl(this, inHigh, inLow);
+         Core.fisherStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          out.fisher = this.cur_outFisher;
          out.trigger = this.cur_outTrigger;
@@ -781,9 +777,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -817,7 +811,7 @@
       /** Fisher value of the previous bar. */
       public double trigger;
    }
-   private void fisherStepImpl( FisherStream sp, double inHigh, double inLow )
+   private static void fisherStepImpl( FisherStream sp, double inHigh, double inLow )
    {
       double price;
       double ratio;
@@ -1088,7 +1082,6 @@
          capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.highest = highest;
       sp.lowest = lowest;
       sp.smoothed = smoothed;
@@ -1108,7 +1101,7 @@
    /* fisherOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    FisherStream fisherOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outFisher[], double outTrigger[] )
    {
-      FisherStream sp = new FisherStream(this);
+      FisherStream sp = new FisherStream();
       RetCode retCode = fisherOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outFisher, outTrigger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1123,7 +1116,7 @@
    /* Internal startIdx-anchored open behind fisherOpen (composition seam). */
    FisherStream fisherOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod )
    {
-      FisherStream sp = new FisherStream(this);
+      FisherStream sp = new FisherStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outFisher = new double[1];

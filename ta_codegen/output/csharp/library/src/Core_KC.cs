@@ -707,9 +707,6 @@ public partial class Core
    /// </remarks>
    public sealed class KcStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
-      internal int optInATRPeriod;
       internal double optInNbDev;
       internal double cur_outRealUpperBand;
       internal double cur_outRealMiddleBand;
@@ -720,7 +717,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal KcStream( Core core ) { this.core = core; }
+      internal KcStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -757,9 +754,6 @@ public partial class Core
 
       internal KcStream( KcStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInATRPeriod = other.optInATRPeriod;
          this.optInNbDev = other.optInNbDev;
          this.cur_outRealUpperBand = other.cur_outRealUpperBand;
          this.cur_outRealMiddleBand = other.cur_outRealMiddleBand;
@@ -796,7 +790,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("KC", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("KC", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.KcStepImpl(this, inHigh, inLow, inClose);
+         Core.KcStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return new KcValue(cur_outRealUpperBand, cur_outRealMiddleBand, cur_outRealLowerBand);
       }
@@ -861,7 +855,7 @@ public partial class Core
       }
    }
 
-   private void KcStepImpl( KcStream sp, double inHigh, double inLow, double inClose )
+   private static void KcStepImpl( KcStream sp, double inHigh, double inLow, double inClose )
    {
       double middle = 0.0;
       double tempReal = 0.0;
@@ -1032,8 +1026,6 @@ public partial class Core
       if( outNBElement < 1 ) {
          return RetCode.InsufficientHistory;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInATRPeriod = optInATRPeriod;
       sp.optInNbDev = optInNbDev;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
@@ -1047,7 +1039,7 @@ public partial class Core
    /* KcOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal KcStream KcOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, int optInATRPeriod, double optInNbDev, out int outBegIdx, out int outNBElement, Span<double> outRealUpperBand, Span<double> outRealMiddleBand, Span<double> outRealLowerBand )
    {
-      KcStream sp = new KcStream(this);
+      KcStream sp = new KcStream();
       RetCode retCode = KcOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInATRPeriod, optInNbDev, out outBegIdx, out outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1063,7 +1055,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind KcOpen (composition seam). */
    internal KcStream KcOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, int optInATRPeriod, double optInNbDev )
    {
-      KcStream sp = new KcStream(this);
+      KcStream sp = new KcStream();
       double[] sink_outRealUpperBand = new double[1];
       double[] sink_outRealMiddleBand = new double[1];
       double[] sink_outRealLowerBand = new double[1];

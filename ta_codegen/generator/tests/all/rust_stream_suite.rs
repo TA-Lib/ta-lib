@@ -87,7 +87,7 @@ fn test_rust_sma_ring_stream_section() {
     assert!(!s.contains("core: Core,"));
     assert!(s.contains("state: SmaStreamState,"));
     assert!(s.contains("struct SmaStreamState {"));
-    assert!(s.contains("ring_trailingIdx_inReal: Vec<f64>,"));
+    assert!(s.contains("ring_trailingIdx_inReal: Box<[f64]>,"));
     assert!(s.contains("ringPos_trailingIdx: usize,"));
     // No backend carries a peek mirror or a routing flag, so these hold
     // everywhere rather than marking a difference.
@@ -141,7 +141,7 @@ fn test_rust_ema_scalar_recurrence_stream_section() {
     // The last two values, the newest of them the output.
     assert!(s.contains("backMA: f64,") && s.contains("cur_outReal: f64,") && !s.contains("prevMA: f64,"));
     assert!(s.contains("emaK: f64,") && s.contains("emaBackK: f64,"));
-    assert!(!s.contains("Vec<f64>,"), "EMA carries only scalars");
+    assert!(!s.contains("Vec<f64>,") && !s.contains("Box<["), "EMA carries only scalars");
     // Update returns the bare value.
     assert!(s.contains("pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {"));
     // Peek runs a frame against the borrowed state.
@@ -703,12 +703,12 @@ fn rust_accumulator_fields(section: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// The `Vec<f64>` / `Vec<i32>` fields a struct body declares, `(name, element)`.
+/// The `Box<[f64]>` / `Box<[i32]>` fields a struct body declares, `(name, element)`.
 fn heap_buffer_fields(body: &str) -> Vec<(String, String)> {
     body.lines()
         .filter_map(|l| l.trim().strip_suffix(',')?.split_once(": "))
         .filter_map(|(n, t)| {
-            let elem = t.strip_prefix("Vec<")?.strip_suffix('>')?;
+            let elem = t.strip_prefix("Box<[")?.strip_suffix("]>")?;
             matches!(elem, "f64" | "i32").then(|| (n.to_string(), elem.to_string()))
         })
         .collect()
@@ -1237,4 +1237,14 @@ fn only_a_step_with_a_period_1_exit_is_offered_to_the_caller() {
         }
     }
     assert!(common::sweep_filtered() || (offered > looping && looping > 0 && composed == 3), "{offered} offered, {looping} looping, {composed} for KC");
+}
+
+/// Every `MA` handle, and each that holds one, is as large as the largest variant
+/// held in place.
+#[test]
+fn ma_holds_its_large_type_behind_a_pointer() {
+    let s = rust_stream_section("ma");
+    let body = s.split("enum MaSub {").nth(1).and_then(|b| b.split("\n}").next()).expect("MaSub");
+    let boxed: Vec<&str> = body.lines().filter(|l| l.contains("(Box<")).map(|l| l.trim().split('(').next().expect("a variant")).collect();
+    assert_eq!(boxed, ["Mama"]);
 }

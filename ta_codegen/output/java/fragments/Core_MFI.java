@@ -540,7 +540,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class MfiStream {
-      private Core core;
       private int optInTimePeriod;
       private double posSumMF;
       private double negSumMF;
@@ -554,7 +553,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MfiStream( Core core ) { this.core = core; }
+      private MfiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -591,7 +590,6 @@
       }
 
       private MfiStream( MfiStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.posSumMF = other.posSumMF;
          this.negSumMF = other.negSumMF;
@@ -629,7 +627,7 @@
             throw failure("MFI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("MFI update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : !Double.isFinite(inClose) ? "inClose" : "inVolume");
-         core.mfiStepImpl(this, inHigh, inLow, inClose, inVolume);
+         Core.mfiStepImpl(this, inHigh, inLow, inClose, inVolume);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -700,9 +698,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -714,7 +710,7 @@
          return new MfiStream(this);
       }
    }
-   private void mfiStepImpl( MfiStream sp, double inHigh, double inLow, double inClose, double inVolume )
+   private static void mfiStepImpl( MfiStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
       double tempValue1;
       double tempValue2;
@@ -951,7 +947,7 @@
    /* mfiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MfiStream mfiOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MfiStream sp = new MfiStream(this);
+      MfiStream sp = new MfiStream();
       RetCode retCode = mfiOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -966,7 +962,7 @@
    /* Internal startIdx-anchored open behind mfiOpen (composition seam). */
    MfiStream mfiOpenInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInTimePeriod )
    {
-      MfiStream sp = new MfiStream(this);
+      MfiStream sp = new MfiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

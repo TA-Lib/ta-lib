@@ -2821,11 +2821,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class KstStream {
-      private Core core;
-      private int optInROC1Period;
-      private int optInROC2Period;
-      private int optInROC3Period;
-      private int optInROC4Period;
       private int optInSMA1Period;
       private int optInSMA2Period;
       private int optInSMA3Period;
@@ -2881,7 +2876,7 @@
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private KstStream( Core core ) { this.core = core; }
+      private KstStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -2921,11 +2916,6 @@
       }
 
       private KstStream( KstStream other ) {
-         this.core = other.core;
-         this.optInROC1Period = other.optInROC1Period;
-         this.optInROC2Period = other.optInROC2Period;
-         this.optInROC3Period = other.optInROC3Period;
-         this.optInROC4Period = other.optInROC4Period;
          this.optInSMA1Period = other.optInSMA1Period;
          this.optInSMA2Period = other.optInSMA2Period;
          this.optInSMA3Period = other.optInSMA3Period;
@@ -3001,7 +2991,7 @@
       public void update( double inReal, KstOut out ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inReal) ) {
             requireArgument("KST update", "out", out);
-            core.kstStepImpl(this, inReal);
+            Core.kstStepImpl(this, inReal);
             this.outRangeCount++;
          } else {
             updateEvent(inReal, out);
@@ -3046,7 +3036,7 @@
          requireArgument("KST update", "out", out);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("KST update", "inReal");
-         core.kstStepImpl(this, inReal);
+         Core.kstStepImpl(this, inReal);
          this.outRangeCount++;
          runEvents();
       }
@@ -3148,9 +3138,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -3499,7 +3487,7 @@
       return t0 + t1 + (t2 + t3);
    }
 
-   private void kstStepImpl( KstStream sp, double inReal )
+   private static void kstStepImpl( KstStream sp, double inReal )
    {
       double prior;
       double roc;
@@ -4492,10 +4480,6 @@
       if( capCb_sigRing > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInROC1Period = optInROC1Period;
-      sp.optInROC2Period = optInROC2Period;
-      sp.optInROC3Period = optInROC3Period;
-      sp.optInROC4Period = optInROC4Period;
       sp.optInSMA1Period = optInSMA1Period;
       sp.optInSMA2Period = optInSMA2Period;
       sp.optInSMA3Period = optInSMA3Period;
@@ -4550,7 +4534,7 @@
    /* kstOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    KstStream kstOpenAndFillInternal( double inReal[], int startIdx, int optInROC1Period, int optInROC2Period, int optInROC3Period, int optInROC4Period, int optInSMA1Period, int optInSMA2Period, int optInSMA3Period, int optInSMA4Period, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outKST[], double outKSTSignal[] )
    {
-      KstStream sp = new KstStream(this);
+      KstStream sp = new KstStream();
       RetCode retCode = kstOpenImpl(sp, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, outKST, outKSTSignal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -4566,7 +4550,7 @@
    /* Internal startIdx-anchored open behind kstOpen (composition seam). */
    KstStream kstOpenInternal( double inReal[], int startIdx, int optInROC1Period, int optInROC2Period, int optInROC3Period, int optInROC4Period, int optInSMA1Period, int optInSMA2Period, int optInSMA3Period, int optInSMA4Period, int optInSignalPeriod )
    {
-      KstStream sp = new KstStream(this);
+      KstStream sp = new KstStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outKST = new double[1];

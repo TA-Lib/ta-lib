@@ -458,8 +458,6 @@ public partial class Core
    /// </remarks>
    public sealed class SwakHpStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double c0;
       internal double a1;
       internal double x1;
@@ -468,7 +466,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal SwakHpStream( Core core ) { this.core = core; }
+      internal SwakHpStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -505,8 +503,6 @@ public partial class Core
 
       internal SwakHpStream( SwakHpStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.c0 = other.c0;
          this.a1 = other.a1;
          this.x1 = other.x1;
@@ -539,7 +535,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("SWAK_HP", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("SWAK_HP", "update", nameof(inReal));
-         core.SwakHpStepImpl(this, inReal);
+         Core.SwakHpStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -593,7 +589,7 @@ public partial class Core
       }
    }
 
-   private void SwakHpStepImpl( SwakHpStream sp, double inReal )
+   private static void SwakHpStepImpl( SwakHpStream sp, double inReal )
    {
       double x0;
       double y;
@@ -711,7 +707,6 @@ public partial class Core
       outNBElement = outIdx;
       outBegIdx = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.c0 = c0;
       sp.a1 = a1;
       sp.x1 = x1;
@@ -723,7 +718,7 @@ public partial class Core
    /* SwakHpOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal SwakHpStream SwakHpOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      SwakHpStream sp = new SwakHpStream(this);
+      SwakHpStream sp = new SwakHpStream();
       RetCode retCode = SwakHpOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -739,7 +734,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind SwakHpOpen (composition seam). */
    internal SwakHpStream SwakHpOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      SwakHpStream sp = new SwakHpStream(this);
+      SwakHpStream sp = new SwakHpStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = SwakHpOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

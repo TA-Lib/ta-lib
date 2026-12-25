@@ -331,7 +331,6 @@ func (c *Core) CDLGAPSIDESIDEWHITE(startIdx, endIdx int, inOpen, inHigh, inLow, 
 // A stream belongs to one goroutine; [CDLGAPSIDESIDEWHITEStream.Clone] forks
 // it.
 type CDLGAPSIDESIDEWHITEStream struct {
-	core                          *Core
 	lag1_inOpen                   float64
 	lag2_inOpen                   float64
 	lag1_inHigh                   float64
@@ -1206,7 +1205,7 @@ func (c *Core) cdlgapsidesidewhiteOpenSinkFrame(sp *CDLGAPSIDESIDEWHITEStream, i
 }
 
 func (c *Core) cdlgapsidesidewhiteOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLGAPSIDESIDEWHITEStream, error) {
-	sp := &CDLGAPSIDESIDEWHITEStream{core: c}
+	sp := &CDLGAPSIDESIDEWHITEStream{}
 	if retCode := c.cdlgapsidesidewhiteOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1216,7 +1215,7 @@ func (c *Core) cdlgapsidesidewhiteOpenAndFillInternal(inOpen, inHigh, inLow, inC
 }
 
 func (c *Core) cdlgapsidesidewhiteOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLGAPSIDESIDEWHITEStream, error) {
-	sp := &CDLGAPSIDESIDEWHITEStream{core: c}
+	sp := &CDLGAPSIDESIDEWHITEStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlgapsidesidewhiteOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

@@ -685,10 +685,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class KvoStream {
-      private Core core;
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
-      private int optInSignalPeriod;
       private double kFast;
       private double kSlow;
       private double kSignal;
@@ -707,7 +703,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private KvoStream( Core core ) { this.core = core; }
+      private KvoStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -744,10 +740,6 @@
       }
 
       private KvoStream( KvoStream other ) {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInSignalPeriod = other.optInSignalPeriod;
          this.kFast = other.kFast;
          this.kSlow = other.kSlow;
          this.kSignal = other.kSignal;
@@ -791,7 +783,7 @@
          requireArgument("KVO update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("KVO update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : !Double.isFinite(inClose) ? "inClose" : "inVolume");
-         core.kvoStepImpl(this, inHigh, inLow, inClose, inVolume);
+         Core.kvoStepImpl(this, inHigh, inLow, inClose, inVolume);
          this.outRangeCount++;
          out.kvo = this.cur_outKVO;
          out.kvoSignal = this.cur_outKVOSignal;
@@ -864,9 +856,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -900,7 +890,7 @@
       /** Trigger line, an exponential average of the oscillator. */
       public double kvoSignal;
    }
-   private void kvoStepImpl( KvoStream sp, double inHigh, double inLow, double inClose, double inVolume )
+   private static void kvoStepImpl( KvoStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
       double hlc;
       double dmToday;
@@ -1137,9 +1127,6 @@
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInSignalPeriod = optInSignalPeriod;
       sp.kFast = kFast;
       sp.kSlow = kSlow;
       sp.kSignal = kSignal;
@@ -1160,7 +1147,7 @@
    /* kvoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    KvoStream kvoOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outKVO[], double outKVOSignal[] )
    {
-      KvoStream sp = new KvoStream(this);
+      KvoStream sp = new KvoStream();
       RetCode retCode = kvoOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outKVO, outKVOSignal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1175,7 +1162,7 @@
    /* Internal startIdx-anchored open behind kvoOpen (composition seam). */
    KvoStream kvoOpenInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod )
    {
-      KvoStream sp = new KvoStream(this);
+      KvoStream sp = new KvoStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outKVO = new double[1];

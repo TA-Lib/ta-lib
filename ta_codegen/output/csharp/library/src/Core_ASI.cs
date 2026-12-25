@@ -444,7 +444,6 @@ public partial class Core
    /// </remarks>
    public sealed class AsiStream
    {
-      internal Core core;
       internal double optInLimitMove;
       internal double prevClose;
       internal double prevBody;
@@ -453,7 +452,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal AsiStream( Core core ) { this.core = core; }
+      internal AsiStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -490,7 +489,6 @@ public partial class Core
 
       internal AsiStream( AsiStream other )
       {
-         this.core = other.core;
          this.optInLimitMove = other.optInLimitMove;
          this.prevClose = other.prevClose;
          this.prevBody = other.prevBody;
@@ -526,7 +524,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("ASI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("ASI", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.AsiStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.AsiStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outReal;
       }
@@ -606,7 +604,7 @@ public partial class Core
       }
    }
 
-   private void AsiStepImpl( AsiStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void AsiStepImpl( AsiStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double tempOpen;
       double tempHigh;
@@ -735,7 +733,7 @@ public partial class Core
    /* AsiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal AsiStream AsiOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, double optInLimitMove, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      AsiStream sp = new AsiStream(this);
+      AsiStream sp = new AsiStream();
       RetCode retCode = AsiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInLimitMove, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -751,7 +749,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind AsiOpen (composition seam). */
    internal AsiStream AsiOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, double optInLimitMove )
    {
-      AsiStream sp = new AsiStream(this);
+      AsiStream sp = new AsiStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = AsiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInLimitMove, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

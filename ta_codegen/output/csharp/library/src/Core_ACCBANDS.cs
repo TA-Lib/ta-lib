@@ -767,7 +767,6 @@ public partial class Core
    /// </remarks>
    public sealed class AccbandsStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double periodTotalUpper;
       internal double periodTotalMiddle;
@@ -792,7 +791,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal AccbandsStream( Core core ) { this.core = core; }
+      internal AccbandsStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -832,7 +831,6 @@ public partial class Core
 
       internal AccbandsStream( AccbandsStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotalUpper = other.periodTotalUpper;
          this.periodTotalMiddle = other.periodTotalMiddle;
@@ -884,7 +882,7 @@ public partial class Core
          if( outRangeCount >= nextEvent )
             return UpdateEvent(inHigh, inLow, inClose);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("ACCBANDS", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.AccbandsStepImpl(this, inHigh, inLow, inClose);
+         Core.AccbandsStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return new AccbandsValue(cur_outRealUpperBand, cur_outRealMiddleBand, cur_outRealLowerBand);
       }
@@ -911,7 +909,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("ACCBANDS", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("ACCBANDS", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.AccbandsStepImpl(this, inHigh, inLow, inClose);
+         Core.AccbandsStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          RunEvents();
          return new AccbandsValue(cur_outRealUpperBand, cur_outRealMiddleBand, cur_outRealLowerBand);
@@ -1178,7 +1176,7 @@ public partial class Core
       return l0 + l1 + (l2 + l3);
    }
 
-   private void AccbandsStepImpl( AccbandsStream sp, double inHigh, double inLow, double inClose )
+   private static void AccbandsStepImpl( AccbandsStream sp, double inHigh, double inLow, double inClose )
    {
       double tempUpper;
       double tempLower;
@@ -1478,7 +1476,7 @@ public partial class Core
    /* AccbandsOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal AccbandsStream AccbandsOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outRealUpperBand, Span<double> outRealMiddleBand, Span<double> outRealLowerBand )
    {
-      AccbandsStream sp = new AccbandsStream(this);
+      AccbandsStream sp = new AccbandsStream();
       RetCode retCode = AccbandsOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1495,7 +1493,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind AccbandsOpen (composition seam). */
    internal AccbandsStream AccbandsOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod )
    {
-      AccbandsStream sp = new AccbandsStream(this);
+      AccbandsStream sp = new AccbandsStream();
       double[] sink_outRealUpperBand = new double[1];
       double[] sink_outRealMiddleBand = new double[1];
       double[] sink_outRealLowerBand = new double[1];

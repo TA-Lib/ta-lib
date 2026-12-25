@@ -482,11 +482,11 @@ pub struct WillrStream {
 #[derive(Debug, Clone)]
 struct WillrStreamState {
     lowest: f64,
-    x_inHigh: Vec<f64>,
+    x_inHigh: Box<[f64]>,
     highest: f64,
-    x_inLow: Vec<f64>,
+    x_inLow: Box<[f64]>,
     cur_outReal: f64,
-    x_inClose: Vec<f64>,
+    x_inClose: Box<[f64]>,
     trailingIdx: i32,
     lowestIdx: i32,
     highestIdx: i32,
@@ -506,9 +506,9 @@ struct WillrStreamState {
     i: i32,
     today: i32,
     xMask: i32,
-    x_inHigh: Vec<f64>,
-    x_inLow: Vec<f64>,
-    x_inClose: Vec<f64>,
+    x_inHigh: Box<[f64]>,
+    x_inLow: Box<[f64]>,
+    x_inClose: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -736,9 +736,9 @@ impl Core {
             today: today as i32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
-            x_inHigh,
-            x_inLow,
-            x_inClose,
+            x_inHigh: x_inHigh.into_boxed_slice(),
+            x_inLow: x_inLow.into_boxed_slice(),
+            x_inClose: x_inClose.into_boxed_slice(),
         };
         Ok(WillrStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

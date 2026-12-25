@@ -639,7 +639,7 @@ fn last_strided(arr: &str) -> String {
 /// The streaming tier of one function's file.
 #[must_use]
 pub(super) fn generate(func: &FuncDef, svc: &Services) -> String {
-    generate_tier(func, svc, false)
+    super::handle_trim::go(&generate_tier(func, svc, false))
 }
 
 fn generate_tier(func: &FuncDef, svc: &Services, arm: bool) -> String {
@@ -1077,7 +1077,7 @@ impl PeekFrame {
 // ---------------------------------------------------------------------------
 
 /// `name<pad> type` lines, aligned as gofmt aligns a struct's fields.
-fn struct_lines(fields: &[(String, String)]) -> Vec<String> {
+pub(super) fn struct_lines(fields: &[(String, String)]) -> Vec<String> {
     let w = fields.iter().map(|(n, _)| n.len()).max().unwrap_or(0);
     fields.iter().map(|(n, t)| format!("{n}{} {t}", " ".repeat(w - n.len()))).collect()
 }

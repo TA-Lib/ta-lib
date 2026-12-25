@@ -599,8 +599,6 @@ public partial class Core
    /// </remarks>
    public sealed class ZigzagStream
    {
-      internal Core core;
-      internal double optInSensitivity;
       internal int optInMinTrendLength;
       internal int trend;
       internal int barsSincePivot;
@@ -614,7 +612,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal ZigzagStream( Core core ) { this.core = core; }
+      internal ZigzagStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -651,8 +649,6 @@ public partial class Core
 
       internal ZigzagStream( ZigzagStream other )
       {
-         this.core = other.core;
-         this.optInSensitivity = other.optInSensitivity;
          this.optInMinTrendLength = other.optInMinTrendLength;
          this.trend = other.trend;
          this.barsSincePivot = other.barsSincePivot;
@@ -691,7 +687,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("ZIGZAG", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("ZIGZAG", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.ZigzagStepImpl(this, inHigh, inLow);
+         Core.ZigzagStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return new ZigzagValue(cur_outZigZag, cur_outTrend, cur_outPivotIdx);
       }
@@ -780,7 +776,7 @@ public partial class Core
       }
    }
 
-   private void ZigzagStepImpl( ZigzagStream sp, double inHigh, double inLow )
+   private static void ZigzagStepImpl( ZigzagStream sp, double inHigh, double inLow )
    {
       int isExt;
       /* The pivot's bar is barIdx - barsSincePivot. Both are carried: a stream
@@ -938,7 +934,6 @@ public partial class Core
       outBegIdx = startIdx;
       outNBElement = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInSensitivity = optInSensitivity;
       sp.optInMinTrendLength = optInMinTrendLength;
       sp.trend = trend;
       sp.barsSincePivot = barsSincePivot;
@@ -955,7 +950,7 @@ public partial class Core
    /* ZigzagOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal ZigzagStream ZigzagOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, double optInSensitivity, int optInMinTrendLength, out int outBegIdx, out int outNBElement, Span<double> outZigZag, Span<int> outTrend, Span<int> outPivotIdx )
    {
-      ZigzagStream sp = new ZigzagStream(this);
+      ZigzagStream sp = new ZigzagStream();
       RetCode retCode = ZigzagOpenImpl(sp, inHigh, inLow, startIdx, optInSensitivity, optInMinTrendLength, out outBegIdx, out outNBElement, outZigZag, outTrend, outPivotIdx, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -971,7 +966,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind ZigzagOpen (composition seam). */
    internal ZigzagStream ZigzagOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, double optInSensitivity, int optInMinTrendLength )
    {
-      ZigzagStream sp = new ZigzagStream(this);
+      ZigzagStream sp = new ZigzagStream();
       double[] sink_outZigZag = new double[1];
       int[] sink_outTrend = new int[1];
       int[] sink_outPivotIdx = new int[1];

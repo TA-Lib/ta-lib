@@ -588,11 +588,8 @@ func (c *Core) BBANDS(startIdx, endIdx int, inReal []float64, optInTimePeriod in
 //
 // A stream belongs to one goroutine; [BBANDSStream.Clone] forks it.
 type BBANDSStream struct {
-	core                  *Core
-	optInTimePeriod       int32
 	optInNbDevUp          float64
 	optInNbDevDn          float64
-	optInMAType           int32
 	cur_outRealUpperBand  float64
 	cur_outRealMiddleBand float64
 	cur_outRealLowerBand  float64
@@ -830,10 +827,8 @@ func (c *Core) bbandsOpenImpl(sp *BBANDSStream, inReal []float64, startIdx, optI
 	if *outNBElement < 1 {
 		return InsufficientHistory
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.optInNbDevUp = optInNbDevUp
 	sp.optInNbDevDn = optInNbDevDn
-	sp.optInMAType = optInMAType
 	sp.sub0 = sub0
 	sp.sub1 = sub1
 	sp.isSma = isSma
@@ -844,7 +839,7 @@ func (c *Core) bbandsOpenImpl(sp *BBANDSStream, inReal []float64, startIdx, optI
 }
 
 func (c *Core) bbandsOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, optInNbDevUp, optInNbDevDn float64, optInMAType int32, outBegIdx, outNBElement *int32, outRealUpperBand, outRealMiddleBand, outRealLowerBand []float64) (*BBANDSStream, error) {
-	sp := &BBANDSStream{core: c}
+	sp := &BBANDSStream{}
 	if retCode := c.bbandsOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -854,7 +849,7 @@ func (c *Core) bbandsOpenAndFillInternal(inReal []float64, startIdx, optInTimePe
 }
 
 func (c *Core) bbandsOpenInternal(inReal []float64, startIdx, optInTimePeriod int32, optInNbDevUp, optInNbDevDn float64, optInMAType int32) (*BBANDSStream, error) {
-	sp := &BBANDSStream{core: c}
+	sp := &BBANDSStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outRealUpperBand [1]float64
 	var sink_outRealMiddleBand [1]float64

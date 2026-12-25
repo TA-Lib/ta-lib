@@ -818,7 +818,6 @@ public partial class Core
    /// </remarks>
    public sealed class Cdl3whitesoldiersStream
    {
-      internal Core core;
       internal double[] ShadowVeryShortPeriodTotal = [];
       internal double[] NearPeriodTotal = [];
       internal double[] FarPeriodTotal = [];
@@ -869,7 +868,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal Cdl3whitesoldiersStream( Core core ) { this.core = core; }
+      internal Cdl3whitesoldiersStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -906,7 +905,6 @@ public partial class Core
 
       internal Cdl3whitesoldiersStream( Cdl3whitesoldiersStream other )
       {
-         this.core = other.core;
          this.ShadowVeryShortPeriodTotal = new double[other.ShadowVeryShortPeriodTotal.Length];
          Array.Copy( other.ShadowVeryShortPeriodTotal, this.ShadowVeryShortPeriodTotal, other.ShadowVeryShortPeriodTotal.Length );
          this.NearPeriodTotal = new double[other.NearPeriodTotal.Length];
@@ -991,7 +989,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDL3WHITESOLDIERS", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDL3WHITESOLDIERS", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.Cdl3whitesoldiersStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.Cdl3whitesoldiersStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -1068,7 +1066,7 @@ public partial class Core
       }
    }
 
-   private void Cdl3whitesoldiersStepImpl( Cdl3whitesoldiersStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void Cdl3whitesoldiersStepImpl( Cdl3whitesoldiersStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double ShadowVeryShortPeriodTotalRange0;
       double ShadowVeryShortPeriodTotalTrailRange0;
@@ -2206,7 +2204,7 @@ public partial class Core
    /* Cdl3whitesoldiersOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal Cdl3whitesoldiersStream Cdl3whitesoldiersOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      Cdl3whitesoldiersStream sp = new Cdl3whitesoldiersStream(this);
+      Cdl3whitesoldiersStream sp = new Cdl3whitesoldiersStream();
       RetCode retCode = Cdl3whitesoldiersOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -2222,7 +2220,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind Cdl3whitesoldiersOpen (composition seam). */
    internal Cdl3whitesoldiersStream Cdl3whitesoldiersOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      Cdl3whitesoldiersStream sp = new Cdl3whitesoldiersStream(this);
+      Cdl3whitesoldiersStream sp = new Cdl3whitesoldiersStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = Cdl3whitesoldiersOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

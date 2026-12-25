@@ -589,8 +589,6 @@ public partial class Core
    /// </remarks>
    public sealed class SkewStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double shift;
       internal double total1;
       internal double total2;
@@ -611,7 +609,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal SkewStream( Core core ) { this.core = core; }
+      internal SkewStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -648,8 +646,6 @@ public partial class Core
 
       internal SkewStream( SkewStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.shift = other.shift;
          this.total1 = other.total1;
          this.total2 = other.total2;
@@ -695,7 +691,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("SKEW", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("SKEW", "update", nameof(inReal));
-         core.SkewStepImpl(this, inReal);
+         Core.SkewStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -840,7 +836,7 @@ public partial class Core
       }
    }
 
-   private void SkewStepImpl( SkewStream sp, double inReal )
+   private static void SkewStepImpl( SkewStream sp, double inReal )
    {
       double tempReal;
       double dev;
@@ -1122,7 +1118,6 @@ public partial class Core
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.shift = shift;
       sp.total1 = total1;
       sp.total2 = total2;
@@ -1411,7 +1406,6 @@ public partial class Core
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.shift = shift;
       sp.total1 = total1;
       sp.total2 = total2;
@@ -1435,7 +1429,7 @@ public partial class Core
    /* SkewOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal SkewStream SkewOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      SkewStream sp = new SkewStream(this);
+      SkewStream sp = new SkewStream();
       RetCode retCode = SkewOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1451,7 +1445,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind SkewOpen (composition seam). */
    internal SkewStream SkewOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      SkewStream sp = new SkewStream(this);
+      SkewStream sp = new SkewStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = SkewOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal);
       sp.outRangeBegIdx = outBegIdx;

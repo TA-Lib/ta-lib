@@ -602,46 +602,34 @@ func (c *Core) STC(startIdx, endIdx int, inReal []float64, optInFastPeriod, optI
 //
 // A stream belongs to one goroutine; [STCStream.Clone] forks it.
 type STCStream struct {
-	core             *Core
-	optInFastPeriod  int32
-	optInSlowPeriod  int32
-	optInCyclePeriod int32
-	prevFast         float64
-	prevSlow         float64
-	fastK            float64
-	slowK            float64
-	fastBeta         float64
-	slowBeta         float64
-	frac1            float64
-	frac2            float64
-	pf               float64
-	pff              float64
-	lineHi           float64
-	lineLo           float64
-	pfHi             float64
-	pfLo             float64
-	lastIdx          int32
-	lineRing_Idx     int32
-	pfRing_Idx       int32
-	maxIdx_lineRing  int32
-	lineSufHi_Idx    int32
-	maxIdx_lineSufHi int32
-	lineSufLo_Idx    int32
-	maxIdx_lineSufLo int32
-	maxIdx_pfRing    int32
-	pfSufHi_Idx      int32
-	maxIdx_pfSufHi   int32
-	pfSufLo_Idx      int32
-	maxIdx_pfSufLo   int32
-	cb_lineRing      []float64
-	cb_lineSufHi     []float64
-	cb_lineSufLo     []float64
-	cb_pfRing        []float64
-	cb_pfSufHi       []float64
-	cb_pfSufLo       []float64
-	cur_outReal      float64
-	outRangeBegIdx   int
-	outRangeCount    int
+	prevFast        float64
+	prevSlow        float64
+	fastK           float64
+	slowK           float64
+	fastBeta        float64
+	slowBeta        float64
+	frac1           float64
+	frac2           float64
+	pf              float64
+	pff             float64
+	lineHi          float64
+	lineLo          float64
+	pfHi            float64
+	pfLo            float64
+	lastIdx         int32
+	lineRing_Idx    int32
+	pfRing_Idx      int32
+	maxIdx_lineRing int32
+	maxIdx_pfRing   int32
+	cb_lineRing     []float64
+	cb_lineSufHi    []float64
+	cb_lineSufLo    []float64
+	cb_pfRing       []float64
+	cb_pfSufHi      []float64
+	cb_pfSufLo      []float64
+	cur_outReal     float64
+	outRangeBegIdx  int
+	outRangeCount   int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.STC] reports
@@ -960,19 +948,15 @@ func (c *Core) stcOpenImpl(sp *STCStream, inReal []float64, startIdx, optInFastP
 	var lineRing_Idx int32
 	var maxIdx_lineRing int32
 	var lineSufHi []float64
-	var lineSufHi_Idx int32
 	var maxIdx_lineSufHi int32
 	var lineSufLo []float64
-	var lineSufLo_Idx int32
 	var maxIdx_lineSufLo int32
 	var pfRing []float64
 	var pfRing_Idx int32
 	var maxIdx_pfRing int32
 	var pfSufHi []float64
-	var pfSufHi_Idx int32
 	var maxIdx_pfSufHi int32
 	var pfSufLo []float64
-	var pfSufLo_Idx int32
 	var maxIdx_pfSufLo int32
 	var prevFast float64
 	var prevSlow float64
@@ -1067,13 +1051,11 @@ func (c *Core) stcOpenImpl(sp *STCStream, inReal []float64, startIdx, optInFastP
 	}
 	lineSufHi = make([]float64, optInCyclePeriod)
 	maxIdx_lineSufHi = optInCyclePeriod - 1
-	lineSufHi_Idx = 0
 	if optInCyclePeriod < 1 {
 		return InternalError
 	}
 	lineSufLo = make([]float64, optInCyclePeriod)
 	maxIdx_lineSufLo = optInCyclePeriod - 1
-	lineSufLo_Idx = 0
 	if optInCyclePeriod < 1 {
 		return InternalError
 	}
@@ -1085,13 +1067,11 @@ func (c *Core) stcOpenImpl(sp *STCStream, inReal []float64, startIdx, optInFastP
 	}
 	pfSufHi = make([]float64, optInCyclePeriod)
 	maxIdx_pfSufHi = optInCyclePeriod - 1
-	pfSufHi_Idx = 0
 	if optInCyclePeriod < 1 {
 		return InternalError
 	}
 	pfSufLo = make([]float64, optInCyclePeriod)
 	maxIdx_pfSufLo = optInCyclePeriod - 1
-	pfSufLo_Idx = 0
 	lastIdx = optInCyclePeriod - 1
 	lookbackSlow = c.emaLookback(optInSlowPeriod)
 	lineStart = startIdx - (lookbackTotal - lookbackSlow)
@@ -1395,9 +1375,6 @@ func (c *Core) stcOpenImpl(sp *STCStream, inReal []float64, startIdx, optInFastP
 	if capCb_pfSufLo > historyLen+1 {
 		return InternalError
 	}
-	sp.optInFastPeriod = optInFastPeriod
-	sp.optInSlowPeriod = optInSlowPeriod
-	sp.optInCyclePeriod = optInCyclePeriod
 	sp.prevFast = prevFast
 	sp.prevSlow = prevSlow
 	sp.fastK = fastK
@@ -1416,15 +1393,7 @@ func (c *Core) stcOpenImpl(sp *STCStream, inReal []float64, startIdx, optInFastP
 	sp.lineRing_Idx = lineRing_Idx
 	sp.pfRing_Idx = pfRing_Idx
 	sp.maxIdx_lineRing = maxIdx_lineRing
-	sp.lineSufHi_Idx = lineSufHi_Idx
-	sp.maxIdx_lineSufHi = maxIdx_lineSufHi
-	sp.lineSufLo_Idx = lineSufLo_Idx
-	sp.maxIdx_lineSufLo = maxIdx_lineSufLo
 	sp.maxIdx_pfRing = maxIdx_pfRing
-	sp.pfSufHi_Idx = pfSufHi_Idx
-	sp.maxIdx_pfSufHi = maxIdx_pfSufHi
-	sp.pfSufLo_Idx = pfSufLo_Idx
-	sp.maxIdx_pfSufLo = maxIdx_pfSufLo
 	sp.cb_lineRing = lineRing
 	sp.cb_lineSufHi = lineSufHi
 	sp.cb_lineSufLo = lineSufLo
@@ -1436,7 +1405,7 @@ func (c *Core) stcOpenImpl(sp *STCStream, inReal []float64, startIdx, optInFastP
 }
 
 func (c *Core) stcOpenAndFillInternal(inReal []float64, startIdx, optInFastPeriod, optInSlowPeriod, optInCyclePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*STCStream, error) {
-	sp := &STCStream{core: c}
+	sp := &STCStream{}
 	if retCode := c.stcOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1446,7 +1415,7 @@ func (c *Core) stcOpenAndFillInternal(inReal []float64, startIdx, optInFastPerio
 }
 
 func (c *Core) stcOpenInternal(inReal []float64, startIdx, optInFastPeriod, optInSlowPeriod, optInCyclePeriod int32) (*STCStream, error) {
-	sp := &STCStream{core: c}
+	sp := &STCStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.stcOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

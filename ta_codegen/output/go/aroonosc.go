@@ -231,22 +231,20 @@ func (c *Core) AROONOSC(startIdx, endIdx int, inHigh, inLow []float64, optInTime
 //
 // A stream belongs to one goroutine; [AROONOSCStream.Clone] forks it.
 type AROONOSCStream struct {
-	core            *Core
-	optInTimePeriod int32
-	lowest          float64
-	highest         float64
-	factor          float64
-	trailingIdx     int32
-	lowestIdx       int32
-	highestIdx      int32
-	i               int32
-	today           int32
-	xMask           int32
-	x_inHigh        []float64
-	x_inLow         []float64
-	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	lowest         float64
+	highest        float64
+	factor         float64
+	trailingIdx    int32
+	lowestIdx      int32
+	highestIdx     int32
+	i              int32
+	today          int32
+	xMask          int32
+	x_inHigh       []float64
+	x_inLow        []float64
+	cur_outReal    float64
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.AROONOSC]
@@ -601,7 +599,6 @@ func (c *Core) aroonoscOpenImpl(sp *AROONOSCStream, inHigh, inLow []float64, sta
 		capX_inHigh[fillJ&(physX-1)] = inHigh[fillJ]
 		capX_inLow[fillJ&(physX-1)] = inLow[fillJ]
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.lowest = lowest
 	sp.highest = highest
 	sp.factor = factor
@@ -618,7 +615,7 @@ func (c *Core) aroonoscOpenImpl(sp *AROONOSCStream, inHigh, inLow []float64, sta
 }
 
 func (c *Core) aroonoscOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*AROONOSCStream, error) {
-	sp := &AROONOSCStream{core: c}
+	sp := &AROONOSCStream{}
 	if retCode := c.aroonoscOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -628,7 +625,7 @@ func (c *Core) aroonoscOpenAndFillInternal(inHigh, inLow []float64, startIdx, op
 }
 
 func (c *Core) aroonoscOpenInternal(inHigh, inLow []float64, startIdx, optInTimePeriod int32) (*AROONOSCStream, error) {
-	sp := &AROONOSCStream{core: c}
+	sp := &AROONOSCStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.aroonoscOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

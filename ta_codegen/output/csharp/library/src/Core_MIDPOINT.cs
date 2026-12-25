@@ -532,8 +532,6 @@ public partial class Core
    /// </remarks>
    public sealed class MidpointStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double lowest;
       internal double highest;
       internal int trailingIdx;
@@ -547,7 +545,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal MidpointStream( Core core ) { this.core = core; }
+      internal MidpointStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -584,8 +582,6 @@ public partial class Core
 
       internal MidpointStream( MidpointStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.trailingIdx = other.trailingIdx;
@@ -624,7 +620,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("MIDPOINT", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MIDPOINT", "update", nameof(inReal));
-         core.MidpointStepImpl(this, inReal);
+         Core.MidpointStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -708,7 +704,7 @@ public partial class Core
       }
    }
 
-   private void MidpointStepImpl( MidpointStream sp, double inReal )
+   private static void MidpointStepImpl( MidpointStream sp, double inReal )
    {
       double tmpLow;
       double tmpHigh;
@@ -887,7 +883,6 @@ public partial class Core
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.trailingIdx = trailingIdx;
@@ -904,7 +899,7 @@ public partial class Core
    /* MidpointOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal MidpointStream MidpointOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      MidpointStream sp = new MidpointStream(this);
+      MidpointStream sp = new MidpointStream();
       RetCode retCode = MidpointOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -920,7 +915,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind MidpointOpen (composition seam). */
    internal MidpointStream MidpointOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      MidpointStream sp = new MidpointStream(this);
+      MidpointStream sp = new MidpointStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = MidpointOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

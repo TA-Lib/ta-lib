@@ -351,8 +351,8 @@ struct UlcerRollStreamState {
     maxIdx_sqDrawdown: usize,
     winPos_i: usize,
     winCap_i: usize,
-    win_i_inReal: Vec<f64>,
-    cb_sqDrawdown: Vec<f64>,
+    win_i_inReal: Box<[f64]>,
+    cb_sqDrawdown: Box<[f64]>,
     optInTimePeriod: i32,
 }
 
@@ -366,8 +366,8 @@ struct UlcerRollStreamState {
     maxIdx_sqDrawdown: usize,
     winPos_i: usize,
     winCap_i: usize,
-    win_i_inReal: Vec<f64>,
-    cb_sqDrawdown: Vec<f64>,
+    win_i_inReal: Box<[f64]>,
+    cb_sqDrawdown: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -576,8 +576,8 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             winPos_i: 0_usize,
             winCap_i: cap_i as usize,
-            win_i_inReal,
-            cb_sqDrawdown: sqDrawdown,
+            win_i_inReal: win_i_inReal.into_boxed_slice(),
+            cb_sqDrawdown: sqDrawdown.into_boxed_slice(),
         };
         Ok(UlcerRollStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

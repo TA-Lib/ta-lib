@@ -559,7 +559,6 @@ func (c *Core) HT_TRENDMODE(startIdx, endIdx int, inReal []float64, outInteger [
 //
 // A stream belongs to one goroutine; [HT_TRENDMODEStream.Clone] forks it.
 type HT_TRENDMODEStream struct {
-	core                       *Core
 	period                     float64
 	periodWMASum               float64
 	periodWMASub               float64
@@ -1771,7 +1770,7 @@ func (c *Core) htTrendmodeOpenImpl(sp *HT_TRENDMODEStream, inReal []float64, sta
 }
 
 func (c *Core) htTrendmodeOpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*HT_TRENDMODEStream, error) {
-	sp := &HT_TRENDMODEStream{core: c}
+	sp := &HT_TRENDMODEStream{}
 	if retCode := c.htTrendmodeOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1781,7 +1780,7 @@ func (c *Core) htTrendmodeOpenAndFillInternal(inReal []float64, startIdx int32, 
 }
 
 func (c *Core) htTrendmodeOpenInternal(inReal []float64, startIdx int32) (*HT_TRENDMODEStream, error) {
-	sp := &HT_TRENDMODEStream{core: c}
+	sp := &HT_TRENDMODEStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.htTrendmodeOpenImpl(sp, inReal, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:], 0); retCode != Success {

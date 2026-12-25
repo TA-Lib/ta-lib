@@ -211,7 +211,6 @@ func (c *Core) ASI(startIdx, endIdx int, inOpen, inHigh, inLow, inClose []float6
 //
 // A stream belongs to one goroutine; [ASIStream.Clone] forks it.
 type ASIStream struct {
-	core           *Core
 	prevClose      float64
 	prevBody       float64
 	outRangeBegIdx int
@@ -426,7 +425,7 @@ func (c *Core) asiOpenImpl(sp *ASIStream, inOpen, inHigh, inLow, inClose []float
 }
 
 func (c *Core) asiOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, optInLimitMove float64, outBegIdx, outNBElement *int32, outReal []float64) (*ASIStream, error) {
-	sp := &ASIStream{core: c}
+	sp := &ASIStream{}
 	if retCode := c.asiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInLimitMove, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -436,7 +435,7 @@ func (c *Core) asiOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, 
 }
 
 func (c *Core) asiOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, optInLimitMove float64) (*ASIStream, error) {
-	sp := &ASIStream{core: c}
+	sp := &ASIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.asiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInLimitMove, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

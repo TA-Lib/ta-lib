@@ -208,12 +208,11 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CeilStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CeilStream( Core core ) { this.core = core; }
+      private CeilStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -250,7 +249,6 @@
       }
 
       private CeilStream( CeilStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -279,7 +277,7 @@
             throw failure("CEIL update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("CEIL update", "inReal");
-         core.ceilStepImpl(this, inReal);
+         Core.ceilStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -313,9 +311,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -327,7 +323,7 @@
          return new CeilStream(this);
       }
    }
-   private void ceilStepImpl( CeilStream sp, double inReal )
+   private static void ceilStepImpl( CeilStream sp, double inReal )
    {
       sp.cur_outReal = Math.ceil(inReal);
    }
@@ -357,7 +353,7 @@
    /* ceilOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CeilStream ceilOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CeilStream sp = new CeilStream(this);
+      CeilStream sp = new CeilStream();
       RetCode retCode = ceilOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -372,7 +368,7 @@
    /* Internal startIdx-anchored open behind ceilOpen (composition seam). */
    CeilStream ceilOpenInternal( double inReal[], int startIdx )
    {
-      CeilStream sp = new CeilStream(this);
+      CeilStream sp = new CeilStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

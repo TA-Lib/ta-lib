@@ -411,7 +411,6 @@ func (c *Core) CDLKICKING(startIdx, endIdx int, inOpen, inHigh, inLow, inClose [
 //
 // A stream belongs to one goroutine; [CDLKICKINGStream.Clone] forks it.
 type CDLKICKINGStream struct {
-	core                                    *Core
 	lag1_inOpen                             float64
 	lag1_inHigh                             float64
 	lag1_inLow                              float64
@@ -1604,7 +1603,7 @@ func (c *Core) cdlkickingOpenSinkFrame(sp *CDLKICKINGStream, inOpen, inHigh, inL
 }
 
 func (c *Core) cdlkickingOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLKICKINGStream, error) {
-	sp := &CDLKICKINGStream{core: c}
+	sp := &CDLKICKINGStream{}
 	if retCode := c.cdlkickingOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1614,7 +1613,7 @@ func (c *Core) cdlkickingOpenAndFillInternal(inOpen, inHigh, inLow, inClose []fl
 }
 
 func (c *Core) cdlkickingOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLKICKINGStream, error) {
-	sp := &CDLKICKINGStream{core: c}
+	sp := &CDLKICKINGStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlkickingOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

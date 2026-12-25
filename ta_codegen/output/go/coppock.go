@@ -376,10 +376,7 @@ func (c *Core) COPPOCK(startIdx, endIdx int, inReal []float64, optInWMAPeriod, o
 //
 // A stream belongs to one goroutine; [COPPOCKStream.Clone] forks it.
 type COPPOCKStream struct {
-	core                *Core
 	optInWMAPeriod      int32
-	optInROC1Period     int32
-	optInROC2Period     int32
 	ringSize            int32
 	barsUntilAnchor     int32
 	periodSum           float64
@@ -790,8 +787,6 @@ func (c *Core) coppockOpenImpl(sp *COPPOCKStream, inReal []float64, startIdx, op
 		return InternalError
 	}
 	sp.optInWMAPeriod = optInWMAPeriod
-	sp.optInROC1Period = optInROC1Period
-	sp.optInROC2Period = optInROC2Period
 	sp.ringSize = ringSize
 	sp.barsUntilAnchor = barsUntilAnchor
 	sp.periodSum = periodSum
@@ -812,7 +807,7 @@ func (c *Core) coppockOpenImpl(sp *COPPOCKStream, inReal []float64, startIdx, op
 }
 
 func (c *Core) coppockOpenAndFillInternal(inReal []float64, startIdx, optInWMAPeriod, optInROC1Period, optInROC2Period int32, outBegIdx, outNBElement *int32, outReal []float64) (*COPPOCKStream, error) {
-	sp := &COPPOCKStream{core: c}
+	sp := &COPPOCKStream{}
 	if retCode := c.coppockOpenImpl(sp, inReal, startIdx, optInWMAPeriod, optInROC1Period, optInROC2Period, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -822,7 +817,7 @@ func (c *Core) coppockOpenAndFillInternal(inReal []float64, startIdx, optInWMAPe
 }
 
 func (c *Core) coppockOpenInternal(inReal []float64, startIdx, optInWMAPeriod, optInROC1Period, optInROC2Period int32) (*COPPOCKStream, error) {
-	sp := &COPPOCKStream{core: c}
+	sp := &COPPOCKStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.coppockOpenImpl(sp, inReal, startIdx, optInWMAPeriod, optInROC1Period, optInROC2Period, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

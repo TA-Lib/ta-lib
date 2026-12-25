@@ -1242,7 +1242,6 @@ public partial class Core
    /// </remarks>
    public sealed class HtTrendmodeStream
    {
-      internal Core core;
       internal double period;
       internal double periodWMASum;
       internal double periodWMASub;
@@ -1310,7 +1309,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal HtTrendmodeStream( Core core ) { this.core = core; }
+      internal HtTrendmodeStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1347,7 +1346,6 @@ public partial class Core
 
       internal HtTrendmodeStream( HtTrendmodeStream other )
       {
-         this.core = other.core;
          this.period = other.period;
          this.periodWMASum = other.periodWMASum;
          this.periodWMASub = other.periodWMASub;
@@ -1452,7 +1450,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("HT_TRENDMODE", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("HT_TRENDMODE", "update", nameof(inReal));
-         core.HtTrendmodeStepImpl(this, inReal);
+         Core.HtTrendmodeStepImpl(this, inReal);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -1782,7 +1780,7 @@ public partial class Core
       }
    }
 
-   private void HtTrendmodeStepImpl( HtTrendmodeStream sp, double inReal )
+   private static void HtTrendmodeStepImpl( HtTrendmodeStream sp, double inReal )
    {
       int i;
       int j;
@@ -2683,7 +2681,7 @@ public partial class Core
    /* HtTrendmodeOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal HtTrendmodeStream HtTrendmodeOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      HtTrendmodeStream sp = new HtTrendmodeStream(this);
+      HtTrendmodeStream sp = new HtTrendmodeStream();
       RetCode retCode = HtTrendmodeOpenImpl(sp, inReal, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -2699,7 +2697,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind HtTrendmodeOpen (composition seam). */
    internal HtTrendmodeStream HtTrendmodeOpenInternal( ReadOnlySpan<double> inReal, int startIdx )
    {
-      HtTrendmodeStream sp = new HtTrendmodeStream(this);
+      HtTrendmodeStream sp = new HtTrendmodeStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = HtTrendmodeOpenImpl(sp, inReal, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger, 0);
       sp.outRangeBegIdx = outBegIdx;

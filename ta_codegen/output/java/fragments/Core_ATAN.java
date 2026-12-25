@@ -211,12 +211,11 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class AtanStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AtanStream( Core core ) { this.core = core; }
+      private AtanStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -253,7 +252,6 @@
       }
 
       private AtanStream( AtanStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -282,7 +280,7 @@
             throw failure("ATAN update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ATAN update", "inReal");
-         core.atanStepImpl(this, inReal);
+         Core.atanStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -316,9 +314,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -330,7 +326,7 @@
          return new AtanStream(this);
       }
    }
-   private void atanStepImpl( AtanStream sp, double inReal )
+   private static void atanStepImpl( AtanStream sp, double inReal )
    {
       sp.cur_outReal = Math.atan(inReal);
    }
@@ -361,7 +357,7 @@
    /* atanOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AtanStream atanOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AtanStream sp = new AtanStream(this);
+      AtanStream sp = new AtanStream();
       RetCode retCode = atanOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -376,7 +372,7 @@
    /* Internal startIdx-anchored open behind atanOpen (composition seam). */
    AtanStream atanOpenInternal( double inReal[], int startIdx )
    {
-      AtanStream sp = new AtanStream(this);
+      AtanStream sp = new AtanStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

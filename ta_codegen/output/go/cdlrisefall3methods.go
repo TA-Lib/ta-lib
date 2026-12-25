@@ -344,7 +344,6 @@ func (c *Core) CDLRISEFALL3METHODS(startIdx, endIdx int, inOpen, inHigh, inLow, 
 // A stream belongs to one goroutine; [CDLRISEFALL3METHODSStream.Clone] forks
 // it.
 type CDLRISEFALL3METHODSStream struct {
-	core                              *Core
 	lag1_inOpen                       float64
 	lag2_inOpen                       float64
 	lag3_inOpen                       float64
@@ -1500,7 +1499,7 @@ func (c *Core) cdlrisefall3methodsOpenSinkFrame(sp *CDLRISEFALL3METHODSStream, i
 }
 
 func (c *Core) cdlrisefall3methodsOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLRISEFALL3METHODSStream, error) {
-	sp := &CDLRISEFALL3METHODSStream{core: c}
+	sp := &CDLRISEFALL3METHODSStream{}
 	if retCode := c.cdlrisefall3methodsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1510,7 +1509,7 @@ func (c *Core) cdlrisefall3methodsOpenAndFillInternal(inOpen, inHigh, inLow, inC
 }
 
 func (c *Core) cdlrisefall3methodsOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLRISEFALL3METHODSStream, error) {
-	sp := &CDLRISEFALL3METHODSStream{core: c}
+	sp := &CDLRISEFALL3METHODSStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlrisefall3methodsOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

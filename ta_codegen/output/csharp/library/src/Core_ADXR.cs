@@ -409,8 +409,6 @@ public partial class Core
    /// </remarks>
    public sealed class AdxrStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double cur_outReal;
       internal int lagPos0;
       internal int lagCap0;
@@ -419,7 +417,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal AdxrStream( Core core ) { this.core = core; }
+      internal AdxrStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -456,8 +454,6 @@ public partial class Core
 
       internal AdxrStream( AdxrStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.cur_outReal = other.cur_outReal;
          this.lagPos0 = other.lagPos0;
          this.lagCap0 = other.lagCap0;
@@ -493,7 +489,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("ADXR", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("ADXR", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.AdxrStepImpl(this, inHigh, inLow, inClose);
+         Core.AdxrStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outReal;
       }
@@ -544,7 +540,7 @@ public partial class Core
       }
    }
 
-   private void AdxrStepImpl( AdxrStream sp, double inHigh, double inLow, double inClose )
+   private static void AdxrStepImpl( AdxrStream sp, double inHigh, double inLow, double inClose )
    {
       double cur_adx = 0.0;
       double cur_outReal = 0.0;
@@ -665,7 +661,6 @@ public partial class Core
       if( outNBElement < 1 ) {
          return RetCode.InsufficientHistory;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.sub0 = sub0;
       sp.lagPos0 = lagPos0;
       sp.lagCap0 = lagCap0;
@@ -677,7 +672,7 @@ public partial class Core
    /* AdxrOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal AdxrStream AdxrOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      AdxrStream sp = new AdxrStream(this);
+      AdxrStream sp = new AdxrStream();
       RetCode retCode = AdxrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -693,7 +688,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind AdxrOpen (composition seam). */
    internal AdxrStream AdxrOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod )
    {
-      AdxrStream sp = new AdxrStream(this);
+      AdxrStream sp = new AdxrStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = AdxrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

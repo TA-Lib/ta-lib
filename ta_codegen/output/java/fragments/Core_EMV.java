@@ -505,7 +505,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class EmvStream {
-      private Core core;
       private int optInTimePeriod;
       private double optInVolumeDivisor;
       private double periodTotal;
@@ -518,7 +517,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private EmvStream( Core core ) { this.core = core; }
+      private EmvStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -555,7 +554,6 @@
       }
 
       private EmvStream( EmvStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.optInVolumeDivisor = other.optInVolumeDivisor;
          this.periodTotal = other.periodTotal;
@@ -592,7 +590,7 @@
             throw failure("EMV update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("EMV update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inVolume");
-         core.emvStepImpl(this, inHigh, inLow, inVolume);
+         Core.emvStepImpl(this, inHigh, inLow, inVolume);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -648,9 +646,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -662,7 +658,7 @@
          return new EmvStream(this);
       }
    }
-   private void emvStepImpl( EmvStream sp, double inHigh, double inLow, double inVolume )
+   private static void emvStepImpl( EmvStream sp, double inHigh, double inLow, double inVolume )
    {
       double mid;
       double range;
@@ -843,7 +839,7 @@
    /* emvOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    EmvStream emvOpenAndFillInternal( double inHigh[], double inLow[], double inVolume[], int startIdx, int optInTimePeriod, double optInVolumeDivisor, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      EmvStream sp = new EmvStream(this);
+      EmvStream sp = new EmvStream();
       RetCode retCode = emvOpenImpl(sp, inHigh, inLow, inVolume, startIdx, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -858,7 +854,7 @@
    /* Internal startIdx-anchored open behind emvOpen (composition seam). */
    EmvStream emvOpenInternal( double inHigh[], double inLow[], double inVolume[], int startIdx, int optInTimePeriod, double optInVolumeDivisor )
    {
-      EmvStream sp = new EmvStream(this);
+      EmvStream sp = new EmvStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

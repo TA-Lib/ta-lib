@@ -758,8 +758,6 @@ public partial class Core
    /// </remarks>
    public sealed class CeStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double optInMultiplier;
       internal int lastP;
       internal double prevATR;
@@ -769,8 +767,6 @@ public partial class Core
       internal double llPre;
       internal int hhBuf_Idx;
       internal int maxIdx_hhBuf;
-      internal int llBuf_Idx;
-      internal int maxIdx_llBuf;
       internal double lag1_inClose;
       internal double[] cb_hhBuf = [];
       internal double[] cb_llBuf = [];
@@ -779,7 +775,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CeStream( Core core ) { this.core = core; }
+      internal CeStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -816,8 +812,6 @@ public partial class Core
 
       internal CeStream( CeStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInMultiplier = other.optInMultiplier;
          this.lastP = other.lastP;
          this.prevATR = other.prevATR;
@@ -827,8 +821,6 @@ public partial class Core
          this.llPre = other.llPre;
          this.hhBuf_Idx = other.hhBuf_Idx;
          this.maxIdx_hhBuf = other.maxIdx_hhBuf;
-         this.llBuf_Idx = other.llBuf_Idx;
-         this.maxIdx_llBuf = other.maxIdx_llBuf;
          this.lag1_inClose = other.lag1_inClose;
          this.cb_hhBuf = new double[other.cb_hhBuf.Length];
          Array.Copy( other.cb_hhBuf, this.cb_hhBuf, other.cb_hhBuf.Length );
@@ -865,7 +857,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CE", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CE", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CeStepImpl(this, inHigh, inLow, inClose);
+         Core.CeStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return new CeValue(cur_outRealLong, cur_outRealShort);
       }
@@ -957,7 +949,7 @@ public partial class Core
       }
    }
 
-   private void CeStepImpl( CeStream sp, double inHigh, double inLow, double inClose )
+   private static void CeStepImpl( CeStream sp, double inHigh, double inLow, double inClose )
    {
       int ip;
       double val2;
@@ -1042,7 +1034,6 @@ public partial class Core
       int hhBuf_Idx = 0;
       int maxIdx_hhBuf = 0;
       double[] llBuf = [];
-      int llBuf_Idx = 0;
       int maxIdx_llBuf = 0;
       int i;
       int ip;
@@ -1119,7 +1110,6 @@ public partial class Core
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       llBuf = new double[optInTimePeriod];
       maxIdx_llBuf = (optInTimePeriod)-1;
-      llBuf_Idx = 0;
       lastP = optInTimePeriod - 1;
       /* The Average True Range is carried inline rather than taken from a call,
        * so that the extreme window and the average advance together one bar at
@@ -1269,7 +1259,6 @@ public partial class Core
       if( capCb_llBuf > historyLen + 1 ) {
          return RetCode.InternalError;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInMultiplier = optInMultiplier;
       sp.lastP = lastP;
       sp.prevATR = prevATR;
@@ -1279,8 +1268,6 @@ public partial class Core
       sp.llPre = llPre;
       sp.hhBuf_Idx = hhBuf_Idx;
       sp.maxIdx_hhBuf = maxIdx_hhBuf;
-      sp.llBuf_Idx = llBuf_Idx;
-      sp.maxIdx_llBuf = maxIdx_llBuf;
       sp.lag1_inClose = inClose[historyLen - 1];
       sp.cb_hhBuf = hhBuf;
       sp.cb_llBuf = llBuf;
@@ -1292,7 +1279,7 @@ public partial class Core
    /* CeOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CeStream CeOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, double optInMultiplier, out int outBegIdx, out int outNBElement, Span<double> outRealLong, Span<double> outRealShort )
    {
-      CeStream sp = new CeStream(this);
+      CeStream sp = new CeStream();
       RetCode retCode = CeOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, out outBegIdx, out outNBElement, outRealLong, outRealShort, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1308,7 +1295,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CeOpen (composition seam). */
    internal CeStream CeOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, double optInMultiplier )
    {
-      CeStream sp = new CeStream(this);
+      CeStream sp = new CeStream();
       double[] sink_outRealLong = new double[1];
       double[] sink_outRealShort = new double[1];
       RetCode retCode = CeOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, out int outBegIdx, out int outNBElement, sink_outRealLong, sink_outRealShort, 0);

@@ -261,18 +261,15 @@ func (c *Core) CVI(startIdx, endIdx int, inHigh, inLow []float64, optInTimePerio
 //
 // A stream belongs to one goroutine; [CVIStream.Clone] forks it.
 type CVIStream struct {
-	core            *Core
-	optInTimePeriod int32
-	optInROCPeriod  int32
-	prevEMA         float64
-	optInK_1        float64
-	emaBeta         float64
-	emaRing_Idx     int32
-	maxIdx_emaRing  int32
-	cb_emaRing      []float64
-	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	prevEMA        float64
+	optInK_1       float64
+	emaBeta        float64
+	emaRing_Idx    int32
+	maxIdx_emaRing int32
+	cb_emaRing     []float64
+	cur_outReal    float64
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CVI] reports
@@ -471,8 +468,6 @@ func (c *Core) cviOpenImpl(sp *CVIStream, inHigh, inLow []float64, startIdx, opt
 	if capCb_emaRing > historyLen+1 {
 		return InternalError
 	}
-	sp.optInTimePeriod = optInTimePeriod
-	sp.optInROCPeriod = optInROCPeriod
 	sp.prevEMA = prevEMA
 	sp.optInK_1 = optInK_1
 	sp.emaBeta = emaBeta
@@ -484,7 +479,7 @@ func (c *Core) cviOpenImpl(sp *CVIStream, inHigh, inLow []float64, startIdx, opt
 }
 
 func (c *Core) cviOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInTimePeriod, optInROCPeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*CVIStream, error) {
-	sp := &CVIStream{core: c}
+	sp := &CVIStream{}
 	if retCode := c.cviOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, optInROCPeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -494,7 +489,7 @@ func (c *Core) cviOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInTi
 }
 
 func (c *Core) cviOpenInternal(inHigh, inLow []float64, startIdx, optInTimePeriod, optInROCPeriod int32) (*CVIStream, error) {
-	sp := &CVIStream{core: c}
+	sp := &CVIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.cviOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, optInROCPeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

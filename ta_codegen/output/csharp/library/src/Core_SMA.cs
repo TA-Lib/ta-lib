@@ -592,7 +592,6 @@ public partial class Core
    /// </remarks>
    public sealed class SmaStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double periodTotal;
       internal int lookbackTotal;
@@ -608,7 +607,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal SmaStream( Core core ) { this.core = core; }
+      internal SmaStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -648,7 +647,6 @@ public partial class Core
 
       internal SmaStream( SmaStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
          this.lookbackTotal = other.lookbackTotal;
@@ -687,7 +685,7 @@ public partial class Core
          if( outRangeCount >= nextEvent )
             return UpdateEvent(inReal);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("SMA", "update", nameof(inReal));
-         core.SmaStepImpl(this, inReal);
+         Core.SmaStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -712,7 +710,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("SMA", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("SMA", "update", nameof(inReal));
-         core.SmaStepImpl(this, inReal);
+         Core.SmaStepImpl(this, inReal);
          outRangeCount++;
          RunEvents();
          return cur_outReal;
@@ -786,7 +784,7 @@ public partial class Core
       return t0 + t1 + (t2 + t3);
    }
 
-   private void SmaStepImpl( SmaStream sp, double inReal )
+   private static void SmaStepImpl( SmaStream sp, double inReal )
    {
       double sum;
       int ringPosL_trailingIdx;
@@ -947,7 +945,7 @@ public partial class Core
    /* SmaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal SmaStream SmaOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      SmaStream sp = new SmaStream(this);
+      SmaStream sp = new SmaStream();
       RetCode retCode = SmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -964,7 +962,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind SmaOpen (composition seam). */
    internal SmaStream SmaOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      SmaStream sp = new SmaStream(this);
+      SmaStream sp = new SmaStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = SmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

@@ -637,7 +637,6 @@ public partial class Core
    /// </remarks>
    public sealed class AdrStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double periodTotal;
       internal double periodReal;
@@ -654,7 +653,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal AdrStream( Core core ) { this.core = core; }
+      internal AdrStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -694,7 +693,6 @@ public partial class Core
 
       internal AdrStream( AdrStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
          this.periodReal = other.periodReal;
@@ -735,7 +733,7 @@ public partial class Core
          if( outRangeCount >= nextEvent )
             return UpdateEvent(inHigh, inLow);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("ADR", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.AdrStepImpl(this, inHigh, inLow);
+         Core.AdrStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return cur_outReal;
       }
@@ -758,7 +756,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("ADR", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("ADR", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.AdrStepImpl(this, inHigh, inLow);
+         Core.AdrStepImpl(this, inHigh, inLow);
          outRangeCount++;
          RunEvents();
          return cur_outReal;
@@ -831,7 +829,7 @@ public partial class Core
       return t0 + t1 + (t2 + t3);
    }
 
-   private void AdrStepImpl( AdrStream sp, double inHigh, double inLow )
+   private static void AdrStepImpl( AdrStream sp, double inHigh, double inLow )
    {
       double sum;
       double range;
@@ -974,7 +972,7 @@ public partial class Core
    /* AdrOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal AdrStream AdrOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      AdrStream sp = new AdrStream(this);
+      AdrStream sp = new AdrStream();
       RetCode retCode = AdrOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -991,7 +989,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind AdrOpen (composition seam). */
    internal AdrStream AdrOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod )
    {
-      AdrStream sp = new AdrStream(this);
+      AdrStream sp = new AdrStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = AdrOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

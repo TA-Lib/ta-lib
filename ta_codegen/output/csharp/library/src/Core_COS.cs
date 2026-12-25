@@ -295,12 +295,11 @@ public partial class Core
    /// </remarks>
    public sealed class CosStream
    {
-      internal Core core;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CosStream( Core core ) { this.core = core; }
+      internal CosStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -337,7 +336,6 @@ public partial class Core
 
       internal CosStream( CosStream other )
       {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -366,7 +364,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("COS", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("COS", "update", nameof(inReal));
-         core.CosStepImpl(this, inReal);
+         Core.CosStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -408,7 +406,7 @@ public partial class Core
       }
    }
 
-   private void CosStepImpl( CosStream sp, double inReal )
+   private static void CosStepImpl( CosStream sp, double inReal )
    {
       sp.cur_outReal = Math.Cos(inReal);
    }
@@ -442,7 +440,7 @@ public partial class Core
    /* CosOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CosStream CosOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      CosStream sp = new CosStream(this);
+      CosStream sp = new CosStream();
       RetCode retCode = CosOpenImpl(sp, inReal, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -458,7 +456,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CosOpen (composition seam). */
    internal CosStream CosOpenInternal( ReadOnlySpan<double> inReal, int startIdx )
    {
-      CosStream sp = new CosStream(this);
+      CosStream sp = new CosStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = CosOpenImpl(sp, inReal, startIdx + 1 < inReal.Length ? inReal.Length - 1 : startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       if( retCode == RetCode.Success ) {

@@ -798,7 +798,6 @@ public partial class Core
    /// </remarks>
    public sealed class MinusDiStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double prevHigh;
       internal double prevLow;
@@ -810,7 +809,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal MinusDiStream( Core core ) { this.core = core; }
+      internal MinusDiStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -847,7 +846,6 @@ public partial class Core
 
       internal MinusDiStream( MinusDiStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.prevHigh = other.prevHigh;
          this.prevLow = other.prevLow;
@@ -885,7 +883,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("MINUS_DI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("MINUS_DI", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.MinusDiStepImpl(this, inHigh, inLow, inClose);
+         Core.MinusDiStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1002,7 +1000,7 @@ public partial class Core
       }
    }
 
-   private void MinusDiStepImpl( MinusDiStream sp, double inHigh, double inLow, double inClose )
+   private static void MinusDiStepImpl( MinusDiStream sp, double inHigh, double inLow, double inClose )
    {
       if( sp.optInTimePeriod <= 1 ) {
          double tempReal;
@@ -1531,7 +1529,7 @@ public partial class Core
    /* MinusDiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal MinusDiStream MinusDiOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      MinusDiStream sp = new MinusDiStream(this);
+      MinusDiStream sp = new MinusDiStream();
       RetCode retCode = MinusDiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1547,7 +1545,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind MinusDiOpen (composition seam). */
    internal MinusDiStream MinusDiOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod )
    {
-      MinusDiStream sp = new MinusDiStream(this);
+      MinusDiStream sp = new MinusDiStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = MinusDiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

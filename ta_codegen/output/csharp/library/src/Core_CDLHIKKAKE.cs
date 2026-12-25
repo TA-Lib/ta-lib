@@ -466,7 +466,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdlhikkakeStream
    {
-      internal Core core;
       internal int patternResult;
       internal int cd;
       internal double savedHigh;
@@ -479,7 +478,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdlhikkakeStream( Core core ) { this.core = core; }
+      internal CdlhikkakeStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -516,7 +515,6 @@ public partial class Core
 
       internal CdlhikkakeStream( CdlhikkakeStream other )
       {
-         this.core = other.core;
          this.patternResult = other.patternResult;
          this.cd = other.cd;
          this.savedHigh = other.savedHigh;
@@ -556,7 +554,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLHIKKAKE", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLHIKKAKE", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdlhikkakeStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdlhikkakeStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -624,7 +622,7 @@ public partial class Core
       }
    }
 
-   private void CdlhikkakeStepImpl( CdlhikkakeStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdlhikkakeStepImpl( CdlhikkakeStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       if( sp.lag1_inHigh < sp.lag2_inHigh &&
           sp.lag1_inLow > sp.lag2_inLow &&   /* 1st + 2nd: lower high and higher low */
@@ -791,7 +789,7 @@ public partial class Core
    /* CdlhikkakeOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdlhikkakeStream CdlhikkakeOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdlhikkakeStream sp = new CdlhikkakeStream(this);
+      CdlhikkakeStream sp = new CdlhikkakeStream();
       RetCode retCode = CdlhikkakeOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -807,7 +805,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdlhikkakeOpen (composition seam). */
    internal CdlhikkakeStream CdlhikkakeOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdlhikkakeStream sp = new CdlhikkakeStream(this);
+      CdlhikkakeStream sp = new CdlhikkakeStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdlhikkakeOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger, 0);
       sp.outRangeBegIdx = outBegIdx;

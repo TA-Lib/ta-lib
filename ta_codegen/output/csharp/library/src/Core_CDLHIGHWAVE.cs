@@ -510,7 +510,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdlhighwaveStream
    {
-      internal Core core;
       internal double BodyPeriodTotal;
       internal double ShadowPeriodTotal;
       internal int ringPos_BodyTrailingIdx;
@@ -529,7 +528,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdlhighwaveStream( Core core ) { this.core = core; }
+      internal CdlhighwaveStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -566,7 +565,6 @@ public partial class Core
 
       internal CdlhighwaveStream( CdlhighwaveStream other )
       {
-         this.core = other.core;
          this.BodyPeriodTotal = other.BodyPeriodTotal;
          this.ShadowPeriodTotal = other.ShadowPeriodTotal;
          this.ringPos_BodyTrailingIdx = other.ringPos_BodyTrailingIdx;
@@ -614,7 +612,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLHIGHWAVE", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLHIGHWAVE", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdlhighwaveStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdlhighwaveStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -670,7 +668,7 @@ public partial class Core
       }
    }
 
-   private void CdlhighwaveStepImpl( CdlhighwaveStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdlhighwaveStepImpl( CdlhighwaveStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyTrailingIdx;
       int ringPosL_ShadowTrailingIdx;
@@ -1141,7 +1139,7 @@ public partial class Core
    /* CdlhighwaveOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdlhighwaveStream CdlhighwaveOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdlhighwaveStream sp = new CdlhighwaveStream(this);
+      CdlhighwaveStream sp = new CdlhighwaveStream();
       RetCode retCode = CdlhighwaveOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1157,7 +1155,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdlhighwaveOpen (composition seam). */
    internal CdlhighwaveStream CdlhighwaveOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdlhighwaveStream sp = new CdlhighwaveStream(this);
+      CdlhighwaveStream sp = new CdlhighwaveStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdlhighwaveOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

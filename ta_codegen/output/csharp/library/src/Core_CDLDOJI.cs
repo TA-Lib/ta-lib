@@ -563,7 +563,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdldojiStream
    {
-      internal Core core;
       internal double BodyDojiPeriodTotal;
       internal int ringPos_BodyDojiTrailingIdx;
       internal int ringCap_BodyDojiTrailingIdx;
@@ -575,7 +574,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdldojiStream( Core core ) { this.core = core; }
+      internal CdldojiStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -612,7 +611,6 @@ public partial class Core
 
       internal CdldojiStream( CdldojiStream other )
       {
-         this.core = other.core;
          this.BodyDojiPeriodTotal = other.BodyDojiPeriodTotal;
          this.ringPos_BodyDojiTrailingIdx = other.ringPos_BodyDojiTrailingIdx;
          this.ringCap_BodyDojiTrailingIdx = other.ringCap_BodyDojiTrailingIdx;
@@ -652,7 +650,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLDOJI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLDOJI", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdldojiStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdldojiStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -705,7 +703,7 @@ public partial class Core
       }
    }
 
-   private void CdldojiStepImpl( CdldojiStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdldojiStepImpl( CdldojiStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyDojiTrailingIdx;
       int BodyDoji_rangeType = sp.cs_BodyDoji_rangeType;
@@ -1269,7 +1267,7 @@ public partial class Core
    /* CdldojiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdldojiStream CdldojiOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdldojiStream sp = new CdldojiStream(this);
+      CdldojiStream sp = new CdldojiStream();
       RetCode retCode = CdldojiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1285,7 +1283,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdldojiOpen (composition seam). */
    internal CdldojiStream CdldojiOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdldojiStream sp = new CdldojiStream(this);
+      CdldojiStream sp = new CdldojiStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdldojiOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

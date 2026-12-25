@@ -249,7 +249,6 @@ func (c *Core) RSI(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [RSIStream.Clone] forks it.
 type RSIStream struct {
-	core            *Core
 	optInTimePeriod int32
 	invPeriod       float64
 	prevGain        float64
@@ -464,7 +463,7 @@ func (c *Core) rsiOpenImpl(sp *RSIStream, inReal []float64, startIdx, optInTimeP
 }
 
 func (c *Core) rsiOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*RSIStream, error) {
-	sp := &RSIStream{core: c}
+	sp := &RSIStream{}
 	if retCode := c.rsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -474,7 +473,7 @@ func (c *Core) rsiOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 }
 
 func (c *Core) rsiOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*RSIStream, error) {
-	sp := &RSIStream{core: c}
+	sp := &RSIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.rsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

@@ -494,10 +494,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class IchimokuStream {
-      private Core core;
-      private int optInTenkanPeriod;
-      private int optInKijunPeriod;
-      private int optInSenkouBPeriod;
       private double cur_outTenkanSen;
       private double cur_outKijunSen;
       private double cur_outSenkouSpanA;
@@ -509,7 +505,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private IchimokuStream( Core core ) { this.core = core; }
+      private IchimokuStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -546,10 +542,6 @@
       }
 
       private IchimokuStream( IchimokuStream other ) {
-         this.core = other.core;
-         this.optInTenkanPeriod = other.optInTenkanPeriod;
-         this.optInKijunPeriod = other.optInKijunPeriod;
-         this.optInSenkouBPeriod = other.optInSenkouBPeriod;
          this.cur_outTenkanSen = other.cur_outTenkanSen;
          this.cur_outKijunSen = other.cur_outKijunSen;
          this.cur_outSenkouSpanA = other.cur_outSenkouSpanA;
@@ -586,7 +578,7 @@
          requireArgument("ICHIMOKU update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("ICHIMOKU update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.ichimokuStepImpl(this, inHigh, inLow);
+         Core.ichimokuStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          out.tenkanSen = this.cur_outTenkanSen;
          out.kijunSen = this.cur_outKijunSen;
@@ -643,9 +635,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -683,7 +673,7 @@
       /** Second leading span, drawn ahead by the base period. */
       public double senkouSpanB;
    }
-   private void ichimokuStepImpl( IchimokuStream sp, double inHigh, double inLow )
+   private static void ichimokuStepImpl( IchimokuStream sp, double inHigh, double inLow )
    {
       double cur_tempT = 0.0;
       double cur_tempK = 0.0;
@@ -817,9 +807,6 @@
       if( lagNb2 - outNBElement.value != 0 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInTenkanPeriod = optInTenkanPeriod;
-      sp.optInKijunPeriod = optInKijunPeriod;
-      sp.optInSenkouBPeriod = optInSenkouBPeriod;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.sub2 = sub2;
@@ -833,7 +820,7 @@
    /* ichimokuOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    IchimokuStream ichimokuOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTenkanPeriod, int optInKijunPeriod, int optInSenkouBPeriod, MInteger outBegIdx, MInteger outNBElement, double outTenkanSen[], double outKijunSen[], double outSenkouSpanA[], double outSenkouSpanB[] )
    {
-      IchimokuStream sp = new IchimokuStream(this);
+      IchimokuStream sp = new IchimokuStream();
       RetCode retCode = ichimokuOpenImpl(sp, inHigh, inLow, startIdx, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outBegIdx, outNBElement, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -848,7 +835,7 @@
    /* Internal startIdx-anchored open behind ichimokuOpen (composition seam). */
    IchimokuStream ichimokuOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTenkanPeriod, int optInKijunPeriod, int optInSenkouBPeriod )
    {
-      IchimokuStream sp = new IchimokuStream(this);
+      IchimokuStream sp = new IchimokuStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outTenkanSen = new double[1];

@@ -146,7 +146,6 @@ func (c *Core) DIV(startIdx, endIdx int, inReal0, inReal1, outReal []float64) (O
 //
 // A stream belongs to one goroutine; [DIVStream.Clone] forks it.
 type DIVStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -236,7 +235,7 @@ func (c *Core) divOpenImpl(sp *DIVStream, inReal0, inReal1 []float64, startIdx i
 }
 
 func (c *Core) divOpenAndFillInternal(inReal0, inReal1 []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*DIVStream, error) {
-	sp := &DIVStream{core: c}
+	sp := &DIVStream{}
 	if retCode := c.divOpenImpl(sp, inReal0, inReal1, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -246,7 +245,7 @@ func (c *Core) divOpenAndFillInternal(inReal0, inReal1 []float64, startIdx int32
 }
 
 func (c *Core) divOpenInternal(inReal0, inReal1 []float64, startIdx int32) (*DIVStream, error) {
-	sp := &DIVStream{core: c}
+	sp := &DIVStream{}
 	anchor := startIdx
 	if n := len(inReal0); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

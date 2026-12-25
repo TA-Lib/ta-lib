@@ -244,8 +244,6 @@ func (c *Core) ZIGZAG(startIdx, endIdx int, inHigh, inLow []float64, optInSensit
 //
 // A stream belongs to one goroutine; [ZIGZAGStream.Clone] forks it.
 type ZIGZAGStream struct {
-	core                *Core
-	optInSensitivity    float64
 	optInMinTrendLength int32
 	trend               int32
 	barsSincePivot      int32
@@ -470,7 +468,6 @@ func (c *Core) zigzagOpenImpl(sp *ZIGZAGStream, inHigh, inLow []float64, startId
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
-	sp.optInSensitivity = optInSensitivity
 	sp.optInMinTrendLength = optInMinTrendLength
 	sp.trend = trend
 	sp.barsSincePivot = barsSincePivot
@@ -485,7 +482,7 @@ func (c *Core) zigzagOpenImpl(sp *ZIGZAGStream, inHigh, inLow []float64, startId
 }
 
 func (c *Core) zigzagOpenAndFillInternal(inHigh, inLow []float64, startIdx int32, optInSensitivity float64, optInMinTrendLength int32, outBegIdx, outNBElement *int32, outZigZag []float64, outTrend, outPivotIdx []int32) (*ZIGZAGStream, error) {
-	sp := &ZIGZAGStream{core: c}
+	sp := &ZIGZAGStream{}
 	if retCode := c.zigzagOpenImpl(sp, inHigh, inLow, startIdx, optInSensitivity, optInMinTrendLength, outBegIdx, outNBElement, outZigZag, outTrend, outPivotIdx, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -495,7 +492,7 @@ func (c *Core) zigzagOpenAndFillInternal(inHigh, inLow []float64, startIdx int32
 }
 
 func (c *Core) zigzagOpenInternal(inHigh, inLow []float64, startIdx int32, optInSensitivity float64, optInMinTrendLength int32) (*ZIGZAGStream, error) {
-	sp := &ZIGZAGStream{core: c}
+	sp := &ZIGZAGStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outZigZag [1]float64
 	var sink_outTrend [1]int32

@@ -461,8 +461,8 @@ struct MfiStreamState {
     prevValue: f64,
     maxIdx_mflow: usize,
     cur_outReal: f64,
-    cb_mflow_positive: Vec<f64>,
-    cb_mflow_negative: Vec<f64>,
+    cb_mflow_positive: Box<[f64]>,
+    cb_mflow_negative: Box<[f64]>,
     optInTimePeriod: i32,
 }
 
@@ -476,8 +476,8 @@ struct MfiStreamState {
     nullRun: usize,
     mflow_Idx: usize,
     maxIdx_mflow: usize,
-    cb_mflow_positive: Vec<f64>,
-    cb_mflow_negative: Vec<f64>,
+    cb_mflow_positive: Box<[f64]>,
+    cb_mflow_negative: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -721,8 +721,8 @@ impl Core {
             mflow_Idx,
             maxIdx_mflow,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            cb_mflow_positive: mflow_positive,
-            cb_mflow_negative: mflow_negative,
+            cb_mflow_positive: mflow_positive.into_boxed_slice(),
+            cb_mflow_negative: mflow_negative.into_boxed_slice(),
         };
         Ok(MfiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

@@ -574,7 +574,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdlseparatinglinesStream
    {
-      internal Core core;
       internal double ShadowVeryShortPeriodTotal;
       internal double BodyLongPeriodTotal;
       internal double EqualPeriodTotal;
@@ -605,7 +604,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdlseparatinglinesStream( Core core ) { this.core = core; }
+      internal CdlseparatinglinesStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -642,7 +641,6 @@ public partial class Core
 
       internal CdlseparatinglinesStream( CdlseparatinglinesStream other )
       {
-         this.core = other.core;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.EqualPeriodTotal = other.EqualPeriodTotal;
@@ -703,7 +701,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLSEPARATINGLINES", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLSEPARATINGLINES", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdlseparatinglinesStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdlseparatinglinesStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -770,7 +768,7 @@ public partial class Core
       }
    }
 
-   private void CdlseparatinglinesStepImpl( CdlseparatinglinesStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdlseparatinglinesStepImpl( CdlseparatinglinesStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_EqualTrailingIdx;
@@ -1439,7 +1437,7 @@ public partial class Core
    /* CdlseparatinglinesOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdlseparatinglinesStream CdlseparatinglinesOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdlseparatinglinesStream sp = new CdlseparatinglinesStream(this);
+      CdlseparatinglinesStream sp = new CdlseparatinglinesStream();
       RetCode retCode = CdlseparatinglinesOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1455,7 +1453,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdlseparatinglinesOpen (composition seam). */
    internal CdlseparatinglinesStream CdlseparatinglinesOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdlseparatinglinesStream sp = new CdlseparatinglinesStream(this);
+      CdlseparatinglinesStream sp = new CdlseparatinglinesStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdlseparatinglinesOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

@@ -266,7 +266,6 @@ func (c *Core) TRIMA(startIdx, endIdx int, inReal []float64, optInTimePeriod int
 //
 // A stream belongs to one goroutine; [TRIMAStream.Clone] forks it.
 type TRIMAStream struct {
-	core                    *Core
 	optInTimePeriod         int32
 	numerator               float64
 	numeratorSub            float64
@@ -650,7 +649,7 @@ func (c *Core) trimaOpenImpl(sp *TRIMAStream, inReal []float64, startIdx, optInT
 }
 
 func (c *Core) trimaOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*TRIMAStream, error) {
-	sp := &TRIMAStream{core: c}
+	sp := &TRIMAStream{}
 	if retCode := c.trimaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -660,7 +659,7 @@ func (c *Core) trimaOpenAndFillInternal(inReal []float64, startIdx, optInTimePer
 }
 
 func (c *Core) trimaOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*TRIMAStream, error) {
-	sp := &TRIMAStream{core: c}
+	sp := &TRIMAStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.trimaOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

@@ -210,12 +210,11 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class TanhStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private TanhStream( Core core ) { this.core = core; }
+      private TanhStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -252,7 +251,6 @@
       }
 
       private TanhStream( TanhStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -281,7 +279,7 @@
             throw failure("TANH update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("TANH update", "inReal");
-         core.tanhStepImpl(this, inReal);
+         Core.tanhStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -315,9 +313,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -329,7 +325,7 @@
          return new TanhStream(this);
       }
    }
-   private void tanhStepImpl( TanhStream sp, double inReal )
+   private static void tanhStepImpl( TanhStream sp, double inReal )
    {
       sp.cur_outReal = Math.tanh(inReal);
    }
@@ -359,7 +355,7 @@
    /* tanhOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    TanhStream tanhOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      TanhStream sp = new TanhStream(this);
+      TanhStream sp = new TanhStream();
       RetCode retCode = tanhOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -374,7 +370,7 @@
    /* Internal startIdx-anchored open behind tanhOpen (composition seam). */
    TanhStream tanhOpenInternal( double inReal[], int startIdx )
    {
-      TanhStream sp = new TanhStream(this);
+      TanhStream sp = new TanhStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

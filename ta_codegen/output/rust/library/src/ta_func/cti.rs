@@ -440,7 +440,7 @@ struct CtiStreamState {
     sumX: f64,
     barsSinceReseed: usize,
     sumX2: f64,
-    x_inReal: Vec<f64>,
+    x_inReal: Box<[f64]>,
     sumXY: f64,
     _pad0: u64,
     peakX2: f64,
@@ -474,7 +474,7 @@ struct CtiStreamState {
     j: i32,
     today: i32,
     xMask: i32,
-    x_inReal: Vec<f64>,
+    x_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -855,7 +855,7 @@ impl Core {
             today: today as i32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
-            x_inReal,
+            x_inReal: x_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]

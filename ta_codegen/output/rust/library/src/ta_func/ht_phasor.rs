@@ -586,7 +586,7 @@ struct HtPhasorStreamState {
     periodWMASub: f64,
     ringCap_trailingWMAIdx: usize,
     trailingWMAValue: f64,
-    ring_trailingWMAIdx_inReal: Vec<f64>,
+    ring_trailingWMAIdx_inReal: Box<[f64]>,
     detrender_Odd: [f64; 3 as usize],
     _pad0: u64,
     detrender_Even: [f64; 3 as usize],
@@ -701,7 +701,7 @@ struct HtPhasorStreamState {
     streamParity: usize,
     ringPos_trailingWMAIdx: usize,
     ringCap_trailingWMAIdx: usize,
-    ring_trailingWMAIdx_inReal: Vec<f64>,
+    ring_trailingWMAIdx_inReal: Box<[f64]>,
     cur_outInPhase: f64,
     cur_outQuadrature: f64,
 }
@@ -1287,7 +1287,7 @@ impl Core {
             cur_outQuadrature: outQuadrature[(*outNBElement - 1) * outStride],
             ringPos_trailingWMAIdx: 0_usize,
             ringCap_trailingWMAIdx: cap_trailingWMAIdx as usize,
-            ring_trailingWMAIdx_inReal,
+            ring_trailingWMAIdx_inReal: ring_trailingWMAIdx_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]

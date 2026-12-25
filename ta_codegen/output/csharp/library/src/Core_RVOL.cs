@@ -631,7 +631,6 @@ public partial class Core
    /// </remarks>
    public sealed class RvolStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double periodTotal;
       internal double trailingVolume;
@@ -650,7 +649,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal RvolStream( Core core ) { this.core = core; }
+      internal RvolStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -690,7 +689,6 @@ public partial class Core
 
       internal RvolStream( RvolStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
          this.trailingVolume = other.trailingVolume;
@@ -732,7 +730,7 @@ public partial class Core
          if( outRangeCount >= nextEvent )
             return UpdateEvent(inVolume);
          if( !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("RVOL", "update", nameof(inVolume));
-         core.RvolStepImpl(this, inVolume);
+         Core.RvolStepImpl(this, inVolume);
          outRangeCount++;
          return cur_outReal;
       }
@@ -755,7 +753,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("RVOL", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("RVOL", "update", nameof(inVolume));
-         core.RvolStepImpl(this, inVolume);
+         Core.RvolStepImpl(this, inVolume);
          outRangeCount++;
          RunEvents();
          return cur_outReal;
@@ -834,7 +832,7 @@ public partial class Core
       return tempReal;
    }
 
-   private void RvolStepImpl( RvolStream sp, double inVolume )
+   private static void RvolStepImpl( RvolStream sp, double inVolume )
    {
       double baseline;
       double todayVolume;
@@ -1014,7 +1012,7 @@ public partial class Core
    /* RvolOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal RvolStream RvolOpenAndFillInternal( ReadOnlySpan<double> inVolume, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      RvolStream sp = new RvolStream(this);
+      RvolStream sp = new RvolStream();
       RetCode retCode = RvolOpenImpl(sp, inVolume, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1031,7 +1029,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind RvolOpen (composition seam). */
    internal RvolStream RvolOpenInternal( ReadOnlySpan<double> inVolume, int startIdx, int optInTimePeriod )
    {
-      RvolStream sp = new RvolStream(this);
+      RvolStream sp = new RvolStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = RvolOpenImpl(sp, inVolume, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

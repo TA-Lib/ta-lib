@@ -231,7 +231,6 @@ func (c *Core) LINEARREG(startIdx, endIdx int, inReal []float64, optInTimePeriod
 //
 // A stream belongs to one goroutine; [LINEARREGStream.Clone] forks it.
 type LINEARREGStream struct {
-	core            *Core
 	optInTimePeriod int32
 	lookbackTotal   int32
 	trailingIdx     int32
@@ -554,7 +553,7 @@ func (c *Core) linearregOpenImpl(sp *LINEARREGStream, inReal []float64, startIdx
 }
 
 func (c *Core) linearregOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*LINEARREGStream, error) {
-	sp := &LINEARREGStream{core: c}
+	sp := &LINEARREGStream{}
 	if retCode := c.linearregOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -564,7 +563,7 @@ func (c *Core) linearregOpenAndFillInternal(inReal []float64, startIdx, optInTim
 }
 
 func (c *Core) linearregOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*LINEARREGStream, error) {
-	sp := &LINEARREGStream{core: c}
+	sp := &LINEARREGStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.linearregOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

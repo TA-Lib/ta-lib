@@ -296,7 +296,7 @@ struct VhfStreamState {
     optInTimePeriod: i32,
     winPos_i: usize,
     winCap_i: usize,
-    win_i_inReal: Vec<f64>,
+    win_i_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -440,7 +440,7 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             winPos_i: 0_usize,
             winCap_i: cap_i as usize,
-            win_i_inReal,
+            win_i_inReal: win_i_inReal.into_boxed_slice(),
         };
         Ok(VhfStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

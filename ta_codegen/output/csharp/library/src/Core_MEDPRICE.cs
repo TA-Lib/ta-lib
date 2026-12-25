@@ -331,12 +331,11 @@ public partial class Core
    /// </remarks>
    public sealed class MedpriceStream
    {
-      internal Core core;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal MedpriceStream( Core core ) { this.core = core; }
+      internal MedpriceStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -373,7 +372,6 @@ public partial class Core
 
       internal MedpriceStream( MedpriceStream other )
       {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -403,7 +401,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("MEDPRICE", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("MEDPRICE", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.MedpriceStepImpl(this, inHigh, inLow);
+         Core.MedpriceStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return cur_outReal;
       }
@@ -446,7 +444,7 @@ public partial class Core
       }
    }
 
-   private void MedpriceStepImpl( MedpriceStream sp, double inHigh, double inLow )
+   private static void MedpriceStepImpl( MedpriceStream sp, double inHigh, double inLow )
    {
       sp.cur_outReal = (inHigh + inLow) / 2.0;
    }
@@ -490,7 +488,7 @@ public partial class Core
    /* MedpriceOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal MedpriceStream MedpriceOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      MedpriceStream sp = new MedpriceStream(this);
+      MedpriceStream sp = new MedpriceStream();
       RetCode retCode = MedpriceOpenImpl(sp, inHigh, inLow, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -506,7 +504,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind MedpriceOpen (composition seam). */
    internal MedpriceStream MedpriceOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx )
    {
-      MedpriceStream sp = new MedpriceStream(this);
+      MedpriceStream sp = new MedpriceStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = MedpriceOpenImpl(sp, inHigh, inLow, startIdx + 1 < inHigh.Length ? inHigh.Length - 1 : startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       if( retCode == RetCode.Success ) {

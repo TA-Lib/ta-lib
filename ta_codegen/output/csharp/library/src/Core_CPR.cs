@@ -512,7 +512,6 @@ public partial class Core
    /// </remarks>
    public sealed class CprStream
    {
-      internal Core core;
       internal double lag1_inHigh;
       internal double lag1_inLow;
       internal double lag1_inClose;
@@ -522,7 +521,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CprStream( Core core ) { this.core = core; }
+      internal CprStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -559,7 +558,6 @@ public partial class Core
 
       internal CprStream( CprStream other )
       {
-         this.core = other.core;
          this.lag1_inHigh = other.lag1_inHigh;
          this.lag1_inLow = other.lag1_inLow;
          this.lag1_inClose = other.lag1_inClose;
@@ -595,7 +593,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CPR", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CPR", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CprStepImpl(this, inHigh, inLow, inClose);
+         Core.CprStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return new CprValue(cur_outRealUpperBand, cur_outRealMiddleBand, cur_outRealLowerBand);
       }
@@ -659,7 +657,7 @@ public partial class Core
       }
    }
 
-   private void CprStepImpl( CprStream sp, double inHigh, double inLow, double inClose )
+   private static void CprStepImpl( CprStream sp, double inHigh, double inLow, double inClose )
    {
       double h;
       double l;
@@ -748,7 +746,7 @@ public partial class Core
    /* CprOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CprStream CprOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outRealUpperBand, Span<double> outRealMiddleBand, Span<double> outRealLowerBand )
    {
-      CprStream sp = new CprStream(this);
+      CprStream sp = new CprStream();
       RetCode retCode = CprOpenImpl(sp, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -764,7 +762,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CprOpen (composition seam). */
    internal CprStream CprOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CprStream sp = new CprStream(this);
+      CprStream sp = new CprStream();
       double[] sink_outRealUpperBand = new double[1];
       double[] sink_outRealMiddleBand = new double[1];
       double[] sink_outRealLowerBand = new double[1];

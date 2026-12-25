@@ -303,7 +303,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class AvgdevStream {
-      private Core core;
       private int optInTimePeriod;
       private int winPos_i;
       private int winCap_i;
@@ -312,7 +311,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AvgdevStream( Core core ) { this.core = core; }
+      private AvgdevStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -349,7 +348,6 @@
       }
 
       private AvgdevStream( AvgdevStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.winPos_i = other.winPos_i;
          this.winCap_i = other.winCap_i;
@@ -382,7 +380,7 @@
             throw failure("AVGDEV update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("AVGDEV update", "inReal");
-         core.avgdevStepImpl(this, inReal);
+         Core.avgdevStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -437,9 +435,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -451,7 +447,7 @@
          return new AvgdevStream(this);
       }
    }
-   private void avgdevStepImpl( AvgdevStream sp, double inReal )
+   private static void avgdevStepImpl( AvgdevStream sp, double inReal )
    {
       double todaySum;
       double todayMean;
@@ -543,7 +539,7 @@
    /* avgdevOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AvgdevStream avgdevOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AvgdevStream sp = new AvgdevStream(this);
+      AvgdevStream sp = new AvgdevStream();
       RetCode retCode = avgdevOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -558,7 +554,7 @@
    /* Internal startIdx-anchored open behind avgdevOpen (composition seam). */
    AvgdevStream avgdevOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      AvgdevStream sp = new AvgdevStream(this);
+      AvgdevStream sp = new AvgdevStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

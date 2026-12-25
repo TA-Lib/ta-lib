@@ -684,10 +684,7 @@ public partial class Core
    /// </remarks>
    public sealed class CoppockStream
    {
-      internal Core core;
       internal int optInWMAPeriod;
-      internal int optInROC1Period;
-      internal int optInROC2Period;
       internal int ringSize;
       internal int barsUntilAnchor;
       internal double periodSum;
@@ -707,7 +704,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CoppockStream( Core core ) { this.core = core; }
+      internal CoppockStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -744,10 +741,7 @@ public partial class Core
 
       internal CoppockStream( CoppockStream other )
       {
-         this.core = other.core;
          this.optInWMAPeriod = other.optInWMAPeriod;
-         this.optInROC1Period = other.optInROC1Period;
-         this.optInROC2Period = other.optInROC2Period;
          this.ringSize = other.ringSize;
          this.barsUntilAnchor = other.barsUntilAnchor;
          this.periodSum = other.periodSum;
@@ -794,7 +788,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("COPPOCK", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("COPPOCK", "update", nameof(inReal));
-         core.CoppockStepImpl(this, inReal);
+         Core.CoppockStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -891,7 +885,7 @@ public partial class Core
       }
    }
 
-   private void CoppockStepImpl( CoppockStream sp, double inReal )
+   private static void CoppockStepImpl( CoppockStream sp, double inReal )
    {
       int q;
       int ringWalk;
@@ -1158,8 +1152,6 @@ public partial class Core
          return RetCode.InternalError;
       }
       sp.optInWMAPeriod = optInWMAPeriod;
-      sp.optInROC1Period = optInROC1Period;
-      sp.optInROC2Period = optInROC2Period;
       sp.ringSize = ringSize;
       sp.barsUntilAnchor = barsUntilAnchor;
       sp.periodSum = periodSum;
@@ -1182,7 +1174,7 @@ public partial class Core
    /* CoppockOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CoppockStream CoppockOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInWMAPeriod, int optInROC1Period, int optInROC2Period, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      CoppockStream sp = new CoppockStream(this);
+      CoppockStream sp = new CoppockStream();
       RetCode retCode = CoppockOpenImpl(sp, inReal, startIdx, optInWMAPeriod, optInROC1Period, optInROC2Period, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1198,7 +1190,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CoppockOpen (composition seam). */
    internal CoppockStream CoppockOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInWMAPeriod, int optInROC1Period, int optInROC2Period )
    {
-      CoppockStream sp = new CoppockStream(this);
+      CoppockStream sp = new CoppockStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = CoppockOpenImpl(sp, inReal, startIdx, optInWMAPeriod, optInROC1Period, optInROC2Period, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

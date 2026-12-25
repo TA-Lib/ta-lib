@@ -451,7 +451,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class FoscStream {
-      private Core core;
       private int optInTimePeriod;
       private int lookbackTotal;
       private int trailingIdx;
@@ -464,14 +463,13 @@
       private double sumAbs;
       private int j;
       private int today;
-      private double lag1_inReal;
       private int xMask;
       private double[] x_inReal;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private FoscStream( Core core ) { this.core = core; }
+      private FoscStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -508,7 +506,6 @@
       }
 
       private FoscStream( FoscStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.trailingIdx = other.trailingIdx;
@@ -521,7 +518,6 @@
          this.sumAbs = other.sumAbs;
          this.j = other.j;
          this.today = other.today;
-         this.lag1_inReal = other.lag1_inReal;
          this.xMask = other.xMask;
          this.x_inReal = other.x_inReal.clone();
          this.cur_outReal = other.cur_outReal;
@@ -552,7 +548,7 @@
             throw failure("FOSC update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("FOSC update", "inReal");
-         core.foscStepImpl(this, inReal);
+         Core.foscStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -631,9 +627,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -645,7 +639,7 @@
          return new FoscStream(this);
       }
    }
-   private void foscStepImpl( FoscStream sp, double inReal )
+   private static void foscStepImpl( FoscStream sp, double inReal )
    {
       double m;
       double b;
@@ -686,7 +680,6 @@
          sp.cur_outReal = 0.0;
       }
       sp.today += 1;
-      sp.lag1_inReal = inReal;
    }
    private RetCode foscOpenImpl( FoscStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
@@ -838,7 +831,6 @@
       sp.sumAbs = sumAbs;
       sp.j = j;
       sp.today = today;
-      sp.lag1_inReal = inReal[historyLen - 1];
       sp.xMask = physX - 1;
       sp.x_inReal = capX_inReal;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -847,7 +839,7 @@
    /* foscOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    FoscStream foscOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      FoscStream sp = new FoscStream(this);
+      FoscStream sp = new FoscStream();
       RetCode retCode = foscOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -862,7 +854,7 @@
    /* Internal startIdx-anchored open behind foscOpen (composition seam). */
    FoscStream foscOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      FoscStream sp = new FoscStream(this);
+      FoscStream sp = new FoscStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

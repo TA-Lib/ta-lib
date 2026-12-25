@@ -215,18 +215,16 @@ func (c *Core) SWAK_BUTTER(startIdx, endIdx int, inReal []float64, optInTimePeri
 //
 // A stream belongs to one goroutine; [SWAK_BUTTERStream.Clone] forks it.
 type SWAK_BUTTERStream struct {
-	core            *Core
-	x1              float64
-	x2              float64
-	outRangeBegIdx  int
-	outRangeCount   int
-	optInTimePeriod int32
-	c0              float64
-	a1              float64
-	a2              float64
-	y1              float64
-	y2              float64
-	cur_outReal     float64
+	x1             float64
+	x2             float64
+	outRangeBegIdx int
+	outRangeCount  int
+	c0             float64
+	a1             float64
+	a2             float64
+	y1             float64
+	y2             float64
+	cur_outReal    float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.SWAK_BUTTER]
@@ -381,7 +379,6 @@ func (c *Core) swakButterOpenImpl(sp *SWAK_BUTTERStream, inReal []float64, start
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
-	sp.optInTimePeriod = optInTimePeriod
 	sp.c0 = c0
 	sp.a1 = a1
 	sp.a2 = a2
@@ -394,7 +391,7 @@ func (c *Core) swakButterOpenImpl(sp *SWAK_BUTTERStream, inReal []float64, start
 }
 
 func (c *Core) swakButterOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*SWAK_BUTTERStream, error) {
-	sp := &SWAK_BUTTERStream{core: c}
+	sp := &SWAK_BUTTERStream{}
 	if retCode := c.swakButterOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -404,7 +401,7 @@ func (c *Core) swakButterOpenAndFillInternal(inReal []float64, startIdx, optInTi
 }
 
 func (c *Core) swakButterOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*SWAK_BUTTERStream, error) {
-	sp := &SWAK_BUTTERStream{core: c}
+	sp := &SWAK_BUTTERStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.swakButterOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

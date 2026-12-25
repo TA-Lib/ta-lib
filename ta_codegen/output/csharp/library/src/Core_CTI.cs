@@ -615,7 +615,6 @@ public partial class Core
    /// </remarks>
    public sealed class CtiStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double sumX;
       internal double sumX2;
@@ -637,7 +636,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CtiStream( Core core ) { this.core = core; }
+      internal CtiStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -674,7 +673,6 @@ public partial class Core
 
       internal CtiStream( CtiStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.sumX = other.sumX;
          this.sumX2 = other.sumX2;
@@ -721,7 +719,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CTI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("CTI", "update", nameof(inReal));
-         core.CtiStepImpl(this, inReal);
+         Core.CtiStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -870,7 +868,7 @@ public partial class Core
       }
    }
 
-   private void CtiStepImpl( CtiStream sp, double inReal )
+   private static void CtiStepImpl( CtiStream sp, double inReal )
    {
       double x;
       double trailingX;
@@ -1229,7 +1227,7 @@ public partial class Core
    /* CtiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CtiStream CtiOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      CtiStream sp = new CtiStream(this);
+      CtiStream sp = new CtiStream();
       RetCode retCode = CtiOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1245,7 +1243,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CtiOpen (composition seam). */
    internal CtiStream CtiOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      CtiStream sp = new CtiStream(this);
+      CtiStream sp = new CtiStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = CtiOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

@@ -894,7 +894,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class HtTrendlineStream {
-      private Core core;
       private double period;
       private double periodWMASum;
       private double periodWMASub;
@@ -950,7 +949,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private HtTrendlineStream( Core core ) { this.core = core; }
+      private HtTrendlineStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -987,7 +986,6 @@
       }
 
       private HtTrendlineStream( HtTrendlineStream other ) {
-         this.core = other.core;
          this.period = other.period;
          this.periodWMASum = other.periodWMASum;
          this.periodWMASub = other.periodWMASub;
@@ -1067,7 +1065,7 @@
             throw failure("HT_TRENDLINE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("HT_TRENDLINE update", "inReal");
-         core.htTrendlineStepImpl(this, inReal);
+         Core.htTrendlineStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -1281,9 +1279,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1295,7 +1291,7 @@
          return new HtTrendlineStream(this);
       }
    }
-   private void htTrendlineStepImpl( HtTrendlineStream sp, double inReal )
+   private static void htTrendlineStepImpl( HtTrendlineStream sp, double inReal )
    {
       int i;
       double tempReal;
@@ -1931,7 +1927,7 @@
    /* htTrendlineOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    HtTrendlineStream htTrendlineOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      HtTrendlineStream sp = new HtTrendlineStream(this);
+      HtTrendlineStream sp = new HtTrendlineStream();
       RetCode retCode = htTrendlineOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1946,7 +1942,7 @@
    /* Internal startIdx-anchored open behind htTrendlineOpen (composition seam). */
    HtTrendlineStream htTrendlineOpenInternal( double inReal[], int startIdx )
    {
-      HtTrendlineStream sp = new HtTrendlineStream(this);
+      HtTrendlineStream sp = new HtTrendlineStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

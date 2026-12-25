@@ -230,7 +230,6 @@ func (c *Core) ULCER_ROLL(startIdx, endIdx int, inReal []float64, optInTimePerio
 //
 // A stream belongs to one goroutine; [ULCER_ROLLStream.Clone] forks it.
 type ULCER_ROLLStream struct {
-	core              *Core
 	optInTimePeriod   int32
 	highest           float64
 	highestAge        int32
@@ -570,7 +569,7 @@ func (c *Core) ulcerRollOpenImpl(sp *ULCER_ROLLStream, inReal []float64, startId
 }
 
 func (c *Core) ulcerRollOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*ULCER_ROLLStream, error) {
-	sp := &ULCER_ROLLStream{core: c}
+	sp := &ULCER_ROLLStream{}
 	if retCode := c.ulcerRollOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -580,7 +579,7 @@ func (c *Core) ulcerRollOpenAndFillInternal(inReal []float64, startIdx, optInTim
 }
 
 func (c *Core) ulcerRollOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*ULCER_ROLLStream, error) {
-	sp := &ULCER_ROLLStream{core: c}
+	sp := &ULCER_ROLLStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.ulcerRollOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

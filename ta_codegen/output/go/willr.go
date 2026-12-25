@@ -326,22 +326,20 @@ func (c *Core) WILLR(startIdx, endIdx int, inHigh, inLow, inClose []float64, opt
 //
 // A stream belongs to one goroutine; [WILLRStream.Clone] forks it.
 type WILLRStream struct {
-	core            *Core
-	optInTimePeriod int32
-	lowest          float64
-	highest         float64
-	trailingIdx     int32
-	lowestIdx       int32
-	highestIdx      int32
-	i               int32
-	today           int32
-	xMask           int32
-	x_inHigh        []float64
-	x_inLow         []float64
-	x_inClose       []float64
-	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	lowest         float64
+	highest        float64
+	trailingIdx    int32
+	lowestIdx      int32
+	highestIdx     int32
+	i              int32
+	today          int32
+	xMask          int32
+	x_inHigh       []float64
+	x_inLow        []float64
+	x_inClose      []float64
+	cur_outReal    float64
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.WILLR] reports
@@ -736,7 +734,6 @@ func (c *Core) willrOpenImpl(sp *WILLRStream, inHigh, inLow, inClose []float64, 
 		capX_inLow[fillJ&(physX-1)] = inLow[fillJ]
 		capX_inClose[fillJ&(physX-1)] = inClose[fillJ]
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.lowest = lowest
 	sp.highest = highest
 	sp.trailingIdx = trailingIdx
@@ -753,7 +750,7 @@ func (c *Core) willrOpenImpl(sp *WILLRStream, inHigh, inLow, inClose []float64, 
 }
 
 func (c *Core) willrOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*WILLRStream, error) {
-	sp := &WILLRStream{core: c}
+	sp := &WILLRStream{}
 	if retCode := c.willrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -763,7 +760,7 @@ func (c *Core) willrOpenAndFillInternal(inHigh, inLow, inClose []float64, startI
 }
 
 func (c *Core) willrOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32) (*WILLRStream, error) {
-	sp := &WILLRStream{core: c}
+	sp := &WILLRStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.willrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

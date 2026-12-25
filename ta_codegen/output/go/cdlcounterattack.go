@@ -347,7 +347,6 @@ func (c *Core) CDLCOUNTERATTACK(startIdx, endIdx int, inOpen, inHigh, inLow, inC
 //
 // A stream belongs to one goroutine; [CDLCOUNTERATTACKStream.Clone] forks it.
 type CDLCOUNTERATTACKStream struct {
-	core                             *Core
 	lag1_inOpen                      float64
 	lag1_inHigh                      float64
 	lag1_inLow                       float64
@@ -1286,7 +1285,7 @@ func (c *Core) cdlcounterattackOpenSinkFrame(sp *CDLCOUNTERATTACKStream, inOpen,
 }
 
 func (c *Core) cdlcounterattackOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLCOUNTERATTACKStream, error) {
-	sp := &CDLCOUNTERATTACKStream{core: c}
+	sp := &CDLCOUNTERATTACKStream{}
 	if retCode := c.cdlcounterattackOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1296,7 +1295,7 @@ func (c *Core) cdlcounterattackOpenAndFillInternal(inOpen, inHigh, inLow, inClos
 }
 
 func (c *Core) cdlcounterattackOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLCOUNTERATTACKStream, error) {
-	sp := &CDLCOUNTERATTACKStream{core: c}
+	sp := &CDLCOUNTERATTACKStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlcounterattackOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

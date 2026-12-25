@@ -917,7 +917,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdladvanceblockStream
    {
-      internal Core core;
       internal double[] ShadowShortPeriodTotal = [];
       internal double[] ShadowLongPeriodTotal = [];
       internal double[] NearPeriodTotal = [];
@@ -978,7 +977,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdladvanceblockStream( Core core ) { this.core = core; }
+      internal CdladvanceblockStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1015,7 +1014,6 @@ public partial class Core
 
       internal CdladvanceblockStream( CdladvanceblockStream other )
       {
-         this.core = other.core;
          this.ShadowShortPeriodTotal = new double[other.ShadowShortPeriodTotal.Length];
          Array.Copy( other.ShadowShortPeriodTotal, this.ShadowShortPeriodTotal, other.ShadowShortPeriodTotal.Length );
          this.ShadowLongPeriodTotal = new double[other.ShadowLongPeriodTotal.Length];
@@ -1112,7 +1110,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLADVANCEBLOCK", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLADVANCEBLOCK", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdladvanceblockStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdladvanceblockStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -1197,7 +1195,7 @@ public partial class Core
       }
    }
 
-   private void CdladvanceblockStepImpl( CdladvanceblockStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdladvanceblockStepImpl( CdladvanceblockStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double ShadowShortPeriodTotalRange0;
       double ShadowShortPeriodTotalTrailRange0;
@@ -2559,7 +2557,7 @@ public partial class Core
    /* CdladvanceblockOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdladvanceblockStream CdladvanceblockOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdladvanceblockStream sp = new CdladvanceblockStream(this);
+      CdladvanceblockStream sp = new CdladvanceblockStream();
       RetCode retCode = CdladvanceblockOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -2575,7 +2573,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdladvanceblockOpen (composition seam). */
    internal CdladvanceblockStream CdladvanceblockOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdladvanceblockStream sp = new CdladvanceblockStream(this);
+      CdladvanceblockStream sp = new CdladvanceblockStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdladvanceblockOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

@@ -362,7 +362,6 @@ public partial class Core
    /// </remarks>
    public sealed class NviStream
    {
-      internal Core core;
       internal double prevNVI;
       internal double prevClose;
       internal double prevVolume;
@@ -370,7 +369,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal NviStream( Core core ) { this.core = core; }
+      internal NviStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -407,7 +406,6 @@ public partial class Core
 
       internal NviStream( NviStream other )
       {
-         this.core = other.core;
          this.prevNVI = other.prevNVI;
          this.prevClose = other.prevClose;
          this.prevVolume = other.prevVolume;
@@ -440,7 +438,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("NVI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inClose) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("NVI", "update", !double.IsFinite(inClose) ? nameof(inClose) : nameof(inVolume));
-         core.NviStepImpl(this, inClose, inVolume);
+         Core.NviStepImpl(this, inClose, inVolume);
          outRangeCount++;
          return cur_outReal;
       }
@@ -512,7 +510,7 @@ public partial class Core
       }
    }
 
-   private void NviStepImpl( NviStream sp, double inClose, double inVolume )
+   private static void NviStepImpl( NviStream sp, double inClose, double inVolume )
    {
       double tempClose;
       double tempVolume;
@@ -620,7 +618,7 @@ public partial class Core
    /* NviOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal NviStream NviOpenAndFillInternal( ReadOnlySpan<double> inClose, ReadOnlySpan<double> inVolume, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      NviStream sp = new NviStream(this);
+      NviStream sp = new NviStream();
       RetCode retCode = NviOpenImpl(sp, inClose, inVolume, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -636,7 +634,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind NviOpen (composition seam). */
    internal NviStream NviOpenInternal( ReadOnlySpan<double> inClose, ReadOnlySpan<double> inVolume, int startIdx )
    {
-      NviStream sp = new NviStream(this);
+      NviStream sp = new NviStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = NviOpenImpl(sp, inClose, inVolume, startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

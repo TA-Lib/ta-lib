@@ -676,8 +676,6 @@ public partial class Core
    /// </remarks>
    public sealed class DonchianStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double lowest;
       internal double highest;
       internal int trailingIdx;
@@ -694,7 +692,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal DonchianStream( Core core ) { this.core = core; }
+      internal DonchianStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -731,8 +729,6 @@ public partial class Core
 
       internal DonchianStream( DonchianStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.trailingIdx = other.trailingIdx;
@@ -776,7 +772,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("DONCHIAN", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("DONCHIAN", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.DonchianStepImpl(this, inHigh, inLow);
+         Core.DonchianStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return new DonchianValue(cur_outRealUpperBand, cur_outRealMiddleBand, cur_outRealLowerBand);
       }
@@ -867,7 +863,7 @@ public partial class Core
       }
    }
 
-   private void DonchianStepImpl( DonchianStream sp, double inHigh, double inLow )
+   private static void DonchianStepImpl( DonchianStream sp, double inHigh, double inLow )
    {
       double tmpLow;
       double tmpHigh;
@@ -1018,7 +1014,6 @@ public partial class Core
          capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.trailingIdx = trailingIdx;
@@ -1038,7 +1033,7 @@ public partial class Core
    /* DonchianOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal DonchianStream DonchianOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outRealUpperBand, Span<double> outRealMiddleBand, Span<double> outRealLowerBand )
    {
-      DonchianStream sp = new DonchianStream(this);
+      DonchianStream sp = new DonchianStream();
       RetCode retCode = DonchianOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1054,7 +1049,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind DonchianOpen (composition seam). */
    internal DonchianStream DonchianOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod )
    {
-      DonchianStream sp = new DonchianStream(this);
+      DonchianStream sp = new DonchianStream();
       double[] sink_outRealUpperBand = new double[1];
       double[] sink_outRealMiddleBand = new double[1];
       double[] sink_outRealLowerBand = new double[1];

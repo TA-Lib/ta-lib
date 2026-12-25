@@ -687,13 +687,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class AlligatorStream {
-      private Core core;
-      private int optInJawPeriod;
-      private int optInJawShift;
-      private int optInTeethPeriod;
-      private int optInTeethShift;
-      private int optInLipsPeriod;
-      private int optInLipsShift;
       private double jaw;
       private double jawAlpha;
       private double jawBeta;
@@ -709,7 +702,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AlligatorStream( Core core ) { this.core = core; }
+      private AlligatorStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -746,13 +739,6 @@
       }
 
       private AlligatorStream( AlligatorStream other ) {
-         this.core = other.core;
-         this.optInJawPeriod = other.optInJawPeriod;
-         this.optInJawShift = other.optInJawShift;
-         this.optInTeethPeriod = other.optInTeethPeriod;
-         this.optInTeethShift = other.optInTeethShift;
-         this.optInLipsPeriod = other.optInLipsPeriod;
-         this.optInLipsShift = other.optInLipsShift;
          this.jaw = other.jaw;
          this.jawAlpha = other.jawAlpha;
          this.jawBeta = other.jawBeta;
@@ -793,7 +779,7 @@
          requireArgument("ALLIGATOR update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("ALLIGATOR update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.alligatorStepImpl(this, inHigh, inLow);
+         Core.alligatorStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          out.jaw = this.cur_outJaw;
          out.teeth = this.cur_outTeeth;
@@ -847,9 +833,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -885,7 +869,7 @@
       /** Lips: the fastest line, drawn ahead by the lips shift. */
       public double lips;
    }
-   private void alligatorStepImpl( AlligatorStream sp, double inHigh, double inLow )
+   private static void alligatorStepImpl( AlligatorStream sp, double inHigh, double inLow )
    {
       double medianPrice;
       medianPrice = (inHigh + inLow) / 2.0;
@@ -1037,12 +1021,6 @@
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInJawPeriod = optInJawPeriod;
-      sp.optInJawShift = optInJawShift;
-      sp.optInTeethPeriod = optInTeethPeriod;
-      sp.optInTeethShift = optInTeethShift;
-      sp.optInLipsPeriod = optInLipsPeriod;
-      sp.optInLipsShift = optInLipsShift;
       sp.jaw = jaw;
       sp.jawAlpha = jawAlpha;
       sp.jawBeta = jawBeta;
@@ -1060,7 +1038,7 @@
    /* alligatorOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AlligatorStream alligatorOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, MInteger outBegIdx, MInteger outNBElement, double outJaw[], double outTeeth[], double outLips[] )
    {
-      AlligatorStream sp = new AlligatorStream(this);
+      AlligatorStream sp = new AlligatorStream();
       RetCode retCode = alligatorOpenImpl(sp, inHigh, inLow, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outJaw, outTeeth, outLips, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1075,7 +1053,7 @@
    /* Internal startIdx-anchored open behind alligatorOpen (composition seam). */
    AlligatorStream alligatorOpenInternal( double inHigh[], double inLow[], int startIdx, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift )
    {
-      AlligatorStream sp = new AlligatorStream(this);
+      AlligatorStream sp = new AlligatorStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outJaw = new double[1];

@@ -766,7 +766,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class PlusDiStream {
-      private Core core;
       private int optInTimePeriod;
       private double prevHigh;
       private double prevLow;
@@ -778,7 +777,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private PlusDiStream( Core core ) { this.core = core; }
+      private PlusDiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -815,7 +814,6 @@
       }
 
       private PlusDiStream( PlusDiStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.prevHigh = other.prevHigh;
          this.prevLow = other.prevLow;
@@ -851,7 +849,7 @@
             throw failure("PLUS_DI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("PLUS_DI update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.plusDiStepImpl(this, inHigh, inLow, inClose);
+         Core.plusDiStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -965,9 +963,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -979,7 +975,7 @@
          return new PlusDiStream(this);
       }
    }
-   private void plusDiStepImpl( PlusDiStream sp, double inHigh, double inLow, double inClose )
+   private static void plusDiStepImpl( PlusDiStream sp, double inHigh, double inLow, double inClose )
    {
       if( sp.optInTimePeriod <= 1 ) {
          double tempReal;
@@ -1530,7 +1526,7 @@
    /* plusDiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    PlusDiStream plusDiOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      PlusDiStream sp = new PlusDiStream(this);
+      PlusDiStream sp = new PlusDiStream();
       RetCode retCode = plusDiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1545,7 +1541,7 @@
    /* Internal startIdx-anchored open behind plusDiOpen (composition seam). */
    PlusDiStream plusDiOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      PlusDiStream sp = new PlusDiStream(this);
+      PlusDiStream sp = new PlusDiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

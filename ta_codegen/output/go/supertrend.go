@@ -311,12 +311,10 @@ func (c *Core) SUPERTREND(startIdx, endIdx int, inHigh, inLow, inClose []float64
 //
 // A stream belongs to one goroutine; [SUPERTRENDStream.Clone] forks it.
 type SUPERTRENDStream struct {
-	core              *Core
 	prevClose         float64
 	lag1_inClose      float64
 	outRangeBegIdx    int
 	outRangeCount     int
-	optInTimePeriod   int32
 	optInMultiplier   float64
 	isUptrend         int32
 	prevATR           float64
@@ -642,7 +640,6 @@ func (c *Core) supertrendOpenImpl(sp *SUPERTRENDStream, inHigh, inLow, inClose [
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
-	sp.optInTimePeriod = optInTimePeriod
 	sp.optInMultiplier = optInMultiplier
 	sp.isUptrend = isUptrend
 	sp.prevATR = prevATR
@@ -658,7 +655,7 @@ func (c *Core) supertrendOpenImpl(sp *SUPERTRENDStream, inHigh, inLow, inClose [
 }
 
 func (c *Core) supertrendOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, optInMultiplier float64, outBegIdx, outNBElement *int32, outSupertrend []float64, outTrend []int32) (*SUPERTRENDStream, error) {
-	sp := &SUPERTRENDStream{core: c}
+	sp := &SUPERTRENDStream{}
 	if retCode := c.supertrendOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outSupertrend, outTrend, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -668,7 +665,7 @@ func (c *Core) supertrendOpenAndFillInternal(inHigh, inLow, inClose []float64, s
 }
 
 func (c *Core) supertrendOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, optInMultiplier float64) (*SUPERTRENDStream, error) {
-	sp := &SUPERTRENDStream{core: c}
+	sp := &SUPERTRENDStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outSupertrend [1]float64
 	var sink_outTrend [1]int32

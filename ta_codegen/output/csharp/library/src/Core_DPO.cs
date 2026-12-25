@@ -566,7 +566,6 @@ public partial class Core
    /// </remarks>
    public sealed class DpoStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double periodTotal;
       internal int smaLookback;
@@ -585,7 +584,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal DpoStream( Core core ) { this.core = core; }
+      internal DpoStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -625,7 +624,6 @@ public partial class Core
 
       internal DpoStream( DpoStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
          this.smaLookback = other.smaLookback;
@@ -668,7 +666,7 @@ public partial class Core
          if( outRangeCount >= nextEvent )
             return UpdateEvent(inReal);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("DPO", "update", nameof(inReal));
-         core.DpoStepImpl(this, inReal);
+         Core.DpoStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -691,7 +689,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("DPO", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("DPO", "update", nameof(inReal));
-         core.DpoStepImpl(this, inReal);
+         Core.DpoStepImpl(this, inReal);
          outRangeCount++;
          RunEvents();
          return cur_outReal;
@@ -761,7 +759,7 @@ public partial class Core
       return t0 + t1 + (t2 + t3);
    }
 
-   private void DpoStepImpl( DpoStream sp, double inReal )
+   private static void DpoStepImpl( DpoStream sp, double inReal )
    {
       double sum;
       int ringPosL_dispIdx;
@@ -917,7 +915,7 @@ public partial class Core
    /* DpoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal DpoStream DpoOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      DpoStream sp = new DpoStream(this);
+      DpoStream sp = new DpoStream();
       RetCode retCode = DpoOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -934,7 +932,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind DpoOpen (composition seam). */
    internal DpoStream DpoOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      DpoStream sp = new DpoStream(this);
+      DpoStream sp = new DpoStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = DpoOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

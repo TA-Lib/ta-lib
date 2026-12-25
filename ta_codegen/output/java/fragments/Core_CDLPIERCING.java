@@ -357,7 +357,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlpiercingStream {
-      private Core core;
       private double[] BodyLongPeriodTotal;
       private double lag1_inOpen;
       private double lag1_inHigh;
@@ -374,7 +373,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlpiercingStream( Core core ) { this.core = core; }
+      private CdlpiercingStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -411,7 +410,6 @@
       }
 
       private CdlpiercingStream( CdlpiercingStream other ) {
-         this.core = other.core;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal.clone();
          this.lag1_inOpen = other.lag1_inOpen;
          this.lag1_inHigh = other.lag1_inHigh;
@@ -452,7 +450,7 @@
             throw failure("CDLPIERCING update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLPIERCING update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlpiercingStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlpiercingStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -500,9 +498,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -514,7 +510,7 @@
          return new CdlpiercingStream(this);
       }
    }
-   private void cdlpiercingStepImpl( CdlpiercingStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlpiercingStepImpl( CdlpiercingStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int totIdx;
       int ringPosL_BodyLongTrailingIdx;
@@ -785,7 +781,7 @@
    /* cdlpiercingOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlpiercingStream cdlpiercingOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlpiercingStream sp = new CdlpiercingStream(this);
+      CdlpiercingStream sp = new CdlpiercingStream();
       RetCode retCode = cdlpiercingOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -800,7 +796,7 @@
    /* Internal startIdx-anchored open behind cdlpiercingOpen (composition seam). */
    CdlpiercingStream cdlpiercingOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlpiercingStream sp = new CdlpiercingStream(this);
+      CdlpiercingStream sp = new CdlpiercingStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];

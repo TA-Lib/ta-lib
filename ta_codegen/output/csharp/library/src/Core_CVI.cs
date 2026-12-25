@@ -530,9 +530,6 @@ public partial class Core
    /// </remarks>
    public sealed class CviStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
-      internal int optInROCPeriod;
       internal double prevEMA;
       internal double optInK_1;
       internal double emaBeta;
@@ -543,7 +540,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CviStream( Core core ) { this.core = core; }
+      internal CviStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -580,9 +577,6 @@ public partial class Core
 
       internal CviStream( CviStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInROCPeriod = other.optInROCPeriod;
          this.prevEMA = other.prevEMA;
          this.optInK_1 = other.optInK_1;
          this.emaBeta = other.emaBeta;
@@ -619,7 +613,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CVI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("CVI", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.CviStepImpl(this, inHigh, inLow);
+         Core.CviStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return cur_outReal;
       }
@@ -678,7 +672,7 @@ public partial class Core
       }
    }
 
-   private void CviStepImpl( CviStream sp, double inHigh, double inLow )
+   private static void CviStepImpl( CviStream sp, double inHigh, double inLow )
    {
       double laggedEMA;
       double tempReal;
@@ -826,8 +820,6 @@ public partial class Core
       if( capCb_emaRing > historyLen + 1 ) {
          return RetCode.InternalError;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInROCPeriod = optInROCPeriod;
       sp.prevEMA = prevEMA;
       sp.optInK_1 = optInK_1;
       sp.emaBeta = emaBeta;
@@ -841,7 +833,7 @@ public partial class Core
    /* CviOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CviStream CviOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod, int optInROCPeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      CviStream sp = new CviStream(this);
+      CviStream sp = new CviStream();
       RetCode retCode = CviOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, optInROCPeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -857,7 +849,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CviOpen (composition seam). */
    internal CviStream CviOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod, int optInROCPeriod )
    {
-      CviStream sp = new CviStream(this);
+      CviStream sp = new CviStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = CviOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, optInROCPeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

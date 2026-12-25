@@ -159,7 +159,6 @@ func (c *Core) SWMA(startIdx, endIdx int, inReal, outReal []float64) (OutRange, 
 //
 // A stream belongs to one goroutine; [SWMAStream.Clone] forks it.
 type SWMAStream struct {
-	core           *Core
 	lag1_inReal    float64
 	lag2_inReal    float64
 	lag3_inReal    float64
@@ -270,7 +269,7 @@ func (c *Core) swmaOpenImpl(sp *SWMAStream, inReal []float64, startIdx int32, ou
 }
 
 func (c *Core) swmaOpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*SWMAStream, error) {
-	sp := &SWMAStream{core: c}
+	sp := &SWMAStream{}
 	if retCode := c.swmaOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -280,7 +279,7 @@ func (c *Core) swmaOpenAndFillInternal(inReal []float64, startIdx int32, outBegI
 }
 
 func (c *Core) swmaOpenInternal(inReal []float64, startIdx int32) (*SWMAStream, error) {
-	sp := &SWMAStream{core: c}
+	sp := &SWMAStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.swmaOpenImpl(sp, inReal, startIdx, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

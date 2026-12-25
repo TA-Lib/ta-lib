@@ -511,10 +511,6 @@ public partial class Core
    /// </remarks>
    public sealed class CrsiStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
-      internal int optInStreakPeriod;
-      internal int optInRankPeriod;
       internal double prevClose;
       internal double streak;
       internal double cur_outReal;
@@ -525,7 +521,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CrsiStream( Core core ) { this.core = core; }
+      internal CrsiStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -562,10 +558,6 @@ public partial class Core
 
       internal CrsiStream( CrsiStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInStreakPeriod = other.optInStreakPeriod;
-         this.optInRankPeriod = other.optInRankPeriod;
          this.prevClose = other.prevClose;
          this.streak = other.streak;
          this.cur_outReal = other.cur_outReal;
@@ -600,7 +592,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CRSI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("CRSI", "update", nameof(inReal));
-         core.CrsiStepImpl(this, inReal);
+         Core.CrsiStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -663,7 +655,7 @@ public partial class Core
       }
    }
 
-   private void CrsiStepImpl( CrsiStream sp, double inReal )
+   private static void CrsiStepImpl( CrsiStream sp, double inReal )
    {
       double close = 0.0;
       double cur_tempStreak = 0.0;
@@ -804,9 +796,6 @@ public partial class Core
          return RetCode.InsufficientHistory;
       }
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInStreakPeriod = optInStreakPeriod;
-      sp.optInRankPeriod = optInRankPeriod;
       sp.prevClose = prevClose;
       sp.streak = streak;
       sp.sub0 = sub0;
@@ -820,7 +809,7 @@ public partial class Core
    /* CrsiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CrsiStream CrsiOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, int optInStreakPeriod, int optInRankPeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      CrsiStream sp = new CrsiStream(this);
+      CrsiStream sp = new CrsiStream();
       RetCode retCode = CrsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInStreakPeriod, optInRankPeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -836,7 +825,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CrsiOpen (composition seam). */
    internal CrsiStream CrsiOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, int optInStreakPeriod, int optInRankPeriod )
    {
-      CrsiStream sp = new CrsiStream(this);
+      CrsiStream sp = new CrsiStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = CrsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInStreakPeriod, optInRankPeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

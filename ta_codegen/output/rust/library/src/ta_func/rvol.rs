@@ -418,7 +418,7 @@ struct RvolStreamState {
     ringPos_trailingIdx: usize,
     cur_outReal: f64,
     ringCap_trailingIdx: usize,
-    ring_trailingIdx_inVolume: Vec<f64>,
+    ring_trailingIdx_inVolume: Box<[f64]>,
     optInTimePeriod: i32,
 }
 
@@ -435,7 +435,7 @@ struct RvolStreamState {
     lag1_inVolume: f64,
     ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
-    ring_trailingIdx_inVolume: Vec<f64>,
+    ring_trailingIdx_inVolume: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -663,7 +663,7 @@ impl Core {
             lag1_inVolume: inVolume[historyLen - 1],
             ringPos_trailingIdx: 0_usize,
             ringCap_trailingIdx: cap_trailingIdx as usize,
-            ring_trailingIdx_inVolume,
+            ring_trailingIdx_inVolume: ring_trailingIdx_inVolume.into_boxed_slice(),
         };
         Ok(RvolStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }

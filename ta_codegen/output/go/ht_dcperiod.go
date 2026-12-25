@@ -406,7 +406,6 @@ func (c *Core) HT_DCPERIOD(startIdx, endIdx int, inReal, outReal []float64) (Out
 //
 // A stream belongs to one goroutine; [HT_DCPERIODStream.Clone] forks it.
 type HT_DCPERIODStream struct {
-	core                       *Core
 	period                     float64
 	periodWMASum               float64
 	periodWMASub               float64
@@ -1138,7 +1137,7 @@ func (c *Core) htDcperiodOpenImpl(sp *HT_DCPERIODStream, inReal []float64, start
 }
 
 func (c *Core) htDcperiodOpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*HT_DCPERIODStream, error) {
-	sp := &HT_DCPERIODStream{core: c}
+	sp := &HT_DCPERIODStream{}
 	if retCode := c.htDcperiodOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1148,7 +1147,7 @@ func (c *Core) htDcperiodOpenAndFillInternal(inReal []float64, startIdx int32, o
 }
 
 func (c *Core) htDcperiodOpenInternal(inReal []float64, startIdx int32) (*HT_DCPERIODStream, error) {
-	sp := &HT_DCPERIODStream{core: c}
+	sp := &HT_DCPERIODStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.htDcperiodOpenImpl(sp, inReal, startIdx, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

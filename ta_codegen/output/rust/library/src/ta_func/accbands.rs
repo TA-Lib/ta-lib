@@ -532,12 +532,12 @@ struct AccbandsStreamState {
     trailingMiddle: f64,
     ringCap_trailingIdx: usize,
     trailingLower: f64,
-    ring_trailingIdx_inHigh: Vec<f64>,
+    ring_trailingIdx_inHigh: Box<[f64]>,
     cur_outRealUpperBand: f64,
     cur_outRealMiddleBand: f64,
     cur_outRealLowerBand: f64,
-    ring_trailingIdx_inLow: Vec<f64>,
-    ring_trailingIdx_inClose: Vec<f64>,
+    ring_trailingIdx_inLow: Box<[f64]>,
+    ring_trailingIdx_inClose: Box<[f64]>,
     optInTimePeriod: i32,
 }
 
@@ -556,9 +556,9 @@ struct AccbandsStreamState {
     advancedCount: usize,
     ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
-    ring_trailingIdx_inHigh: Vec<f64>,
-    ring_trailingIdx_inLow: Vec<f64>,
-    ring_trailingIdx_inClose: Vec<f64>,
+    ring_trailingIdx_inHigh: Box<[f64]>,
+    ring_trailingIdx_inLow: Box<[f64]>,
+    ring_trailingIdx_inClose: Box<[f64]>,
     cur_outRealUpperBand: f64,
     cur_outRealMiddleBand: f64,
     cur_outRealLowerBand: f64,
@@ -1076,9 +1076,9 @@ impl Core {
             cur_outRealLowerBand: outRealLowerBand[(*outNBElement - 1) * outStride],
             ringPos_trailingIdx: 0_usize,
             ringCap_trailingIdx: cap_trailingIdx as usize,
-            ring_trailingIdx_inHigh,
-            ring_trailingIdx_inLow,
-            ring_trailingIdx_inClose,
+            ring_trailingIdx_inHigh: ring_trailingIdx_inHigh.into_boxed_slice(),
+            ring_trailingIdx_inLow: ring_trailingIdx_inLow.into_boxed_slice(),
+            ring_trailingIdx_inClose: ring_trailingIdx_inClose.into_boxed_slice(),
         };
         Ok(AccbandsStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }

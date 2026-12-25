@@ -151,7 +151,6 @@ func (c *Core) NVI(startIdx, endIdx int, inClose, inVolume, outReal []float64) (
 //
 // A stream belongs to one goroutine; [NVIStream.Clone] forks it.
 type NVIStream struct {
-	core           *Core
 	prevClose      float64
 	prevVolume     float64
 	outRangeBegIdx int
@@ -294,7 +293,7 @@ func (c *Core) nviOpenImpl(sp *NVIStream, inClose, inVolume []float64, startIdx 
 }
 
 func (c *Core) nviOpenAndFillInternal(inClose, inVolume []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*NVIStream, error) {
-	sp := &NVIStream{core: c}
+	sp := &NVIStream{}
 	if retCode := c.nviOpenImpl(sp, inClose, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -304,7 +303,7 @@ func (c *Core) nviOpenAndFillInternal(inClose, inVolume []float64, startIdx int3
 }
 
 func (c *Core) nviOpenInternal(inClose, inVolume []float64, startIdx int32) (*NVIStream, error) {
-	sp := &NVIStream{core: c}
+	sp := &NVIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.nviOpenImpl(sp, inClose, inVolume, startIdx, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

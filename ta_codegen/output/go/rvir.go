@@ -195,14 +195,11 @@ func (c *Core) RVIR(startIdx, endIdx int, inHigh, inLow []float64, optInTimePeri
 //
 // A stream belongs to one goroutine; [RVIRStream.Clone] forks it.
 type RVIRStream struct {
-	core              *Core
-	optInTimePeriod   int32
-	optInStdDevPeriod int32
-	cur_outReal       float64
-	sub0              *RVIStream
-	sub1              *RVIStream
-	outRangeBegIdx    int
-	outRangeCount     int
+	cur_outReal    float64
+	sub0           *RVIStream
+	sub1           *RVIStream
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.RVIR] reports
@@ -350,8 +347,6 @@ func (c *Core) rvirOpenImpl(sp *RVIRStream, inHigh, inLow []float64, startIdx, o
 	if *outNBElement < 1 {
 		return InsufficientHistory
 	}
-	sp.optInTimePeriod = optInTimePeriod
-	sp.optInStdDevPeriod = optInStdDevPeriod
 	sp.sub0 = sub0
 	sp.sub1 = sub1
 	sp.cur_outReal = sc_outReal[*outNBElement-1]
@@ -359,7 +354,7 @@ func (c *Core) rvirOpenImpl(sp *RVIRStream, inHigh, inLow []float64, startIdx, o
 }
 
 func (c *Core) rvirOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInTimePeriod, optInStdDevPeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*RVIRStream, error) {
-	sp := &RVIRStream{core: c}
+	sp := &RVIRStream{}
 	if retCode := c.rvirOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -369,7 +364,7 @@ func (c *Core) rvirOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInT
 }
 
 func (c *Core) rvirOpenInternal(inHigh, inLow []float64, startIdx, optInTimePeriod, optInStdDevPeriod int32) (*RVIRStream, error) {
-	sp := &RVIRStream{core: c}
+	sp := &RVIRStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.rvirOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, optInStdDevPeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

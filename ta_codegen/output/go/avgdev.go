@@ -170,7 +170,6 @@ func (c *Core) AVGDEV(startIdx, endIdx int, inReal []float64, optInTimePeriod in
 //
 // A stream belongs to one goroutine; [AVGDEVStream.Clone] forks it.
 type AVGDEVStream struct {
-	core            *Core
 	optInTimePeriod int32
 	winPos_i        int32
 	winCap_i        int32
@@ -409,7 +408,7 @@ func (c *Core) avgdevOpenImpl(sp *AVGDEVStream, inReal []float64, startIdx, optI
 }
 
 func (c *Core) avgdevOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*AVGDEVStream, error) {
-	sp := &AVGDEVStream{core: c}
+	sp := &AVGDEVStream{}
 	if retCode := c.avgdevOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -419,7 +418,7 @@ func (c *Core) avgdevOpenAndFillInternal(inReal []float64, startIdx, optInTimePe
 }
 
 func (c *Core) avgdevOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*AVGDEVStream, error) {
-	sp := &AVGDEVStream{core: c}
+	sp := &AVGDEVStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.avgdevOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

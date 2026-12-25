@@ -316,20 +316,16 @@ func (c *Core) MEDIAN(startIdx, endIdx int, inReal []float64, optInTimePeriod in
 //
 // A stream belongs to one goroutine; [MEDIANStream.Clone] forks it.
 type MEDIANStream struct {
-	core            *Core
-	optInTimePeriod int32
-	lookbackTotal   int32
-	lowerIdx        int32
-	upperIdx        int32
-	ring_Idx        int32
-	maxIdx_ring     int32
-	sorted_Idx      int32
-	maxIdx_sorted   int32
-	cb_ring         []float64
-	cb_sorted       []float64
-	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	lookbackTotal  int32
+	lowerIdx       int32
+	upperIdx       int32
+	ring_Idx       int32
+	maxIdx_ring    int32
+	cb_ring        []float64
+	cb_sorted      []float64
+	cur_outReal    float64
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.MEDIAN]
@@ -557,7 +553,6 @@ func (c *Core) medianOpenImpl(sp *MEDIANStream, inReal []float64, startIdx, optI
 	var ring_Idx int32
 	var maxIdx_ring int32
 	var sorted []float64
-	var sorted_Idx int32
 	var maxIdx_sorted int32
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
@@ -594,7 +589,6 @@ func (c *Core) medianOpenImpl(sp *MEDIANStream, inReal []float64, startIdx, optI
 	}
 	sorted = make([]float64, optInTimePeriod)
 	maxIdx_sorted = optInTimePeriod - 1
-	sorted_Idx = 0
 	sorted[lookbackTotal] = 0.0
 	lowerIdx = (optInTimePeriod - 1) / 2
 	upperIdx = optInTimePeriod / 2
@@ -728,14 +722,11 @@ func (c *Core) medianOpenImpl(sp *MEDIANStream, inReal []float64, startIdx, optI
 	if capCb_sorted > historyLen+1 {
 		return InternalError
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.lookbackTotal = lookbackTotal
 	sp.lowerIdx = lowerIdx
 	sp.upperIdx = upperIdx
 	sp.ring_Idx = ring_Idx
 	sp.maxIdx_ring = maxIdx_ring
-	sp.sorted_Idx = sorted_Idx
-	sp.maxIdx_sorted = maxIdx_sorted
 	sp.cb_ring = ring
 	sp.cb_sorted = sorted
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
@@ -763,7 +754,6 @@ func (c *Core) medianOpenSinkFrame(sp *MEDIANStream, inReal []float64, startIdx,
 	var ring_Idx int32
 	var maxIdx_ring int32
 	var sorted []float64
-	var sorted_Idx int32
 	var maxIdx_sorted int32
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
@@ -800,7 +790,6 @@ func (c *Core) medianOpenSinkFrame(sp *MEDIANStream, inReal []float64, startIdx,
 	}
 	sorted = make([]float64, optInTimePeriod)
 	maxIdx_sorted = optInTimePeriod - 1
-	sorted_Idx = 0
 	sorted[lookbackTotal] = 0.0
 	lowerIdx = (optInTimePeriod - 1) / 2
 	upperIdx = optInTimePeriod / 2
@@ -1008,14 +997,11 @@ func (c *Core) medianOpenSinkFrame(sp *MEDIANStream, inReal []float64, startIdx,
 	if capCb_sorted > historyLen+1 {
 		return InternalError
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.lookbackTotal = lookbackTotal
 	sp.lowerIdx = lowerIdx
 	sp.upperIdx = upperIdx
 	sp.ring_Idx = ring_Idx
 	sp.maxIdx_ring = maxIdx_ring
-	sp.sorted_Idx = sorted_Idx
-	sp.maxIdx_sorted = maxIdx_sorted
 	sp.cb_ring = ring
 	sp.cb_sorted = sorted
 	sp.cur_outReal = outReal[0]
@@ -1023,7 +1009,7 @@ func (c *Core) medianOpenSinkFrame(sp *MEDIANStream, inReal []float64, startIdx,
 }
 
 func (c *Core) medianOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*MEDIANStream, error) {
-	sp := &MEDIANStream{core: c}
+	sp := &MEDIANStream{}
 	if retCode := c.medianOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1033,7 +1019,7 @@ func (c *Core) medianOpenAndFillInternal(inReal []float64, startIdx, optInTimePe
 }
 
 func (c *Core) medianOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*MEDIANStream, error) {
-	sp := &MEDIANStream{core: c}
+	sp := &MEDIANStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.medianOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {

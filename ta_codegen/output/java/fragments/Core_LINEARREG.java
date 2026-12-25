@@ -492,7 +492,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class LinearregStream {
-      private Core core;
       private int optInTimePeriod;
       private int lookbackTotal;
       private int trailingIdx;
@@ -511,7 +510,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private LinearregStream( Core core ) { this.core = core; }
+      private LinearregStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -548,7 +547,6 @@
       }
 
       private LinearregStream( LinearregStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.trailingIdx = other.trailingIdx;
@@ -591,7 +589,7 @@
             throw failure("LINEARREG update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("LINEARREG update", "inReal");
-         core.linearregStepImpl(this, inReal);
+         Core.linearregStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -722,9 +720,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -736,7 +732,7 @@
          return new LinearregStream(this);
       }
    }
-   private void linearregStepImpl( LinearregStream sp, double inReal )
+   private static void linearregStepImpl( LinearregStream sp, double inReal )
    {
       double m;
       double b;
@@ -1052,7 +1048,7 @@
    /* linearregOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    LinearregStream linearregOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      LinearregStream sp = new LinearregStream(this);
+      LinearregStream sp = new LinearregStream();
       RetCode retCode = linearregOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1067,7 +1063,7 @@
    /* Internal startIdx-anchored open behind linearregOpen (composition seam). */
    LinearregStream linearregOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      LinearregStream sp = new LinearregStream(this);
+      LinearregStream sp = new LinearregStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

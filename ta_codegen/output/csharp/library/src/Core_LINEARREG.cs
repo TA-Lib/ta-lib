@@ -557,7 +557,6 @@ public partial class Core
    /// </remarks>
    public sealed class LinearregStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal int lookbackTotal;
       internal int trailingIdx;
@@ -576,7 +575,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal LinearregStream( Core core ) { this.core = core; }
+      internal LinearregStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -613,7 +612,6 @@ public partial class Core
 
       internal LinearregStream( LinearregStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.trailingIdx = other.trailingIdx;
@@ -657,7 +655,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("LINEARREG", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("LINEARREG", "update", nameof(inReal));
-         core.LinearregStepImpl(this, inReal);
+         Core.LinearregStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -797,7 +795,7 @@ public partial class Core
       }
    }
 
-   private void LinearregStepImpl( LinearregStream sp, double inReal )
+   private static void LinearregStepImpl( LinearregStream sp, double inReal )
    {
       double m;
       double b;
@@ -1117,7 +1115,7 @@ public partial class Core
    /* LinearregOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal LinearregStream LinearregOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      LinearregStream sp = new LinearregStream(this);
+      LinearregStream sp = new LinearregStream();
       RetCode retCode = LinearregOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1133,7 +1131,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind LinearregOpen (composition seam). */
    internal LinearregStream LinearregOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      LinearregStream sp = new LinearregStream(this);
+      LinearregStream sp = new LinearregStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = LinearregOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

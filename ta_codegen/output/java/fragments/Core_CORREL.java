@@ -670,7 +670,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CorrelStream {
-      private Core core;
       private int optInTimePeriod;
       private double sumXY;
       private double sumX;
@@ -694,7 +693,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CorrelStream( Core core ) { this.core = core; }
+      private CorrelStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -731,7 +730,6 @@
       }
 
       private CorrelStream( CorrelStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.sumXY = other.sumXY;
          this.sumX = other.sumX;
@@ -779,7 +777,7 @@
             throw failure("CORREL update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal0) || !Double.isFinite(inReal1) )
             throw nonFiniteBar("CORREL update", !Double.isFinite(inReal0) ? "inReal0" : "inReal1");
-         core.correlStepImpl(this, inReal0, inReal1);
+         Core.correlStepImpl(this, inReal0, inReal1);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -993,9 +991,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1007,7 +1003,7 @@
          return new CorrelStream(this);
       }
    }
-   private void correlStepImpl( CorrelStream sp, double inReal0, double inReal1 )
+   private static void correlStepImpl( CorrelStream sp, double inReal0, double inReal1 )
    {
       double x;
       double y;
@@ -1506,7 +1502,7 @@
    /* correlOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CorrelStream correlOpenAndFillInternal( double inReal0[], double inReal1[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CorrelStream sp = new CorrelStream(this);
+      CorrelStream sp = new CorrelStream();
       RetCode retCode = correlOpenImpl(sp, inReal0, inReal1, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1521,7 +1517,7 @@
    /* Internal startIdx-anchored open behind correlOpen (composition seam). */
    CorrelStream correlOpenInternal( double inReal0[], double inReal1[], int startIdx, int optInTimePeriod )
    {
-      CorrelStream sp = new CorrelStream(this);
+      CorrelStream sp = new CorrelStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

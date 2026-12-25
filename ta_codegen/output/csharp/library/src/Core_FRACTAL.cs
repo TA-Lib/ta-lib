@@ -537,7 +537,6 @@ public partial class Core
    /// </remarks>
    public sealed class FractalStream
    {
-      internal Core core;
       internal int optInLeftBars;
       internal int optInRightBars;
       internal int winPos_i;
@@ -549,7 +548,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal FractalStream( Core core ) { this.core = core; }
+      internal FractalStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -586,7 +585,6 @@ public partial class Core
 
       internal FractalStream( FractalStream other )
       {
-         this.core = other.core;
          this.optInLeftBars = other.optInLeftBars;
          this.optInRightBars = other.optInRightBars;
          this.winPos_i = other.winPos_i;
@@ -625,7 +623,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("FRACTAL", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("FRACTAL", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.FractalStepImpl(this, inHigh, inLow);
+         Core.FractalStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return new FractalValue(cur_outSwingHigh, cur_outSwingLow);
       }
@@ -715,7 +713,7 @@ public partial class Core
       }
    }
 
-   private void FractalStepImpl( FractalStream sp, double inHigh, double inLow )
+   private static void FractalStepImpl( FractalStream sp, double inHigh, double inLow )
    {
       int i;
       double pivotHigh;
@@ -872,7 +870,7 @@ public partial class Core
    /* FractalOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal FractalStream FractalOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInLeftBars, int optInRightBars, out int outBegIdx, out int outNBElement, Span<int> outSwingHigh, Span<int> outSwingLow )
    {
-      FractalStream sp = new FractalStream(this);
+      FractalStream sp = new FractalStream();
       RetCode retCode = FractalOpenImpl(sp, inHigh, inLow, startIdx, optInLeftBars, optInRightBars, out outBegIdx, out outNBElement, outSwingHigh, outSwingLow, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -888,7 +886,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind FractalOpen (composition seam). */
    internal FractalStream FractalOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInLeftBars, int optInRightBars )
    {
-      FractalStream sp = new FractalStream(this);
+      FractalStream sp = new FractalStream();
       int[] sink_outSwingHigh = new int[1];
       int[] sink_outSwingLow = new int[1];
       RetCode retCode = FractalOpenImpl(sp, inHigh, inLow, startIdx, optInLeftBars, optInRightBars, out int outBegIdx, out int outNBElement, sink_outSwingHigh, sink_outSwingLow, 0);

@@ -341,7 +341,6 @@ func (c *Core) MFI(startIdx, endIdx int, inHigh, inLow, inClose, inVolume []floa
 //
 // A stream belongs to one goroutine; [MFIStream.Clone] forks it.
 type MFIStream struct {
-	core              *Core
 	optInTimePeriod   int32
 	posSumMF          float64
 	negSumMF          float64
@@ -739,7 +738,7 @@ func (c *Core) mfiOpenImpl(sp *MFIStream, inHigh, inLow, inClose, inVolume []flo
 }
 
 func (c *Core) mfiOpenAndFillInternal(inHigh, inLow, inClose, inVolume []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*MFIStream, error) {
-	sp := &MFIStream{core: c}
+	sp := &MFIStream{}
 	if retCode := c.mfiOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -749,7 +748,7 @@ func (c *Core) mfiOpenAndFillInternal(inHigh, inLow, inClose, inVolume []float64
 }
 
 func (c *Core) mfiOpenInternal(inHigh, inLow, inClose, inVolume []float64, startIdx, optInTimePeriod int32) (*MFIStream, error) {
-	sp := &MFIStream{core: c}
+	sp := &MFIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.mfiOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

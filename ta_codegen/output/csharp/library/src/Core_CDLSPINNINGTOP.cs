@@ -565,7 +565,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdlspinningtopStream
    {
-      internal Core core;
       internal double BodyPeriodTotal;
       internal int ringPos_BodyTrailingIdx;
       internal int ringCap_BodyTrailingIdx;
@@ -577,7 +576,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdlspinningtopStream( Core core ) { this.core = core; }
+      internal CdlspinningtopStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -614,7 +613,6 @@ public partial class Core
 
       internal CdlspinningtopStream( CdlspinningtopStream other )
       {
-         this.core = other.core;
          this.BodyPeriodTotal = other.BodyPeriodTotal;
          this.ringPos_BodyTrailingIdx = other.ringPos_BodyTrailingIdx;
          this.ringCap_BodyTrailingIdx = other.ringCap_BodyTrailingIdx;
@@ -654,7 +652,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLSPINNINGTOP", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLSPINNINGTOP", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdlspinningtopStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdlspinningtopStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -707,7 +705,7 @@ public partial class Core
       }
    }
 
-   private void CdlspinningtopStepImpl( CdlspinningtopStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdlspinningtopStepImpl( CdlspinningtopStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyTrailingIdx;
       int BodyShort_rangeType = sp.cs_BodyShort_rangeType;
@@ -1271,7 +1269,7 @@ public partial class Core
    /* CdlspinningtopOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdlspinningtopStream CdlspinningtopOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdlspinningtopStream sp = new CdlspinningtopStream(this);
+      CdlspinningtopStream sp = new CdlspinningtopStream();
       RetCode retCode = CdlspinningtopOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1287,7 +1285,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdlspinningtopOpen (composition seam). */
    internal CdlspinningtopStream CdlspinningtopOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdlspinningtopStream sp = new CdlspinningtopStream(this);
+      CdlspinningtopStream sp = new CdlspinningtopStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdlspinningtopOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

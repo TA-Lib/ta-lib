@@ -512,7 +512,6 @@ public partial class Core
    /// </remarks>
    public sealed class FoscStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal int lookbackTotal;
       internal int trailingIdx;
@@ -525,14 +524,13 @@ public partial class Core
       internal double sumAbs;
       internal int j;
       internal int today;
-      internal double lag1_inReal;
       internal int xMask;
       internal double[] x_inReal = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal FoscStream( Core core ) { this.core = core; }
+      internal FoscStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -569,7 +567,6 @@ public partial class Core
 
       internal FoscStream( FoscStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.trailingIdx = other.trailingIdx;
@@ -582,7 +579,6 @@ public partial class Core
          this.sumAbs = other.sumAbs;
          this.j = other.j;
          this.today = other.today;
-         this.lag1_inReal = other.lag1_inReal;
          this.xMask = other.xMask;
          this.x_inReal = new double[other.x_inReal.Length];
          Array.Copy( other.x_inReal, this.x_inReal, other.x_inReal.Length );
@@ -614,7 +610,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("FOSC", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("FOSC", "update", nameof(inReal));
-         core.FoscStepImpl(this, inReal);
+         Core.FoscStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -702,7 +698,7 @@ public partial class Core
       }
    }
 
-   private void FoscStepImpl( FoscStream sp, double inReal )
+   private static void FoscStepImpl( FoscStream sp, double inReal )
    {
       double m;
       double b;
@@ -743,7 +739,6 @@ public partial class Core
          sp.cur_outReal = 0.0;
       }
       sp.today += 1;
-      sp.lag1_inReal = inReal;
    }
 
    private RetCode FoscOpenImpl( FoscStream sp, ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal, int outStride )
@@ -898,7 +893,6 @@ public partial class Core
       sp.sumAbs = sumAbs;
       sp.j = j;
       sp.today = today;
-      sp.lag1_inReal = inReal[historyLen - 1];
       sp.xMask = physX - 1;
       sp.x_inReal = capX_inReal;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
@@ -908,7 +902,7 @@ public partial class Core
    /* FoscOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal FoscStream FoscOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      FoscStream sp = new FoscStream(this);
+      FoscStream sp = new FoscStream();
       RetCode retCode = FoscOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -924,7 +918,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind FoscOpen (composition seam). */
    internal FoscStream FoscOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      FoscStream sp = new FoscStream(this);
+      FoscStream sp = new FoscStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = FoscOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

@@ -445,7 +445,7 @@ pub struct MinmaxindexStream {
 #[derive(Debug, Clone)]
 struct MinmaxindexStreamState {
     highest: f64,
-    x_inReal: Vec<f64>,
+    x_inReal: Box<[f64]>,
     lowest: f64,
     trailingIdx: i32,
     highestIdx: i32,
@@ -468,7 +468,7 @@ struct MinmaxindexStreamState {
     i: i32,
     today: i32,
     xMask: i32,
-    x_inReal: Vec<f64>,
+    x_inReal: Box<[f64]>,
     cur_outMinIdx: i32,
     cur_outMaxIdx: i32,
 }
@@ -652,7 +652,7 @@ impl Core {
             cur_outMinIdx: outMinIdx[(*outNBElement - 1) * outStride],
             cur_outMaxIdx: outMaxIdx[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
-            x_inReal,
+            x_inReal: x_inReal.into_boxed_slice(),
         };
         Ok(MinmaxindexStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

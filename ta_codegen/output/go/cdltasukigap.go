@@ -446,7 +446,6 @@ func (c *Core) CDLTASUKIGAP(startIdx, endIdx int, inOpen, inHigh, inLow, inClose
 //
 // A stream belongs to one goroutine; [CDLTASUKIGAPStream.Clone] forks it.
 type CDLTASUKIGAPStream struct {
-	core                         *Core
 	lag1_inOpen                  float64
 	lag2_inOpen                  float64
 	lag1_inHigh                  float64
@@ -1432,7 +1431,7 @@ func (c *Core) cdltasukigapOpenSinkFrame(sp *CDLTASUKIGAPStream, inOpen, inHigh,
 }
 
 func (c *Core) cdltasukigapOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLTASUKIGAPStream, error) {
-	sp := &CDLTASUKIGAPStream{core: c}
+	sp := &CDLTASUKIGAPStream{}
 	if retCode := c.cdltasukigapOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1442,7 +1441,7 @@ func (c *Core) cdltasukigapOpenAndFillInternal(inOpen, inHigh, inLow, inClose []
 }
 
 func (c *Core) cdltasukigapOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLTASUKIGAPStream, error) {
-	sp := &CDLTASUKIGAPStream{core: c}
+	sp := &CDLTASUKIGAPStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdltasukigapOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

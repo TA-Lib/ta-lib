@@ -697,7 +697,6 @@ public partial class Core
    /// </remarks>
    public sealed class SarStream
    {
-      internal Core core;
       internal double optInAcceleration;
       internal double optInMaximum;
       internal int isLong;
@@ -710,7 +709,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal SarStream( Core core ) { this.core = core; }
+      internal SarStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -747,7 +746,6 @@ public partial class Core
 
       internal SarStream( SarStream other )
       {
-         this.core = other.core;
          this.optInAcceleration = other.optInAcceleration;
          this.optInMaximum = other.optInMaximum;
          this.isLong = other.isLong;
@@ -785,7 +783,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("SAR", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("SAR", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.SarStepImpl(this, inHigh, inLow);
+         Core.SarStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return cur_outReal;
       }
@@ -923,7 +921,7 @@ public partial class Core
       }
    }
 
-   private void SarStepImpl( SarStream sp, double inHigh, double inLow )
+   private static void SarStepImpl( SarStream sp, double inHigh, double inLow )
    {
       double prevHigh;
       double prevLow;
@@ -1305,7 +1303,7 @@ public partial class Core
    /* SarOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal SarStream SarOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, double optInAcceleration, double optInMaximum, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      SarStream sp = new SarStream(this);
+      SarStream sp = new SarStream();
       RetCode retCode = SarOpenImpl(sp, inHigh, inLow, startIdx, optInAcceleration, optInMaximum, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1321,7 +1319,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind SarOpen (composition seam). */
    internal SarStream SarOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, double optInAcceleration, double optInMaximum )
    {
-      SarStream sp = new SarStream(this);
+      SarStream sp = new SarStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = SarOpenImpl(sp, inHigh, inLow, startIdx, optInAcceleration, optInMaximum, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

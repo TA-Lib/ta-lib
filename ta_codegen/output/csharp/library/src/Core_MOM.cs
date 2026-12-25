@@ -409,8 +409,6 @@ public partial class Core
    /// </remarks>
    public sealed class MomStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal int ringPos_trailingIdx;
       internal int ringCap_trailingIdx;
       internal double[] ring_trailingIdx_inReal = [];
@@ -418,7 +416,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal MomStream( Core core ) { this.core = core; }
+      internal MomStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -455,8 +453,6 @@ public partial class Core
 
       internal MomStream( MomStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_inReal = new double[other.ring_trailingIdx_inReal.Length];
@@ -489,7 +485,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("MOM", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MOM", "update", nameof(inReal));
-         core.MomStepImpl(this, inReal);
+         Core.MomStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -532,7 +528,7 @@ public partial class Core
       }
    }
 
-   private void MomStepImpl( MomStream sp, double inReal )
+   private static void MomStepImpl( MomStream sp, double inReal )
    {
       int ringPosL_trailingIdx;
       int ringCapL_trailingIdx;
@@ -633,7 +629,6 @@ public partial class Core
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
       double[] capRing_trailingIdx_inReal = new double[allocN_trailingIdx];
       inReal.Slice(historyLen - cap_trailingIdx, cap_trailingIdx).CopyTo(capRing_trailingIdx_inReal);
-      sp.optInTimePeriod = optInTimePeriod;
       sp.ringPos_trailingIdx = 0;
       sp.ringCap_trailingIdx = cap_trailingIdx;
       sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal;
@@ -644,7 +639,7 @@ public partial class Core
    /* MomOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal MomStream MomOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      MomStream sp = new MomStream(this);
+      MomStream sp = new MomStream();
       RetCode retCode = MomOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -660,7 +655,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind MomOpen (composition seam). */
    internal MomStream MomOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      MomStream sp = new MomStream(this);
+      MomStream sp = new MomStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = MomOpenImpl(sp, inReal, startIdx + 1 < inReal.Length ? inReal.Length - 1 : startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       if( retCode == RetCode.Success ) {

@@ -268,7 +268,6 @@ func (c *Core) CDLHOMINGPIGEON(startIdx, endIdx int, inOpen, inHigh, inLow, inCl
 //
 // A stream belongs to one goroutine; [CDLHOMINGPIGEONStream.Clone] forks it.
 type CDLHOMINGPIGEONStream struct {
-	core                              *Core
 	lag1_inOpen                       float64
 	lag1_inHigh                       float64
 	lag1_inLow                        float64
@@ -924,7 +923,7 @@ func (c *Core) cdlhomingpigeonOpenSinkFrame(sp *CDLHOMINGPIGEONStream, inOpen, i
 }
 
 func (c *Core) cdlhomingpigeonOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLHOMINGPIGEONStream, error) {
-	sp := &CDLHOMINGPIGEONStream{core: c}
+	sp := &CDLHOMINGPIGEONStream{}
 	if retCode := c.cdlhomingpigeonOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -934,7 +933,7 @@ func (c *Core) cdlhomingpigeonOpenAndFillInternal(inOpen, inHigh, inLow, inClose
 }
 
 func (c *Core) cdlhomingpigeonOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLHOMINGPIGEONStream, error) {
-	sp := &CDLHOMINGPIGEONStream{core: c}
+	sp := &CDLHOMINGPIGEONStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlhomingpigeonOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

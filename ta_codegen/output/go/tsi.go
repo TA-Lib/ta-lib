@@ -305,19 +305,16 @@ func (c *Core) TSI(startIdx, endIdx int, inReal []float64, optInFirstPeriod, opt
 //
 // A stream belongs to one goroutine; [TSIStream.Clone] forks it.
 type TSIStream struct {
-	core              *Core
-	prevClose         float64
-	outRangeBegIdx    int
-	outRangeCount     int
-	optInFirstPeriod  int32
-	optInSecondPeriod int32
-	betaFirst         float64
-	betaSecond        float64
-	emaFirstNum       float64
-	emaFirstDen       float64
-	emaSecondNum      float64
-	emaSecondDen      float64
-	cur_outReal       float64
+	prevClose      float64
+	outRangeBegIdx int
+	outRangeCount  int
+	betaFirst      float64
+	betaSecond     float64
+	emaFirstNum    float64
+	emaFirstDen    float64
+	emaSecondNum   float64
+	emaSecondDen   float64
+	cur_outReal    float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.TSI] reports
@@ -564,8 +561,6 @@ func (c *Core) tsiOpenImpl(sp *TSIStream, inReal []float64, startIdx, optInFirst
 		today = today + 1
 	}
 	*outNBElement = outIdx
-	sp.optInFirstPeriod = optInFirstPeriod
-	sp.optInSecondPeriod = optInSecondPeriod
 	sp.betaFirst = betaFirst
 	sp.betaSecond = betaSecond
 	sp.emaFirstNum = emaFirstNum
@@ -578,7 +573,7 @@ func (c *Core) tsiOpenImpl(sp *TSIStream, inReal []float64, startIdx, optInFirst
 }
 
 func (c *Core) tsiOpenAndFillInternal(inReal []float64, startIdx, optInFirstPeriod, optInSecondPeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*TSIStream, error) {
-	sp := &TSIStream{core: c}
+	sp := &TSIStream{}
 	if retCode := c.tsiOpenImpl(sp, inReal, startIdx, optInFirstPeriod, optInSecondPeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -588,7 +583,7 @@ func (c *Core) tsiOpenAndFillInternal(inReal []float64, startIdx, optInFirstPeri
 }
 
 func (c *Core) tsiOpenInternal(inReal []float64, startIdx, optInFirstPeriod, optInSecondPeriod int32) (*TSIStream, error) {
-	sp := &TSIStream{core: c}
+	sp := &TSIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.tsiOpenImpl(sp, inReal, startIdx, optInFirstPeriod, optInSecondPeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

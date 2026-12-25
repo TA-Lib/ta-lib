@@ -354,10 +354,10 @@ struct WmaStreamState {
     periodSub: f64,
     ringCap_trailingIdx: usize,
     cur_outReal: f64,
-    ring_trailingIdx_inReal: Vec<f64>,
+    ring_trailingIdx_inReal: Box<[f64]>,
     winPos_j: usize,
     winCap_j: usize,
-    win_j_inReal: Vec<f64>,
+    win_j_inReal: Box<[f64]>,
     /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
     /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
     left: i32,
@@ -381,10 +381,10 @@ struct WmaStreamState {
     lookbackTotal: usize,
     ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
-    ring_trailingIdx_inReal: Vec<f64>,
+    ring_trailingIdx_inReal: Box<[f64]>,
     winPos_j: usize,
     winCap_j: usize,
-    win_j_inReal: Vec<f64>,
+    win_j_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -543,10 +543,10 @@ impl Core {
                 lookbackTotal: 0_usize,
                 ringPos_trailingIdx: 0_usize,
                 ringCap_trailingIdx: 0_usize,
-                ring_trailingIdx_inReal: vec![0.0_f64; 1],
+                ring_trailingIdx_inReal: vec![0.0_f64; 1].into_boxed_slice(),
                 winPos_j: 0_usize,
                 winCap_j: 1_usize,
-                win_j_inReal: vec![0.0_f64; 1],
+                win_j_inReal: vec![0.0_f64; 1].into_boxed_slice(),
             };
             *outBegIdx = fillLb;
             *outNBElement = historyLen - fillLb;
@@ -665,10 +665,10 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             ringPos_trailingIdx: 0_usize,
             ringCap_trailingIdx: cap_trailingIdx as usize,
-            ring_trailingIdx_inReal,
+            ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
             winPos_j: 0_usize,
             winCap_j: cap_j as usize,
-            win_j_inReal,
+            win_j_inReal: win_j_inReal.into_boxed_slice(),
         };
         Ok(WmaStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }
@@ -999,11 +999,11 @@ impl WmaStream {
 
     pub(crate) fn tape_detach(&mut self) -> usize {
         let mut reach: usize = 0;
-        self.state.ring_trailingIdx_inReal = Vec::new();
+        self.state.ring_trailingIdx_inReal = Box::default();
         if self.state.ringCap_trailingIdx > reach {
             reach = self.state.ringCap_trailingIdx;
         }
-        self.state.win_j_inReal = Vec::new();
+        self.state.win_j_inReal = Box::default();
         if self.state.winCap_j > reach + 1 {
             reach = self.state.winCap_j - 1;
         }

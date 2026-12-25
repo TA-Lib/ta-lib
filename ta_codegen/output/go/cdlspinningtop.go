@@ -319,7 +319,6 @@ func (c *Core) CDLSPINNINGTOP(startIdx, endIdx int, inOpen, inHigh, inLow, inClo
 //
 // A stream belongs to one goroutine; [CDLSPINNINGTOPStream.Clone] forks it.
 type CDLSPINNINGTOPStream struct {
-	core                         *Core
 	BodyPeriodTotal              float64
 	ringPos_BodyTrailingIdx      int32
 	ringCap_BodyTrailingIdx      int32
@@ -954,7 +953,7 @@ func (c *Core) cdlspinningtopOpenSinkFrame(sp *CDLSPINNINGTOPStream, inOpen, inH
 }
 
 func (c *Core) cdlspinningtopOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLSPINNINGTOPStream, error) {
-	sp := &CDLSPINNINGTOPStream{core: c}
+	sp := &CDLSPINNINGTOPStream{}
 	if retCode := c.cdlspinningtopOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -964,7 +963,7 @@ func (c *Core) cdlspinningtopOpenAndFillInternal(inOpen, inHigh, inLow, inClose 
 }
 
 func (c *Core) cdlspinningtopOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLSPINNINGTOPStream, error) {
-	sp := &CDLSPINNINGTOPStream{core: c}
+	sp := &CDLSPINNINGTOPStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlspinningtopOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

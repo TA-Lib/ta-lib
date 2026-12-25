@@ -758,7 +758,6 @@ public partial class Core
    /// </remarks>
    public sealed class MaStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal MAType optInMAType;
       internal double cur_outReal;
@@ -767,7 +766,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal MaStream( Core core ) { this.core = core; }
+      internal MaStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -804,7 +803,6 @@ public partial class Core
 
       internal MaStream( MaStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.optInMAType = other.optInMAType;
          this.cur_outReal = other.cur_outReal;
@@ -892,7 +890,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("MA", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MA", "update", nameof(inReal));
-         core.MaStepImpl(this, inReal);
+         Core.MaStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1008,7 +1006,7 @@ public partial class Core
       }
    }
 
-   private void MaStepImpl( MaStream sp, double inReal )
+   private static void MaStepImpl( MaStream sp, double inReal )
    {
       if( sp.optInTimePeriod == 1 || sp.optInMAType == MAType.DISABLED ) {
          sp.cur_outReal = inReal;
@@ -1591,7 +1589,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind MaOpen (composition seam). */
    internal MaStream MaOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, MAType optInMAType )
    {
-      MaStream sp = new MaStream(this);
+      MaStream sp = new MaStream();
       RetCode retCode = MaOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType);
       if( retCode == RetCode.Success ) {
          return sp;
@@ -1663,7 +1661,7 @@ public partial class Core
       if( inReal.Length > IndexMax + 1 ) throw new TALibArgumentOutOfRangeException(nameof(inReal), "MA openAndFill: history is longer than IndexMax + 1", RetCode.OutOfRangeEndIndex);
       int guardOutLen = OpenFillCount("MA", "openAndFill", inReal.Length, MaLookback(optInTimePeriod, optInMAType));
       RequireFillLength("MA", "openAndFill", "outReal", outReal.Length, guardOutLen);
-      MaStream sp = new MaStream(this);
+      MaStream sp = new MaStream();
       RetCode retCode = MaOpenAndFillImpl(sp, inReal, optInTimePeriod, optInMAType, out int outBegIdx, out int outNBElement, outReal);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1679,7 +1677,7 @@ public partial class Core
    /* MaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal MaStream MaOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, MAType optInMAType, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      MaStream sp = new MaStream(this);
+      MaStream sp = new MaStream();
       RetCode retCode = MaOpenAndFillInternalImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType, out outBegIdx, out outNBElement, outReal);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;

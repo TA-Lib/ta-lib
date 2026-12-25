@@ -669,8 +669,6 @@ public partial class Core
    /// </remarks>
    public sealed class FramaStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double expScale;
       internal double preHigh;
       internal double preLow;
@@ -686,7 +684,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal FramaStream( Core core ) { this.core = core; }
+      internal FramaStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -723,8 +721,6 @@ public partial class Core
 
       internal FramaStream( FramaStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.expScale = other.expScale;
          this.preHigh = other.preHigh;
          this.preLow = other.preLow;
@@ -769,7 +765,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("FRAMA", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("FRAMA", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.FramaStepImpl(this, inHigh, inLow);
+         Core.FramaStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return cur_outReal;
       }
@@ -862,7 +858,7 @@ public partial class Core
       }
    }
 
-   private void FramaStepImpl( FramaStream sp, double inHigh, double inLow )
+   private static void FramaStepImpl( FramaStream sp, double inHigh, double inLow )
    {
       double tmpHigh;
       double tmpLow;
@@ -1140,7 +1136,6 @@ public partial class Core
       if( capCb_slot > historyLen + 1 ) {
          return RetCode.InternalError;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.expScale = expScale;
       sp.preHigh = preHigh;
       sp.preLow = preLow;
@@ -1159,7 +1154,7 @@ public partial class Core
    /* FramaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal FramaStream FramaOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      FramaStream sp = new FramaStream(this);
+      FramaStream sp = new FramaStream();
       RetCode retCode = FramaOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1175,7 +1170,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind FramaOpen (composition seam). */
    internal FramaStream FramaOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod )
    {
-      FramaStream sp = new FramaStream(this);
+      FramaStream sp = new FramaStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = FramaOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

@@ -404,7 +404,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class ChopStream {
-      private Core core;
       private int optInTimePeriod;
       private double logPeriod;
       private int winPos_i;
@@ -416,7 +415,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private ChopStream( Core core ) { this.core = core; }
+      private ChopStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -453,7 +452,6 @@
       }
 
       private ChopStream( ChopStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.logPeriod = other.logPeriod;
          this.winPos_i = other.winPos_i;
@@ -489,7 +487,7 @@
             throw failure("CHOP update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CHOP update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.chopStepImpl(this, inHigh, inLow, inClose);
+         Core.chopStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -584,9 +582,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -598,7 +594,7 @@
          return new ChopStream(this);
       }
    }
-   private void chopStepImpl( ChopStream sp, double inHigh, double inLow, double inClose )
+   private static void chopStepImpl( ChopStream sp, double inHigh, double inLow, double inClose )
    {
       int i;
       double highest;
@@ -775,7 +771,7 @@
    /* chopOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    ChopStream chopOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      ChopStream sp = new ChopStream(this);
+      ChopStream sp = new ChopStream();
       RetCode retCode = chopOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -790,7 +786,7 @@
    /* Internal startIdx-anchored open behind chopOpen (composition seam). */
    ChopStream chopOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      ChopStream sp = new ChopStream(this);
+      ChopStream sp = new ChopStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

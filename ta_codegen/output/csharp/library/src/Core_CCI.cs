@@ -665,7 +665,6 @@ public partial class Core
    /// </remarks>
    public sealed class CciStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double periodTotal;
       internal double periodPeak;
@@ -679,7 +678,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CciStream( Core core ) { this.core = core; }
+      internal CciStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -716,7 +715,6 @@ public partial class Core
 
       internal CciStream( CciStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
          this.periodPeak = other.periodPeak;
@@ -757,7 +755,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CCI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CCI", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CciStepImpl(this, inHigh, inLow, inClose);
+         Core.CciStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outReal;
       }
@@ -923,7 +921,7 @@ public partial class Core
       }
    }
 
-   private void CciStepImpl( CciStream sp, double inHigh, double inLow, double inClose )
+   private static void CciStepImpl( CciStream sp, double inHigh, double inLow, double inClose )
    {
       double tempReal;
       double tempReal2;
@@ -1287,7 +1285,7 @@ public partial class Core
    /* CciOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CciStream CciOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      CciStream sp = new CciStream(this);
+      CciStream sp = new CciStream();
       RetCode retCode = CciOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1303,7 +1301,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CciOpen (composition seam). */
    internal CciStream CciOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod )
    {
-      CciStream sp = new CciStream(this);
+      CciStream sp = new CciStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = CciOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

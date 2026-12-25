@@ -677,14 +677,14 @@ struct GatorStreamState {
     lateUpper: f64,
     ringCap_lateLowerIdx: usize,
     nowUpper: f64,
-    ring_lateLowerIdx_derived: Vec<f64>,
+    ring_lateLowerIdx_derived: Box<[f64]>,
     lateLower: f64,
     ringPos_lateUpperIdx: usize,
     nowLower: f64,
     ringCap_lateUpperIdx: usize,
     cur_outUpper: f64,
     cur_outLower: f64,
-    ring_lateUpperIdx_derived: Vec<f64>,
+    ring_lateUpperIdx_derived: Box<[f64]>,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -704,10 +704,10 @@ struct GatorStreamState {
     nowLowerBeta: f64,
     ringPos_lateLowerIdx: usize,
     ringCap_lateLowerIdx: usize,
-    ring_lateLowerIdx_derived: Vec<f64>,
+    ring_lateLowerIdx_derived: Box<[f64]>,
     ringPos_lateUpperIdx: usize,
     ringCap_lateUpperIdx: usize,
-    ring_lateUpperIdx_derived: Vec<f64>,
+    ring_lateUpperIdx_derived: Box<[f64]>,
     cur_outUpper: f64,
     cur_outLower: f64,
 }
@@ -1049,10 +1049,10 @@ impl Core {
             cur_outLower: outLower[(*outNBElement - 1) * outStride],
             ringPos_lateLowerIdx: 0_usize,
             ringCap_lateLowerIdx: cap_lateLowerIdx as usize,
-            ring_lateLowerIdx_derived,
+            ring_lateLowerIdx_derived: ring_lateLowerIdx_derived.into_boxed_slice(),
             ringPos_lateUpperIdx: 0_usize,
             ringCap_lateUpperIdx: cap_lateUpperIdx as usize,
-            ring_lateUpperIdx_derived,
+            ring_lateUpperIdx_derived: ring_lateUpperIdx_derived.into_boxed_slice(),
         };
         Ok(GatorStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

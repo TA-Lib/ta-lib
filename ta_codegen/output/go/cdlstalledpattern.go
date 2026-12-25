@@ -454,7 +454,6 @@ func (c *Core) CDLSTALLEDPATTERN(startIdx, endIdx int, inOpen, inHigh, inLow, in
 //
 // A stream belongs to one goroutine; [CDLSTALLEDPATTERNStream.Clone] forks it.
 type CDLSTALLEDPATTERNStream struct {
-	core                                    *Core
 	lag1_inOpen                             float64
 	lag2_inOpen                             float64
 	lag1_inHigh                             float64
@@ -1880,7 +1879,7 @@ func (c *Core) cdlstalledpatternOpenSinkFrame(sp *CDLSTALLEDPATTERNStream, inOpe
 }
 
 func (c *Core) cdlstalledpatternOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLSTALLEDPATTERNStream, error) {
-	sp := &CDLSTALLEDPATTERNStream{core: c}
+	sp := &CDLSTALLEDPATTERNStream{}
 	if retCode := c.cdlstalledpatternOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1890,7 +1889,7 @@ func (c *Core) cdlstalledpatternOpenAndFillInternal(inOpen, inHigh, inLow, inClo
 }
 
 func (c *Core) cdlstalledpatternOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLSTALLEDPATTERNStream, error) {
-	sp := &CDLSTALLEDPATTERNStream{core: c}
+	sp := &CDLSTALLEDPATTERNStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlstalledpatternOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

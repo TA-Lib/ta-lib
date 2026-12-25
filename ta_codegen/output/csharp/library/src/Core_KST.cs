@@ -2880,11 +2880,6 @@ public partial class Core
    /// </remarks>
    public sealed class KstStream
    {
-      internal Core core;
-      internal int optInROC1Period;
-      internal int optInROC2Period;
-      internal int optInROC3Period;
-      internal int optInROC4Period;
       internal int optInSMA1Period;
       internal int optInSMA2Period;
       internal int optInSMA3Period;
@@ -2940,7 +2935,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal KstStream( Core core ) { this.core = core; }
+      internal KstStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -2980,11 +2975,6 @@ public partial class Core
 
       internal KstStream( KstStream other )
       {
-         this.core = other.core;
-         this.optInROC1Period = other.optInROC1Period;
-         this.optInROC2Period = other.optInROC2Period;
-         this.optInROC3Period = other.optInROC3Period;
-         this.optInROC4Period = other.optInROC4Period;
          this.optInSMA1Period = other.optInSMA1Period;
          this.optInSMA2Period = other.optInSMA2Period;
          this.optInSMA3Period = other.optInSMA3Period;
@@ -3071,7 +3061,7 @@ public partial class Core
          if( outRangeCount >= nextEvent )
             return UpdateEvent(inReal);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("KST", "update", nameof(inReal));
-         core.KstStepImpl(this, inReal);
+         Core.KstStepImpl(this, inReal);
          outRangeCount++;
          return new KstValue(cur_outKST, cur_outKSTSignal);
       }
@@ -3114,7 +3104,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("KST", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("KST", "update", nameof(inReal));
-         core.KstStepImpl(this, inReal);
+         Core.KstStepImpl(this, inReal);
          outRangeCount++;
          RunEvents();
          return new KstValue(cur_outKST, cur_outKSTSignal);
@@ -3542,7 +3532,7 @@ public partial class Core
       return t0 + t1 + (t2 + t3);
    }
 
-   private void KstStepImpl( KstStream sp, double inReal )
+   private static void KstStepImpl( KstStream sp, double inReal )
    {
       double prior;
       double roc;
@@ -4546,10 +4536,6 @@ public partial class Core
       if( capCb_sigRing > historyLen + 1 ) {
          return RetCode.InternalError;
       }
-      sp.optInROC1Period = optInROC1Period;
-      sp.optInROC2Period = optInROC2Period;
-      sp.optInROC3Period = optInROC3Period;
-      sp.optInROC4Period = optInROC4Period;
       sp.optInSMA1Period = optInSMA1Period;
       sp.optInSMA2Period = optInSMA2Period;
       sp.optInSMA3Period = optInSMA3Period;
@@ -4605,7 +4591,7 @@ public partial class Core
    /* KstOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal KstStream KstOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInROC1Period, int optInROC2Period, int optInROC3Period, int optInROC4Period, int optInSMA1Period, int optInSMA2Period, int optInSMA3Period, int optInSMA4Period, int optInSignalPeriod, out int outBegIdx, out int outNBElement, Span<double> outKST, Span<double> outKSTSignal )
    {
-      KstStream sp = new KstStream(this);
+      KstStream sp = new KstStream();
       RetCode retCode = KstOpenImpl(sp, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, out outBegIdx, out outNBElement, outKST, outKSTSignal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -4622,7 +4608,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind KstOpen (composition seam). */
    internal KstStream KstOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInROC1Period, int optInROC2Period, int optInROC3Period, int optInROC4Period, int optInSMA1Period, int optInSMA2Period, int optInSMA3Period, int optInSMA4Period, int optInSignalPeriod )
    {
-      KstStream sp = new KstStream(this);
+      KstStream sp = new KstStream();
       double[] sink_outKST = new double[1];
       double[] sink_outKSTSignal = new double[1];
       RetCode retCode = KstOpenImpl(sp, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, out int outBegIdx, out int outNBElement, sink_outKST, sink_outKSTSignal, 0);

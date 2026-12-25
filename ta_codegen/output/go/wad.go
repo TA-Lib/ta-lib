@@ -156,7 +156,6 @@ func (c *Core) WAD(startIdx, endIdx int, inHigh, inLow, inClose, outReal []float
 //
 // A stream belongs to one goroutine; [WADStream.Clone] forks it.
 type WADStream struct {
-	core           *Core
 	prevClose      float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -298,7 +297,7 @@ func (c *Core) wadOpenImpl(sp *WADStream, inHigh, inLow, inClose []float64, star
 }
 
 func (c *Core) wadOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*WADStream, error) {
-	sp := &WADStream{core: c}
+	sp := &WADStream{}
 	if retCode := c.wadOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -308,7 +307,7 @@ func (c *Core) wadOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx
 }
 
 func (c *Core) wadOpenInternal(inHigh, inLow, inClose []float64, startIdx int32) (*WADStream, error) {
-	sp := &WADStream{core: c}
+	sp := &WADStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.wadOpenImpl(sp, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

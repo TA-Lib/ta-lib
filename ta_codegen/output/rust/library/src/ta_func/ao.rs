@@ -510,10 +510,10 @@ struct AoStreamState {
     advancedCount: usize,
     ringPos_trailingFastIdx: usize,
     ringCap_trailingFastIdx: usize,
-    ring_trailingFastIdx_derived: Vec<f64>,
+    ring_trailingFastIdx_derived: Box<[f64]>,
     ringPos_trailingSlowIdx: usize,
     ringCap_trailingSlowIdx: usize,
-    ring_trailingSlowIdx_derived: Vec<f64>,
+    ring_trailingSlowIdx_derived: Box<[f64]>,
     optInFastPeriod: i32,
     optInSlowPeriod: i32,
 }
@@ -530,10 +530,10 @@ struct AoStreamState {
     advancedCount: usize,
     ringPos_trailingFastIdx: usize,
     ringCap_trailingFastIdx: usize,
-    ring_trailingFastIdx_derived: Vec<f64>,
+    ring_trailingFastIdx_derived: Box<[f64]>,
     ringPos_trailingSlowIdx: usize,
     ringCap_trailingSlowIdx: usize,
-    ring_trailingSlowIdx_derived: Vec<f64>,
+    ring_trailingSlowIdx_derived: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -816,10 +816,10 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             ringPos_trailingFastIdx: 0_usize,
             ringCap_trailingFastIdx: cap_trailingFastIdx as usize,
-            ring_trailingFastIdx_derived,
+            ring_trailingFastIdx_derived: ring_trailingFastIdx_derived.into_boxed_slice(),
             ringPos_trailingSlowIdx: 0_usize,
             ringCap_trailingSlowIdx: cap_trailingSlowIdx as usize,
-            ring_trailingSlowIdx_derived,
+            ring_trailingSlowIdx_derived: ring_trailingSlowIdx_derived.into_boxed_slice(),
         };
         Ok(AoStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }

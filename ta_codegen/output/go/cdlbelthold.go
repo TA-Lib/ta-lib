@@ -318,7 +318,6 @@ func (c *Core) CDLBELTHOLD(startIdx, endIdx int, inOpen, inHigh, inLow, inClose 
 //
 // A stream belongs to one goroutine; [CDLBELTHOLDStream.Clone] forks it.
 type CDLBELTHOLDStream struct {
-	core                                    *Core
 	BodyLongPeriodTotal                     float64
 	ShadowVeryShortPeriodTotal              float64
 	ringPos_BodyLongTrailingIdx             int32
@@ -1135,7 +1134,7 @@ func (c *Core) cdlbeltholdOpenSinkFrame(sp *CDLBELTHOLDStream, inOpen, inHigh, i
 }
 
 func (c *Core) cdlbeltholdOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLBELTHOLDStream, error) {
-	sp := &CDLBELTHOLDStream{core: c}
+	sp := &CDLBELTHOLDStream{}
 	if retCode := c.cdlbeltholdOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1145,7 +1144,7 @@ func (c *Core) cdlbeltholdOpenAndFillInternal(inOpen, inHigh, inLow, inClose []f
 }
 
 func (c *Core) cdlbeltholdOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLBELTHOLDStream, error) {
-	sp := &CDLBELTHOLDStream{core: c}
+	sp := &CDLBELTHOLDStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlbeltholdOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

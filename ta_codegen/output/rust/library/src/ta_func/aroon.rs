@@ -406,9 +406,9 @@ pub struct AroonStream {
 #[derive(Debug, Clone)]
 struct AroonStreamState {
     factor: f64,
-    x_inHigh: Vec<f64>,
+    x_inHigh: Box<[f64]>,
     lowest: f64,
-    x_inLow: Vec<f64>,
+    x_inLow: Box<[f64]>,
     highest: f64,
     _pad0: u64,
     cur_outAroonDown: f64,
@@ -435,8 +435,8 @@ struct AroonStreamState {
     i: i32,
     today: i32,
     xMask: i32,
-    x_inHigh: Vec<f64>,
-    x_inLow: Vec<f64>,
+    x_inHigh: Box<[f64]>,
+    x_inLow: Box<[f64]>,
     cur_outAroonDown: f64,
     cur_outAroonUp: f64,
 }
@@ -636,8 +636,8 @@ impl Core {
             cur_outAroonDown: outAroonDown[(*outNBElement - 1) * outStride],
             cur_outAroonUp: outAroonUp[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
-            x_inHigh,
-            x_inLow,
+            x_inHigh: x_inHigh.into_boxed_slice(),
+            x_inLow: x_inLow.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
         };

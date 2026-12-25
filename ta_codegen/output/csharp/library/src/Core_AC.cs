@@ -983,7 +983,6 @@ public partial class Core
    /// </remarks>
    public sealed class AcStream
    {
-      internal Core core;
       internal int optInFastPeriod;
       internal int optInSlowPeriod;
       internal int optInSignalPeriod;
@@ -1012,7 +1011,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal AcStream( Core core ) { this.core = core; }
+      internal AcStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1052,7 +1051,6 @@ public partial class Core
 
       internal AcStream( AcStream other )
       {
-         this.core = other.core;
          this.optInFastPeriod = other.optInFastPeriod;
          this.optInSlowPeriod = other.optInSlowPeriod;
          this.optInSignalPeriod = other.optInSignalPeriod;
@@ -1107,7 +1105,7 @@ public partial class Core
          if( outRangeCount >= nextEvent )
             return UpdateEvent(inHigh, inLow);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("AC", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.AcStepImpl(this, inHigh, inLow);
+         Core.AcStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1140,7 +1138,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("AC", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("AC", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.AcStepImpl(this, inHigh, inLow);
+         Core.AcStepImpl(this, inHigh, inLow);
          outRangeCount++;
          RunEvents();
          return cur_outReal;
@@ -1312,7 +1310,7 @@ public partial class Core
       return t0 + t1 + (t2 + t3);
    }
 
-   private void AcStepImpl( AcStream sp, double inHigh, double inLow )
+   private static void AcStepImpl( AcStream sp, double inHigh, double inLow )
    {
       double fast;
       double slow;
@@ -1694,7 +1692,7 @@ public partial class Core
    /* AcOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal AcStream AcOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      AcStream sp = new AcStream(this);
+      AcStream sp = new AcStream();
       RetCode retCode = AcOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1711,7 +1709,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind AcOpen (composition seam). */
    internal AcStream AcOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod )
    {
-      AcStream sp = new AcStream(this);
+      AcStream sp = new AcStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = AcOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

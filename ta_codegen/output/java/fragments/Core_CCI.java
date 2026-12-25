@@ -604,7 +604,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CciStream {
-      private Core core;
       private int optInTimePeriod;
       private double periodTotal;
       private double periodPeak;
@@ -618,7 +617,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CciStream( Core core ) { this.core = core; }
+      private CciStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -655,7 +654,6 @@
       }
 
       private CciStream( CciStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
          this.periodPeak = other.periodPeak;
@@ -693,7 +691,7 @@
             throw failure("CCI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CCI update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cciStepImpl(this, inHigh, inLow, inClose);
+         Core.cciStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -848,9 +846,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -862,7 +858,7 @@
          return new CciStream(this);
       }
    }
-   private void cciStepImpl( CciStream sp, double inHigh, double inLow, double inClose )
+   private static void cciStepImpl( CciStream sp, double inHigh, double inLow, double inClose )
    {
       double tempReal;
       double tempReal2;
@@ -1222,7 +1218,7 @@
    /* cciOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CciStream cciOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CciStream sp = new CciStream(this);
+      CciStream sp = new CciStream();
       RetCode retCode = cciOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1237,7 +1233,7 @@
    /* Internal startIdx-anchored open behind cciOpen (composition seam). */
    CciStream cciOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      CciStream sp = new CciStream(this);
+      CciStream sp = new CciStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

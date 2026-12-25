@@ -1113,11 +1113,6 @@ public partial class Core
    /// </remarks>
    public sealed class SmiStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
-      internal int optInFastPeriod;
-      internal int optInSlowPeriod;
-      internal int optInSignalPeriod;
       internal double kSlow;
       internal double kFast;
       internal double kSignal;
@@ -1145,7 +1140,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal SmiStream( Core core ) { this.core = core; }
+      internal SmiStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1182,11 +1177,6 @@ public partial class Core
 
       internal SmiStream( SmiStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInSignalPeriod = other.optInSignalPeriod;
          this.kSlow = other.kSlow;
          this.kFast = other.kFast;
          this.kSignal = other.kSignal;
@@ -1243,7 +1233,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("SMI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("SMI", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.SmiStepImpl(this, inHigh, inLow, inClose);
+         Core.SmiStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return new SmiValue(cur_outSMI, cur_outSMISignal);
       }
@@ -1366,7 +1356,7 @@ public partial class Core
       }
    }
 
-   private void SmiStepImpl( SmiStream sp, double inHigh, double inLow, double inClose )
+   private static void SmiStepImpl( SmiStream sp, double inHigh, double inLow, double inClose )
    {
       double tmp;
       double num;
@@ -1837,10 +1827,6 @@ public partial class Core
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
          capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInSignalPeriod = optInSignalPeriod;
       sp.kSlow = kSlow;
       sp.kFast = kFast;
       sp.kSignal = kSignal;
@@ -1871,7 +1857,7 @@ public partial class Core
    /* SmiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal SmiStream SmiOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, out int outBegIdx, out int outNBElement, Span<double> outSMI, Span<double> outSMISignal )
    {
-      SmiStream sp = new SmiStream(this);
+      SmiStream sp = new SmiStream();
       RetCode retCode = SmiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out outBegIdx, out outNBElement, outSMI, outSMISignal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1887,7 +1873,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind SmiOpen (composition seam). */
    internal SmiStream SmiOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod )
    {
-      SmiStream sp = new SmiStream(this);
+      SmiStream sp = new SmiStream();
       double[] sink_outSMI = new double[1];
       double[] sink_outSMISignal = new double[1];
       RetCode retCode = SmiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out int outBegIdx, out int outNBElement, sink_outSMI, sink_outSMISignal, 0);

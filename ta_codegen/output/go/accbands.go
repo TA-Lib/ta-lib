@@ -370,7 +370,6 @@ func (c *Core) ACCBANDS(startIdx, endIdx int, inHigh, inLow, inClose []float64, 
 //
 // A stream belongs to one goroutine; [ACCBANDSStream.Clone] forks it.
 type ACCBANDSStream struct {
-	core                     *Core
 	optInTimePeriod          int32
 	periodTotalUpper         float64
 	periodTotalMiddle        float64
@@ -1279,7 +1278,7 @@ func (c *Core) accbandsOpenImpl(sp *ACCBANDSStream, inHigh, inLow, inClose []flo
 }
 
 func (c *Core) accbandsOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outRealUpperBand, outRealMiddleBand, outRealLowerBand []float64) (*ACCBANDSStream, error) {
-	sp := &ACCBANDSStream{core: c}
+	sp := &ACCBANDSStream{}
 	if retCode := c.accbandsOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1290,7 +1289,7 @@ func (c *Core) accbandsOpenAndFillInternal(inHigh, inLow, inClose []float64, sta
 }
 
 func (c *Core) accbandsOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32) (*ACCBANDSStream, error) {
-	sp := &ACCBANDSStream{core: c}
+	sp := &ACCBANDSStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outRealUpperBand [1]float64
 	var sink_outRealMiddleBand [1]float64

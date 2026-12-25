@@ -505,9 +505,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class RoofingStream {
-      private Core core;
-      private int optInLPPeriod;
-      private int optInHPPeriod;
       private double c0;
       private double x1;
       private double x2;
@@ -524,7 +521,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private RoofingStream( Core core ) { this.core = core; }
+      private RoofingStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -561,9 +558,6 @@
       }
 
       private RoofingStream( RoofingStream other ) {
-         this.core = other.core;
-         this.optInLPPeriod = other.optInLPPeriod;
-         this.optInHPPeriod = other.optInHPPeriod;
          this.c0 = other.c0;
          this.x1 = other.x1;
          this.x2 = other.x2;
@@ -604,7 +598,7 @@
             throw failure("ROOFING update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ROOFING update", "inReal");
-         core.roofingStepImpl(this, inReal);
+         Core.roofingStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -653,9 +647,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -667,7 +659,7 @@
          return new RoofingStream(this);
       }
    }
-   private void roofingStepImpl( RoofingStream sp, double inReal )
+   private static void roofingStepImpl( RoofingStream sp, double inReal )
    {
       double x0;
       double hp;
@@ -817,8 +809,6 @@
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInLPPeriod = optInLPPeriod;
-      sp.optInHPPeriod = optInHPPeriod;
       sp.c0 = c0;
       sp.x1 = x1;
       sp.x2 = x2;
@@ -837,7 +827,7 @@
    /* roofingOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    RoofingStream roofingOpenAndFillInternal( double inReal[], int startIdx, int optInLPPeriod, int optInHPPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      RoofingStream sp = new RoofingStream(this);
+      RoofingStream sp = new RoofingStream();
       RetCode retCode = roofingOpenImpl(sp, inReal, startIdx, optInLPPeriod, optInHPPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -852,7 +842,7 @@
    /* Internal startIdx-anchored open behind roofingOpen (composition seam). */
    RoofingStream roofingOpenInternal( double inReal[], int startIdx, int optInLPPeriod, int optInHPPeriod )
    {
-      RoofingStream sp = new RoofingStream(this);
+      RoofingStream sp = new RoofingStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

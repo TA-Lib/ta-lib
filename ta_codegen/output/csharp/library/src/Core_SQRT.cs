@@ -302,12 +302,11 @@ public partial class Core
    /// </remarks>
    public sealed class SqrtStream
    {
-      internal Core core;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal SqrtStream( Core core ) { this.core = core; }
+      internal SqrtStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -344,7 +343,6 @@ public partial class Core
 
       internal SqrtStream( SqrtStream other )
       {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -373,7 +371,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("SQRT", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("SQRT", "update", nameof(inReal));
-         core.SqrtStepImpl(this, inReal);
+         Core.SqrtStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -415,7 +413,7 @@ public partial class Core
       }
    }
 
-   private void SqrtStepImpl( SqrtStream sp, double inReal )
+   private static void SqrtStepImpl( SqrtStream sp, double inReal )
    {
       sp.cur_outReal = Math.Sqrt(inReal);
    }
@@ -450,7 +448,7 @@ public partial class Core
    /* SqrtOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal SqrtStream SqrtOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      SqrtStream sp = new SqrtStream(this);
+      SqrtStream sp = new SqrtStream();
       RetCode retCode = SqrtOpenImpl(sp, inReal, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -466,7 +464,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind SqrtOpen (composition seam). */
    internal SqrtStream SqrtOpenInternal( ReadOnlySpan<double> inReal, int startIdx )
    {
-      SqrtStream sp = new SqrtStream(this);
+      SqrtStream sp = new SqrtStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = SqrtOpenImpl(sp, inReal, startIdx + 1 < inReal.Length ? inReal.Length - 1 : startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       if( retCode == RetCode.Success ) {

@@ -1907,7 +1907,7 @@ struct Cdl3blackcrowsStreamState {
     ShadowVeryShortPeriodTotal: [f64; 3 as usize],
     ringCap_ShadowVeryShortTrailingIdx: usize,
     range1: f64,
-    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
+    ring_ShadowVeryShortTrailingIdx_derived: Box<[f64]>,
     range2: f64,
     _pad0: u64,
     trailRange1: f64,
@@ -1937,7 +1937,7 @@ struct Cdl3blackcrowsStreamState {
     lag3_inClose: f64,
     ringPos_ShadowVeryShortTrailingIdx: usize,
     ringCap_ShadowVeryShortTrailingIdx: usize,
-    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
+    ring_ShadowVeryShortTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -2506,7 +2506,7 @@ impl Core {
                 lag3_inClose: inClose[historyLen - 3],
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
                 #[cfg(target_arch = "aarch64")]
@@ -2913,7 +2913,7 @@ impl Core {
                 lag3_inClose: inClose[historyLen - 3],
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
                 #[cfg(target_arch = "aarch64")]
@@ -3320,7 +3320,7 @@ impl Core {
                 lag3_inClose: inClose[historyLen - 3],
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
                 #[cfg(target_arch = "aarch64")]
@@ -3727,7 +3727,7 @@ impl Core {
                 lag3_inClose: inClose[historyLen - 3],
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
                 #[cfg(target_arch = "aarch64")]
@@ -4215,7 +4215,7 @@ impl Core {
                 lag3_inClose: inClose[historyLen - 3],
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
                 #[cfg(target_arch = "aarch64")]
@@ -4661,7 +4661,7 @@ impl Core {
                 lag3_inClose: inClose[historyLen - 3],
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
                 #[cfg(target_arch = "aarch64")]
@@ -5107,7 +5107,7 @@ impl Core {
                 lag3_inClose: inClose[historyLen - 3],
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
                 #[cfg(target_arch = "aarch64")]
@@ -5553,7 +5553,7 @@ impl Core {
                 lag3_inClose: inClose[historyLen - 3],
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
                 #[cfg(target_arch = "aarch64")]

@@ -609,7 +609,6 @@ public partial class Core
    /// </remarks>
    public sealed class QstickStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double periodTotal;
       internal double periodReal;
@@ -626,7 +625,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal QstickStream( Core core ) { this.core = core; }
+      internal QstickStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -666,7 +665,6 @@ public partial class Core
 
       internal QstickStream( QstickStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
          this.periodReal = other.periodReal;
@@ -707,7 +705,7 @@ public partial class Core
          if( outRangeCount >= nextEvent )
             return UpdateEvent(inOpen, inClose);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("QSTICK", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : nameof(inClose));
-         core.QstickStepImpl(this, inOpen, inClose);
+         Core.QstickStepImpl(this, inOpen, inClose);
          outRangeCount++;
          return cur_outReal;
       }
@@ -730,7 +728,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("QSTICK", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("QSTICK", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : nameof(inClose));
-         core.QstickStepImpl(this, inOpen, inClose);
+         Core.QstickStepImpl(this, inOpen, inClose);
          outRangeCount++;
          RunEvents();
          return cur_outReal;
@@ -803,7 +801,7 @@ public partial class Core
       return t0 + t1 + (t2 + t3);
    }
 
-   private void QstickStepImpl( QstickStream sp, double inOpen, double inClose )
+   private static void QstickStepImpl( QstickStream sp, double inOpen, double inClose )
    {
       double sum;
       double body;
@@ -946,7 +944,7 @@ public partial class Core
    /* QstickOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal QstickStream QstickOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      QstickStream sp = new QstickStream(this);
+      QstickStream sp = new QstickStream();
       RetCode retCode = QstickOpenImpl(sp, inOpen, inClose, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -963,7 +961,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind QstickOpen (composition seam). */
    internal QstickStream QstickOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod )
    {
-      QstickStream sp = new QstickStream(this);
+      QstickStream sp = new QstickStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = QstickOpenImpl(sp, inOpen, inClose, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

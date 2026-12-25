@@ -539,7 +539,6 @@ public partial class Core
    /// </remarks>
    public sealed class Cdl3insideStream
    {
-      internal Core core;
       internal double BodyShortPeriodTotal;
       internal double BodyLongPeriodTotal;
       internal double lag1_inOpen;
@@ -566,7 +565,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal Cdl3insideStream( Core core ) { this.core = core; }
+      internal Cdl3insideStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -603,7 +602,6 @@ public partial class Core
 
       internal Cdl3insideStream( Cdl3insideStream other )
       {
-         this.core = other.core;
          this.BodyShortPeriodTotal = other.BodyShortPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
@@ -659,7 +657,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDL3INSIDE", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDL3INSIDE", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.Cdl3insideStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.Cdl3insideStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -725,7 +723,7 @@ public partial class Core
       }
    }
 
-   private void Cdl3insideStepImpl( Cdl3insideStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void Cdl3insideStepImpl( Cdl3insideStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_BodyShortTrailingIdx;
@@ -1294,7 +1292,7 @@ public partial class Core
    /* Cdl3insideOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal Cdl3insideStream Cdl3insideOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      Cdl3insideStream sp = new Cdl3insideStream(this);
+      Cdl3insideStream sp = new Cdl3insideStream();
       RetCode retCode = Cdl3insideOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1310,7 +1308,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind Cdl3insideOpen (composition seam). */
    internal Cdl3insideStream Cdl3insideOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      Cdl3insideStream sp = new Cdl3insideStream(this);
+      Cdl3insideStream sp = new Cdl3insideStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = Cdl3insideOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

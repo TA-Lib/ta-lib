@@ -314,7 +314,6 @@ func (c *Core) CDLINVERTEDHAMMER(startIdx, endIdx int, inOpen, inHigh, inLow, in
 //
 // A stream belongs to one goroutine; [CDLINVERTEDHAMMERStream.Clone] forks it.
 type CDLINVERTEDHAMMERStream struct {
-	core                                    *Core
 	lag1_inOpen                             float64
 	lag1_inClose                            float64
 	outRangeBegIdx                          int
@@ -1181,7 +1180,7 @@ func (c *Core) cdlinvertedhammerOpenSinkFrame(sp *CDLINVERTEDHAMMERStream, inOpe
 }
 
 func (c *Core) cdlinvertedhammerOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLINVERTEDHAMMERStream, error) {
-	sp := &CDLINVERTEDHAMMERStream{core: c}
+	sp := &CDLINVERTEDHAMMERStream{}
 	if retCode := c.cdlinvertedhammerOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1191,7 +1190,7 @@ func (c *Core) cdlinvertedhammerOpenAndFillInternal(inOpen, inHigh, inLow, inClo
 }
 
 func (c *Core) cdlinvertedhammerOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLINVERTEDHAMMERStream, error) {
-	sp := &CDLINVERTEDHAMMERStream{core: c}
+	sp := &CDLINVERTEDHAMMERStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlinvertedhammerOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

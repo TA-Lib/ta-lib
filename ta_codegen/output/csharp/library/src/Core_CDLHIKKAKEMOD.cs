@@ -967,7 +967,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdlhikkakemodStream
    {
-      internal Core core;
       internal double NearPeriodTotal;
       internal int patternResult;
       internal int patternCount;
@@ -994,7 +993,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdlhikkakemodStream( Core core ) { this.core = core; }
+      internal CdlhikkakemodStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1031,7 +1030,6 @@ public partial class Core
 
       internal CdlhikkakemodStream( CdlhikkakemodStream other )
       {
-         this.core = other.core;
          this.NearPeriodTotal = other.NearPeriodTotal;
          this.patternResult = other.patternResult;
          this.patternCount = other.patternCount;
@@ -1086,7 +1084,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLHIKKAKEMOD", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLHIKKAKEMOD", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdlhikkakemodStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdlhikkakemodStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -1161,7 +1159,7 @@ public partial class Core
       }
    }
 
-   private void CdlhikkakemodStepImpl( CdlhikkakemodStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdlhikkakemodStepImpl( CdlhikkakemodStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_NearTrailingIdx;
       int Near_rangeType = sp.cs_Near_rangeType;
@@ -1793,7 +1791,7 @@ public partial class Core
    /* CdlhikkakemodOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdlhikkakemodStream CdlhikkakemodOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdlhikkakemodStream sp = new CdlhikkakemodStream(this);
+      CdlhikkakemodStream sp = new CdlhikkakemodStream();
       RetCode retCode = CdlhikkakemodOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1809,7 +1807,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdlhikkakemodOpen (composition seam). */
    internal CdlhikkakemodStream CdlhikkakemodOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdlhikkakemodStream sp = new CdlhikkakemodStream(this);
+      CdlhikkakemodStream sp = new CdlhikkakemodStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdlhikkakemodOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger, 0);
       sp.outRangeBegIdx = outBegIdx;

@@ -842,18 +842,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class KstextStream {
-      private Core core;
-      private int optInROC1Period;
-      private int optInROC2Period;
-      private int optInROC3Period;
-      private int optInROC4Period;
-      private int optInMA1Period;
-      private int optInMA2Period;
-      private int optInMA3Period;
-      private int optInMA4Period;
-      private int optInSignalPeriod;
-      private MAType optInROCMAType;
-      private MAType optInSignalMAType;
       private double cur_outKST;
       private double cur_outKSTSignal;
       private RocStream sub0;
@@ -868,7 +856,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private KstextStream( Core core ) { this.core = core; }
+      private KstextStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -905,18 +893,6 @@
       }
 
       private KstextStream( KstextStream other ) {
-         this.core = other.core;
-         this.optInROC1Period = other.optInROC1Period;
-         this.optInROC2Period = other.optInROC2Period;
-         this.optInROC3Period = other.optInROC3Period;
-         this.optInROC4Period = other.optInROC4Period;
-         this.optInMA1Period = other.optInMA1Period;
-         this.optInMA2Period = other.optInMA2Period;
-         this.optInMA3Period = other.optInMA3Period;
-         this.optInMA4Period = other.optInMA4Period;
-         this.optInSignalPeriod = other.optInSignalPeriod;
-         this.optInROCMAType = other.optInROCMAType;
-         this.optInSignalMAType = other.optInSignalMAType;
          this.cur_outKST = other.cur_outKST;
          this.cur_outKSTSignal = other.cur_outKSTSignal;
          this.sub0 = new RocStream(other.sub0);
@@ -956,7 +932,7 @@
          requireArgument("KSTEXT update", "out", out);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("KSTEXT update", "inReal");
-         core.kstextStepImpl(this, inReal);
+         Core.kstextStepImpl(this, inReal);
          this.outRangeCount++;
          out.kst = this.cur_outKST;
          out.kstSignal = this.cur_outKSTSignal;
@@ -1014,9 +990,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1050,7 +1024,7 @@
       /** Signal line: MA of the line. */
       public double kstSignal;
    }
-   private void kstextStepImpl( KstextStream sp, double inReal )
+   private static void kstextStepImpl( KstextStream sp, double inReal )
    {
       double cur_kstBuffer = 0.0;
       double cur_tempBuffer = 0.0;
@@ -1330,17 +1304,6 @@
       if( lagNb4 - outNBElement.value != 0 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInROC1Period = optInROC1Period;
-      sp.optInROC2Period = optInROC2Period;
-      sp.optInROC3Period = optInROC3Period;
-      sp.optInROC4Period = optInROC4Period;
-      sp.optInMA1Period = optInMA1Period;
-      sp.optInMA2Period = optInMA2Period;
-      sp.optInMA3Period = optInMA3Period;
-      sp.optInMA4Period = optInMA4Period;
-      sp.optInSignalPeriod = optInSignalPeriod;
-      sp.optInROCMAType = optInROCMAType;
-      sp.optInSignalMAType = optInSignalMAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.sub2 = sub2;
@@ -1357,7 +1320,7 @@
    /* kstextOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    KstextStream kstextOpenAndFillInternal( double inReal[], int startIdx, int optInROC1Period, int optInROC2Period, int optInROC3Period, int optInROC4Period, int optInMA1Period, int optInMA2Period, int optInMA3Period, int optInMA4Period, int optInSignalPeriod, MAType optInROCMAType, MAType optInSignalMAType, MInteger outBegIdx, MInteger outNBElement, double outKST[], double outKSTSignal[] )
    {
-      KstextStream sp = new KstextStream(this);
+      KstextStream sp = new KstextStream();
       RetCode retCode = kstextOpenImpl(sp, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outBegIdx, outNBElement, outKST, outKSTSignal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1372,7 +1335,7 @@
    /* Internal startIdx-anchored open behind kstextOpen (composition seam). */
    KstextStream kstextOpenInternal( double inReal[], int startIdx, int optInROC1Period, int optInROC2Period, int optInROC3Period, int optInROC4Period, int optInMA1Period, int optInMA2Period, int optInMA3Period, int optInMA4Period, int optInSignalPeriod, MAType optInROCMAType, MAType optInSignalMAType )
    {
-      KstextStream sp = new KstextStream(this);
+      KstextStream sp = new KstextStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outKST = new double[1];

@@ -394,14 +394,13 @@ public partial class Core
    /// </remarks>
    public sealed class CdlengulfingStream
    {
-      internal Core core;
       internal double lag1_inOpen;
       internal double lag1_inClose;
       internal int cur_outInteger;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdlengulfingStream( Core core ) { this.core = core; }
+      internal CdlengulfingStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -438,7 +437,6 @@ public partial class Core
 
       internal CdlengulfingStream( CdlengulfingStream other )
       {
-         this.core = other.core;
          this.lag1_inOpen = other.lag1_inOpen;
          this.lag1_inClose = other.lag1_inClose;
          this.cur_outInteger = other.cur_outInteger;
@@ -472,7 +470,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLENGULFING", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLENGULFING", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdlengulfingStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdlengulfingStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -538,7 +536,7 @@ public partial class Core
       }
    }
 
-   private void CdlengulfingStepImpl( CdlengulfingStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdlengulfingStepImpl( CdlengulfingStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       if( ((inClose >= inOpen) ? 1 : -1) == 1 &&
            ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) == -1 && /* white engulfs black */
@@ -731,7 +729,7 @@ public partial class Core
    /* CdlengulfingOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdlengulfingStream CdlengulfingOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdlengulfingStream sp = new CdlengulfingStream(this);
+      CdlengulfingStream sp = new CdlengulfingStream();
       RetCode retCode = CdlengulfingOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -747,7 +745,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdlengulfingOpen (composition seam). */
    internal CdlengulfingStream CdlengulfingOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdlengulfingStream sp = new CdlengulfingStream(this);
+      CdlengulfingStream sp = new CdlengulfingStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdlengulfingOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

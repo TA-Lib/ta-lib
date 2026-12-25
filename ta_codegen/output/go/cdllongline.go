@@ -297,7 +297,6 @@ func (c *Core) CDLLONGLINE(startIdx, endIdx int, inOpen, inHigh, inLow, inClose 
 //
 // A stream belongs to one goroutine; [CDLLONGLINEStream.Clone] forks it.
 type CDLLONGLINEStream struct {
-	core                           *Core
 	BodyPeriodTotal                float64
 	ShadowPeriodTotal              float64
 	ringPos_BodyTrailingIdx        int32
@@ -1054,7 +1053,7 @@ func (c *Core) cdllonglineOpenSinkFrame(sp *CDLLONGLINEStream, inOpen, inHigh, i
 }
 
 func (c *Core) cdllonglineOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLLONGLINEStream, error) {
-	sp := &CDLLONGLINEStream{core: c}
+	sp := &CDLLONGLINEStream{}
 	if retCode := c.cdllonglineOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1064,7 +1063,7 @@ func (c *Core) cdllonglineOpenAndFillInternal(inOpen, inHigh, inLow, inClose []f
 }
 
 func (c *Core) cdllonglineOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLLONGLINEStream, error) {
-	sp := &CDLLONGLINEStream{core: c}
+	sp := &CDLLONGLINEStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdllonglineOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

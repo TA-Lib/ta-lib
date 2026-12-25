@@ -157,7 +157,6 @@ func (c *Core) AVGPRICE(startIdx, endIdx int, inOpen, inHigh, inLow, inClose, ou
 //
 // A stream belongs to one goroutine; [AVGPRICEStream.Clone] forks it.
 type AVGPRICEStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -249,7 +248,7 @@ func (c *Core) avgpriceOpenImpl(sp *AVGPRICEStream, inOpen, inHigh, inLow, inClo
 }
 
 func (c *Core) avgpriceOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*AVGPRICEStream, error) {
-	sp := &AVGPRICEStream{core: c}
+	sp := &AVGPRICEStream{}
 	if retCode := c.avgpriceOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -259,7 +258,7 @@ func (c *Core) avgpriceOpenAndFillInternal(inOpen, inHigh, inLow, inClose []floa
 }
 
 func (c *Core) avgpriceOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*AVGPRICEStream, error) {
-	sp := &AVGPRICEStream{core: c}
+	sp := &AVGPRICEStream{}
 	anchor := startIdx
 	if n := len(inOpen); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

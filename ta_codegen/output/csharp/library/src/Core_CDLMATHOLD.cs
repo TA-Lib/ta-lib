@@ -676,7 +676,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdlmatholdStream
    {
-      internal Core core;
       internal double optInPenetration;
       internal double[] BodyPeriodTotal = [];
       internal double BodyPeriodTotalRange2;
@@ -717,7 +716,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdlmatholdStream( Core core ) { this.core = core; }
+      internal CdlmatholdStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -754,7 +753,6 @@ public partial class Core
 
       internal CdlmatholdStream( CdlmatholdStream other )
       {
-         this.core = other.core;
          this.optInPenetration = other.optInPenetration;
          this.BodyPeriodTotal = new double[other.BodyPeriodTotal.Length];
          Array.Copy( other.BodyPeriodTotal, this.BodyPeriodTotal, other.BodyPeriodTotal.Length );
@@ -825,7 +823,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLMATHOLD", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLMATHOLD", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdlmatholdStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdlmatholdStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -897,7 +895,7 @@ public partial class Core
       }
    }
 
-   private void CdlmatholdStepImpl( CdlmatholdStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdlmatholdStepImpl( CdlmatholdStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double BodyPeriodTotalRange1;
       double BodyPeriodTotalTrailRange1;
@@ -1704,7 +1702,7 @@ public partial class Core
    /* CdlmatholdOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdlmatholdStream CdlmatholdOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, double optInPenetration, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdlmatholdStream sp = new CdlmatholdStream(this);
+      CdlmatholdStream sp = new CdlmatholdStream();
       RetCode retCode = CdlmatholdOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1720,7 +1718,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdlmatholdOpen (composition seam). */
    internal CdlmatholdStream CdlmatholdOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, double optInPenetration )
    {
-      CdlmatholdStream sp = new CdlmatholdStream(this);
+      CdlmatholdStream sp = new CdlmatholdStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdlmatholdOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

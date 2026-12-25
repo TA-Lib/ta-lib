@@ -384,7 +384,6 @@ func (c *Core) PLUS_DI(startIdx, endIdx int, inHigh, inLow, inClose []float64, o
 //
 // A stream belongs to one goroutine; [PLUS_DIStream.Clone] forks it.
 type PLUS_DIStream struct {
-	core            *Core
 	prevClose       float64
 	outRangeBegIdx  int
 	outRangeCount   int
@@ -856,7 +855,7 @@ func (c *Core) plusDiOpenImpl(sp *PLUS_DIStream, inHigh, inLow, inClose []float6
 }
 
 func (c *Core) plusDiOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*PLUS_DIStream, error) {
-	sp := &PLUS_DIStream{core: c}
+	sp := &PLUS_DIStream{}
 	if retCode := c.plusDiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -866,7 +865,7 @@ func (c *Core) plusDiOpenAndFillInternal(inHigh, inLow, inClose []float64, start
 }
 
 func (c *Core) plusDiOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32) (*PLUS_DIStream, error) {
-	sp := &PLUS_DIStream{core: c}
+	sp := &PLUS_DIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.plusDiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

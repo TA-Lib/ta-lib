@@ -281,7 +281,6 @@ func (c *Core) QSTICK(startIdx, endIdx int, inOpen, inClose []float64, optInTime
 //
 // A stream belongs to one goroutine; [QSTICKStream.Clone] forks it.
 type QSTICKStream struct {
-	core                     *Core
 	optInTimePeriod          int32
 	periodTotal              float64
 	periodReal               float64
@@ -596,7 +595,7 @@ func (c *Core) qstickOpenImpl(sp *QSTICKStream, inOpen, inClose []float64, start
 }
 
 func (c *Core) qstickOpenAndFillInternal(inOpen, inClose []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*QSTICKStream, error) {
-	sp := &QSTICKStream{core: c}
+	sp := &QSTICKStream{}
 	if retCode := c.qstickOpenImpl(sp, inOpen, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -607,7 +606,7 @@ func (c *Core) qstickOpenAndFillInternal(inOpen, inClose []float64, startIdx, op
 }
 
 func (c *Core) qstickOpenInternal(inOpen, inClose []float64, startIdx, optInTimePeriod int32) (*QSTICKStream, error) {
-	sp := &QSTICKStream{core: c}
+	sp := &QSTICKStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.qstickOpenImpl(sp, inOpen, inClose, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

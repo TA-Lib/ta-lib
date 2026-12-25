@@ -498,9 +498,9 @@ pub struct FisherStream {
 #[derive(Debug, Clone)]
 struct FisherStreamState {
     highest: f64,
-    x_inHigh: Vec<f64>,
+    x_inHigh: Box<[f64]>,
     lowest: f64,
-    x_inLow: Vec<f64>,
+    x_inLow: Box<[f64]>,
     smoothed: f64,
     _pad0: u64,
     prevFish: f64,
@@ -528,8 +528,8 @@ struct FisherStreamState {
     i: i32,
     today: i32,
     xMask: i32,
-    x_inHigh: Vec<f64>,
-    x_inLow: Vec<f64>,
+    x_inHigh: Box<[f64]>,
+    x_inLow: Box<[f64]>,
     cur_outFisher: f64,
     cur_outTrigger: f64,
 }
@@ -847,8 +847,8 @@ impl Core {
             cur_outFisher: outFisher[(*outNBElement - 1) * outStride],
             cur_outTrigger: outTrigger[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
-            x_inHigh,
-            x_inLow,
+            x_inHigh: x_inHigh.into_boxed_slice(),
+            x_inLow: x_inLow.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]

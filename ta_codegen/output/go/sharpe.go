@@ -331,28 +331,26 @@ func (c *Core) SHARPE(startIdx, endIdx int, inReal []float64, optInTimePeriod in
 //
 // A stream belongs to one goroutine; [SHARPEStream.Clone] forks it.
 type SHARPEStream struct {
-	core               *Core
-	optInTimePeriod    int32
-	optInRiskFreeRate  float64
-	optInAnnualization float64
-	shift              float64
-	periodTotal1       float64
-	periodTotal2       float64
-	peakTotal2         float64
-	prevPrice          float64
-	dPeriod            float64
-	invPeriod          float64
-	sqrtAnnual         float64
-	trailingIdx        int32
-	barsSinceReseed    int32
-	j                  int32
-	windowStart        int32
-	i                  int32
-	xMask              int32
-	x_inReal           []float64
-	cur_outReal        float64
-	outRangeBegIdx     int
-	outRangeCount      int
+	optInTimePeriod   int32
+	optInRiskFreeRate float64
+	shift             float64
+	periodTotal1      float64
+	periodTotal2      float64
+	peakTotal2        float64
+	prevPrice         float64
+	dPeriod           float64
+	invPeriod         float64
+	sqrtAnnual        float64
+	trailingIdx       int32
+	barsSinceReseed   int32
+	j                 int32
+	windowStart       int32
+	i                 int32
+	xMask             int32
+	x_inReal          []float64
+	cur_outReal       float64
+	outRangeBegIdx    int
+	outRangeCount     int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.SHARPE]
@@ -932,7 +930,6 @@ func (c *Core) sharpeOpenImpl(sp *SHARPEStream, inReal []float64, startIdx, optI
 	}
 	sp.optInTimePeriod = optInTimePeriod
 	sp.optInRiskFreeRate = optInRiskFreeRate
-	sp.optInAnnualization = optInAnnualization
 	sp.shift = shift
 	sp.periodTotal1 = periodTotal1
 	sp.periodTotal2 = periodTotal2
@@ -1242,7 +1239,6 @@ func (c *Core) sharpeOpenSinkFrame(sp *SHARPEStream, inReal []float64, startIdx,
 	}
 	sp.optInTimePeriod = optInTimePeriod
 	sp.optInRiskFreeRate = optInRiskFreeRate
-	sp.optInAnnualization = optInAnnualization
 	sp.shift = shift
 	sp.periodTotal1 = periodTotal1
 	sp.periodTotal2 = periodTotal2
@@ -1263,7 +1259,7 @@ func (c *Core) sharpeOpenSinkFrame(sp *SHARPEStream, inReal []float64, startIdx,
 }
 
 func (c *Core) sharpeOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, optInRiskFreeRate, optInAnnualization float64, outBegIdx, outNBElement *int32, outReal []float64) (*SHARPEStream, error) {
-	sp := &SHARPEStream{core: c}
+	sp := &SHARPEStream{}
 	if retCode := c.sharpeOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInRiskFreeRate, optInAnnualization, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1273,7 +1269,7 @@ func (c *Core) sharpeOpenAndFillInternal(inReal []float64, startIdx, optInTimePe
 }
 
 func (c *Core) sharpeOpenInternal(inReal []float64, startIdx, optInTimePeriod int32, optInRiskFreeRate, optInAnnualization float64) (*SHARPEStream, error) {
-	sp := &SHARPEStream{core: c}
+	sp := &SHARPEStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.sharpeOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInRiskFreeRate, optInAnnualization, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {

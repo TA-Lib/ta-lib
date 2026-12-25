@@ -389,9 +389,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class DisparityStream {
-      private Core core;
-      private int optInTimePeriod;
-      private MAType optInMAType;
       private double cur_outReal;
       private int lookback;
       private int windowed;
@@ -400,7 +397,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private DisparityStream( Core core ) { this.core = core; }
+      private DisparityStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -437,9 +434,6 @@
       }
 
       private DisparityStream( DisparityStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInMAType = other.optInMAType;
          this.cur_outReal = other.cur_outReal;
          this.lookback = other.lookback;
          this.windowed = other.windowed;
@@ -472,7 +466,7 @@
             throw failure("DISPARITY update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("DISPARITY update", "inReal");
-         core.disparityStepImpl(this, inReal);
+         Core.disparityStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -526,9 +520,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -540,7 +532,7 @@
          return new DisparityStream(this);
       }
    }
-   private void disparityStepImpl( DisparityStream sp, double inReal )
+   private static void disparityStepImpl( DisparityStream sp, double inReal )
    {
       double average = 0.0;
       double x = 0.0;
@@ -644,8 +636,6 @@
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInMAType = optInMAType;
       sp.sub0 = sub0;
       sp.lookback = lookback;
       sp.windowed = windowed;
@@ -656,7 +646,7 @@
    /* disparityOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    DisparityStream disparityOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      DisparityStream sp = new DisparityStream(this);
+      DisparityStream sp = new DisparityStream();
       RetCode retCode = disparityOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -671,7 +661,7 @@
    /* Internal startIdx-anchored open behind disparityOpen (composition seam). */
    DisparityStream disparityOpenInternal( double inReal[], int startIdx, int optInTimePeriod, MAType optInMAType )
    {
-      DisparityStream sp = new DisparityStream(this);
+      DisparityStream sp = new DisparityStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

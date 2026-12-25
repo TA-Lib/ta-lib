@@ -485,7 +485,7 @@ struct VidyaStreamState {
     downSum: f64,
     ringCap_trailingIdx: usize,
     prevValue: f64,
-    ring_trailingIdx_inReal: Vec<f64>,
+    ring_trailingIdx_inReal: Box<[f64]>,
     trailingValue: f64,
     _pad0: u64,
     prevVIDYA: f64,
@@ -517,7 +517,7 @@ struct VidyaStreamState {
     prevVIDYA: f64,
     ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
-    ring_trailingIdx_inReal: Vec<f64>,
+    ring_trailingIdx_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -707,7 +707,7 @@ impl Core {
                 prevVIDYA: 0.0_f64,
                 ringPos_trailingIdx: 0_usize,
                 ringCap_trailingIdx: 0_usize,
-                ring_trailingIdx_inReal: vec![0.0_f64; 1],
+                ring_trailingIdx_inReal: vec![0.0_f64; 1].into_boxed_slice(),
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
                 #[cfg(target_arch = "aarch64")]
@@ -913,7 +913,7 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             ringPos_trailingIdx: 0_usize,
             ringCap_trailingIdx: cap_trailingIdx as usize,
-            ring_trailingIdx_inReal,
+            ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]
@@ -1253,7 +1253,7 @@ impl VidyaStream {
 
     pub(crate) fn tape_detach(&mut self) -> usize {
         let mut reach: usize = 0;
-        self.state.ring_trailingIdx_inReal = Vec::new();
+        self.state.ring_trailingIdx_inReal = Box::default();
         if self.state.ringCap_trailingIdx > reach {
             reach = self.state.ringCap_trailingIdx;
         }

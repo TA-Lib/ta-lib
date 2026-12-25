@@ -504,7 +504,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdlmarubozuStream
    {
-      internal Core core;
       internal double BodyLongPeriodTotal;
       internal double ShadowVeryShortPeriodTotal;
       internal int ringPos_BodyLongTrailingIdx;
@@ -523,7 +522,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdlmarubozuStream( Core core ) { this.core = core; }
+      internal CdlmarubozuStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -560,7 +559,6 @@ public partial class Core
 
       internal CdlmarubozuStream( CdlmarubozuStream other )
       {
-         this.core = other.core;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal;
          this.ringPos_BodyLongTrailingIdx = other.ringPos_BodyLongTrailingIdx;
@@ -608,7 +606,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLMARUBOZU", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLMARUBOZU", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdlmarubozuStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdlmarubozuStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -664,7 +662,7 @@ public partial class Core
       }
    }
 
-   private void CdlmarubozuStepImpl( CdlmarubozuStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdlmarubozuStepImpl( CdlmarubozuStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_ShadowVeryShortTrailingIdx;
@@ -1135,7 +1133,7 @@ public partial class Core
    /* CdlmarubozuOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdlmarubozuStream CdlmarubozuOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdlmarubozuStream sp = new CdlmarubozuStream(this);
+      CdlmarubozuStream sp = new CdlmarubozuStream();
       RetCode retCode = CdlmarubozuOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1151,7 +1149,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdlmarubozuOpen (composition seam). */
    internal CdlmarubozuStream CdlmarubozuOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdlmarubozuStream sp = new CdlmarubozuStream(this);
+      CdlmarubozuStream sp = new CdlmarubozuStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdlmarubozuOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

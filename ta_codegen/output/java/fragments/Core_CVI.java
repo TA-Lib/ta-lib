@@ -475,9 +475,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CviStream {
-      private Core core;
-      private int optInTimePeriod;
-      private int optInROCPeriod;
       private double prevEMA;
       private double optInK_1;
       private double emaBeta;
@@ -488,7 +485,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CviStream( Core core ) { this.core = core; }
+      private CviStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -525,9 +522,6 @@
       }
 
       private CviStream( CviStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInROCPeriod = other.optInROCPeriod;
          this.prevEMA = other.prevEMA;
          this.optInK_1 = other.optInK_1;
          this.emaBeta = other.emaBeta;
@@ -562,7 +556,7 @@
             throw failure("CVI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("CVI update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.cviStepImpl(this, inHigh, inLow);
+         Core.cviStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -611,9 +605,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -625,7 +617,7 @@
          return new CviStream(this);
       }
    }
-   private void cviStepImpl( CviStream sp, double inHigh, double inLow )
+   private static void cviStepImpl( CviStream sp, double inHigh, double inLow )
    {
       double laggedEMA;
       double tempReal;
@@ -770,8 +762,6 @@
       if( capCb_emaRing > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInROCPeriod = optInROCPeriod;
       sp.prevEMA = prevEMA;
       sp.optInK_1 = optInK_1;
       sp.emaBeta = emaBeta;
@@ -784,7 +774,7 @@
    /* cviOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CviStream cviOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, int optInROCPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CviStream sp = new CviStream(this);
+      CviStream sp = new CviStream();
       RetCode retCode = cviOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, optInROCPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -799,7 +789,7 @@
    /* Internal startIdx-anchored open behind cviOpen (composition seam). */
    CviStream cviOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, int optInROCPeriod )
    {
-      CviStream sp = new CviStream(this);
+      CviStream sp = new CviStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

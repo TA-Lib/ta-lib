@@ -235,12 +235,11 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class WclpriceStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private WclpriceStream( Core core ) { this.core = core; }
+      private WclpriceStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -277,7 +276,6 @@
       }
 
       private WclpriceStream( WclpriceStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -306,7 +304,7 @@
             throw failure("WCLPRICE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("WCLPRICE update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.wclpriceStepImpl(this, inHigh, inLow, inClose);
+         Core.wclpriceStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -340,9 +338,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -354,7 +350,7 @@
          return new WclpriceStream(this);
       }
    }
-   private void wclpriceStepImpl( WclpriceStream sp, double inHigh, double inLow, double inClose )
+   private static void wclpriceStepImpl( WclpriceStream sp, double inHigh, double inLow, double inClose )
    {
       sp.cur_outReal = (Math.fma(inClose, 2.0, inHigh + inLow)) / 4.0;
    }
@@ -389,7 +385,7 @@
    /* wclpriceOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    WclpriceStream wclpriceOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      WclpriceStream sp = new WclpriceStream(this);
+      WclpriceStream sp = new WclpriceStream();
       RetCode retCode = wclpriceOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -404,7 +400,7 @@
    /* Internal startIdx-anchored open behind wclpriceOpen (composition seam). */
    WclpriceStream wclpriceOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      WclpriceStream sp = new WclpriceStream(this);
+      WclpriceStream sp = new WclpriceStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

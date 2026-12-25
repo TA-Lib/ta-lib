@@ -348,14 +348,13 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class WadStream {
-      private Core core;
       private double sum;
       private double prevClose;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private WadStream( Core core ) { this.core = core; }
+      private WadStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -392,7 +391,6 @@
       }
 
       private WadStream( WadStream other ) {
-         this.core = other.core;
          this.sum = other.sum;
          this.prevClose = other.prevClose;
          this.cur_outReal = other.cur_outReal;
@@ -423,7 +421,7 @@
             throw failure("WAD update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("WAD update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.wadStepImpl(this, inHigh, inLow, inClose);
+         Core.wadStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -474,9 +472,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -488,7 +484,7 @@
          return new WadStream(this);
       }
    }
-   private void wadStepImpl( WadStream sp, double inHigh, double inLow, double inClose )
+   private static void wadStepImpl( WadStream sp, double inHigh, double inLow, double inClose )
    {
       double close;
       double trueExtreme;
@@ -601,7 +597,7 @@
    /* wadOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    WadStream wadOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      WadStream sp = new WadStream(this);
+      WadStream sp = new WadStream();
       RetCode retCode = wadOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -616,7 +612,7 @@
    /* Internal startIdx-anchored open behind wadOpen (composition seam). */
    WadStream wadOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      WadStream sp = new WadStream(this);
+      WadStream sp = new WadStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

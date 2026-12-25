@@ -1287,11 +1287,8 @@ public partial class Core
    /// </remarks>
    public sealed class BbandsStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double optInNbDevUp;
       internal double optInNbDevDn;
-      internal MAType optInMAType;
       internal double cur_outRealUpperBand;
       internal double cur_outRealMiddleBand;
       internal double cur_outRealLowerBand;
@@ -1301,7 +1298,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal BbandsStream( Core core ) { this.core = core; }
+      internal BbandsStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1338,11 +1335,8 @@ public partial class Core
 
       internal BbandsStream( BbandsStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInNbDevUp = other.optInNbDevUp;
          this.optInNbDevDn = other.optInNbDevDn;
-         this.optInMAType = other.optInMAType;
          this.cur_outRealUpperBand = other.cur_outRealUpperBand;
          this.cur_outRealMiddleBand = other.cur_outRealMiddleBand;
          this.cur_outRealLowerBand = other.cur_outRealLowerBand;
@@ -1376,7 +1370,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("BBANDS", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("BBANDS", "update", nameof(inReal));
-         core.BbandsStepImpl(this, inReal);
+         Core.BbandsStepImpl(this, inReal);
          outRangeCount++;
          return new BbandsValue(cur_outRealUpperBand, cur_outRealMiddleBand, cur_outRealLowerBand);
       }
@@ -1445,7 +1439,7 @@ public partial class Core
       }
    }
 
-   private void BbandsStepImpl( BbandsStream sp, double inReal )
+   private static void BbandsStepImpl( BbandsStream sp, double inReal )
    {
       double tempReal = 0.0;
       double tempReal2 = 0.0;
@@ -1571,10 +1565,8 @@ public partial class Core
       if( outNBElement < 1 ) {
          return RetCode.InsufficientHistory;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInNbDevUp = optInNbDevUp;
       sp.optInNbDevDn = optInNbDevDn;
-      sp.optInMAType = optInMAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.isSma = isSma;
@@ -1587,7 +1579,7 @@ public partial class Core
    /* BbandsOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal BbandsStream BbandsOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType, out int outBegIdx, out int outNBElement, Span<double> outRealUpperBand, Span<double> outRealMiddleBand, Span<double> outRealLowerBand )
    {
-      BbandsStream sp = new BbandsStream(this);
+      BbandsStream sp = new BbandsStream();
       RetCode retCode = BbandsOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, out outBegIdx, out outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1603,7 +1595,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind BbandsOpen (composition seam). */
    internal BbandsStream BbandsOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType )
    {
-      BbandsStream sp = new BbandsStream(this);
+      BbandsStream sp = new BbandsStream();
       double[] sink_outRealUpperBand = new double[1];
       double[] sink_outRealMiddleBand = new double[1];
       double[] sink_outRealLowerBand = new double[1];

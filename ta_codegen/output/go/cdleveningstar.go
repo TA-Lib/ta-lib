@@ -320,7 +320,6 @@ func (c *Core) CDLEVENINGSTAR(startIdx, endIdx int, inOpen, inHigh, inLow, inClo
 //
 // A stream belongs to one goroutine; [CDLEVENINGSTARStream.Clone] forks it.
 type CDLEVENINGSTARStream struct {
-	core                              *Core
 	lag1_inOpen                       float64
 	lag2_inOpen                       float64
 	lag1_inHigh                       float64
@@ -1115,7 +1114,7 @@ func (c *Core) cdleveningstarOpenSinkFrame(sp *CDLEVENINGSTARStream, inOpen, inH
 }
 
 func (c *Core) cdleveningstarOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, optInPenetration float64, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLEVENINGSTARStream, error) {
-	sp := &CDLEVENINGSTARStream{core: c}
+	sp := &CDLEVENINGSTARStream{}
 	if retCode := c.cdleveningstarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1125,7 +1124,7 @@ func (c *Core) cdleveningstarOpenAndFillInternal(inOpen, inHigh, inLow, inClose 
 }
 
 func (c *Core) cdleveningstarOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, optInPenetration float64) (*CDLEVENINGSTARStream, error) {
-	sp := &CDLEVENINGSTARStream{core: c}
+	sp := &CDLEVENINGSTARStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdleveningstarOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

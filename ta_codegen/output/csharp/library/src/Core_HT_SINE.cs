@@ -1130,7 +1130,6 @@ public partial class Core
    /// </remarks>
    public sealed class HtSineStream
    {
-      internal Core core;
       internal double period;
       internal double periodWMASum;
       internal double periodWMASub;
@@ -1190,7 +1189,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal HtSineStream( Core core ) { this.core = core; }
+      internal HtSineStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1227,7 +1226,6 @@ public partial class Core
 
       internal HtSineStream( HtSineStream other )
       {
-         this.core = other.core;
          this.period = other.period;
          this.periodWMASum = other.periodWMASum;
          this.periodWMASub = other.periodWMASub;
@@ -1323,7 +1321,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("HT_SINE", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("HT_SINE", "update", nameof(inReal));
-         core.HtSineStepImpl(this, inReal);
+         Core.HtSineStepImpl(this, inReal);
          outRangeCount++;
          return new HtSineValue(cur_outSine, cur_outLeadSine);
       }
@@ -1590,7 +1588,7 @@ public partial class Core
       }
    }
 
-   private void HtSineStepImpl( HtSineStream sp, double inReal )
+   private static void HtSineStepImpl( HtSineStream sp, double inReal )
    {
       int i;
       double tempReal;
@@ -2344,7 +2342,7 @@ public partial class Core
    /* HtSineOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal HtSineStream HtSineOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outSine, Span<double> outLeadSine )
    {
-      HtSineStream sp = new HtSineStream(this);
+      HtSineStream sp = new HtSineStream();
       RetCode retCode = HtSineOpenImpl(sp, inReal, startIdx, out outBegIdx, out outNBElement, outSine, outLeadSine, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -2360,7 +2358,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind HtSineOpen (composition seam). */
    internal HtSineStream HtSineOpenInternal( ReadOnlySpan<double> inReal, int startIdx )
    {
-      HtSineStream sp = new HtSineStream(this);
+      HtSineStream sp = new HtSineStream();
       double[] sink_outSine = new double[1];
       double[] sink_outLeadSine = new double[1];
       RetCode retCode = HtSineOpenImpl(sp, inReal, startIdx, out int outBegIdx, out int outNBElement, sink_outSine, sink_outLeadSine, 0);

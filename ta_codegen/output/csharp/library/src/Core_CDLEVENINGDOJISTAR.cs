@@ -618,7 +618,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdleveningdojistarStream
    {
-      internal Core core;
       internal double optInPenetration;
       internal double BodyDojiPeriodTotal;
       internal double BodyLongPeriodTotal;
@@ -653,7 +652,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdleveningdojistarStream( Core core ) { this.core = core; }
+      internal CdleveningdojistarStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -690,7 +689,6 @@ public partial class Core
 
       internal CdleveningdojistarStream( CdleveningdojistarStream other )
       {
-         this.core = other.core;
          this.optInPenetration = other.optInPenetration;
          this.BodyDojiPeriodTotal = other.BodyDojiPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
@@ -755,7 +753,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLEVENINGDOJISTAR", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLEVENINGDOJISTAR", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdleveningdojistarStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdleveningdojistarStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -821,7 +819,7 @@ public partial class Core
       }
    }
 
-   private void CdleveningdojistarStepImpl( CdleveningdojistarStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdleveningdojistarStepImpl( CdleveningdojistarStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyDojiTrailingIdx;
       int ringPosL_BodyLongTrailingIdx;
@@ -1530,7 +1528,7 @@ public partial class Core
    /* CdleveningdojistarOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdleveningdojistarStream CdleveningdojistarOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, double optInPenetration, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdleveningdojistarStream sp = new CdleveningdojistarStream(this);
+      CdleveningdojistarStream sp = new CdleveningdojistarStream();
       RetCode retCode = CdleveningdojistarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1546,7 +1544,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdleveningdojistarOpen (composition seam). */
    internal CdleveningdojistarStream CdleveningdojistarOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, double optInPenetration )
    {
-      CdleveningdojistarStream sp = new CdleveningdojistarStream(this);
+      CdleveningdojistarStream sp = new CdleveningdojistarStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdleveningdojistarOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

@@ -376,7 +376,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlbeltholdStream {
-      private Core core;
       private double BodyLongPeriodTotal;
       private double ShadowVeryShortPeriodTotal;
       private int ringPos_BodyLongTrailingIdx;
@@ -395,7 +394,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlbeltholdStream( Core core ) { this.core = core; }
+      private CdlbeltholdStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -432,7 +431,6 @@
       }
 
       private CdlbeltholdStream( CdlbeltholdStream other ) {
-         this.core = other.core;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal;
          this.ringPos_BodyLongTrailingIdx = other.ringPos_BodyLongTrailingIdx;
@@ -475,7 +473,7 @@
             throw failure("CDLBELTHOLD update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLBELTHOLD update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlbeltholdStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlbeltholdStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -524,9 +522,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -538,7 +534,7 @@
          return new CdlbeltholdStream(this);
       }
    }
-   private void cdlbeltholdStepImpl( CdlbeltholdStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlbeltholdStepImpl( CdlbeltholdStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_ShadowVeryShortTrailingIdx;
@@ -846,7 +842,7 @@
    /* cdlbeltholdOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlbeltholdStream cdlbeltholdOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlbeltholdStream sp = new CdlbeltholdStream(this);
+      CdlbeltholdStream sp = new CdlbeltholdStream();
       RetCode retCode = cdlbeltholdOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -861,7 +857,7 @@
    /* Internal startIdx-anchored open behind cdlbeltholdOpen (composition seam). */
    CdlbeltholdStream cdlbeltholdOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlbeltholdStream sp = new CdlbeltholdStream(this);
+      CdlbeltholdStream sp = new CdlbeltholdStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];

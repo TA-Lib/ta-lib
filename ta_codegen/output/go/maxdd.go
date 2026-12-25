@@ -390,7 +390,6 @@ func (c *Core) MAXDD(startIdx, endIdx int, inReal []float64, optInTimePeriod int
 //
 // A stream belongs to one goroutine; [MAXDDStream.Clone] forks it.
 type MAXDDStream struct {
-	core            *Core
 	optInTimePeriod int32
 	winPos_i        int32
 	winCap_i        int32
@@ -656,7 +655,7 @@ func (c *Core) maxddOpenImpl(sp *MAXDDStream, inReal []float64, startIdx, optInT
 }
 
 func (c *Core) maxddOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*MAXDDStream, error) {
-	sp := &MAXDDStream{core: c}
+	sp := &MAXDDStream{}
 	if retCode := c.maxddOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -666,7 +665,7 @@ func (c *Core) maxddOpenAndFillInternal(inReal []float64, startIdx, optInTimePer
 }
 
 func (c *Core) maxddOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*MAXDDStream, error) {
-	sp := &MAXDDStream{core: c}
+	sp := &MAXDDStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.maxddOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

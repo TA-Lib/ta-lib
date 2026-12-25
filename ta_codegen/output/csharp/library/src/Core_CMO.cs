@@ -499,8 +499,6 @@ public partial class Core
    /// </remarks>
    public sealed class CmoStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double prevGain;
       internal double prevLoss;
       internal double invPeriod;
@@ -509,7 +507,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CmoStream( Core core ) { this.core = core; }
+      internal CmoStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -546,8 +544,6 @@ public partial class Core
 
       internal CmoStream( CmoStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.prevGain = other.prevGain;
          this.prevLoss = other.prevLoss;
          this.invPeriod = other.invPeriod;
@@ -580,7 +576,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CMO", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("CMO", "update", nameof(inReal));
-         core.CmoStepImpl(this, inReal);
+         Core.CmoStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -639,7 +635,7 @@ public partial class Core
       }
    }
 
-   private void CmoStepImpl( CmoStream sp, double inReal )
+   private static void CmoStepImpl( CmoStream sp, double inReal )
    {
       double gainDelta;
       double tempValue1;
@@ -789,7 +785,6 @@ public partial class Core
       outBegIdx = startIdx;
       outNBElement = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.prevGain = prevGain;
       sp.prevLoss = prevLoss;
       sp.invPeriod = invPeriod;
@@ -801,7 +796,7 @@ public partial class Core
    /* CmoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CmoStream CmoOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      CmoStream sp = new CmoStream(this);
+      CmoStream sp = new CmoStream();
       RetCode retCode = CmoOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -817,7 +812,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CmoOpen (composition seam). */
    internal CmoStream CmoOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      CmoStream sp = new CmoStream(this);
+      CmoStream sp = new CmoStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = CmoOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

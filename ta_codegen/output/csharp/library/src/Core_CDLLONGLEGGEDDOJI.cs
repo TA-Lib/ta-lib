@@ -511,7 +511,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdllongleggeddojiStream
    {
-      internal Core core;
       internal double BodyDojiPeriodTotal;
       internal double ShadowLongPeriodTotal;
       internal int ringPos_BodyDojiTrailingIdx;
@@ -530,7 +529,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdllongleggeddojiStream( Core core ) { this.core = core; }
+      internal CdllongleggeddojiStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -567,7 +566,6 @@ public partial class Core
 
       internal CdllongleggeddojiStream( CdllongleggeddojiStream other )
       {
-         this.core = other.core;
          this.BodyDojiPeriodTotal = other.BodyDojiPeriodTotal;
          this.ShadowLongPeriodTotal = other.ShadowLongPeriodTotal;
          this.ringPos_BodyDojiTrailingIdx = other.ringPos_BodyDojiTrailingIdx;
@@ -615,7 +613,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLLONGLEGGEDDOJI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLLONGLEGGEDDOJI", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdllongleggeddojiStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdllongleggeddojiStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -671,7 +669,7 @@ public partial class Core
       }
    }
 
-   private void CdllongleggeddojiStepImpl( CdllongleggeddojiStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdllongleggeddojiStepImpl( CdllongleggeddojiStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyDojiTrailingIdx;
       int ringPosL_ShadowLongTrailingIdx;
@@ -1146,7 +1144,7 @@ public partial class Core
    /* CdllongleggeddojiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdllongleggeddojiStream CdllongleggeddojiOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdllongleggeddojiStream sp = new CdllongleggeddojiStream(this);
+      CdllongleggeddojiStream sp = new CdllongleggeddojiStream();
       RetCode retCode = CdllongleggeddojiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1162,7 +1160,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdllongleggeddojiOpen (composition seam). */
    internal CdllongleggeddojiStream CdllongleggeddojiOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdllongleggeddojiStream sp = new CdllongleggeddojiStream(this);
+      CdllongleggeddojiStream sp = new CdllongleggeddojiStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdllongleggeddojiOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

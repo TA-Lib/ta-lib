@@ -451,9 +451,6 @@ public partial class Core
    /// </remarks>
    public sealed class DisparityStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
-      internal MAType optInMAType;
       internal double cur_outReal;
       internal int lookback;
       internal int windowed;
@@ -462,7 +459,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal DisparityStream( Core core ) { this.core = core; }
+      internal DisparityStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -499,9 +496,6 @@ public partial class Core
 
       internal DisparityStream( DisparityStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInMAType = other.optInMAType;
          this.cur_outReal = other.cur_outReal;
          this.lookback = other.lookback;
          this.windowed = other.windowed;
@@ -534,7 +528,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("DISPARITY", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("DISPARITY", "update", nameof(inReal));
-         core.DisparityStepImpl(this, inReal);
+         Core.DisparityStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -597,7 +591,7 @@ public partial class Core
       }
    }
 
-   private void DisparityStepImpl( DisparityStream sp, double inReal )
+   private static void DisparityStepImpl( DisparityStream sp, double inReal )
    {
       double average = 0.0;
       double x = 0.0;
@@ -702,8 +696,6 @@ public partial class Core
       if( outNBElement < 1 ) {
          return RetCode.InsufficientHistory;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInMAType = optInMAType;
       sp.sub0 = sub0;
       sp.lookback = lookback;
       sp.windowed = windowed;
@@ -715,7 +707,7 @@ public partial class Core
    /* DisparityOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal DisparityStream DisparityOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, MAType optInMAType, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      DisparityStream sp = new DisparityStream(this);
+      DisparityStream sp = new DisparityStream();
       RetCode retCode = DisparityOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -731,7 +723,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind DisparityOpen (composition seam). */
    internal DisparityStream DisparityOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, MAType optInMAType )
    {
-      DisparityStream sp = new DisparityStream(this);
+      DisparityStream sp = new DisparityStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = DisparityOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

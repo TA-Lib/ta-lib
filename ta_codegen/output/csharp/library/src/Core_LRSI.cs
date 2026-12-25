@@ -509,8 +509,6 @@ public partial class Core
    /// </remarks>
    public sealed class LrsiStream
    {
-      internal Core core;
-      internal double optInGamma;
       internal double prevL0;
       internal double pole;
       internal double prevL1;
@@ -521,7 +519,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal LrsiStream( Core core ) { this.core = core; }
+      internal LrsiStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -558,8 +556,6 @@ public partial class Core
 
       internal LrsiStream( LrsiStream other )
       {
-         this.core = other.core;
-         this.optInGamma = other.optInGamma;
          this.prevL0 = other.prevL0;
          this.pole = other.pole;
          this.prevL1 = other.prevL1;
@@ -594,7 +590,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("LRSI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("LRSI", "update", nameof(inReal));
-         core.LrsiStepImpl(this, inReal);
+         Core.LrsiStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -676,7 +672,7 @@ public partial class Core
       }
    }
 
-   private void LrsiStepImpl( LrsiStream sp, double inReal )
+   private static void LrsiStepImpl( LrsiStream sp, double inReal )
    {
       double x0;
       double l0;
@@ -834,7 +830,6 @@ public partial class Core
       outNBElement = outIdx;
       outBegIdx = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInGamma = optInGamma;
       sp.prevL0 = prevL0;
       sp.pole = pole;
       sp.prevL1 = prevL1;
@@ -848,7 +843,7 @@ public partial class Core
    /* LrsiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal LrsiStream LrsiOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, double optInGamma, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      LrsiStream sp = new LrsiStream(this);
+      LrsiStream sp = new LrsiStream();
       RetCode retCode = LrsiOpenImpl(sp, inReal, startIdx, optInGamma, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -864,7 +859,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind LrsiOpen (composition seam). */
    internal LrsiStream LrsiOpenInternal( ReadOnlySpan<double> inReal, int startIdx, double optInGamma )
    {
-      LrsiStream sp = new LrsiStream(this);
+      LrsiStream sp = new LrsiStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = LrsiOpenImpl(sp, inReal, startIdx, optInGamma, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

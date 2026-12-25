@@ -320,13 +320,12 @@ public partial class Core
    /// </remarks>
    public sealed class CumsumStream
    {
-      internal Core core;
       internal double total;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CumsumStream( Core core ) { this.core = core; }
+      internal CumsumStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -363,7 +362,6 @@ public partial class Core
 
       internal CumsumStream( CumsumStream other )
       {
-         this.core = other.core;
          this.total = other.total;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -393,7 +391,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CUMSUM", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("CUMSUM", "update", nameof(inReal));
-         core.CumsumStepImpl(this, inReal);
+         Core.CumsumStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -438,7 +436,7 @@ public partial class Core
       }
    }
 
-   private void CumsumStepImpl( CumsumStream sp, double inReal )
+   private static void CumsumStepImpl( CumsumStream sp, double inReal )
    {
       sp.total += inReal;
       sp.cur_outReal = sp.total;
@@ -492,7 +490,7 @@ public partial class Core
    /* CumsumOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CumsumStream CumsumOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      CumsumStream sp = new CumsumStream(this);
+      CumsumStream sp = new CumsumStream();
       RetCode retCode = CumsumOpenImpl(sp, inReal, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -508,7 +506,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CumsumOpen (composition seam). */
    internal CumsumStream CumsumOpenInternal( ReadOnlySpan<double> inReal, int startIdx )
    {
-      CumsumStream sp = new CumsumStream(this);
+      CumsumStream sp = new CumsumStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = CumsumOpenImpl(sp, inReal, startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

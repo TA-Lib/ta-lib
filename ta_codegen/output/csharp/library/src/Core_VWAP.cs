@@ -464,7 +464,6 @@ public partial class Core
    /// </remarks>
    public sealed class VwapStream
    {
-      internal Core core;
       internal double sumPV;
       internal double sumV;
       internal double vwap;
@@ -472,7 +471,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal VwapStream( Core core ) { this.core = core; }
+      internal VwapStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -509,7 +508,6 @@ public partial class Core
 
       internal VwapStream( VwapStream other )
       {
-         this.core = other.core;
          this.sumPV = other.sumPV;
          this.sumV = other.sumV;
          this.vwap = other.vwap;
@@ -544,7 +542,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("VWAP", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("VWAP", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : !double.IsFinite(inClose) ? nameof(inClose) : nameof(inVolume));
-         core.VwapStepImpl(this, inHigh, inLow, inClose, inVolume);
+         Core.VwapStepImpl(this, inHigh, inLow, inClose, inVolume);
          outRangeCount++;
          return cur_outReal;
       }
@@ -680,7 +678,7 @@ public partial class Core
       }
    }
 
-   private void VwapStepImpl( VwapStream sp, double inHigh, double inLow, double inClose, double inVolume )
+   private static void VwapStepImpl( VwapStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
       double typPrice;
       double volume;
@@ -913,7 +911,7 @@ public partial class Core
    /* VwapOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal VwapStream VwapOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, ReadOnlySpan<double> inVolume, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      VwapStream sp = new VwapStream(this);
+      VwapStream sp = new VwapStream();
       RetCode retCode = VwapOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -929,7 +927,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind VwapOpen (composition seam). */
    internal VwapStream VwapOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, ReadOnlySpan<double> inVolume, int startIdx )
    {
-      VwapStream sp = new VwapStream(this);
+      VwapStream sp = new VwapStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = VwapOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

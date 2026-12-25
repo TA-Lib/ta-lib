@@ -471,7 +471,6 @@ public partial class Core
    /// </remarks>
    public sealed class UlcerRollStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double highest;
       internal int highestAge;
@@ -485,7 +484,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal UlcerRollStream( Core core ) { this.core = core; }
+      internal UlcerRollStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -522,7 +521,6 @@ public partial class Core
 
       internal UlcerRollStream( UlcerRollStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.highest = other.highest;
          this.highestAge = other.highestAge;
@@ -562,7 +560,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("ULCER_ROLL", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("ULCER_ROLL", "update", nameof(inReal));
-         core.UlcerRollStepImpl(this, inReal);
+         Core.UlcerRollStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -655,7 +653,7 @@ public partial class Core
       }
    }
 
-   private void UlcerRollStepImpl( UlcerRollStream sp, double inReal )
+   private static void UlcerRollStepImpl( UlcerRollStream sp, double inReal )
    {
       double value;
       double tmp;
@@ -841,7 +839,7 @@ public partial class Core
    /* UlcerRollOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal UlcerRollStream UlcerRollOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      UlcerRollStream sp = new UlcerRollStream(this);
+      UlcerRollStream sp = new UlcerRollStream();
       RetCode retCode = UlcerRollOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -857,7 +855,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind UlcerRollOpen (composition seam). */
    internal UlcerRollStream UlcerRollOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      UlcerRollStream sp = new UlcerRollStream(this);
+      UlcerRollStream sp = new UlcerRollStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = UlcerRollOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

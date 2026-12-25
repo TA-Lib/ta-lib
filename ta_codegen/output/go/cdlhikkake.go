@@ -201,7 +201,6 @@ func (c *Core) CDLHIKKAKE(startIdx, endIdx int, inOpen, inHigh, inLow, inClose [
 //
 // A stream belongs to one goroutine; [CDLHIKKAKEStream.Clone] forks it.
 type CDLHIKKAKEStream struct {
-	core           *Core
 	patternResult  int32
 	cd             int32
 	savedHigh      float64
@@ -434,7 +433,7 @@ func (c *Core) cdlhikkakeOpenImpl(sp *CDLHIKKAKEStream, inOpen, inHigh, inLow, i
 }
 
 func (c *Core) cdlhikkakeOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLHIKKAKEStream, error) {
-	sp := &CDLHIKKAKEStream{core: c}
+	sp := &CDLHIKKAKEStream{}
 	if retCode := c.cdlhikkakeOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -444,7 +443,7 @@ func (c *Core) cdlhikkakeOpenAndFillInternal(inOpen, inHigh, inLow, inClose []fl
 }
 
 func (c *Core) cdlhikkakeOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLHIKKAKEStream, error) {
-	sp := &CDLHIKKAKEStream{core: c}
+	sp := &CDLHIKKAKEStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlhikkakeOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:], 0); retCode != Success {

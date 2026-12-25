@@ -626,7 +626,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdlmorningdojistarStream
    {
-      internal Core core;
       internal double optInPenetration;
       internal double BodyDojiPeriodTotal;
       internal double BodyLongPeriodTotal;
@@ -661,7 +660,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdlmorningdojistarStream( Core core ) { this.core = core; }
+      internal CdlmorningdojistarStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -698,7 +697,6 @@ public partial class Core
 
       internal CdlmorningdojistarStream( CdlmorningdojistarStream other )
       {
-         this.core = other.core;
          this.optInPenetration = other.optInPenetration;
          this.BodyDojiPeriodTotal = other.BodyDojiPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
@@ -763,7 +761,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLMORNINGDOJISTAR", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLMORNINGDOJISTAR", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdlmorningdojistarStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdlmorningdojistarStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -829,7 +827,7 @@ public partial class Core
       }
    }
 
-   private void CdlmorningdojistarStepImpl( CdlmorningdojistarStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdlmorningdojistarStepImpl( CdlmorningdojistarStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyDojiTrailingIdx;
       int ringPosL_BodyLongTrailingIdx;
@@ -1538,7 +1536,7 @@ public partial class Core
    /* CdlmorningdojistarOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdlmorningdojistarStream CdlmorningdojistarOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, double optInPenetration, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdlmorningdojistarStream sp = new CdlmorningdojistarStream(this);
+      CdlmorningdojistarStream sp = new CdlmorningdojistarStream();
       RetCode retCode = CdlmorningdojistarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1554,7 +1552,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdlmorningdojistarOpen (composition seam). */
    internal CdlmorningdojistarStream CdlmorningdojistarOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, double optInPenetration )
    {
-      CdlmorningdojistarStream sp = new CdlmorningdojistarStream(this);
+      CdlmorningdojistarStream sp = new CdlmorningdojistarStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdlmorningdojistarOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

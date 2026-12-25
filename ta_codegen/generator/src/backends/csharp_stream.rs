@@ -68,7 +68,7 @@ use crate::streaming::periodic::{self, EventFrame};
 use crate::streaming::{self, StreamModel, StreamPlan};
 
 use super::common::{pascal_words, CANDLE_FNS};
-use super::countdown;
+use super::{countdown, handle_trim};
 use super::csharp::{
     cs_series_in, cs_series_out, cs_type_str, emit_opt_param_validation, opt_param_type_str,
     render_csharp_switch_label, render_expr, render_hoisted_blocks, render_statement_ctx,
@@ -473,14 +473,15 @@ pub fn generate(
     helpers: &HelperRegistry,
 ) -> String {
     let text = super::csharp_prune::prune(&generate_unpruned(func, enums, registry, helpers));
+    let resolved = func.resolved_for(crate::ir::Lang::CSharp);
+    let plan = streaming::validate_streamable(&resolved, registry).unwrap_or_else(|e| panic!("streaming gate: {e}"));
     if text.contains(&format!("{RARE}StepImpl(")) {
-        let resolved = func.resolved_for(crate::ir::Lang::CSharp);
-        let plan = streaming::validate_streamable(&resolved, registry).unwrap_or_else(|e| panic!("streaming gate: {e}"));
         let lag = countdown::lag_pair_of(&plan).is_some();
-        countdown::managed(&text, &stream_class_name(func), &countdown::CSHARP, lag)
-    } else {
-        text
+        return countdown::managed(&text, &stream_class_name(func), &countdown::CSHARP, lag);
     }
+    // A period bank's window arm calls the batch tier.
+    let text = if matches!(plan, StreamPlan::PeriodBank(_)) { text } else { handle_trim::without_core(&text) };
+    super::csharp_prune::prune(&handle_trim::unread(&text, &handle_trim::CSHARP))
 }
 
 #[allow(clippy::implicit_hasher)]
@@ -1287,8 +1288,7 @@ fn emit_handle_class_with_members(
 
     // Deep-copy constructor: scalars assign, arrays are allocated and copied
     // (never `(double[])x.Clone()` — 2.3x slower), sub-handles copy
-    // recursively; the Core reference is shared (settings identity is the
-    // contract).
+    // recursively.
     let _ = writeln!(o, "\n      internal {class}( {class} other )");
     let _ = writeln!(o, "      {{");
     let _ = writeln!(o, "         this.core = other.core;");

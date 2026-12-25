@@ -619,8 +619,6 @@ public partial class Core
    /// </remarks>
    public sealed class WillrStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double lowest;
       internal double highest;
       internal int trailingIdx;
@@ -636,7 +634,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal WillrStream( Core core ) { this.core = core; }
+      internal WillrStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -673,8 +671,6 @@ public partial class Core
 
       internal WillrStream( WillrStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.trailingIdx = other.trailingIdx;
@@ -719,7 +715,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("WILLR", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("WILLR", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.WillrStepImpl(this, inHigh, inLow, inClose);
+         Core.WillrStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outReal;
       }
@@ -822,7 +818,7 @@ public partial class Core
       }
    }
 
-   private void WillrStepImpl( WillrStream sp, double inHigh, double inLow, double inClose )
+   private static void WillrStepImpl( WillrStream sp, double inHigh, double inLow, double inClose )
    {
       double tmp;
       double tempReal;
@@ -1029,7 +1025,6 @@ public partial class Core
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
          capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.trailingIdx = trailingIdx;
@@ -1048,7 +1043,7 @@ public partial class Core
    /* WillrOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal WillrStream WillrOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      WillrStream sp = new WillrStream(this);
+      WillrStream sp = new WillrStream();
       RetCode retCode = WillrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1064,7 +1059,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind WillrOpen (composition seam). */
    internal WillrStream WillrOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod )
    {
-      WillrStream sp = new WillrStream(this);
+      WillrStream sp = new WillrStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = WillrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

@@ -128,7 +128,6 @@ func (c *Core) EXP(startIdx, endIdx int, inReal, outReal []float64) (OutRange, e
 //
 // A stream belongs to one goroutine; [EXPStream.Clone] forks it.
 type EXPStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -214,7 +213,7 @@ func (c *Core) expOpenImpl(sp *EXPStream, inReal []float64, startIdx int32, outB
 }
 
 func (c *Core) expOpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*EXPStream, error) {
-	sp := &EXPStream{core: c}
+	sp := &EXPStream{}
 	if retCode := c.expOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -224,7 +223,7 @@ func (c *Core) expOpenAndFillInternal(inReal []float64, startIdx int32, outBegId
 }
 
 func (c *Core) expOpenInternal(inReal []float64, startIdx int32) (*EXPStream, error) {
-	sp := &EXPStream{core: c}
+	sp := &EXPStream{}
 	anchor := startIdx
 	if n := len(inReal); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

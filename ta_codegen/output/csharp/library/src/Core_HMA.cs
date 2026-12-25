@@ -1009,7 +1009,6 @@ public partial class Core
    /// </remarks>
    public sealed class HmaStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double dividerFull;
       internal double periodSubFull;
@@ -1048,7 +1047,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal HmaStream( Core core ) { this.core = core; }
+      internal HmaStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1085,7 +1084,6 @@ public partial class Core
 
       internal HmaStream( HmaStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.dividerFull = other.dividerFull;
          this.periodSubFull = other.periodSubFull;
@@ -1153,7 +1151,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("HMA", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("HMA", "update", nameof(inReal));
-         core.HmaStepImpl(this, inReal);
+         Core.HmaStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1344,7 +1342,7 @@ public partial class Core
       }
    }
 
-   private void HmaStepImpl( HmaStream sp, double inReal )
+   private static void HmaStepImpl( HmaStream sp, double inReal )
    {
       if( sp.optInTimePeriod == 1 ) {
          sp.cur_outReal = inReal;
@@ -2071,7 +2069,7 @@ public partial class Core
    /* HmaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal HmaStream HmaOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      HmaStream sp = new HmaStream(this);
+      HmaStream sp = new HmaStream();
       RetCode retCode = HmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -2087,7 +2085,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind HmaOpen (composition seam). */
    internal HmaStream HmaOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      HmaStream sp = new HmaStream(this);
+      HmaStream sp = new HmaStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = HmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

@@ -752,10 +752,6 @@ public partial class Core
    /// </remarks>
    public sealed class StochfStream
    {
-      internal Core core;
-      internal int optInFastK_Period;
-      internal int optInFastD_Period;
-      internal MAType optInFastD_MAType;
       internal double lowest;
       internal double highest;
       internal int lowestIdx;
@@ -773,7 +769,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal StochfStream( Core core ) { this.core = core; }
+      internal StochfStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -810,10 +806,6 @@ public partial class Core
 
       internal StochfStream( StochfStream other )
       {
-         this.core = other.core;
-         this.optInFastK_Period = other.optInFastK_Period;
-         this.optInFastD_Period = other.optInFastD_Period;
-         this.optInFastD_MAType = other.optInFastD_MAType;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.lowestIdx = other.lowestIdx;
@@ -860,7 +852,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("STOCHF", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("STOCHF", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.StochfStepImpl(this, inHigh, inLow, inClose);
+         Core.StochfStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return new StochfValue(cur_outFastK, cur_outFastD);
       }
@@ -970,7 +962,7 @@ public partial class Core
       }
    }
 
-   private void StochfStepImpl( StochfStream sp, double inHigh, double inLow, double inClose )
+   private static void StochfStepImpl( StochfStream sp, double inHigh, double inLow, double inClose )
    {
       double tmp = 0.0;
       double cur_tempBuffer = 0.0;
@@ -1285,9 +1277,6 @@ public partial class Core
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
          capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
-      sp.optInFastK_Period = optInFastK_Period;
-      sp.optInFastD_Period = optInFastD_Period;
-      sp.optInFastD_MAType = optInFastD_MAType;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.lowestIdx = lowestIdx;
@@ -1308,7 +1297,7 @@ public partial class Core
    /* StochfOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal StochfStream StochfOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInFastK_Period, int optInFastD_Period, MAType optInFastD_MAType, out int outBegIdx, out int outNBElement, Span<double> outFastK, Span<double> outFastD )
    {
-      StochfStream sp = new StochfStream(this);
+      StochfStream sp = new StochfStream();
       RetCode retCode = StochfOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInFastD_Period, optInFastD_MAType, out outBegIdx, out outNBElement, outFastK, outFastD, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1324,7 +1313,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind StochfOpen (composition seam). */
    internal StochfStream StochfOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInFastK_Period, int optInFastD_Period, MAType optInFastD_MAType )
    {
-      StochfStream sp = new StochfStream(this);
+      StochfStream sp = new StochfStream();
       double[] sink_outFastK = new double[1];
       double[] sink_outFastD = new double[1];
       RetCode retCode = StochfOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInFastD_Period, optInFastD_MAType, out int outBegIdx, out int outNBElement, sink_outFastK, sink_outFastD, 0);
