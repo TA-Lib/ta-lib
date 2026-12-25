@@ -1,9 +1,9 @@
 {
     "asset_file_name": "ta-lib_0.8.5_amd64.deb",
-    "sources_digest": "6c76de00ea15b7ba660a64f1b693388a",
+    "sources_digest": "0427a768f05c4f3b9c9229310d409def",
     "builder_id": "github-actions[bot]",
     "built_success": "True",
-    "package_sha256": "631caf9f13bc4c3d677df2f5cdddf55fb5d4370fb11c3a4f72a24f9b6f3d517a",
+    "package_sha256": "3371cf8cf2d08754b668de4001c32bc77a111d130a5f6eadb21ff6226682e03e",
     "ta_regtest_pass": "Disabled",
     "dist_test_pass": "True"
 }
