@@ -566,7 +566,7 @@ fn test_dual_mode_identity_guard_is_hoisted_above_the_predicate() {
     let c = backends::c::generate(&func, &enums, registry, &helpers);
 
     let step = c
-        .split("static void TA_HMA_StepImpl(")
+        .split("static TA_STEP_INLINE void TA_HMA_StepImpl(")
         .nth(1)
         .and_then(|s| s.split("\n}\n").next())
         .expect("step body");
@@ -2052,7 +2052,7 @@ fn test_c_composed_open_emits_one_null_check_per_intermediate() {
     for (indicator, buffers) in [
         ("adxr", &["adx"][..]),
         ("apo", &["tempBuffer"]),
-        ("bbands", &["tempBuffer1"]),
+        ("bbands", &["tempMA"]),
         ("macdext", &["fastMABuffer", "slowMABuffer"]),
         ("ppo", &["tempBuffer"]),
         ("pvo", &["tempBuffer"]),
@@ -2255,13 +2255,14 @@ fn rust_bbands_elects_output_scratch_only_in_the_sma_fast_path() {
         "BBANDS Rust should have no pointer tests left on tempBuffer1: {rust_out}"
     );
     // The moving average that begins before the deviation keeps its real
-    // buffer, in the batch variant and in the stream tier's; the deviation is
-    // written into outRealUpperBand everywhere, so tempBuffer2 is never allocated.
+    // buffer, tempBuffer1 in the batch variant and tempMA in the stream tier's;
+    // the deviation is written into outRealUpperBand everywhere, so tempBuffer2
+    // is never allocated.
     let allocs = rust_out.matches("tempBuffer1 = vec![0.0_f64;").count();
     assert!(
-        allocs >= 2,
-        "the general MA path must keep its tempBuffer1 allocation in every variant \
-         (found {allocs}): {rust_out}"
+        allocs >= 1 && rust_out.contains("tempMA = vec![0.0_f64;"),
+        "the general MA path must keep its moving average's allocation in every variant \
+         (found {allocs} tempBuffer1): {rust_out}"
     );
     assert!(
         !rust_out.contains("tempBuffer2 = vec!["),
@@ -2331,12 +2332,12 @@ fn rust_scratch_election_takes_only_the_arm_rust_reaches() {
     }
     assert_eq!(
         fired,
-        ["bbands", "disparity", "mavp"]
+        ["bbands", "disparity", "kc", "mavp"]
             .into_iter()
             .filter(|n| common::swept(n))
             .map(str::to_string)
             .collect::<Vec<_>>(),
-        "the scratch election must fire for BBANDS, DISPARITY and MAVP and nothing else"
+        "the scratch election must fire for BBANDS, DISPARITY, KC and MAVP and nothing else"
     );
 }
 

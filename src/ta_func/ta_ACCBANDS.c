@@ -39,6 +39,7 @@
  *                under it.
  *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
  *  122026 MF,CC  TA_SMA's periodic re-sum, in batch and stream (#690).
+ *  122426 MF,CC  Fix #762. A window of one price has all three bands on it.
  */
 
 TA_LIB_API int TA_ACCBANDS_Lookback( int optInTimePeriod )
@@ -80,6 +81,7 @@ TA_LIB_API TA_RetCode TA_ACCBANDS( int    startIdx,
    double trailingMiddle;
    double trailingLower;
    double tempReal;
+   double flatTotal;
    double u0;
    double u1;
    double u2;
@@ -98,7 +100,9 @@ TA_LIB_API TA_RetCode TA_ACCBANDS( int    startIdx,
    int trailingIdx;
    int lookbackTotal;
    int runEndIdx;
+   int blockEndIdx;
    int resumInterval;
+   int nbFlat;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -212,39 +216,76 @@ TA_LIB_API TA_RetCode TA_ACCBANDS( int    startIdx,
       }
       while( i <= runEndIdx )
       {
-         tempReal = inHigh[i] + inLow[i];
-         if( !TA_IS_ZERO_SCALED(tempReal, fabs(inHigh[i]) + fabs(inLow[i])) )
+         /* A window the test below corrects has next to no range on any of its
+          * bars: one bar per window finds it, and a moving price skips the test.
+          * By short blocks, so the bars are still in the cache when the loop
+          * reads them.
+          */
+         blockEndIdx = i + 511;
+         if( blockEndIdx > runEndIdx )
          {
-            tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
-            tempUpper = inHigh[i] * (1 + tempReal);
-            tempLower = inLow[i] * (1 - tempReal);
-         } else 
-         {
-            tempUpper = inHigh[i];
-            tempLower = inLow[i];
+            blockEndIdx = runEndIdx;
          }
-         periodTotalUpper += tempUpper - trailingUpper;
-         periodTotalMiddle += inClose[i] - trailingMiddle;
-         periodTotalLower += tempLower - trailingLower;
-         i = i + 1;
-         /* The bar that leaves the window on the next step. */
-         tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
-         if( !TA_IS_ZERO_SCALED(tempReal, fabs(inHigh[trailingIdx]) + fabs(inLow[trailingIdx])) )
+         nbFlat = 0;
+         for( j = i - lookbackTotal; j <= blockEndIdx; j += optInTimePeriod )
          {
-            tempReal = 4 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
-            trailingUpper = inHigh[trailingIdx] * (1 + tempReal);
-            trailingLower = inLow[trailingIdx] * (1 - tempReal);
-         } else 
-         {
-            trailingUpper = inHigh[trailingIdx];
-            trailingLower = inLow[trailingIdx];
+            if( inHigh[j] - inLow[j] <= 0.000001 * fabs(inHigh[j]) )
+            {
+               nbFlat += 1;
+            }
          }
-         trailingMiddle = inClose[trailingIdx];
-         trailingIdx = trailingIdx + 1;
-         outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
-         outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
-         outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         while( i <= blockEndIdx )
+         {
+            tempReal = inHigh[i] + inLow[i];
+            if( !TA_IS_ZERO_SCALED(tempReal, fabs(inHigh[i]) + fabs(inLow[i])) )
+            {
+               tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
+               tempUpper = inHigh[i] * (1 + tempReal);
+               tempLower = inLow[i] * (1 - tempReal);
+            } else 
+            {
+               tempUpper = inHigh[i];
+               tempLower = inLow[i];
+            }
+            periodTotalUpper += tempUpper - trailingUpper;
+            periodTotalMiddle += inClose[i] - trailingMiddle;
+            periodTotalLower += tempLower - trailingLower;
+            i = i + 1;
+            /* The bar that leaves the window on the next step. */
+            tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
+            if( !TA_IS_ZERO_SCALED(tempReal, fabs(inHigh[trailingIdx]) + fabs(inLow[trailingIdx])) )
+            {
+               tempReal = 4 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
+               trailingUpper = inHigh[trailingIdx] * (1 + tempReal);
+               trailingLower = inLow[trailingIdx] * (1 - tempReal);
+            } else 
+            {
+               trailingUpper = inHigh[trailingIdx];
+               trailingLower = inLow[trailingIdx];
+            }
+            trailingMiddle = inClose[trailingIdx];
+            trailingIdx = trailingIdx + 1;
+            outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
+            outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
+            outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
+            /* A window of one price has all three bands on it (#762): the means of the
+             * running sums are a rounding away, which would leave the price outside.
+             */
+            if( TA_UNLIKELY(nbFlat > 0) )
+            {
+               if( tempUpper <= tempLower )
+               {
+                  flatTotal = tempUpper * (double)optInTimePeriod;
+                  if( fabs(periodTotalUpper - flatTotal) + fabs(periodTotalMiddle - flatTotal) + fabs(periodTotalLower - flatTotal) <= 0.000000000004 * fabs(flatTotal) )
+                  {
+                     outRealUpperBand[outIdx] = tempUpper;
+                     outRealMiddleBand[outIdx] = tempUpper;
+                     outRealLowerBand[outIdx] = tempUpper;
+                  }
+               }
+            }
+            outIdx = outIdx + 1;
+         }
       }
       /* sma.c's re-sum of the window each total covers, in the stream's
        * order. The oldest bar comes from the trailing values: at an output
@@ -325,6 +366,7 @@ TA_RetCode TA_S_ACCBANDS( int    startIdx,
    double trailingMiddle;
    double trailingLower;
    double tempReal;
+   double flatTotal;
    double u0;
    double u1;
    double u2;
@@ -343,7 +385,9 @@ TA_RetCode TA_S_ACCBANDS( int    startIdx,
    int trailingIdx;
    int lookbackTotal;
    int runEndIdx;
+   int blockEndIdx;
    int resumInterval;
+   int nbFlat;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -421,38 +465,67 @@ TA_RetCode TA_S_ACCBANDS( int    startIdx,
       }
       while( i <= runEndIdx )
       {
-         tempReal = (double)inHigh[i] + (double)inLow[i];
-         if( !TA_IS_ZERO_SCALED(tempReal, fabs((double)inHigh[i]) + fabs((double)inLow[i])) )
+         blockEndIdx = i + 511;
+         if( blockEndIdx > runEndIdx )
          {
-            tempReal = 4 * ((double)inHigh[i] - (double)inLow[i]) / tempReal;
-            tempUpper = (double)inHigh[i] * (1 + tempReal);
-            tempLower = (double)inLow[i] * (1 - tempReal);
-         } else 
-         {
-            tempUpper = (double)inHigh[i];
-            tempLower = (double)inLow[i];
+            blockEndIdx = runEndIdx;
          }
-         periodTotalUpper += tempUpper - trailingUpper;
-         periodTotalMiddle += (double)inClose[i] - trailingMiddle;
-         periodTotalLower += tempLower - trailingLower;
-         i = i + 1;
-         tempReal = (double)inHigh[trailingIdx] + (double)inLow[trailingIdx];
-         if( !TA_IS_ZERO_SCALED(tempReal, fabs((double)inHigh[trailingIdx]) + fabs((double)inLow[trailingIdx])) )
+         nbFlat = 0;
+         for( j = i - lookbackTotal; j <= blockEndIdx; j += optInTimePeriod )
          {
-            tempReal = 4 * ((double)inHigh[trailingIdx] - (double)inLow[trailingIdx]) / tempReal;
-            trailingUpper = (double)inHigh[trailingIdx] * (1 + tempReal);
-            trailingLower = (double)inLow[trailingIdx] * (1 - tempReal);
-         } else 
-         {
-            trailingUpper = (double)inHigh[trailingIdx];
-            trailingLower = (double)inLow[trailingIdx];
+            if( (double)inHigh[j] - (double)inLow[j] <= 0.000001 * fabs((double)inHigh[j]) )
+            {
+               nbFlat += 1;
+            }
          }
-         trailingMiddle = (double)inClose[trailingIdx];
-         trailingIdx = trailingIdx + 1;
-         outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
-         outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
-         outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+         while( i <= blockEndIdx )
+         {
+            tempReal = (double)inHigh[i] + (double)inLow[i];
+            if( !TA_IS_ZERO_SCALED(tempReal, fabs((double)inHigh[i]) + fabs((double)inLow[i])) )
+            {
+               tempReal = 4 * ((double)inHigh[i] - (double)inLow[i]) / tempReal;
+               tempUpper = (double)inHigh[i] * (1 + tempReal);
+               tempLower = (double)inLow[i] * (1 - tempReal);
+            } else 
+            {
+               tempUpper = (double)inHigh[i];
+               tempLower = (double)inLow[i];
+            }
+            periodTotalUpper += tempUpper - trailingUpper;
+            periodTotalMiddle += (double)inClose[i] - trailingMiddle;
+            periodTotalLower += tempLower - trailingLower;
+            i = i + 1;
+            tempReal = (double)inHigh[trailingIdx] + (double)inLow[trailingIdx];
+            if( !TA_IS_ZERO_SCALED(tempReal, fabs((double)inHigh[trailingIdx]) + fabs((double)inLow[trailingIdx])) )
+            {
+               tempReal = 4 * ((double)inHigh[trailingIdx] - (double)inLow[trailingIdx]) / tempReal;
+               trailingUpper = (double)inHigh[trailingIdx] * (1 + tempReal);
+               trailingLower = (double)inLow[trailingIdx] * (1 - tempReal);
+            } else 
+            {
+               trailingUpper = (double)inHigh[trailingIdx];
+               trailingLower = (double)inLow[trailingIdx];
+            }
+            trailingMiddle = (double)inClose[trailingIdx];
+            trailingIdx = trailingIdx + 1;
+            outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
+            outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
+            outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
+            if( TA_UNLIKELY(nbFlat > 0) )
+            {
+               if( tempUpper <= tempLower )
+               {
+                  flatTotal = tempUpper * (double)optInTimePeriod;
+                  if( fabs(periodTotalUpper - flatTotal) + fabs(periodTotalMiddle - flatTotal) + fabs(periodTotalLower - flatTotal) <= 0.000000000004 * fabs(flatTotal) )
+                  {
+                     outRealUpperBand[outIdx] = tempUpper;
+                     outRealMiddleBand[outIdx] = tempUpper;
+                     outRealLowerBand[outIdx] = tempUpper;
+                  }
+               }
+            }
+            outIdx = outIdx + 1;
+         }
       }
       if( i <= endIdx )
       {
@@ -785,13 +858,14 @@ static TA_COLD void TA_ACCBANDS_RunEvents( struct TA_ACCBANDS_Stream *sp )
 }
 
 /* Private function, not in public API. */
-static void TA_ACCBANDS_StepImpl( struct TA_ACCBANDS_Stream *sp, double inHigh, double inLow, double inClose, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand )
+static TA_STEP_INLINE void TA_ACCBANDS_StepImpl( struct TA_ACCBANDS_Stream *sp, double inHigh, double inLow, double inClose, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand )
 {
    double tempUpper;
    double tempLower;
    double trailingUpper;
    double trailingLower;
    double tempReal;
+   double flatTotal;
    double sumUpper;
    double sumMiddle;
    double sumLower;
@@ -829,6 +903,16 @@ static void TA_ACCBANDS_StepImpl( struct TA_ACCBANDS_Stream *sp, double inHigh, 
    *outRealUpperBand= sumUpper / (double)sp->optInTimePeriod;
    *outRealMiddleBand= sumMiddle / (double)sp->optInTimePeriod;
    *outRealLowerBand= sumLower / (double)sp->optInTimePeriod;
+   if( TA_UNLIKELY(tempUpper <= tempLower) )
+   {
+      flatTotal = tempUpper * (double)sp->optInTimePeriod;
+      if( fabs(sumUpper - flatTotal) + fabs(sumMiddle - flatTotal) + fabs(sumLower - flatTotal) <= 0.000000000004 * fabs(flatTotal) )
+      {
+         *outRealUpperBand= tempUpper;
+         *outRealMiddleBand= tempUpper;
+         *outRealLowerBand= tempUpper;
+      }
+   }
    sp->cur_outRealUpperBand = *outRealUpperBand;
    sp->cur_outRealMiddleBand = *outRealMiddleBand;
    sp->cur_outRealLowerBand = *outRealLowerBand;
@@ -861,6 +945,7 @@ static TA_OPEN_INLINE TA_RetCode TA_ACCBANDS_OpenBody( struct TA_ACCBANDS_Stream
       double trailingUpper;
       double trailingLower;
       double tempReal;
+      double flatTotal;
       double sumUpper;
       double sumMiddle;
       double sumLower;
@@ -898,6 +983,8 @@ static TA_OPEN_INLINE TA_RetCode TA_ACCBANDS_OpenBody( struct TA_ACCBANDS_Stream
       periodTotalMiddle = 0.0;
       periodTotalLower = 0.0;
       trailingIdx = startIdx - lookbackTotal;
+      tempUpper = 0.0;
+      tempLower = 0.0;
       i = trailingIdx;
       while( i <= startIdx )
       {
@@ -905,13 +992,15 @@ static TA_OPEN_INLINE TA_RetCode TA_ACCBANDS_OpenBody( struct TA_ACCBANDS_Stream
          if( !TA_IS_ZERO_SCALED(tempReal, fabs(inHigh[i]) + fabs(inLow[i])) )
          {
             tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
-            periodTotalUpper += inHigh[i] * (1 + tempReal);
-            periodTotalLower += inLow[i] * (1 - tempReal);
+            tempUpper = inHigh[i] * (1 + tempReal);
+            tempLower = inLow[i] * (1 - tempReal);
          } else 
          {
-            periodTotalUpper += inHigh[i];
-            periodTotalLower += inLow[i];
+            tempUpper = inHigh[i];
+            tempLower = inLow[i];
          }
+         periodTotalUpper += tempUpper;
+         periodTotalLower += tempLower;
          periodTotalMiddle += inClose[i];
          i = i + 1;
       }
@@ -919,6 +1008,16 @@ static TA_OPEN_INLINE TA_RetCode TA_ACCBANDS_OpenBody( struct TA_ACCBANDS_Stream
       outRealUpperBand[outIdx * outStride] = periodTotalUpper / (double)optInTimePeriod;
       outRealMiddleBand[outIdx * outStride] = periodTotalMiddle / (double)optInTimePeriod;
       outRealLowerBand[outIdx * outStride] = periodTotalLower / (double)optInTimePeriod;
+      if( tempUpper <= tempLower )
+      {
+         flatTotal = tempUpper * (double)optInTimePeriod;
+         if( fabs(periodTotalUpper - flatTotal) + fabs(periodTotalMiddle - flatTotal) + fabs(periodTotalLower - flatTotal) <= 0.000000000004 * fabs(flatTotal) )
+         {
+            outRealUpperBand[outIdx * outStride] = tempUpper;
+            outRealMiddleBand[outIdx * outStride] = tempUpper;
+            outRealLowerBand[outIdx * outStride] = tempUpper;
+         }
+      }
       outIdx += 1;
       resumInterval = 4096;
       while( resumInterval < 32 * optInTimePeriod )
@@ -1019,6 +1118,16 @@ static TA_OPEN_INLINE TA_RetCode TA_ACCBANDS_OpenBody( struct TA_ACCBANDS_Stream
          outRealUpperBand[outIdx * outStride] = sumUpper / (double)optInTimePeriod;
          outRealMiddleBand[outIdx * outStride] = sumMiddle / (double)optInTimePeriod;
          outRealLowerBand[outIdx * outStride] = sumLower / (double)optInTimePeriod;
+         if( TA_UNLIKELY(tempUpper <= tempLower) )
+         {
+            flatTotal = tempUpper * (double)optInTimePeriod;
+            if( fabs(sumUpper - flatTotal) + fabs(sumMiddle - flatTotal) + fabs(sumLower - flatTotal) <= 0.000000000004 * fabs(flatTotal) )
+            {
+               outRealUpperBand[outIdx * outStride] = tempUpper;
+               outRealMiddleBand[outIdx * outStride] = tempUpper;
+               outRealLowerBand[outIdx * outStride] = tempUpper;
+            }
+         }
          outIdx += 1;
       }
       *outBegIdx= startIdx;
@@ -1178,6 +1287,7 @@ TA_LIB_API TA_RetCode TA_ACCBANDS_Peek( const TA_ACCBANDS_Stream *stream, double
    double trailingUpper;
    double trailingLower;
    double tempReal;
+   double flatTotal;
    double sumUpper;
    double sumMiddle;
    double sumLower;
@@ -1227,6 +1337,16 @@ TA_LIB_API TA_RetCode TA_ACCBANDS_Peek( const TA_ACCBANDS_Stream *stream, double
    *outRealUpperBand= sumUpper / (double)sp->optInTimePeriod;
    *outRealMiddleBand= sumMiddle / (double)sp->optInTimePeriod;
    *outRealLowerBand= sumLower / (double)sp->optInTimePeriod;
+   if( tempUpper <= tempLower )
+   {
+      flatTotal = tempUpper * (double)sp->optInTimePeriod;
+      if( fabs(sumUpper - flatTotal) + fabs(sumMiddle - flatTotal) + fabs(sumLower - flatTotal) <= 0.000000000004 * fabs(flatTotal) )
+      {
+         *outRealUpperBand= tempUpper;
+         *outRealMiddleBand= tempUpper;
+         *outRealLowerBand= tempUpper;
+      }
+   }
    return TA_SUCCESS;
 }
 

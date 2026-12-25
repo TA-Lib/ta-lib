@@ -14,6 +14,7 @@
  *  -------------------------------------------------------------------
  *  083126 MF,CC  First version (issue #273).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122426 MF,CC  Fix #762. A price that has not moved is on all three bands.
  */
 
 import { EMAVariation } from '../../enums.ts';
@@ -50,16 +51,25 @@ export function kcImpl(
   outRealMiddleBand: Float64Array,
   outRealLowerBand: Float64Array,
 ): RetCode {
+  if (!(inHigh.length + inLow.length + inClose.length + outRealUpperBand.length + outRealMiddleBand.length + outRealLowerBand.length >= 0)) {
+    return RetCode.BAD_PARAM;
+  }
   let retCode: RetCode = RetCode.SUCCESS;
   let i = 0;
+  let j = 0;
+  let nbElement = 0;
+  let rangeStep = 0;
   let lookbackTotal = 0;
   let emaLookback = 0;
   let tpStartIdx = 0;
   const tempBegIdx = new MInteger();
   const tempNbElement = new MInteger();
+  const atrBegIdx = new MInteger();
   let tempReal = 0;
   let middle = 0;
+  let nbDev = 0;
   let tempTP!: Float64Array;
+  let tempMid!: Float64Array;
   let tempATR!: Float64Array;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
@@ -122,17 +132,22 @@ export function kcImpl(
   tempBegIdx.value = _xr0.begIdx;
   tempNbElement.value = _xr0.count;
   retCode = RetCode.SUCCESS;
-  /* The ATR consumes the price inputs before the moving average below writes
-   * the middle band, which may be aliased onto one of them.
-   */
   const _xr1 = atrPositional(startIdx, endIdx, inHigh, inLow, inClose, optInATRPeriod, tempATR, core);
-  tempBegIdx.value = _xr1.begIdx;
+  atrBegIdx.value = _xr1.begIdx;
   tempNbElement.value = _xr1.count;
   retCode = RetCode.SUCCESS;
+  /* The search below reads the close, so the average does not go into the output
+   * that is it.
+   */
+  if ((inClose === outRealMiddleBand)) {
+    tempMid = tempTP;
+  } else {
+    tempMid = outRealMiddleBand;
+  }
   /* tempTP is bar-tpStartIdx relative, where startIdx is emaLookback under
    * either seed: the moving average's first output lands where the ATR's is.
    */
-  const _xr2 = emaPositional(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, outRealMiddleBand, core);
+  const _xr2 = emaPositional(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, tempMid, core);
   outBegIdx.value = _xr2.begIdx;
   outNBElement.value = _xr2.count;
   retCode = RetCode.SUCCESS;
@@ -143,9 +158,40 @@ export function kcImpl(
     return retCode;
   }
   outBegIdx.value = startIdx;
-  for (i = 0; i < outNBElement.value; i += 1) {
+  /* Bands of no width, no range left and the average within rounding of the
+   * close: the price has not moved, and the bands are on it (#762). An average
+   * still catching up is not within rounding, and stays. The range fades by at
+   * most half a bar from a period of 2 up, so one bar in 16 tells whether the
+   * next 15 can be there.
+   */
+  rangeStep = (optInATRPeriod > 1) ? 16 : 1;
+  i = 0;
+  while (i < outNBElement.value) {
+    if (tempATR[i] <= 1e-9 * Math.abs(tempMid[i])) {
+      for (j = i; j < outNBElement.value && (j < i + rangeStep || tempATR[j] <= 1e-14 * Math.abs(tempMid[j])); j += 1) {
+        if (tempATR[j] <= 1e-14 * Math.abs(tempMid[j])) {
+          middle = tempMid[j];
+          tempReal = tempATR[j] * optInNbDev;
+          if (middle + tempReal === middle - tempReal && Math.abs(middle - inClose[atrBegIdx.value + j]) <= 4e-12 * Math.abs(inClose[atrBegIdx.value + j])) {
+            tempMid[j] = inClose[atrBegIdx.value + j];
+            tempATR[j] = 0.0;
+          }
+        }
+      }
+      i = j;
+    } else {
+      i += rangeStep;
+    }
+  }
+  if (!(tempMid === outRealMiddleBand)) {
+    outRealMiddleBand.set(tempMid.subarray(0, outNBElement.value), 0);
+  }
+  /* Read once: RyuJIT otherwise reloads both from the stack on every bar. */
+  nbElement = outNBElement.value;
+  nbDev = optInNbDev;
+  for (i = 0; i < nbElement; i += 1) {
     middle = outRealMiddleBand[i];
-    tempReal = tempATR[i] * optInNbDev;
+    tempReal = tempATR[i] * nbDev;
     outRealUpperBand[i] = middle + tempReal;
     outRealLowerBand[i] = middle - tempReal;
   }

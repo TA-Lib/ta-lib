@@ -1209,7 +1209,8 @@ fn an_opener_frame_weights_a_counted_pair_with_a_compound_term_on_every_target()
 
 /// The mark costs a step that needs every register, so only the functions whose
 /// `update` leaves for a period of 1 carry it, with KC, which steps one of them,
-/// and the two others it steps.
+/// and the two others it steps. A `peek` that keeps its step's rare arm carries it
+/// alone.
 #[test]
 fn only_a_step_with_a_period_1_exit_is_offered_to_the_caller() {
     let (mut offered, mut looping, mut composed) = (0, 0, 0);
@@ -1227,7 +1228,8 @@ fn only_a_step_with_a_period_1_exit_is_offered_to_the_caller() {
         let (update, peek) = ("    pub fn update(", "    pub fn peek(");
         let dispatched = s.contains("fn update_scalar(");
         assert_eq!(marked(update), rare && !dispatched, "{name}: update");
-        assert_eq!(marked(peek), rare && !loops(peek), "{name}: peek");
+        let keeps_arm = ["accbands", "mfi"].contains(&name.as_str());
+        assert_eq!(marked(peek), (rare || keeps_arm) && !loops(peek), "{name}: peek");
         if rare && !dispatched {
             assert_eq!(marked(&step_sig), !loops(&step_sig), "{name}: the step");
             offered += 1;

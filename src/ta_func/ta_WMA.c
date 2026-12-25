@@ -326,7 +326,7 @@ static void TA_WMA_ReleaseImpl( struct TA_WMA_Stream *sp )
 }
 
 /* Private function, not in public API. */
-static void TA_WMA_StepImpl( struct TA_WMA_Stream *sp, double inReal, double *outReal )
+static TA_STEP_INLINE void TA_WMA_StepImpl( struct TA_WMA_Stream *sp, double inReal, double *outReal )
 {
    int j;
    double tempReal;

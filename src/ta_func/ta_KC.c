@@ -26,6 +26,7 @@
  *  -------------------------------------------------------------------
  *  083126 MF,CC  First version (issue #273).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122426 MF,CC  Fix #762. A price that has not moved is on all three bands.
  */
 
 TA_LIB_API int TA_KC_Lookback( int optInTimePeriod, int optInATRPeriod, double optInNbDev )
@@ -81,14 +82,20 @@ TA_LIB_API TA_RetCode TA_KC( int    startIdx,
 {
    TA_RetCode retCode;
    int i;
+   int j;
+   int nbElement;
+   int rangeStep;
    int lookbackTotal;
    int emaLookback;
    int tpStartIdx;
    int tempBegIdx;
    int tempNbElement;
+   int atrBegIdx;
    double tempReal;
    double middle;
+   double nbDev;
    double *tempTP;
+   double *tempMid;
    double *tempATR;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
@@ -182,10 +189,7 @@ TA_LIB_API TA_RetCode TA_KC( int    startIdx,
       *outNBElement= 0;
       return retCode;
    }
-   /* The ATR consumes the price inputs before the moving average below writes
-    * the middle band, which may be aliased onto one of them.
-    */
-   retCode = TA_ATR(startIdx,endIdx,inHigh,inLow,inClose,optInATRPeriod,&tempBegIdx,&tempNbElement,tempATR);
+   retCode = TA_ATR(startIdx,endIdx,inHigh,inLow,inClose,optInATRPeriod,&atrBegIdx,&tempNbElement,tempATR);
    if( retCode != TA_SUCCESS )
    {
       free(tempTP);
@@ -194,10 +198,20 @@ TA_LIB_API TA_RetCode TA_KC( int    startIdx,
       *outNBElement= 0;
       return retCode;
    }
+   /* The search below reads the close, so the average does not go into the output
+    * that is it.
+    */
+   if( inClose == outRealMiddleBand )
+   {
+      tempMid = tempTP;
+   } else 
+   {
+      tempMid = outRealMiddleBand;
+   }
    /* tempTP is bar-tpStartIdx relative, where startIdx is emaLookback under
     * either seed: the moving average's first output lands where the ATR's is.
     */
-   retCode = TA_EMA(emaLookback,endIdx - tpStartIdx,tempTP,optInTimePeriod,outBegIdx,outNBElement,outRealMiddleBand);
+   retCode = TA_EMA(emaLookback,endIdx - tpStartIdx,tempTP,optInTimePeriod,outBegIdx,outNBElement,tempMid);
    if( retCode != TA_SUCCESS || *outNBElement == 0 )
    {
       free(tempTP);
@@ -206,10 +220,51 @@ TA_LIB_API TA_RetCode TA_KC( int    startIdx,
       return retCode;
    }
    *outBegIdx= startIdx;
-   for( i = 0; i < *outNBElement; i += 1 )
+   /* Bands of no width, no range left and the average within rounding of the
+    * close: the price has not moved, and the bands are on it (#762). An average
+    * still catching up is not within rounding, and stays. The range fades by at
+    * most half a bar from a period of 2 up, so one bar in 16 tells whether the
+    * next 15 can be there.
+    */
+   rangeStep = (optInATRPeriod > 1) ? 16 : 1;
+   i = 0;
+   while( i < *outNBElement )
+   {
+      if( tempATR[i] <= 0.000000001 * fabs(tempMid[i]) )
+      {
+         for( j = i; j < *outNBElement && (j < i + rangeStep || tempATR[j] <= 0.00000000000001 * fabs(tempMid[j])); j += 1 )
+         {
+            if( tempATR[j] <= 0.00000000000001 * fabs(tempMid[j]) )
+            {
+               middle = tempMid[j];
+               tempReal = tempATR[j] * optInNbDev;
+               if( middle + tempReal == middle - tempReal )
+               {
+                  if( fabs(middle - inClose[atrBegIdx + j]) <= 0.000000000004 * fabs(inClose[atrBegIdx + j]) )
+                  {
+                     tempMid[j] = inClose[atrBegIdx + j];
+                     tempATR[j] = 0.0;
+                  }
+               }
+            }
+         }
+         i = j;
+      } else 
+      {
+         i += rangeStep;
+      }
+   }
+   if( tempMid != outRealMiddleBand )
+   {
+      memmove(outRealMiddleBand,tempMid,*outNBElement * sizeof(double));
+   }
+   /* Read once: RyuJIT otherwise reloads both from the stack on every bar. */
+   nbElement = *outNBElement;
+   nbDev = optInNbDev;
+   for( i = 0; i < nbElement; i += 1 )
    {
       middle = outRealMiddleBand[i];
-      tempReal = tempATR[i] * optInNbDev;
+      tempReal = tempATR[i] * nbDev;
       outRealUpperBand[i] = middle + tempReal;
       outRealLowerBand[i] = middle - tempReal;
    }
@@ -234,14 +289,20 @@ TA_RetCode TA_S_KC( int    startIdx,
 {
    TA_RetCode retCode;
    int i;
+   int j;
+   int nbElement;
+   int rangeStep;
    int lookbackTotal;
    int emaLookback;
    int tpStartIdx;
    int tempBegIdx;
    int tempNbElement;
+   int atrBegIdx;
    double tempReal;
    double middle;
+   double nbDev;
    double *tempTP;
+   double *tempMid;
    double *tempATR;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
@@ -322,7 +383,7 @@ TA_RetCode TA_S_KC( int    startIdx,
       *outNBElement= 0;
       return retCode;
    }
-   retCode = TA_S_ATR(startIdx,endIdx,inHigh,inLow,inClose,optInATRPeriod,&tempBegIdx,&tempNbElement,tempATR);
+   retCode = TA_S_ATR(startIdx,endIdx,inHigh,inLow,inClose,optInATRPeriod,&atrBegIdx,&tempNbElement,tempATR);
    if( retCode != TA_SUCCESS )
    {
       free(tempTP);
@@ -331,7 +392,14 @@ TA_RetCode TA_S_KC( int    startIdx,
       *outNBElement= 0;
       return retCode;
    }
-   retCode = TA_EMA(emaLookback,endIdx - tpStartIdx,tempTP,optInTimePeriod,outBegIdx,outNBElement,outRealMiddleBand);
+   if( 0 )
+   {
+      tempMid = tempTP;
+   } else 
+   {
+      tempMid = outRealMiddleBand;
+   }
+   retCode = TA_EMA(emaLookback,endIdx - tpStartIdx,tempTP,optInTimePeriod,outBegIdx,outNBElement,tempMid);
    if( retCode != TA_SUCCESS || *outNBElement == 0 )
    {
       free(tempTP);
@@ -340,10 +408,44 @@ TA_RetCode TA_S_KC( int    startIdx,
       return retCode;
    }
    *outBegIdx= startIdx;
-   for( i = 0; i < *outNBElement; i += 1 )
+   rangeStep = (optInATRPeriod > 1) ? 16 : 1;
+   i = 0;
+   while( i < *outNBElement )
+   {
+      if( tempATR[i] <= 0.000000001 * fabs(tempMid[i]) )
+      {
+         for( j = i; j < *outNBElement && (j < i + rangeStep || tempATR[j] <= 0.00000000000001 * fabs(tempMid[j])); j += 1 )
+         {
+            if( tempATR[j] <= 0.00000000000001 * fabs(tempMid[j]) )
+            {
+               middle = tempMid[j];
+               tempReal = tempATR[j] * optInNbDev;
+               if( middle + tempReal == middle - tempReal )
+               {
+                  if( fabs(middle - (double)inClose[atrBegIdx + j]) <= 0.000000000004 * fabs((double)inClose[atrBegIdx + j]) )
+                  {
+                     tempMid[j] = (double)inClose[atrBegIdx + j];
+                     tempATR[j] = 0.0;
+                  }
+               }
+            }
+         }
+         i = j;
+      } else 
+      {
+         i += rangeStep;
+      }
+   }
+   if( tempMid != outRealMiddleBand )
+   {
+      memmove(outRealMiddleBand,tempMid,*outNBElement * sizeof(double));
+   }
+   nbElement = *outNBElement;
+   nbDev = optInNbDev;
+   for( i = 0; i < nbElement; i += 1 )
    {
       middle = outRealMiddleBand[i];
-      tempReal = tempATR[i] * optInNbDev;
+      tempReal = tempATR[i] * nbDev;
       outRealUpperBand[i] = middle + tempReal;
       outRealLowerBand[i] = middle - tempReal;
    }
@@ -353,6 +455,8 @@ TA_RetCode TA_S_KC( int    startIdx,
 }
 
 /**** Streaming API *****/
+
+/* Using kc_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
 struct TA_KC_Stream {
    /* The bars this handle has an output for (see TA_KC_OutRange). */
@@ -400,6 +504,19 @@ static TA_RetCode TA_KC_StepImpl( struct TA_KC_Stream *sp, double inHigh, double
    tempReal = cur_tempATR * sp->optInNbDev;
    cur_outRealUpperBand = middle + tempReal;
    cur_outRealLowerBand = middle - tempReal;
+   /* Combine map (batch tail, per bar). */
+   if( cur_outRealUpperBand == cur_outRealLowerBand )
+   {
+      if( cur_tempATR <= 0.00000000000001 * fabs(cur_outRealMiddleBand) )
+      {
+         if( fabs(cur_outRealMiddleBand - inClose) <= 0.000000000004 * fabs(inClose) )
+         {
+            cur_outRealUpperBand = inClose;
+            cur_outRealMiddleBand = inClose;
+            cur_outRealLowerBand = inClose;
+         }
+      }
+   }
    *outRealUpperBand = cur_outRealUpperBand;
    *outRealMiddleBand = cur_outRealMiddleBand;
    *outRealLowerBand = cur_outRealLowerBand;
@@ -421,6 +538,7 @@ static TA_OPEN_INLINE TA_RetCode TA_KC_OpenBody( struct TA_KC_Stream **stream, c
    TA_EMA_Stream *sub2;
    int lagNb0;
    int lagNb1;
+   int lagNb2;
 
    endIdx = historyLen - 1;
    dummyBegIdx = 0;
@@ -431,6 +549,7 @@ static TA_OPEN_INLINE TA_RetCode TA_KC_OpenBody( struct TA_KC_Stream **stream, c
    sub2 = NULL;
    lagNb0 = 0;
    lagNb1 = 0;
+   lagNb2 = 0;
    if( outStride ) sc_outRealUpperBand = outRealUpperBand;
    else
    {
@@ -458,6 +577,7 @@ static TA_OPEN_INLINE TA_RetCode TA_KC_OpenBody( struct TA_KC_Stream **stream, c
       int tpStartIdx;
       int tempBegIdx;
       int tempNbElement;
+      int atrBegIdx;
       double tempReal;
       double middle;
       double *tempTP;
@@ -509,6 +629,7 @@ static TA_OPEN_INLINE TA_RetCode TA_KC_OpenBody( struct TA_KC_Stream **stream, c
          free( tempTP ); TA_TYPPRICE_Close( sub0 ); TA_ATR_Close( sub1 ); TA_EMA_Close( sub2 ); if( !outStride ) TA_Free( sc_outRealUpperBand ); if( !outStride ) TA_Free( sc_outRealMiddleBand ); if( !outStride ) TA_Free( sc_outRealLowerBand );
          return TA_ALLOC_ERR;
       }
+      lagNb0 = endIdx + 1;
       /* Sub-stream 0: typprice over `inHigh, inLow, inClose`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       {
@@ -531,14 +652,11 @@ static TA_OPEN_INLINE TA_RetCode TA_KC_OpenBody( struct TA_KC_Stream **stream, c
          TA_TYPPRICE_Close( sub0 ); TA_ATR_Close( sub1 ); TA_EMA_Close( sub2 ); if( !outStride ) TA_Free( sc_outRealUpperBand ); if( !outStride ) TA_Free( sc_outRealMiddleBand ); if( !outStride ) TA_Free( sc_outRealLowerBand );
          return retCode;
       }
-      lagNb0 = tempNbElement;
-      /* The ATR consumes the price inputs before the moving average below writes
-       * the middle band, which may be aliased onto one of them.
-       */
+      lagNb1 = tempNbElement;
       /* Sub-stream 1: atr over `inHigh, inLow, inClose`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       {
-         subRc = TA_ATR_OpenAndFillInternal( &sub1, inHigh, inLow, inClose, (startIdx), (endIdx) + 1, optInATRPeriod, &tempBegIdx, &tempNbElement, tempATR );
+         subRc = TA_ATR_OpenAndFillInternal( &sub1, inHigh, inLow, inClose, (startIdx), (endIdx) + 1, optInATRPeriod, &atrBegIdx, &tempNbElement, tempATR );
          if( TA_UNLIKELY(subRc != TA_SUCCESS) )
          {
             free(tempTP);
@@ -557,7 +675,7 @@ static TA_OPEN_INLINE TA_RetCode TA_KC_OpenBody( struct TA_KC_Stream **stream, c
          TA_TYPPRICE_Close( sub0 ); TA_ATR_Close( sub1 ); TA_EMA_Close( sub2 ); if( !outStride ) TA_Free( sc_outRealUpperBand ); if( !outStride ) TA_Free( sc_outRealMiddleBand ); if( !outStride ) TA_Free( sc_outRealLowerBand );
          return retCode;
       }
-      lagNb1 = tempNbElement;
+      lagNb2 = tempNbElement;
       /* tempTP is bar-tpStartIdx relative, where startIdx is emaLookback under
        * either seed: the moving average's first output lands where the ATR's is.
        */
@@ -573,7 +691,7 @@ static TA_OPEN_INLINE TA_RetCode TA_KC_OpenBody( struct TA_KC_Stream **stream, c
             return subRc;
          }
       }
-      if( TA_UNLIKELY(lagNb0 - 1 - (endIdx - tpStartIdx) != 0) )
+      if( TA_UNLIKELY(lagNb1 - 1 - (endIdx - tpStartIdx) != 0) )
       {
          free(tempTP);
          free(tempATR);
@@ -597,7 +715,7 @@ static TA_OPEN_INLINE TA_RetCode TA_KC_OpenBody( struct TA_KC_Stream **stream, c
          *outBegIdx = 0; *outNBElement = 0; TA_TYPPRICE_Close( sub0 ); TA_ATR_Close( sub1 ); TA_EMA_Close( sub2 ); if( !outStride ) TA_Free( sc_outRealUpperBand ); if( !outStride ) TA_Free( sc_outRealMiddleBand ); if( !outStride ) TA_Free( sc_outRealLowerBand );
          return TA_INSUFFICIENT_HISTORY;
       }
-      if( TA_UNLIKELY(lagNb1 - dummyNBElement != 0) )
+      if( TA_UNLIKELY(lagNb2 - dummyNBElement != 0) )
       {
          free(tempTP);
          free(tempATR);
@@ -610,6 +728,43 @@ static TA_OPEN_INLINE TA_RetCode TA_KC_OpenBody( struct TA_KC_Stream **stream, c
          tempReal = tempATR[i] * optInNbDev;
          sc_outRealUpperBand[i] = middle + tempReal;
          sc_outRealLowerBand[i] = middle - tempReal;
+      }
+      /* The base's test, the width first: it costs a bar of a moving price least. */
+      if( TA_UNLIKELY(dummyNBElement < 1) )
+      {
+         free(tempTP);
+         free(tempATR);
+         *outBegIdx = 0; *outNBElement = 0; TA_TYPPRICE_Close( sub0 ); TA_ATR_Close( sub1 ); TA_EMA_Close( sub2 ); if( !outStride ) TA_Free( sc_outRealUpperBand ); if( !outStride ) TA_Free( sc_outRealMiddleBand ); if( !outStride ) TA_Free( sc_outRealLowerBand );
+         return TA_INSUFFICIENT_HISTORY;
+      }
+      if( TA_UNLIKELY(lagNb2 - dummyNBElement != 0) )
+      {
+         free(tempTP);
+         free(tempATR);
+         TA_TYPPRICE_Close( sub0 ); TA_ATR_Close( sub1 ); TA_EMA_Close( sub2 ); if( !outStride ) TA_Free( sc_outRealUpperBand ); if( !outStride ) TA_Free( sc_outRealMiddleBand ); if( !outStride ) TA_Free( sc_outRealLowerBand );
+         return TA_INTERNAL_ERROR(607);
+      }
+      if( TA_UNLIKELY(lagNb0 - dummyNBElement - atrBegIdx != 0) )
+      {
+         free(tempTP);
+         free(tempATR);
+         TA_TYPPRICE_Close( sub0 ); TA_ATR_Close( sub1 ); TA_EMA_Close( sub2 ); if( !outStride ) TA_Free( sc_outRealUpperBand ); if( !outStride ) TA_Free( sc_outRealMiddleBand ); if( !outStride ) TA_Free( sc_outRealLowerBand );
+         return TA_INTERNAL_ERROR(608);
+      }
+      for( i = 0; i < dummyNBElement; i += 1 )
+      {
+         if( sc_outRealUpperBand[i] == sc_outRealLowerBand[i] )
+         {
+            if( tempATR[i] <= 0.00000000000001 * fabs(sc_outRealMiddleBand[i]) )
+            {
+               if( fabs(sc_outRealMiddleBand[i] - inClose[atrBegIdx + i]) <= 0.000000000004 * fabs(inClose[atrBegIdx + i]) )
+               {
+                  sc_outRealUpperBand[i] = inClose[atrBegIdx + i];
+                  sc_outRealMiddleBand[i] = inClose[atrBegIdx + i];
+                  sc_outRealLowerBand[i] = inClose[atrBegIdx + i];
+               }
+            }
+         }
       }
       free(tempTP);
       free(tempATR);
@@ -785,6 +940,19 @@ TA_LIB_API TA_RetCode TA_KC_Peek( const TA_KC_Stream *stream, double inHigh, dou
    tempReal = cur_tempATR * sp->optInNbDev;
    cur_outRealUpperBand = middle + tempReal;
    cur_outRealLowerBand = middle - tempReal;
+   /* Combine map (batch tail, per bar). */
+   if( cur_outRealUpperBand == cur_outRealLowerBand )
+   {
+      if( cur_tempATR <= 0.00000000000001 * fabs(cur_outRealMiddleBand) )
+      {
+         if( fabs(cur_outRealMiddleBand - inClose) <= 0.000000000004 * fabs(inClose) )
+         {
+            cur_outRealUpperBand = inClose;
+            cur_outRealMiddleBand = inClose;
+            cur_outRealLowerBand = inClose;
+         }
+      }
+   }
    *outRealUpperBand = cur_outRealUpperBand;
    *outRealMiddleBand = cur_outRealMiddleBand;
    *outRealLowerBand = cur_outRealLowerBand;

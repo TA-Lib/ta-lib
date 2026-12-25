@@ -24,6 +24,7 @@
  *  -------------------------------------------------------------------
  *  083126 MF,CC  First version (issue #273).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122426 MF,CC  Fix #762. A price that has not moved is on all three bands.
  */
 
 // Import types from parent module
@@ -156,11 +157,16 @@ impl Core {
         let mut startIdx = startIdx;
         let mut retCode: RetCode = RetCode::Success;
         let mut i: usize = 0_usize;
+        let mut j: usize = 0_usize;
+        let mut nbElement: usize = 0_usize;
+        let mut rangeStep: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
         let mut emaLookback: usize = 0_usize;
         let mut tpStartIdx: usize = 0_usize;
+        let mut atrBegIdx: usize = 0_usize;
         let mut tempReal: f64 = 0.0_f64;
         let mut middle: f64 = 0.0_f64;
+        let mut nbDev: f64 = 0.0_f64;
         let mut tempTP: Vec<f64> = Vec::new();
         let mut tempATR: Vec<f64> = Vec::new();
         emaLookback = self.ema_lookback(optInTimePeriod).unwrap_or(usize::MAX);
@@ -192,9 +198,16 @@ impl Core {
         tempTP = vec![0.0_f64; ((endIdx - tpStartIdx + 1) * 1) as usize];
         tempATR = vec![0.0_f64; ((endIdx - startIdx + 1) * 1) as usize];
         let _xr0 = match self.typprice(tpStartIdx, endIdx, inHigh, inLow, inClose, &mut tempTP[..]) { Ok(_r) => _r, Err(_e) => return _e };
-        // The ATR consumes the price inputs before the moving average below writes
-        // the middle band, which may be aliased onto one of them.
         let _xr1 = match self.atr(startIdx, endIdx, inHigh, inLow, inClose, optInATRPeriod, &mut tempATR[..]) { Ok(_r) => _r, Err(_e) => return _e };
+        atrBegIdx = _xr1.beg_idx;
+        // The search below reads the close, so the average does not go into the output
+        // that is it.
+        // Rust: C's pointer election here is a rename, so the calculation runs
+        // directly in the caller's slices:
+        //   C's `tempMid` is `outRealMiddleBand`
+        // C's aliasing arms and any guard or copy-back they need are
+        // unreachable here: `&[T]` and `&mut [T]` parameters can never
+        // overlap, and neither can two `&mut [T]`. See issue #146.
         // tempTP is bar-tpStartIdx relative, where startIdx is emaLookback under
         // either seed: the moving average's first output lands where the ATR's is.
         let _xr2 = match self.ema(emaLookback, endIdx - tpStartIdx, &tempTP, optInTimePeriod, outRealMiddleBand) { Ok(_r) => _r, Err(_e) => return _e };
@@ -206,16 +219,48 @@ impl Core {
             return retCode;
         }
         *outBegIdx = startIdx;
+        // Bands of no width, no range left and the average within rounding of the
+        // close: the price has not moved, and the bands are on it (#762). An average
+        // still catching up is not within rounding, and stays. The range fades by at
+        // most half a bar from a period of 2 up, so one bar in 16 tells whether the
+        // next 15 can be there.
+        rangeStep = if optInATRPeriod > 1 { 16 } else { 1 };
         i = 0;
-        if i < *outNBElement {
-            let _wn: usize = *outNBElement - i;
+        while i < *outNBElement {
+            if tempATR[i] <= 0.000000001 * outRealMiddleBand[i].abs() {
+                // for( j = i; j < (*outNBElement) && (j < i + rangeStep || tempATR[j] <= 0.00000000000001 * (outRealMiddleBand[j]).abs()); j += 1 )
+                j = i;
+                while j < *outNBElement && (j < i + rangeStep || tempATR[j] <= 0.00000000000001 * outRealMiddleBand[j].abs()) {
+                    if tempATR[j] <= 0.00000000000001 * outRealMiddleBand[j].abs() {
+                        middle = outRealMiddleBand[j];
+                        tempReal = tempATR[j] * optInNbDev;
+                        if middle + tempReal == middle - tempReal {
+                            if (middle - inClose[atrBegIdx + j]).abs() <= 0.000000000004 * inClose[atrBegIdx + j].abs() {
+                                outRealMiddleBand[j] = inClose[atrBegIdx + j] as f64;
+                                tempATR[j] = 0.0;
+                            }
+                        }
+                    }
+                    j += 1;
+                }
+                i = j;
+            } else {
+                i += rangeStep;
+            }
+        }
+        // Read once: RyuJIT otherwise reloads both from the stack on every bar.
+        nbElement = *outNBElement;
+        nbDev = optInNbDev;
+        i = 0;
+        if i < nbElement {
+            let _wn: usize = nbElement - i;
             let _w0 = &mut outRealLowerBand[i..][.._wn];
             let _w1 = &outRealMiddleBand[i..][.._wn];
             let _w2 = &mut outRealUpperBand[i..][.._wn];
             let _w3 = &tempATR[i..][.._wn];
             for _wk in 0.._wn {
                 middle = _w1[_wk];
-                tempReal = _w3[_wk] * optInNbDev;
+                tempReal = _w3[_wk] * nbDev;
                 _w2[_wk] = middle + tempReal;
                 _w0[_wk] = middle - tempReal;
             }
@@ -379,6 +424,8 @@ impl Core {
 }
 /**** Streaming API *****/
 
+/* Using kc_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /// Live KC stream: one value per closed bar, bit-identical to [`Core::kc`]
 /// over the same series. Open with [`Core::kc_open`]; dropping the handle
 /// closes the stream. Cloning it forks an independent stream.
@@ -445,6 +492,16 @@ impl Core {
         tempReal = cur_tempATR * sp.optInNbDev;
         cur_outRealUpperBand = middle + tempReal;
         cur_outRealLowerBand = middle - tempReal;
+        // Combine map (batch tail, per bar).
+        if cur_outRealUpperBand == cur_outRealLowerBand {
+            if cur_tempATR <= 0.00000000000001 * cur_outRealMiddleBand.abs() {
+                if (cur_outRealMiddleBand - inClose).abs() <= 0.000000000004 * inClose.abs() {
+                    cur_outRealUpperBand = inClose;
+                    cur_outRealMiddleBand = inClose;
+                    cur_outRealLowerBand = inClose;
+                }
+            }
+        }
         *outRealUpperBand = cur_outRealUpperBand;
         *outRealMiddleBand = cur_outRealMiddleBand;
         *outRealLowerBand = cur_outRealLowerBand;
@@ -499,12 +556,14 @@ impl Core {
             if outStride == 1 { &mut *outRealLowerBand } else { &mut owned_sc_outRealLowerBand };
         let mut lagNb0: i64 = 0;
         let mut lagNb1: i64 = 0;
+        let mut lagNb2: i64 = 0;
         let mut i: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
         let mut emaLookback: usize = 0_usize;
         let mut tpStartIdx: usize = 0_usize;
         let mut tempBegIdx: usize = 0_usize;
         let mut tempNbElement: usize = 0_usize;
+        let mut atrBegIdx: usize = 0_usize;
         let mut tempReal: f64 = 0.0_f64;
         let mut middle: f64 = 0.0_f64;
         let mut tempTP: Vec<f64> = Vec::new();
@@ -537,22 +596,21 @@ impl Core {
         }
         tempTP = vec![0.0_f64; ((endIdx - tpStartIdx + 1) * 1) as usize];
         tempATR = vec![0.0_f64; ((endIdx - startIdx + 1) * 1) as usize];
+        lagNb0 = (endIdx + 1) as i64;
         // Sub-stream 0: typprice over `inHigh, inLow, inClose`, warmed from bar 0 up to the
         // sub-call's own startIdx (the seeding point).
         let sub0 = self.typprice_open_and_fill_internal(&inHigh[..(endIdx as usize) + 1], &inLow[..(endIdx as usize) + 1], &inClose[..(endIdx as usize) + 1], tpStartIdx as usize, &mut tempBegIdx, &mut tempNbElement, &mut tempTP[..])?;
-        lagNb0 = tempNbElement as i64;
-        // The ATR consumes the price inputs before the moving average below writes
-        // the middle band, which may be aliased onto one of them.
+        lagNb1 = tempNbElement as i64;
         // Sub-stream 1: atr over `inHigh, inLow, inClose`, warmed from bar 0 up to the
         // sub-call's own startIdx (the seeding point).
-        let sub1 = self.atr_open_and_fill_internal(&inHigh[..(endIdx as usize) + 1], &inLow[..(endIdx as usize) + 1], &inClose[..(endIdx as usize) + 1], startIdx as usize, optInATRPeriod, &mut tempBegIdx, &mut tempNbElement, &mut tempATR[..])?;
-        lagNb1 = tempNbElement as i64;
+        let sub1 = self.atr_open_and_fill_internal(&inHigh[..(endIdx as usize) + 1], &inLow[..(endIdx as usize) + 1], &inClose[..(endIdx as usize) + 1], startIdx as usize, optInATRPeriod, &mut atrBegIdx, &mut tempNbElement, &mut tempATR[..])?;
+        lagNb2 = tempNbElement as i64;
         // tempTP is bar-tpStartIdx relative, where startIdx is emaLookback under
         // either seed: the moving average's first output lands where the ATR's is.
         // Sub-stream 2: ema over `tempTP`, warmed from bar 0 up to the
         // sub-call's own startIdx (the seeding point).
         let sub2 = self.ema_open_and_fill_internal(&tempTP[..((endIdx - tpStartIdx) as usize) + 1], emaLookback as usize, optInTimePeriod, outBegIdx, outNBElement, &mut sc_outRealMiddleBand[..])?;
-        if lagNb0 - 1 - ((endIdx - tpStartIdx) as i64) != 0 {
+        if lagNb1 - 1 - ((endIdx - tpStartIdx) as i64) != 0 {
             return Err(RetCode::InternalError);
         }
         if *outNBElement == 0 {
@@ -563,7 +621,7 @@ impl Core {
         if (*outNBElement as i64) < 1 {
             return Err(RetCode::InsufficientHistory);
         }
-        if lagNb1 - (*outNBElement as i64) != 0 {
+        if lagNb2 - (*outNBElement as i64) != 0 {
             return Err(RetCode::InternalError);
         }
         // for( i = 0; i < (*outNBElement); i += 1 )
@@ -573,6 +631,30 @@ impl Core {
             tempReal = tempATR[i] * optInNbDev;
             sc_outRealUpperBand[i] = middle + tempReal;
             sc_outRealLowerBand[i] = middle - tempReal;
+            i += 1;
+        }
+        // The base's test, the width first: it costs a bar of a moving price least.
+        if (*outNBElement as i64) < 1 {
+            return Err(RetCode::InsufficientHistory);
+        }
+        if lagNb2 - (*outNBElement as i64) != 0 {
+            return Err(RetCode::InternalError);
+        }
+        if lagNb0 - (*outNBElement as i64) - (atrBegIdx as i64) != 0 {
+            return Err(RetCode::InternalError);
+        }
+        // for( i = 0; i < (*outNBElement); i += 1 )
+        i = 0;
+        while i < *outNBElement {
+            if sc_outRealUpperBand[i] == sc_outRealLowerBand[i] {
+                if tempATR[i] <= 0.00000000000001 * sc_outRealMiddleBand[i].abs() {
+                    if (sc_outRealMiddleBand[i] - inClose[atrBegIdx + i]).abs() <= 0.000000000004 * inClose[atrBegIdx + i].abs() {
+                        sc_outRealUpperBand[i] = inClose[atrBegIdx + i];
+                        sc_outRealMiddleBand[i] = inClose[atrBegIdx + i];
+                        sc_outRealLowerBand[i] = inClose[atrBegIdx + i];
+                    }
+                }
+            }
             i += 1;
         }
 
@@ -823,6 +905,16 @@ impl KcStream {
             tempReal = cur_tempATR * sp.optInNbDev;
             cur_outRealUpperBand = middle + tempReal;
             cur_outRealLowerBand = middle - tempReal;
+            // Combine map (batch tail, per bar).
+            if cur_outRealUpperBand == cur_outRealLowerBand {
+                if cur_tempATR <= 0.00000000000001 * cur_outRealMiddleBand.abs() {
+                    if (cur_outRealMiddleBand - inClose).abs() <= 0.000000000004 * inClose.abs() {
+                        cur_outRealUpperBand = inClose;
+                        cur_outRealMiddleBand = inClose;
+                        cur_outRealLowerBand = inClose;
+                    }
+                }
+            }
             *outRealUpperBand = cur_outRealUpperBand;
             *outRealMiddleBand = cur_outRealMiddleBand;
             *outRealLowerBand = cur_outRealLowerBand;

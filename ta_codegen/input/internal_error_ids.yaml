@@ -18,7 +18,7 @@
 # Written by `ta_codegen generate`. Do not renumber by hand -- the number is
 # the only thing a bug report carries, and it has to mean the same guard in the
 # next release as it did in the last.
-next: 607
+next: 609
 sites:
   AC.cbsize.oscBuffer: 184
   AC.circbuf.oscBuffer: 181
@@ -45,7 +45,6 @@ sites:
   AROONOSC.circbuf.sufLowestIdx: 600
   AROONOSC.extrema: 189
   AVGDEV.wincap.i: 190
-  BBANDS.lagzero.tempBuffer1.1.copy0: 521
   BETA.extrema: 191
   CCI.cbsize.circBuffer: 193
   CCI.circbuf.circBuffer: 192
@@ -252,7 +251,9 @@ sites:
   ICHIMOKU.lagzero.tempT.1.sub3: 526
   IMI.wincap.i: 337
   KAMA.ringcap.trailingIdx: 338
+  KC.lagzero.inClose.1.map1.r0: 608
   KC.lagzero.tempATR.1.map0.r0: 532
+  KC.lagzero.tempATR.1.map1.r0: 607
   KC.lagzero.tempTP.1.sub2: 531
   KST.cbsize.ring1: 451
   KST.cbsize.ring2: 452

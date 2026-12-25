@@ -1353,6 +1353,7 @@ static int sv_steq_TA_BBANDS( const struct TA_BBANDS_Stream *a, const struct TA_
    if( a->sub0 && sv_steq_TA_MA( a->sub0, b->sub0, w, z ) ) return 1;
    if( (a->sub1 == NULL) != (b->sub1 == NULL) ) { *w = "sub1"; return 1; }
    if( a->sub1 && sv_steq_TA_STDDEV( a->sub1, b->sub1, w, z ) ) return 1;
+   if( a->isSma != b->isSma ) { *w = "isSma"; return 1; }
    return 0;
 }
 

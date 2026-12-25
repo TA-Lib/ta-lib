@@ -68,6 +68,16 @@
    #define TA_OPEN_INLINE
 #endif
 
+/* A step with a rare arm: the arm counts against the size at which a compiler
+ * stops inlining the step into Update, though it hardly runs. A hint only. */
+#if defined( __GNUC__ )
+   #define TA_STEP_INLINE __inline__
+#elif defined( _MSC_VER )
+   #define TA_STEP_INLINE __inline
+#else
+   #define TA_STEP_INLINE
+#endif
+
 /* Provides an equivalent to standard "math.h" functions. */
 #define std_floor floor
 #define std_ceil  ceil

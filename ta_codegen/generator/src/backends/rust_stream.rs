@@ -739,7 +739,7 @@ fn fma_dispatch_stream(o: &mut String, func: &FuncDef, open_keeps_one_path: bool
     if !open_keeps_one_path {
         fma_dispatch_open(o, func);
     }
-    if offered {
+    if offered || peek_keeps_rare_arm(o, func) {
         let (line, end) = method_at(o, "    pub fn peek(").unwrap_or_else(|| panic!("{}: no `peek`", func.name));
         if !has_loop(&o[line..end]) {
             mark_inline(o, line);
@@ -764,6 +764,20 @@ fn fma_dispatch_stream(o: &mut String, func: &FuncDef, open_keeps_one_path: bool
     };
     let trio = dispatch_trio(&o[line..end], "update");
     o.replace_range(line..end, &trio);
+}
+
+/// Whether `peek` evaluates a branch the step marks rare: that arm alone can take
+/// it past the size rustc offers another crate unasked, which doubles its time.
+fn peek_keeps_rare_arm(o: &str, func: &FuncDef) -> bool {
+    let (Some((s, s_end)), Some((p, p_end))) =
+        (method_at(o, &format!("    fn {}_step_impl(", snake(func))), method_at(o, "    pub fn peek("))
+    else {
+        return false;
+    };
+    let step: Vec<&str> = o[s..s_end].lines().map(str::trim).collect();
+    step.windows(2).any(|w| {
+        w[1] == "unlikely_arm();" && w[0].starts_with("if ") && o[p..p_end].lines().any(|l| l.trim() == w[0])
+    })
 }
 
 /// `#[inline]` on the method at `line`, for the functions whose `update` leaves

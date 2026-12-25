@@ -358,7 +358,7 @@ static void TA_ER_ReleaseImpl( struct TA_ER_Stream *sp )
 }
 
 /* Private function, not in public API. */
-static void TA_ER_StepImpl( struct TA_ER_Stream *sp, double inReal, double *outReal )
+static TA_STEP_INLINE void TA_ER_StepImpl( struct TA_ER_Stream *sp, double inReal, double *outReal )
 {
    int live;
    double periodROC;

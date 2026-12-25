@@ -6,6 +6,8 @@
 
 package talib
 
+import "math"
+
 // float64(x*y) and float64(<literal>) round where C rounds: without the
 // conversion Go may fuse a product into a multiply-add, or fold a constant
 // expression exactly, and the last bit then differs from C's.
@@ -42,12 +44,18 @@ func (c *Core) kcLookback(optInTimePeriod, optInATRPeriod int32, optInNbDev floa
 func (c *Core) kcImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64, optInTimePeriod, optInATRPeriod int32, optInNbDev float64, outBegIdx, outNBElement *int32, outRealUpperBand, outRealMiddleBand, outRealLowerBand []float64) RetCode {
 	var retCode RetCode
 	var i int32
+	var j int32
+	var nbElement int32
+	var rangeStep int32
 	var lookbackTotal int32
 	var emaLookback int32
 	var tpStartIdx int32
+	var atrBegIdx int32
 	var tempReal float64
 	var middle float64
+	var nbDev float64
 	var tempTP []float64
+	var tempMid []float64
 	var tempATR []float64
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
@@ -96,12 +104,18 @@ func (c *Core) kcImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64, 
 		return _E0.(RetCode)
 	}
 	retCode = Success
-	_, _E1 := c.ATR(int(startIdx), int(endIdx), inHigh, inLow, inClose, int(optInATRPeriod), tempATR)
+	_X1, _E1 := c.ATR(int(startIdx), int(endIdx), inHigh, inLow, inClose, int(optInATRPeriod), tempATR)
 	if _E1 != nil {
 		return _E1.(RetCode)
 	}
+	atrBegIdx = int32(_X1.BegIdx)
 	retCode = Success
-	_X2, _E2 := c.EMA(int(emaLookback), int(endIdx-tpStartIdx), tempTP, int(optInTimePeriod), outRealMiddleBand)
+	if sameStart(inClose, outRealMiddleBand) {
+		tempMid = tempTP
+	} else {
+		tempMid = outRealMiddleBand
+	}
+	_X2, _E2 := c.EMA(int(emaLookback), int(endIdx-tpStartIdx), tempTP, int(optInTimePeriod), tempMid)
 	if _E2 != nil {
 		return _E2.(RetCode)
 	}
@@ -113,16 +127,45 @@ func (c *Core) kcImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64, 
 		return retCode
 	}
 	*outBegIdx = startIdx
+	var _T3 int32
+	if optInATRPeriod > 1 {
+		_T3 = 16
+	} else {
+		_T3 = 1
+	}
+	rangeStep = _T3
 	i = 0
-	if _n3 := int(*outNBElement) - int(i); _n3 > 0 {
-		_r5 := outRealMiddleBand[i:][:_n3]
-		_r6 := outRealUpperBand[i:][:_n3]
-		_r7 := outRealLowerBand[i:][:_n3]
-		for _k4 := range _r5 {
-			middle = _r5[_k4]
-			tempReal = float64(tempATR[i+int32(_k4)] * optInNbDev)
-			_r6[_k4] = middle + tempReal
-			_r7[_k4] = middle - tempReal
+	for i < *outNBElement {
+		if tempATR[i] <= float64(1e-9*math.Abs(tempMid[i])) {
+			for j = i; j < *outNBElement && (j < i+rangeStep || tempATR[j] <= float64(1e-14*math.Abs(tempMid[j]))); j += 1 {
+				if tempATR[j] <= float64(1e-14*math.Abs(tempMid[j])) {
+					middle = tempMid[j]
+					tempReal = float64(tempATR[j] * optInNbDev)
+					if middle+tempReal == middle-tempReal && math.Abs(middle-inClose[atrBegIdx+j]) <= float64(4e-12*math.Abs(inClose[atrBegIdx+j])) {
+						tempMid[j] = inClose[atrBegIdx+j]
+						tempATR[j] = 0.0
+					}
+				}
+			}
+			i = j
+		} else {
+			i += rangeStep
+		}
+	}
+	if !sameStart(tempMid, outRealMiddleBand) {
+		copy(outRealMiddleBand, tempMid[:*outNBElement])
+	}
+	nbElement = *outNBElement
+	nbDev = optInNbDev
+	i = 0
+	if _n4 := int(nbElement) - int(i); _n4 > 0 {
+		_r6 := outRealUpperBand[i:][:_n4]
+		_r7 := outRealLowerBand[i:][:_n4]
+		for _k5 := range _r6 {
+			middle = outRealMiddleBand[i+int32(_k5)]
+			tempReal = float64(tempATR[i+int32(_k5)] * nbDev)
+			_r6[_k5] = middle + tempReal
+			_r7[_k5] = middle - tempReal
 		}
 	}
 	return Success
@@ -252,6 +295,8 @@ func (c *Core) KC(startIdx, endIdx int, inHigh, inLow, inClose []float64, optInT
 	return OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }
 
+// Using kc_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES}
+
 // KCStream is a live KC over a growing series: [KCStream.Update] takes each new
 // closed bar and returns the values [Core.KC] computes at that bar over the
 // same series. Open one with [Core.KCOpen] or [Core.KCOpenAndFill].
@@ -324,6 +369,11 @@ func (sp *KCStream) Update(inHigh, inLow, inClose float64) (float64, float64, fl
 	tempReal = float64(cur_tempATR * sp.optInNbDev)
 	cur_outRealUpperBand = middle + tempReal
 	cur_outRealLowerBand = middle - tempReal
+	if cur_outRealUpperBand == cur_outRealLowerBand && cur_tempATR <= float64(1e-14*math.Abs(cur_outRealMiddleBand)) && math.Abs(cur_outRealMiddleBand-inClose) <= float64(4e-12*math.Abs(inClose)) {
+		cur_outRealUpperBand = inClose
+		cur_outRealMiddleBand = inClose
+		cur_outRealLowerBand = inClose
+	}
 	sp.cur_outRealUpperBand = cur_outRealUpperBand
 	sp.cur_outRealMiddleBand = cur_outRealMiddleBand
 	sp.cur_outRealLowerBand = cur_outRealLowerBand
@@ -362,6 +412,11 @@ func (sp *KCStream) Peek(inHigh, inLow, inClose float64) (float64, float64, floa
 	tempReal = float64(cur_tempATR * sp.optInNbDev)
 	cur_outRealUpperBand = middle + tempReal
 	cur_outRealLowerBand = middle - tempReal
+	if cur_outRealUpperBand == cur_outRealLowerBand && cur_tempATR <= float64(1e-14*math.Abs(cur_outRealMiddleBand)) && math.Abs(cur_outRealMiddleBand-inClose) <= float64(4e-12*math.Abs(inClose)) {
+		cur_outRealUpperBand = inClose
+		cur_outRealMiddleBand = inClose
+		cur_outRealLowerBand = inClose
+	}
 	return cur_outRealUpperBand, cur_outRealMiddleBand, cur_outRealLowerBand, nil
 }
 
@@ -388,6 +443,7 @@ func (c *Core) kcOpenImpl(sp *KCStream, inHigh, inLow, inClose []float64, startI
 	var tpStartIdx int32
 	var tempBegIdx int32
 	var tempNbElement int32
+	var atrBegIdx int32
 	var tempReal float64
 	var middle float64
 	var tempTP []float64
@@ -443,6 +499,7 @@ func (c *Core) kcOpenImpl(sp *KCStream, inHigh, inLow, inClose []float64, startI
 	}
 	lagNb0 := int32(0)
 	lagNb1 := int32(0)
+	lagNb2 := int32(0)
 	emaLookback = c.emaLookback(optInTimePeriod)
 	lookbackTotal = c.kcLookback(optInTimePeriod, optInATRPeriod, optInNbDev)
 	if lookbackTotal > endIdx {
@@ -461,21 +518,22 @@ func (c *Core) kcOpenImpl(sp *KCStream, inHigh, inLow, inClose []float64, startI
 	}
 	tempTP = make([]float64, endIdx-tpStartIdx+1)
 	tempATR = make([]float64, endIdx-startIdx+1)
+	lagNb0 = endIdx + 1
 	sub0, _E0 := c.typpriceOpenAndFillInternal(inHigh, inLow, inClose, tpStartIdx, &tempBegIdx, &tempNbElement, tempTP)
 	if _E0 != nil {
 		return _E0.(RetCode)
 	}
-	lagNb0 = tempNbElement
-	sub1, _E1 := c.atrOpenAndFillInternal(inHigh, inLow, inClose, startIdx, optInATRPeriod, &tempBegIdx, &tempNbElement, tempATR)
+	lagNb1 = tempNbElement
+	sub1, _E1 := c.atrOpenAndFillInternal(inHigh, inLow, inClose, startIdx, optInATRPeriod, &atrBegIdx, &tempNbElement, tempATR)
 	if _E1 != nil {
 		return _E1.(RetCode)
 	}
-	lagNb1 = tempNbElement
+	lagNb2 = tempNbElement
 	sub2, _E2 := c.emaOpenAndFillInternal(tempTP[:endIdx-tpStartIdx+1], emaLookback, optInTimePeriod, outBegIdx, outNBElement, sc_outRealMiddleBand)
 	if _E2 != nil {
 		return _E2.(RetCode)
 	}
-	if lagNb0-1-(endIdx-tpStartIdx) != 0 {
+	if lagNb1-1-(endIdx-tpStartIdx) != 0 {
 		return InternalError
 	}
 	if *outNBElement == 0 {
@@ -486,7 +544,7 @@ func (c *Core) kcOpenImpl(sp *KCStream, inHigh, inLow, inClose []float64, startI
 	if *outNBElement < 1 {
 		return InsufficientHistory
 	}
-	if lagNb1-*outNBElement != 0 {
+	if lagNb2-*outNBElement != 0 {
 		return InternalError
 	}
 	for i = 0; i < *outNBElement; i += 1 {
@@ -494,6 +552,22 @@ func (c *Core) kcOpenImpl(sp *KCStream, inHigh, inLow, inClose []float64, startI
 		tempReal = float64(tempATR[i] * optInNbDev)
 		sc_outRealUpperBand[i] = middle + tempReal
 		sc_outRealLowerBand[i] = middle - tempReal
+	}
+	if *outNBElement < 1 {
+		return InsufficientHistory
+	}
+	if lagNb2-*outNBElement != 0 {
+		return InternalError
+	}
+	if lagNb0-*outNBElement-atrBegIdx != 0 {
+		return InternalError
+	}
+	for i = 0; i < *outNBElement; i += 1 {
+		if sc_outRealUpperBand[i] == sc_outRealLowerBand[i] && tempATR[i] <= float64(1e-14*math.Abs(sc_outRealMiddleBand[i])) && math.Abs(sc_outRealMiddleBand[i]-inClose[atrBegIdx+i]) <= float64(4e-12*math.Abs(inClose[atrBegIdx+i])) {
+			sc_outRealUpperBand[i] = inClose[atrBegIdx+i]
+			sc_outRealMiddleBand[i] = inClose[atrBegIdx+i]
+			sc_outRealLowerBand[i] = inClose[atrBegIdx+i]
+		}
 	}
 	if *outNBElement < 1 {
 		return InsufficientHistory

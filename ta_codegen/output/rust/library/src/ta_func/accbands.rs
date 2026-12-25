@@ -37,6 +37,7 @@
  *                under it.
  *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
  *  122026 MF,CC  TA_SMA's periodic re-sum, in batch and stream (#690).
+ *  122426 MF,CC  Fix #762. A window of one price has all three bands on it.
  */
 
 // Import types from parent module
@@ -138,6 +139,7 @@ impl Core {
         let mut trailingMiddle: f64 = 0.0_f64;
         let mut trailingLower: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
+        let mut flatTotal: f64 = 0.0_f64;
         let mut u0: f64 = 0.0_f64;
         let mut u1: f64 = 0.0_f64;
         let mut u2: f64 = 0.0_f64;
@@ -156,7 +158,9 @@ impl Core {
         let mut trailingIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
         let mut runEndIdx: usize = 0_usize;
+        let mut blockEndIdx: usize = 0_usize;
         let mut resumInterval: usize = 0_usize;
+        let mut nbFlat: usize = 0_usize;
         // Identify the minimum number of price bar needed
         // to calculate at least one output.
         lookbackTotal = self.sma_lookback(optInTimePeriod).unwrap_or(usize::MAX);
@@ -231,35 +235,67 @@ impl Core {
                 runEndIdx = endIdx;
             }
             while i <= runEndIdx {
-                tempReal = inHigh[i] + inLow[i];
-                if !(tempReal.abs() <= 1e-14 * (inHigh[i].abs() + inLow[i].abs())) {
-                    tempReal = 4_f64 * (inHigh[i] - inLow[i]) / tempReal;
-                    tempUpper = inHigh[i] * (1_f64 + tempReal);
-                    tempLower = inLow[i] * (1_f64 - tempReal);
-                } else {
-                    tempUpper = inHigh[i];
-                    tempLower = inLow[i];
+                // A window the test below corrects has next to no range on any of its
+                // bars: one bar per window finds it, and a moving price skips the test.
+                // By short blocks, so the bars are still in the cache when the loop
+                // reads them.
+                blockEndIdx = i + 511;
+                if blockEndIdx > runEndIdx {
+                    blockEndIdx = runEndIdx;
                 }
-                periodTotalUpper += tempUpper - trailingUpper;
-                periodTotalMiddle += inClose[i] - trailingMiddle;
-                periodTotalLower += tempLower - trailingLower;
-                i = i + 1;
-                // The bar that leaves the window on the next step.
-                tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
-                if !(tempReal.abs() <= 1e-14 * (inHigh[trailingIdx].abs() + inLow[trailingIdx].abs())) {
-                    tempReal = 4_f64 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
-                    trailingUpper = inHigh[trailingIdx] * (1_f64 + tempReal);
-                    trailingLower = inLow[trailingIdx] * (1_f64 - tempReal);
-                } else {
-                    trailingUpper = inHigh[trailingIdx];
-                    trailingLower = inLow[trailingIdx];
+                nbFlat = 0;
+                // for( j = i - lookbackTotal; j <= blockEndIdx; j += (optInTimePeriod) as usize )
+                j = i - lookbackTotal;
+                while j <= blockEndIdx {
+                    if inHigh[j] - inLow[j] <= 0.000001 * inHigh[j].abs() {
+                        nbFlat += 1;
+                    }
+                    j += optInTimePeriod as usize;
                 }
-                trailingMiddle = inClose[trailingIdx];
-                trailingIdx = trailingIdx + 1;
-                outRealUpperBand[outIdx] = periodTotalUpper / (optInTimePeriod as f64);
-                outRealMiddleBand[outIdx] = periodTotalMiddle / (optInTimePeriod as f64);
-                outRealLowerBand[outIdx] = periodTotalLower / (optInTimePeriod as f64);
-                outIdx = outIdx + 1;
+                while i <= blockEndIdx {
+                    tempReal = inHigh[i] + inLow[i];
+                    if !(tempReal.abs() <= 1e-14 * (inHigh[i].abs() + inLow[i].abs())) {
+                        tempReal = 4_f64 * (inHigh[i] - inLow[i]) / tempReal;
+                        tempUpper = inHigh[i] * (1_f64 + tempReal);
+                        tempLower = inLow[i] * (1_f64 - tempReal);
+                    } else {
+                        tempUpper = inHigh[i];
+                        tempLower = inLow[i];
+                    }
+                    periodTotalUpper += tempUpper - trailingUpper;
+                    periodTotalMiddle += inClose[i] - trailingMiddle;
+                    periodTotalLower += tempLower - trailingLower;
+                    i = i + 1;
+                    // The bar that leaves the window on the next step.
+                    tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
+                    if !(tempReal.abs() <= 1e-14 * (inHigh[trailingIdx].abs() + inLow[trailingIdx].abs())) {
+                        tempReal = 4_f64 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
+                        trailingUpper = inHigh[trailingIdx] * (1_f64 + tempReal);
+                        trailingLower = inLow[trailingIdx] * (1_f64 - tempReal);
+                    } else {
+                        trailingUpper = inHigh[trailingIdx];
+                        trailingLower = inLow[trailingIdx];
+                    }
+                    trailingMiddle = inClose[trailingIdx];
+                    trailingIdx = trailingIdx + 1;
+                    outRealUpperBand[outIdx] = periodTotalUpper / (optInTimePeriod as f64);
+                    outRealMiddleBand[outIdx] = periodTotalMiddle / (optInTimePeriod as f64);
+                    outRealLowerBand[outIdx] = periodTotalLower / (optInTimePeriod as f64);
+                    // A window of one price has all three bands on it (#762): the means of the
+                    // running sums are a rounding away, which would leave the price outside.
+                    if nbFlat > 0 {
+                        unlikely_arm();
+                        if tempUpper <= tempLower {
+                            flatTotal = tempUpper * (optInTimePeriod as f64);
+                            if (periodTotalUpper - flatTotal).abs() + (periodTotalMiddle - flatTotal).abs() + (periodTotalLower - flatTotal).abs() <= 0.000000000004 * flatTotal.abs() {
+                                outRealUpperBand[outIdx] = tempUpper;
+                                outRealMiddleBand[outIdx] = tempUpper;
+                                outRealLowerBand[outIdx] = tempUpper;
+                            }
+                        }
+                    }
+                    outIdx = outIdx + 1;
+                }
             }
             // sma.c's re-sum of the window each total covers, in the stream's
             // order. The oldest bar comes from the trailing values: at an output
@@ -737,6 +773,7 @@ impl Core {
         let mut tempUpper: f64 = 0.0_f64;
         let mut tempLower: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
+        let mut flatTotal: f64 = 0.0_f64;
         let mut sumUpper: f64 = 0.0_f64;
         let mut sumMiddle: f64 = 0.0_f64;
         let mut sumLower: f64 = 0.0_f64;
@@ -770,6 +807,15 @@ impl Core {
         *outRealUpperBand = sumUpper / (sp.optInTimePeriod as f64);
         *outRealMiddleBand = sumMiddle / (sp.optInTimePeriod as f64);
         *outRealLowerBand = sumLower / (sp.optInTimePeriod as f64);
+        if tempUpper <= tempLower {
+            unlikely_arm();
+            flatTotal = tempUpper * (sp.optInTimePeriod as f64);
+            if (sumUpper - flatTotal).abs() + (sumMiddle - flatTotal).abs() + (sumLower - flatTotal).abs() <= 0.000000000004 * flatTotal.abs() {
+                *outRealUpperBand = tempUpper;
+                *outRealMiddleBand = tempUpper;
+                *outRealLowerBand = tempUpper;
+            }
+        }
         sp.cur_outRealUpperBand = *outRealUpperBand;
         sp.cur_outRealMiddleBand = *outRealMiddleBand;
         sp.cur_outRealLowerBand = *outRealLowerBand;
@@ -819,6 +865,7 @@ impl Core {
         let mut trailingMiddle: f64 = 0.0_f64;
         let mut trailingLower: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
+        let mut flatTotal: f64 = 0.0_f64;
         let mut sumUpper: f64 = 0.0_f64;
         let mut sumMiddle: f64 = 0.0_f64;
         let mut sumLower: f64 = 0.0_f64;
@@ -854,17 +901,21 @@ impl Core {
         periodTotalMiddle = 0.0;
         periodTotalLower = 0.0;
         trailingIdx = startIdx - lookbackTotal;
+        tempUpper = 0.0;
+        tempLower = 0.0;
         i = trailingIdx;
         while i <= startIdx {
             tempReal = inHigh[i] + inLow[i];
             if !(tempReal.abs() <= 1e-14 * (inHigh[i].abs() + inLow[i].abs())) {
                 tempReal = 4_f64 * (inHigh[i] - inLow[i]) / tempReal;
-                periodTotalUpper += inHigh[i] * (1_f64 + tempReal);
-                periodTotalLower += inLow[i] * (1_f64 - tempReal);
+                tempUpper = inHigh[i] * (1_f64 + tempReal);
+                tempLower = inLow[i] * (1_f64 - tempReal);
             } else {
-                periodTotalUpper += inHigh[i];
-                periodTotalLower += inLow[i];
+                tempUpper = inHigh[i];
+                tempLower = inLow[i];
             }
+            periodTotalUpper += tempUpper;
+            periodTotalLower += tempLower;
             periodTotalMiddle += inClose[i];
             i = i + 1;
         }
@@ -872,6 +923,14 @@ impl Core {
         outRealUpperBand[outIdx * outStride] = periodTotalUpper / (optInTimePeriod as f64);
         outRealMiddleBand[outIdx * outStride] = periodTotalMiddle / (optInTimePeriod as f64);
         outRealLowerBand[outIdx * outStride] = periodTotalLower / (optInTimePeriod as f64);
+        if tempUpper <= tempLower {
+            flatTotal = tempUpper * (optInTimePeriod as f64);
+            if (periodTotalUpper - flatTotal).abs() + (periodTotalMiddle - flatTotal).abs() + (periodTotalLower - flatTotal).abs() <= 0.000000000004 * flatTotal.abs() {
+                outRealUpperBand[outIdx * outStride] = tempUpper;
+                outRealMiddleBand[outIdx * outStride] = tempUpper;
+                outRealLowerBand[outIdx * outStride] = tempUpper;
+            }
+        }
         outIdx += 1;
         tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
         if !(tempReal.abs() <= 1e-14 * (inHigh[trailingIdx].abs() + inLow[trailingIdx].abs())) {
@@ -969,6 +1028,15 @@ impl Core {
             outRealUpperBand[outIdx * outStride] = sumUpper / (optInTimePeriod as f64);
             outRealMiddleBand[outIdx * outStride] = sumMiddle / (optInTimePeriod as f64);
             outRealLowerBand[outIdx * outStride] = sumLower / (optInTimePeriod as f64);
+            if tempUpper <= tempLower {
+                unlikely_arm();
+                flatTotal = tempUpper * (optInTimePeriod as f64);
+                if (sumUpper - flatTotal).abs() + (sumMiddle - flatTotal).abs() + (sumLower - flatTotal).abs() <= 0.000000000004 * flatTotal.abs() {
+                    outRealUpperBand[outIdx * outStride] = tempUpper;
+                    outRealMiddleBand[outIdx * outStride] = tempUpper;
+                    outRealLowerBand[outIdx * outStride] = tempUpper;
+                }
+            }
             outIdx = outIdx + 1;
         }
         *outBegIdx = startIdx;
@@ -1199,6 +1267,7 @@ impl AccbandsStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_ACCBANDS_Peek")]
+    #[inline]
     pub fn peek(&self, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, f64, f64), RetCode> {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
@@ -1214,6 +1283,7 @@ impl AccbandsStream {
             let mut tempUpper: f64 = 0.0_f64;
             let mut tempLower: f64 = 0.0_f64;
             let mut tempReal: f64 = 0.0_f64;
+            let mut flatTotal: f64 = 0.0_f64;
             let mut sumUpper: f64 = 0.0_f64;
             let mut sumMiddle: f64 = 0.0_f64;
             let mut sumLower: f64 = 0.0_f64;
@@ -1238,6 +1308,14 @@ impl AccbandsStream {
             *outRealUpperBand = sumUpper / (sp.optInTimePeriod as f64);
             *outRealMiddleBand = sumMiddle / (sp.optInTimePeriod as f64);
             *outRealLowerBand = sumLower / (sp.optInTimePeriod as f64);
+            if tempUpper <= tempLower {
+                flatTotal = tempUpper * (sp.optInTimePeriod as f64);
+                if (sumUpper - flatTotal).abs() + (sumMiddle - flatTotal).abs() + (sumLower - flatTotal).abs() <= 0.000000000004 * flatTotal.abs() {
+                    *outRealUpperBand = tempUpper;
+                    *outRealMiddleBand = tempUpper;
+                    *outRealLowerBand = tempUpper;
+                }
+            }
         }
         Ok((outRealUpperBand, outRealMiddleBand, outRealLowerBand))
     }

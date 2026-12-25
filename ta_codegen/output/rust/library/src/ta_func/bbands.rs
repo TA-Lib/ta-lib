@@ -54,6 +54,7 @@
  *                var.c. Bit-identical.
  *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
  *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  122426 MF,CC  Fix #762. A window of one price has all three bands on it.
  */
 
 // Import types from parent module
@@ -242,6 +243,10 @@ impl Core {
         let mut i: usize = 0_usize;
         let mut maBegIdx: usize = 0_usize;
         let mut shiftIdx: usize = 0_usize;
+        let mut firstIdx: usize = 0_usize;
+        let mut nbFlat: usize = 0_usize;
+        let mut j: usize = 0_usize;
+        let mut pairStep: usize = 0_usize;
         let mut tempReal: f64 = 0.0_f64;
         let mut tempReal2: f64 = 0.0_f64;
         let mut tempBuffer1: Vec<f64> = Vec::new();
@@ -326,6 +331,9 @@ impl Core {
             _runEndIdx = startIdx + _resumInterval - 1;
             _barsSinceReseed = (32 * optInTimePeriod) as usize;
             _peakMeanValue2 = varTotal2 * _invPeriod;
+            // Every window of one price passes here or through the rebuild below:
+            // its variance is 0, which only a peak of 0 keeps out of the rebuild.
+            nbFlat = if varTotal2 <= 0.0 { 1 } else { 0 };
             while _i <= endIdx {
                 if _runEndIdx > endIdx {
                     _runEndIdx = endIdx;
@@ -409,6 +417,9 @@ impl Core {
                             if variance < 0.000000000001 * (varTotal2 * _invPeriod) {
                                 variance = 0.0;
                             }
+                            if variance <= 0.0 {
+                                nbFlat = 1;
+                            }
                             _tempReal = inReal[_windowStart] - shift;
                             varTotal1 -= _tempReal;
                             _tempReal *= _tempReal;
@@ -483,6 +494,9 @@ impl Core {
                             if variance < 0.000000000001 * (varTotal2 * _invPeriod) {
                                 variance = 0.0;
                             }
+                            if variance <= 0.0 {
+                                nbFlat = 1;
+                            }
                             _tempReal = inReal[_windowStart] - shift;
                             varTotal1 -= _tempReal;
                             _tempReal *= _tempReal;
@@ -537,9 +551,75 @@ impl Core {
             *outNBElement = _outIdx;
             *outBegIdx = startIdx;
             // tempBuffer1 and tempBuffer2 may be any two of the outputs: each element
-            // is read before any output at its index is written. The select differs
-            // from a bare root only on a -0.0 variance, which it returns as +0.0.
-            if optInNbDevUp == optInNbDevDn {
+            // is read before any output at its index is written.
+            // The select differs from a bare root only on a -0.0 variance, which it
+            // returns as +0.0.
+            if nbFlat > 0 {
+                // A window of one price is its own average: the running sum's mean is
+                // a rounding away, which would leave the price outside its bands
+                // (#762). An equal pair of bars per step finds every such window.
+                i = 0;
+                if i < *outNBElement {
+                    let _wn: usize = *outNBElement - i;
+                    let _w0 = &mut outRealMiddleBand[i..][.._wn];
+                    for _wk in 0.._wn {
+                        _w0[_wk] = (_w0[_wk] / (optInTimePeriod as f64)) as f64;
+                    }
+                }
+                pairStep = (optInTimePeriod - 1) as usize;
+                i = 0;
+                while i < *outNBElement {
+                    if inReal[startIdx + i] == inReal[startIdx + i - 1] {
+                        // for( j = i; j < (*outNBElement) && (j < i + pairStep || outRealUpperBand[j] <= 0.0); j += 1 )
+                        j = i;
+                        while j < *outNBElement && (j < i + pairStep || outRealUpperBand[j] <= 0.0) {
+                            if outRealUpperBand[j] <= 0.0 {
+                                outRealMiddleBand[j] = inReal[startIdx + j] as f64;
+                            }
+                            j += 1;
+                        }
+                        i = j;
+                    } else {
+                        i += pairStep;
+                    }
+                }
+                if optInNbDevUp == optInNbDevDn {
+                    i = 0;
+                    if i < *outNBElement {
+                        let _wn: usize = *outNBElement - i;
+                        let _w0 = &mut outRealLowerBand[i..][.._wn];
+                        let _w1 = &mut outRealMiddleBand[i..][.._wn];
+                        let _w2 = &mut outRealUpperBand[i..][.._wn];
+                        for _wk in 0.._wn {
+                            tempReal2 = _w1[_wk];
+                            tempReal = _w2[_wk];
+                            tempReal = if tempReal != 0.0 { tempReal.sqrt() } else { 0.0 };
+                            tempReal = tempReal * optInNbDevUp;
+                            _w1[_wk] = tempReal2;
+                            _w2[_wk] = tempReal2 + tempReal;
+                            _w0[_wk] = tempReal2 - tempReal;
+                            i += 1;
+                        }
+                    }
+                } else {
+                    i = 0;
+                    if i < *outNBElement {
+                        let _wn: usize = *outNBElement - i;
+                        let _w0 = &mut outRealLowerBand[i..][.._wn];
+                        let _w1 = &mut outRealMiddleBand[i..][.._wn];
+                        let _w2 = &mut outRealUpperBand[i..][.._wn];
+                        for _wk in 0.._wn {
+                            tempReal2 = _w1[_wk];
+                            tempReal = _w2[_wk];
+                            tempReal = if tempReal != 0.0 { tempReal.sqrt() } else { 0.0 };
+                            _w1[_wk] = tempReal2;
+                            _w2[_wk] = fmadd!(tempReal, optInNbDevUp, tempReal2);
+                            _w0[_wk] = tempReal2 - tempReal * optInNbDevDn;
+                            i += 1;
+                        }
+                    }
+                }
+            } else if optInNbDevUp == optInNbDevDn {
                 i = 0;
                 if i < *outNBElement {
                     let _wn: usize = *outNBElement - i;
@@ -599,11 +679,22 @@ impl Core {
             *outNBElement = 0;
             return RetCode::Success;
         }
+        // A deviation of 0 is a window of one price. An average that has settled on
+        // it is a rounding away, which would leave the price outside its own bands
+        // (#762): take the price. A recursive average still catching up is not
+        // within rounding, and stays. Such a window holds an equal pair at any step
+        // below the period, so testing one pair per step misses none.
         // The moving average begins no earlier than the deviation, so both fit the
-        // outputs and are computed straight into them. Both read the input before
-        // anything writes the output that may be it: the lower band is written last,
-        // and the upper band is the deviation's own in-place call.
+        // outputs and are computed straight into them. Neither goes into the output
+        // that is the input: the search reads the price.
         if startIdx >= self.stddev_lookback(optInTimePeriod, 1.0).unwrap_or(usize::MAX) || self.ma_lookback(optInTimePeriod, optInMAType).unwrap_or(usize::MAX) >= self.stddev_lookback(optInTimePeriod, 1.0).unwrap_or(usize::MAX) {
+            // Rust: C's pointer election here is a rename, so the calculation runs
+            // directly in the caller's slices:
+            //   C's `tempBuffer1` is `outRealMiddleBand`
+            //   C's `tempBuffer2` is `outRealUpperBand`
+            // C's aliasing arms and any guard or copy-back they need are
+            // unreachable here: `&[T]` and `&mut [T]` parameters can never
+            // overlap, and neither can two `&mut [T]`. See issue #146.
             let _xr0 = match self.ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outRealMiddleBand) { Ok(_r) => _r, Err(_e) => return _e };
             *outBegIdx = _xr0.beg_idx;
             *outNBElement = _xr0.count;
@@ -615,6 +706,26 @@ impl Core {
             let _xr1 = match self.stddev(*outBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outRealUpperBand) { Ok(_r) => _r, Err(_e) => return _e };
             *outBegIdx = _xr1.beg_idx;
             *outNBElement = _xr1.count;
+            firstIdx = *outBegIdx;
+            pairStep = (optInTimePeriod - 1) as usize;
+            i = 0;
+            while i < *outNBElement {
+                if inReal[firstIdx + i] == inReal[firstIdx + i - 1] {
+                    // for( j = i; j < (*outNBElement) && (j < i + pairStep || outRealUpperBand[j] <= 0.0); j += 1 )
+                    j = i;
+                    while j < *outNBElement && (j < i + pairStep || outRealUpperBand[j] <= 0.0) {
+                        if outRealUpperBand[j] <= 0.0 {
+                            if (outRealMiddleBand[j] - inReal[firstIdx + j]).abs() <= 0.000000000004 * inReal[firstIdx + j].abs() {
+                                outRealMiddleBand[j] = inReal[firstIdx + j] as f64;
+                            }
+                        }
+                        j += 1;
+                    }
+                    i = j;
+                } else {
+                    i += pairStep;
+                }
+            }
             if optInNbDevUp == optInNbDevDn {
                 i = 0;
                 if i < *outNBElement {
@@ -647,8 +758,13 @@ impl Core {
             return RetCode::Success;
         }
         // The moving average begins earlier and has more values than the outputs
-        // hold, so it alone gets a buffer. The middle band is written only after
-        // the deviation has read the input it may be.
+        // hold, so it alone gets a buffer.
+        // Rust: C's pointer election here is a rename, so the calculation runs
+        // directly in the caller's slices:
+        //   C's `tempBuffer2` is `outRealUpperBand`
+        // C's aliasing arms and any guard or copy-back they need are
+        // unreachable here: `&[T]` and `&mut [T]` parameters can never
+        // overlap, and neither can two `&mut [T]`. See issue #146.
         tempBuffer1 = vec![0.0_f64; ((endIdx - startIdx + 1) * 1) as usize];
         let _xr2 = match self.ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, &mut tempBuffer1[..]) { Ok(_r) => _r, Err(_e) => return _e };
         *outBegIdx = _xr2.beg_idx;
@@ -665,16 +781,34 @@ impl Core {
         *outNBElement = _xr3.count;
         // The standard deviation (lookback optInTimePeriod-1) clamps to a later
         // begIdx than the moving average did - as with TA_MAType_MAMA (constant
-        // lookback 32) and optInTimePeriod >= 34 - so copy the moving average forward
-        // from that shift, pairing each band value's moving average and standard
-        // deviation at the same bar. The guarded subtraction keeps shiftIdx
-        // non-negative even when the standard deviation produced no output (an empty
-        // range leaves *outBegIdx at 0), which the unconditional copy below then
-        // handles as a zero-length move.
+        // lookback 32) and optInTimePeriod >= 34 - so read the moving average from
+        // that shift, pairing both at the same bar. The guarded subtraction keeps
+        // shiftIdx non-negative even when the standard deviation produced no output
+        // (an empty range leaves *outBegIdx at 0).
         if *outBegIdx > maBegIdx {
             shiftIdx = *outBegIdx - maBegIdx;
         } else {
             shiftIdx = 0;
+        }
+        firstIdx = *outBegIdx;
+        pairStep = (optInTimePeriod - 1) as usize;
+        i = 0;
+        while i < *outNBElement {
+            if inReal[firstIdx + i] == inReal[firstIdx + i - 1] {
+                // for( j = i; j < (*outNBElement) && (j < i + pairStep || outRealUpperBand[j] <= 0.0); j += 1 )
+                j = i;
+                while j < *outNBElement && (j < i + pairStep || outRealUpperBand[j] <= 0.0) {
+                    if outRealUpperBand[j] <= 0.0 {
+                        if (tempBuffer1[j + shiftIdx] - inReal[firstIdx + j]).abs() <= 0.000000000004 * inReal[firstIdx + j].abs() {
+                            tempBuffer1[j + shiftIdx] = inReal[firstIdx + j];
+                        }
+                    }
+                    j += 1;
+                }
+                i = j;
+            } else {
+                i += pairStep;
+            }
         }
         {
             let _n = (*outNBElement * 1) as usize;
@@ -682,8 +816,6 @@ impl Core {
             let _si = shiftIdx as usize;
             outRealMiddleBand[_di.._di + _n].copy_from_slice(&tempBuffer1[_si.._si + _n]);
         };
-        // The deviation is read before either band is written: it is the upper
-        // band.
         if optInNbDevUp == optInNbDevDn {
             i = 0;
             if i < *outNBElement {
@@ -852,6 +984,8 @@ impl Core {
 }
 /**** Streaming API *****/
 
+/* Using bbands_ALT2 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /// Live BBANDS stream: one value per closed bar, bit-identical to [`Core::bbands`]
 /// over the same series. Open with [`Core::bbands_open`]; dropping the handle
 /// closes the stream. Cloning it forks an independent stream.
@@ -872,7 +1006,7 @@ pub struct BbandsStream {
 struct BbandsStreamState {
     optInNbDevUp: f64,
     optInNbDevDn: f64,
-    _pad0: u64,
+    isSma: usize,
     cur_outRealUpperBand: f64,
     cur_outRealMiddleBand: f64,
     cur_outRealLowerBand: f64,
@@ -887,6 +1021,7 @@ struct BbandsStreamState {
     optInNbDevDn: f64,
     sub0: MaStream,
     sub1: StddevStream,
+    isSma: usize,
     cur_outRealUpperBand: f64,
     cur_outRealMiddleBand: f64,
     cur_outRealLowerBand: f64,
@@ -903,27 +1038,37 @@ impl Core {
         let outRealLowerBand = &mut outRealLowerBand;
         let mut tempReal: f64 = 0.0_f64;
         let mut tempReal2: f64 = 0.0_f64;
-        let mut cur_tempBuffer1: f64 = 0.0_f64;
+        let mut cur_tempMA: f64 = 0.0_f64;
         let mut cur_outRealUpperBand: f64 = 0.0_f64;
+        let mut cur_outRealMiddleBand: f64 = 0.0_f64;
         let mut cur_outRealLowerBand: f64 = 0.0_f64;
 
         // Pipeline the new bar through the sub-streams (batch tail order).
-        cur_tempBuffer1 = sp.sub0.update(inReal)?;
+        cur_tempMA = sp.sub0.update(inReal)?;
         cur_outRealUpperBand = sp.sub1.update(inReal)?;
+        let isSma: usize = sp.isSma;
+        // Combine map (batch tail, per bar).
+        tempReal2 = cur_tempMA;
+        if cur_outRealUpperBand <= 0.0 {
+            if isSma != 0 || (tempReal2 - inReal).abs() <= 0.000000000004 * inReal.abs() {
+                tempReal2 = inReal;
+            }
+        }
+        cur_outRealMiddleBand = tempReal2;
         // Combine map (batch tail, per bar).
         if sp.optInNbDevUp == sp.optInNbDevDn {
             tempReal = cur_outRealUpperBand * sp.optInNbDevUp;
-            tempReal2 = cur_tempBuffer1;
+            tempReal2 = cur_outRealMiddleBand;
             cur_outRealUpperBand = tempReal2 + tempReal;
             cur_outRealLowerBand = tempReal2 - tempReal;
         } else {
             tempReal = cur_outRealUpperBand;
-            tempReal2 = cur_tempBuffer1;
+            tempReal2 = cur_outRealMiddleBand;
             cur_outRealUpperBand = fmadd!(tempReal, sp.optInNbDevUp, tempReal2);
             cur_outRealLowerBand = tempReal2 - tempReal * sp.optInNbDevDn;
         }
         *outRealUpperBand = cur_outRealUpperBand;
-        *outRealMiddleBand = cur_tempBuffer1;
+        *outRealMiddleBand = cur_outRealMiddleBand;
         *outRealLowerBand = cur_outRealLowerBand;
         Ok((*outRealUpperBand, *outRealMiddleBand, *outRealLowerBand))
     }
@@ -991,83 +1136,43 @@ impl Core {
             if outStride == 1 { Vec::new() } else { vec![0.0_f64; historyLen] };
         let sc_outRealLowerBand: &mut [f64] =
             if outStride == 1 { &mut *outRealLowerBand } else { &mut owned_sc_outRealLowerBand };
-        let mut lagNb0: i64 = 0;
         let mut i: usize = 0_usize;
+        let mut firstIdx: usize = 0_usize;
         let mut maBegIdx: usize = 0_usize;
-        let mut shiftIdx: usize = 0_usize;
+        let mut maNbElement: usize = 0_usize;
+        let mut offset: usize = 0_usize;
+        let mut isSma: usize = 0_usize;
         let mut tempReal: f64 = 0.0_f64;
         let mut tempReal2: f64 = 0.0_f64;
-        let mut tempBuffer1: Vec<f64> = Vec::new();
-        // General path (every MA type other than SMA): the middle band is the moving
-        // average and the deviation is the standard deviation of the input, combined
-        // at the same bar.
-        // Nothing to produce: the range ends before the lookback. Return before
-        // touching anything.
-        //
-        // Without this the moving average below runs first, and for the MA types whose
-        // lookback is BELOW the deviation's - TA_MAType_DISABLED (MA lookback 0) and
-        // TA_MAType_MAMA at optInTimePeriod >= 34 - it reads the whole range and
-        // computes a middle band the empty standard deviation then discards.
-        // Observably identical (the empty deviation already yields 0,0 here), but it
-        // is the difference between "a range that ends before the lookback reads nothing"
-        // being true of this function and being false: with a caller-supplied inReal
-        // that stops short of endIdx, that discarded work is an out-of-bounds read.
-        // The SMA fast path above needs no such guard - its own lookback IS the
-        // deviation's, so its clamp already covers it. Pinned by the zero-length
-        // no-I/O probe over every guarded core, at every MA type.
+        let mut tempMA: Vec<f64> = Vec::new();
         if self.bbands_lookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType)? > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        // The moving average begins no earlier than the deviation, so both fit the
-        // outputs and are computed straight into them. Both read the input before
-        // anything writes the output that may be it: the lower band is written last,
-        // and the upper band is the deviation's own in-place call.
-        // The moving average begins earlier and has more values than the outputs
-        // hold, so it alone gets a buffer. The middle band is written only after
-        // the deviation has read the input it may be.
-        tempBuffer1 = vec![0.0_f64; ((endIdx - startIdx + 1) * 1) as usize];
+        tempMA = vec![0.0_f64; ((endIdx - startIdx + 1) * 1) as usize];
         // Sub-stream 0: ma over `inReal`, warmed from bar 0 up to the
         // sub-call's own startIdx (the seeding point).
-        let sub0 = self.ma_open_and_fill_internal(&inReal[..(endIdx as usize) + 1], startIdx as usize, optInTimePeriod, optInMAType, outBegIdx, outNBElement, &mut tempBuffer1[..])?;
-        if *outNBElement == 0 {
-            *outNBElement = 0;
-            return Err(RetCode::InsufficientHistory);
-        }
-        lagNb0 = *outNBElement as i64;
-        // Remember where the moving average begins, to realign it below.
-        maBegIdx = *outBegIdx;
+        let sub0 = self.ma_open_and_fill_internal(&inReal[..(endIdx as usize) + 1], startIdx as usize, optInTimePeriod, optInMAType, &mut maBegIdx, &mut maNbElement, &mut tempMA[..])?;
         // Sub-stream 1: stddev over `inReal`, warmed from bar 0 up to the
         // sub-call's own startIdx (the seeding point).
-        let sub1 = self.stddev_open_and_fill_internal(&inReal[..(endIdx as usize) + 1], *outBegIdx as usize, optInTimePeriod, 1.0, outBegIdx, outNBElement, &mut sc_outRealUpperBand[..])?;
-        // The standard deviation (lookback optInTimePeriod-1) clamps to a later
-        // begIdx than the moving average did - as with TA_MAType_MAMA (constant
-        // lookback 32) and optInTimePeriod >= 34 - so copy the moving average forward
-        // from that shift, pairing each band value's moving average and standard
-        // deviation at the same bar. The guarded subtraction keeps shiftIdx
-        // non-negative even when the standard deviation produced no output (an empty
-        // range leaves *outBegIdx at 0), which the unconditional copy below then
-        // handles as a zero-length move.
-        if *outBegIdx > maBegIdx {
-            shiftIdx = *outBegIdx - maBegIdx;
-        } else {
-            shiftIdx = 0;
+        let sub1 = self.stddev_open_and_fill_internal(&inReal[..(endIdx as usize) + 1], maBegIdx as usize, optInTimePeriod, 1.0, outBegIdx, outNBElement, &mut sc_outRealUpperBand[..])?;
+        offset = maNbElement - *outNBElement;
+        firstIdx = *outBegIdx;
+        // As the batch bodies: on a window of one price the band is the price.
+        isSma = if optInMAType == MAType::SMA { 1 } else { 0 };
+        // for( i = 0; i < (*outNBElement); i += 1 )
+        i = 0;
+        while i < *outNBElement {
+            tempReal2 = tempMA[i + offset];
+            if sc_outRealUpperBand[i] <= 0.0 {
+                if isSma != 0 || (tempReal2 - inReal[firstIdx + i]).abs() <= 0.000000000004 * inReal[firstIdx + i].abs() {
+                    tempReal2 = inReal[firstIdx + i];
+                }
+            }
+            sc_outRealMiddleBand[i] = tempReal2;
+            i += 1;
         }
-        if (*outNBElement as i64) < 1 {
-            return Err(RetCode::InsufficientHistory);
-        }
-        if lagNb0 - (shiftIdx as i64) - (*outNBElement as i64) != 0 {
-            return Err(RetCode::InternalError);
-        }
-        {
-            let _n = (*outNBElement * 1) as usize;
-            let _di = 0 as usize;
-            let _si = shiftIdx as usize;
-            sc_outRealMiddleBand[_di.._di + _n].copy_from_slice(&tempBuffer1[_si.._si + _n]);
-        };
-        // The deviation is read before either band is written: it is the upper
-        // band.
         if optInNbDevUp == optInNbDevDn {
             // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
@@ -1102,8 +1207,7 @@ impl Core {
             optInNbDevDn,
             sub0,
             sub1,
-            #[cfg(target_arch = "aarch64")]
-            _pad0: 0,
+            isSma,
         };
         state.cur_outRealUpperBand = sc_outRealUpperBand[*outNBElement - 1];
         state.cur_outRealMiddleBand = sc_outRealMiddleBand[*outNBElement - 1];
@@ -1305,27 +1409,37 @@ impl BbandsStream {
             let outRealLowerBand = &mut outRealLowerBand;
             let mut tempReal: f64 = 0.0_f64;
             let mut tempReal2: f64 = 0.0_f64;
-            let mut cur_tempBuffer1: f64 = 0.0_f64;
+            let mut cur_tempMA: f64 = 0.0_f64;
             let mut cur_outRealUpperBand: f64 = 0.0_f64;
+            let mut cur_outRealMiddleBand: f64 = 0.0_f64;
             let mut cur_outRealLowerBand: f64 = 0.0_f64;
 
             // Pipeline the new bar through the sub-streams (batch tail order).
-            cur_tempBuffer1 = sp.sub0.peek(inReal)?;
+            cur_tempMA = sp.sub0.peek(inReal)?;
             cur_outRealUpperBand = sp.sub1.peek(inReal)?;
+            let isSma: usize = sp.isSma;
+            // Combine map (batch tail, per bar).
+            tempReal2 = cur_tempMA;
+            if cur_outRealUpperBand <= 0.0 {
+                if isSma != 0 || (tempReal2 - inReal).abs() <= 0.000000000004 * inReal.abs() {
+                    tempReal2 = inReal;
+                }
+            }
+            cur_outRealMiddleBand = tempReal2;
             // Combine map (batch tail, per bar).
             if sp.optInNbDevUp == sp.optInNbDevDn {
                 tempReal = cur_outRealUpperBand * sp.optInNbDevUp;
-                tempReal2 = cur_tempBuffer1;
+                tempReal2 = cur_outRealMiddleBand;
                 cur_outRealUpperBand = tempReal2 + tempReal;
                 cur_outRealLowerBand = tempReal2 - tempReal;
             } else {
                 tempReal = cur_outRealUpperBand;
-                tempReal2 = cur_tempBuffer1;
+                tempReal2 = cur_outRealMiddleBand;
                 cur_outRealUpperBand = fmadd!(tempReal, sp.optInNbDevUp, tempReal2);
                 cur_outRealLowerBand = tempReal2 - tempReal * sp.optInNbDevDn;
             }
             *outRealUpperBand = cur_outRealUpperBand;
-            *outRealMiddleBand = cur_tempBuffer1;
+            *outRealMiddleBand = cur_outRealMiddleBand;
             *outRealLowerBand = cur_outRealLowerBand;
         }
         Ok((outRealUpperBand, outRealMiddleBand, outRealLowerBand))

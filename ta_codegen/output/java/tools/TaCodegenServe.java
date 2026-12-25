@@ -1968,6 +1968,7 @@ class Core {
      *                under it.
      *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
      *  122026 MF,CC  TA_SMA's periodic re-sum, in batch and stream (#690).
+     *  122426 MF,CC  Fix #762. A window of one price has all three bands on it.
      */
 
        /**
@@ -2034,6 +2035,7 @@ class Core {
           double trailingMiddle;
           double trailingLower;
           double tempReal;
+          double flatTotal;
           double u0;
           double u1;
           double u2;
@@ -2052,7 +2054,9 @@ class Core {
           int trailingIdx;
           int lookbackTotal;
           int runEndIdx;
+          int blockEndIdx;
           int resumInterval;
+          int nbFlat;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
           }
@@ -2144,35 +2148,65 @@ class Core {
                 runEndIdx = endIdx;
              }
              while( i <= runEndIdx ) {
-                tempReal = inHigh[i] + inLow[i];
-                if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i]))) ) {
-                   tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
-                   tempUpper = inHigh[i] * (1 + tempReal);
-                   tempLower = inLow[i] * (1 - tempReal);
-                } else {
-                   tempUpper = inHigh[i];
-                   tempLower = inLow[i];
+                /* A window the test below corrects has next to no range on any of its
+                 * bars: one bar per window finds it, and a moving price skips the test.
+                 * By short blocks, so the bars are still in the cache when the loop
+                 * reads them.
+                 */
+                blockEndIdx = i + 511;
+                if( blockEndIdx > runEndIdx ) {
+                   blockEndIdx = runEndIdx;
                 }
-                periodTotalUpper += tempUpper - trailingUpper;
-                periodTotalMiddle += inClose[i] - trailingMiddle;
-                periodTotalLower += tempLower - trailingLower;
-                i = i + 1;
-                /* The bar that leaves the window on the next step. */
-                tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
-                if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[trailingIdx]) + Math.abs(inLow[trailingIdx]))) ) {
-                   tempReal = 4 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
-                   trailingUpper = inHigh[trailingIdx] * (1 + tempReal);
-                   trailingLower = inLow[trailingIdx] * (1 - tempReal);
-                } else {
-                   trailingUpper = inHigh[trailingIdx];
-                   trailingLower = inLow[trailingIdx];
+                nbFlat = 0;
+                for( j = i - lookbackTotal; j <= blockEndIdx; j += optInTimePeriod ) {
+                   if( inHigh[j] - inLow[j] <= 0.000001 * Math.abs(inHigh[j]) ) {
+                      nbFlat += 1;
+                   }
                 }
-                trailingMiddle = inClose[trailingIdx];
-                trailingIdx = trailingIdx + 1;
-                outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
-                outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
-                outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
-                outIdx = outIdx + 1;
+                while( i <= blockEndIdx ) {
+                   tempReal = inHigh[i] + inLow[i];
+                   if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i]))) ) {
+                      tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
+                      tempUpper = inHigh[i] * (1 + tempReal);
+                      tempLower = inLow[i] * (1 - tempReal);
+                   } else {
+                      tempUpper = inHigh[i];
+                      tempLower = inLow[i];
+                   }
+                   periodTotalUpper += tempUpper - trailingUpper;
+                   periodTotalMiddle += inClose[i] - trailingMiddle;
+                   periodTotalLower += tempLower - trailingLower;
+                   i = i + 1;
+                   /* The bar that leaves the window on the next step. */
+                   tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
+                   if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[trailingIdx]) + Math.abs(inLow[trailingIdx]))) ) {
+                      tempReal = 4 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
+                      trailingUpper = inHigh[trailingIdx] * (1 + tempReal);
+                      trailingLower = inLow[trailingIdx] * (1 - tempReal);
+                   } else {
+                      trailingUpper = inHigh[trailingIdx];
+                      trailingLower = inLow[trailingIdx];
+                   }
+                   trailingMiddle = inClose[trailingIdx];
+                   trailingIdx = trailingIdx + 1;
+                   outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
+                   outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
+                   outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
+                   /* A window of one price has all three bands on it (#762): the means of the
+                    * running sums are a rounding away, which would leave the price outside.
+                    */
+                   if( nbFlat > 0 ) {
+                      if( tempUpper <= tempLower ) {
+                         flatTotal = tempUpper * (double)optInTimePeriod;
+                         if( Math.abs(periodTotalUpper - flatTotal) + Math.abs(periodTotalMiddle - flatTotal) + Math.abs(periodTotalLower - flatTotal) <= 0.000000000004 * Math.abs(flatTotal) ) {
+                            outRealUpperBand[outIdx] = tempUpper;
+                            outRealMiddleBand[outIdx] = tempUpper;
+                            outRealLowerBand[outIdx] = tempUpper;
+                         }
+                      }
+                   }
+                   outIdx = outIdx + 1;
+                }
              }
              /* sma.c's re-sum of the window each total covers, in the stream's
               * order. The oldest bar comes from the trailing values: at an output
@@ -2248,6 +2282,7 @@ class Core {
           double trailingMiddle;
           double trailingLower;
           double tempReal;
+          double flatTotal;
           double u0;
           double u1;
           double u2;
@@ -2266,7 +2301,9 @@ class Core {
           int trailingIdx;
           int lookbackTotal;
           int runEndIdx;
+          int blockEndIdx;
           int resumInterval;
+          int nbFlat;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
           }
@@ -2322,34 +2359,56 @@ class Core {
                 runEndIdx = endIdx;
              }
              while( i <= runEndIdx ) {
-                tempReal = (double)inHigh[i] + (double)inLow[i];
-                if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs((double)inHigh[i]) + Math.abs((double)inLow[i]))) ) {
-                   tempReal = 4 * ((double)inHigh[i] - (double)inLow[i]) / tempReal;
-                   tempUpper = (double)inHigh[i] * (1 + tempReal);
-                   tempLower = (double)inLow[i] * (1 - tempReal);
-                } else {
-                   tempUpper = (double)inHigh[i];
-                   tempLower = (double)inLow[i];
+                blockEndIdx = i + 511;
+                if( blockEndIdx > runEndIdx ) {
+                   blockEndIdx = runEndIdx;
                 }
-                periodTotalUpper += tempUpper - trailingUpper;
-                periodTotalMiddle += (double)inClose[i] - trailingMiddle;
-                periodTotalLower += tempLower - trailingLower;
-                i = i + 1;
-                tempReal = (double)inHigh[trailingIdx] + (double)inLow[trailingIdx];
-                if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs((double)inHigh[trailingIdx]) + Math.abs((double)inLow[trailingIdx]))) ) {
-                   tempReal = 4 * ((double)inHigh[trailingIdx] - (double)inLow[trailingIdx]) / tempReal;
-                   trailingUpper = (double)inHigh[trailingIdx] * (1 + tempReal);
-                   trailingLower = (double)inLow[trailingIdx] * (1 - tempReal);
-                } else {
-                   trailingUpper = (double)inHigh[trailingIdx];
-                   trailingLower = (double)inLow[trailingIdx];
+                nbFlat = 0;
+                for( j = i - lookbackTotal; j <= blockEndIdx; j += optInTimePeriod ) {
+                   if( (double)inHigh[j] - (double)inLow[j] <= 0.000001 * Math.abs((double)inHigh[j]) ) {
+                      nbFlat += 1;
+                   }
                 }
-                trailingMiddle = (double)inClose[trailingIdx];
-                trailingIdx = trailingIdx + 1;
-                outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
-                outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
-                outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
-                outIdx = outIdx + 1;
+                while( i <= blockEndIdx ) {
+                   tempReal = (double)inHigh[i] + (double)inLow[i];
+                   if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs((double)inHigh[i]) + Math.abs((double)inLow[i]))) ) {
+                      tempReal = 4 * ((double)inHigh[i] - (double)inLow[i]) / tempReal;
+                      tempUpper = (double)inHigh[i] * (1 + tempReal);
+                      tempLower = (double)inLow[i] * (1 - tempReal);
+                   } else {
+                      tempUpper = (double)inHigh[i];
+                      tempLower = (double)inLow[i];
+                   }
+                   periodTotalUpper += tempUpper - trailingUpper;
+                   periodTotalMiddle += (double)inClose[i] - trailingMiddle;
+                   periodTotalLower += tempLower - trailingLower;
+                   i = i + 1;
+                   tempReal = (double)inHigh[trailingIdx] + (double)inLow[trailingIdx];
+                   if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs((double)inHigh[trailingIdx]) + Math.abs((double)inLow[trailingIdx]))) ) {
+                      tempReal = 4 * ((double)inHigh[trailingIdx] - (double)inLow[trailingIdx]) / tempReal;
+                      trailingUpper = (double)inHigh[trailingIdx] * (1 + tempReal);
+                      trailingLower = (double)inLow[trailingIdx] * (1 - tempReal);
+                   } else {
+                      trailingUpper = (double)inHigh[trailingIdx];
+                      trailingLower = (double)inLow[trailingIdx];
+                   }
+                   trailingMiddle = (double)inClose[trailingIdx];
+                   trailingIdx = trailingIdx + 1;
+                   outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
+                   outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
+                   outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
+                   if( nbFlat > 0 ) {
+                      if( tempUpper <= tempLower ) {
+                         flatTotal = tempUpper * (double)optInTimePeriod;
+                         if( Math.abs(periodTotalUpper - flatTotal) + Math.abs(periodTotalMiddle - flatTotal) + Math.abs(periodTotalLower - flatTotal) <= 0.000000000004 * Math.abs(flatTotal) ) {
+                            outRealUpperBand[outIdx] = tempUpper;
+                            outRealMiddleBand[outIdx] = tempUpper;
+                            outRealLowerBand[outIdx] = tempUpper;
+                         }
+                      }
+                   }
+                   outIdx = outIdx + 1;
+                }
              }
              if( i <= endIdx ) {
                 u0 = 0.0;
@@ -2730,6 +2789,7 @@ class Core {
              double trailingUpper;
              double trailingLower;
              double tempReal;
+             double flatTotal;
              double sumUpper;
              double sumMiddle;
              double sumLower;
@@ -2763,6 +2823,14 @@ class Core {
              cur_outRealUpperBand = sumUpper / (double)sp.optInTimePeriod;
              cur_outRealMiddleBand = sumMiddle / (double)sp.optInTimePeriod;
              cur_outRealLowerBand = sumLower / (double)sp.optInTimePeriod;
+             if( tempUpper <= tempLower ) {
+                flatTotal = tempUpper * (double)sp.optInTimePeriod;
+                if( Math.abs(sumUpper - flatTotal) + Math.abs(sumMiddle - flatTotal) + Math.abs(sumLower - flatTotal) <= 0.000000000004 * Math.abs(flatTotal) ) {
+                   cur_outRealUpperBand = tempUpper;
+                   cur_outRealMiddleBand = tempUpper;
+                   cur_outRealLowerBand = tempUpper;
+                }
+             }
              out.realUpperBand = cur_outRealUpperBand;
              out.realMiddleBand = cur_outRealMiddleBand;
              out.realLowerBand = cur_outRealLowerBand;
@@ -3026,6 +3094,7 @@ class Core {
           double trailingUpper;
           double trailingLower;
           double tempReal;
+          double flatTotal;
           double sumUpper;
           double sumMiddle;
           double sumLower;
@@ -3058,6 +3127,14 @@ class Core {
           sp.cur_outRealUpperBand = sumUpper / (double)sp.optInTimePeriod;
           sp.cur_outRealMiddleBand = sumMiddle / (double)sp.optInTimePeriod;
           sp.cur_outRealLowerBand = sumLower / (double)sp.optInTimePeriod;
+          if( tempUpper <= tempLower ) {
+             flatTotal = tempUpper * (double)sp.optInTimePeriod;
+             if( Math.abs(sumUpper - flatTotal) + Math.abs(sumMiddle - flatTotal) + Math.abs(sumLower - flatTotal) <= 0.000000000004 * Math.abs(flatTotal) ) {
+                sp.cur_outRealUpperBand = tempUpper;
+                sp.cur_outRealMiddleBand = tempUpper;
+                sp.cur_outRealLowerBand = tempUpper;
+             }
+          }
           ringCapL_trailingIdx = sp.ringCap_trailingIdx;
           ringPosL_trailingIdx = sp.ringPos_trailingIdx;
           sp.ring_trailingIdx_inHigh[ringPosL_trailingIdx] = inHigh;
@@ -3072,11 +3149,12 @@ class Core {
           double periodTotalUpper;
           double periodTotalMiddle;
           double periodTotalLower;
-          double tempUpper = 0;
-          double tempLower = 0;
+          double tempUpper;
+          double tempLower;
           double trailingUpper = 0;
           double trailingLower = 0;
           double tempReal = 0;
+          double flatTotal = 0;
           double sumUpper = 0;
           double sumMiddle = 0;
           double sumLower = 0;
@@ -3130,17 +3208,21 @@ class Core {
           periodTotalMiddle = 0.0;
           periodTotalLower = 0.0;
           trailingIdx = startIdx - lookbackTotal;
+          tempUpper = 0.0;
+          tempLower = 0.0;
           i = trailingIdx;
           while( i <= startIdx ) {
              tempReal = inHigh[i] + inLow[i];
              if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i]))) ) {
                 tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
-                periodTotalUpper += inHigh[i] * (1 + tempReal);
-                periodTotalLower += inLow[i] * (1 - tempReal);
+                tempUpper = inHigh[i] * (1 + tempReal);
+                tempLower = inLow[i] * (1 - tempReal);
              } else {
-                periodTotalUpper += inHigh[i];
-                periodTotalLower += inLow[i];
+                tempUpper = inHigh[i];
+                tempLower = inLow[i];
              }
+             periodTotalUpper += tempUpper;
+             periodTotalLower += tempLower;
              periodTotalMiddle += inClose[i];
              i = i + 1;
           }
@@ -3148,6 +3230,14 @@ class Core {
           outRealUpperBand[outIdx * outStride] = periodTotalUpper / (double)optInTimePeriod;
           outRealMiddleBand[outIdx * outStride] = periodTotalMiddle / (double)optInTimePeriod;
           outRealLowerBand[outIdx * outStride] = periodTotalLower / (double)optInTimePeriod;
+          if( tempUpper <= tempLower ) {
+             flatTotal = tempUpper * (double)optInTimePeriod;
+             if( Math.abs(periodTotalUpper - flatTotal) + Math.abs(periodTotalMiddle - flatTotal) + Math.abs(periodTotalLower - flatTotal) <= 0.000000000004 * Math.abs(flatTotal) ) {
+                outRealUpperBand[outIdx * outStride] = tempUpper;
+                outRealMiddleBand[outIdx * outStride] = tempUpper;
+                outRealLowerBand[outIdx * outStride] = tempUpper;
+             }
+          }
           outIdx += 1;
           resumInterval = 4096;
           while( resumInterval < 32 * optInTimePeriod ) {
@@ -3236,6 +3326,14 @@ class Core {
              outRealUpperBand[outIdx * outStride] = sumUpper / (double)optInTimePeriod;
              outRealMiddleBand[outIdx * outStride] = sumMiddle / (double)optInTimePeriod;
              outRealLowerBand[outIdx * outStride] = sumLower / (double)optInTimePeriod;
+             if( tempUpper <= tempLower ) {
+                flatTotal = tempUpper * (double)optInTimePeriod;
+                if( Math.abs(sumUpper - flatTotal) + Math.abs(sumMiddle - flatTotal) + Math.abs(sumLower - flatTotal) <= 0.000000000004 * Math.abs(flatTotal) ) {
+                   outRealUpperBand[outIdx * outStride] = tempUpper;
+                   outRealMiddleBand[outIdx * outStride] = tempUpper;
+                   outRealLowerBand[outIdx * outStride] = tempUpper;
+                }
+             }
              outIdx += 1;
           }
           outBegIdx.value = startIdx;
@@ -19138,6 +19236,7 @@ class Core {
      *                var.c. Bit-identical.
      *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
      *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+     *  122426 MF,CC  Fix #762. A window of one price has all three bands on it.
      */
 
        /**
@@ -19248,6 +19347,9 @@ class Core {
           int i;
           int maBegIdx;
           int shiftIdx;
+          int firstIdx;
+          int j;
+          int pairStep;
           double tempReal;
           double tempReal2;
           double[] tempBuffer1;
@@ -19471,39 +19573,59 @@ class Core {
              outNBElement.value = 0;
              return RetCode.SUCCESS ;
           }
+          /* A deviation of 0 is a window of one price. An average that has settled on
+           * it is a rounding away, which would leave the price outside its own bands
+           * (#762): take the price. A recursive average still catching up is not
+           * within rounding, and stays. Such a window holds an equal pair at any step
+           * below the period, so testing one pair per step misses none.
+           */
           /* The moving average begins no earlier than the deviation, so both fit the
-           * outputs and are computed straight into them. Both read the input before
-           * anything writes the output that may be it: the lower band is written last,
-           * and the upper band is the deviation's own in-place call.
+           * outputs and are computed straight into them. Neither goes into the output
+           * that is the input: the search reads the price.
            */
           if( startIdx >= stddevLookback(optInTimePeriod, 1.0) || maLookback(optInTimePeriod, optInMAType) >= stddevLookback(optInTimePeriod, 1.0) ) {
-             if( inReal == outRealMiddleBand ) {
-                OutRange _xr0 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outRealLowerBand);
-                outBegIdx.value = _xr0.begIdx();
-                outNBElement.value = _xr0.count();
-                retCode = RetCode.SUCCESS;
-                if( outNBElement.value == 0 ) {
-                   outNBElement.value = 0;
-                   return retCode ;
-                }
-                OutRange _xr1 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outRealUpperBand);
-                outBegIdx.value = _xr1.begIdx();
-                outNBElement.value = _xr1.count();
-                retCode = RetCode.SUCCESS;
-                System.arraycopy(outRealLowerBand, 0, outRealMiddleBand, 0, outNBElement.value * 1);
+             if( inReal == outRealUpperBand ) {
+                tempBuffer1 = outRealMiddleBand;
+                tempBuffer2 = outRealLowerBand;
+             } else if( inReal == outRealMiddleBand ) {
+                tempBuffer1 = outRealLowerBand;
+                tempBuffer2 = outRealUpperBand;
              } else {
-                OutRange _xr2 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outRealMiddleBand);
-                outBegIdx.value = _xr2.begIdx();
-                outNBElement.value = _xr2.count();
-                retCode = RetCode.SUCCESS;
-                if( outNBElement.value == 0 ) {
-                   outNBElement.value = 0;
-                   return retCode ;
+                tempBuffer1 = outRealMiddleBand;
+                tempBuffer2 = outRealUpperBand;
+             }
+             OutRange _xr0 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempBuffer1);
+             outBegIdx.value = _xr0.begIdx();
+             outNBElement.value = _xr0.count();
+             retCode = RetCode.SUCCESS;
+             if( outNBElement.value == 0 ) {
+                outNBElement.value = 0;
+                return retCode ;
+             }
+             OutRange _xr1 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
+             outBegIdx.value = _xr1.begIdx();
+             outNBElement.value = _xr1.count();
+             retCode = RetCode.SUCCESS;
+             firstIdx = outBegIdx.value;
+             pairStep = optInTimePeriod - 1;
+             i = 0;
+             while( i < outNBElement.value ) {
+                if( inReal[firstIdx + i] == inReal[firstIdx + i - 1] ) {
+                   for( j = i; j < outNBElement.value && (j < i + pairStep || tempBuffer2[j] <= 0.0); j += 1 ) {
+                      if( tempBuffer2[j] <= 0.0 && Math.abs(tempBuffer1[j] - inReal[firstIdx + j]) <= 0.000000000004 * Math.abs(inReal[firstIdx + j]) ) {
+                         tempBuffer1[j] = inReal[firstIdx + j];
+                      }
+                   }
+                   i = j;
+                } else {
+                   i += pairStep;
                 }
-                OutRange _xr3 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outRealUpperBand);
-                outBegIdx.value = _xr3.begIdx();
-                outNBElement.value = _xr3.count();
-                retCode = RetCode.SUCCESS;
+             }
+             if( tempBuffer1 != outRealMiddleBand ) {
+                System.arraycopy(tempBuffer1, 0, outRealMiddleBand, 0, outNBElement.value * 1);
+             }
+             if( tempBuffer2 != outRealUpperBand ) {
+                System.arraycopy(tempBuffer2, 0, outRealUpperBand, 0, outNBElement.value * 1);
              }
              if( optInNbDevUp == optInNbDevDn ) {
                 for( i = 0; i < outNBElement.value; i += 1 ) {
@@ -19523,13 +19645,17 @@ class Core {
              return RetCode.SUCCESS ;
           }
           /* The moving average begins earlier and has more values than the outputs
-           * hold, so it alone gets a buffer. The middle band is written only after
-           * the deviation has read the input it may be.
+           * hold, so it alone gets a buffer.
            */
+          if( inReal == outRealUpperBand ) {
+             tempBuffer2 = outRealLowerBand;
+          } else {
+             tempBuffer2 = outRealUpperBand;
+          }
           tempBuffer1 = new double[(int)((endIdx - startIdx + 1) * 1)];
-          OutRange _xr4 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempBuffer1);
-          outBegIdx.value = _xr4.begIdx();
-          outNBElement.value = _xr4.count();
+          OutRange _xr2 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempBuffer1);
+          outBegIdx.value = _xr2.begIdx();
+          outNBElement.value = _xr2.count();
           retCode = RetCode.SUCCESS;
           if( outNBElement.value == 0 ) {
              outNBElement.value = 0;
@@ -19537,28 +19663,41 @@ class Core {
           }
           /* Remember where the moving average begins, to realign it below. */
           maBegIdx = outBegIdx.value;
-          OutRange _xr5 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outRealUpperBand);
-          outBegIdx.value = _xr5.begIdx();
-          outNBElement.value = _xr5.count();
+          OutRange _xr3 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
+          outBegIdx.value = _xr3.begIdx();
+          outNBElement.value = _xr3.count();
           retCode = RetCode.SUCCESS;
           /* The standard deviation (lookback optInTimePeriod-1) clamps to a later
            * begIdx than the moving average did - as with TA_MAType_MAMA (constant
-           * lookback 32) and optInTimePeriod >= 34 - so copy the moving average forward
-           * from that shift, pairing each band value's moving average and standard
-           * deviation at the same bar. The guarded subtraction keeps shiftIdx
-           * non-negative even when the standard deviation produced no output (an empty
-           * range leaves *outBegIdx at 0), which the unconditional copy below then
-           * handles as a zero-length move.
+           * lookback 32) and optInTimePeriod >= 34 - so read the moving average from
+           * that shift, pairing both at the same bar. The guarded subtraction keeps
+           * shiftIdx non-negative even when the standard deviation produced no output
+           * (an empty range leaves *outBegIdx at 0).
            */
           if( outBegIdx.value > maBegIdx ) {
              shiftIdx = outBegIdx.value - maBegIdx;
           } else {
              shiftIdx = 0;
           }
+          firstIdx = outBegIdx.value;
+          pairStep = optInTimePeriod - 1;
+          i = 0;
+          while( i < outNBElement.value ) {
+             if( inReal[firstIdx + i] == inReal[firstIdx + i - 1] ) {
+                for( j = i; j < outNBElement.value && (j < i + pairStep || tempBuffer2[j] <= 0.0); j += 1 ) {
+                   if( tempBuffer2[j] <= 0.0 && Math.abs(tempBuffer1[j + shiftIdx] - inReal[firstIdx + j]) <= 0.000000000004 * Math.abs(inReal[firstIdx + j]) ) {
+                      tempBuffer1[j + shiftIdx] = inReal[firstIdx + j];
+                   }
+                }
+                i = j;
+             } else {
+                i += pairStep;
+             }
+          }
           System.arraycopy(tempBuffer1, shiftIdx, outRealMiddleBand, 0, outNBElement.value * 1);
-          /* The deviation is read before either band is written: it is the upper
-           * band.
-           */
+          if( tempBuffer2 != outRealUpperBand ) {
+             System.arraycopy(tempBuffer2, 0, outRealUpperBand, 0, outNBElement.value * 1);
+          }
           if( optInNbDevUp == optInNbDevDn ) {
              for( i = 0; i < outNBElement.value; i += 1 ) {
                 tempReal = outRealUpperBand[i] * optInNbDevUp;
@@ -19660,7 +19799,16 @@ class Core {
               * declared domain can tell the two apart -- but there is no reason
               * to buy the disagreement, and `!= 0.0` is what this is for.
               */
-             tempBuffer2[_outIdx] = (variance != 0.0) ? Math.sqrt(variance) : 0.0;
+             if( variance != 0.0 ) {
+                tempBuffer2[_outIdx] = Math.sqrt(variance);
+             } else {
+                /* Every bar of the window is this price. The running sum's
+                 * mean is a rounding away from it, which would leave the
+                 * price outside its own bands (#762).
+                 */
+                tempBuffer2[_outIdx] = 0.0;
+                tempBuffer1[_outIdx] = inReal[_i];
+             }
              _outIdx += 1;
              _i += 1;
           } while( _i <= _runEndIdx );
@@ -19692,6 +19840,9 @@ class Core {
           int i;
           int maBegIdx;
           int shiftIdx;
+          int firstIdx;
+          int j;
+          int pairStep;
           double tempReal;
           double tempReal2;
           double[] tempBuffer1;
@@ -19873,32 +20024,47 @@ class Core {
           }
           if( startIdx >= stddevLookback(optInTimePeriod, 1.0) || maLookback(optInTimePeriod, optInMAType) >= stddevLookback(optInTimePeriod, 1.0) ) {
              if( false ) {
-                OutRange _xr0 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outRealLowerBand);
-                outBegIdx.value = _xr0.begIdx();
-                outNBElement.value = _xr0.count();
-                retCode = RetCode.SUCCESS;
-                if( outNBElement.value == 0 ) {
-                   outNBElement.value = 0;
-                   return retCode ;
-                }
-                OutRange _xr1 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outRealUpperBand);
-                outBegIdx.value = _xr1.begIdx();
-                outNBElement.value = _xr1.count();
-                retCode = RetCode.SUCCESS;
-                System.arraycopy(outRealLowerBand, 0, outRealMiddleBand, 0, outNBElement.value * 1);
+                tempBuffer1 = outRealMiddleBand;
+                tempBuffer2 = outRealLowerBand;
+             } else if( false ) {
+                tempBuffer1 = outRealLowerBand;
+                tempBuffer2 = outRealUpperBand;
              } else {
-                OutRange _xr2 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outRealMiddleBand);
-                outBegIdx.value = _xr2.begIdx();
-                outNBElement.value = _xr2.count();
-                retCode = RetCode.SUCCESS;
-                if( outNBElement.value == 0 ) {
-                   outNBElement.value = 0;
-                   return retCode ;
+                tempBuffer1 = outRealMiddleBand;
+                tempBuffer2 = outRealUpperBand;
+             }
+             OutRange _xr0 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempBuffer1);
+             outBegIdx.value = _xr0.begIdx();
+             outNBElement.value = _xr0.count();
+             retCode = RetCode.SUCCESS;
+             if( outNBElement.value == 0 ) {
+                outNBElement.value = 0;
+                return retCode ;
+             }
+             OutRange _xr1 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
+             outBegIdx.value = _xr1.begIdx();
+             outNBElement.value = _xr1.count();
+             retCode = RetCode.SUCCESS;
+             firstIdx = outBegIdx.value;
+             pairStep = optInTimePeriod - 1;
+             i = 0;
+             while( i < outNBElement.value ) {
+                if( (double)inReal[firstIdx + i] == (double)inReal[firstIdx + i - 1] ) {
+                   for( j = i; j < outNBElement.value && (j < i + pairStep || tempBuffer2[j] <= 0.0); j += 1 ) {
+                      if( tempBuffer2[j] <= 0.0 && Math.abs(tempBuffer1[j] - (double)inReal[firstIdx + j]) <= 0.000000000004 * Math.abs((double)inReal[firstIdx + j]) ) {
+                         tempBuffer1[j] = (double)inReal[firstIdx + j];
+                      }
+                   }
+                   i = j;
+                } else {
+                   i += pairStep;
                 }
-                OutRange _xr3 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outRealUpperBand);
-                outBegIdx.value = _xr3.begIdx();
-                outNBElement.value = _xr3.count();
-                retCode = RetCode.SUCCESS;
+             }
+             if( tempBuffer1 != outRealMiddleBand ) {
+                System.arraycopy(tempBuffer1, 0, outRealMiddleBand, 0, outNBElement.value * 1);
+             }
+             if( tempBuffer2 != outRealUpperBand ) {
+                System.arraycopy(tempBuffer2, 0, outRealUpperBand, 0, outNBElement.value * 1);
              }
              if( optInNbDevUp == optInNbDevDn ) {
                 for( i = 0; i < outNBElement.value; i += 1 ) {
@@ -19917,26 +20083,49 @@ class Core {
              }
              return RetCode.SUCCESS ;
           }
+          if( false ) {
+             tempBuffer2 = outRealLowerBand;
+          } else {
+             tempBuffer2 = outRealUpperBand;
+          }
           tempBuffer1 = new double[(int)((endIdx - startIdx + 1) * 1)];
-          OutRange _xr4 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempBuffer1);
-          outBegIdx.value = _xr4.begIdx();
-          outNBElement.value = _xr4.count();
+          OutRange _xr2 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempBuffer1);
+          outBegIdx.value = _xr2.begIdx();
+          outNBElement.value = _xr2.count();
           retCode = RetCode.SUCCESS;
           if( outNBElement.value == 0 ) {
              outNBElement.value = 0;
              return retCode ;
           }
           maBegIdx = outBegIdx.value;
-          OutRange _xr5 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outRealUpperBand);
-          outBegIdx.value = _xr5.begIdx();
-          outNBElement.value = _xr5.count();
+          OutRange _xr3 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
+          outBegIdx.value = _xr3.begIdx();
+          outNBElement.value = _xr3.count();
           retCode = RetCode.SUCCESS;
           if( outBegIdx.value > maBegIdx ) {
              shiftIdx = outBegIdx.value - maBegIdx;
           } else {
              shiftIdx = 0;
           }
+          firstIdx = outBegIdx.value;
+          pairStep = optInTimePeriod - 1;
+          i = 0;
+          while( i < outNBElement.value ) {
+             if( (double)inReal[firstIdx + i] == (double)inReal[firstIdx + i - 1] ) {
+                for( j = i; j < outNBElement.value && (j < i + pairStep || tempBuffer2[j] <= 0.0); j += 1 ) {
+                   if( tempBuffer2[j] <= 0.0 && Math.abs(tempBuffer1[j + shiftIdx] - (double)inReal[firstIdx + j]) <= 0.000000000004 * Math.abs((double)inReal[firstIdx + j]) ) {
+                      tempBuffer1[j + shiftIdx] = (double)inReal[firstIdx + j];
+                   }
+                }
+                i = j;
+             } else {
+                i += pairStep;
+             }
+          }
           System.arraycopy(tempBuffer1, shiftIdx, outRealMiddleBand, 0, outNBElement.value * 1);
+          if( tempBuffer2 != outRealUpperBand ) {
+             System.arraycopy(tempBuffer2, 0, outRealUpperBand, 0, outNBElement.value * 1);
+          }
           if( optInNbDevUp == optInNbDevDn ) {
              for( i = 0; i < outNBElement.value; i += 1 ) {
                 tempReal = outRealUpperBand[i] * optInNbDevUp;
@@ -20018,7 +20207,12 @@ class Core {
                 _tempReal *= _tempReal;
                 varTotal2 -= _tempReal;
              }
-             tempBuffer2[_outIdx] = (variance != 0.0) ? Math.sqrt(variance) : 0.0;
+             if( variance != 0.0 ) {
+                tempBuffer2[_outIdx] = Math.sqrt(variance);
+             } else {
+                tempBuffer2[_outIdx] = 0.0;
+                tempBuffer1[_outIdx] = (double)inReal[_i];
+             }
              _outIdx += 1;
              _i += 1;
           } while( _i <= _runEndIdx );
@@ -20196,6 +20390,8 @@ class Core {
        }
     /**** Streaming API *****/
 
+    /* Using bbands_ALT2 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
        /**
         * A live BBANDS stream (unrelated to {@code java.util.stream}): one value per
         * closed bar, bit-identical to {@link Core#bbands} over the same series.
@@ -20219,6 +20415,7 @@ class Core {
           private double cur_outRealUpperBand;
           private double cur_outRealMiddleBand;
           private double cur_outRealLowerBand;
+          private int isSma;
           private MaStream sub0;
           private StddevStream sub1;
           private int outRangeBegIdx;
@@ -20269,6 +20466,7 @@ class Core {
              this.cur_outRealUpperBand = other.cur_outRealUpperBand;
              this.cur_outRealMiddleBand = other.cur_outRealMiddleBand;
              this.cur_outRealLowerBand = other.cur_outRealLowerBand;
+             this.isSma = other.isSma;
              this.sub0 = new MaStream(other.sub0);
              this.sub1 = new StddevStream(other.sub1);
              this.outRangeBegIdx = other.outRangeBegIdx;
@@ -20321,26 +20519,32 @@ class Core {
              BbandsStream sp = this;
              double tempReal = 0.0;
              double tempReal2 = 0.0;
-             double cur_tempBuffer1 = 0.0;
+             double cur_tempMA = 0.0;
              double cur_outRealUpperBand = 0.0;
-             double cur_outRealLowerBand = 0.0;
              double cur_outRealMiddleBand = 0.0;
+             double cur_outRealLowerBand = 0.0;
              /* Pipeline the new bar through the sub-streams (batch tail order). */
-             cur_tempBuffer1 = sp.sub0.peek(inReal);
+             cur_tempMA = sp.sub0.peek(inReal);
              cur_outRealUpperBand = sp.sub1.peek(inReal);
+             int isSma = sp.isSma;
+             /* Combine map (batch tail, per bar). */
+             tempReal2 = cur_tempMA;
+             if( cur_outRealUpperBand <= 0.0 && (isSma != 0 || Math.abs(tempReal2 - inReal) <= 0.000000000004 * Math.abs(inReal)) ) {
+                tempReal2 = inReal;
+             }
+             cur_outRealMiddleBand = tempReal2;
              /* Combine map (batch tail, per bar). */
              if( sp.optInNbDevUp == sp.optInNbDevDn ) {
                 tempReal = cur_outRealUpperBand * sp.optInNbDevUp;
-                tempReal2 = cur_tempBuffer1;
+                tempReal2 = cur_outRealMiddleBand;
                 cur_outRealUpperBand = tempReal2 + tempReal;
                 cur_outRealLowerBand = tempReal2 - tempReal;
              } else {
                 tempReal = cur_outRealUpperBand;
-                tempReal2 = cur_tempBuffer1;
+                tempReal2 = cur_outRealMiddleBand;
                 cur_outRealUpperBand = Math.fma(tempReal, sp.optInNbDevUp, tempReal2);
                 cur_outRealLowerBand = tempReal2 - tempReal * sp.optInNbDevDn;
              }
-             cur_outRealMiddleBand = cur_tempBuffer1;
              out.realUpperBand = cur_outRealUpperBand;
              out.realMiddleBand = cur_outRealMiddleBand;
              out.realLowerBand = cur_outRealLowerBand;
@@ -20403,38 +20607,48 @@ class Core {
        {
           double tempReal = 0.0;
           double tempReal2 = 0.0;
-          double cur_tempBuffer1 = 0.0;
+          double cur_tempMA = 0.0;
           double cur_outRealUpperBand = 0.0;
+          double cur_outRealMiddleBand = 0.0;
           double cur_outRealLowerBand = 0.0;
           /* Pipeline the new bar through the sub-streams (batch tail order). */
-          cur_tempBuffer1 = sp.sub0.update(inReal);
+          cur_tempMA = sp.sub0.update(inReal);
           cur_outRealUpperBand = sp.sub1.update(inReal);
+          int isSma = sp.isSma;
+          /* Combine map (batch tail, per bar). */
+          tempReal2 = cur_tempMA;
+          if( cur_outRealUpperBand <= 0.0 && (isSma != 0 || Math.abs(tempReal2 - inReal) <= 0.000000000004 * Math.abs(inReal)) ) {
+             tempReal2 = inReal;
+          }
+          cur_outRealMiddleBand = tempReal2;
           /* Combine map (batch tail, per bar). */
           if( sp.optInNbDevUp == sp.optInNbDevDn ) {
              tempReal = cur_outRealUpperBand * sp.optInNbDevUp;
-             tempReal2 = cur_tempBuffer1;
+             tempReal2 = cur_outRealMiddleBand;
              cur_outRealUpperBand = tempReal2 + tempReal;
              cur_outRealLowerBand = tempReal2 - tempReal;
           } else {
              tempReal = cur_outRealUpperBand;
-             tempReal2 = cur_tempBuffer1;
+             tempReal2 = cur_outRealMiddleBand;
              cur_outRealUpperBand = Math.fma(tempReal, sp.optInNbDevUp, tempReal2);
              cur_outRealLowerBand = tempReal2 - tempReal * sp.optInNbDevDn;
           }
           sp.cur_outRealUpperBand = cur_outRealUpperBand;
-          sp.cur_outRealMiddleBand = cur_tempBuffer1;
+          sp.cur_outRealMiddleBand = cur_outRealMiddleBand;
           sp.cur_outRealLowerBand = cur_outRealLowerBand;
        }
        private RetCode bbandsOpenImpl( BbandsStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[], int outStride )
        {
           RetCode retCode;
           int i;
-          int maBegIdx;
-          int shiftIdx;
+          int firstIdx;
+          MInteger maBegIdx = new MInteger();
+          MInteger maNbElement = new MInteger();
+          int offset;
+          int isSma;
           double tempReal = 0;
           double tempReal2 = 0;
-          double[] tempBuffer1;
-          double[] tempBuffer2;
+          double[] tempMA;
           int historyLen = inReal.length;
           int endIdx = historyLen - 1;
           if( historyLen > INDEX_MAX + 1 ) {
@@ -20469,80 +20683,31 @@ class Core {
           double[] sc_outRealUpperBand = outStride == 1 ? outRealUpperBand : new double[historyLen];
           double[] sc_outRealMiddleBand = outStride == 1 ? outRealMiddleBand : new double[historyLen];
           double[] sc_outRealLowerBand = outStride == 1 ? outRealLowerBand : new double[historyLen];
-          int lagNb0 = 0;
-          /* General path (every MA type other than SMA): the middle band is the moving
-           * average and the deviation is the standard deviation of the input, combined
-           * at the same bar.
-           */
-          /* Nothing to produce: the range ends before the lookback. Return before
-           * touching anything.
-           *
-           * Without this the moving average below runs first, and for the MA types whose
-           * lookback is BELOW the deviation's - TA_MAType_DISABLED (MA lookback 0) and
-           * TA_MAType_MAMA at optInTimePeriod >= 34 - it reads the whole range and
-           * computes a middle band the empty standard deviation then discards.
-           * Observably identical (the empty deviation already yields 0,0 here), but it
-           * is the difference between "a range that ends before the lookback reads nothing"
-           * being true of this function and being false: with a caller-supplied inReal
-           * that stops short of endIdx, that discarded work is an out-of-bounds read.
-           * The SMA fast path above needs no such guard - its own lookback IS the
-           * deviation's, so its clamp already covers it. Pinned by the zero-length
-           * no-I/O probe over every guarded core, at every MA type.
-           */
           if( bbandsLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType) > endIdx ) {
              outBegIdx.value = 0;
              outNBElement.value = 0;
              return RetCode.INSUFFICIENT_HISTORY ;
           }
-          /* The moving average begins no earlier than the deviation, so both fit the
-           * outputs and are computed straight into them. Both read the input before
-           * anything writes the output that may be it: the lower band is written last,
-           * and the upper band is the deviation's own in-place call.
-           */
-          /* The moving average begins earlier and has more values than the outputs
-           * hold, so it alone gets a buffer. The middle band is written only after
-           * the deviation has read the input it may be.
-           */
-          tempBuffer1 = new double[(int)((endIdx - startIdx + 1) * 1)];
+          tempMA = new double[(int)((endIdx - startIdx + 1) * 1)];
           /* Sub-stream 0: ma over `inReal`, warmed from bar 0 up to the
            * sub-call's own startIdx (the seeding point). */
-          MaStream sub0 = maOpenAndFillInternal(inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, tempBuffer1);
+          MaStream sub0 = maOpenAndFillInternal(inReal, startIdx, optInTimePeriod, optInMAType, maBegIdx, maNbElement, tempMA);
           retCode = RetCode.SUCCESS;
-          if( outNBElement.value == 0 ) {
-             outNBElement.value = 0;
-             return RetCode.INSUFFICIENT_HISTORY ;
-          }
-          lagNb0 = outNBElement.value;
-          /* Remember where the moving average begins, to realign it below. */
-          maBegIdx = outBegIdx.value;
           /* Sub-stream 1: stddev over `inReal`, warmed from bar 0 up to the
            * sub-call's own startIdx (the seeding point). */
-          StddevStream sub1 = stddevOpenAndFillInternal(inReal, outBegIdx.value, optInTimePeriod, 1.0, outBegIdx, outNBElement, sc_outRealUpperBand);
+          StddevStream sub1 = stddevOpenAndFillInternal(inReal, maBegIdx.value, optInTimePeriod, 1.0, outBegIdx, outNBElement, sc_outRealUpperBand);
           retCode = RetCode.SUCCESS;
-          /* The standard deviation (lookback optInTimePeriod-1) clamps to a later
-           * begIdx than the moving average did - as with TA_MAType_MAMA (constant
-           * lookback 32) and optInTimePeriod >= 34 - so copy the moving average forward
-           * from that shift, pairing each band value's moving average and standard
-           * deviation at the same bar. The guarded subtraction keeps shiftIdx
-           * non-negative even when the standard deviation produced no output (an empty
-           * range leaves *outBegIdx at 0), which the unconditional copy below then
-           * handles as a zero-length move.
-           */
-          if( outBegIdx.value > maBegIdx ) {
-             shiftIdx = outBegIdx.value - maBegIdx;
-          } else {
-             shiftIdx = 0;
+          offset = maNbElement.value - outNBElement.value;
+          firstIdx = outBegIdx.value;
+          /* As the batch bodies: on a window of one price the band is the price. */
+          isSma = (optInMAType == MAType.SMA) ? 1 : 0;
+          for( i = 0; i < outNBElement.value; i += 1 ) {
+             tempReal2 = tempMA[i + offset];
+             if( sc_outRealUpperBand[i] <= 0.0 && (isSma != 0 || Math.abs(tempReal2 - inReal[firstIdx + i]) <= 0.000000000004 * Math.abs(inReal[firstIdx + i])) ) {
+                tempReal2 = inReal[firstIdx + i];
+             }
+             sc_outRealMiddleBand[i] = tempReal2;
           }
-          if( outNBElement.value < 1 ) {
-             return RetCode.INSUFFICIENT_HISTORY;
-          }
-          if( lagNb0 - shiftIdx - outNBElement.value != 0 ) {
-             return RetCode.INTERNAL_ERROR;
-          }
-          System.arraycopy(tempBuffer1, shiftIdx, sc_outRealMiddleBand, 0, outNBElement.value * 1);
-          /* The deviation is read before either band is written: it is the upper
-           * band.
-           */
           if( optInNbDevUp == optInNbDevDn ) {
              for( i = 0; i < outNBElement.value; i += 1 ) {
                 tempReal = sc_outRealUpperBand[i] * optInNbDevUp;
@@ -20568,6 +20733,7 @@ class Core {
           sp.optInMAType = optInMAType;
           sp.sub0 = sub0;
           sp.sub1 = sub1;
+          sp.isSma = isSma;
           sp.cur_outRealUpperBand = sc_outRealUpperBand[outNBElement.value - 1];
           sp.cur_outRealMiddleBand = sc_outRealMiddleBand[outNBElement.value - 1];
           sp.cur_outRealLowerBand = sc_outRealLowerBand[outNBElement.value - 1];
@@ -146042,6 +146208,7 @@ class Core {
      *  -------------------------------------------------------------------
      *  083126 MF,CC  First version (issue #273).
      *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+     *  122426 MF,CC  Fix #762. A price that has not moved is on all three bands.
      */
 
        /**
@@ -146134,14 +146301,20 @@ class Core {
        {
           RetCode retCode;
           int i;
+          int j;
+          int nbElement;
+          int rangeStep;
           int lookbackTotal;
           int emaLookback;
           int tpStartIdx;
           MInteger tempBegIdx = new MInteger();
           MInteger tempNbElement = new MInteger();
+          MInteger atrBegIdx = new MInteger();
           double tempReal;
           double middle;
+          double nbDev;
           double[] tempTP;
+          double[] tempMid;
           double[] tempATR;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -146202,17 +146375,22 @@ class Core {
           tempBegIdx.value = _xr0.begIdx();
           tempNbElement.value = _xr0.count();
           retCode = RetCode.SUCCESS;
-          /* The ATR consumes the price inputs before the moving average below writes
-           * the middle band, which may be aliased onto one of them.
-           */
           OutRange _xr1 = atr(startIdx, endIdx, inHigh, inLow, inClose, optInATRPeriod, tempATR);
-          tempBegIdx.value = _xr1.begIdx();
+          atrBegIdx.value = _xr1.begIdx();
           tempNbElement.value = _xr1.count();
           retCode = RetCode.SUCCESS;
+          /* The search below reads the close, so the average does not go into the output
+           * that is it.
+           */
+          if( inClose == outRealMiddleBand ) {
+             tempMid = tempTP;
+          } else {
+             tempMid = outRealMiddleBand;
+          }
           /* tempTP is bar-tpStartIdx relative, where startIdx is emaLookback under
            * either seed: the moving average's first output lands where the ATR's is.
            */
-          OutRange _xr2 = ema(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, outRealMiddleBand);
+          OutRange _xr2 = ema(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, tempMid);
           outBegIdx.value = _xr2.begIdx();
           outNBElement.value = _xr2.count();
           retCode = RetCode.SUCCESS;
@@ -146221,9 +146399,40 @@ class Core {
              return retCode ;
           }
           outBegIdx.value = startIdx;
-          for( i = 0; i < outNBElement.value; i += 1 ) {
+          /* Bands of no width, no range left and the average within rounding of the
+           * close: the price has not moved, and the bands are on it (#762). An average
+           * still catching up is not within rounding, and stays. The range fades by at
+           * most half a bar from a period of 2 up, so one bar in 16 tells whether the
+           * next 15 can be there.
+           */
+          rangeStep = (optInATRPeriod > 1) ? 16 : 1;
+          i = 0;
+          while( i < outNBElement.value ) {
+             if( tempATR[i] <= 0.000000001 * Math.abs(tempMid[i]) ) {
+                for( j = i; j < outNBElement.value && (j < i + rangeStep || tempATR[j] <= 0.00000000000001 * Math.abs(tempMid[j])); j += 1 ) {
+                   if( tempATR[j] <= 0.00000000000001 * Math.abs(tempMid[j]) ) {
+                      middle = tempMid[j];
+                      tempReal = tempATR[j] * optInNbDev;
+                      if( middle + tempReal == middle - tempReal && Math.abs(middle - inClose[atrBegIdx.value + j]) <= 0.000000000004 * Math.abs(inClose[atrBegIdx.value + j]) ) {
+                         tempMid[j] = inClose[atrBegIdx.value + j];
+                         tempATR[j] = 0.0;
+                      }
+                   }
+                }
+                i = j;
+             } else {
+                i += rangeStep;
+             }
+          }
+          if( tempMid != outRealMiddleBand ) {
+             System.arraycopy(tempMid, 0, outRealMiddleBand, 0, outNBElement.value * 1);
+          }
+          /* Read once: RyuJIT otherwise reloads both from the stack on every bar. */
+          nbElement = outNBElement.value;
+          nbDev = optInNbDev;
+          for( i = 0; i < nbElement; i += 1 ) {
              middle = outRealMiddleBand[i];
-             tempReal = tempATR[i] * optInNbDev;
+             tempReal = tempATR[i] * nbDev;
              outRealUpperBand[i] = middle + tempReal;
              outRealLowerBand[i] = middle - tempReal;
           }
@@ -146245,14 +146454,20 @@ class Core {
        {
           RetCode retCode;
           int i;
+          int j;
+          int nbElement;
+          int rangeStep;
           int lookbackTotal;
           int emaLookback;
           int tpStartIdx;
           MInteger tempBegIdx = new MInteger();
           MInteger tempNbElement = new MInteger();
+          MInteger atrBegIdx = new MInteger();
           double tempReal;
           double middle;
+          double nbDev;
           double[] tempTP;
+          double[] tempMid;
           double[] tempATR;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -146301,10 +146516,15 @@ class Core {
           tempNbElement.value = _xr0.count();
           retCode = RetCode.SUCCESS;
           OutRange _xr1 = atr(startIdx, endIdx, inHigh, inLow, inClose, optInATRPeriod, tempATR);
-          tempBegIdx.value = _xr1.begIdx();
+          atrBegIdx.value = _xr1.begIdx();
           tempNbElement.value = _xr1.count();
           retCode = RetCode.SUCCESS;
-          OutRange _xr2 = ema(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, outRealMiddleBand);
+          if( false ) {
+             tempMid = tempTP;
+          } else {
+             tempMid = outRealMiddleBand;
+          }
+          OutRange _xr2 = ema(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, tempMid);
           outBegIdx.value = _xr2.begIdx();
           outNBElement.value = _xr2.count();
           retCode = RetCode.SUCCESS;
@@ -146313,9 +146533,33 @@ class Core {
              return retCode ;
           }
           outBegIdx.value = startIdx;
-          for( i = 0; i < outNBElement.value; i += 1 ) {
+          rangeStep = (optInATRPeriod > 1) ? 16 : 1;
+          i = 0;
+          while( i < outNBElement.value ) {
+             if( tempATR[i] <= 0.000000001 * Math.abs(tempMid[i]) ) {
+                for( j = i; j < outNBElement.value && (j < i + rangeStep || tempATR[j] <= 0.00000000000001 * Math.abs(tempMid[j])); j += 1 ) {
+                   if( tempATR[j] <= 0.00000000000001 * Math.abs(tempMid[j]) ) {
+                      middle = tempMid[j];
+                      tempReal = tempATR[j] * optInNbDev;
+                      if( middle + tempReal == middle - tempReal && Math.abs(middle - (double)inClose[atrBegIdx.value + j]) <= 0.000000000004 * Math.abs((double)inClose[atrBegIdx.value + j]) ) {
+                         tempMid[j] = (double)inClose[atrBegIdx.value + j];
+                         tempATR[j] = 0.0;
+                      }
+                   }
+                }
+                i = j;
+             } else {
+                i += rangeStep;
+             }
+          }
+          if( tempMid != outRealMiddleBand ) {
+             System.arraycopy(tempMid, 0, outRealMiddleBand, 0, outNBElement.value * 1);
+          }
+          nbElement = outNBElement.value;
+          nbDev = optInNbDev;
+          for( i = 0; i < nbElement; i += 1 ) {
              middle = outRealMiddleBand[i];
-             tempReal = tempATR[i] * optInNbDev;
+             tempReal = tempATR[i] * nbDev;
              outRealUpperBand[i] = middle + tempReal;
              outRealLowerBand[i] = middle - tempReal;
           }
@@ -146508,6 +146752,8 @@ class Core {
        }
     /**** Streaming API *****/
 
+    /* Using kc_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
        /**
         * A live KC stream (unrelated to {@code java.util.stream}): one value per
         * closed bar, bit-identical to {@link Core#kc} over the same series.
@@ -146647,6 +146893,12 @@ class Core {
              tempReal = cur_tempATR * sp.optInNbDev;
              cur_outRealUpperBand = middle + tempReal;
              cur_outRealLowerBand = middle - tempReal;
+             /* Combine map (batch tail, per bar). */
+             if( cur_outRealUpperBand == cur_outRealLowerBand && cur_tempATR <= 0.00000000000001 * Math.abs(cur_outRealMiddleBand) && Math.abs(cur_outRealMiddleBand - inClose) <= 0.000000000004 * Math.abs(inClose) ) {
+                cur_outRealUpperBand = inClose;
+                cur_outRealMiddleBand = inClose;
+                cur_outRealLowerBand = inClose;
+             }
              out.realUpperBand = cur_outRealUpperBand;
              out.realMiddleBand = cur_outRealMiddleBand;
              out.realLowerBand = cur_outRealLowerBand;
@@ -146723,6 +146975,12 @@ class Core {
           tempReal = cur_tempATR * sp.optInNbDev;
           cur_outRealUpperBand = middle + tempReal;
           cur_outRealLowerBand = middle - tempReal;
+          /* Combine map (batch tail, per bar). */
+          if( cur_outRealUpperBand == cur_outRealLowerBand && cur_tempATR <= 0.00000000000001 * Math.abs(cur_outRealMiddleBand) && Math.abs(cur_outRealMiddleBand - inClose) <= 0.000000000004 * Math.abs(inClose) ) {
+             cur_outRealUpperBand = inClose;
+             cur_outRealMiddleBand = inClose;
+             cur_outRealLowerBand = inClose;
+          }
           sp.cur_outRealUpperBand = cur_outRealUpperBand;
           sp.cur_outRealMiddleBand = cur_outRealMiddleBand;
           sp.cur_outRealLowerBand = cur_outRealLowerBand;
@@ -146736,6 +146994,7 @@ class Core {
           int tpStartIdx;
           MInteger tempBegIdx = new MInteger();
           MInteger tempNbElement = new MInteger();
+          MInteger atrBegIdx = new MInteger();
           double tempReal = 0;
           double middle = 0;
           double[] tempTP;
@@ -146776,6 +147035,7 @@ class Core {
           double[] sc_outRealLowerBand = outStride == 1 ? outRealLowerBand : new double[historyLen];
           int lagNb0 = 0;
           int lagNb1 = 0;
+          int lagNb2 = 0;
           emaLookback = emaLookback(optInTimePeriod);
           lookbackTotal = kcLookback(optInTimePeriod, optInATRPeriod, optInNbDev);
           /* Nothing to produce: the range ends before the lookback. Return before
@@ -146807,19 +147067,17 @@ class Core {
           }
           tempTP = new double[(int)((endIdx - tpStartIdx + 1) * 1)];
           tempATR = new double[(int)((endIdx - startIdx + 1) * 1)];
+          lagNb0 = endIdx + 1;
           /* Sub-stream 0: typprice over `inHigh, inLow, inClose`, warmed from bar 0 up to the
            * sub-call's own startIdx (the seeding point). */
           TyppriceStream sub0 = typpriceOpenAndFillInternal(inHigh, inLow, inClose, tpStartIdx, tempBegIdx, tempNbElement, tempTP);
           retCode = RetCode.SUCCESS;
-          lagNb0 = tempNbElement.value;
-          /* The ATR consumes the price inputs before the moving average below writes
-           * the middle band, which may be aliased onto one of them.
-           */
+          lagNb1 = tempNbElement.value;
           /* Sub-stream 1: atr over `inHigh, inLow, inClose`, warmed from bar 0 up to the
            * sub-call's own startIdx (the seeding point). */
-          AtrStream sub1 = atrOpenAndFillInternal(inHigh, inLow, inClose, startIdx, optInATRPeriod, tempBegIdx, tempNbElement, tempATR);
+          AtrStream sub1 = atrOpenAndFillInternal(inHigh, inLow, inClose, startIdx, optInATRPeriod, atrBegIdx, tempNbElement, tempATR);
           retCode = RetCode.SUCCESS;
-          lagNb1 = tempNbElement.value;
+          lagNb2 = tempNbElement.value;
           /* tempTP is bar-tpStartIdx relative, where startIdx is emaLookback under
            * either seed: the moving average's first output lands where the ATR's is.
            */
@@ -146827,7 +147085,7 @@ class Core {
            * sub-call's own startIdx (the seeding point). */
           EmaStream sub2 = emaOpenAndFillInternal(java.util.Arrays.copyOfRange(tempTP, 0, (endIdx - tpStartIdx) + 1), emaLookback, optInTimePeriod, outBegIdx, outNBElement, sc_outRealMiddleBand);
           retCode = RetCode.SUCCESS;
-          if( lagNb0 - 1 - (endIdx - tpStartIdx) != 0 ) {
+          if( lagNb1 - 1 - (endIdx - tpStartIdx) != 0 ) {
              return RetCode.INTERNAL_ERROR;
           }
           if( outNBElement.value == 0 ) {
@@ -146838,7 +147096,7 @@ class Core {
           if( outNBElement.value < 1 ) {
              return RetCode.INSUFFICIENT_HISTORY;
           }
-          if( lagNb1 - outNBElement.value != 0 ) {
+          if( lagNb2 - outNBElement.value != 0 ) {
              return RetCode.INTERNAL_ERROR;
           }
           for( i = 0; i < outNBElement.value; i += 1 ) {
@@ -146846,6 +147104,23 @@ class Core {
              tempReal = tempATR[i] * optInNbDev;
              sc_outRealUpperBand[i] = middle + tempReal;
              sc_outRealLowerBand[i] = middle - tempReal;
+          }
+          /* The base's test, the width first: it costs a bar of a moving price least. */
+          if( outNBElement.value < 1 ) {
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          if( lagNb2 - outNBElement.value != 0 ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          if( lagNb0 - outNBElement.value - atrBegIdx.value != 0 ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          for( i = 0; i < outNBElement.value; i += 1 ) {
+             if( sc_outRealUpperBand[i] == sc_outRealLowerBand[i] && tempATR[i] <= 0.00000000000001 * Math.abs(sc_outRealMiddleBand[i]) && Math.abs(sc_outRealMiddleBand[i] - inClose[atrBegIdx.value + i]) <= 0.000000000004 * Math.abs(inClose[atrBegIdx.value + i]) ) {
+                sc_outRealUpperBand[i] = inClose[atrBegIdx.value + i];
+                sc_outRealMiddleBand[i] = inClose[atrBegIdx.value + i];
+                sc_outRealLowerBand[i] = inClose[atrBegIdx.value + i];
+             }
           }
           /* Capture the live producer state + sub handles. */
           if( outNBElement.value < 1 ) {
@@ -276898,7 +277173,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "e2c2127434077802";
+    static final String SPLICED_GENCODE_DIGEST = "046fe11c912e3e3d";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

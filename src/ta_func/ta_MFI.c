@@ -484,7 +484,7 @@ static void TA_MFI_ReleaseImpl( struct TA_MFI_Stream *sp )
 }
 
 /* Private function, not in public API. */
-static void TA_MFI_StepImpl( struct TA_MFI_Stream *sp, double inHigh, double inLow, double inClose, double inVolume, double *outReal )
+static TA_STEP_INLINE void TA_MFI_StepImpl( struct TA_MFI_Stream *sp, double inHigh, double inLow, double inClose, double inVolume, double *outReal )
 {
    double tempValue1;
    double tempValue2;

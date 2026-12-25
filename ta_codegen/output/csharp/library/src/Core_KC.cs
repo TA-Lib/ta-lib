@@ -24,6 +24,7 @@ public partial class Core
     *  -------------------------------------------------------------------
     *  083126 MF,CC  First version (issue #273).
     *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+    *  122426 MF,CC  Fix #762. A price that has not moved is on all three bands.
     */
    /// <summary>
    /// Number of leading input bars <c>Kc</c> consumes before it can produce its
@@ -116,12 +117,18 @@ public partial class Core
       outNBElement = 0;
       RetCode retCode;
       int i;
+      int j;
+      int nbElement;
+      int rangeStep;
       int lookbackTotal;
       int emaLookback;
       int tpStartIdx;
+      int atrBegIdx = 0;
       double tempReal;
       double middle;
+      double nbDev;
       Span<double> tempTP;
+      Span<double> tempMid;
       Span<double> tempATR;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
@@ -187,15 +194,21 @@ public partial class Core
       tempATR = _rent_tempATR.AsSpan(0, (int)((endIdx - startIdx + 1) * 1));
       OutRange _xr0 = Typprice(tpStartIdx, endIdx, inHigh, inLow, inClose, tempTP);
       retCode = RetCode.Success;
-      /* The ATR consumes the price inputs before the moving average below writes
-       * the middle band, which may be aliased onto one of them.
-       */
       OutRange _xr1 = Atr(startIdx, endIdx, inHigh, inLow, inClose, optInATRPeriod, tempATR);
+      atrBegIdx = _xr1.BegIdx;
       retCode = RetCode.Success;
+      /* The search below reads the close, so the average does not go into the output
+       * that is it.
+       */
+      if( inClose == outRealMiddleBand ) {
+         tempMid = tempTP;
+      } else {
+         tempMid = outRealMiddleBand;
+      }
       /* tempTP is bar-tpStartIdx relative, where startIdx is emaLookback under
        * either seed: the moving average's first output lands where the ATR's is.
        */
-      OutRange _xr2 = Ema(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, outRealMiddleBand);
+      OutRange _xr2 = Ema(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, tempMid);
       outBegIdx = _xr2.BegIdx;
       outNBElement = _xr2.Count;
       retCode = RetCode.Success;
@@ -206,11 +219,70 @@ public partial class Core
          return retCode ;
       }
       outBegIdx = startIdx;
-      for( i = 0; i < outNBElement; i += 1 ) {
-         middle = outRealMiddleBand[i];
-         tempReal = tempATR[i] * optInNbDev;
-         outRealUpperBand[i] = middle + tempReal;
-         outRealLowerBand[i] = middle - tempReal;
+      /* Bands of no width, no range left and the average within rounding of the
+       * close: the price has not moved, and the bands are on it (#762). An average
+       * still catching up is not within rounding, and stays. The range fades by at
+       * most half a bar from a period of 2 up, so one bar in 16 tells whether the
+       * next 15 can be there.
+       */
+      rangeStep = (optInATRPeriod > 1) ? 16 : 1;
+      i = 0;
+      while( i < outNBElement ) {
+         if( tempATR[i] <= 0.000000001 * Math.Abs(tempMid[i]) ) {
+            for( j = i; j < outNBElement && (j < i + rangeStep || tempATR[j] <= 0.00000000000001 * Math.Abs(tempMid[j])); j += 1 ) {
+               if( tempATR[j] <= 0.00000000000001 * Math.Abs(tempMid[j]) ) {
+                  middle = tempMid[j];
+                  tempReal = tempATR[j] * optInNbDev;
+                  if( middle + tempReal == middle - tempReal && Math.Abs(middle - inClose[atrBegIdx + j]) <= 0.000000000004 * Math.Abs(inClose[atrBegIdx + j]) ) {
+                     tempMid[j] = inClose[atrBegIdx + j];
+                     tempATR[j] = 0.0;
+                  }
+               }
+            }
+            i = j;
+         } else {
+            i += rangeStep;
+         }
+      }
+      if( tempMid != outRealMiddleBand ) {
+         tempMid.Slice(0, outNBElement * 1).CopyTo(outRealMiddleBand.Slice(0));
+      }
+      /* Read once: RyuJIT otherwise reloads both from the stack on every bar. */
+      nbElement = outNBElement;
+      nbDev = optInNbDev;
+      i = 0;
+      if( i < nbElement ) {
+         int _wn = nbElement - i;
+         var _w1 = outRealMiddleBand.Slice(i, _wn);
+         var _w3 = tempATR.Slice(i, _w1.Length);
+         var _w2 = outRealUpperBand.Slice(i, _w1.Length);
+         var _w0 = outRealLowerBand.Slice(i, _w1.Length);
+         int _wk = 0;
+         for( ; _wk <= _w1.Length - 4; _wk += 4 ) {
+            middle = _w1[_wk];
+            tempReal = _w3[_wk] * nbDev;
+            _w2[_wk] = middle + tempReal;
+            _w0[_wk] = middle - tempReal;
+            middle = _w1[_wk + 1];
+            tempReal = _w3[_wk + 1] * nbDev;
+            _w2[_wk + 1] = middle + tempReal;
+            _w0[_wk + 1] = middle - tempReal;
+            middle = _w1[_wk + 2];
+            tempReal = _w3[_wk + 2] * nbDev;
+            _w2[_wk + 2] = middle + tempReal;
+            _w0[_wk + 2] = middle - tempReal;
+            middle = _w1[_wk + 3];
+            tempReal = _w3[_wk + 3] * nbDev;
+            _w2[_wk + 3] = middle + tempReal;
+            _w0[_wk + 3] = middle - tempReal;
+         }
+         for( ; _wk < _w1.Length; _wk++ ) {
+            middle = _w1[_wk];
+            tempReal = _w3[_wk] * nbDev;
+            _w2[_wk] = middle + tempReal;
+            _w0[_wk] = middle - tempReal;
+         }
+         i += _wn;
       }
       ReturnScratch(ref _rent_tempTP);
       ReturnScratch(ref _rent_tempATR);
@@ -234,12 +306,18 @@ public partial class Core
       outNBElement = 0;
       RetCode retCode;
       int i;
+      int j;
+      int nbElement;
+      int rangeStep;
       int lookbackTotal;
       int emaLookback;
       int tpStartIdx;
+      int atrBegIdx = 0;
       double tempReal;
       double middle;
+      double nbDev;
       Span<double> tempTP;
+      Span<double> tempMid;
       Span<double> tempATR;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
@@ -293,8 +371,10 @@ public partial class Core
       OutRange _xr0 = Typprice(tpStartIdx, endIdx, inHigh, inLow, inClose, tempTP);
       retCode = RetCode.Success;
       OutRange _xr1 = Atr(startIdx, endIdx, inHigh, inLow, inClose, optInATRPeriod, tempATR);
+      atrBegIdx = _xr1.BegIdx;
       retCode = RetCode.Success;
-      OutRange _xr2 = Ema(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, outRealMiddleBand);
+      tempMid = outRealMiddleBand;
+      OutRange _xr2 = Ema(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, tempMid);
       outBegIdx = _xr2.BegIdx;
       outNBElement = _xr2.Count;
       retCode = RetCode.Success;
@@ -305,11 +385,63 @@ public partial class Core
          return retCode ;
       }
       outBegIdx = startIdx;
-      for( i = 0; i < outNBElement; i += 1 ) {
-         middle = outRealMiddleBand[i];
-         tempReal = tempATR[i] * optInNbDev;
-         outRealUpperBand[i] = middle + tempReal;
-         outRealLowerBand[i] = middle - tempReal;
+      rangeStep = (optInATRPeriod > 1) ? 16 : 1;
+      i = 0;
+      while( i < outNBElement ) {
+         if( tempATR[i] <= 0.000000001 * Math.Abs(tempMid[i]) ) {
+            for( j = i; j < outNBElement && (j < i + rangeStep || tempATR[j] <= 0.00000000000001 * Math.Abs(tempMid[j])); j += 1 ) {
+               if( tempATR[j] <= 0.00000000000001 * Math.Abs(tempMid[j]) ) {
+                  middle = tempMid[j];
+                  tempReal = tempATR[j] * optInNbDev;
+                  if( middle + tempReal == middle - tempReal && Math.Abs(middle - (double)inClose[atrBegIdx + j]) <= 0.000000000004 * Math.Abs((double)inClose[atrBegIdx + j]) ) {
+                     tempMid[j] = (double)inClose[atrBegIdx + j];
+                     tempATR[j] = 0.0;
+                  }
+               }
+            }
+            i = j;
+         } else {
+            i += rangeStep;
+         }
+      }
+      if( tempMid != outRealMiddleBand ) {
+         tempMid.Slice(0, outNBElement * 1).CopyTo(outRealMiddleBand.Slice(0));
+      }
+      nbElement = outNBElement;
+      nbDev = optInNbDev;
+      i = 0;
+      if( i < nbElement ) {
+         int _wn = nbElement - i;
+         var _w1 = outRealMiddleBand.Slice(i, _wn);
+         var _w3 = tempATR.Slice(i, _w1.Length);
+         var _w2 = outRealUpperBand.Slice(i, _w1.Length);
+         var _w0 = outRealLowerBand.Slice(i, _w1.Length);
+         int _wk = 0;
+         for( ; _wk <= _w1.Length - 4; _wk += 4 ) {
+            middle = _w1[_wk];
+            tempReal = _w3[_wk] * nbDev;
+            _w2[_wk] = middle + tempReal;
+            _w0[_wk] = middle - tempReal;
+            middle = _w1[_wk + 1];
+            tempReal = _w3[_wk + 1] * nbDev;
+            _w2[_wk + 1] = middle + tempReal;
+            _w0[_wk + 1] = middle - tempReal;
+            middle = _w1[_wk + 2];
+            tempReal = _w3[_wk + 2] * nbDev;
+            _w2[_wk + 2] = middle + tempReal;
+            _w0[_wk + 2] = middle - tempReal;
+            middle = _w1[_wk + 3];
+            tempReal = _w3[_wk + 3] * nbDev;
+            _w2[_wk + 3] = middle + tempReal;
+            _w0[_wk + 3] = middle - tempReal;
+         }
+         for( ; _wk < _w1.Length; _wk++ ) {
+            middle = _w1[_wk];
+            tempReal = _w3[_wk] * nbDev;
+            _w2[_wk] = middle + tempReal;
+            _w0[_wk] = middle - tempReal;
+         }
+         i += _wn;
       }
       ReturnScratch(ref _rent_tempTP);
       ReturnScratch(ref _rent_tempATR);
@@ -541,6 +673,8 @@ public partial class Core
    }
    /**** Streaming API *****/
 
+   /* Using kc_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /// <summary>One <c>KC</c> output set, in batch output order.</summary>
    /// <remarks>
    /// <para>Equality is the compiler-generated record-struct equality, which compares
@@ -701,6 +835,12 @@ public partial class Core
          tempReal = cur_tempATR * sp.optInNbDev;
          cur_outRealUpperBand = middle + tempReal;
          cur_outRealLowerBand = middle - tempReal;
+         /* Combine map (batch tail, per bar). */
+         if( cur_outRealUpperBand == cur_outRealLowerBand && cur_tempATR <= 0.00000000000001 * Math.Abs(cur_outRealMiddleBand) && Math.Abs(cur_outRealMiddleBand - inClose) <= 0.000000000004 * Math.Abs(inClose) ) {
+            cur_outRealUpperBand = inClose;
+            cur_outRealMiddleBand = inClose;
+            cur_outRealLowerBand = inClose;
+         }
          return new KcValue(cur_outRealUpperBand, cur_outRealMiddleBand, cur_outRealLowerBand);
       }
 
@@ -739,6 +879,12 @@ public partial class Core
       tempReal = cur_tempATR * sp.optInNbDev;
       cur_outRealUpperBand = middle + tempReal;
       cur_outRealLowerBand = middle - tempReal;
+      /* Combine map (batch tail, per bar). */
+      if( cur_outRealUpperBand == cur_outRealLowerBand && cur_tempATR <= 0.00000000000001 * Math.Abs(cur_outRealMiddleBand) && Math.Abs(cur_outRealMiddleBand - inClose) <= 0.000000000004 * Math.Abs(inClose) ) {
+         cur_outRealUpperBand = inClose;
+         cur_outRealMiddleBand = inClose;
+         cur_outRealLowerBand = inClose;
+      }
       sp.cur_outRealUpperBand = cur_outRealUpperBand;
       sp.cur_outRealMiddleBand = cur_outRealMiddleBand;
       sp.cur_outRealLowerBand = cur_outRealLowerBand;
@@ -754,6 +900,7 @@ public partial class Core
       int tpStartIdx;
       int tempBegIdx = 0;
       int tempNbElement = 0;
+      int atrBegIdx = 0;
       double tempReal = 0;
       double middle = 0;
       Span<double> tempTP;
@@ -794,6 +941,7 @@ public partial class Core
       Span<double> sc_outRealLowerBand = outStride == 1 ? outRealLowerBand : new double[historyLen];
       int lagNb0 = 0;
       int lagNb1 = 0;
+      int lagNb2 = 0;
       emaLookback = EmaLookback(optInTimePeriod);
       lookbackTotal = KcLookback(optInTimePeriod, optInATRPeriod, optInNbDev);
       /* Nothing to produce: the range ends before the lookback. Return before
@@ -825,17 +973,15 @@ public partial class Core
       }
       tempTP = new double[(int)((endIdx - tpStartIdx + 1) * 1)];
       tempATR = new double[(int)((endIdx - startIdx + 1) * 1)];
+      lagNb0 = endIdx + 1;
       /* Sub-stream 0: typprice over `inHigh, inLow, inClose`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       TyppriceStream sub0 = TyppriceOpenAndFillInternal(inHigh, inLow, inClose, tpStartIdx, out tempBegIdx, out tempNbElement, tempTP);
-      lagNb0 = tempNbElement;
-      /* The ATR consumes the price inputs before the moving average below writes
-       * the middle band, which may be aliased onto one of them.
-       */
+      lagNb1 = tempNbElement;
       /* Sub-stream 1: atr over `inHigh, inLow, inClose`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
-      AtrStream sub1 = AtrOpenAndFillInternal(inHigh, inLow, inClose, startIdx, optInATRPeriod, out tempBegIdx, out tempNbElement, tempATR);
-      lagNb1 = tempNbElement;
+      AtrStream sub1 = AtrOpenAndFillInternal(inHigh, inLow, inClose, startIdx, optInATRPeriod, out atrBegIdx, out tempNbElement, tempATR);
+      lagNb2 = tempNbElement;
       /* tempTP is bar-tpStartIdx relative, where startIdx is emaLookback under
        * either seed: the moving average's first output lands where the ATR's is.
        */
@@ -845,7 +991,7 @@ public partial class Core
       double[] subSrc2_0 = new double[subLen2];
       tempTP.Slice(0, subLen2).CopyTo(subSrc2_0);
       EmaStream sub2 = EmaOpenAndFillInternal(subSrc2_0, emaLookback, optInTimePeriod, out outBegIdx, out outNBElement, sc_outRealMiddleBand);
-      if( lagNb0 - 1 - (endIdx - tpStartIdx) != 0 ) {
+      if( lagNb1 - 1 - (endIdx - tpStartIdx) != 0 ) {
          return RetCode.InternalError;
       }
       if( outNBElement == 0 ) {
@@ -856,7 +1002,7 @@ public partial class Core
       if( outNBElement < 1 ) {
          return RetCode.InsufficientHistory;
       }
-      if( lagNb1 - outNBElement != 0 ) {
+      if( lagNb2 - outNBElement != 0 ) {
          return RetCode.InternalError;
       }
       for( i = 0; i < outNBElement; i += 1 ) {
@@ -864,6 +1010,23 @@ public partial class Core
          tempReal = tempATR[i] * optInNbDev;
          sc_outRealUpperBand[i] = middle + tempReal;
          sc_outRealLowerBand[i] = middle - tempReal;
+      }
+      /* The base's test, the width first: it costs a bar of a moving price least. */
+      if( outNBElement < 1 ) {
+         return RetCode.InsufficientHistory;
+      }
+      if( lagNb2 - outNBElement != 0 ) {
+         return RetCode.InternalError;
+      }
+      if( lagNb0 - outNBElement - atrBegIdx != 0 ) {
+         return RetCode.InternalError;
+      }
+      for( i = 0; i < outNBElement; i += 1 ) {
+         if( sc_outRealUpperBand[i] == sc_outRealLowerBand[i] && tempATR[i] <= 0.00000000000001 * Math.Abs(sc_outRealMiddleBand[i]) && Math.Abs(sc_outRealMiddleBand[i] - inClose[atrBegIdx + i]) <= 0.000000000004 * Math.Abs(inClose[atrBegIdx + i]) ) {
+            sc_outRealUpperBand[i] = inClose[atrBegIdx + i];
+            sc_outRealMiddleBand[i] = inClose[atrBegIdx + i];
+            sc_outRealLowerBand[i] = inClose[atrBegIdx + i];
+         }
       }
       /* Capture the live producer state + sub handles. */
       if( outNBElement < 1 ) {

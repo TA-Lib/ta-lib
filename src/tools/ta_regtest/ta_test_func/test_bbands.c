@@ -84,6 +84,8 @@ static ErrorNumber test_bbands_mama_alignment( const TA_History *history );
 static ErrorNumber test_bbands_sma_fastpath_equivalence( const char *tag, const TA_Real *in, int nbBars );
 static ErrorNumber test_bbands_sma_stable_variance( void );
 static ErrorNumber test_bbands_small_scale( void );
+static ErrorNumber test_bbands_flat_price( void );
+static ErrorNumber test_bbands_flat_runs( void );
 static ErrorNumber test_bbands_reference_datasets( void );
 
 /**** Local variables definitions.     ****/
@@ -370,6 +372,23 @@ ErrorNumber test_func_bbands( TA_History *history )
    if( retValue != TA_TEST_PASS )
    {
       printf( "%s Failed BBANDS small-scale ladder (#243) (Code=%d)\n",
+              __FILE__, retValue );
+      return retValue;
+   }
+
+   /* A price that has not moved is on all three bands (#762). */
+   retValue = test_bbands_flat_price();
+   if( retValue != TA_TEST_PASS )
+   {
+      printf( "%s Failed BBANDS flat price (#762) (Code=%d)\n",
+              __FILE__, retValue );
+      return retValue;
+   }
+
+   retValue = test_bbands_flat_runs();
+   if( retValue != TA_TEST_PASS )
+   {
+      printf( "%s Failed BBANDS flat runs (#762) (Code=%d)\n",
               __FILE__, retValue );
       return retValue;
    }
@@ -940,7 +959,8 @@ static ErrorNumber test_bbands_sma_fastpath_equivalence( const char *tag, const 
             for( i = 0; i < (int)bbNb; i++ )
             {
                /* Replicate the fast path's EXACT band arithmetic so the compare
-                * is bit-for-bit. Middle IS the SMA. The band loop has two forms
+                * is bit-for-bit. Middle IS the SMA, but on a window of one price
+                * it is that price (#762). The band loop has two forms
                 * (ta_BBANDS.c): equal multipliers reuse one rounded product
                 * (mid +/- dev*nbDev); distinct multipliers fuse the upper band as
                 * a single-rounding fma(dev, nbDevUp, mid) and take the lower as an
@@ -948,18 +968,18 @@ static ErrorNumber test_bbands_sma_fastpath_equivalence( const char *tag, const 
                 * the upper as mid + dev*nbDevUp instead would only match when
                 * dev*nbDevUp is exact (power-of-two nbDevUp), silently mis-blaming
                 * the library on a future non-power-of-two multiplier. */
-               const double expMid = sma[i];
+               const double expMid = sd[i] == 0.0 ? in[bbBeg+i] : sma[i];
                double expUp, expLow;
                if( nbDevUp == nbDevDn )
                {
                   const double off = sd[i] * nbDevUp;
-                  expUp  = sma[i] + off;
-                  expLow = sma[i] - off;
+                  expUp  = expMid + off;
+                  expLow = expMid - off;
                }
                else
                {
-                  expUp  = fma( sd[i], nbDevUp, sma[i] );
-                  expLow = sma[i] - ( sd[i] * nbDevDn );
+                  expUp  = fma( sd[i], nbDevUp, expMid );
+                  expLow = expMid - ( sd[i] * nbDevDn );
                }
 
                if( mid[i] != expMid || up[i] != expUp || low[i] != expLow )
@@ -1100,6 +1120,241 @@ static ErrorNumber test_bbands_sma_stable_variance( void )
       }
    }
 
+   return TA_TEST_PASS;
+}
+
+/* Issue #762: on a window of one price the three bands are that price, so a
+ * price that has not moved is never outside its own bands.
+ *
+ * The moving averages a window decides (SMA, WMA, TRIMA, ALMA) owe it as soon as
+ * the window is flat after any realistic move. A recursive one owes it from a flat
+ * start; after a move it still lags, and that lag is an answer to keep: the
+ * bands stay on TA_MA, bit for bit.
+ */
+#define FLAT_NB 400
+static ErrorNumber flat_bands_case( const double *x, int first, int period, double devDn,
+                                    TA_MAType maType, int lags, int *nbRounded, int *nbLag )
+{
+   static double up[FLAT_NB], mid[FLAT_NB], low[FLAT_NB], maBuf[FLAT_NB];
+   const double *ma;
+   TA_BBANDS_Stream *stream;
+   TA_Integer b, nb, mb, mnb;
+   double u, m, l, pu, pm, pl;
+   TA_RetCode rc;
+   int i, bar;
+
+   rc = TA_BBANDS( 0, FLAT_NB-1, x, period, 2.0, devDn, maType, &b, &nb, up, mid, low );
+   if( rc == TA_SUCCESS )
+      rc = TA_MA( 0, FLAT_NB-1, x, period, maType, &mb, &mnb, maBuf );
+   if( rc != TA_SUCCESS || nb < 1 || mb > b || mb+mnb != b+nb )
+   {
+      printf( "BBANDS flat price: maType=%d period=%d rc=%d nb=%d\n", (int)maType, period, (int)rc, (int)nb );
+      return TA_TESTUTIL_TFRR_BAD_RETCODE;
+   }
+   ma = maBuf + (b-mb);
+   for( i = 0; i < nb; i++ )
+   {
+      const double price = x[b+i];
+      if( b+i < first+period-1 )
+         continue;
+      /* 4e-12 of the price is where the library stops calling it rounding. */
+      if( lags && fabs( ma[i]-price ) > 4e-12*fabs( price ) )
+      {
+         (*nbLag)++;
+         if( mid[i] == ma[i] && up[i] == ma[i] && low[i] == ma[i] )
+            continue;
+      }
+      else if( up[i] == price && mid[i] == price && low[i] == price )
+      {
+         if( ma[i] != price )
+            (*nbRounded)++;
+         continue;
+      }
+      printf( "BBANDS flat price: maType=%d period=%d bar=%d price=%.17g bands %.17g %.17g %.17g TA_MA %.17g\n",
+              (int)maType, period, (int)b+i, price, up[i], mid[i], low[i], ma[i] );
+      return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+   }
+
+   rc = TA_BBANDS_Open( &stream, x, b+1, period, 2.0, devDn, maType, &u, &m, &l );
+   if( rc != TA_SUCCESS )
+      return TA_TESTUTIL_TFRR_BAD_RETCODE;
+   for( i = 0; i < nb; i++ )
+   {
+      bar = b+i;
+      if( i > 0 )
+      {
+         rc = TA_BBANDS_Peek( stream, x[bar], &pu, &pm, &pl );
+         if( rc == TA_SUCCESS )
+            rc = TA_BBANDS_Update( stream, x[bar], &u, &m, &l );
+         if( rc != TA_SUCCESS || pu != u || pm != m || pl != l )
+            break;
+      }
+      if( u != up[i] || m != mid[i] || l != low[i] )
+         break;
+   }
+   TA_BBANDS_Close( stream );
+   if( i < nb )
+   {
+      printf( "BBANDS flat price: maType=%d period=%d bar=%d stream %.17g batch %.17g rc=%d\n",
+              (int)maType, period, (int)b+i, m, mid[i], (int)rc );
+      return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+   }
+
+   if( server_verify_active() )
+      return server_verify( "BBANDS", 0, FLAT_NB-1, FLAT_NB, TA_SUCCESS, b, nb,
+                            (const TA_Real*[]){ x, NULL },
+                            (double[]){ (double)period, 2.0, devDn, (double)maType }, 4,
+                            (const TA_Real*[]){ up, mid, low, NULL }, NULL );
+   return TA_TEST_PASS;
+}
+
+static ErrorNumber test_bbands_flat_price( void )
+{
+   static const double prices[] = { 0.0001, 0.07, 1.1, 10.1, 4321.07 };
+   static const int periods[] = { 5, 14, 20, 50 };
+   static const struct { TA_MAType maType; int windowed; } types[] = {
+      { TA_MAType_SMA, 1 }, { TA_MAType_WMA, 1 }, { TA_MAType_TRIMA, 1 }, { TA_MAType_ALMA, 1 },
+      { TA_MAType_EMA, 0 }, { TA_MAType_DEMA, 0 }, { TA_MAType_HMA, 0 }, { TA_MAType_RMA, 0 },
+      { TA_MAType_MAMA, -1 }   /* lags from any start; begins before the deviation at period 50 */
+   };
+   static double x[FLAT_NB];
+   ErrorNumber e;
+   int t, p, q, i, moved, nbLag = 0;
+
+   for( t = 0; t < (int)( sizeof(types)/sizeof(types[0]) ); t++ )
+   {
+      int nbRounded = 0;
+      for( p = 0; p < (int)( sizeof(prices)/sizeof(prices[0]) ); p++ )
+      for( q = 0; q < (int)( sizeof(periods)/sizeof(periods[0]) ); q++ )
+      for( moved = 0; moved < 2; moved++ )
+      {
+         const int first = moved ? 130 : 0;
+         for( i = 0; i < FLAT_NB; i++ )
+            x[i] = i < first ? prices[p]*( 1.0 + 0.01*( (i*37)%11 - 4 ) ) : prices[p];
+         e = flat_bands_case( x, first, periods[q], ( q&1 ) ? 1.5 : 2.0, types[t].maType,
+                              types[t].windowed < 0 || ( moved && !types[t].windowed ), &nbRounded, &nbLag );
+         if( e != TA_TEST_PASS )
+            return e;
+      }
+      /* Without this the prices could all be ones the average reproduces. */
+      if( nbRounded == 0 )
+      {
+         printf( "BBANDS flat price: maType=%d never left the price\n", (int)types[t].maType );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+   }
+   if( nbLag == 0 )
+   {
+      printf( "BBANDS flat price: no lagging average was seen\n" );
+      return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+   }
+
+   /* A flat 0 has no scale to round to: the SMA window alone decides. */
+   for( i = 0; i < FLAT_NB; i++ )
+      x[i] = i < 130 ? 0.01*( (i*37)%11 - 4 ) : 0.0;
+   i = 0;
+   return flat_bands_case( x, 130, 20, 2.0, TA_MAType_SMA, 0, &i, &nbLag );
+}
+
+/* Issue #762 on flat runs that start and end at every distance from the bars the
+ * batch search samples: the fill, the stream, TA_S_ and a call into its own
+ * inputs all answer batch's bits. */
+static ErrorNumber test_bbands_flat_runs( void )
+{
+   enum { NB = 6000 };
+   static float fh[NB], fl[NB], fc[NB];
+   static TA_Real in[3][NB], o[3][NB], f[3][NB], a[3][NB];
+   static const struct { int period; TA_MAType maType; } sets[] = {
+      { 2, TA_MAType_SMA }, { 7, TA_MAType_SMA }, { 20, TA_MAType_SMA },
+      { 2, TA_MAType_WMA }, { 7, TA_MAType_WMA }, { 20, TA_MAType_TRIMA }, { 9, TA_MAType_HMA }, { 40, TA_MAType_MAMA } };
+   unsigned int seed = 762;
+   int s, i, k, t, left = 0, flat = 0, nbFlat = 0;
+   float x = 10.1f, w = 0.0f;
+   TA_BBANDS_Stream *stream;
+   TA_Integer b, nb, b2, nb2;
+   TA_Real u, m, d;
+   TA_RetCode rc;
+
+   for( s = 0; s < (int)( sizeof(sets)/sizeof(sets[0]) ); s++ )
+   {
+      for( i = 0; i < NB; i++ )
+      {
+         seed = seed*1103515245u + 12345u;
+         if( left-- <= 0 )
+         {
+            flat = !flat;
+            left = flat ? sets[s].period + (int)( (seed>>16)%5 ) : (int)( (seed>>16)%7 );
+         }
+         if( !flat || i == 0 )
+         {
+            x = 10.1f + 0.01f*(float)( (seed>>16)%100 );
+            w = 0.01f*(float)( 1 + (seed>>8)%5 );
+         }
+         fc[i] = x;
+         fh[i] = flat ? x : x+w;
+         fl[i] = flat ? x : x-w;
+         in[0][i] = fh[i];
+         in[1][i] = fl[i];
+         in[2][i] = fc[i];
+      }
+      rc = TA_BBANDS( 0, NB-1, in[2], sets[s].period, 2.0, 2.0, sets[s].maType, &b, &nb, o[0], o[1], o[2] );
+      if( rc != TA_SUCCESS || nb < NB/2 )
+         return TA_TESTUTIL_TFRR_BAD_RETCODE;
+      for( i = 0; i < nb; i++ )
+         nbFlat += o[0][i] == in[2][b+i] && o[1][i] == in[2][b+i] && o[2][i] == in[2][b+i];
+
+      rc = TA_S_BBANDS( 0, NB-1, fc, sets[s].period, 2.0, 2.0, sets[s].maType, &b2, &nb2, f[0], f[1], f[2] );
+      for( k = 0; k < 3; k++ )
+         if( rc != TA_SUCCESS || nb2 != nb || memcmp( f[k], o[k], nb*sizeof(TA_Real) ) != 0 )
+         {
+            printf( "Fail: BBANDS flat runs MA type %d period %d: TA_S_ differs from batch\n", (int)sets[s].maType, sets[s].period );
+            return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+         }
+
+      stream = NULL;
+      rc = TA_BBANDS_OpenAndFill( &stream, in[2], NB, sets[s].period, 2.0, 2.0, sets[s].maType, &b2, &nb2, f[0], f[1], f[2] );
+      TA_BBANDS_Close( stream );
+      for( k = 0; k < 3; k++ )
+         if( rc != TA_SUCCESS || nb2 != nb || memcmp( f[k], o[k], nb*sizeof(TA_Real) ) != 0 )
+         {
+            printf( "Fail: BBANDS flat runs MA type %d period %d: OpenAndFill differs from batch\n", (int)sets[s].maType, sets[s].period );
+            return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+         }
+
+      stream = NULL;
+      rc = TA_BBANDS_Open( &stream, in[2], b+1, sets[s].period, 2.0, 2.0, sets[s].maType, &u, &m, &d );
+      for( i = 0; rc == TA_SUCCESS && i < nb; i++ )
+      {
+         if( i > 0 )
+            rc = TA_BBANDS_Update( stream, in[2][b+i], &u, &m, &d );
+         if( u != o[0][i] || m != o[1][i] || d != o[2][i] )
+            break;
+      }
+      TA_BBANDS_Close( stream );
+      if( i < nb )
+      {
+         printf( "Fail: BBANDS flat runs MA type %d period %d bar %d: stream %.17g batch %.17g rc=%d\n", (int)sets[s].maType, sets[s].period, (int)b+i, m, o[1][i], (int)rc );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+
+      /* Output k lands on input (k+t)%3. */
+      for( t = 0; t < 3; t++ )
+      {
+         memcpy( a, in, sizeof(a) );
+         rc = TA_BBANDS( 0, NB-1, a[2], sets[s].period, 2.0, 2.0, sets[s].maType, &b2, &nb2, a[t], a[(1+t)%3], a[(2+t)%3] );
+         for( k = 0; k < 3; k++ )
+            if( rc != TA_SUCCESS || nb2 != nb || memcmp( a[(k+t)%3], o[k], nb*sizeof(TA_Real) ) != 0 )
+            {
+               printf( "Fail: BBANDS flat runs MA type %d period %d: output %d on input %d differs\n", (int)sets[s].maType, sets[s].period, k, (k+t)%3 );
+               return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+            }
+      }
+   }
+   if( nbFlat < NB/20 )
+   {
+      printf( "Fail: BBANDS flat runs: only %d bars on their price\n", nbFlat );
+      return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+   }
    return TA_TEST_PASS;
 }
 

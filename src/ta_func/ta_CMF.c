@@ -442,7 +442,7 @@ static void TA_CMF_ReleaseImpl( struct TA_CMF_Stream *sp )
 }
 
 /* Private function, not in public API. */
-static void TA_CMF_StepImpl( struct TA_CMF_Stream *sp, double inHigh, double inLow, double inClose, double inVolume, double *outReal )
+static TA_STEP_INLINE void TA_CMF_StepImpl( struct TA_CMF_Stream *sp, double inHigh, double inLow, double inClose, double inVolume, double *outReal )
 {
    double high;
    double low;

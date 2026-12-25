@@ -383,7 +383,7 @@ terminal `else` allocates the buffer Rust really needs (and their condition is a
 of the block holding it, so `BBANDS`' general MA path and both stream paths keep
 their real allocations, and the pass backs off entirely if the local is assigned
 again while in scope. `rust_scratch_election_takes_only_the_arm_rust_reaches`
-sweeps every indicator and asserts the pass fires for `bbands` and `mavp` alone.
+sweeps every indicator and asserts the pass fires only for the ones it lists.
 
 The other backends assign the reference directly and must see no change from
 this: `generate` then `git diff` over `src/ta_func/`, `output/java/` and

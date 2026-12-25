@@ -31,6 +31,7 @@ func (c *Core) accbandsImpl(startIdx, endIdx int32, inHigh, inLow, inClose []flo
 	var trailingMiddle float64
 	var trailingLower float64
 	var tempReal float64
+	var flatTotal float64
 	var u0 float64
 	var u1 float64
 	var u2 float64
@@ -49,7 +50,9 @@ func (c *Core) accbandsImpl(startIdx, endIdx int32, inHigh, inLow, inClose []flo
 	var trailingIdx int32
 	var lookbackTotal int32
 	var runEndIdx int32
+	var blockEndIdx int32
 	var resumInterval int32
+	var nbFlat int32
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -109,20 +112,32 @@ func (c *Core) accbandsImpl(startIdx, endIdx int32, inHigh, inLow, inClose []flo
 		if runEndIdx > endIdx {
 			runEndIdx = endIdx
 		}
-		if _n5 := int(runEndIdx) - int(i) + 1; _n5 > 0 {
-			_r7 := inHigh[i:][:_n5]
-			_r8 := inLow[i:][:_n5]
-			_r9 := inClose[i:][:_n5]
-			_r10 := inHigh[trailingIdx:][:_n5]
-			_r11 := inLow[trailingIdx:][:_n5]
-			_r12 := inClose[trailingIdx:][:_n5]
-			_r13 := outRealUpperBand[outIdx:][:_n5]
-			_r14 := outRealMiddleBand[outIdx:][:_n5]
-			_r15 := outRealLowerBand[outIdx:][:_n5]
-			periodTotalUpper, trailingUpper, periodTotalMiddle, trailingMiddle, periodTotalLower, trailingLower = accbandsImplRun1(_r7, _r8, tempUpper, tempLower, _r9, _r10, _r11, _r12, _r13, optInTimePeriod, _r14, _r15, periodTotalUpper, trailingUpper, periodTotalMiddle, trailingMiddle, periodTotalLower, trailingLower)
-			i += int32(_n5)
-			outIdx += int32(_n5)
-			trailingIdx += int32(_n5)
+		for i <= runEndIdx {
+			blockEndIdx = i + 511
+			if blockEndIdx > runEndIdx {
+				blockEndIdx = runEndIdx
+			}
+			nbFlat = 0
+			for j = i - lookbackTotal; j <= blockEndIdx; j += optInTimePeriod {
+				if inHigh[j]-inLow[j] <= float64(1e-6*math.Abs(inHigh[j])) {
+					nbFlat += 1
+				}
+			}
+			if _n5 := int(blockEndIdx) - int(i) + 1; _n5 > 0 {
+				_r7 := inHigh[i:][:_n5]
+				_r8 := inLow[i:][:_n5]
+				_r9 := inClose[i:][:_n5]
+				_r10 := inHigh[trailingIdx:][:_n5]
+				_r11 := inLow[trailingIdx:][:_n5]
+				_r12 := inClose[trailingIdx:][:_n5]
+				_r13 := outRealUpperBand[outIdx:][:_n5]
+				_r14 := outRealMiddleBand[outIdx:][:_n5]
+				_r15 := outRealLowerBand[outIdx:][:_n5]
+				periodTotalUpper, trailingUpper, periodTotalMiddle, trailingMiddle, periodTotalLower, trailingLower = accbandsImplRun1(_r7, _r8, tempUpper, tempLower, _r9, _r10, _r11, _r12, _r13, optInTimePeriod, _r14, _r15, nbFlat, flatTotal, periodTotalUpper, trailingUpper, periodTotalMiddle, trailingMiddle, periodTotalLower, trailingLower)
+				i += int32(_n5)
+				outIdx += int32(_n5)
+				trailingIdx += int32(_n5)
+			}
 		}
 		if i <= endIdx {
 			u0 = 0.0
@@ -181,7 +196,7 @@ func (c *Core) accbandsImpl(startIdx, endIdx int32, inHigh, inLow, inClose []flo
 }
 
 //go:noinline
-func accbandsImplRun1(_r7, _r8 []float64, tempUpper, tempLower float64, _r9, _r10, _r11, _r12, _r13 []float64, optInTimePeriod int32, _r14, _r15 []float64, periodTotalUpper, trailingUpper, periodTotalMiddle, trailingMiddle, periodTotalLower, trailingLower float64) (float64, float64, float64, float64, float64, float64) {
+func accbandsImplRun1(_r7, _r8 []float64, tempUpper, tempLower float64, _r9, _r10, _r11, _r12, _r13 []float64, optInTimePeriod int32, _r14, _r15 []float64, nbFlat int32, flatTotal, periodTotalUpper, trailingUpper, periodTotalMiddle, trailingMiddle, periodTotalLower, trailingLower float64) (float64, float64, float64, float64, float64, float64) {
 	var tempReal float64
 	_cvt1 := float64(optInTimePeriod)
 	_r8 = _r8[:len(_r7)]
@@ -218,6 +233,16 @@ func accbandsImplRun1(_r7, _r8 []float64, tempUpper, tempLower float64, _r9, _r1
 		_r13[_k6] = periodTotalUpper / _cvt1
 		_r14[_k6] = periodTotalMiddle / _cvt1
 		_r15[_k6] = periodTotalLower / _cvt1
+		if nbFlat > 0 {
+			if tempUpper <= tempLower {
+				flatTotal = float64(tempUpper * _cvt1)
+				if math.Abs(periodTotalUpper-flatTotal)+math.Abs(periodTotalMiddle-flatTotal)+math.Abs(periodTotalLower-flatTotal) <= float64(4e-12*math.Abs(flatTotal)) {
+					_r13[_k6] = tempUpper
+					_r14[_k6] = tempUpper
+					_r15[_k6] = tempUpper
+				}
+			}
+		}
 	}
 	return periodTotalUpper, trailingUpper, periodTotalMiddle, trailingMiddle, periodTotalLower, trailingLower
 }
@@ -406,6 +431,7 @@ func (sp *ACCBANDSStream) Update(inHigh, inLow, inClose float64) (float64, float
 	var tempUpper float64
 	var tempLower float64
 	var tempReal float64
+	var flatTotal float64
 	var sumUpper float64
 	var sumMiddle float64
 	var sumLower float64
@@ -439,6 +465,14 @@ func (sp *ACCBANDSStream) Update(inHigh, inLow, inClose float64) (float64, float
 	sp.cur_outRealUpperBand = sumUpper / float64(sp.optInTimePeriod)
 	sp.cur_outRealMiddleBand = sumMiddle / float64(sp.optInTimePeriod)
 	sp.cur_outRealLowerBand = sumLower / float64(sp.optInTimePeriod)
+	if tempUpper <= tempLower {
+		flatTotal = float64(tempUpper * float64(sp.optInTimePeriod))
+		if math.Abs(sumUpper-flatTotal)+math.Abs(sumMiddle-flatTotal)+math.Abs(sumLower-flatTotal) <= float64(4e-12*math.Abs(flatTotal)) {
+			sp.cur_outRealUpperBand = tempUpper
+			sp.cur_outRealMiddleBand = tempUpper
+			sp.cur_outRealLowerBand = tempUpper
+		}
+	}
 	ringCapL_trailingIdx = sp.ringCap_trailingIdx
 	ringPosL_trailingIdx = sp.ringPos_trailingIdx
 	sp.ring_trailingIdx_inHigh[ringPosL_trailingIdx] = inHigh
@@ -462,6 +496,7 @@ func (sp *ACCBANDSStream) Peek(inHigh, inLow, inClose float64) (float64, float64
 	var tempUpper float64
 	var tempLower float64
 	var tempReal float64
+	var flatTotal float64
 	var sumUpper float64
 	var sumMiddle float64
 	var sumLower float64
@@ -493,6 +528,14 @@ func (sp *ACCBANDSStream) Peek(inHigh, inLow, inClose float64) (float64, float64
 	cur_outRealUpperBand = sumUpper / float64(sp.optInTimePeriod)
 	cur_outRealMiddleBand = sumMiddle / float64(sp.optInTimePeriod)
 	cur_outRealLowerBand = sumLower / float64(sp.optInTimePeriod)
+	if tempUpper <= tempLower {
+		flatTotal = float64(tempUpper * float64(sp.optInTimePeriod))
+		if math.Abs(sumUpper-flatTotal)+math.Abs(sumMiddle-flatTotal)+math.Abs(sumLower-flatTotal) <= float64(4e-12*math.Abs(flatTotal)) {
+			cur_outRealUpperBand = tempUpper
+			cur_outRealMiddleBand = tempUpper
+			cur_outRealLowerBand = tempUpper
+		}
+	}
 	return cur_outRealUpperBand, cur_outRealMiddleBand, cur_outRealLowerBand, nil
 }
 
@@ -538,6 +581,7 @@ func (sp *ACCBANDSStream) updateEvent(inHigh, inLow, inClose float64) (float64, 
 	var tempUpper float64
 	var tempLower float64
 	var tempReal float64
+	var flatTotal float64
 	var sumUpper float64
 	var sumMiddle float64
 	var sumLower float64
@@ -571,6 +615,14 @@ func (sp *ACCBANDSStream) updateEvent(inHigh, inLow, inClose float64) (float64, 
 	sp.cur_outRealUpperBand = sumUpper / float64(sp.optInTimePeriod)
 	sp.cur_outRealMiddleBand = sumMiddle / float64(sp.optInTimePeriod)
 	sp.cur_outRealLowerBand = sumLower / float64(sp.optInTimePeriod)
+	if tempUpper <= tempLower {
+		flatTotal = float64(tempUpper * float64(sp.optInTimePeriod))
+		if math.Abs(sumUpper-flatTotal)+math.Abs(sumMiddle-flatTotal)+math.Abs(sumLower-flatTotal) <= float64(4e-12*math.Abs(flatTotal)) {
+			sp.cur_outRealUpperBand = tempUpper
+			sp.cur_outRealMiddleBand = tempUpper
+			sp.cur_outRealLowerBand = tempUpper
+		}
+	}
 	ringCapL_trailingIdx = sp.ringCap_trailingIdx
 	ringPosL_trailingIdx = sp.ringPos_trailingIdx
 	sp.ring_trailingIdx_inHigh[ringPosL_trailingIdx] = inHigh
@@ -1006,6 +1058,7 @@ func (c *Core) accbandsOpenImpl(sp *ACCBANDSStream, inHigh, inLow, inClose []flo
 	var trailingMiddle float64
 	var trailingLower float64
 	var tempReal float64
+	var flatTotal float64
 	var sumUpper float64
 	var sumMiddle float64
 	var sumLower float64
@@ -1059,17 +1112,21 @@ func (c *Core) accbandsOpenImpl(sp *ACCBANDSStream, inHigh, inLow, inClose []flo
 	periodTotalMiddle = 0.0
 	periodTotalLower = 0.0
 	trailingIdx = startIdx - lookbackTotal
+	tempUpper = 0.0
+	tempLower = 0.0
 	i = trailingIdx
 	for i <= startIdx {
 		tempReal = inHigh[i] + inLow[i]
 		if !isZeroScaled(tempReal, math.Abs(inHigh[i])+math.Abs(inLow[i])) {
 			tempReal = float64(4.0*(inHigh[i]-inLow[i])) / tempReal
-			periodTotalUpper += float64(inHigh[i] * (1.0 + tempReal))
-			periodTotalLower += float64(inLow[i] * (1.0 - tempReal))
+			tempUpper = float64(inHigh[i] * (1.0 + tempReal))
+			tempLower = float64(inLow[i] * (1.0 - tempReal))
 		} else {
-			periodTotalUpper += inHigh[i]
-			periodTotalLower += inLow[i]
+			tempUpper = inHigh[i]
+			tempLower = inLow[i]
 		}
+		periodTotalUpper += tempUpper
+		periodTotalLower += tempLower
 		periodTotalMiddle += inClose[i]
 		i = i + 1
 	}
@@ -1077,6 +1134,14 @@ func (c *Core) accbandsOpenImpl(sp *ACCBANDSStream, inHigh, inLow, inClose []flo
 	outRealUpperBand[outIdx*outStride] = periodTotalUpper / float64(optInTimePeriod)
 	outRealMiddleBand[outIdx*outStride] = periodTotalMiddle / float64(optInTimePeriod)
 	outRealLowerBand[outIdx*outStride] = periodTotalLower / float64(optInTimePeriod)
+	if tempUpper <= tempLower {
+		flatTotal = float64(tempUpper * float64(optInTimePeriod))
+		if math.Abs(periodTotalUpper-flatTotal)+math.Abs(periodTotalMiddle-flatTotal)+math.Abs(periodTotalLower-flatTotal) <= float64(4e-12*math.Abs(flatTotal)) {
+			outRealUpperBand[outIdx*outStride] = tempUpper
+			outRealMiddleBand[outIdx*outStride] = tempUpper
+			outRealLowerBand[outIdx*outStride] = tempUpper
+		}
+	}
 	outIdx += 1
 	tempReal = inHigh[trailingIdx] + inLow[trailingIdx]
 	if !isZeroScaled(tempReal, math.Abs(inHigh[trailingIdx])+math.Abs(inLow[trailingIdx])) {
@@ -1170,6 +1235,14 @@ func (c *Core) accbandsOpenImpl(sp *ACCBANDSStream, inHigh, inLow, inClose []flo
 		outRealUpperBand[outIdx*outStride] = sumUpper / float64(optInTimePeriod)
 		outRealMiddleBand[outIdx*outStride] = sumMiddle / float64(optInTimePeriod)
 		outRealLowerBand[outIdx*outStride] = sumLower / float64(optInTimePeriod)
+		if tempUpper <= tempLower {
+			flatTotal = float64(tempUpper * float64(optInTimePeriod))
+			if math.Abs(sumUpper-flatTotal)+math.Abs(sumMiddle-flatTotal)+math.Abs(sumLower-flatTotal) <= float64(4e-12*math.Abs(flatTotal)) {
+				outRealUpperBand[outIdx*outStride] = tempUpper
+				outRealMiddleBand[outIdx*outStride] = tempUpper
+				outRealLowerBand[outIdx*outStride] = tempUpper
+			}
+		}
 		outIdx = outIdx + 1
 	}
 	*outBegIdx = startIdx

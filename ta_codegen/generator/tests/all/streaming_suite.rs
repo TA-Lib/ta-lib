@@ -1247,7 +1247,7 @@ fn bbands_derives_composed_plan_after_sma_fusion() {
     // `is_fastpath_block` must recognize it by its MA-type (enum) guard and keep
     // excluding it, so BBANDS still streams as the general TA_MA + TA_STDDEV
     // composition.
-    let f = load("bbands");
+    let f = load("bbands").resolved_for(ir::Lang::C).into_owned();
     assert!(f.streaming, "bbands.yaml must carry the stream flag");
     let plan = streaming::validate_streamable(&f, lookup()).expect("BBANDS derives a plan");
     let streaming::StreamPlan::Composed(cp) = plan else {
@@ -2905,7 +2905,7 @@ impl streaming::CalleeLookup for FlagOneCallee<'_> {
 #[test]
 fn nan_inf_callee_is_refused() {
     let reg = lookup();
-    let bbands = load("bbands"); // composes MA (sub0) and STDDEV (sub1)
+    let bbands = load("bbands").resolved_for(ir::Lang::C).into_owned(); // composes MA (sub0) and STDDEV (sub1)
     let sma = sma_stream(None); // loop tier: composes nothing
 
     // Control: as shipped, MA is finite-output and BBANDS composes it happily.
@@ -3098,10 +3098,7 @@ fn composed_edge_classes_are_pinned() {
             "outReal[i] averages adx[i+(p-1)] with adx[i], a lag fixed by the period and \
              at least 1 for every accepted one"),
         ("APO", &[], ""),
-        ("BBANDS", &["presumed lagzero.tempBuffer1.1.copy0 <- (tempBuffer1,1) copy0"],
-            "stddev starts at the ma's begin, so it begins no earlier and shiftIdx is exactly the \
-             begin difference: the memmove takes the ma's last n elements; the guarded difference \
-             is an opaque join to the prover"),
+        ("BBANDS", &[], ""),
         ("BBW", &[], ""),
         ("CRSI", &[], ""),
         ("ICHIMOKU", &[
@@ -3115,9 +3112,11 @@ fn composed_edge_classes_are_pinned() {
         ("KC", &[
             "presumed lagzero.tempTP.1.sub2 <- (tempTP,1) sub2.in0",
             "presumed lagzero.tempATR.1.map0.r0 <- (tempATR,1) map0 tempATR[i]",
+            "presumed lagzero.tempATR.1.map1.r0 <- (tempATR,1) map1 tempATR[i]",
+            "presumed lagzero.inClose.1.map1.r0 <- (inClose,1) map1 inClose[atrBegIdx+i]",
         ], "startIdx is clamped to max(ema_lookback, atr_lookback), so typprice starts at or after \
-            0 and atr at or after its lookback: neither clamps, and both hold the ema's count; the \
-            prover keeps that max opaque"),
+            0 and atr at or after its lookback: neither clamps, both hold the ema's count, and \
+            atrBegIdx is startIdx, the bar of element 0; the prover keeps that max opaque"),
         ("KDJ", &[], ""),
         ("KSTEXT", &[
             "presumed lagzero.tempBuffer.2.map0.r0 <- (tempBuffer,2) map0 tempBuffer[i]",
@@ -4210,7 +4209,7 @@ fn ema_variation_read_is_refused_in_the_step() {
 fn source_variant(name: &str, from: &str, to: &str) -> FuncDef {
     let src = std::fs::read_to_string(input_dir().join(name).join(format!("{name}.c"))).expect("source");
     assert!(src.contains(from), "{name}.c no longer contains {from:?}");
-    load_with_source(name, &src.replacen(from, to, 1))
+    load_with_source(name, &src.replace(from, to)).resolved_for(ir::Lang::C).into_owned()
 }
 
 /// An EMA-variation arm moves where a series starts. Walked jointly, the two arms
@@ -4229,7 +4228,7 @@ fn an_ema_variation_arm_is_proved_under_each_setting() {
     assert!(err.to_string().contains("not proved to stay at or after"), "{err}");
 
     // KC's typical price starts on bar 0, its average entered at startIdx.
-    assert!(streaming::analyze_composed(&load("kc"), lookup()).is_ok());
+    assert!(streaming::analyze_composed(&load("kc").resolved_for(ir::Lang::C), lookup()).is_ok());
     let refusal = |f: &FuncDef| streaming::analyze_composed(f, lookup()).err().map(|e| e.to_string()).unwrap_or_default();
     let joined = refusal(&source_variant("kc", first_bar, "optInNbDev > 1000.0"));
     assert!(joined.contains("depends on data or an unmodelled value"), "{joined}");
@@ -4247,8 +4246,9 @@ fn a_delay_plan_the_ema_variation_moves_is_refused() {
             streaming::CalleeLookup::callee(lookup(), name)
         }
     }
-    assert!(streaming::validate_streamable(&load("kc"), lookup()).is_ok());
-    let Err(err) = streaming::validate_streamable(&load("kc"), &SignaturesOnly) else {
+    let kc = load("kc").resolved_for(ir::Lang::C).into_owned();
+    assert!(streaming::validate_streamable(&kc, lookup()).is_ok());
+    let Err(err) = streaming::validate_streamable(&kc, &SignaturesOnly) else {
         panic!("KC streamed with no callee lookback")
     };
     assert!(err.to_string().contains("the EMA variation changes the stream's delay plan"), "{err}");
