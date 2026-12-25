@@ -14,6 +14,7 @@ ULTOSC = 100 * (4*avg_short + 2*avg_mid + avg_long) / 7
 ## Notes
 
 - The three periods are sorted internally, so the 4/2/1 weighting always applies to the shortest, middle, and longest period regardless of the order in which you pass them.
+- A period whose bars all have a zero true range makes its average 0/0; it counts as the neutral 0.5, with its usual weight. When the price stops moving, the oscillator therefore reaches 50 once the longest period holds only such bars. Up to 0.8.4 an empty period counted as 0, which pulled the result toward oversold.
 
 ## Inputs
 

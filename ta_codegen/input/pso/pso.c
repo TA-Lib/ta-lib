@@ -519,11 +519,6 @@ TA_RetCode pso_ALT1(int startIdx, int endIdx,
           * scale by 100.0 after, guarded by the very expression the division
           * uses, against ITS OWN two extremes rather than a fixed constant
           * (issue #253).
-          *
-          * Where STOCHF answers 0.0 on a flat window, PSO answers 50.0, the
-          * Fast-K midpoint, so that a flat market reads PSO 0 instead of
-          * -tanh(2.5) = -0.9866, a near-extreme oversold reading that nothing in
-          * the window supports (#473 Q4, the neutral-point rule of #112).
           */
          if( !TA_IS_ZERO_SCALED(highest-lowest, fabs(highest)+fabs(lowest)) )
             fastK = ((inClose[today]-lowest)/(highest-lowest))*100.0;

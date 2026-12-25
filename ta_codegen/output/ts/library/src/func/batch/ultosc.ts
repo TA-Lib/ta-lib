@@ -29,6 +29,7 @@
  *               skip the rebuild while a close below its low keeps it so.
  *  111126 MF,CC #588 test after the retiring subtraction, past the output;
  *               skip all work on a fully flat window.
+ *  122426 MF,CC #763. An empty window counts as the neutral 0.5, not 0.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -303,7 +304,7 @@ export function ultoscImpl(
       b2Total = 0.0;
       a3Total = 0.0;
       b3Total = 0.0;
-      output = 0.0;
+      output = 3.5;
     } else {
       a1Total += closeMinusTrueLow;
       a2Total += closeMinusTrueLow;
@@ -319,18 +320,24 @@ export function ultoscImpl(
           b2Total = 0.0;
         }
       }
-      /* Calculate the oscillator value for today. Each window contributes only
-       * when it holds a true range; the totals are sums of non-negative terms
-       * and the reseed above removes their residue, so the test is exact.
+      /* Calculate the oscillator value for today. A window with no true range
+       * is 0/0 and counts as the neutral 0.5; the reseed above makes its total
+       * exactly zero.
        */
       output = 0.0;
-      if (b1Total > 0.0) {
+      if (b1Total <= 0.0) {
+        output += 2.0;
+      } else {
         output += 4.0 * (a1Total / b1Total);
       }
-      if (b2Total > 0.0) {
+      if (b2Total <= 0.0) {
+        output += 1.0;
+      } else {
         output += 2.0 * (a2Total / b2Total);
       }
-      if (b3Total > 0.0) {
+      if (b3Total <= 0.0) {
+        output += 0.5;
+      } else {
         output += a3Total / b3Total;
       }
       a1Total -= term_closeMinusTrueLow[trailingPos1];
@@ -529,6 +536,11 @@ export function ultoscPositional(
  * - The three periods are sorted internally, so the 4/2/1 weighting always applies
  *   to the shortest, middle, and longest period regardless of the order in which
  *   you pass them.
+ * - A period whose bars all have a zero true range makes its average 0/0; it
+ *   counts as the neutral 0.5, with its usual weight. When the price stops moving,
+ *   the oscillator therefore reaches 50 once the longest period holds only such
+ *   bars. Up to 0.8.4 an empty period counted as 0, which pulled the result toward
+ *   oversold.
  *
  * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
  * long as the number of values written, and nothing is padded. A range that ends

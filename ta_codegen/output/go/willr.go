@@ -135,7 +135,7 @@ func (c *Core) willrImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float6
 			outReal[outIdx] = tempReal
 			outIdx++
 		} else {
-			outReal[outIdx] = 0.0
+			outReal[outIdx] = -50.0
 			outIdx++
 		}
 		trailingIdx += 1
@@ -196,7 +196,7 @@ func (c *Core) willrImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float6
 						}
 						_r18[_k13] = tempReal
 					} else {
-						_r18[_k13] = 0.0
+						_r18[_k13] = -50.0
 					}
 				}
 				outIdx += int32(_n12)
@@ -458,7 +458,7 @@ func (sp *WILLRStream) Update(inHigh, inLow, inClose float64) (float64, error) {
 		}
 		sp.cur_outReal = tempReal
 	} else {
-		sp.cur_outReal = 0.0
+		sp.cur_outReal = -50.0
 	}
 	sp.trailingIdx += 1
 	sp.today += 1
@@ -591,7 +591,7 @@ func (sp *WILLRStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 		}
 		cur_outReal = tempReal
 	} else {
-		cur_outReal = 0.0
+		cur_outReal = -50.0
 	}
 	return cur_outReal, nil
 }
@@ -712,7 +712,7 @@ func (c *Core) willrOpenImpl(sp *WILLRStream, inHigh, inLow, inClose []float64, 
 			outReal[outIdx*outStride] = tempReal
 			outIdx++
 		} else {
-			outReal[outIdx*outStride] = 0.0
+			outReal[outIdx*outStride] = -50.0
 			outIdx++
 		}
 		trailingIdx += 1

@@ -31,6 +31,7 @@
  *  120926 MF,CC #691. Block-scan the batch Fast-K window extremes (Van Herk /
  *               Gil-Werman); the stream, and the Go and TS batch, keep the
  *               rescan as stoch_ALT1.
+ *  122426 MF,CC #763. A flat window answers the neutral 50, not 0.
  */
 
 import { EMAVariation, MAType, MATypes } from '../../enums.ts';
@@ -236,7 +237,7 @@ export function stochImpl(
     if (!(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest)))) {
       tempBuffer[outIdx++] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
     } else {
-      tempBuffer[outIdx++] = 0.0;
+      tempBuffer[outIdx++] = 50.0;
     }
     trailingIdx += 1;
     today += 1;
@@ -426,8 +427,9 @@ export function stochPositional(
  * [ta-lib.org/functions/stoch](https://ta-lib.org/functions/stoch).
  *
  * **Notes**
- * - When the high-low range over the window is zero, the raw stochastic is set to
- *   0 instead of being undefined.
+ * - When the high-low range over the window is zero, the raw stochastic is 0/0 and
+ *   takes the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as
+ *   oversold.
  *
  * `outSlowK[k]` is the value at input bar `begIdx + k`; every output is exactly as
  * long as the number of values written, and nothing is padded. A range that ends

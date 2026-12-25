@@ -16,7 +16,7 @@
  *               hoisted `(highest-lowest)/-100.0` underflowed to 0.0 on a
  *               denormal range that the guard still called "not flat", and
  *               the pre-scaled divisor left the documented [-100,0] bound.
- *
+ *  122426 MF,CC #763. A flat window answers the neutral -50, not 0.
  */
 
 int willr_lookback(int optInTimePeriod)
@@ -148,7 +148,7 @@ TA_RetCode willr(int startIdx, int endIdx,
          outReal[outIdx++] = tempReal;
       }
       else
-         outReal[outIdx++] = 0.0;
+         outReal[outIdx++] = -50.0;
       trailingIdx++;
       today++;
       if( today > endIdx )
@@ -217,7 +217,7 @@ TA_RetCode willr(int startIdx, int endIdx,
                outReal[outIdx++] = tempReal;
             }
             else
-               outReal[outIdx++] = 0.0;
+               outReal[outIdx++] = -50.0;
             m++;
          }
          trailingIdx = trailingIdx + nAvail;
@@ -363,7 +363,7 @@ TA_RetCode willr_ALT1(int startIdx, int endIdx,
          outReal[outIdx++] = tempReal;
       }
       else
-         outReal[outIdx++] = 0.0;
+         outReal[outIdx++] = -50.0;
 
       trailingIdx++;
       today++;

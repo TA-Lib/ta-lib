@@ -19,6 +19,7 @@
  *               hoisted `(highest-lowest)/-100.0` underflowed to 0.0 on a
  *               denormal range that the guard still called "not flat", and
  *               the pre-scaled divisor left the documented [-100,0] bound.
+ *  122426 MF,CC #763. A flat window answers the neutral -50, not 0.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -214,7 +215,7 @@ export function willrImpl(
       }
       outReal[outIdx++] = tempReal;
     } else {
-      outReal[outIdx++] = 0.0;
+      outReal[outIdx++] = -50.0;
     }
     trailingIdx += 1;
     today += 1;
@@ -271,7 +272,7 @@ export function willrImpl(
           }
           outReal[outIdx++] = tempReal;
         } else {
-          outReal[outIdx++] = 0.0;
+          outReal[outIdx++] = -50.0;
         }
         m += 1;
       }
@@ -392,6 +393,10 @@ export function willrPositional(
  *
  * Formula and more info at
  * [ta-lib.org/functions/willr](https://ta-lib.org/functions/willr).
+ *
+ * **Notes**
+ * - When the high-low range over the window is zero, %R is 0/0 and takes the
+ *   neutral -50. Up to 0.8.4 it was 0, which was wrongly read as overbought.
  *
  * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
  * long as the number of values written, and nothing is padded. A range that ends

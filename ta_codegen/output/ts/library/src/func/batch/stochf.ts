@@ -30,6 +30,7 @@
  *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
  *               range that the guard still called "not flat".
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122426 MF,CC #763. A flat window answers the neutral 50, not 0.
  */
 
 import { EMAVariation, MAType, MATypes } from '../../enums.ts';
@@ -247,7 +248,7 @@ export function stochfImpl(
     if (!(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest)))) {
       tempBuffer[outIdx++] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
     } else {
-      tempBuffer[outIdx++] = 0.0;
+      tempBuffer[outIdx++] = 50.0;
     }
     trailingIdx += 1;
     today += 1;
@@ -413,8 +414,8 @@ export function stochfPositional(
  * [ta-lib.org/functions/stochf](https://ta-lib.org/functions/stochf).
  *
  * **Notes**
- * - When the high-low range over the window is zero, %K is set to 0 instead of
- *   being undefined.
+ * - When the high-low range over the window is zero, %K is 0/0 and takes the
+ *   neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold.
  *
  * `outFastK[k]` is the value at input bar `begIdx + k`; every output is exactly as
  * long as the number of values written, and nothing is padded. A range that ends

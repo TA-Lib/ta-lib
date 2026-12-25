@@ -301,8 +301,10 @@ export function kdjPositional(
  *   dozen bars.
  * - J is deliberately unbounded. It leaves the 0-100 band routinely and is never
  *   clamped.
- * - When the high-low range over the window is zero, the raw stochastic is set to
- *   0 instead of being undefined.
+ * - When the high-low range over the window is zero, the raw stochastic is 0/0 and
+ *   takes the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as
+ *   oversold. After a move, the Wilder smoothing brings the three lines to 50
+ *   gradually.
  *
  * `outK[k]` is the value at input bar `begIdx + k`; every output is exactly as
  * long as the number of values written, and nothing is padded. A range that ends

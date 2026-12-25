@@ -233,7 +233,7 @@ func (c *Core) ultoscImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float
 				b2Total = 0.0
 				a3Total = 0.0
 				b3Total = 0.0
-				output = 0.0
+				output = 3.5
 			} else {
 				a1Total += closeMinusTrueLow
 				a2Total += closeMinusTrueLow
@@ -250,13 +250,19 @@ func (c *Core) ultoscImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float
 					}
 				}
 				output = 0.0
-				if b1Total > 0.0 {
+				if b1Total <= 0.0 {
+					output += 2.0
+				} else {
 					output += float64(4.0 * (a1Total / b1Total))
 				}
-				if b2Total > 0.0 {
+				if b2Total <= 0.0 {
+					output += 1.0
+				} else {
 					output += float64(2.0 * (a2Total / b2Total))
 				}
-				if b3Total > 0.0 {
+				if b3Total <= 0.0 {
+					output += 0.5
+				} else {
 					output += a3Total / b3Total
 				}
 				a1Total -= term_closeMinusTrueLow[trailingPos1]
@@ -552,7 +558,7 @@ func (sp *ULTOSCStream) Update(inHigh, inLow, inClose float64) (float64, error) 
 		sp.b2Total = 0.0
 		sp.a3Total = 0.0
 		sp.b3Total = 0.0
-		output = 0.0
+		output = 3.5
 	} else {
 		sp.a1Total += closeMinusTrueLow
 		sp.a2Total += closeMinusTrueLow
@@ -569,13 +575,19 @@ func (sp *ULTOSCStream) Update(inHigh, inLow, inClose float64) (float64, error) 
 			}
 		}
 		output = 0.0
-		if sp.b1Total > 0.0 {
+		if sp.b1Total <= 0.0 {
+			output += 2.0
+		} else {
 			output += float64(4.0 * (sp.a1Total / sp.b1Total))
 		}
-		if sp.b2Total > 0.0 {
+		if sp.b2Total <= 0.0 {
+			output += 1.0
+		} else {
 			output += float64(2.0 * (sp.a2Total / sp.b2Total))
 		}
-		if sp.b3Total > 0.0 {
+		if sp.b3Total <= 0.0 {
+			output += 0.5
+		} else {
 			output += sp.a3Total / sp.b3Total
 		}
 		sp.a1Total -= sp.cb_term_closeMinusTrueLow[sp.trailingPos1]
@@ -699,7 +711,7 @@ func (sp *ULTOSCStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	live = b2i(!(trueRange+math.Abs(closeMinusTrueLow) <= 0.0))
 	nullRun = (nullRun + 1) & (live - 1)
 	if nullRun >= sp.optInTimePeriod3 {
-		output = 0.0
+		output = 3.5
 	} else {
 		a1Total += closeMinusTrueLow
 		a2Total += closeMinusTrueLow
@@ -716,13 +728,19 @@ func (sp *ULTOSCStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 			}
 		}
 		output = 0.0
-		if b1Total > 0.0 {
+		if b1Total <= 0.0 {
+			output += 2.0
+		} else {
 			output += float64(4.0 * (a1Total / b1Total))
 		}
-		if b2Total > 0.0 {
+		if b2Total <= 0.0 {
+			output += 1.0
+		} else {
 			output += float64(2.0 * (a2Total / b2Total))
 		}
-		if b3Total > 0.0 {
+		if b3Total <= 0.0 {
+			output += 0.5
+		} else {
 			output += a3Total / b3Total
 		}
 		var _T0 float64
@@ -973,7 +991,7 @@ func (c *Core) ultoscOpenImpl(sp *ULTOSCStream, inHigh, inLow, inClose []float64
 			b2Total = 0.0
 			a3Total = 0.0
 			b3Total = 0.0
-			output = 0.0
+			output = 3.5
 		} else {
 			a1Total += closeMinusTrueLow
 			a2Total += closeMinusTrueLow
@@ -990,13 +1008,19 @@ func (c *Core) ultoscOpenImpl(sp *ULTOSCStream, inHigh, inLow, inClose []float64
 				}
 			}
 			output = 0.0
-			if b1Total > 0.0 {
+			if b1Total <= 0.0 {
+				output += 2.0
+			} else {
 				output += float64(4.0 * (a1Total / b1Total))
 			}
-			if b2Total > 0.0 {
+			if b2Total <= 0.0 {
+				output += 1.0
+			} else {
 				output += float64(2.0 * (a2Total / b2Total))
 			}
-			if b3Total > 0.0 {
+			if b3Total <= 0.0 {
+				output += 0.5
+			} else {
 				output += a3Total / b3Total
 			}
 			a1Total -= term_closeMinusTrueLow[trailingPos1]

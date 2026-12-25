@@ -52,6 +52,122 @@ int ta_ref_index_tie( const TaRefCase *c )
    return 0;
 }
 
+/* Fast-K's flat test, bit-exact with the current library's. */
+#define FLAT_EPSILON 1e-14 /* TA_EPSILON */
+static int flat_range( const double *h, const double *l, int period, int t )
+{
+   double hi = h[t], lo = l[t];
+   int i;
+
+   for( i = t - period + 1; i < t; i++ )
+   {
+      if( h[i] > hi ) hi = h[i];
+      if( l[i] < lo ) lo = l[i];
+   }
+   return fabs( hi - lo ) <= FLAT_EPSILON * (fabs( hi ) + fabs( lo ));
+}
+
+/* Smooths a Fast-K series the way the frozen function does. k has nb values,
+ * the last of them on the case's last output; d is NULL for one stage. */
+static int stoch_smooth( const double *k, int nb, const int *period, const int *maType,
+                         double *s, double *d )
+{
+   int beg, n = 0;
+
+   if( TA_MA( 0, nb - 1, k, period[0], (TA_MAType)maType[0], &beg, &n, s ) != TA_SUCCESS ) return -1;
+   if( !d ) return n;
+   if( TA_MA( 0, n - 1, s, period[1], (TA_MAType)maType[1], &beg, &n, d ) != TA_SUCCESS ) return -1;
+   memmove( s, s + beg, (size_t)n * sizeof(double) );
+   return n;
+}
+
+/* The smoothed lines carry a changed Fast-K to later bars, so they are rebuilt
+ * by the frozen library itself. The same steps on the unchanged Fast-K must
+ * first give the frozen outputs bit for bit: a step that drifted from the
+ * release adapts nothing and fails the comparison. */
+int ta_ref_flat_range( const TaRefCase *c, int outBegIdx, int outNBElement,
+                       double *const *outReal )
+{
+   static double rsi[TA_REF_MAXN], k0[TA_REF_MAXN], k1[TA_REF_MAXN], pass[TA_REF_MAXN];
+   static double w[3][TA_REF_MAXN];
+   const double *h = c->high, *l = c->low, *x = c->close;
+   int isStochF = strcmp( c->func, "STOCHF" ) == 0, isRsi = strcmp( c->func, "STOCHRSI" ) == 0;
+   int isKdj = strcmp( c->func, "KDJ" ) == 0, isStoch = isKdj || strcmp( c->func, "STOCH" ) == 0;
+   int period, stage[2], maType[2], lbK, nbK, first, beg, nb, i, j, pass2, nbOut, changed = 0;
+
+   if( outNBElement < 1 || outBegIdx + outNBElement > c->n ) return 0;
+   if( strcmp( c->func, "WILLR" ) == 0 )
+   {
+      period = (int)ta_ref_opt( c, "optInTimePeriod", 0 );
+      if( period < 1 || outBegIdx < period - 1 ) return 0;
+      for( i = 0; i < outNBElement; i++ )
+         if( outReal[0][i] == 0.0 && flat_range( h, l, period, outBegIdx + i ) )
+         {
+            outReal[0][i] = -50.0;
+            changed++;
+         }
+      return changed;
+   }
+   if( !isStochF && !isRsi && !isStoch ) return 0;
+
+   period    = (int)ta_ref_opt( c, "optInFastK_Period", 0 );
+   stage[0]  = (int)ta_ref_opt( c, isStoch ? "optInSlowK_Period" : "optInFastD_Period", 0 );
+   maType[0] = (int)ta_ref_opt( c, isStoch ? "optInSlowK_MAType" : "optInFastD_MAType", 0 );
+   stage[1]  = (int)ta_ref_opt( c, "optInSlowD_Period", 0 );
+   maType[1] = (int)ta_ref_opt( c, "optInSlowD_MAType", 0 );
+   lbK = TA_MA_Lookback( stage[0], (TA_MAType)maType[0] );
+   if( isStoch ) lbK += TA_MA_Lookback( stage[1], (TA_MAType)maType[1] );
+   nbK   = lbK + outNBElement;
+   first = outBegIdx - lbK;     /* bar of the first Fast-K the call uses */
+   if( period < 1 || lbK < 0 || first < period - 1 || nbK > TA_REF_MAXN ) return 0;
+   if( isRsi )
+   {
+      if( TA_RSI( first - period + 1, outBegIdx + outNBElement - 1, c->close,
+                  (int)ta_ref_opt( c, "optInTimePeriod", 0 ), &beg, &nb, rsi ) != TA_SUCCESS
+          || beg != first - period + 1 || nb != nbK + period - 1 ) return 0;
+      h = l = x = rsi;
+      first = period - 1;
+   }
+   if( TA_STOCHF( first, first + nbK - 1, h, l, x, period, 1, (TA_MAType)0,
+                  &beg, &nb, k0, pass ) != TA_SUCCESS || beg != first || nb != nbK ) return 0;
+   for( i = j = 0; i < nbK; i++ )
+   {
+      k1[i] = k0[i] == 0.0 && flat_range( h, l, period, first + i ) ? 50.0 : k0[i];
+      j += k1[i] != k0[i];
+   }
+   if( j == 0 ) return 0;
+
+   nbOut = isKdj ? 3 : 2;
+   for( pass2 = 0; pass2 < 2; pass2++ )
+   {
+      const double *k = pass2 ? k1 : k0;
+      if( isStoch )
+      {
+         if( stoch_smooth( k, nbK, stage, maType, w[0], w[1] ) != outNBElement ) return 0;
+         for( i = 0; isKdj && i < outNBElement; i++ )
+            w[2][i] = 3.0 * w[0][i] - 2.0 * w[1][i];
+      }
+      else
+      {
+         if( stoch_smooth( k, nbK, stage, maType, w[1], NULL ) != outNBElement ) return 0;
+         memcpy( w[0], k + lbK, (size_t)outNBElement * sizeof(double) );
+      }
+      for( j = 0; j < nbOut; j++ )
+         if( !pass2 )
+         {
+            if( memcmp( w[j], outReal[j], (size_t)outNBElement * sizeof(double) ) != 0 ) return 0;
+         }
+         else
+            for( i = 0; i < outNBElement; i++ )
+               if( outReal[j][i] != w[j][i] )
+               {
+                  outReal[j][i] = w[j][i];
+                  changed++;
+               }
+   }
+   return changed;
+}
+
 static int ta_ref_is_absent( const char *name, int len )
 {
    int i;

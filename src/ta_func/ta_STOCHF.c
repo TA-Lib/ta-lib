@@ -42,6 +42,7 @@
  *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
  *               range that the guard still called "not flat".
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122426 MF,CC #763. A flat window answers the neutral 50, not 0.
  */
 
 TA_LIB_API int TA_STOCHF_Lookback( int optInFastK_Period, int optInFastD_Period, TA_MAType optInFastD_MAType )
@@ -307,7 +308,7 @@ TA_LIB_API TA_RetCode TA_STOCHF( int    startIdx,
          tempBuffer[outIdx++] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
       } else 
       {
-         tempBuffer[outIdx++] = 0.0;
+         tempBuffer[outIdx++] = 50.0;
       }
       trailingIdx += 1;
       today += 1;
@@ -500,7 +501,7 @@ TA_RetCode TA_S_STOCHF( int    startIdx,
          tempBuffer[outIdx++] = ((double)inClose[today] - lowest) / (highest - lowest) * 100.0;
       } else 
       {
-         tempBuffer[outIdx++] = 0.0;
+         tempBuffer[outIdx++] = 50.0;
       }
       trailingIdx += 1;
       today += 1;
@@ -630,7 +631,7 @@ static TA_RetCode TA_STOCHF_StepImpl( struct TA_STOCHF_Stream *sp, double inHigh
       cur_tempBuffer = (sp->x_inClose[sp->today & sp->xMask] - sp->lowest) / (sp->highest - sp->lowest) * 100.0;
    } else 
    {
-      cur_tempBuffer = 0.0;
+      cur_tempBuffer = 50.0;
    }
    sp->trailingIdx += 1;
    sp->today += 1;
@@ -861,7 +862,7 @@ static TA_OPEN_INLINE TA_RetCode TA_STOCHF_OpenBody( struct TA_STOCHF_Stream **s
             tempBuffer[outIdx++] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else 
          {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -1159,7 +1160,7 @@ TA_LIB_API TA_RetCode TA_STOCHF_Peek( const TA_STOCHF_Stream *stream, double inH
       cur_tempBuffer = ((((sp->today & sp->xMask) != pkSlot0) ? x_inClose[sp->today & sp->xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
    } else 
    {
-      cur_tempBuffer = 0.0;
+      cur_tempBuffer = 50.0;
    }
 
    /* Pipeline the new bar through the sub-streams (batch tail order). */

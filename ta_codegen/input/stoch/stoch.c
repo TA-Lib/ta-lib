@@ -28,7 +28,7 @@
  *  120926 MF,CC #691. Block-scan the batch Fast-K window extremes (Van Herk /
  *               Gil-Werman); the stream, and the Go and TS batch, keep the
  *               rescan as stoch_ALT1.
- *
+ *  122426 MF,CC #763. A flat window answers the neutral 50, not 0.
  */
 
 int stoch_lookback(int optInFastK_Period, int optInSlowK_Period, TA_MAType optInSlowK_MAType, int optInSlowD_Period, TA_MAType optInSlowD_MAType)
@@ -256,7 +256,7 @@ TA_RetCode stoch(int startIdx, int endIdx,
       if( !TA_IS_ZERO_SCALED(highest-lowest, fabs(highest)+fabs(lowest)) )
          tempBuffer[outIdx++] = ((inClose[today]-lowest)/(highest-lowest))*100.0;
       else
-         tempBuffer[outIdx++] = 0.0;
+         tempBuffer[outIdx++] = 50.0;
       today++;
       if( today <= endIdx )
       {
@@ -307,7 +307,7 @@ TA_RetCode stoch(int startIdx, int endIdx,
             if( !TA_IS_ZERO_SCALED(highest-lowest, fabs(highest)+fabs(lowest)) )
                tempBuffer[outIdx++] = ((inClose[today + m - 1]-lowest)/(highest-lowest))*100.0;
             else
-               tempBuffer[outIdx++] = 0.0;
+               tempBuffer[outIdx++] = 50.0;
             m++;
          }
          today = today + nAvail;
@@ -551,7 +551,7 @@ TA_RetCode stoch_ALT1(int startIdx, int endIdx,
       if( !TA_IS_ZERO_SCALED(highest-lowest, fabs(highest)+fabs(lowest)) )
          tempBuffer[outIdx++] = ((inClose[today]-lowest)/(highest-lowest))*100.0;
       else
-         tempBuffer[outIdx++] = 0.0;
+         tempBuffer[outIdx++] = 50.0;
 
       trailingIdx++;
       today++;

@@ -934,11 +934,6 @@ impl Core {
                 // scale by 100.0 after, guarded by the very expression the division
                 // uses, against ITS OWN two extremes rather than a fixed constant
                 // (issue #253).
-                //
-                // Where STOCHF answers 0.0 on a flat window, PSO answers 50.0, the
-                // Fast-K midpoint, so that a flat market reads PSO 0 instead of
-                // -tanh(2.5) = -0.9866, a near-extreme oversold reading that nothing in
-                // the window supports (#473 Q4, the neutral-point rule of #112).
                 if !((highest - lowest).abs() <= 1e-14 * (highest.abs() + lowest.abs())) {
                     fastK = (inClose[today] - lowest) / (highest - lowest) * 100.0;
                 } else {

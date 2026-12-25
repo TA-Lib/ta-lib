@@ -6,8 +6,9 @@
  * on a tie (#503), inputs near the domain bound for six of the rows, the
  * VORTEX/ULTOSC windows whose running sums are now rebuilt (#588), COPPOCK
  * on a rate of change past 1e6 percent (#692), and NATR at a period of 1
- * (#738). The adapter takes the current 50 for 0.8.1's 0 on an MFI window with
- * no money flow (#760). */
+ * (#738). The adapters take the current neutral value for 0.8.1's 0 on an MFI
+ * window with no money flow (#760), and on a window with no price range for
+ * STOCH, STOCHF, KDJ, STOCHRSI, WILLR and ULTOSC (#763). */
 
 #include <math.h>
 #include <stddef.h>
@@ -288,11 +289,10 @@ static int flat( const double *x, int from, int to )
 }
 
 /* STOCHRSI ranks the RSI inside its own recent range: on input flat
- * throughout, both ranges are empty and both answer 0, so it is waived only
- * when a move follows the flat start. Its lookback also spans the stochastic,
+ * throughout both RSIs are constant, so it is waived only when a move follows
+ * the flat start. Its lookback also spans the stochastic,
  * so the RSI's seed is sized by optInTimePeriod. The predicate is wider than
- * the difference: many waived cases match, among them every flat start
- * followed by moves in one direction only. */
+ * the difference: many waived cases match. */
 static int waive( const TaRefCase *c )
 {
    int isRsi = strcmp( c->func, "RSI" ) == 0;
@@ -365,10 +365,66 @@ static int mfi_empty_window( const TaRefCase *c, int outBegIdx, int outNBElement
    return nb;
 }
 
+/* Replays 0.8.1's sums, and rewrites an output only where the replay gives the
+ * frozen value bit for bit. */
+static int ultosc_empty_window( const TaRefCase *c, int outBegIdx, int outNBElement,
+                                double *const *outReal )
+{
+   static const double WEIGHT[3] = { 4.0, 2.0, 1.0 };
+   int p[3], k, m, t, i, nullRun = 0, live, empty, nb = 0;
+   double A[3] = { 0.0, 0.0, 0.0 }, B[3] = { 0.0, 0.0, 0.0 }, a, b, was, now;
+
+   if( strcmp( c->func, "ULTOSC" ) != 0 ) return 0;
+   p[0] = (int)ta_ref_opt( c, "optInTimePeriod1", 0 );
+   p[1] = (int)ta_ref_opt( c, "optInTimePeriod2", 0 );
+   p[2] = (int)ta_ref_opt( c, "optInTimePeriod3", 0 );
+   for( k = 0; k < 2; k++ )
+      for( m = 0; m < 2 - k; m++ )
+         if( p[m] > p[m+1] ) { i = p[m]; p[m] = p[m+1]; p[m+1] = i; }
+   if( p[0] < 1 || outBegIdx < p[2] || outBegIdx + outNBElement > c->n ) return 0;
+   for( i = outBegIdx - p[2] + 1; i < outBegIdx + outNBElement; i++ )
+   {
+      ultosc_terms( c, i, &a, &b );
+      live = b + fabs( a ) <= 0.0 ? 0 : 1;
+      nullRun = (nullRun + 1) & (live - 1);
+      for( k = 0; k < 3; k++ )
+         if( i >= outBegIdx - p[k] + 1 ) { A[k] += a; B[k] += b; }
+      if( i < outBegIdx ) continue;
+      t = i - outBegIdx;
+      was = now = 0.0;
+      empty = 0;
+      for( k = 0; k < 3; k++ )
+      {
+         if( nullRun >= p[k] ) { A[k] = 0.0; B[k] = 0.0; }
+         if( B[k] > 0.0 )
+         {
+            was += WEIGHT[k] * (A[k] / B[k]);
+            now += WEIGHT[k] * (A[k] / B[k]);
+         }
+         else { now += WEIGHT[k] / 2.0; empty = 1; }
+         ultosc_terms( c, i - p[k] + 1, &a, &b );
+         A[k] -= a;
+         B[k] -= b;
+      }
+      if( empty && outReal[0][t] == 100.0 * (was / 7.0) )
+      {
+         outReal[0][t] = 100.0 * (now / 7.0);
+         nb++;
+      }
+   }
+   return nb;
+}
+
 static const TaRefAdapter ADAPTERS[] = {
    { "mfi_empty_760",
      "MFI over a window with no money flow, where 0.8.1 answers 0 for 0/0 and the current library 50 (#760)",
      mfi_empty_window },
+   { "flat_range_763",
+     "STOCH/STOCHF/KDJ/STOCHRSI/WILLR over a window with no range, where 0.8.1 answers 0 for 0/0 and the current library 50, or -50 for WILLR (#763)",
+     ta_ref_flat_range },
+   { "ultosc_empty_763",
+     "ULTOSC with a window whose true ranges total zero or less (empty, or residue past a huge spike), which 0.8.1 counts as 0 and the current library as 0.5 (#763)",
+     ultosc_empty_window },
 };
 
 const TaRefMember ta_ref_member = {

@@ -35,7 +35,7 @@
  *        TA_STOCHF's raw Fast-K fed through TA_RMA twice. This is the leg that
  *        proves ma()'s RMA arm and the lookback bookkeeping, and it is run at
  *        two unstable-period settings so both smoothing hops must shift.
- *     4. EDGES: a flat series is exactly 0.0 on all three lines; a
+ *     4. EDGES: a flat series is exactly 50 on all three lines; a
  *        small-magnitude series is NOT zeroed (issue #253); a range shorter
  *        than the lookback succeeds with no values; and J leaves [0,100] in
  *        both directions on the reference corpus, so a future clamp cannot
@@ -99,9 +99,9 @@ typedef struct { KdjArm arm; int n; int m1; int m2; int bar;
  * GUARD DIVERGENCE, both arms. Tulip tests `kdiff == 0.0` and trading-signals
  * `divisor === 0`, both exact, where TA_STOCH scales the test to the window's
  * own extremes (issue #253). A window whose range is sub-epsilon but non-zero
- * would divide there and answer 0.0 here. No window in this corpus is close:
+ * would divide there and answer 50 here. No window in this corpus is close:
  * the smallest high-low range any window reaches is 2.63 at n=5 and 7.47 at
- * n=14. Leg 4 covers the flat window instead, where all three answer 0.
+ * n=14. Leg 4 covers the flat window instead.
  *
  * Each configuration's widest-gap bar is included, so the frozen tolerance is
  * exercised rather than merely satisfied, along with J's corpus maximum
@@ -525,8 +525,7 @@ static ErrorNumber test_kdj_edges( const TA_History *history )
    int i, nbAbove, nbBelow, nonZero;
 
    /* A whole flat series: every window's range is exactly zero, so the guard
-    * fires on every bar and each smoothing hop carries the zero forward. Assert
-    * the exact 0.0, not a near-zero. */
+    * fires on every bar and each smoothing hop carries the 50 forward. */
    for( i = 0; i < KDJ_SYN_NB; i++ )
       h[i] = l[i] = c[i] = 42.0;
 
@@ -540,17 +539,17 @@ static ErrorNumber test_kdj_edges( const TA_History *history )
    for( i = 0; i < nbElement; i++ )
    {
       g_kdjEdgeCmp += 3;
-      if( K[i] != 0.0 || D[i] != 0.0 || J[i] != 0.0 )
+      if( K[i] != 50.0 || D[i] != 50.0 || J[i] != 50.0 )
       {
          printf( "KDJ flat Fail out %d: K %.17g D %.17g J %.17g, expected an "
-                 "exact 0 on all three\n", i, K[i], D[i], J[i] );
+                 "exact 50 on all three\n", i, K[i], D[i], J[i] );
          return TA_TESTUTIL_TFRR_BAD_CALCULATION;
       }
    }
 
    /* The same shape quoted around 1e-6, where the window range is small in
     * absolute terms but nowhere near flat. A guard put against a fixed band
-    * would zero this whole output (issue #253). */
+    * would answer 50 for this whole output (issue #253). */
    kdjBuildSmall( h, l, c, KDJ_SYN_NB );
    retCode = TA_KDJ( 0, KDJ_SYN_NB-1, h, l, c, 9, 3, TA_MAType_RMA, 3,
                      TA_MAType_RMA, &begIdx, &nbElement, K, D, J );

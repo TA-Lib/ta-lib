@@ -43,6 +43,7 @@
  *  120926 MF,CC #691. Block-scan the batch Fast-K window extremes (Van Herk /
  *               Gil-Werman); the stream, and the Go and TS batch, keep the
  *               rescan as stoch_ALT1.
+ *  122426 MF,CC #763. A flat window answers the neutral 50, not 0.
  */
 
 TA_LIB_API int TA_STOCH_Lookback( int optInFastK_Period, int optInSlowK_Period, TA_MAType optInSlowK_MAType, int optInSlowD_Period, TA_MAType optInSlowD_MAType )
@@ -394,7 +395,7 @@ TA_LIB_API TA_RetCode TA_STOCH( int    startIdx,
          tempBuffer[outIdx++] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
       } else 
       {
-         tempBuffer[outIdx++] = 0.0;
+         tempBuffer[outIdx++] = 50.0;
       }
       today += 1;
       if( today <= endIdx )
@@ -447,7 +448,7 @@ TA_LIB_API TA_RetCode TA_STOCH( int    startIdx,
                tempBuffer[outIdx++] = (inClose[today + m - 1] - lowest) / (highest - lowest) * 100.0;
             } else 
             {
-               tempBuffer[outIdx++] = 0.0;
+               tempBuffer[outIdx++] = 50.0;
             }
             m += 1;
          }
@@ -728,7 +729,7 @@ TA_RetCode TA_S_STOCH( int    startIdx,
          tempBuffer[outIdx++] = ((double)inClose[today] - lowest) / (highest - lowest) * 100.0;
       } else 
       {
-         tempBuffer[outIdx++] = 0.0;
+         tempBuffer[outIdx++] = 50.0;
       }
       today += 1;
       if( today <= endIdx )
@@ -779,7 +780,7 @@ TA_RetCode TA_S_STOCH( int    startIdx,
                tempBuffer[outIdx++] = ((double)inClose[today + m - 1] - lowest) / (highest - lowest) * 100.0;
             } else 
             {
-               tempBuffer[outIdx++] = 0.0;
+               tempBuffer[outIdx++] = 50.0;
             }
             m += 1;
          }
@@ -932,7 +933,7 @@ static TA_RetCode TA_STOCH_StepImpl( struct TA_STOCH_Stream *sp, double inHigh, 
       cur_tempBuffer = (sp->x_inClose[sp->today & sp->xMask] - sp->lowest) / (sp->highest - sp->lowest) * 100.0;
    } else 
    {
-      cur_tempBuffer = 0.0;
+      cur_tempBuffer = 50.0;
    }
    sp->trailingIdx += 1;
    sp->today += 1;
@@ -1145,7 +1146,7 @@ static TA_OPEN_INLINE TA_RetCode TA_STOCH_OpenBody( struct TA_STOCH_Stream **str
             tempBuffer[outIdx++] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else 
          {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -1486,7 +1487,7 @@ TA_LIB_API TA_RetCode TA_STOCH_Peek( const TA_STOCH_Stream *stream, double inHig
       cur_tempBuffer = ((((sp->today & sp->xMask) != pkSlot0) ? x_inClose[sp->today & sp->xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
    } else 
    {
-      cur_tempBuffer = 0.0;
+      cur_tempBuffer = 50.0;
    }
 
    /* Pipeline the new bar through the sub-streams (batch tail order). */

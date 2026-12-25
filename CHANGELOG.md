@@ -38,6 +38,9 @@ their digits. Values move in the last digits. (#742)
 MFI: a window in which no bar carried money flow (every typical price unchanged, or no volume)
 answers the neutral 50 instead of 0, which was wrongly read as oversold. (#760)
 
+STOCH, STOCHF, STOCHRSI, KDJ, WILLR, ULTOSC: a window with no price range counts as neutral instead
+of 0: 50, -50 for WILLR, and 0.5 for each period of ULTOSC. (#763)
+
 ### Fixed
 - (#735) PLUS_DI and MINUS_DI at a period of 1 return a percentage, as every other period does, instead of a ratio.
 - (#738) NATR at a period of 1 returns a percentage, as every other period does, instead of the raw true range.

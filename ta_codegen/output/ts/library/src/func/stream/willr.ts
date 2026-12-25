@@ -187,7 +187,7 @@ export class WillrStream {
       }
       cur_outReal = tempReal;
     } else {
-      cur_outReal = 0.0;
+      cur_outReal = -50.0;
     }
     return cur_outReal;
   }
@@ -274,7 +274,7 @@ function willrStepImpl(sp: WillrStream, inHigh: number, inLow: number, inClose: 
     }
     sp.cur_outReal = tempReal;
   } else {
-    sp.cur_outReal = 0.0;
+    sp.cur_outReal = -50.0;
   }
   sp.trailingIdx += 1;
   sp.today += 1;
@@ -411,7 +411,7 @@ function willrOpenImpl(
       }
       outReal[((outIdx++ * outStride) | 0)] = tempReal;
     } else {
-      outReal[((outIdx++ * outStride) | 0)] = 0.0;
+      outReal[((outIdx++ * outStride) | 0)] = -50.0;
     }
     trailingIdx += 1;
     today += 1;
