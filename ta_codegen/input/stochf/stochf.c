@@ -27,7 +27,7 @@
  *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
  *               range that the guard still called "not flat".
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
- *
+ *  122426 MF,CC #763. A flat window answers the neutral 50, not 0.
  */
 
 int stochf_lookback(int optInFastK_Period, int optInFastD_Period, TA_MAType optInFastD_MAType)
@@ -243,7 +243,7 @@ TA_RetCode stochf(int startIdx, int endIdx,
       if( !TA_IS_ZERO_SCALED(highest-lowest, fabs(highest)+fabs(lowest)) )
          tempBuffer[outIdx++] = ((inClose[today]-lowest)/(highest-lowest))*100.0;
       else
-         tempBuffer[outIdx++] = 0.0;
+         tempBuffer[outIdx++] = 50.0;
 
       trailingIdx++;
       today++;

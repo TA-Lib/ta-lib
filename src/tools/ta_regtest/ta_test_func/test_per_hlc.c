@@ -930,9 +930,9 @@ static ErrorNumber test_willr_bound( const TA_History *history )
       return TA_TESTUTIL_TFRR_BAD_RETCODE;
    for( i = 0; i < outNbElement; i++ )
    {
-      if( out[i] != 0.0 )
+      if( out[i] != -50.0 )
       {
-         printf( "Fail: WILLR machine-flat window out[%d]=%.17g, expected 0 "
+         printf( "Fail: WILLR machine-flat window out[%d]=%.17g, expected -50 "
                  "(#395)\n", i, out[i] );
          return TA_TESTUTIL_TFRR_BAD_CALCULATION;
       }
@@ -1162,8 +1162,7 @@ static ErrorNumber test_ultosc_cancel( void )
             a += c[j] - trueLow;
             b += trueHigh - trueLow;
          }
-         if( b > 0.0 )
-            want += (w == 0 ? 4.0 : w == 1 ? 2.0 : 1.0) * (a / b);
+         want += (w == 0 ? 4.0 : w == 1 ? 2.0 : 1.0) * (b > 0.0 ? a / b : 0.5);
       }
       want = 100.0 * (want / 7.0);
       if( fabs( out[i] - want ) > 1e-9 )
@@ -1178,7 +1177,7 @@ static ErrorNumber test_ultosc_cancel( void )
 }
 
 /* A spike closing at its high, then bars held at that close: once a whole
- * window is held, every total is exactly zero and so is the output, though
+ * window is held, every total is exactly zero and the output is 50, though
  * the spike left residue in the totals when it retired. */
 static ErrorNumber test_ultosc_held_after_spike( void )
 {
@@ -1205,10 +1204,10 @@ static ErrorNumber test_ultosc_held_after_spike( void )
       if( bar - periods[2] + 1 <= 5 )
          continue;
       compared++;
-      if( out[i] != 0.0 )
+      if( out[i] != 50.0 )
       {
          printf( "ULTOSC Fail: bar %d is %.17g on a held window after a spike, "
-                 "expected 0.0\n", bar, out[i] );
+                 "expected 50\n", bar, out[i] );
          return TA_ULTOSC_CANCEL;
       }
    }
@@ -1218,6 +1217,54 @@ static ErrorNumber test_ultosc_held_after_spike( void )
       return TA_ULTOSC_CANCEL;
    }
    return ultosc_cross_check( "held-after-spike", h, l, c, 24, periods, out, beg, nb );
+}
+
+/* A one-way move, then a held price: each window that empties counts as its
+ * midpoint (#763). A rise that closes on its highs has every other ratio at 1,
+ * a fall that closes on its lows has them at 0, so the two mirror around 50. */
+static ErrorNumber test_ultosc_windows_empty_in_turn( void )
+{
+   static const int periods[3] = { 2, 4, 8 };
+   TA_Real h[24], l[24], c[24], out[24], want;
+   TA_Integer beg, nb;
+   ErrorNumber e;
+   int i, w, held, up;
+
+   for( up = 0; up < 2; up++ )
+   {
+      for( i = 0; i < 24; i++ )
+      {
+         int step = i < 12 ? i : 12;
+         c[i] = up ? 100.0 + step : 100.0 - step;
+         h[i] = i <= 12 && !up ? c[i] + 1.0 : c[i];
+         l[i] = i <= 12 && up ? c[i] - 1.0 : c[i];
+      }
+      if( TA_ULTOSC( 0, 23, h, l, c, periods[0], periods[1], periods[2],
+                     &beg, &nb, out ) != TA_SUCCESS || nb != 24 - periods[2] )
+      {
+         printf( "ULTOSC Fail: the emptying-windows call failed\n" );
+         return TA_ULTOSC_CANCEL;
+      }
+      for( i = 0; i < nb; i++ )
+      {
+         held = beg + i - 12;
+         want = 0.0;
+         for( w = 0; w < 3; w++ )
+            want += (w == 0 ? 4.0 : w == 1 ? 2.0 : 1.0)
+                    * (held >= periods[w] ? 0.5 : up ? 1.0 : 0.0);
+         want = 100.0 * (want / 7.0);
+         if( out[i] != want )
+         {
+            printf( "ULTOSC Fail: %d bars into the hold after a %s: %.17g, expected %.17g\n",
+                    held, up ? "rise" : "fall", out[i], want );
+            return TA_ULTOSC_CANCEL;
+         }
+      }
+      e = ultosc_cross_check( "emptying-windows", h, l, c, 24, periods, out, beg, nb );
+      if( e != TA_TEST_PASS )
+         return e;
+   }
+   return TA_TEST_PASS;
 }
 
 /* A close far below its low cancels against the next bar's a-term, which reads
@@ -1293,6 +1340,13 @@ ErrorNumber test_func_per_hlc( TA_History *history )
    if( retValue != TA_TEST_PASS )
    {
       printf( "Failed ULTOSC held-after-spike test (Code=%d)\n", retValue );
+      return retValue;
+   }
+
+   retValue = test_ultosc_windows_empty_in_turn();
+   if( retValue != TA_TEST_PASS )
+   {
+      printf( "Failed ULTOSC emptying-windows test (Code=%d)\n", retValue );
       return retValue;
    }
 

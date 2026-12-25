@@ -2142,7 +2142,7 @@ static ErrorNumber testPeriodOnePins( const TA_History *history )
    }
 
    /* STOCHRSI(14,1,1): a 1-bar %K window means high==low==RSI, which
-    * the %K zero-divide guard maps to 0 on every bar.
+    * the %K zero-divide guard maps to 50 on every bar.
     */
    retCode = TA_STOCHRSI( 0, endIdx, gBuffer[2].in, 14, 1, 1, TA_MAType_SMA,
                           &outBegIdx, &outNbElement, gBuffer[0].out0, gBuffer[0].out1 );
@@ -2150,9 +2150,9 @@ static ErrorNumber testPeriodOnePins( const TA_History *history )
    if( errNb != TA_TEST_PASS ) return errNb;
    for( i = 0; i < outNbElement; i++ )
    {
-      if( gBuffer[0].out0[i] != 0.0 || gBuffer[0].out1[i] != 0.0 )
+      if( gBuffer[0].out0[i] != 50.0 || gBuffer[0].out1[i] != 50.0 )
       {
-         printf( "\nFail: STOCHRSI(14,1,1): [%d] fastK=%.17g fastD=%.17g, expected 0\n",
+         printf( "\nFail: STOCHRSI(14,1,1): [%d] fastK=%.17g fastD=%.17g, expected 50\n",
                  i, gBuffer[0].out0[i], gBuffer[0].out1[i] );
          return TA_REGTEST_OPTIMIZATION_REF_ERROR;
       }

@@ -186,7 +186,7 @@ ErrorNumber test_func_stoch( TA_History *history )
    TA_SetUnstablePeriod( TA_FUNC_UNST_ALL, 0 );
 
    /* Regression test for issue #107 (STOCHRSI): the STOCH/STOCHF divide guard
-    * must treat a machine-epsilon-flat window as flat (output 0), not divide a
+    * must treat a machine-epsilon-flat window as flat (output 50), not divide a
     * sub-epsilon residue into full-scale noise. Crafted degenerate data. */
    retValue = test_stoch_epsilon_issue107();
    if( retValue != TA_TEST_PASS )
@@ -236,12 +236,12 @@ ErrorNumber test_func_stoch( TA_History *history )
  * than exactly 0. The old exact `diff != 0.0` guard then divides that residue,
  * amplifying pure rounding noise into an arbitrary value across the full [0,100]
  * range. The fix guards with TA_IS_ZERO(diff) (the same near-zero test CCI/
- * ULTOSC/NATR already use), so a flat window yields 0.
+ * ULTOSC/NATR already use), so a flat window yields 50.
  *
  * This reproduces the exact internal state with a hand-built window of values a
  * few ULP apart (what STOCHRSI produces when RSI is flat) fed straight into
  * STOCHF and STOCH. Pre-fix, STOCHF Fast-K is e.g. [0,100,0,33.33,0,66.67];
- * post-fix it must be all 0.
+ * post-fix it must be all 50.
  */
 static ErrorNumber test_stoch_epsilon_issue107( void )
 {
@@ -282,10 +282,10 @@ static ErrorNumber test_stoch_epsilon_issue107( void )
    }
    for( i=0; i < outNbElement; i++ )
    {
-      if( fabs(outK[i]) > 1e-9 )
+      if( fabs(outK[i]-50.0) > 1e-9 )
       {
          printf( "  issue#107 STOCHF: Fast-K[%d]=%.6f but the window is flat "
-                 "within machine epsilon, so it must be 0.0 (residue divided "
+                 "within machine epsilon, so it must be 50 (residue divided "
                  "into full-scale noise)\n", i, outK[i] );
          return TA_STOCH_EPSILON_ISSUE107_WRONG_VALUE;
       }
@@ -302,10 +302,10 @@ static ErrorNumber test_stoch_epsilon_issue107( void )
    }
    for( i=0; i < outNbElement; i++ )
    {
-      if( fabs(outK[i]) > 1e-9 )
+      if( fabs(outK[i]-50.0) > 1e-9 )
       {
          printf( "  issue#107 STOCH: Slow-K[%d]=%.6f but the window is flat "
-                 "within machine epsilon, so it must be 0.0\n", i, outK[i] );
+                 "within machine epsilon, so it must be 50\n", i, outK[i] );
          return TA_STOCH_EPSILON_ISSUE107_WRONG_VALUE;
       }
    }
@@ -315,10 +315,10 @@ static ErrorNumber test_stoch_epsilon_issue107( void )
 
 /* Issue #107 end-to-end through STOCHRSI (which is where it was reported). This
  * tie-heavy integer series drives Wilder RSI onto windows whose values sit 1 ULP
- * apart, so the internal STOCHF divide guard fires and reports 0 where the old
+ * apart, so the internal STOCHF divide guard fires and reports 50 where the old
  * exact `diff != 0.0` divided the residue into 100. These golden FastK values are
  * the FIXED output — an A/B rebuild confirmed they differ from the pre-fix output
- * (reverting the guard flips several FastK entries from 0 back to 100). This pins
+ * (reverting the guard flips several FastK entries to 100). This pins
  * the new behaviour directly: a release that predates the fix is the wrong
  * oracle for it, so that release's ta_ref member excludes STOCHRSI. */
 static ErrorNumber test_stochrsi_epsilon_issue107( void )
@@ -326,10 +326,10 @@ static ErrorNumber test_stochrsi_epsilon_issue107( void )
    static const double in[40] = {
       6, 7, 7, 6, 4, 3, 5, 7, 5, 7,  5, 3, 4, 4, 3, 3, 3, 4, 6, 5,
       6, 7, 7, 3, 3, 3, 5, 4, 6, 3,  4, 6, 4, 6, 3, 4, 5, 7, 4, 4 };
-   /* FastK for TA_STOCHRSI(period=14, fastK=2, fastD=3, SMA); 11 of 23 are the
-    * flat-RSI-window zeros the fix produces (pre-fix several were 100). */
+   /* FastK for TA_STOCHRSI(period=14, fastK=2, fastD=3, SMA); the 50s are the
+    * bars whose input repeats the previous one, so the RSI holds. */
    static const double expFastK[23] = {
-      100, 100, 0, 100, 100, 0, 0, 0, 0, 100,  0, 100, 0, 100, 100, 0, 100, 0, 100, 100,  100, 0, 0 };
+      100, 100, 0, 100, 100, 50, 0, 50, 50, 100,  0, 100, 0, 100, 100, 0, 100, 0, 100, 100,  100, 0, 50 };
    const int nbBars = 40, period = 14, fastK = 2, fastD = 3;
    const int expBeg = 17, expNb = 23;
    TA_Real outK[40], outD[40];

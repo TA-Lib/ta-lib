@@ -295,7 +295,7 @@
     * <p><b>Notes</b>
     * <ul>
     * <li>To reproduce the original article's unsmoothed Stochastic RSI, set the RSI period equal to the %K period and read the raw %K output.</li>
-    * <li>When the RSI's recent range is zero, %K is set to 0 instead of being undefined.</li>
+    * <li>When the RSI's recent range is zero, %K is 0/0 and takes the neutral 50, whatever the level of the RSI: a price that rises on every bar holds the RSI at 100 and %K at 50. Up to 0.8.4 it was 0, which was wrongly read as oversold.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
@@ -377,7 +377,7 @@
     * <p><b>Notes</b>
     * <ul>
     * <li>To reproduce the original article's unsmoothed Stochastic RSI, set the RSI period equal to the %K period and read the raw %K output.</li>
-    * <li>When the RSI's recent range is zero, %K is set to 0 instead of being undefined.</li>
+    * <li>When the RSI's recent range is zero, %K is 0/0 and takes the neutral 50, whatever the level of the RSI: a price that rises on every bar holds the RSI at 100 and %K at 50. Up to 0.8.4 it was 0, which was wrongly read as oversold.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a

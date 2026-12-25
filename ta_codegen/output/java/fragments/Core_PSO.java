@@ -1078,7 +1078,7 @@
     * <ul>
     * <li>The affine step comes before the smoothing, as the author's listing spells it. Smoothing first and recentring after is the same value in real arithmetic and differs in the last bit or two in doubles.</li>
     * <li>The squash is computed as {@code tanh(SS/2)}, which is the published quotient rewritten. The quotient form is {@code inf/inf} once {@code SS} exceeds 709.78, which a bar whose close lies outside its own high/low range can reach; {@code tanh} saturates at ±1 instead.</li>
-    * <li>A Fast-K window whose range is zero reads 50, the midpoint, so a flat market reads PSO 0 rather than the near-extreme the Fast-K convention of 0 would give it. The flatness test is the one STOCHF applies, against the window's own extremes rather than a fixed band.</li>
+    * <li>A Fast-K window whose range is zero reads 50, the midpoint, as in STOCHF, so a flat market reads PSO 0. The flatness test is the one STOCHF applies, against the window's own extremes rather than a fixed band.</li>
     * <li>Each exponential pass is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second pass seeds on what the first publishes. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up, through both passes. Implementations seeding each pass from a single first sample differ over the transient and agree once it decays. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>Leibfarth parameterises the smoothing as the square root of a longer period, 25 in his article. The length is taken here directly, as an integer, because the sources that follow the square root disagree over how to round it.</li>
     * </ul>
@@ -1158,7 +1158,7 @@
     * <ul>
     * <li>The affine step comes before the smoothing, as the author's listing spells it. Smoothing first and recentring after is the same value in real arithmetic and differs in the last bit or two in doubles.</li>
     * <li>The squash is computed as {@code tanh(SS/2)}, which is the published quotient rewritten. The quotient form is {@code inf/inf} once {@code SS} exceeds 709.78, which a bar whose close lies outside its own high/low range can reach; {@code tanh} saturates at ±1 instead.</li>
-    * <li>A Fast-K window whose range is zero reads 50, the midpoint, so a flat market reads PSO 0 rather than the near-extreme the Fast-K convention of 0 would give it. The flatness test is the one STOCHF applies, against the window's own extremes rather than a fixed band.</li>
+    * <li>A Fast-K window whose range is zero reads 50, the midpoint, as in STOCHF, so a flat market reads PSO 0. The flatness test is the one STOCHF applies, against the window's own extremes rather than a fixed band.</li>
     * <li>Each exponential pass is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second pass seeds on what the first publishes. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up, through both passes. Implementations seeding each pass from a single first sample differ over the transient and agree once it decays. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>Leibfarth parameterises the smoothing as the square root of a longer period, 25 in his article. The length is taken here directly, as an integer, because the sources that follow the square root disagree over how to round it.</li>
     * </ul>
@@ -1715,11 +1715,6 @@
              * scale by 100.0 after, guarded by the very expression the division
              * uses, against ITS OWN two extremes rather than a fixed constant
              * (issue #253).
-             *
-             * Where STOCHF answers 0.0 on a flat window, PSO answers 50.0, the
-             * Fast-K midpoint, so that a flat market reads PSO 0 instead of
-             * -tanh(2.5) = -0.9866, a near-extreme oversold reading that nothing in
-             * the window supports (#473 Q4, the neutral-point rule of #112).
              */
             if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
                fastK = (inClose[today] - lowest) / (highest - lowest) * 100.0;

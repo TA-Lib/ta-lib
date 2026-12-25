@@ -29,6 +29,7 @@ public partial class Core
     *               hoisted `(highest-lowest)/-100.0` underflowed to 0.0 on a
     *               denormal range that the guard still called "not flat", and
     *               the pre-scaled divisor left the documented [-100,0] bound.
+    *  122426 MF,CC #763. A flat window answers the neutral -50, not 0.
     */
    /// <summary>
    /// Number of leading input bars <c>Willr</c> consumes before it can produce
@@ -211,7 +212,7 @@ public partial class Core
             }
             outReal[outIdx++] = tempReal;
          } else {
-            outReal[outIdx++] = 0.0;
+            outReal[outIdx++] = -50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -260,7 +261,7 @@ public partial class Core
                   }
                   outReal[outIdx++] = tempReal;
                } else {
-                  outReal[outIdx++] = 0.0;
+                  outReal[outIdx++] = -50.0;
                }
                m += 1;
             }
@@ -366,7 +367,7 @@ public partial class Core
             }
             outReal[outIdx++] = tempReal;
          } else {
-            outReal[outIdx++] = 0.0;
+            outReal[outIdx++] = -50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -407,7 +408,7 @@ public partial class Core
                   }
                   outReal[outIdx++] = tempReal;
                } else {
-                  outReal[outIdx++] = 0.0;
+                  outReal[outIdx++] = -50.0;
                }
                m += 1;
             }
@@ -431,6 +432,9 @@ public partial class Core
    /// Formula and more info at
    /// <see href="https://ta-lib.org/functions/willr">ta-lib.org/functions/willr</see>.
    /// </para>
+   /// <list type="bullet">
+   /// <item><description>When the high-low range over the window is zero, %R is 0/0 and takes the neutral -50. Up to 0.8.4 it was 0, which was wrongly read as overbought.</description></item>
+   /// </list>
    /// <para>
    /// Values are written only where the indicator is defined. The returned
    /// <see cref="OutRange"/> says where they start and how many there are, and
@@ -512,6 +516,9 @@ public partial class Core
    /// Formula and more info at
    /// <see href="https://ta-lib.org/functions/willr">ta-lib.org/functions/willr</see>.
    /// </para>
+   /// <list type="bullet">
+   /// <item><description>When the high-low range over the window is zero, %R is 0/0 and takes the neutral -50. Up to 0.8.4 it was 0, which was wrongly read as overbought.</description></item>
+   /// </list>
    /// <para>
    /// This is the <c>float[]</c> overload: input elements are widened to
    /// <c>double</c> as they are read and all arithmetic is performed in
@@ -793,7 +800,7 @@ public partial class Core
             }
             cur_outReal = tempReal;
          } else {
-            cur_outReal = 0.0;
+            cur_outReal = -50.0;
          }
          return cur_outReal;
       }
@@ -866,7 +873,7 @@ public partial class Core
          }
          sp.cur_outReal = tempReal;
       } else {
-         sp.cur_outReal = 0.0;
+         sp.cur_outReal = -50.0;
       }
       sp.trailingIdx += 1;
       sp.today += 1;
@@ -995,7 +1002,7 @@ public partial class Core
             }
             outReal[outIdx++ * outStride] = tempReal;
          } else {
-            outReal[outIdx++ * outStride] = 0.0;
+            outReal[outIdx++ * outStride] = -50.0;
          }
          trailingIdx += 1;
          today += 1;

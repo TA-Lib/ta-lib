@@ -31,6 +31,7 @@
  *               hoisted `(highest-lowest)/-100.0` underflowed to 0.0 on a
  *               denormal range that the guard still called "not flat", and
  *               the pre-scaled divisor left the documented [-100,0] bound.
+ *  122426 MF,CC #763. A flat window answers the neutral -50, not 0.
  */
 
 TA_LIB_API int TA_WILLR_Lookback( int optInTimePeriod )
@@ -262,7 +263,7 @@ TA_LIB_API TA_RetCode TA_WILLR( int    startIdx,
          outReal[outIdx++] = tempReal;
       } else 
       {
-         outReal[outIdx++] = 0.0;
+         outReal[outIdx++] = -50.0;
       }
       trailingIdx += 1;
       today += 1;
@@ -333,7 +334,7 @@ TA_LIB_API TA_RetCode TA_WILLR( int    startIdx,
                outReal[outIdx++] = tempReal;
             } else 
             {
-               outReal[outIdx++] = 0.0;
+               outReal[outIdx++] = -50.0;
             }
             m += 1;
          }
@@ -518,7 +519,7 @@ TA_RetCode TA_S_WILLR( int    startIdx,
          outReal[outIdx++] = tempReal;
       } else 
       {
-         outReal[outIdx++] = 0.0;
+         outReal[outIdx++] = -50.0;
       }
       trailingIdx += 1;
       today += 1;
@@ -581,7 +582,7 @@ TA_RetCode TA_S_WILLR( int    startIdx,
                outReal[outIdx++] = tempReal;
             } else 
             {
-               outReal[outIdx++] = 0.0;
+               outReal[outIdx++] = -50.0;
             }
             m += 1;
          }
@@ -702,7 +703,7 @@ static void TA_WILLR_StepImpl( struct TA_WILLR_Stream *sp, double inHigh, double
       *outReal= tempReal;
    } else 
    {
-      *outReal= 0.0;
+      *outReal= -50.0;
    }
    sp->trailingIdx += 1;
    sp->today += 1;
@@ -835,7 +836,7 @@ static TA_OPEN_INLINE TA_RetCode TA_WILLR_OpenBody( struct TA_WILLR_Stream **str
             outReal[outIdx++ * outStride] = tempReal;
          } else 
          {
-            outReal[outIdx++ * outStride] = 0.0;
+            outReal[outIdx++ * outStride] = -50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -1063,7 +1064,7 @@ TA_LIB_API TA_RetCode TA_WILLR_Peek( const TA_WILLR_Stream *stream, double inHig
       *outReal= tempReal;
    } else 
    {
-      *outReal= 0.0;
+      *outReal= -50.0;
    }
    return TA_SUCCESS;
 }

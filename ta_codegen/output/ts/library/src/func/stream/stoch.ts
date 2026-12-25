@@ -225,7 +225,7 @@ export class StochStream {
     if (!(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest)))) {
       cur_tempBuffer = ((((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
     } else {
-      cur_tempBuffer = 0.0;
+      cur_tempBuffer = 50.0;
     }
     cur_tempBuffer = sp.sub0.peek(cur_tempBuffer);
     cur_outSlowD = sp.sub1.peek(cur_tempBuffer);
@@ -360,7 +360,7 @@ function stochStepImpl(sp: StochStream, inHigh: number, inLow: number, inClose: 
   if (!(Math.abs(sp.highest - sp.lowest) <= 0.00000000000001 * (Math.abs(sp.highest) + Math.abs(sp.lowest)))) {
     cur_tempBuffer = (sp.x_inClose[sp.today & sp.xMask] - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
   } else {
-    cur_tempBuffer = 0.0;
+    cur_tempBuffer = 50.0;
   }
   sp.trailingIdx += 1;
   sp.today += 1;
@@ -564,7 +564,7 @@ function stochOpenImpl(
     if (!(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest)))) {
       tempBuffer[outIdx++] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
     } else {
-      tempBuffer[outIdx++] = 0.0;
+      tempBuffer[outIdx++] = 50.0;
     }
     trailingIdx += 1;
     today += 1;

@@ -41,6 +41,7 @@ public partial class Core
     *  120926 MF,CC #691. Block-scan the batch Fast-K window extremes (Van Herk /
     *               Gil-Werman); the stream, and the Go and TS batch, keep the
     *               rescan as stoch_ALT1.
+    *  122426 MF,CC #763. A flat window answers the neutral 50, not 0.
     */
    /// <summary>
    /// Number of leading input bars <c>Stoch</c> consumes before it can produce
@@ -368,7 +369,7 @@ public partial class Core
          if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
             tempBuffer[outIdx++] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          today += 1;
          if( today <= endIdx ) {
@@ -402,7 +403,7 @@ public partial class Core
                if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
                   tempBuffer[outIdx++] = (inClose[today + m - 1] - lowest) / (highest - lowest) * 100.0;
                } else {
-                  tempBuffer[outIdx++] = 0.0;
+                  tempBuffer[outIdx++] = 50.0;
                }
                m += 1;
             }
@@ -585,7 +586,7 @@ public partial class Core
          if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
             tempBuffer[outIdx++] = ((double)inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          today += 1;
          if( today <= endIdx ) {
@@ -617,7 +618,7 @@ public partial class Core
                if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
                   tempBuffer[outIdx++] = ((double)inClose[today + m - 1] - lowest) / (highest - lowest) * 100.0;
                } else {
-                  tempBuffer[outIdx++] = 0.0;
+                  tempBuffer[outIdx++] = 50.0;
                }
                m += 1;
             }
@@ -660,7 +661,7 @@ public partial class Core
    /// <see href="https://ta-lib.org/functions/stoch">ta-lib.org/functions/stoch</see>.
    /// </para>
    /// <list type="bullet">
-   /// <item><description>When the high-low range over the window is zero, the raw stochastic is set to 0 instead of being undefined.</description></item>
+   /// <item><description>When the high-low range over the window is zero, the raw stochastic is 0/0 and takes the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold.</description></item>
    /// </list>
    /// <para>
    /// Values are written only where the indicator is defined. The returned
@@ -768,7 +769,7 @@ public partial class Core
    /// <see href="https://ta-lib.org/functions/stoch">ta-lib.org/functions/stoch</see>.
    /// </para>
    /// <list type="bullet">
-   /// <item><description>When the high-low range over the window is zero, the raw stochastic is set to 0 instead of being undefined.</description></item>
+   /// <item><description>When the high-low range over the window is zero, the raw stochastic is 0/0 and takes the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold.</description></item>
    /// </list>
    /// <para>
    /// This is the <c>float[]</c> overload: input elements are widened to
@@ -1106,7 +1107,7 @@ public partial class Core
          if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
             cur_tempBuffer = ((((sp.today & sp.xMask) != pkSlot0) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
          } else {
-            cur_tempBuffer = 0.0;
+            cur_tempBuffer = 50.0;
          }
          /* Pipeline the new bar through the sub-streams (batch tail order). */
          cur_tempBuffer = sp.sub0.Peek(cur_tempBuffer);
@@ -1187,7 +1188,7 @@ public partial class Core
       if( !(Math.Abs(sp.highest - sp.lowest) <= 0.00000000000001 * (Math.Abs(sp.highest) + Math.Abs(sp.lowest))) ) {
          cur_tempBuffer = (sp.x_inClose[sp.today & sp.xMask] - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
       } else {
-         cur_tempBuffer = 0.0;
+         cur_tempBuffer = 50.0;
       }
       sp.trailingIdx += 1;
       sp.today += 1;
@@ -1378,7 +1379,7 @@ public partial class Core
          if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
             tempBuffer[outIdx++] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          trailingIdx += 1;
          today += 1;

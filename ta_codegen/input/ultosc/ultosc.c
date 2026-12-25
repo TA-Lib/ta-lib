@@ -26,6 +26,7 @@
  *               skip the rebuild while a close below its low keeps it so.
  *  111126 MF,CC #588 test after the retiring subtraction, past the output;
  *               skip all work on a fully flat window.
+ *  122426 MF,CC #763. An empty window counts as the neutral 0.5, not 0.
  */
 
 int ultosc_lookback(int optInTimePeriod1, int optInTimePeriod2, int optInTimePeriod3)
@@ -238,7 +239,7 @@ TA_RetCode ultosc(int startIdx, int endIdx,
          b2Total = 0.0;
          a3Total = 0.0;
          b3Total = 0.0;
-         output = 0.0;
+         output = 3.5;
       }
       else
       {
@@ -260,15 +261,18 @@ TA_RetCode ultosc(int startIdx, int endIdx,
             }
          }
 
-         /* Calculate the oscillator value for today. Each window contributes only
-          * when it holds a true range; the totals are sums of non-negative terms
-          * and the reseed above removes their residue, so the test is exact.
+         /* Calculate the oscillator value for today. A window with no true range
+          * is 0/0 and counts as the neutral 0.5; the reseed above makes its total
+          * exactly zero.
           */
          output = 0.0;
 
-         if( b1Total > 0.0 ) output += 4.0*(a1Total/b1Total);
-         if( b2Total > 0.0 ) output += 2.0*(a2Total/b2Total);
-         if( b3Total > 0.0 ) output += a3Total/b3Total;
+         if( TA_UNLIKELY(b1Total <= 0.0) ) output += 2.0;
+         else output += 4.0*(a1Total/b1Total);
+         if( TA_UNLIKELY(b2Total <= 0.0) ) output += 1.0;
+         else output += 2.0*(a2Total/b2Total);
+         if( TA_UNLIKELY(b3Total <= 0.0) ) output += 0.5;
+         else output += a3Total/b3Total;
 
          a1Total -= term_closeMinusTrueLow[trailingPos1];
          b1Total -= term_trueRange[trailingPos1];

@@ -511,6 +511,12 @@ static int waive( const TaRefCase *c )
    return -1;
 }
 
+static const TaRefAdapter ADAPTERS[] = {
+   { "flat_range_763",
+     "STOCH/STOCHF/WILLR over a window with no price range, where 0.6.4 answers 0 for 0/0 and the current library 50, or -50 for WILLR (#763)",
+     ta_ref_flat_range },
+};
+
 const TaRefMember ta_ref_member = {
    .commit      = "43f9d5042ecc4bd367941846494ad907bf20ea50",
    .nbFunctions = 161,
@@ -521,5 +527,7 @@ const TaRefMember ta_ref_member = {
    .waivers     = WAIVERS,
    .nbWaivers   = (int)(sizeof(WAIVERS) / sizeof(WAIVERS[0])),
    .waive       = waive,
+   .adapters    = ADAPTERS,
+   .nbAdapters  = (int)(sizeof(ADAPTERS) / sizeof(ADAPTERS[0])),
    .metastock   = 1,
 };

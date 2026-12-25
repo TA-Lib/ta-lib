@@ -387,9 +387,6 @@ static void handle_abstract_call(const char *json, char *resp, int resp_size) {
    /* Get lookback */
    TA_Integer lookback = 0;
    TA_GetLookback(params, &lookback);
-#ifdef TA_REF_SERVE
-   ta_ref_reset_unstable(fi->name, refUnst);
-#endif
 
    TA_ParamHolderFree(params);
 
@@ -401,6 +398,7 @@ static void handle_abstract_call(const char *json, char *resp, int resp_size) {
 #ifdef TA_REF_SERVE
    if( refGen && rc == TA_SUCCESS )
       pos = ta_ref_adapt(resp, resp_size, pos, &refCase, outBegIdx, outNBElement);
+   ta_ref_reset_unstable(fi->name, refUnst);
    if( refGen && !json_find_int(json, "full_output") ) {
       ta_ref_append_hash(resp, resp_size, pos, fi, outputIsInteger, rc, outNBElement);
       return;

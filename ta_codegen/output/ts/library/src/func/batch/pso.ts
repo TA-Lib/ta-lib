@@ -549,10 +549,9 @@ export function psoPositional(
  *   rewritten. The quotient form is `inf/inf` once `SS` exceeds 709.78, which a
  *   bar whose close lies outside its own high/low range can reach; `tanh`
  *   saturates at ±1 instead.
- * - A Fast-K window whose range is zero reads 50, the midpoint, so a flat market
- *   reads PSO 0 rather than the near-extreme the Fast-K convention of 0 would give
- *   it. The flatness test is the one STOCHF applies, against the window's own
- *   extremes rather than a fixed band.
+ * - A Fast-K window whose range is zero reads 50, the midpoint, as in STOCHF, so a
+ *   flat market reads PSO 0. The flatness test is the one STOCHF applies, against
+ *   the window's own extremes rather than a fixed band.
  * - Each exponential pass is seeded with a simple average of its own first inputs,
  *   the same seeding TA-Lib's EMA uses, and the second pass seeds on what the
  *   first publishes. `CoreBuilder.unstablePeriod(FuncUnstId.EMA, ...)` discards

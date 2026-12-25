@@ -182,7 +182,7 @@ func (c *Core) stochImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float6
 			if !isZeroScaled(highest-lowest, math.Abs(highest)+math.Abs(lowest)) {
 				tempBuffer[_i7] = float64((_x0[_t4] - lowest) / (highest - lowest) * 100.0)
 			} else {
-				tempBuffer[_i7] = 0.0
+				tempBuffer[_i7] = 50.0
 			}
 			_i7++
 			_i8++
@@ -486,7 +486,7 @@ func (sp *STOCHStream) Update(inHigh, inLow, inClose float64) (float64, float64,
 	if !isZeroScaled(sp.highest-sp.lowest, math.Abs(sp.highest)+math.Abs(sp.lowest)) {
 		cur_tempBuffer = float64((sp.x_inClose[sp.today&sp.xMask] - sp.lowest) / (sp.highest - sp.lowest) * 100.0)
 	} else {
-		cur_tempBuffer = 0.0
+		cur_tempBuffer = 50.0
 	}
 	sp.trailingIdx += 1
 	sp.today += 1
@@ -626,7 +626,7 @@ func (sp *STOCHStream) Peek(inHigh, inLow, inClose float64) (float64, float64, e
 		}
 		cur_tempBuffer = float64((_T6 - lowest) / (highest - lowest) * 100.0)
 	} else {
-		cur_tempBuffer = 0.0
+		cur_tempBuffer = 50.0
 	}
 	cur_tempBuffer, subErr = sp.sub0.Peek(cur_tempBuffer)
 	if subErr != nil {
@@ -807,7 +807,7 @@ func (c *Core) stochOpenImpl(sp *STOCHStream, inHigh, inLow, inClose []float64, 
 			tempBuffer[outIdx] = float64((inClose[today] - lowest) / (highest - lowest) * 100.0)
 			outIdx++
 		} else {
-			tempBuffer[outIdx] = 0.0
+			tempBuffer[outIdx] = 50.0
 			outIdx++
 		}
 		trailingIdx += 1

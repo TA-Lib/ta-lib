@@ -146565,7 +146565,7 @@ public final class Core {
     * <li>The default smoothing is Wilder's moving average. The originating 通达信 (Tongdaxin) formula language writes each stage as {@code SMA(X, N, 1)}, a recurrence with weight 1/N on the new value, which is Wilder's smoothing under another name — not a simple average.</li>
     * <li>How that recurrence is started is a TA-Lib house convention, not something the originating specification settles: like every other Wilder-smoothed function here, the first value is the simple average of the first N inputs, and callers who want the transient gone set the unstable period. Platforms that seed the recurrence at 50, or at the first raw value, differ for the first several dozen bars.</li>
     * <li>J is deliberately unbounded. It leaves the 0-100 band routinely and is never clamped.</li>
-    * <li>When the high-low range over the window is zero, the raw stochastic is set to 0 instead of being undefined.</li>
+    * <li>When the high-low range over the window is zero, the raw stochastic is 0/0 and takes the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold. After a move, the Wilder smoothing brings the three lines to 50 gradually.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
@@ -146672,7 +146672,7 @@ public final class Core {
     * <li>The default smoothing is Wilder's moving average. The originating 通达信 (Tongdaxin) formula language writes each stage as {@code SMA(X, N, 1)}, a recurrence with weight 1/N on the new value, which is Wilder's smoothing under another name — not a simple average.</li>
     * <li>How that recurrence is started is a TA-Lib house convention, not something the originating specification settles: like every other Wilder-smoothed function here, the first value is the simple average of the first N inputs, and callers who want the transient gone set the unstable period. Platforms that seed the recurrence at 50, or at the first raw value, differ for the first several dozen bars.</li>
     * <li>J is deliberately unbounded. It leaves the 0-100 band routinely and is never clamped.</li>
-    * <li>When the high-low range over the window is zero, the raw stochastic is set to 0 instead of being undefined.</li>
+    * <li>When the high-low range over the window is zero, the raw stochastic is 0/0 and takes the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold. After a move, the Wilder smoothing brings the three lines to 50 gradually.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a
@@ -203084,7 +203084,7 @@ public final class Core {
     * <ul>
     * <li>The affine step comes before the smoothing, as the author's listing spells it. Smoothing first and recentring after is the same value in real arithmetic and differs in the last bit or two in doubles.</li>
     * <li>The squash is computed as {@code tanh(SS/2)}, which is the published quotient rewritten. The quotient form is {@code inf/inf} once {@code SS} exceeds 709.78, which a bar whose close lies outside its own high/low range can reach; {@code tanh} saturates at ±1 instead.</li>
-    * <li>A Fast-K window whose range is zero reads 50, the midpoint, so a flat market reads PSO 0 rather than the near-extreme the Fast-K convention of 0 would give it. The flatness test is the one STOCHF applies, against the window's own extremes rather than a fixed band.</li>
+    * <li>A Fast-K window whose range is zero reads 50, the midpoint, as in STOCHF, so a flat market reads PSO 0. The flatness test is the one STOCHF applies, against the window's own extremes rather than a fixed band.</li>
     * <li>Each exponential pass is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second pass seeds on what the first publishes. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up, through both passes. Implementations seeding each pass from a single first sample differ over the transient and agree once it decays. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>Leibfarth parameterises the smoothing as the square root of a longer period, 25 in his article. The length is taken here directly, as an integer, because the sources that follow the square root disagree over how to round it.</li>
     * </ul>
@@ -203164,7 +203164,7 @@ public final class Core {
     * <ul>
     * <li>The affine step comes before the smoothing, as the author's listing spells it. Smoothing first and recentring after is the same value in real arithmetic and differs in the last bit or two in doubles.</li>
     * <li>The squash is computed as {@code tanh(SS/2)}, which is the published quotient rewritten. The quotient form is {@code inf/inf} once {@code SS} exceeds 709.78, which a bar whose close lies outside its own high/low range can reach; {@code tanh} saturates at ±1 instead.</li>
-    * <li>A Fast-K window whose range is zero reads 50, the midpoint, so a flat market reads PSO 0 rather than the near-extreme the Fast-K convention of 0 would give it. The flatness test is the one STOCHF applies, against the window's own extremes rather than a fixed band.</li>
+    * <li>A Fast-K window whose range is zero reads 50, the midpoint, as in STOCHF, so a flat market reads PSO 0. The flatness test is the one STOCHF applies, against the window's own extremes rather than a fixed band.</li>
     * <li>Each exponential pass is seeded with a simple average of its own first inputs, the same seeding TA-Lib's EMA uses, and the second pass seeds on what the first publishes. {@code TA_SetUnstablePeriod(TA_FUNC_UNST_EMA, ...)} discards more of that warm-up, through both passes. Implementations seeding each pass from a single first sample differ over the transient and agree once it decays. Under the <a href="https://ta-lib.org/spec/settings-threads/#ema-variation">EMA variation</a> {@code FIRST_BAR_SEED}, each is seeded with the first value it is fed instead.</li>
     * <li>Leibfarth parameterises the smoothing as the square root of a longer period, 25 in his article. The length is taken here directly, as an integer, because the sources that follow the square root disagree over how to round it.</li>
     * </ul>
@@ -203721,11 +203721,6 @@ public final class Core {
              * scale by 100.0 after, guarded by the very expression the division
              * uses, against ITS OWN two extremes rather than a fixed constant
              * (issue #253).
-             *
-             * Where STOCHF answers 0.0 on a flat window, PSO answers 50.0, the
-             * Fast-K midpoint, so that a flat market reads PSO 0 instead of
-             * -tanh(2.5) = -0.9866, a near-extreme oversold reading that nothing in
-             * the window supports (#473 Q4, the neutral-point rule of #112).
              */
             if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
                fastK = (inClose[today] - lowest) / (highest - lowest) * 100.0;
@@ -236881,6 +236876,7 @@ public final class Core {
  *  120926 MF,CC #691. Block-scan the batch Fast-K window extremes (Van Herk /
  *               Gil-Werman); the stream, and the Go and TS batch, keep the
  *               rescan as stoch_ALT1.
+ *  122426 MF,CC #763. A flat window answers the neutral 50, not 0.
  */
 
    /**
@@ -237224,7 +237220,7 @@ public final class Core {
          if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
             tempBuffer[outIdx++] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          today += 1;
          if( today <= endIdx ) {
@@ -237266,7 +237262,7 @@ public final class Core {
                if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
                   tempBuffer[outIdx++] = (inClose[today + m - 1] - lowest) / (highest - lowest) * 100.0;
                } else {
-                  tempBuffer[outIdx++] = 0.0;
+                  tempBuffer[outIdx++] = 50.0;
                }
                m += 1;
             }
@@ -237423,7 +237419,7 @@ public final class Core {
          if( !(Math.abs(Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) <= 0.00000000000001 * (Math.abs(Double.longBitsToDouble(highest)) + Math.abs(Double.longBitsToDouble(lowest)))) ) {
             tempBuffer[outIdx++] = (inClose[today] - Double.longBitsToDouble(lowest)) / (Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          today += 1;
          if( today <= endIdx ) {
@@ -237455,7 +237451,7 @@ public final class Core {
                if( !(Math.abs(Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) <= 0.00000000000001 * (Math.abs(Double.longBitsToDouble(highest)) + Math.abs(Double.longBitsToDouble(lowest)))) ) {
                   tempBuffer[outIdx++] = (inClose[today + m - 1] - Double.longBitsToDouble(lowest)) / (Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) * 100.0;
                } else {
-                  tempBuffer[outIdx++] = 0.0;
+                  tempBuffer[outIdx++] = 50.0;
                }
                m += 1;
             }
@@ -237628,7 +237624,7 @@ public final class Core {
          if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
             tempBuffer[outIdx++] = ((double)inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          today += 1;
          if( today <= endIdx ) {
@@ -237668,7 +237664,7 @@ public final class Core {
                if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
                   tempBuffer[outIdx++] = ((double)inClose[today + m - 1] - lowest) / (highest - lowest) * 100.0;
                } else {
-                  tempBuffer[outIdx++] = 0.0;
+                  tempBuffer[outIdx++] = 50.0;
                }
                m += 1;
             }
@@ -237805,7 +237801,7 @@ public final class Core {
          if( !(Math.abs(Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) <= 0.00000000000001 * (Math.abs(Double.longBitsToDouble(highest)) + Math.abs(Double.longBitsToDouble(lowest)))) ) {
             tempBuffer[outIdx++] = ((double)inClose[today] - Double.longBitsToDouble(lowest)) / (Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          today += 1;
          if( today <= endIdx ) {
@@ -237837,7 +237833,7 @@ public final class Core {
                if( !(Math.abs(Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) <= 0.00000000000001 * (Math.abs(Double.longBitsToDouble(highest)) + Math.abs(Double.longBitsToDouble(lowest)))) ) {
                   tempBuffer[outIdx++] = ((double)inClose[today + m - 1] - Double.longBitsToDouble(lowest)) / (Double.longBitsToDouble(highest) - Double.longBitsToDouble(lowest)) * 100.0;
                } else {
-                  tempBuffer[outIdx++] = 0.0;
+                  tempBuffer[outIdx++] = 50.0;
                }
                m += 1;
             }
@@ -237871,7 +237867,7 @@ public final class Core {
     * href="https://ta-lib.org/functions/stoch">ta-lib.org/functions/stoch</a>.
     * <p><b>Notes</b>
     * <ul>
-    * <li>When the high-low range over the window is zero, the raw stochastic is set to 0 instead of being undefined.</li>
+    * <li>When the high-low range over the window is zero, the raw stochastic is 0/0 and takes the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
@@ -237965,7 +237961,7 @@ public final class Core {
     * href="https://ta-lib.org/functions/stoch">ta-lib.org/functions/stoch</a>.
     * <p><b>Notes</b>
     * <ul>
-    * <li>When the high-low range over the window is zero, the raw stochastic is set to 0 instead of being undefined.</li>
+    * <li>When the high-low range over the window is zero, the raw stochastic is 0/0 and takes the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a
@@ -238263,7 +238259,7 @@ public final class Core {
          if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
             cur_tempBuffer = ((((sp.today & sp.xMask) != pkSlot0) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
          } else {
-            cur_tempBuffer = 0.0;
+            cur_tempBuffer = 50.0;
          }
          /* Pipeline the new bar through the sub-streams (batch tail order). */
          cur_tempBuffer = sp.sub0.peek(cur_tempBuffer);
@@ -238378,7 +238374,7 @@ public final class Core {
       if( !(Math.abs(sp.highest - sp.lowest) <= 0.00000000000001 * (Math.abs(sp.highest) + Math.abs(sp.lowest))) ) {
          cur_tempBuffer = (sp.x_inClose[sp.today & sp.xMask] - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
       } else {
-         cur_tempBuffer = 0.0;
+         cur_tempBuffer = 50.0;
       }
       sp.trailingIdx += 1;
       sp.today += 1;
@@ -238566,7 +238562,7 @@ public final class Core {
          if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
             tempBuffer[outIdx++] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -238769,6 +238765,7 @@ public final class Core {
  *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
  *               range that the guard still called "not flat".
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122426 MF,CC #763. A flat window answers the neutral 50, not 0.
  */
 
    /**
@@ -239044,7 +239041,7 @@ public final class Core {
          if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
             tempBuffer[outIdx++] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -239196,7 +239193,7 @@ public final class Core {
          if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
             tempBuffer[outIdx++] = ((double)inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -239223,7 +239220,7 @@ public final class Core {
     * href="https://ta-lib.org/functions/stochf">ta-lib.org/functions/stochf</a>.
     * <p><b>Notes</b>
     * <ul>
-    * <li>When the high-low range over the window is zero, %K is set to 0 instead of being undefined.</li>
+    * <li>When the high-low range over the window is zero, %K is 0/0 and takes the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
@@ -239307,7 +239304,7 @@ public final class Core {
     * href="https://ta-lib.org/functions/stochf">ta-lib.org/functions/stochf</a>.
     * <p><b>Notes</b>
     * <ul>
-    * <li>When the high-low range over the window is zero, %K is set to 0 instead of being undefined.</li>
+    * <li>When the high-low range over the window is zero, %K is 0/0 and takes the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a
@@ -239587,7 +239584,7 @@ public final class Core {
          if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
             cur_tempBuffer = ((((sp.today & sp.xMask) != pkSlot0) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
          } else {
-            cur_tempBuffer = 0.0;
+            cur_tempBuffer = 50.0;
          }
          /* Pipeline the new bar through the sub-streams (batch tail order). */
          cur_outFastD = sp.sub0.peek(cur_tempBuffer);
@@ -239701,7 +239698,7 @@ public final class Core {
       if( !(Math.abs(sp.highest - sp.lowest) <= 0.00000000000001 * (Math.abs(sp.highest) + Math.abs(sp.lowest))) ) {
          cur_tempBuffer = (sp.x_inClose[sp.today & sp.xMask] - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
       } else {
-         cur_tempBuffer = 0.0;
+         cur_tempBuffer = 50.0;
       }
       sp.trailingIdx += 1;
       sp.today += 1;
@@ -239906,7 +239903,7 @@ public final class Core {
          if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
             tempBuffer[outIdx++] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else {
-            tempBuffer[outIdx++] = 0.0;
+            tempBuffer[outIdx++] = 50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -240360,7 +240357,7 @@ public final class Core {
     * <p><b>Notes</b>
     * <ul>
     * <li>To reproduce the original article's unsmoothed Stochastic RSI, set the RSI period equal to the %K period and read the raw %K output.</li>
-    * <li>When the RSI's recent range is zero, %K is set to 0 instead of being undefined.</li>
+    * <li>When the RSI's recent range is zero, %K is 0/0 and takes the neutral 50, whatever the level of the RSI: a price that rises on every bar holds the RSI at 100 and %K at 50. Up to 0.8.4 it was 0, which was wrongly read as oversold.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
@@ -240442,7 +240439,7 @@ public final class Core {
     * <p><b>Notes</b>
     * <ul>
     * <li>To reproduce the original article's unsmoothed Stochastic RSI, set the RSI period equal to the %K period and read the raw %K output.</li>
-    * <li>When the RSI's recent range is zero, %K is set to 0 instead of being undefined.</li>
+    * <li>When the RSI's recent range is zero, %K is 0/0 and takes the neutral 50, whatever the level of the RSI: a price that rises on every bar holds the RSI at 100 and %K at 50. Up to 0.8.4 it was 0, which was wrongly read as oversold.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a
@@ -257853,6 +257850,7 @@ public final class Core {
  *               skip the rebuild while a close below its low keeps it so.
  *  111126 MF,CC #588 test after the retiring subtraction, past the output;
  *               skip all work on a fully flat window.
+ *  122426 MF,CC #763. An empty window counts as the neutral 0.5, not 0.
  */
 
    /**
@@ -258158,7 +258156,7 @@ public final class Core {
             b2Total = 0.0;
             a3Total = 0.0;
             b3Total = 0.0;
-            output = 0.0;
+            output = 3.5;
          } else {
             a1Total += closeMinusTrueLow;
             a2Total += closeMinusTrueLow;
@@ -258174,18 +258172,24 @@ public final class Core {
                   b2Total = 0.0;
                }
             }
-            /* Calculate the oscillator value for today. Each window contributes only
-             * when it holds a true range; the totals are sums of non-negative terms
-             * and the reseed above removes their residue, so the test is exact.
+            /* Calculate the oscillator value for today. A window with no true range
+             * is 0/0 and counts as the neutral 0.5; the reseed above makes its total
+             * exactly zero.
              */
             output = 0.0;
-            if( b1Total > 0.0 ) {
+            if( b1Total <= 0.0 ) {
+               output += 2.0;
+            } else {
                output += 4.0 * (a1Total / b1Total);
             }
-            if( b2Total > 0.0 ) {
+            if( b2Total <= 0.0 ) {
+               output += 1.0;
+            } else {
                output += 2.0 * (a2Total / b2Total);
             }
-            if( b3Total > 0.0 ) {
+            if( b3Total <= 0.0 ) {
+               output += 0.5;
+            } else {
                output += a3Total / b3Total;
             }
             a1Total -= term_closeMinusTrueLow[trailingPos1];
@@ -258452,7 +258456,7 @@ public final class Core {
             b2Total = 0.0;
             a3Total = 0.0;
             b3Total = 0.0;
-            output = 0.0;
+            output = 3.5;
          } else {
             a1Total += closeMinusTrueLow;
             a2Total += closeMinusTrueLow;
@@ -258469,13 +258473,19 @@ public final class Core {
                }
             }
             output = 0.0;
-            if( b1Total > 0.0 ) {
+            if( b1Total <= 0.0 ) {
+               output += 2.0;
+            } else {
                output += 4.0 * (a1Total / b1Total);
             }
-            if( b2Total > 0.0 ) {
+            if( b2Total <= 0.0 ) {
+               output += 1.0;
+            } else {
                output += 2.0 * (a2Total / b2Total);
             }
-            if( b3Total > 0.0 ) {
+            if( b3Total <= 0.0 ) {
+               output += 0.5;
+            } else {
                output += a3Total / b3Total;
             }
             a1Total -= term_closeMinusTrueLow[trailingPos1];
@@ -258546,6 +258556,7 @@ public final class Core {
     * <p><b>Notes</b>
     * <ul>
     * <li>The three periods are sorted internally, so the 4/2/1 weighting always applies to the shortest, middle, and longest period regardless of the order in which you pass them.</li>
+    * <li>A period whose bars all have a zero true range makes its average 0/0; it counts as the neutral 0.5, with its usual weight. When the price stops moving, the oscillator therefore reaches 50 once the longest period holds only such bars. Up to 0.8.4 an empty period counted as 0, which pulled the result toward oversold.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
@@ -258621,6 +258632,7 @@ public final class Core {
     * <p><b>Notes</b>
     * <ul>
     * <li>The three periods are sorted internally, so the 4/2/1 weighting always applies to the shortest, middle, and longest period regardless of the order in which you pass them.</li>
+    * <li>A period whose bars all have a zero true range makes its average 0/0; it counts as the neutral 0.5, with its usual weight. When the price stops moving, the oscillator therefore reaches 50 once the longest period holds only such bars. Up to 0.8.4 an empty period counted as 0, which pulled the result toward oversold.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a
@@ -258884,7 +258896,7 @@ public final class Core {
           * take this path on most bars.
           */
          if( nullRun >= sp.optInTimePeriod3 ) {
-            output = 0.0;
+            output = 3.5;
          } else {
             a1Total += closeMinusTrueLow;
             a2Total += closeMinusTrueLow;
@@ -258900,18 +258912,24 @@ public final class Core {
                   b2Total = 0.0;
                }
             }
-            /* Calculate the oscillator value for today. Each window contributes only
-             * when it holds a true range; the totals are sums of non-negative terms
-             * and the reseed above removes their residue, so the test is exact.
+            /* Calculate the oscillator value for today. A window with no true range
+             * is 0/0 and counts as the neutral 0.5; the reseed above makes its total
+             * exactly zero.
              */
             output = 0.0;
-            if( b1Total > 0.0 ) {
+            if( b1Total <= 0.0 ) {
+               output += 2.0;
+            } else {
                output += 4.0 * (a1Total / b1Total);
             }
-            if( b2Total > 0.0 ) {
+            if( b2Total <= 0.0 ) {
+               output += 1.0;
+            } else {
                output += 2.0 * (a2Total / b2Total);
             }
-            if( b3Total > 0.0 ) {
+            if( b3Total <= 0.0 ) {
+               output += 0.5;
+            } else {
                output += a3Total / b3Total;
             }
             a1Total -= (trailingPos1 != pkSlot0) ? sp.cb_term_closeMinusTrueLow[trailingPos1] : pkVal0;
@@ -259006,7 +259024,7 @@ public final class Core {
          sp.b2Total = 0.0;
          sp.a3Total = 0.0;
          sp.b3Total = 0.0;
-         output = 0.0;
+         output = 3.5;
       } else {
          sp.a1Total += closeMinusTrueLow;
          sp.a2Total += closeMinusTrueLow;
@@ -259022,18 +259040,24 @@ public final class Core {
                sp.b2Total = 0.0;
             }
          }
-         /* Calculate the oscillator value for today. Each window contributes only
-          * when it holds a true range; the totals are sums of non-negative terms
-          * and the reseed above removes their residue, so the test is exact.
+         /* Calculate the oscillator value for today. A window with no true range
+          * is 0/0 and counts as the neutral 0.5; the reseed above makes its total
+          * exactly zero.
           */
          output = 0.0;
-         if( sp.b1Total > 0.0 ) {
+         if( sp.b1Total <= 0.0 ) {
+            output += 2.0;
+         } else {
             output += 4.0 * (sp.a1Total / sp.b1Total);
          }
-         if( sp.b2Total > 0.0 ) {
+         if( sp.b2Total <= 0.0 ) {
+            output += 1.0;
+         } else {
             output += 2.0 * (sp.a2Total / sp.b2Total);
          }
-         if( sp.b3Total > 0.0 ) {
+         if( sp.b3Total <= 0.0 ) {
+            output += 0.5;
+         } else {
             output += sp.a3Total / sp.b3Total;
          }
          sp.a1Total -= sp.cb_term_closeMinusTrueLow[sp.trailingPos1];
@@ -259344,7 +259368,7 @@ public final class Core {
             b2Total = 0.0;
             a3Total = 0.0;
             b3Total = 0.0;
-            output = 0.0;
+            output = 3.5;
          } else {
             a1Total += closeMinusTrueLow;
             a2Total += closeMinusTrueLow;
@@ -259360,18 +259384,24 @@ public final class Core {
                   b2Total = 0.0;
                }
             }
-            /* Calculate the oscillator value for today. Each window contributes only
-             * when it holds a true range; the totals are sums of non-negative terms
-             * and the reseed above removes their residue, so the test is exact.
+            /* Calculate the oscillator value for today. A window with no true range
+             * is 0/0 and counts as the neutral 0.5; the reseed above makes its total
+             * exactly zero.
              */
             output = 0.0;
-            if( b1Total > 0.0 ) {
+            if( b1Total <= 0.0 ) {
+               output += 2.0;
+            } else {
                output += 4.0 * (a1Total / b1Total);
             }
-            if( b2Total > 0.0 ) {
+            if( b2Total <= 0.0 ) {
+               output += 1.0;
+            } else {
                output += 2.0 * (a2Total / b2Total);
             }
-            if( b3Total > 0.0 ) {
+            if( b3Total <= 0.0 ) {
+               output += 0.5;
+            } else {
                output += a3Total / b3Total;
             }
             a1Total -= term_closeMinusTrueLow[trailingPos1];
@@ -271254,6 +271284,7 @@ public final class Core {
  *               hoisted `(highest-lowest)/-100.0` underflowed to 0.0 on a
  *               denormal range that the guard still called "not flat", and
  *               the pre-scaled divisor left the documented [-100,0] bound.
+ *  122426 MF,CC #763. A flat window answers the neutral -50, not 0.
  */
 
    /**
@@ -271454,7 +271485,7 @@ public final class Core {
             }
             outReal[outIdx++] = tempReal;
          } else {
-            outReal[outIdx++] = 0.0;
+            outReal[outIdx++] = -50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -271511,7 +271542,7 @@ public final class Core {
                   }
                   outReal[outIdx++] = tempReal;
                } else {
-                  outReal[outIdx++] = 0.0;
+                  outReal[outIdx++] = -50.0;
                }
                m += 1;
             }
@@ -271618,7 +271649,7 @@ public final class Core {
             }
             outReal[outIdx++] = tempReal;
          } else {
-            outReal[outIdx++] = 0.0;
+            outReal[outIdx++] = -50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -271659,7 +271690,7 @@ public final class Core {
                   }
                   outReal[outIdx++] = tempReal;
                } else {
-                  outReal[outIdx++] = 0.0;
+                  outReal[outIdx++] = -50.0;
                }
                m += 1;
             }
@@ -271780,7 +271811,7 @@ public final class Core {
             }
             outReal[outIdx++] = tempReal;
          } else {
-            outReal[outIdx++] = 0.0;
+            outReal[outIdx++] = -50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -271829,7 +271860,7 @@ public final class Core {
                   }
                   outReal[outIdx++] = tempReal;
                } else {
-                  outReal[outIdx++] = 0.0;
+                  outReal[outIdx++] = -50.0;
                }
                m += 1;
             }
@@ -271933,7 +271964,7 @@ public final class Core {
             }
             outReal[outIdx++] = tempReal;
          } else {
-            outReal[outIdx++] = 0.0;
+            outReal[outIdx++] = -50.0;
          }
          trailingIdx += 1;
          today += 1;
@@ -271974,7 +272005,7 @@ public final class Core {
                   }
                   outReal[outIdx++] = tempReal;
                } else {
-                  outReal[outIdx++] = 0.0;
+                  outReal[outIdx++] = -50.0;
                }
                m += 1;
             }
@@ -271994,6 +272025,10 @@ public final class Core {
     * = close at period low (oversold).
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/willr">ta-lib.org/functions/willr</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li>When the high-low range over the window is zero, %R is 0/0 and takes the neutral -50. Up to 0.8.4 it was 0, which was wrongly read as overbought.</li>
+    * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
     * library never pads with NaN. A valid range that ends before
@@ -272058,6 +272093,10 @@ public final class Core {
     * = close at period low (oversold).
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/willr">ta-lib.org/functions/willr</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li>When the high-low range over the window is zero, %R is 0/0 and takes the neutral -50. Up to 0.8.4 it was 0, which was wrongly read as overbought.</li>
+    * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a
     * result beyond {@code float} range is still representable.
@@ -272307,7 +272346,7 @@ public final class Core {
             }
             cur_outReal = tempReal;
          } else {
-            cur_outReal = 0.0;
+            cur_outReal = -50.0;
          }
          return cur_outReal;
       }
@@ -272389,7 +272428,7 @@ public final class Core {
          }
          sp.cur_outReal = tempReal;
       } else {
-         sp.cur_outReal = 0.0;
+         sp.cur_outReal = -50.0;
       }
       sp.trailingIdx += 1;
       sp.today += 1;
@@ -272515,7 +272554,7 @@ public final class Core {
             }
             outReal[outIdx++ * outStride] = tempReal;
          } else {
-            outReal[outIdx++ * outStride] = 0.0;
+            outReal[outIdx++ * outStride] = -50.0;
          }
          trailingIdx += 1;
          today += 1;

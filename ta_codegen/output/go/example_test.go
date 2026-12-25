@@ -5027,8 +5027,8 @@ func ExampleCore_STOCHRSI() {
 	fmt.Printf("fastD = [%.4f, ..., %.4f]\n", fastD[0], fastD[r.NBElement-1])
 	// Output:
 	// 232 values from bar 20:
-	// fastK = [0.0000, ..., 0.0000]
-	// fastD = [0.0000, ..., 0.0000]
+	// fastK = [50.0000, ..., 0.0000]
+	// fastD = [50.0000, ..., 0.0000]
 }
 
 func ExampleCore_SUB() {

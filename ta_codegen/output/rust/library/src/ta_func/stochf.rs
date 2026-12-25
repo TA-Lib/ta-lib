@@ -40,6 +40,7 @@
  *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
  *               range that the guard still called "not flat".
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122426 MF,CC #763. A flat window answers the neutral 50, not 0.
  */
 
 // Import types from parent module
@@ -319,7 +320,7 @@ impl Core {
                 tempBuffer[outIdx] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
                 outIdx += 1;
             } else {
-                tempBuffer[outIdx] = 0.0;
+                tempBuffer[outIdx] = 50.0;
                 outIdx += 1;
             }
             trailingIdx += 1;
@@ -616,7 +617,7 @@ impl Core {
         if !((sp.highest - sp.lowest).abs() <= 1e-14 * (sp.highest.abs() + sp.lowest.abs())) {
             cur_tempBuffer = (sp.x_inClose[(sp.today & sp.xMask) as usize] - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
         } else {
-            cur_tempBuffer = 0.0;
+            cur_tempBuffer = 50.0;
         }
         sp.trailingIdx += 1;
         sp.today += 1;
@@ -820,7 +821,7 @@ impl Core {
                 tempBuffer[outIdx] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
                 outIdx += 1;
             } else {
-                tempBuffer[outIdx] = 0.0;
+                tempBuffer[outIdx] = 50.0;
                 outIdx += 1;
             }
             trailingIdx += 1;
@@ -1151,7 +1152,7 @@ impl StochfStream {
             if !((highest - lowest).abs() <= 1e-14 * (highest.abs() + lowest.abs())) {
                 cur_tempBuffer = ((if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inClose[(sp.today & sp.xMask) as usize] } else { pkVal2 }) - lowest) / (highest - lowest) * 100.0;
             } else {
-                cur_tempBuffer = 0.0;
+                cur_tempBuffer = 50.0;
             }
 
             // Pipeline the new bar through the sub-streams (batch tail order).

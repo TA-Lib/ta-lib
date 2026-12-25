@@ -194,7 +194,7 @@ export class UltoscStream {
      * take this path on most bars.
      */
     if (nullRun >= sp.optInTimePeriod3) {
-      output = 0.0;
+      output = 3.5;
     } else {
       a1Total += closeMinusTrueLow;
       a2Total += closeMinusTrueLow;
@@ -210,18 +210,24 @@ export class UltoscStream {
           b2Total = 0.0;
         }
       }
-      /* Calculate the oscillator value for today. Each window contributes only
-       * when it holds a true range; the totals are sums of non-negative terms
-       * and the reseed above removes their residue, so the test is exact.
+      /* Calculate the oscillator value for today. A window with no true range
+       * is 0/0 and counts as the neutral 0.5; the reseed above makes its total
+       * exactly zero.
        */
       output = 0.0;
-      if (b1Total > 0.0) {
+      if (b1Total <= 0.0) {
+        output += 2.0;
+      } else {
         output += 4.0 * (a1Total / b1Total);
       }
-      if (b2Total > 0.0) {
+      if (b2Total <= 0.0) {
+        output += 1.0;
+      } else {
         output += 2.0 * (a2Total / b2Total);
       }
-      if (b3Total > 0.0) {
+      if (b3Total <= 0.0) {
+        output += 0.5;
+      } else {
         output += a3Total / b3Total;
       }
       a1Total -= (trailingPos1 !== pkSlot0) ? sp.cb_term_closeMinusTrueLow[trailingPos1] : pkVal0;
@@ -328,7 +334,7 @@ function ultoscStepImpl(sp: UltoscStream, inHigh: number, inLow: number, inClose
     sp.b2Total = 0.0;
     sp.a3Total = 0.0;
     sp.b3Total = 0.0;
-    output = 0.0;
+    output = 3.5;
   } else {
     sp.a1Total += closeMinusTrueLow;
     sp.a2Total += closeMinusTrueLow;
@@ -344,18 +350,24 @@ function ultoscStepImpl(sp: UltoscStream, inHigh: number, inLow: number, inClose
         sp.b2Total = 0.0;
       }
     }
-    /* Calculate the oscillator value for today. Each window contributes only
-     * when it holds a true range; the totals are sums of non-negative terms
-     * and the reseed above removes their residue, so the test is exact.
+    /* Calculate the oscillator value for today. A window with no true range
+     * is 0/0 and counts as the neutral 0.5; the reseed above makes its total
+     * exactly zero.
      */
     output = 0.0;
-    if (sp.b1Total > 0.0) {
+    if (sp.b1Total <= 0.0) {
+      output += 2.0;
+    } else {
       output += 4.0 * (sp.a1Total / sp.b1Total);
     }
-    if (sp.b2Total > 0.0) {
+    if (sp.b2Total <= 0.0) {
+      output += 1.0;
+    } else {
       output += 2.0 * (sp.a2Total / sp.b2Total);
     }
-    if (sp.b3Total > 0.0) {
+    if (sp.b3Total <= 0.0) {
+      output += 0.5;
+    } else {
       output += sp.a3Total / sp.b3Total;
     }
     sp.a1Total -= sp.cb_term_closeMinusTrueLow[sp.trailingPos1];
@@ -684,7 +696,7 @@ function ultoscOpenImpl(
       b2Total = 0.0;
       a3Total = 0.0;
       b3Total = 0.0;
-      output = 0.0;
+      output = 3.5;
     } else {
       a1Total += closeMinusTrueLow;
       a2Total += closeMinusTrueLow;
@@ -700,18 +712,24 @@ function ultoscOpenImpl(
           b2Total = 0.0;
         }
       }
-      /* Calculate the oscillator value for today. Each window contributes only
-       * when it holds a true range; the totals are sums of non-negative terms
-       * and the reseed above removes their residue, so the test is exact.
+      /* Calculate the oscillator value for today. A window with no true range
+       * is 0/0 and counts as the neutral 0.5; the reseed above makes its total
+       * exactly zero.
        */
       output = 0.0;
-      if (b1Total > 0.0) {
+      if (b1Total <= 0.0) {
+        output += 2.0;
+      } else {
         output += 4.0 * (a1Total / b1Total);
       }
-      if (b2Total > 0.0) {
+      if (b2Total <= 0.0) {
+        output += 1.0;
+      } else {
         output += 2.0 * (a2Total / b2Total);
       }
-      if (b3Total > 0.0) {
+      if (b3Total <= 0.0) {
+        output += 0.5;
+      } else {
         output += a3Total / b3Total;
       }
       a1Total -= term_closeMinusTrueLow[trailingPos1];

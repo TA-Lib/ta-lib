@@ -39,6 +39,7 @@ public partial class Core
     *               skip the rebuild while a close below its low keeps it so.
     *  111126 MF,CC #588 test after the retiring subtraction, past the output;
     *               skip all work on a fully flat window.
+    *  122426 MF,CC #763. An empty window counts as the neutral 0.5, not 0.
     */
    /// <summary>
    /// Number of leading input bars <c>Ultosc</c> consumes before it can produce
@@ -341,7 +342,7 @@ public partial class Core
             b2Total = 0.0;
             a3Total = 0.0;
             b3Total = 0.0;
-            output = 0.0;
+            output = 3.5;
          } else {
             a1Total += closeMinusTrueLow;
             a2Total += closeMinusTrueLow;
@@ -357,18 +358,24 @@ public partial class Core
                   b2Total = 0.0;
                }
             }
-            /* Calculate the oscillator value for today. Each window contributes only
-             * when it holds a true range; the totals are sums of non-negative terms
-             * and the reseed above removes their residue, so the test is exact.
+            /* Calculate the oscillator value for today. A window with no true range
+             * is 0/0 and counts as the neutral 0.5; the reseed above makes its total
+             * exactly zero.
              */
             output = 0.0;
-            if( b1Total > 0.0 ) {
+            if( b1Total <= 0.0 ) {
+               output += 2.0;
+            } else {
                output += 4.0 * (a1Total / b1Total);
             }
-            if( b2Total > 0.0 ) {
+            if( b2Total <= 0.0 ) {
+               output += 1.0;
+            } else {
                output += 2.0 * (a2Total / b2Total);
             }
-            if( b3Total > 0.0 ) {
+            if( b3Total <= 0.0 ) {
+               output += 0.5;
+            } else {
                output += a3Total / b3Total;
             }
             a1Total -= term_closeMinusTrueLow[trailingPos1];
@@ -632,7 +639,7 @@ public partial class Core
             b2Total = 0.0;
             a3Total = 0.0;
             b3Total = 0.0;
-            output = 0.0;
+            output = 3.5;
          } else {
             a1Total += closeMinusTrueLow;
             a2Total += closeMinusTrueLow;
@@ -649,13 +656,19 @@ public partial class Core
                }
             }
             output = 0.0;
-            if( b1Total > 0.0 ) {
+            if( b1Total <= 0.0 ) {
+               output += 2.0;
+            } else {
                output += 4.0 * (a1Total / b1Total);
             }
-            if( b2Total > 0.0 ) {
+            if( b2Total <= 0.0 ) {
+               output += 1.0;
+            } else {
                output += 2.0 * (a2Total / b2Total);
             }
-            if( b3Total > 0.0 ) {
+            if( b3Total <= 0.0 ) {
+               output += 0.5;
+            } else {
                output += a3Total / b3Total;
             }
             a1Total -= term_closeMinusTrueLow[trailingPos1];
@@ -729,6 +742,7 @@ public partial class Core
    /// </para>
    /// <list type="bullet">
    /// <item><description>The three periods are sorted internally, so the 4/2/1 weighting always applies to the shortest, middle, and longest period regardless of the order in which you pass them.</description></item>
+   /// <item><description>A period whose bars all have a zero true range makes its average 0/0; it counts as the neutral 0.5, with its usual weight. When the price stops moving, the oscillator therefore reaches 50 once the longest period holds only such bars. Up to 0.8.4 an empty period counted as 0, which pulled the result toward oversold.</description></item>
    /// </list>
    /// <para>
    /// Values are written only where the indicator is defined. The returned
@@ -820,6 +834,7 @@ public partial class Core
    /// </para>
    /// <list type="bullet">
    /// <item><description>The three periods are sorted internally, so the 4/2/1 weighting always applies to the shortest, middle, and longest period regardless of the order in which you pass them.</description></item>
+   /// <item><description>A period whose bars all have a zero true range makes its average 0/0; it counts as the neutral 0.5, with its usual weight. When the price stops moving, the oscillator therefore reaches 50 once the longest period holds only such bars. Up to 0.8.4 an empty period counted as 0, which pulled the result toward oversold.</description></item>
    /// </list>
    /// <para>
    /// This is the <c>float[]</c> overload: input elements are widened to
@@ -1110,7 +1125,7 @@ public partial class Core
           * take this path on most bars.
           */
          if( nullRun >= sp.optInTimePeriod3 ) {
-            output = 0.0;
+            output = 3.5;
          } else {
             a1Total += closeMinusTrueLow;
             a2Total += closeMinusTrueLow;
@@ -1126,18 +1141,24 @@ public partial class Core
                   b2Total = 0.0;
                }
             }
-            /* Calculate the oscillator value for today. Each window contributes only
-             * when it holds a true range; the totals are sums of non-negative terms
-             * and the reseed above removes their residue, so the test is exact.
+            /* Calculate the oscillator value for today. A window with no true range
+             * is 0/0 and counts as the neutral 0.5; the reseed above makes its total
+             * exactly zero.
              */
             output = 0.0;
-            if( b1Total > 0.0 ) {
+            if( b1Total <= 0.0 ) {
+               output += 2.0;
+            } else {
                output += 4.0 * (a1Total / b1Total);
             }
-            if( b2Total > 0.0 ) {
+            if( b2Total <= 0.0 ) {
+               output += 1.0;
+            } else {
                output += 2.0 * (a2Total / b2Total);
             }
-            if( b3Total > 0.0 ) {
+            if( b3Total <= 0.0 ) {
+               output += 0.5;
+            } else {
                output += a3Total / b3Total;
             }
             a1Total -= (trailingPos1 != pkSlot0) ? sp.cb_term_closeMinusTrueLow[trailingPos1] : pkVal0;
@@ -1219,7 +1240,7 @@ public partial class Core
          sp.b2Total = 0.0;
          sp.a3Total = 0.0;
          sp.b3Total = 0.0;
-         output = 0.0;
+         output = 3.5;
       } else {
          sp.a1Total += closeMinusTrueLow;
          sp.a2Total += closeMinusTrueLow;
@@ -1235,18 +1256,24 @@ public partial class Core
                sp.b2Total = 0.0;
             }
          }
-         /* Calculate the oscillator value for today. Each window contributes only
-          * when it holds a true range; the totals are sums of non-negative terms
-          * and the reseed above removes their residue, so the test is exact.
+         /* Calculate the oscillator value for today. A window with no true range
+          * is 0/0 and counts as the neutral 0.5; the reseed above makes its total
+          * exactly zero.
           */
          output = 0.0;
-         if( sp.b1Total > 0.0 ) {
+         if( sp.b1Total <= 0.0 ) {
+            output += 2.0;
+         } else {
             output += 4.0 * (sp.a1Total / sp.b1Total);
          }
-         if( sp.b2Total > 0.0 ) {
+         if( sp.b2Total <= 0.0 ) {
+            output += 1.0;
+         } else {
             output += 2.0 * (sp.a2Total / sp.b2Total);
          }
-         if( sp.b3Total > 0.0 ) {
+         if( sp.b3Total <= 0.0 ) {
+            output += 0.5;
+         } else {
             output += sp.a3Total / sp.b3Total;
          }
          sp.a1Total -= sp.cb_term_closeMinusTrueLow[sp.trailingPos1];
@@ -1552,7 +1579,7 @@ public partial class Core
             b2Total = 0.0;
             a3Total = 0.0;
             b3Total = 0.0;
-            output = 0.0;
+            output = 3.5;
          } else {
             a1Total += closeMinusTrueLow;
             a2Total += closeMinusTrueLow;
@@ -1568,18 +1595,24 @@ public partial class Core
                   b2Total = 0.0;
                }
             }
-            /* Calculate the oscillator value for today. Each window contributes only
-             * when it holds a true range; the totals are sums of non-negative terms
-             * and the reseed above removes their residue, so the test is exact.
+            /* Calculate the oscillator value for today. A window with no true range
+             * is 0/0 and counts as the neutral 0.5; the reseed above makes its total
+             * exactly zero.
              */
             output = 0.0;
-            if( b1Total > 0.0 ) {
+            if( b1Total <= 0.0 ) {
+               output += 2.0;
+            } else {
                output += 4.0 * (a1Total / b1Total);
             }
-            if( b2Total > 0.0 ) {
+            if( b2Total <= 0.0 ) {
+               output += 1.0;
+            } else {
                output += 2.0 * (a2Total / b2Total);
             }
-            if( b3Total > 0.0 ) {
+            if( b3Total <= 0.0 ) {
+               output += 0.5;
+            } else {
                output += a3Total / b3Total;
             }
             a1Total -= term_closeMinusTrueLow[trailingPos1];

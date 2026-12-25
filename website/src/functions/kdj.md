@@ -45,7 +45,7 @@ J = 3*K - 2*D
 - The default smoothing is Wilder's moving average. The originating 通达信 (Tongdaxin) formula language writes each stage as `SMA(X, N, 1)`, a recurrence with weight 1/N on the new value, which is Wilder's smoothing under another name — not a simple average.
 - How that recurrence is started is a TA-Lib house convention, not something the originating specification settles: like every other Wilder-smoothed function here, the first value is the simple average of the first N inputs, and callers who want the transient gone set the unstable period. Platforms that seed the recurrence at 50, or at the first raw value, differ for the first several dozen bars.
 - J is deliberately unbounded. It leaves the 0-100 band routinely and is never clamped.
-- When the high-low range over the window is zero, the raw stochastic is set to 0 instead of being undefined.
+- When the high-low range over the window is zero, the raw stochastic is 0/0 and takes the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold. After a move, the Wilder smoothing brings the three lines to 50 gradually.
 
 ## Inputs
 

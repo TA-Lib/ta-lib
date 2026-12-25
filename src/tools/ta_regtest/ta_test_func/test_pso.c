@@ -571,8 +571,7 @@ static ErrorNumber test_pso_oracles( const TA_History *history )
 /* (3) COMPOSITE, bit-exact: TA_STOCHF then refEmaOneBar twice, entered
  * 2*TA_EMA_Lookback(m) bars early.
  *
- * On this corpus no Fast-K window is flat, so the K = 50 substitution of Q4
- * never fires here; test_pso_flat covers it with a window that is flat.
+ * No Fast-K window of this corpus is flat; test_pso_flat covers one that is.
  */
 static ErrorNumber test_pso_composite( const TA_History *history )
 {
@@ -784,7 +783,7 @@ static ErrorNumber test_pso_flat( const TA_History *history )
    /* Deep inside the flat run every Fast-K window is flat, so every reading
     * the warm-up sees is the midpoint 50, every normalised value is exactly
     * zero, and both passes seed and run on zeros: the output is EXACTLY zero,
-    * not nearly zero. Under the Fast-K convention of 0 it would be
+    * not nearly zero. With Fast-K at 0 it would be
     * -tanh(2.5) = -0.9866 instead, a near-extreme oversold reading. A
     * tolerance here would accept both.
     */
