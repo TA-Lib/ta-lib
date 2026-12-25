@@ -18,7 +18,7 @@
 # Written by `ta_codegen generate`. Do not renumber by hand -- the number is
 # the only thing a bug report carries, and it has to mean the same guard in the
 # next release as it did in the last.
-next: 592
+next: 594
 sites:
   AC.cbsize.oscBuffer: 184
   AC.circbuf.oscBuffer: 181
@@ -232,7 +232,8 @@ sites:
   HT_TRENDMODE.cbsize.smoothPrice: 336
   HT_TRENDMODE.ringcap.trailingWMAIdx: 334
   HT_TRENDMODE.wincap.j: 335
-  HV.extrema: 566
+  HV.cbsize.retRing: 593
+  HV.circbuf.retRing: 592
   ICHIMOKU.lagzero.outSenkouSpanB.1.ret.outSenkouSpanB: 530
   ICHIMOKU.lagzero.tempK.1.map0.r0: 529
   ICHIMOKU.lagzero.tempK.1.sub3: 527

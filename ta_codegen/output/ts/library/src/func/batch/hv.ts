@@ -6,12 +6,15 @@
  *  Initial  Name/description
  *  -------------------------------------------------------------------
  *  KM       Kartik Maheshwari
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  * Change history:
  *
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  120826 KM     Initial version (#687).
+ *  122326 MF,CC  Keep the window's returns, one logarithm per bar.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -22,6 +25,10 @@ import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, hvLookbackPositional, hvOptionsOf } from '../shared/hv.ts';
 import type { HvOptions, HvResult, hvLookback } from '../shared/hv.ts';
+
+/* Using hv_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
+
+let hv_retRing_slot: Float64Array | null = null;
 
 /** @internal */
 export function hvImpl(
@@ -41,7 +48,6 @@ export function hvImpl(
   let peakTotal2 = 0;
   let price = 0;
   let prevPrice = 0;
-  let trailingPrevPrice = 0;
   let windowPrevPrice = 0;
   let ret = 0;
   let dev = 0;
@@ -56,6 +62,10 @@ export function hvImpl(
   let trailingIdx = 0;
   let windowStart = 0;
   let barsSinceReseed = 0;
+  let nbKept = 0;
+  let retRing!: Float64Array;
+  let retRing_Idx = 0;
+  let maxIdx_retRing = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -72,6 +82,7 @@ export function hvImpl(
   } else if ((optInAnnualization = +optInAnnualization, !(optInAnnualization >= 0e0 && optInAnnualization <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
+  /* The returns the coming bars drop, oldest at retRing_Idx. */
   if (startIdx < optInTimePeriod) {
     startIdx = optInTimePeriod;
   }
@@ -80,6 +91,25 @@ export function hvImpl(
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
+  /* A call of few bars drops few: it keeps no more, and allocates nothing. */
+  nbKept = endIdx - startIdx + 1;
+  if (nbKept > optInTimePeriod - 1) {
+    nbKept = optInTimePeriod - 1;
+  }
+  if (nbKept < 1) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  if (nbKept <= 64) {
+    retRing = hv_retRing_slot ?? new Float64Array(64);
+    hv_retRing_slot = null;
+  } else {
+    retRing = new Float64Array(nbKept);
+  }
+  if (retRing.length < nbKept) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  maxIdx_retRing = nbKept - 1;
+  retRing_Idx = 0;
   dPeriod = optInTimePeriod;
   invPeriod = 1.0 / dPeriod;
   sqrtAnnual = Math.sqrt(optInAnnualization);
@@ -93,13 +123,16 @@ export function hvImpl(
   shift = ret;
   periodTotal1 = 0.0;
   periodTotal2 = 0.0;
-  for (j = trailingIdx + 1; j < startIdx; j += 1) {
-    price = inReal[j];
+  for (j = 0; j < optInTimePeriod - 1; j += 1) {
+    price = inReal[trailingIdx + 1 + j];
     ret = 0.0;
     if (price > 0.0 && prevPrice > 0.0) {
       ret = Math.log(price / prevPrice);
     }
     prevPrice = price;
+    if (j < nbKept) {
+      retRing[j] = ret;
+    }
     dev = ret - shift;
     periodTotal1 += dev;
     periodTotal2 += dev * dev;
@@ -121,16 +154,6 @@ export function hvImpl(
     peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
     meanDev = periodTotal1 * invPeriod;
     moment2 = periodTotal2 - meanDev * periodTotal1;
-    trailingPrevPrice = inReal[trailingIdx];
-    trailingIdx += 1;
-    price = inReal[trailingIdx];
-    ret = 0.0;
-    if (price > 0.0 && trailingPrevPrice > 0.0) {
-      ret = Math.log(price / trailingPrevPrice);
-    }
-    dev = ret - shift;
-    periodTotal1 -= dev;
-    periodTotal2 -= dev * dev;
     barsSinceReseed -= 1;
     if (moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0) {
       barsSinceReseed = ((32 * optInTimePeriod) | 0);
@@ -183,18 +206,21 @@ export function hvImpl(
         moment2 = periodTotal2 - meanDev * periodTotal1;
       }
       peakTotal2 = periodTotal2;
-      price = inReal[windowStart];
-      ret = 0.0;
-      if (price > 0.0 && inReal[windowStart - 1] > 0.0) {
-        ret = Math.log(price / inReal[windowStart - 1]);
-      }
-      dev = ret - shift;
-      periodTotal1 -= dev;
-      periodTotal2 -= dev * dev;
     }
     outReal[outIdx++] = (moment2 > 0.0) ? sqrtAnnual * Math.sqrt(moment2 / (dPeriod - 1.0)) : 0.0;
+    dev = retRing[retRing_Idx] - shift;
+    periodTotal1 -= dev;
+    periodTotal2 -= dev * dev;
+    retRing[retRing_Idx] = ret;
+    retRing_Idx++;
+    if (retRing_Idx > maxIdx_retRing) {
+      retRing_Idx = 0;
+    }
     i += 1;
   } while (i <= endIdx);
+  if (retRing.length === 64) {
+    hv_retRing_slot = retRing;
+  }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
   return RetCode.SUCCESS;

@@ -8,6 +8,8 @@ package talib
 
 import "math"
 
+// Using hv_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES}
+
 // float64(x*y) and float64(<literal>) round where C rounds: without the
 // conversion Go may fuse a product into a multiply-add, or fold a constant
 // expression exactly, and the last bit then differs from C's.
@@ -33,7 +35,6 @@ func (c *Core) hvImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod 
 	var peakTotal2 float64
 	var price float64
 	var prevPrice float64
-	var trailingPrevPrice float64
 	var windowPrevPrice float64
 	var ret float64
 	var dev float64
@@ -48,6 +49,11 @@ func (c *Core) hvImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod 
 	var trailingIdx int32
 	var windowStart int32
 	var barsSinceReseed int32
+	var nbKept int32
+	var retRing []float64
+	var local_retRing [64]float64
+	var retRing_Idx int32
+	var maxIdx_retRing int32
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -72,6 +78,20 @@ func (c *Core) hvImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod 
 		*outNBElement = 0
 		return Success
 	}
+	nbKept = endIdx - startIdx + 1
+	if nbKept > optInTimePeriod-1 {
+		nbKept = optInTimePeriod - 1
+	}
+	if nbKept < 1 {
+		return InternalError
+	}
+	if nbKept <= 64 {
+		retRing = local_retRing[:nbKept]
+	} else {
+		retRing = make([]float64, nbKept)
+	}
+	maxIdx_retRing = nbKept - 1
+	retRing_Idx = 0
 	dPeriod = float64(optInTimePeriod)
 	invPeriod = 1.0 / dPeriod
 	sqrtAnnual = math.Sqrt(optInAnnualization)
@@ -85,20 +105,19 @@ func (c *Core) hvImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod 
 	shift = ret
 	periodTotal1 = 0.0
 	periodTotal2 = 0.0
-	j = trailingIdx + 1
-	if _n0 := int(startIdx) - int(j); _n0 > 0 {
-		_r2 := inReal[j:][:_n0]
-		for _k1 := range _r2 {
-			price = _r2[_k1]
-			ret = 0.0
-			if price > 0.0 && prevPrice > 0.0 {
-				ret = math.Log(price / prevPrice)
-			}
-			prevPrice = price
-			dev = ret - shift
-			periodTotal1 += dev
-			periodTotal2 += float64(dev * dev)
+	for j = 0; j < optInTimePeriod-1; j += 1 {
+		price = inReal[trailingIdx+1+j]
+		ret = 0.0
+		if price > 0.0 && prevPrice > 0.0 {
+			ret = math.Log(price / prevPrice)
 		}
+		prevPrice = price
+		if j < nbKept {
+			retRing[j] = ret
+		}
+		dev = ret - shift
+		periodTotal1 += dev
+		periodTotal2 += float64(dev * dev)
 	}
 	i = startIdx
 	outIdx = 0
@@ -117,16 +136,6 @@ func (c *Core) hvImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod 
 		peakTotal2 = selF(periodTotal2 > peakTotal2, periodTotal2, peakTotal2)
 		meanDev = float64(periodTotal1 * invPeriod)
 		moment2 = periodTotal2 - float64(meanDev*periodTotal1)
-		trailingPrevPrice = inReal[trailingIdx]
-		trailingIdx += 1
-		price = inReal[trailingIdx]
-		ret = 0.0
-		if price > 0.0 && trailingPrevPrice > 0.0 {
-			ret = math.Log(price / trailingPrevPrice)
-		}
-		dev = ret - shift
-		periodTotal1 -= dev
-		periodTotal2 -= float64(dev * dev)
 		barsSinceReseed -= 1
 		if moment2 < float64(0.01*peakTotal2) || barsSinceReseed <= 0 {
 			barsSinceReseed = 32 * optInTimePeriod
@@ -179,23 +188,23 @@ func (c *Core) hvImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod 
 				moment2 = periodTotal2 - float64(meanDev*periodTotal1)
 			}
 			peakTotal2 = periodTotal2
-			price = inReal[windowStart]
-			ret = 0.0
-			if price > 0.0 && inReal[windowStart-1] > 0.0 {
-				ret = math.Log(price / inReal[windowStart-1])
-			}
-			dev = ret - shift
-			periodTotal1 -= dev
-			periodTotal2 -= float64(dev * dev)
 		}
-		var _T3 float64
+		var _T0 float64
 		if moment2 > 0.0 {
-			_T3 = float64(sqrtAnnual * math.Sqrt(moment2/(dPeriod-1.0)))
+			_T0 = float64(sqrtAnnual * math.Sqrt(moment2/(dPeriod-1.0)))
 		} else {
-			_T3 = 0.0
+			_T0 = 0.0
 		}
-		outReal[outIdx] = _T3
+		outReal[outIdx] = _T0
 		outIdx++
+		dev = retRing[retRing_Idx] - shift
+		periodTotal1 -= dev
+		periodTotal2 -= float64(dev * dev)
+		retRing[retRing_Idx] = ret
+		retRing_Idx++
+		if retRing_Idx > maxIdx_retRing {
+			retRing_Idx = 0
+		}
 		i += 1
 		if !(i <= endIdx) {
 			break
@@ -311,26 +320,24 @@ func (c *Core) HV(startIdx, endIdx int, inReal []float64, optInTimePeriod int, o
 // A stream belongs to one goroutine; [HVStream.Clone] forks it.
 type HVStream struct {
 	core               *Core
+	prevPrice          float64
+	outRangeBegIdx     int
+	outRangeCount      int
 	optInTimePeriod    int32
 	optInAnnualization float64
 	shift              float64
 	periodTotal1       float64
 	periodTotal2       float64
 	peakTotal2         float64
-	prevPrice          float64
 	dPeriod            float64
 	invPeriod          float64
 	sqrtAnnual         float64
-	trailingIdx        int32
+	ringSize           int32
 	barsSinceReseed    int32
-	j                  int32
-	windowStart        int32
-	i                  int32
-	xMask              int32
-	x_inReal           []float64
+	retRing_Idx        int32
+	maxIdx_retRing     int32
+	cb_retRing         []float64
 	cur_outReal        float64
-	outRangeBegIdx     int
-	outRangeCount      int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.HV] reports
@@ -362,22 +369,18 @@ func (sp *HVStream) Update(inReal float64) (float64, error) {
 	}
 	sp.outRangeCount++
 	var price float64
-	var trailingPrevPrice float64
-	var windowPrevPrice float64
 	var ret float64
 	var dev float64
 	var meanDev float64
 	var moment2 float64
-	var i int32
 	var j int32
-	var windowStart int32
-	var xMask int32
-	var x_inReal []float64
+	var cb_retRing []float64
+	var retRing_Idx int32
+	var ringSize int32
 	var periodTotal1 float64
 	var periodTotal2 float64
 	var shift float64
-	sp.x_inReal[sp.i&sp.xMask] = inReal
-	price = sp.x_inReal[sp.i&sp.xMask]
+	price = inReal
 	ret = 0.0
 	if price > 0.0 && sp.prevPrice > 0.0 {
 		ret = math.Log(price / sp.prevPrice)
@@ -389,113 +392,104 @@ func (sp *HVStream) Update(inReal float64) (float64, error) {
 	sp.peakTotal2 = selF(sp.periodTotal2 > sp.peakTotal2, sp.periodTotal2, sp.peakTotal2)
 	meanDev = float64(sp.periodTotal1 * sp.invPeriod)
 	moment2 = sp.periodTotal2 - float64(meanDev*sp.periodTotal1)
-	trailingPrevPrice = sp.x_inReal[sp.trailingIdx&sp.xMask]
-	sp.trailingIdx += 1
-	price = sp.x_inReal[sp.trailingIdx&sp.xMask]
-	ret = 0.0
-	if price > 0.0 && trailingPrevPrice > 0.0 {
-		ret = math.Log(price / trailingPrevPrice)
-	}
-	dev = ret - sp.shift
-	sp.periodTotal1 -= dev
-	sp.periodTotal2 -= float64(dev * dev)
 	sp.barsSinceReseed -= 1
 	if moment2 < float64(0.01*sp.peakTotal2) || sp.barsSinceReseed <= 0 {
 		sp.barsSinceReseed = 32 * sp.optInTimePeriod
-		sp.windowStart = sp.i - sp.optInTimePeriod + 1
-		windowPrevPrice = sp.x_inReal[(sp.windowStart-1)&sp.xMask]
 		dev = 0.0
-		i = sp.i
-		j = sp.j
-		windowStart = sp.windowStart
-		xMask = sp.xMask
-		x_inReal = sp.x_inReal
-		for j = windowStart; j <= i; j += 1 {
-			price = x_inReal[j&xMask]
-			ret = 0.0
-			if price > 0.0 && windowPrevPrice > 0.0 {
-				ret = math.Log(price / windowPrevPrice)
-			}
-			windowPrevPrice = price
-			dev += ret
+		cb_retRing = sp.cb_retRing
+		retRing_Idx = sp.retRing_Idx
+		ringSize = sp.ringSize
+		for j = retRing_Idx; j < ringSize; j += 1 {
+			dev += cb_retRing[j]
 		}
-		sp.j = j
+		cb_retRing = sp.cb_retRing
+		retRing_Idx = sp.retRing_Idx
+		for j = 0; j < retRing_Idx; j += 1 {
+			dev += cb_retRing[j]
+		}
+		dev += ret
 		sp.shift = float64(dev * sp.invPeriod)
-		windowPrevPrice = sp.x_inReal[(sp.windowStart-1)&sp.xMask]
 		sp.periodTotal1 = 0.0
 		sp.periodTotal2 = 0.0
-		i = sp.i
-		j = sp.j
+		cb_retRing = sp.cb_retRing
 		periodTotal1 = sp.periodTotal1
 		periodTotal2 = sp.periodTotal2
+		retRing_Idx = sp.retRing_Idx
+		ringSize = sp.ringSize
 		shift = sp.shift
-		windowStart = sp.windowStart
-		xMask = sp.xMask
-		x_inReal = sp.x_inReal
-		for j = windowStart; j <= i; j += 1 {
-			price = x_inReal[j&xMask]
-			ret = 0.0
-			if price > 0.0 && windowPrevPrice > 0.0 {
-				ret = math.Log(price / windowPrevPrice)
-			}
-			windowPrevPrice = price
-			dev = ret - shift
+		for j = retRing_Idx; j < ringSize; j += 1 {
+			dev = cb_retRing[j] - shift
 			periodTotal1 += dev
 			periodTotal2 += float64(dev * dev)
 		}
-		sp.j = j
 		sp.periodTotal1 = periodTotal1
 		sp.periodTotal2 = periodTotal2
+		cb_retRing = sp.cb_retRing
+		periodTotal1 = sp.periodTotal1
+		periodTotal2 = sp.periodTotal2
+		retRing_Idx = sp.retRing_Idx
+		shift = sp.shift
+		for j = 0; j < retRing_Idx; j += 1 {
+			dev = cb_retRing[j] - shift
+			periodTotal1 += dev
+			periodTotal2 += float64(dev * dev)
+		}
+		sp.periodTotal1 = periodTotal1
+		sp.periodTotal2 = periodTotal2
+		dev = ret - sp.shift
+		sp.periodTotal1 += dev
+		sp.periodTotal2 += float64(dev * dev)
 		meanDev = float64(sp.periodTotal1 * sp.invPeriod)
 		moment2 = sp.periodTotal2 - float64(meanDev*sp.periodTotal1)
 		if moment2 < float64(1e-6*sp.periodTotal2) {
 			sp.shift = ret
-			windowPrevPrice = sp.x_inReal[(sp.windowStart-1)&sp.xMask]
 			sp.periodTotal1 = 0.0
 			sp.periodTotal2 = 0.0
-			i = sp.i
-			j = sp.j
+			cb_retRing = sp.cb_retRing
 			periodTotal1 = sp.periodTotal1
 			periodTotal2 = sp.periodTotal2
+			retRing_Idx = sp.retRing_Idx
+			ringSize = sp.ringSize
 			shift = sp.shift
-			windowStart = sp.windowStart
-			xMask = sp.xMask
-			x_inReal = sp.x_inReal
-			for j = windowStart; j <= i; j += 1 {
-				price = x_inReal[j&xMask]
-				ret = 0.0
-				if price > 0.0 && windowPrevPrice > 0.0 {
-					ret = math.Log(price / windowPrevPrice)
-				}
-				windowPrevPrice = price
-				dev = ret - shift
+			for j = retRing_Idx; j < ringSize; j += 1 {
+				dev = cb_retRing[j] - shift
 				periodTotal1 += dev
 				periodTotal2 += float64(dev * dev)
 			}
-			sp.j = j
+			sp.periodTotal1 = periodTotal1
+			sp.periodTotal2 = periodTotal2
+			cb_retRing = sp.cb_retRing
+			periodTotal1 = sp.periodTotal1
+			periodTotal2 = sp.periodTotal2
+			retRing_Idx = sp.retRing_Idx
+			shift = sp.shift
+			for j = 0; j < retRing_Idx; j += 1 {
+				dev = cb_retRing[j] - shift
+				periodTotal1 += dev
+				periodTotal2 += float64(dev * dev)
+			}
 			sp.periodTotal1 = periodTotal1
 			sp.periodTotal2 = periodTotal2
 			meanDev = float64(sp.periodTotal1 * sp.invPeriod)
 			moment2 = sp.periodTotal2 - float64(meanDev*sp.periodTotal1)
 		}
 		sp.peakTotal2 = sp.periodTotal2
-		price = sp.x_inReal[sp.windowStart&sp.xMask]
-		ret = 0.0
-		if price > 0.0 && sp.x_inReal[(sp.windowStart-1)&sp.xMask] > 0.0 {
-			ret = math.Log(price / sp.x_inReal[(sp.windowStart-1)&sp.xMask])
-		}
-		dev = ret - sp.shift
-		sp.periodTotal1 -= dev
-		sp.periodTotal2 -= float64(dev * dev)
 	}
-	var _T14 float64
+	var _T1 float64
 	if moment2 > 0.0 {
-		_T14 = float64(sp.sqrtAnnual * math.Sqrt(moment2/(sp.dPeriod-1.0)))
+		_T1 = float64(sp.sqrtAnnual * math.Sqrt(moment2/(sp.dPeriod-1.0)))
 	} else {
-		_T14 = 0.0
+		_T1 = 0.0
 	}
-	sp.cur_outReal = _T14
-	sp.i += 1
+	sp.cur_outReal = _T1
+	dev = sp.cb_retRing[sp.retRing_Idx] - sp.shift
+	sp.periodTotal1 -= dev
+	sp.periodTotal2 -= float64(dev * dev)
+	sp.cb_retRing[sp.retRing_Idx] = ret
+	sp.retRing_Idx = sp.retRing_Idx + 1
+	if sp.retRing_Idx > sp.maxIdx_retRing {
+		sp.retRing_Idx = 0
+	}
 	return sp.cur_outReal, nil
 }
 
@@ -506,36 +500,22 @@ func (sp *HVStream) Peek(inReal float64) (float64, error) {
 		return 0, BadParam
 	}
 	var price float64
-	var trailingPrevPrice float64
-	var windowPrevPrice float64
 	var ret float64
 	var dev float64
 	var meanDev float64
 	var moment2 float64
-	var i int32
-	var xMask int32
-	var x_inReal []float64
+	var j int32
+	var cb_retRing []float64
+	var retRing_Idx int32
+	var ringSize int32
 	barsSinceReseed := sp.barsSinceReseed
 	var cur_outReal float64
-	var j int32
 	peakTotal2 := sp.peakTotal2
 	periodTotal1 := sp.periodTotal1
 	periodTotal2 := sp.periodTotal2
 	prevPrice := sp.prevPrice
 	shift := sp.shift
-	trailingIdx := sp.trailingIdx
-	var windowStart int32
-	var pkSlot0 int32
-	var pkVal0 float64
-	pkSlot0 = sp.i & sp.xMask
-	pkVal0 = inReal
-	var _T0 float64
-	if sp.i&sp.xMask != pkSlot0 {
-		_T0 = sp.x_inReal[sp.i&sp.xMask]
-	} else {
-		_T0 = pkVal0
-	}
-	price = _T0
+	price = inReal
 	ret = 0.0
 	if price > 0.0 && prevPrice > 0.0 {
 		ret = math.Log(price / prevPrice)
@@ -546,161 +526,74 @@ func (sp *HVStream) Peek(inReal float64) (float64, error) {
 	peakTotal2 = selF(periodTotal2 > peakTotal2, periodTotal2, peakTotal2)
 	meanDev = float64(periodTotal1 * sp.invPeriod)
 	moment2 = periodTotal2 - float64(meanDev*periodTotal1)
-	var _T1 float64
-	if trailingIdx&sp.xMask != pkSlot0 {
-		_T1 = sp.x_inReal[trailingIdx&sp.xMask]
-	} else {
-		_T1 = pkVal0
-	}
-	trailingPrevPrice = _T1
-	trailingIdx += 1
-	var _T2 float64
-	if trailingIdx&sp.xMask != pkSlot0 {
-		_T2 = sp.x_inReal[trailingIdx&sp.xMask]
-	} else {
-		_T2 = pkVal0
-	}
-	price = _T2
-	ret = 0.0
-	if price > 0.0 && trailingPrevPrice > 0.0 {
-		ret = math.Log(price / trailingPrevPrice)
-	}
-	dev = ret - shift
-	periodTotal1 -= dev
-	periodTotal2 -= float64(dev * dev)
 	barsSinceReseed -= 1
 	if moment2 < float64(0.01*peakTotal2) || barsSinceReseed <= 0 {
-		windowStart = sp.i - sp.optInTimePeriod + 1
-		var _T3 float64
-		if (windowStart-1)&sp.xMask != pkSlot0 {
-			_T3 = sp.x_inReal[(windowStart-1)&sp.xMask]
-		} else {
-			_T3 = pkVal0
-		}
-		windowPrevPrice = _T3
 		dev = 0.0
-		i = sp.i
-		xMask = sp.xMask
-		x_inReal = sp.x_inReal
-		for j = windowStart; j <= i; j += 1 {
-			var _T4 float64
-			if j&xMask != pkSlot0 {
-				_T4 = x_inReal[j&xMask]
-			} else {
-				_T4 = pkVal0
-			}
-			price = _T4
-			ret = 0.0
-			if price > 0.0 && windowPrevPrice > 0.0 {
-				ret = math.Log(price / windowPrevPrice)
-			}
-			windowPrevPrice = price
-			dev += ret
+		cb_retRing = sp.cb_retRing
+		retRing_Idx = sp.retRing_Idx
+		ringSize = sp.ringSize
+		for j = retRing_Idx; j < ringSize; j += 1 {
+			dev += cb_retRing[j]
 		}
+		cb_retRing = sp.cb_retRing
+		retRing_Idx = sp.retRing_Idx
+		for j = 0; j < retRing_Idx; j += 1 {
+			dev += cb_retRing[j]
+		}
+		dev += ret
 		shift = float64(dev * sp.invPeriod)
-		var _T5 float64
-		if (windowStart-1)&sp.xMask != pkSlot0 {
-			_T5 = sp.x_inReal[(windowStart-1)&sp.xMask]
-		} else {
-			_T5 = pkVal0
-		}
-		windowPrevPrice = _T5
 		periodTotal1 = 0.0
 		periodTotal2 = 0.0
-		i = sp.i
-		xMask = sp.xMask
-		x_inReal = sp.x_inReal
-		for j = windowStart; j <= i; j += 1 {
-			var _T6 float64
-			if j&xMask != pkSlot0 {
-				_T6 = x_inReal[j&xMask]
-			} else {
-				_T6 = pkVal0
-			}
-			price = _T6
-			ret = 0.0
-			if price > 0.0 && windowPrevPrice > 0.0 {
-				ret = math.Log(price / windowPrevPrice)
-			}
-			windowPrevPrice = price
-			dev = ret - shift
+		cb_retRing = sp.cb_retRing
+		retRing_Idx = sp.retRing_Idx
+		ringSize = sp.ringSize
+		for j = retRing_Idx; j < ringSize; j += 1 {
+			dev = cb_retRing[j] - shift
 			periodTotal1 += dev
 			periodTotal2 += float64(dev * dev)
 		}
+		cb_retRing = sp.cb_retRing
+		retRing_Idx = sp.retRing_Idx
+		for j = 0; j < retRing_Idx; j += 1 {
+			dev = cb_retRing[j] - shift
+			periodTotal1 += dev
+			periodTotal2 += float64(dev * dev)
+		}
+		dev = ret - shift
+		periodTotal1 += dev
+		periodTotal2 += float64(dev * dev)
 		meanDev = float64(periodTotal1 * sp.invPeriod)
 		moment2 = periodTotal2 - float64(meanDev*periodTotal1)
 		if moment2 < float64(1e-6*periodTotal2) {
 			shift = ret
-			var _T7 float64
-			if (windowStart-1)&sp.xMask != pkSlot0 {
-				_T7 = sp.x_inReal[(windowStart-1)&sp.xMask]
-			} else {
-				_T7 = pkVal0
-			}
-			windowPrevPrice = _T7
 			periodTotal1 = 0.0
 			periodTotal2 = 0.0
-			i = sp.i
-			xMask = sp.xMask
-			x_inReal = sp.x_inReal
-			for j = windowStart; j <= i; j += 1 {
-				var _T8 float64
-				if j&xMask != pkSlot0 {
-					_T8 = x_inReal[j&xMask]
-				} else {
-					_T8 = pkVal0
-				}
-				price = _T8
-				ret = 0.0
-				if price > 0.0 && windowPrevPrice > 0.0 {
-					ret = math.Log(price / windowPrevPrice)
-				}
-				windowPrevPrice = price
-				dev = ret - shift
+			cb_retRing = sp.cb_retRing
+			retRing_Idx = sp.retRing_Idx
+			ringSize = sp.ringSize
+			for j = retRing_Idx; j < ringSize; j += 1 {
+				dev = cb_retRing[j] - shift
+				periodTotal1 += dev
+				periodTotal2 += float64(dev * dev)
+			}
+			cb_retRing = sp.cb_retRing
+			retRing_Idx = sp.retRing_Idx
+			for j = 0; j < retRing_Idx; j += 1 {
+				dev = cb_retRing[j] - shift
 				periodTotal1 += dev
 				periodTotal2 += float64(dev * dev)
 			}
 			meanDev = float64(periodTotal1 * sp.invPeriod)
 			moment2 = periodTotal2 - float64(meanDev*periodTotal1)
 		}
-		var _T9 float64
-		if windowStart&sp.xMask != pkSlot0 {
-			_T9 = sp.x_inReal[windowStart&sp.xMask]
-		} else {
-			_T9 = pkVal0
-		}
-		price = _T9
-		ret = 0.0
-		_B11 := false
-		if price > 0.0 {
-			var _T10 float64
-			if (windowStart-1)&sp.xMask != pkSlot0 {
-				_T10 = sp.x_inReal[(windowStart-1)&sp.xMask]
-			} else {
-				_T10 = pkVal0
-			}
-			_B11 = _T10 > 0.0
-		}
-		if _B11 {
-			var _T12 float64
-			if (windowStart-1)&sp.xMask != pkSlot0 {
-				_T12 = sp.x_inReal[(windowStart-1)&sp.xMask]
-			} else {
-				_T12 = pkVal0
-			}
-			ret = math.Log(price / _T12)
-		}
-		dev = ret - shift
-		periodTotal1 -= dev
-		periodTotal2 -= float64(dev * dev)
 	}
-	var _T13 float64
+	var _T0 float64
 	if moment2 > 0.0 {
-		_T13 = float64(sp.sqrtAnnual * math.Sqrt(moment2/(sp.dPeriod-1.0)))
+		_T0 = float64(sp.sqrtAnnual * math.Sqrt(moment2/(sp.dPeriod-1.0)))
 	} else {
-		_T13 = 0.0
+		_T0 = 0.0
 	}
-	cur_outReal = _T13
+	cur_outReal = _T0
 	return cur_outReal, nil
 }
 
@@ -713,7 +606,7 @@ func (sp *HVStream) Value() float64 {
 // evolve separately and share only the [Core].
 func (sp *HVStream) Clone() *HVStream {
 	cl := *sp
-	cl.x_inReal = append(sp.x_inReal[:0:0], sp.x_inReal...)
+	cl.cb_retRing = append(sp.cb_retRing[:0:0], sp.cb_retRing...)
 	return &cl
 }
 
@@ -724,8 +617,6 @@ func (c *Core) hvOpenImpl(sp *HVStream, inReal []float64, startIdx, optInTimePer
 	var peakTotal2 float64
 	var price float64
 	var prevPrice float64
-	var trailingPrevPrice float64
-	var windowPrevPrice float64
 	var ret float64
 	var dev float64
 	var dPeriod float64
@@ -736,9 +627,11 @@ func (c *Core) hvOpenImpl(sp *HVStream, inReal []float64, startIdx, optInTimePer
 	var i int32
 	var j int32
 	var outIdx int32
-	var trailingIdx int32
-	var windowStart int32
+	var ringSize int32
 	var barsSinceReseed int32
+	var retRing []float64
+	var retRing_Idx int32
+	var maxIdx_retRing int32
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -767,12 +660,18 @@ func (c *Core) hvOpenImpl(sp *HVStream, inReal []float64, startIdx, optInTimePer
 		*outNBElement = 0
 		return InsufficientHistory
 	}
+	ringSize = optInTimePeriod - 1
+	if ringSize < 1 {
+		return InternalError
+	}
+	retRing = make([]float64, ringSize)
+	maxIdx_retRing = ringSize - 1
+	retRing_Idx = 0
 	dPeriod = float64(optInTimePeriod)
 	invPeriod = 1.0 / dPeriod
 	sqrtAnnual = math.Sqrt(optInAnnualization)
-	trailingIdx = startIdx - optInTimePeriod
-	prevPrice = inReal[trailingIdx]
-	price = inReal[trailingIdx+1]
+	prevPrice = inReal[startIdx-optInTimePeriod]
+	price = inReal[startIdx-optInTimePeriod+1]
 	ret = 0.0
 	if price > 0.0 && prevPrice > 0.0 {
 		ret = math.Log(price / prevPrice)
@@ -780,14 +679,21 @@ func (c *Core) hvOpenImpl(sp *HVStream, inReal []float64, startIdx, optInTimePer
 	shift = ret
 	periodTotal1 = 0.0
 	periodTotal2 = 0.0
-	for j = trailingIdx + 1; j < startIdx; j += 1 {
-		price = inReal[j]
-		ret = 0.0
+	i = startIdx - optInTimePeriod + 1
+	for j = 0; j < ringSize; j += 1 {
+		price = inReal[i+j]
+		var _T2 float64
 		if price > 0.0 && prevPrice > 0.0 {
-			ret = math.Log(price / prevPrice)
+			_T2 = math.Log(price / prevPrice)
+		} else {
+			_T2 = 0.0
 		}
+		ret = _T2
 		prevPrice = price
-		dev = ret - shift
+		retRing[j] = ret
+	}
+	for j = 0; j < ringSize; j += 1 {
+		dev = retRing[j] - shift
 		periodTotal1 += dev
 		periodTotal2 += float64(dev * dev)
 	}
@@ -808,61 +714,46 @@ func (c *Core) hvOpenImpl(sp *HVStream, inReal []float64, startIdx, optInTimePer
 		peakTotal2 = selF(periodTotal2 > peakTotal2, periodTotal2, peakTotal2)
 		meanDev = float64(periodTotal1 * invPeriod)
 		moment2 = periodTotal2 - float64(meanDev*periodTotal1)
-		trailingPrevPrice = inReal[trailingIdx]
-		trailingIdx += 1
-		price = inReal[trailingIdx]
-		ret = 0.0
-		if price > 0.0 && trailingPrevPrice > 0.0 {
-			ret = math.Log(price / trailingPrevPrice)
-		}
-		dev = ret - shift
-		periodTotal1 -= dev
-		periodTotal2 -= float64(dev * dev)
 		barsSinceReseed -= 1
 		if moment2 < float64(0.01*peakTotal2) || barsSinceReseed <= 0 {
 			barsSinceReseed = 32 * optInTimePeriod
-			windowStart = i - optInTimePeriod + 1
-			windowPrevPrice = inReal[windowStart-1]
 			dev = 0.0
-			for j = windowStart; j <= i; j += 1 {
-				price = inReal[j]
-				ret = 0.0
-				if price > 0.0 && windowPrevPrice > 0.0 {
-					ret = math.Log(price / windowPrevPrice)
-				}
-				windowPrevPrice = price
-				dev += ret
+			for j = retRing_Idx; j < ringSize; j += 1 {
+				dev += retRing[j]
 			}
+			for j = 0; j < retRing_Idx; j += 1 {
+				dev += retRing[j]
+			}
+			dev += ret
 			shift = float64(dev * invPeriod)
-			windowPrevPrice = inReal[windowStart-1]
 			periodTotal1 = 0.0
 			periodTotal2 = 0.0
-			for j = windowStart; j <= i; j += 1 {
-				price = inReal[j]
-				ret = 0.0
-				if price > 0.0 && windowPrevPrice > 0.0 {
-					ret = math.Log(price / windowPrevPrice)
-				}
-				windowPrevPrice = price
-				dev = ret - shift
+			for j = retRing_Idx; j < ringSize; j += 1 {
+				dev = retRing[j] - shift
 				periodTotal1 += dev
 				periodTotal2 += float64(dev * dev)
 			}
+			for j = 0; j < retRing_Idx; j += 1 {
+				dev = retRing[j] - shift
+				periodTotal1 += dev
+				periodTotal2 += float64(dev * dev)
+			}
+			dev = ret - shift
+			periodTotal1 += dev
+			periodTotal2 += float64(dev * dev)
 			meanDev = float64(periodTotal1 * invPeriod)
 			moment2 = periodTotal2 - float64(meanDev*periodTotal1)
 			if moment2 < float64(1e-6*periodTotal2) {
 				shift = ret
-				windowPrevPrice = inReal[windowStart-1]
 				periodTotal1 = 0.0
 				periodTotal2 = 0.0
-				for j = windowStart; j <= i; j += 1 {
-					price = inReal[j]
-					ret = 0.0
-					if price > 0.0 && windowPrevPrice > 0.0 {
-						ret = math.Log(price / windowPrevPrice)
-					}
-					windowPrevPrice = price
-					dev = ret - shift
+				for j = retRing_Idx; j < ringSize; j += 1 {
+					dev = retRing[j] - shift
+					periodTotal1 += dev
+					periodTotal2 += float64(dev * dev)
+				}
+				for j = 0; j < retRing_Idx; j += 1 {
+					dev = retRing[j] - shift
 					periodTotal1 += dev
 					periodTotal2 += float64(dev * dev)
 				}
@@ -870,23 +761,23 @@ func (c *Core) hvOpenImpl(sp *HVStream, inReal []float64, startIdx, optInTimePer
 				moment2 = periodTotal2 - float64(meanDev*periodTotal1)
 			}
 			peakTotal2 = periodTotal2
-			price = inReal[windowStart]
-			ret = 0.0
-			if price > 0.0 && inReal[windowStart-1] > 0.0 {
-				ret = math.Log(price / inReal[windowStart-1])
-			}
-			dev = ret - shift
-			periodTotal1 -= dev
-			periodTotal2 -= float64(dev * dev)
 		}
-		var _T15 float64
+		var _T3 float64
 		if moment2 > 0.0 {
-			_T15 = float64(sqrtAnnual * math.Sqrt(moment2/(dPeriod-1.0)))
+			_T3 = float64(sqrtAnnual * math.Sqrt(moment2/(dPeriod-1.0)))
 		} else {
-			_T15 = 0.0
+			_T3 = 0.0
 		}
-		outReal[outIdx*outStride] = _T15
+		outReal[outIdx*outStride] = _T3
 		outIdx++
+		dev = retRing[retRing_Idx] - shift
+		periodTotal1 -= dev
+		periodTotal2 -= float64(dev * dev)
+		retRing[retRing_Idx] = ret
+		retRing_Idx++
+		if retRing_Idx > maxIdx_retRing {
+			retRing_Idx = 0
+		}
 		i += 1
 		if !(i <= endIdx) {
 			break
@@ -894,17 +785,9 @@ func (c *Core) hvOpenImpl(sp *HVStream, inReal []float64, startIdx, optInTimePer
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
-	capX := i - trailingIdx + 1
-	if capX < 1 || capX > historyLen {
+	capCb_retRing := maxIdx_retRing + 1
+	if capCb_retRing > historyLen+1 {
 		return InternalError
-	}
-	physX := int32(1)
-	for physX < capX {
-		physX <<= 1
-	}
-	capX_inReal := make([]float64, physX)
-	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
-		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
 	}
 	sp.optInTimePeriod = optInTimePeriod
 	sp.optInAnnualization = optInAnnualization
@@ -916,13 +799,11 @@ func (c *Core) hvOpenImpl(sp *HVStream, inReal []float64, startIdx, optInTimePer
 	sp.dPeriod = dPeriod
 	sp.invPeriod = invPeriod
 	sp.sqrtAnnual = sqrtAnnual
-	sp.trailingIdx = trailingIdx
+	sp.ringSize = ringSize
 	sp.barsSinceReseed = barsSinceReseed
-	sp.j = j
-	sp.windowStart = windowStart
-	sp.i = i
-	sp.xMask = physX - 1
-	sp.x_inReal = capX_inReal
+	sp.retRing_Idx = retRing_Idx
+	sp.maxIdx_retRing = maxIdx_retRing
+	sp.cb_retRing = retRing
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success
 }
@@ -934,8 +815,6 @@ func (c *Core) hvOpenSinkFrame(sp *HVStream, inReal []float64, startIdx, optInTi
 	var peakTotal2 float64
 	var price float64
 	var prevPrice float64
-	var trailingPrevPrice float64
-	var windowPrevPrice float64
 	var ret float64
 	var dev float64
 	var dPeriod float64
@@ -946,9 +825,11 @@ func (c *Core) hvOpenSinkFrame(sp *HVStream, inReal []float64, startIdx, optInTi
 	var i int32
 	var j int32
 	var outIdx int32
-	var trailingIdx int32
-	var windowStart int32
+	var ringSize int32
 	var barsSinceReseed int32
+	var retRing []float64
+	var retRing_Idx int32
+	var maxIdx_retRing int32
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -977,12 +858,18 @@ func (c *Core) hvOpenSinkFrame(sp *HVStream, inReal []float64, startIdx, optInTi
 		*outNBElement = 0
 		return InsufficientHistory
 	}
+	ringSize = optInTimePeriod - 1
+	if ringSize < 1 {
+		return InternalError
+	}
+	retRing = make([]float64, ringSize)
+	maxIdx_retRing = ringSize - 1
+	retRing_Idx = 0
 	dPeriod = float64(optInTimePeriod)
 	invPeriod = 1.0 / dPeriod
 	sqrtAnnual = math.Sqrt(optInAnnualization)
-	trailingIdx = startIdx - optInTimePeriod
-	prevPrice = inReal[trailingIdx]
-	price = inReal[trailingIdx+1]
+	prevPrice = inReal[startIdx-optInTimePeriod]
+	price = inReal[startIdx-optInTimePeriod+1]
 	ret = 0.0
 	if price > 0.0 && prevPrice > 0.0 {
 		ret = math.Log(price / prevPrice)
@@ -990,14 +877,21 @@ func (c *Core) hvOpenSinkFrame(sp *HVStream, inReal []float64, startIdx, optInTi
 	shift = ret
 	periodTotal1 = 0.0
 	periodTotal2 = 0.0
-	for j = trailingIdx + 1; j < startIdx; j += 1 {
-		price = inReal[j]
-		ret = 0.0
+	i = startIdx - optInTimePeriod + 1
+	for j = 0; j < ringSize; j += 1 {
+		price = inReal[i+j]
+		var _T4 float64
 		if price > 0.0 && prevPrice > 0.0 {
-			ret = math.Log(price / prevPrice)
+			_T4 = math.Log(price / prevPrice)
+		} else {
+			_T4 = 0.0
 		}
+		ret = _T4
 		prevPrice = price
-		dev = ret - shift
+		retRing[j] = ret
+	}
+	for j = 0; j < ringSize; j += 1 {
+		dev = retRing[j] - shift
 		periodTotal1 += dev
 		periodTotal2 += float64(dev * dev)
 	}
@@ -1015,70 +909,55 @@ func (c *Core) hvOpenSinkFrame(sp *HVStream, inReal []float64, startIdx, optInTi
 		dev = ret - shift
 		periodTotal1 += dev
 		periodTotal2 += float64(dev * dev)
-		var _T16 float64
+		var _T5 float64
 		if periodTotal2 > peakTotal2 {
-			_T16 = periodTotal2
+			_T5 = periodTotal2
 		} else {
-			_T16 = peakTotal2
+			_T5 = peakTotal2
 		}
-		peakTotal2 = _T16
+		peakTotal2 = _T5
 		meanDev = float64(periodTotal1 * invPeriod)
 		moment2 = periodTotal2 - float64(meanDev*periodTotal1)
-		trailingPrevPrice = inReal[trailingIdx]
-		trailingIdx += 1
-		price = inReal[trailingIdx]
-		ret = 0.0
-		if price > 0.0 && trailingPrevPrice > 0.0 {
-			ret = math.Log(price / trailingPrevPrice)
-		}
-		dev = ret - shift
-		periodTotal1 -= dev
-		periodTotal2 -= float64(dev * dev)
 		barsSinceReseed -= 1
 		if moment2 < float64(0.01*peakTotal2) || barsSinceReseed <= 0 {
 			barsSinceReseed = 32 * optInTimePeriod
-			windowStart = i - optInTimePeriod + 1
-			windowPrevPrice = inReal[windowStart-1]
 			dev = 0.0
-			for j = windowStart; j <= i; j += 1 {
-				price = inReal[j]
-				ret = 0.0
-				if price > 0.0 && windowPrevPrice > 0.0 {
-					ret = math.Log(price / windowPrevPrice)
-				}
-				windowPrevPrice = price
-				dev += ret
+			for j = retRing_Idx; j < ringSize; j += 1 {
+				dev += retRing[j]
 			}
+			for j = 0; j < retRing_Idx; j += 1 {
+				dev += retRing[j]
+			}
+			dev += ret
 			shift = float64(dev * invPeriod)
-			windowPrevPrice = inReal[windowStart-1]
 			periodTotal1 = 0.0
 			periodTotal2 = 0.0
-			for j = windowStart; j <= i; j += 1 {
-				price = inReal[j]
-				ret = 0.0
-				if price > 0.0 && windowPrevPrice > 0.0 {
-					ret = math.Log(price / windowPrevPrice)
-				}
-				windowPrevPrice = price
-				dev = ret - shift
+			for j = retRing_Idx; j < ringSize; j += 1 {
+				dev = retRing[j] - shift
 				periodTotal1 += dev
 				periodTotal2 += float64(dev * dev)
 			}
+			for j = 0; j < retRing_Idx; j += 1 {
+				dev = retRing[j] - shift
+				periodTotal1 += dev
+				periodTotal2 += float64(dev * dev)
+			}
+			dev = ret - shift
+			periodTotal1 += dev
+			periodTotal2 += float64(dev * dev)
 			meanDev = float64(periodTotal1 * invPeriod)
 			moment2 = periodTotal2 - float64(meanDev*periodTotal1)
 			if moment2 < float64(1e-6*periodTotal2) {
 				shift = ret
-				windowPrevPrice = inReal[windowStart-1]
 				periodTotal1 = 0.0
 				periodTotal2 = 0.0
-				for j = windowStart; j <= i; j += 1 {
-					price = inReal[j]
-					ret = 0.0
-					if price > 0.0 && windowPrevPrice > 0.0 {
-						ret = math.Log(price / windowPrevPrice)
-					}
-					windowPrevPrice = price
-					dev = ret - shift
+				for j = retRing_Idx; j < ringSize; j += 1 {
+					dev = retRing[j] - shift
+					periodTotal1 += dev
+					periodTotal2 += float64(dev * dev)
+				}
+				for j = 0; j < retRing_Idx; j += 1 {
+					dev = retRing[j] - shift
 					periodTotal1 += dev
 					periodTotal2 += float64(dev * dev)
 				}
@@ -1086,16 +965,16 @@ func (c *Core) hvOpenSinkFrame(sp *HVStream, inReal []float64, startIdx, optInTi
 				moment2 = periodTotal2 - float64(meanDev*periodTotal1)
 			}
 			peakTotal2 = periodTotal2
-			price = inReal[windowStart]
-			ret = 0.0
-			if price > 0.0 && inReal[windowStart-1] > 0.0 {
-				ret = math.Log(price / inReal[windowStart-1])
-			}
-			dev = ret - shift
-			periodTotal1 -= dev
-			periodTotal2 -= float64(dev * dev)
 		}
 		outIdx += 1
+		dev = retRing[retRing_Idx] - shift
+		periodTotal1 -= dev
+		periodTotal2 -= float64(dev * dev)
+		retRing[retRing_Idx] = ret
+		retRing_Idx++
+		if retRing_Idx > maxIdx_retRing {
+			retRing_Idx = 0
+		}
 		i += 1
 	}
 	price = inReal[i]
@@ -1107,70 +986,55 @@ func (c *Core) hvOpenSinkFrame(sp *HVStream, inReal []float64, startIdx, optInTi
 	dev = ret - shift
 	periodTotal1 += dev
 	periodTotal2 += float64(dev * dev)
-	var _T17 float64
+	var _T6 float64
 	if periodTotal2 > peakTotal2 {
-		_T17 = periodTotal2
+		_T6 = periodTotal2
 	} else {
-		_T17 = peakTotal2
+		_T6 = peakTotal2
 	}
-	peakTotal2 = _T17
+	peakTotal2 = _T6
 	meanDev = float64(periodTotal1 * invPeriod)
 	moment2 = periodTotal2 - float64(meanDev*periodTotal1)
-	trailingPrevPrice = inReal[trailingIdx]
-	trailingIdx += 1
-	price = inReal[trailingIdx]
-	ret = 0.0
-	if price > 0.0 && trailingPrevPrice > 0.0 {
-		ret = math.Log(price / trailingPrevPrice)
-	}
-	dev = ret - shift
-	periodTotal1 -= dev
-	periodTotal2 -= float64(dev * dev)
 	barsSinceReseed -= 1
 	if moment2 < float64(0.01*peakTotal2) || barsSinceReseed <= 0 {
 		barsSinceReseed = 32 * optInTimePeriod
-		windowStart = i - optInTimePeriod + 1
-		windowPrevPrice = inReal[windowStart-1]
 		dev = 0.0
-		for j = windowStart; j <= i; j += 1 {
-			price = inReal[j]
-			ret = 0.0
-			if price > 0.0 && windowPrevPrice > 0.0 {
-				ret = math.Log(price / windowPrevPrice)
-			}
-			windowPrevPrice = price
-			dev += ret
+		for j = retRing_Idx; j < ringSize; j += 1 {
+			dev += retRing[j]
 		}
+		for j = 0; j < retRing_Idx; j += 1 {
+			dev += retRing[j]
+		}
+		dev += ret
 		shift = float64(dev * invPeriod)
-		windowPrevPrice = inReal[windowStart-1]
 		periodTotal1 = 0.0
 		periodTotal2 = 0.0
-		for j = windowStart; j <= i; j += 1 {
-			price = inReal[j]
-			ret = 0.0
-			if price > 0.0 && windowPrevPrice > 0.0 {
-				ret = math.Log(price / windowPrevPrice)
-			}
-			windowPrevPrice = price
-			dev = ret - shift
+		for j = retRing_Idx; j < ringSize; j += 1 {
+			dev = retRing[j] - shift
 			periodTotal1 += dev
 			periodTotal2 += float64(dev * dev)
 		}
+		for j = 0; j < retRing_Idx; j += 1 {
+			dev = retRing[j] - shift
+			periodTotal1 += dev
+			periodTotal2 += float64(dev * dev)
+		}
+		dev = ret - shift
+		periodTotal1 += dev
+		periodTotal2 += float64(dev * dev)
 		meanDev = float64(periodTotal1 * invPeriod)
 		moment2 = periodTotal2 - float64(meanDev*periodTotal1)
 		if moment2 < float64(1e-6*periodTotal2) {
 			shift = ret
-			windowPrevPrice = inReal[windowStart-1]
 			periodTotal1 = 0.0
 			periodTotal2 = 0.0
-			for j = windowStart; j <= i; j += 1 {
-				price = inReal[j]
-				ret = 0.0
-				if price > 0.0 && windowPrevPrice > 0.0 {
-					ret = math.Log(price / windowPrevPrice)
-				}
-				windowPrevPrice = price
-				dev = ret - shift
+			for j = retRing_Idx; j < ringSize; j += 1 {
+				dev = retRing[j] - shift
+				periodTotal1 += dev
+				periodTotal2 += float64(dev * dev)
+			}
+			for j = 0; j < retRing_Idx; j += 1 {
+				dev = retRing[j] - shift
 				periodTotal1 += dev
 				periodTotal2 += float64(dev * dev)
 			}
@@ -1178,37 +1042,29 @@ func (c *Core) hvOpenSinkFrame(sp *HVStream, inReal []float64, startIdx, optInTi
 			moment2 = periodTotal2 - float64(meanDev*periodTotal1)
 		}
 		peakTotal2 = periodTotal2
-		price = inReal[windowStart]
-		ret = 0.0
-		if price > 0.0 && inReal[windowStart-1] > 0.0 {
-			ret = math.Log(price / inReal[windowStart-1])
-		}
-		dev = ret - shift
-		periodTotal1 -= dev
-		periodTotal2 -= float64(dev * dev)
 	}
-	var _T18 float64
+	var _T7 float64
 	if moment2 > 0.0 {
-		_T18 = float64(sqrtAnnual * math.Sqrt(moment2/(dPeriod-1.0)))
+		_T7 = float64(sqrtAnnual * math.Sqrt(moment2/(dPeriod-1.0)))
 	} else {
-		_T18 = 0.0
+		_T7 = 0.0
 	}
-	outReal[0] = _T18
+	outReal[0] = _T7
 	outIdx += 1
+	dev = retRing[retRing_Idx] - shift
+	periodTotal1 -= dev
+	periodTotal2 -= float64(dev * dev)
+	retRing[retRing_Idx] = ret
+	retRing_Idx++
+	if retRing_Idx > maxIdx_retRing {
+		retRing_Idx = 0
+	}
 	i += 1
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
-	capX := i - trailingIdx + 1
-	if capX < 1 || capX > historyLen {
+	capCb_retRing := maxIdx_retRing + 1
+	if capCb_retRing > historyLen+1 {
 		return InternalError
-	}
-	physX := int32(1)
-	for physX < capX {
-		physX <<= 1
-	}
-	capX_inReal := make([]float64, physX)
-	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
-		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
 	}
 	sp.optInTimePeriod = optInTimePeriod
 	sp.optInAnnualization = optInAnnualization
@@ -1220,13 +1076,11 @@ func (c *Core) hvOpenSinkFrame(sp *HVStream, inReal []float64, startIdx, optInTi
 	sp.dPeriod = dPeriod
 	sp.invPeriod = invPeriod
 	sp.sqrtAnnual = sqrtAnnual
-	sp.trailingIdx = trailingIdx
+	sp.ringSize = ringSize
 	sp.barsSinceReseed = barsSinceReseed
-	sp.j = j
-	sp.windowStart = windowStart
-	sp.i = i
-	sp.xMask = physX - 1
-	sp.x_inReal = capX_inReal
+	sp.retRing_Idx = retRing_Idx
+	sp.maxIdx_retRing = maxIdx_retRing
+	sp.cb_retRing = retRing
 	sp.cur_outReal = outReal[0]
 	return Success
 }

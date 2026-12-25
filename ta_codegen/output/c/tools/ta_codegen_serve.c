@@ -4975,7 +4975,8 @@ static int sv_steq_TA_HT_TRENDMODE( const struct TA_HT_TRENDMODE_Stream *a, cons
 static int sv_steq_TA_HV( const struct TA_HV_Stream *a, const struct TA_HV_Stream *b, const char **w, int *z )
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
-   (void)ia; (void)ib;
+   (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevPrice, b->prevPrice, z) ) { *w = "prevPrice"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -4985,24 +4986,16 @@ static int sv_steq_TA_HV( const struct TA_HV_Stream *a, const struct TA_HV_Strea
    if( sv_xtier_ne(a->periodTotal1, b->periodTotal1, z) ) { *w = "periodTotal1"; return 1; }
    if( sv_xtier_ne(a->periodTotal2, b->periodTotal2, z) ) { *w = "periodTotal2"; return 1; }
    if( sv_xtier_ne(a->peakTotal2, b->peakTotal2, z) ) { *w = "peakTotal2"; return 1; }
-   if( sv_xtier_ne(a->prevPrice, b->prevPrice, z) ) { *w = "prevPrice"; return 1; }
    if( sv_xtier_ne(a->dPeriod, b->dPeriod, z) ) { *w = "dPeriod"; return 1; }
    if( sv_xtier_ne(a->invPeriod, b->invPeriod, z) ) { *w = "invPeriod"; return 1; }
    if( sv_xtier_ne(a->sqrtAnnual, b->sqrtAnnual, z) ) { *w = "sqrtAnnual"; return 1; }
-   if( a->trailingIdx != b->trailingIdx ) { *w = "trailingIdx"; return 1; }
+   if( a->ringSize != b->ringSize ) { *w = "ringSize"; return 1; }
    if( a->barsSinceReseed != b->barsSinceReseed ) { *w = "barsSinceReseed"; return 1; }
-   if( a->j != b->j ) { *w = "j"; return 1; }
-   if( a->windowStart != b->windowStart ) { *w = "windowStart"; return 1; }
-   if( a->i != b->i ) { *w = "i"; return 1; }
-   if( a->xCap != b->xCap ) { *w = "xCap"; return 1; }
-   if( a->xPhys != b->xPhys ) { *w = "xPhys"; return 1; }
-   if( a->xMask != b->xMask ) { *w = "xMask"; return 1; }
-   if( (a->x_inReal == NULL) != (b->x_inReal == NULL) ) { *w = "x_inReal"; return 1; }
-   if( a->x_inReal ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inReal[ix], b->x_inReal[ix], z) ) { *w = "x_inReal"; return 1; }
-   }
+   if( a->retRing_Idx != b->retRing_Idx ) { *w = "retRing_Idx"; return 1; }
+   if( a->maxIdx_retRing != b->maxIdx_retRing ) { *w = "maxIdx_retRing"; return 1; }
+   if( a->cbSize_retRing != b->cbSize_retRing ) { *w = "cbSize_retRing"; return 1; }
+   if( (a->cb_retRing == NULL) != (b->cb_retRing == NULL) ) { *w = "cb_retRing"; return 1; }
+   if( a->cb_retRing ) for( k = 0; k < a->cbSize_retRing; k++ ) if( sv_xtier_ne(a->cb_retRing[k], b->cb_retRing[k], z) ) { *w = "cb_retRing"; return 1; }
    return 0;
 }
 

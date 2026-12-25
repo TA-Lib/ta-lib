@@ -469,7 +469,8 @@ fn a_split_open_branches_to_one_frame_per_stride() {
     assert_eq!(single, 2, "only CDLHIKKAKE and CDLHIKKAKEMOD keep one body");
 }
 
-/// The fill frame's loops are the batch body's: windowed where batch's are.
+/// The fill frame's loops are windowed where a batch call of the same source
+/// body windows them: a batch-only alternate is another algorithm.
 #[test]
 fn a_fill_frame_windows_its_loops_where_batch_does() {
     if common::sweep_filtered() {
@@ -479,7 +480,8 @@ fn a_fill_frame_windows_its_loops_where_batch_does() {
     let mut windows = 0usize;
     let mut drifted = Vec::new();
     for common::Framed { base: name, section: s, .. } in &framed {
-        let (func, enums) = load_indicator(name);
+        let (mut func, enums) = load_indicator(name);
+        func.alternates.retain(|a| a.covers(ir::Tier::Stream, ir::Lang::Rust) || !a.covers(ir::Tier::Batch, ir::Lang::Rust));
         let full = backends::rust_lang::generate(&func, &enums, common::make_registry(), common::make_helpers());
         let scalar = format!("    fn {name}_impl_scalar(");
         let batch = body_of(&full, &if full.contains(&scalar) { scalar } else { format!("    pub(crate) fn {name}_impl(") });
