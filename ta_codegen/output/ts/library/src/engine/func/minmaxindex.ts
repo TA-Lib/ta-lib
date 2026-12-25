@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/minmaxindex.ts';
 export * from '../../func/batch/minmaxindex.ts';
 
+const WASM_FROM_BARS = 1000;
+
 /** @internal */
 export function minmaxindex(real: ArrayLike<number>, options?: MinmaxindexOptions): MinmaxindexResult {
-  if (engineRoute.mode !== 0) {
-    let routed: MinmaxindexResult | null;
-    try {
-      routed = minmaxindexWasm(real, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('MINMAXINDEX', minmaxindexJs(real, options));
-    }
+  let routed: MinmaxindexResult | null;
+  try {
+    routed = minmaxindexWasm(real, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('MINMAXINDEX', minmaxindexJs(real, options));
   }
   return minmaxindexJs(real, options);
 }
@@ -42,19 +42,17 @@ export function minmaxindexPositional(
   outMaxIdx: Int32Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = minmaxindexPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outMinIdx, outMaxIdx, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('MINMAXINDEX', minmaxindexPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outMinIdx, outMaxIdx, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = minmaxindexPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outMinIdx, outMaxIdx, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('MINMAXINDEX', minmaxindexPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outMinIdx, outMaxIdx, core));
   }
   return minmaxindexPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outMinIdx, outMaxIdx, core);
 }
@@ -63,6 +61,9 @@ function minmaxindexWasm(real: ArrayLike<number>, options: MinmaxindexOptions | 
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -99,6 +100,9 @@ function minmaxindexWasm(real: ArrayLike<number>, options: MinmaxindexOptions | 
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outMinIdx !== undefined || outMaxIdx !== undefined) {
     return minmaxindexBuffered(first, last, lo, lookback, n, real, optInTimePeriod, outMinIdx, outMaxIdx);
   }
@@ -160,6 +164,9 @@ function minmaxindexPositionalWasm(startIdx: number, endIdx: number, inReal: Arr
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -183,6 +190,9 @@ function minmaxindexPositionalWasm(startIdx: number, endIdx: number, inReal: Arr
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outMinIdx, outMaxIdx], [Int32Array, Int32Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

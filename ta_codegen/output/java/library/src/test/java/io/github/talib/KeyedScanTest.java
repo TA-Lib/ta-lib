@@ -17,6 +17,7 @@
  *  100526 MF,CC  First version. The keyed block scan against the body it
  *                stands in for (issue #415).
  *  120926 MF,CC  STOCH's rows, one under the first-bar seed (issue #691).
+ *  122326 MF,CC  DONCHIAN's row.
  */
 
 package io.github.talib;
@@ -155,6 +156,13 @@ public final class KeyedScanTest {
                                         3, MAType.EMA, b, n, o[0], o[1])
                 : SEEDED.stochImpl(s, e, (float[]) in[0], (float[]) in[1], (float[]) in[2], p, 3, MAType.EMA, 3,
                                    MAType.EMA, b, n, o[0], o[1])),
+        new Fn("DONCHIAN", 2, 2, 3,
+            (k, s, e, in, p, b, n, o) -> k
+                ? CORE.donchianKeyedImpl(s, e, (double[]) in[0], (double[]) in[1], p, b, n, o[0], o[1], o[2])
+                : CORE.donchianImpl(s, e, (double[]) in[0], (double[]) in[1], p, b, n, o[0], o[1], o[2]),
+            (k, s, e, in, p, b, n, o) -> k
+                ? CORE.donchianKeyedImpl(s, e, (float[]) in[0], (float[]) in[1], p, b, n, o[0], o[1], o[2])
+                : CORE.donchianImpl(s, e, (float[]) in[0], (float[]) in[1], p, b, n, o[0], o[1], o[2])),
     };
 
     private static void helpers() {

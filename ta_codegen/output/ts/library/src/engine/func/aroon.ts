@@ -13,21 +13,22 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/aroon.ts';
 export * from '../../func/batch/aroon.ts';
 
+const WASM_FROM_BARS = 1000;
+const WASM_TO_BARS = 10000;
+
 /** @internal */
 export function aroon(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AroonOptions): AroonResult {
-  if (engineRoute.mode !== 0) {
-    let routed: AroonResult | null;
-    try {
-      routed = aroonWasm(prices, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('AROON', aroonJs(prices, options));
-    }
+  let routed: AroonResult | null;
+  try {
+    routed = aroonWasm(prices, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('AROON', aroonJs(prices, options));
   }
   return aroonJs(prices, options);
 }
@@ -43,19 +44,17 @@ export function aroonPositional(
   outAroonUp: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = aroonPositionalWasm(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outAroonDown, outAroonUp, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('AROON', aroonPositionalJs(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outAroonDown, outAroonUp, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = aroonPositionalWasm(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outAroonDown, outAroonUp, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('AROON', aroonPositionalJs(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outAroonDown, outAroonUp, core));
   }
   return aroonPositionalJs(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outAroonDown, outAroonUp, core);
 }
@@ -69,6 +68,9 @@ function aroonWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   const n = seriesLength(inHighArg);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -108,6 +110,9 @@ function aroonWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
+    return null;
+  }
   if (outAroonDown !== undefined || outAroonUp !== undefined) {
     return aroonBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, optInTimePeriod, outAroonDown, outAroonUp);
   }
@@ -172,6 +177,9 @@ function aroonPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -198,6 +206,9 @@ function aroonPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow], [outAroonDown, outAroonUp], [Float64Array, Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

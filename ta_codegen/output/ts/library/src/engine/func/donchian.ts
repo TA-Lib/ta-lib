@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/donchian.ts';
 export * from '../../func/batch/donchian.ts';
 
+const WASM_FROM_BARS = 500;
+
 /** @internal */
 export function donchian(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: DonchianOptions): DonchianResult {
-  if (engineRoute.mode !== 0) {
-    let routed: DonchianResult | null;
-    try {
-      routed = donchianWasm(prices, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('DONCHIAN', donchianJs(prices, options));
-    }
+  let routed: DonchianResult | null;
+  try {
+    routed = donchianWasm(prices, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('DONCHIAN', donchianJs(prices, options));
   }
   return donchianJs(prices, options);
 }
@@ -44,19 +44,17 @@ export function donchianPositional(
   outRealLowerBand: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = donchianPositionalWasm(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('DONCHIAN', donchianPositionalJs(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = donchianPositionalWasm(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('DONCHIAN', donchianPositionalJs(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core));
   }
   return donchianPositionalJs(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
 }
@@ -70,6 +68,9 @@ function donchianWasm(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const n = seriesLength(inHighArg);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -110,6 +111,9 @@ function donchianWasm(prices: { open?: ArrayLike<number> | undefined; high: Arra
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outRealUpperBand !== undefined || outRealMiddleBand !== undefined || outRealLowerBand !== undefined) {
     return donchianBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, optInTimePeriod, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
   }
@@ -176,6 +180,9 @@ function donchianPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayL
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -202,6 +209,9 @@ function donchianPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayL
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow], [outRealUpperBand, outRealMiddleBand, outRealLowerBand], [Float64Array, Float64Array, Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

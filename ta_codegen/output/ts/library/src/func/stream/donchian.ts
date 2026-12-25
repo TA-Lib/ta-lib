@@ -12,6 +12,8 @@ import type { donchian } from '../batch/donchian.ts';
 
 /**** Streaming API *****/
 
+/* Using donchian_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /**
  * A live DONCHIAN stream: one value per closed bar, bit-identical to
  * {@link donchian} over the same series. Open it with {@link donchianOpen} or
@@ -352,45 +354,15 @@ function donchianOpenImpl(
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* Donchian Channels over the optInTimePeriod bars ending at the current
-   * bar:
-   *
-   *    Upper  = Highest High of the window
-   *    Lower  = Lowest  Low  of the window
-   *    Middle = (Upper + Lower) / 2
-   *
-   * The window includes the current bar, matching every other library and
-   * charting platform. A breakout rule compares the current bar against the
-   * PREVIOUS bar's band, which is where the one-bar offset belongs.
-   *
-   * Upper/Middle/Lower are bit-identical to MAX(high,N)/MIDPRICE(N)/MIN(low,N).
-   */
-  /* Identify the minimum number of price bar needed
-   * to identify at least one output over the specified
-   * period.
-   */
   nbInitialElementNeeded = optInTimePeriod - 1;
-  /* Move up the start index if there is not
-   * enough initial data.
-   */
   if (startIdx < nbInitialElementNeeded) {
     startIdx = nbInitialElementNeeded;
   }
-  /* Make sure there is still something to evaluate. */
   if (startIdx > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* Proceed with the calculation for the requested range.
-   * Note that this algorithm allows the input and
-   * output to be the same buffer: every position written (outIdx) sits
-   * at or below trailingIdx, the oldest position any later bar reads.
-   *
-   * The highest high and lowest low of the window are cached with their
-   * indices; the window is rescanned only when a cached extremum drops
-   * out of it (same approach as MIN/MAX/WILLR and MIDPRICE).
-   */
   outIdx = 0;
   today = startIdx;
   trailingIdx = startIdx - nbInitialElementNeeded;
@@ -438,9 +410,6 @@ function donchianOpenImpl(
     trailingIdx += 1;
     today += 1;
   }
-  /* Keep the outBegIdx relative to the
-   * caller input before returning.
-   */
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;
   const capX = today - trailingIdx + 1;

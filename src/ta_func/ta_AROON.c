@@ -19,6 +19,7 @@
  *  -------------------------------------------------------------------
  *  MF       Mario Fortier
  *  AM       Adrian Michel <michel@pacbell.net>
+ *  CC       Claude Code (AI assistant)
  *
  * Change history:
  *
@@ -27,7 +28,10 @@
  *  120802 MF   Template creation.
  *  052603 MF   Adapt code to compile with .NET Managed C++
  *  050703 MF   Fix algorithm base on Adrian Michel bug report #748163
+ *  122326 MF,CC C and Rust batch run a block scan that carries the index
  */
+
+/* Using aroon_ALT1 for TA_ALT={BATCH,C} */
 
 TA_LIB_API int TA_AROON_Lookback( int optInTimePeriod )
 {
@@ -57,16 +61,26 @@ TA_LIB_API TA_RetCode TA_AROON( int    startIdx,
                                 double        outAroonDown[],
                                 double        outAroonUp[] )
 {
-   double lowest;
+   int local_sufHighestIdx[30];
+   int *sufHighestIdx = &local_sufHighestIdx[0];
+   int local_sufLowestIdx[30];
+   int *sufLowestIdx = &local_sufLowestIdx[0];
    double highest;
-   double tmp;
+   double lowest;
+   double tmpHigh;
+   double tmpLow;
    double factor;
    int outIdx;
-   int trailingIdx;
-   int lowestIdx;
-   int highestIdx;
+   int lookbackTotal;
    int today;
+   int blockStart;
+   int blockEnd;
+   int nbSuffix;
    int i;
+   int highestIdx;
+   int lowestIdx;
+   int windowHighIdx;
+   int windowLowIdx;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -90,96 +104,145 @@ TA_LIB_API TA_RetCode TA_AROON( int    startIdx,
    if( outAroonDown == outAroonUp )
       return TA_BAD_PARAM;
 
-   /* This function is using a speed optimized algorithm
-    * for the min/max logic.
-    *
-    * You might want to first look at how TA_MIN/TA_MAX works
-    * and this function will become easier to understand.
-    */
-   /* Move up the start index if there is not
-    * enough initial data.
-    */
-   if( startIdx < optInTimePeriod )
+   lookbackTotal = optInTimePeriod;
+   if( startIdx < lookbackTotal )
    {
-      startIdx = optInTimePeriod;
+      startIdx = lookbackTotal;
    }
-   /* Make sure there is still something to evaluate. */
    if( startIdx > endIdx )
    {
       *outBegIdx= 0;
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   /* Proceed with the calculation for the requested range.
-    * Note that this algorithm allows the input and
-    * output to be the same buffer.
+   /* A suffix is read by a later bar of the block only: a call of few bars
+    * needs few, and no allocation.
     */
+   nbSuffix = endIdx - startIdx;
+   if( nbSuffix > lookbackTotal )
+   {
+      nbSuffix = lookbackTotal;
+   }
+   if( (nbSuffix + 1) < 1 ) return TA_INTERNAL_ERROR(597);
+   if( (int)(nbSuffix + 1) > (int)(sizeof(local_sufHighestIdx)/sizeof(int)) )
+   {
+      sufHighestIdx = TA_Malloc( sizeof(int)*(nbSuffix + 1) );
+      if( !sufHighestIdx )
+      {
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      sufHighestIdx = &local_sufHighestIdx[0];
+   }
+   if( (nbSuffix + 1) < 1 ) return TA_INTERNAL_ERROR(598);
+   if( (int)(nbSuffix + 1) > (int)(sizeof(local_sufLowestIdx)/sizeof(int)) )
+   {
+      sufLowestIdx = TA_Malloc( sizeof(int)*(nbSuffix + 1) );
+      if( !sufLowestIdx )
+      {
+         if( sufHighestIdx != &local_sufHighestIdx[0] ) TA_Free( sufHighestIdx );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      sufLowestIdx = &local_sufLowestIdx[0];
+   }
    outIdx = 0;
    today = startIdx;
-   trailingIdx = startIdx - optInTimePeriod;
-   lowestIdx = -1;
-   highestIdx = -1;
-   lowest = 0.0;
-   highest = 0.0;
+   blockStart = startIdx - lookbackTotal;
    factor = (double)100.0 / (double)optInTimePeriod;
    while( today <= endIdx )
    {
-      /* Keep track of the lowestIdx */
-      tmp = inLow[today];
-      if( lowestIdx < trailingIdx )
-      {
-         lowestIdx = trailingIdx;
-         lowest = inLow[lowestIdx];
-         i = lowestIdx;
-         TA_UNROLL(4)
-         while( ++i <= today )
-         {
-            tmp = inLow[i];
-            if( tmp <= lowest )
-            {
-               lowestIdx = i;
-               lowest = tmp;
-            }
-         }
-      } else if( tmp <= lowest )
-      {
-         lowestIdx = today;
-         lowest = tmp;
-      }
-      /* Keep track of the highestIdx */
-      tmp = inHigh[today];
-      if( highestIdx < trailingIdx )
-      {
-         highestIdx = trailingIdx;
-         highest = inHigh[highestIdx];
-         i = highestIdx;
-         TA_UNROLL(4)
-         while( ++i <= today )
-         {
-            tmp = inHigh[i];
-            if( tmp >= highest )
-            {
-               highestIdx = i;
-               highest = tmp;
-            }
-         }
-      } else if( tmp >= highest )
-      {
-         highestIdx = today;
-         highest = tmp;
-      }
-      /* Note: Do not forget that input and output buffer can be the same,
-       *       so writing to the output is the last thing being done here.
+      /* Newest bar first with a strict compare here, oldest first below with a
+       * tie taken: the index is always that of the newest of equal bars.
        */
+      i = today;
+      highestIdx = i;
+      highest = inHigh[i];
+      lowestIdx = i;
+      lowest = inLow[i];
+      nbSuffix = endIdx - today;
+      if( nbSuffix > lookbackTotal )
+      {
+         nbSuffix = lookbackTotal;
+      }
+      blockEnd = today + nbSuffix;
+      TA_UNROLL(4)
+      while( i > blockStart + nbSuffix )
+      {
+         i -= 1;
+         tmpHigh = inHigh[i];
+         if( tmpHigh > highest )
+         {
+            highestIdx = i;
+            highest = tmpHigh;
+         }
+         tmpLow = inLow[i];
+         if( tmpLow < lowest )
+         {
+            lowestIdx = i;
+            lowest = tmpLow;
+         }
+      }
+      sufHighestIdx[nbSuffix] = highestIdx;
+      sufLowestIdx[nbSuffix] = lowestIdx;
+      TA_UNROLL(4)
+      while( i > blockStart )
+      {
+         i -= 1;
+         tmpHigh = inHigh[i];
+         if( tmpHigh > highest )
+         {
+            highestIdx = i;
+            highest = tmpHigh;
+         }
+         tmpLow = inLow[i];
+         if( tmpLow < lowest )
+         {
+            lowestIdx = i;
+            lowest = tmpLow;
+         }
+         sufHighestIdx[i - blockStart] = highestIdx;
+         sufLowestIdx[i - blockStart] = lowestIdx;
+      }
       outAroonUp[outIdx] = factor * (optInTimePeriod - (today - highestIdx));
       outAroonDown[outIdx] = factor * (optInTimePeriod - (today - lowestIdx));
       outIdx += 1;
-      trailingIdx += 1;
+      blockStart = today + 1;
       today += 1;
+      if( today <= blockEnd )
+      {
+         highestIdx = today;
+         highest = inHigh[today];
+         lowestIdx = today;
+         lowest = inLow[today];
+         i = 1;
+         while( today <= blockEnd )
+         {
+            tmpHigh = inHigh[today];
+            highest = (tmpHigh > highest) ? tmpHigh : highest;
+            highestIdx = (highest > tmpHigh) ? highestIdx : today;
+            tmpLow = inLow[today];
+            lowest = (tmpLow < lowest) ? tmpLow : lowest;
+            lowestIdx = (lowest < tmpLow) ? lowestIdx : today;
+            windowHighIdx = sufHighestIdx[i];
+            windowHighIdx = (highest < inHigh[windowHighIdx]) ? windowHighIdx : highestIdx;
+            windowLowIdx = sufLowestIdx[i];
+            windowLowIdx = (lowest > inLow[windowLowIdx]) ? windowLowIdx : lowestIdx;
+            /* In place, a write lands on a bar older than every index still to be read. */
+            outAroonUp[outIdx] = factor * (optInTimePeriod - (today - windowHighIdx));
+            outAroonDown[outIdx] = factor * (optInTimePeriod - (today - windowLowIdx));
+            outIdx += 1;
+            i += 1;
+            today += 1;
+         }
+      }
    }
-   /* Keep the outBegIdx relative to the
-    * caller input before returning.
-    */
+   if( sufHighestIdx != &local_sufHighestIdx[0] ) { TA_Free( sufHighestIdx ); sufHighestIdx = &local_sufHighestIdx[0]; }
+   if( sufLowestIdx != &local_sufLowestIdx[0] ) { TA_Free( sufLowestIdx ); sufLowestIdx = &local_sufLowestIdx[0]; }
    *outBegIdx= startIdx;
    *outNBElement= outIdx;
    return TA_SUCCESS;
@@ -195,16 +258,26 @@ TA_RetCode TA_S_AROON( int    startIdx,
                        double        outAroonDown[],
                        double        outAroonUp[] )
 {
-   double lowest;
+   int local_sufHighestIdx[30];
+   int *sufHighestIdx = &local_sufHighestIdx[0];
+   int local_sufLowestIdx[30];
+   int *sufLowestIdx = &local_sufLowestIdx[0];
    double highest;
-   double tmp;
+   double lowest;
+   double tmpHigh;
+   double tmpLow;
    double factor;
    int outIdx;
-   int trailingIdx;
-   int lowestIdx;
-   int highestIdx;
+   int lookbackTotal;
    int today;
+   int blockStart;
+   int blockEnd;
+   int nbSuffix;
    int i;
+   int highestIdx;
+   int lowestIdx;
+   int windowHighIdx;
+   int windowLowIdx;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -228,9 +301,10 @@ TA_RetCode TA_S_AROON( int    startIdx,
    if( outAroonDown == outAroonUp )
       return TA_BAD_PARAM;
 
-   if( startIdx < optInTimePeriod )
+   lookbackTotal = optInTimePeriod;
+   if( startIdx < lookbackTotal )
    {
-      startIdx = optInTimePeriod;
+      startIdx = lookbackTotal;
    }
    if( startIdx > endIdx )
    {
@@ -238,64 +312,127 @@ TA_RetCode TA_S_AROON( int    startIdx,
       *outNBElement= 0;
       return TA_SUCCESS;
    }
+   nbSuffix = endIdx - startIdx;
+   if( nbSuffix > lookbackTotal )
+   {
+      nbSuffix = lookbackTotal;
+   }
+   if( (nbSuffix + 1) < 1 ) return TA_INTERNAL_ERROR(597);
+   if( (int)(nbSuffix + 1) > (int)(sizeof(local_sufHighestIdx)/sizeof(int)) )
+   {
+      sufHighestIdx = TA_Malloc( sizeof(int)*(nbSuffix + 1) );
+      if( !sufHighestIdx )
+      {
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      sufHighestIdx = &local_sufHighestIdx[0];
+   }
+   if( (nbSuffix + 1) < 1 ) return TA_INTERNAL_ERROR(598);
+   if( (int)(nbSuffix + 1) > (int)(sizeof(local_sufLowestIdx)/sizeof(int)) )
+   {
+      sufLowestIdx = TA_Malloc( sizeof(int)*(nbSuffix + 1) );
+      if( !sufLowestIdx )
+      {
+         if( sufHighestIdx != &local_sufHighestIdx[0] ) TA_Free( sufHighestIdx );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      sufLowestIdx = &local_sufLowestIdx[0];
+   }
    outIdx = 0;
    today = startIdx;
-   trailingIdx = startIdx - optInTimePeriod;
-   lowestIdx = -1;
-   highestIdx = -1;
-   lowest = 0.0;
-   highest = 0.0;
+   blockStart = startIdx - lookbackTotal;
    factor = (double)100.0 / (double)optInTimePeriod;
    while( today <= endIdx )
    {
-      tmp = (double)inLow[today];
-      if( lowestIdx < trailingIdx )
+      i = today;
+      highestIdx = i;
+      highest = (double)inHigh[i];
+      lowestIdx = i;
+      lowest = (double)inLow[i];
+      nbSuffix = endIdx - today;
+      if( nbSuffix > lookbackTotal )
       {
-         lowestIdx = trailingIdx;
-         lowest = (double)inLow[lowestIdx];
-         i = lowestIdx;
-         TA_UNROLL(4)
-         while( ++i <= today )
-         {
-            tmp = (double)inLow[i];
-            if( tmp <= lowest )
-            {
-               lowestIdx = i;
-               lowest = tmp;
-            }
-         }
-      } else if( tmp <= lowest )
-      {
-         lowestIdx = today;
-         lowest = tmp;
+         nbSuffix = lookbackTotal;
       }
-      tmp = (double)inHigh[today];
-      if( highestIdx < trailingIdx )
+      blockEnd = today + nbSuffix;
+      TA_UNROLL(4)
+      while( i > blockStart + nbSuffix )
       {
-         highestIdx = trailingIdx;
-         highest = (double)inHigh[highestIdx];
-         i = highestIdx;
-         TA_UNROLL(4)
-         while( ++i <= today )
+         i -= 1;
+         tmpHigh = (double)inHigh[i];
+         if( tmpHigh > highest )
          {
-            tmp = (double)inHigh[i];
-            if( tmp >= highest )
-            {
-               highestIdx = i;
-               highest = tmp;
-            }
+            highestIdx = i;
+            highest = tmpHigh;
          }
-      } else if( tmp >= highest )
+         tmpLow = (double)inLow[i];
+         if( tmpLow < lowest )
+         {
+            lowestIdx = i;
+            lowest = tmpLow;
+         }
+      }
+      sufHighestIdx[nbSuffix] = highestIdx;
+      sufLowestIdx[nbSuffix] = lowestIdx;
+      TA_UNROLL(4)
+      while( i > blockStart )
       {
-         highestIdx = today;
-         highest = tmp;
+         i -= 1;
+         tmpHigh = (double)inHigh[i];
+         if( tmpHigh > highest )
+         {
+            highestIdx = i;
+            highest = tmpHigh;
+         }
+         tmpLow = (double)inLow[i];
+         if( tmpLow < lowest )
+         {
+            lowestIdx = i;
+            lowest = tmpLow;
+         }
+         sufHighestIdx[i - blockStart] = highestIdx;
+         sufLowestIdx[i - blockStart] = lowestIdx;
       }
       outAroonUp[outIdx] = factor * (optInTimePeriod - (today - highestIdx));
       outAroonDown[outIdx] = factor * (optInTimePeriod - (today - lowestIdx));
       outIdx += 1;
-      trailingIdx += 1;
+      blockStart = today + 1;
       today += 1;
+      if( today <= blockEnd )
+      {
+         highestIdx = today;
+         highest = (double)inHigh[today];
+         lowestIdx = today;
+         lowest = (double)inLow[today];
+         i = 1;
+         while( today <= blockEnd )
+         {
+            tmpHigh = (double)inHigh[today];
+            highest = (tmpHigh > highest) ? tmpHigh : highest;
+            highestIdx = (highest > tmpHigh) ? highestIdx : today;
+            tmpLow = (double)inLow[today];
+            lowest = (tmpLow < lowest) ? tmpLow : lowest;
+            lowestIdx = (lowest < tmpLow) ? lowestIdx : today;
+            windowHighIdx = sufHighestIdx[i];
+            windowHighIdx = (highest < (double)inHigh[windowHighIdx]) ? windowHighIdx : highestIdx;
+            windowLowIdx = sufLowestIdx[i];
+            windowLowIdx = (lowest > (double)inLow[windowLowIdx]) ? windowLowIdx : lowestIdx;
+            outAroonUp[outIdx] = factor * (optInTimePeriod - (today - windowHighIdx));
+            outAroonDown[outIdx] = factor * (optInTimePeriod - (today - windowLowIdx));
+            outIdx += 1;
+            i += 1;
+            today += 1;
+         }
+      }
    }
+   if( sufHighestIdx != &local_sufHighestIdx[0] ) { TA_Free( sufHighestIdx ); sufHighestIdx = &local_sufHighestIdx[0]; }
+   if( sufLowestIdx != &local_sufLowestIdx[0] ) { TA_Free( sufLowestIdx ); sufLowestIdx = &local_sufLowestIdx[0]; }
    *outBegIdx= startIdx;
    *outNBElement= outIdx;
    return TA_SUCCESS;

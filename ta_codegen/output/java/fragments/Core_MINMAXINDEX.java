@@ -12,6 +12,7 @@
  *  -------------------------------------------------------------------
  *  120906 AC   Creation (equal to MINMAX but outputs index)
  *  100526 MF,CC A tie names the newest bar from any start (#503)
+ *  122326 MF,CC C and Rust batch run a block scan that carries the index
  */
 
    /**

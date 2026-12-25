@@ -25,6 +25,7 @@
  *  -------------------------------------------------------------------
  *  120906 AC   Creation (equal to MINMAX but outputs index)
  *  100526 MF,CC A tie names the newest bar from any start (#503)
+ *  122326 MF,CC C and Rust batch run a block scan that carries the index
  */
 
 // Import types from parent module
@@ -111,20 +112,30 @@ impl Core {
             return RetCode::BadParam;
         }
         let mut startIdx = startIdx;
+        let mut local_sufHighestIdx: [i32; 30] = [0i32; 30];
+        let mut heap_sufHighestIdx: Vec<i32> = Vec::new();
+        let mut sufHighestIdx: &mut [i32] = &mut [];
+        let mut local_sufLowestIdx: [i32; 30] = [0i32; 30];
+        let mut heap_sufLowestIdx: Vec<i32> = Vec::new();
+        let mut sufLowestIdx: &mut [i32] = &mut [];
         let mut highest: f64 = 0.0_f64;
         let mut lowest: f64 = 0.0_f64;
         let mut tmpHigh: f64 = 0.0_f64;
         let mut tmpLow: f64 = 0.0_f64;
         let mut outIdx: usize = 0_usize;
-        let mut nbInitialElementNeeded: usize = 0_usize;
-        let mut trailingIdx: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
         let mut today: usize = 0_usize;
+        let mut blockStart: usize = 0_usize;
+        let mut blockEnd: usize = 0_usize;
+        let mut nbSuffix: usize = 0_usize;
         let mut i: usize = 0_usize;
         let mut highestIdx: i32 = 0_i32;
         let mut lowestIdx: i32 = 0_i32;
-        nbInitialElementNeeded = (optInTimePeriod - 1) as usize;
-        if startIdx < nbInitialElementNeeded {
-            startIdx = nbInitialElementNeeded;
+        let mut windowHighIdx: usize = 0_usize;
+        let mut windowLowIdx: usize = 0_usize;
+        lookbackTotal = (optInTimePeriod - 1) as usize;
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
         }
         if startIdx > endIdx {
             *outBegIdx = 0;
@@ -134,55 +145,158 @@ impl Core {
         let inReal = &inReal[..=endIdx];
         outIdx = 0;
         today = startIdx;
-        trailingIdx = startIdx - nbInitialElementNeeded;
-        highestIdx = -1;
-        highest = 0.0;
-        lowestIdx = -1;
-        lowest = 0.0;
-        while today <= endIdx {
-            tmpHigh = inReal[today];
-            tmpLow = tmpHigh;
-            if highestIdx < (trailingIdx as i32) {
-                // Newest bar first, and only a strictly better bar replaces it: a tie
-                // names the newest bar.
-                highestIdx = today as i32;
-                highest = tmpHigh;
-                i = today;
-                while i > trailingIdx {
-                    i -= 1;
-                    tmpHigh = inReal[i];
-                    if tmpHigh > highest {
-                        highestIdx = i as i32;
-                        highest = tmpHigh;
+        blockStart = startIdx - lookbackTotal;
+        // A short window costs less rescanned.
+        if optInTimePeriod < 5 {
+            highestIdx = -1;
+            highest = 0.0;
+            lowestIdx = -1;
+            lowest = 0.0;
+            while today <= endIdx {
+                tmpHigh = inReal[today];
+                tmpLow = tmpHigh;
+                if highestIdx < (blockStart as i32) {
+                    highestIdx = today as i32;
+                    highest = tmpHigh;
+                    i = today;
+                    while i > blockStart {
+                        i -= 1;
+                        tmpHigh = inReal[i];
+                        if tmpHigh > highest {
+                            highestIdx = i as i32;
+                            highest = tmpHigh;
+                        }
                     }
+                } else {
+                    highestIdx = std::hint::select_unpredictable(tmpHigh >= highest, today as i32, highestIdx);
+                    highest = std::hint::select_unpredictable(tmpHigh >= highest, tmpHigh, highest);
                 }
-            } else {
-                highestIdx = std::hint::select_unpredictable(tmpHigh >= highest, today as i32, highestIdx);
-                highest = std::hint::select_unpredictable(tmpHigh >= highest, tmpHigh, highest);
+                if lowestIdx < (blockStart as i32) {
+                    lowestIdx = today as i32;
+                    lowest = tmpLow;
+                    i = today;
+                    while i > blockStart {
+                        i -= 1;
+                        tmpLow = inReal[i];
+                        if tmpLow < lowest {
+                            lowestIdx = i as i32;
+                            lowest = tmpLow;
+                        }
+                    }
+                } else {
+                    lowestIdx = std::hint::select_unpredictable(tmpLow <= lowest, today as i32, lowestIdx);
+                    lowest = std::hint::select_unpredictable(tmpLow <= lowest, tmpLow, lowest);
+                }
+                outMaxIdx[outIdx] = highestIdx as i32;
+                outMinIdx[outIdx] = lowestIdx as i32;
+                outIdx += 1;
+                blockStart += 1;
+                today += 1;
             }
-            if lowestIdx < (trailingIdx as i32) {
-                // Newest bar first, and only a strictly better bar replaces it: a tie
-                // names the newest bar.
-                lowestIdx = today as i32;
-                lowest = tmpLow;
-                i = today;
-                while i > trailingIdx {
-                    i -= 1;
-                    tmpLow = inReal[i];
-                    if tmpLow < lowest {
-                        lowestIdx = i as i32;
-                        lowest = tmpLow;
-                    }
+            *outBegIdx = startIdx;
+            *outNBElement = outIdx;
+            return RetCode::Success;
+        }
+        // A suffix is read by a later bar of the block only: a call of few bars
+        // needs few, and no allocation.
+        nbSuffix = endIdx - startIdx;
+        if nbSuffix > lookbackTotal {
+            nbSuffix = lookbackTotal;
+        }
+        if nbSuffix + 1 < 1 { return RetCode::InternalError; }
+        if (nbSuffix + 1) as usize <= 30usize {
+            sufHighestIdx = &mut local_sufHighestIdx[..(nbSuffix + 1) as usize];
+        } else {
+            heap_sufHighestIdx = vec![0i32; (nbSuffix + 1) as usize];
+            sufHighestIdx = &mut heap_sufHighestIdx;
+        }
+        if nbSuffix + 1 < 1 { return RetCode::InternalError; }
+        if (nbSuffix + 1) as usize <= 30usize {
+            sufLowestIdx = &mut local_sufLowestIdx[..(nbSuffix + 1) as usize];
+        } else {
+            heap_sufLowestIdx = vec![0i32; (nbSuffix + 1) as usize];
+            sufLowestIdx = &mut heap_sufLowestIdx;
+        }
+        while today <= endIdx {
+            // Newest bar first with a strict compare here, oldest first below with a
+            // tie taken: the index is always that of the newest of equal bars.
+            i = today;
+            highestIdx = i as i32;
+            highest = inReal[i];
+            lowestIdx = i as i32;
+            lowest = inReal[i];
+            nbSuffix = endIdx - today;
+            if nbSuffix > lookbackTotal {
+                nbSuffix = lookbackTotal;
+            }
+            blockEnd = today + nbSuffix;
+            while i > blockStart + nbSuffix {
+                i -= 1;
+                tmpHigh = inReal[i];
+                if tmpHigh > highest {
+                    highestIdx = i as i32;
+                    highest = tmpHigh;
                 }
-            } else {
-                lowestIdx = std::hint::select_unpredictable(tmpLow <= lowest, today as i32, lowestIdx);
-                lowest = std::hint::select_unpredictable(tmpLow <= lowest, tmpLow, lowest);
+                tmpLow = inReal[i];
+                if tmpLow < lowest {
+                    lowestIdx = i as i32;
+                    lowest = tmpLow;
+                }
+            }
+            sufHighestIdx[nbSuffix] = highestIdx as i32;
+            sufLowestIdx[nbSuffix] = lowestIdx as i32;
+            while i > blockStart {
+                i -= 1;
+                tmpHigh = inReal[i];
+                if tmpHigh > highest {
+                    highestIdx = i as i32;
+                    highest = tmpHigh;
+                }
+                tmpLow = inReal[i];
+                if tmpLow < lowest {
+                    lowestIdx = i as i32;
+                    lowest = tmpLow;
+                }
+                sufHighestIdx[i - blockStart] = highestIdx as i32;
+                sufLowestIdx[i - blockStart] = lowestIdx as i32;
             }
             outMaxIdx[outIdx] = highestIdx as i32;
             outMinIdx[outIdx] = lowestIdx as i32;
             outIdx += 1;
-            trailingIdx += 1;
+            blockStart = today + 1;
             today += 1;
+            if today <= blockEnd {
+                highestIdx = today as i32;
+                highest = inReal[today];
+                lowestIdx = today as i32;
+                lowest = inReal[today];
+                i = 1;
+                if today <= blockEnd {
+                    let _wn: usize = blockEnd - today + 1;
+                    let _w0 = &inReal[today..][.._wn];
+                    let _w1 = &mut outMaxIdx[outIdx..][.._wn];
+                    let _w2 = &mut outMinIdx[outIdx..][.._wn];
+                    let _w3 = &sufHighestIdx[i..][.._wn];
+                    let _w4 = &sufLowestIdx[i..][.._wn];
+                    for _wk in 0.._wn {
+                        tmpHigh = _w0[_wk];
+                        highest = if tmpHigh > highest { tmpHigh } else { highest };
+                        highestIdx = if highest > tmpHigh { highestIdx } else { today as i32 };
+                        tmpLow = _w0[_wk];
+                        lowest = if tmpLow < lowest { tmpLow } else { lowest };
+                        lowestIdx = if lowest < tmpLow { lowestIdx } else { today as i32 };
+                        windowHighIdx = _w3[_wk] as usize;
+                        windowHighIdx = if highest < inReal[windowHighIdx] { windowHighIdx } else { highestIdx as usize };
+                        windowLowIdx = _w4[_wk] as usize;
+                        windowLowIdx = if lowest > inReal[windowLowIdx] { windowLowIdx } else { lowestIdx as usize };
+                        _w1[_wk] = windowHighIdx as i32;
+                        _w2[_wk] = windowLowIdx as i32;
+                        outIdx += 1;
+                        i += 1;
+                        today += 1;
+                    }
+                }
+            }
         }
         *outBegIdx = startIdx;
         *outNBElement = outIdx;
