@@ -25,6 +25,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  110726 MF,CC  First version (issue #583).
+ *  122326 MF,CC  The four RMA advance in one pass, without scratch arrays.
  */
 
 TA_LIB_API int TA_GATOR_Lookback( int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift )
@@ -138,6 +139,7 @@ TA_LIB_API int TA_GATOR_DisplayShift( int optInJawPeriod, int optInJawShift, int
    return (optInTeethShift < optInLipsShift) ? optInTeethShift : optInLipsShift;
 }
 
+TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_GATOR( int    startIdx,
                                 int    endIdx,
                                 const double inHigh[],
@@ -153,23 +155,34 @@ TA_LIB_API TA_RetCode TA_GATOR( int    startIdx,
                                 double        outUpper[],
                                 double        outLower[] )
 {
-   TA_RetCode retCode;
+   int today;
    int i;
-   int nbElement;
-   int maxBack;
+   int outIdx;
    int lookbackTotal;
-   int mpStartIdx;
-   int localStart;
-   int localEnd;
-   int backJaw;
-   int backTeethUpper;
-   int backTeethLower;
-   int backLips;
-   int tempBegIdx;
-   int tempNbElement;
-   double *tempMP;
-   double *tempA;
-   double *tempB;
+   int backUpper;
+   int backLower;
+   int lateUpperIdx;
+   int lateLowerIdx;
+   int lateUpperPeriod;
+   int nowUpperPeriod;
+   int lateLowerPeriod;
+   int nowLowerPeriod;
+   double medianPrice;
+   double periodTotal;
+   double lateUpper;
+   double lateUpperAlpha;
+   double lateUpperBeta;
+   double nowUpper;
+   double nowUpperAlpha;
+   double nowUpperBeta;
+   double lateLower;
+   double lateLowerAlpha;
+   double lateLowerBeta;
+   double nowLower;
+   double nowLowerAlpha;
+   double nowLowerBeta;
+   double spread;
+   double negSpread;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -214,149 +227,157 @@ TA_LIB_API TA_RetCode TA_GATOR( int    startIdx,
       return TA_BAD_PARAM;
 
    lookbackTotal = TA_GATOR_Lookback(optInJawPeriod,optInJawShift,optInTeethPeriod,optInTeethShift,optInLipsPeriod,optInLipsShift);
+   if( startIdx < lookbackTotal )
+   {
+      startIdx = lookbackTotal;
+   }
    /* Return before touching anything, so that an input which stops short of
     * endIdx is never read past its end.
     */
-   if( lookbackTotal > endIdx )
+   if( startIdx > endIdx )
    {
       *outBegIdx= 0;
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   if( startIdx < lookbackTotal )
-   {
-      startIdx = lookbackTotal;
-   }
-   backJaw = 0;
-   backTeethUpper = 0;
+   /* In each histogram one line is read back (late) and the other is read at
+    * the output's own bar (now). Both outputs are symmetric in the two.
+    */
    if( optInJawShift > optInTeethShift )
    {
-      backJaw = optInJawShift - optInTeethShift;
+      backUpper = optInJawShift - optInTeethShift;
+      lateUpperPeriod = optInJawPeriod;
+      nowUpperPeriod = optInTeethPeriod;
    } else 
    {
-      backTeethUpper = optInTeethShift - optInJawShift;
+      backUpper = optInTeethShift - optInJawShift;
+      lateUpperPeriod = optInTeethPeriod;
+      nowUpperPeriod = optInJawPeriod;
    }
-   backTeethLower = 0;
-   backLips = 0;
    if( optInTeethShift > optInLipsShift )
    {
-      backTeethLower = optInTeethShift - optInLipsShift;
+      backLower = optInTeethShift - optInLipsShift;
+      lateLowerPeriod = optInTeethPeriod;
+      nowLowerPeriod = optInLipsPeriod;
    } else 
    {
-      backLips = optInLipsShift - optInTeethShift;
+      backLower = optInLipsShift - optInTeethShift;
+      lateLowerPeriod = optInLipsPeriod;
+      nowLowerPeriod = optInTeethPeriod;
    }
-   maxBack = backJaw + backTeethUpper;
-   if( backTeethLower + backLips > maxBack )
-   {
-      maxBack = backTeethLower + backLips;
-   }
-   mpStartIdx = startIdx - lookbackTotal;
-   localStart = lookbackTotal;
-   localEnd = endIdx - mpStartIdx;
-   nbElement = endIdx - startIdx + 1;
-   tempMP = malloc((endIdx - mpStartIdx + 1) * sizeof(double));
-   if( !tempMP )
-   {
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return TA_ALLOC_ERR;
-   }
-   tempA = malloc((nbElement + maxBack) * sizeof(double));
-   if( !tempA )
-   {
-      free(tempMP);
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return TA_ALLOC_ERR;
-   }
-   tempB = malloc((nbElement + maxBack) * sizeof(double));
-   if( !tempB )
-   {
-      free(tempMP);
-      free(tempA);
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return TA_ALLOC_ERR;
-   }
-   /* Every price is consumed here, before any output is written: an output
-    * may be aliased onto inHigh or inLow.
+   /* Each line is exactly TA_RMA over the median price, bit for bit: keep
+    * rma.c's weights, seed order and one-statement step. Each seeds at its own
+    * lookback before the first bar it is read at, so from a given first output
+    * bar neither histogram depends on the line it does not read; the teeth is
+    * therefore advanced once per histogram.
     */
-   retCode = TA_MEDPRICE(mpStartIdx,endIdx,inHigh,inLow,&tempBegIdx,&tempNbElement,tempMP);
-   if( retCode != TA_SUCCESS )
+   lateUpperBeta = (double)(lateUpperPeriod - 1) / (double)lateUpperPeriod;
+   lateUpperAlpha = 1.0 - lateUpperBeta;
+   nowUpperBeta = (double)(nowUpperPeriod - 1) / (double)nowUpperPeriod;
+   nowUpperAlpha = 1.0 - nowUpperBeta;
+   lateLowerBeta = (double)(lateLowerPeriod - 1) / (double)lateLowerPeriod;
+   lateLowerAlpha = 1.0 - lateLowerBeta;
+   nowLowerBeta = (double)(nowLowerPeriod - 1) / (double)nowLowerPeriod;
+   nowLowerAlpha = 1.0 - nowLowerBeta;
+   lateUpperIdx = startIdx - backUpper;
+   lateLowerIdx = startIdx - backLower;
+   today = TA_RMA_Lookback(lateUpperPeriod);
+   today = lateUpperIdx - today;
+   periodTotal = 0.0;
+   for( i = 0; i < lateUpperPeriod; i += 1 )
    {
-      free(tempMP);
-      free(tempA);
-      free(tempB);
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return retCode;
+      periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+      today += 1;
    }
-   /* Each leg is its own rma call starting at its read-back bar and seeded at
-    * its own lookback before that, so from a given first output bar neither
-    * histogram depends on the line it does not read; the teeth is therefore
-    * computed once per histogram. A leg read back by `back` bars starts that
-    * many bars early, so element i of its buffer is the bar the output's
-    * element i pairs it with.
+   lateUpper = periodTotal / lateUpperPeriod;
+   while( today <= lateUpperIdx )
+   {
+      medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+      lateUpper = fma(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+      today += 1;
+   }
+   today = TA_RMA_Lookback(nowUpperPeriod);
+   today = startIdx - today;
+   periodTotal = 0.0;
+   for( i = 0; i < nowUpperPeriod; i += 1 )
+   {
+      periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+      today += 1;
+   }
+   nowUpper = periodTotal / nowUpperPeriod;
+   while( today <= startIdx )
+   {
+      medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+      nowUpper = fma(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+      today += 1;
+   }
+   today = TA_RMA_Lookback(lateLowerPeriod);
+   today = lateLowerIdx - today;
+   periodTotal = 0.0;
+   for( i = 0; i < lateLowerPeriod; i += 1 )
+   {
+      periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+      today += 1;
+   }
+   lateLower = periodTotal / lateLowerPeriod;
+   while( today <= lateLowerIdx )
+   {
+      medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+      lateLower = fma(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+      today += 1;
+   }
+   today = TA_RMA_Lookback(nowLowerPeriod);
+   today = startIdx - today;
+   periodTotal = 0.0;
+   for( i = 0; i < nowLowerPeriod; i += 1 )
+   {
+      periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+      today += 1;
+   }
+   nowLower = periodTotal / nowLowerPeriod;
+   while( today <= startIdx )
+   {
+      medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+      nowLower = fma(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+      today += 1;
+   }
+   /* An output may be aliased onto inHigh or inLow: no store lands on a bar
+    * still to be read. A zero spread must come out +0.0. Keep the select: gcc
+    * folds the literal 0.0 - fabs(x) into -fabs(x), which is -0.0 there. The
+    * smaller of the two differences is a single min; choosing which one to
+    * compute is a branch.
     */
-   retCode = TA_RMA(localStart - backJaw,localEnd,tempMP,optInJawPeriod,&tempBegIdx,&tempNbElement,tempA);
-   if( retCode != TA_SUCCESS )
+   outUpper[0] = fabs(lateUpper - nowUpper);
+   spread = lateLower - nowLower;
+   negSpread = nowLower - lateLower;
+   outLower[0] = TA_MIN_LT_UNPREDICTABLE(spread, negSpread);
+   outIdx = 1;
+   lateUpperIdx += 1;
+   lateLowerIdx += 1;
+   while( today <= endIdx )
    {
-      free(tempMP);
-      free(tempA);
-      free(tempB);
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return retCode;
+      medianPrice = (inHigh[lateUpperIdx] + inLow[lateUpperIdx]) / 2.0;
+      lateUpper = fma(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+      lateUpperIdx += 1;
+      medianPrice = (inHigh[lateLowerIdx] + inLow[lateLowerIdx]) / 2.0;
+      lateLower = fma(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+      lateLowerIdx += 1;
+      medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+      nowUpper = fma(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+      nowLower = fma(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+      today += 1;
+      outUpper[outIdx] = fabs(lateUpper - nowUpper);
+      spread = lateLower - nowLower;
+      negSpread = nowLower - lateLower;
+      outLower[outIdx] = TA_MIN_LT_UNPREDICTABLE(spread, negSpread);
+      outIdx += 1;
    }
-   retCode = TA_RMA(localStart - backTeethUpper,localEnd,tempMP,optInTeethPeriod,&tempBegIdx,&tempNbElement,tempB);
-   if( retCode != TA_SUCCESS )
-   {
-      free(tempMP);
-      free(tempA);
-      free(tempB);
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return retCode;
-   }
-   for( i = 0; i < nbElement; i += 1 )
-   {
-      outUpper[i] = fabs(tempA[i] - tempB[i]);
-   }
-   retCode = TA_RMA(localStart - backTeethLower,localEnd,tempMP,optInTeethPeriod,&tempBegIdx,&tempNbElement,tempA);
-   if( retCode != TA_SUCCESS )
-   {
-      free(tempMP);
-      free(tempA);
-      free(tempB);
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return retCode;
-   }
-   retCode = TA_RMA(localStart - backLips,localEnd,tempMP,optInLipsPeriod,&tempBegIdx,&tempNbElement,tempB);
-   if( retCode != TA_SUCCESS )
-   {
-      free(tempMP);
-      free(tempA);
-      free(tempB);
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return retCode;
-   }
-   /* A zero spread must come out +0.0. Keep the select: gcc folds the literal
-    * 0.0 - fabs(x) into -fabs(x), which is -0.0 there.
-    */
-   for( i = 0; i < nbElement; i += 1 )
-   {
-      outLower[i] = (tempA[i] < tempB[i]) ? tempA[i] - tempB[i] : tempB[i] - tempA[i];
-   }
-   free(tempMP);
-   free(tempA);
-   free(tempB);
    *outBegIdx= startIdx;
-   *outNBElement= nbElement;
+   *outNBElement= outIdx;
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
 TA_RetCode TA_S_GATOR( int    startIdx,
                        int    endIdx,
                        const float inHigh[],
@@ -372,23 +393,34 @@ TA_RetCode TA_S_GATOR( int    startIdx,
                        double        outUpper[],
                        double        outLower[] )
 {
-   TA_RetCode retCode;
+   int today;
    int i;
-   int nbElement;
-   int maxBack;
+   int outIdx;
    int lookbackTotal;
-   int mpStartIdx;
-   int localStart;
-   int localEnd;
-   int backJaw;
-   int backTeethUpper;
-   int backTeethLower;
-   int backLips;
-   int tempBegIdx;
-   int tempNbElement;
-   double *tempMP;
-   double *tempA;
-   double *tempB;
+   int backUpper;
+   int backLower;
+   int lateUpperIdx;
+   int lateLowerIdx;
+   int lateUpperPeriod;
+   int nowUpperPeriod;
+   int lateLowerPeriod;
+   int nowLowerPeriod;
+   double medianPrice;
+   double periodTotal;
+   double lateUpper;
+   double lateUpperAlpha;
+   double lateUpperBeta;
+   double nowUpper;
+   double nowUpperAlpha;
+   double nowUpperBeta;
+   double lateLower;
+   double lateLowerAlpha;
+   double lateLowerBeta;
+   double nowLower;
+   double nowLowerAlpha;
+   double nowLowerBeta;
+   double spread;
+   double negSpread;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -433,130 +465,135 @@ TA_RetCode TA_S_GATOR( int    startIdx,
       return TA_BAD_PARAM;
 
    lookbackTotal = TA_GATOR_Lookback(optInJawPeriod,optInJawShift,optInTeethPeriod,optInTeethShift,optInLipsPeriod,optInLipsShift);
-   if( lookbackTotal > endIdx )
+   if( startIdx < lookbackTotal )
+   {
+      startIdx = lookbackTotal;
+   }
+   if( startIdx > endIdx )
    {
       *outBegIdx= 0;
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   if( startIdx < lookbackTotal )
-   {
-      startIdx = lookbackTotal;
-   }
-   backJaw = 0;
-   backTeethUpper = 0;
    if( optInJawShift > optInTeethShift )
    {
-      backJaw = optInJawShift - optInTeethShift;
+      backUpper = optInJawShift - optInTeethShift;
+      lateUpperPeriod = optInJawPeriod;
+      nowUpperPeriod = optInTeethPeriod;
    } else 
    {
-      backTeethUpper = optInTeethShift - optInJawShift;
+      backUpper = optInTeethShift - optInJawShift;
+      lateUpperPeriod = optInTeethPeriod;
+      nowUpperPeriod = optInJawPeriod;
    }
-   backTeethLower = 0;
-   backLips = 0;
    if( optInTeethShift > optInLipsShift )
    {
-      backTeethLower = optInTeethShift - optInLipsShift;
+      backLower = optInTeethShift - optInLipsShift;
+      lateLowerPeriod = optInTeethPeriod;
+      nowLowerPeriod = optInLipsPeriod;
    } else 
    {
-      backLips = optInLipsShift - optInTeethShift;
+      backLower = optInLipsShift - optInTeethShift;
+      lateLowerPeriod = optInLipsPeriod;
+      nowLowerPeriod = optInTeethPeriod;
    }
-   maxBack = backJaw + backTeethUpper;
-   if( backTeethLower + backLips > maxBack )
+   lateUpperBeta = (double)(lateUpperPeriod - 1) / (double)lateUpperPeriod;
+   lateUpperAlpha = 1.0 - lateUpperBeta;
+   nowUpperBeta = (double)(nowUpperPeriod - 1) / (double)nowUpperPeriod;
+   nowUpperAlpha = 1.0 - nowUpperBeta;
+   lateLowerBeta = (double)(lateLowerPeriod - 1) / (double)lateLowerPeriod;
+   lateLowerAlpha = 1.0 - lateLowerBeta;
+   nowLowerBeta = (double)(nowLowerPeriod - 1) / (double)nowLowerPeriod;
+   nowLowerAlpha = 1.0 - nowLowerBeta;
+   lateUpperIdx = startIdx - backUpper;
+   lateLowerIdx = startIdx - backLower;
+   today = TA_RMA_Lookback(lateUpperPeriod);
+   today = lateUpperIdx - today;
+   periodTotal = 0.0;
+   for( i = 0; i < lateUpperPeriod; i += 1 )
    {
-      maxBack = backTeethLower + backLips;
+      periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+      today += 1;
    }
-   mpStartIdx = startIdx - lookbackTotal;
-   localStart = lookbackTotal;
-   localEnd = endIdx - mpStartIdx;
-   nbElement = endIdx - startIdx + 1;
-   tempMP = malloc((endIdx - mpStartIdx + 1) * sizeof(double));
-   if( !tempMP )
+   lateUpper = periodTotal / lateUpperPeriod;
+   while( today <= lateUpperIdx )
    {
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return TA_ALLOC_ERR;
+      medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+      lateUpper = fma(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+      today += 1;
    }
-   tempA = malloc((nbElement + maxBack) * sizeof(double));
-   if( !tempA )
+   today = TA_RMA_Lookback(nowUpperPeriod);
+   today = startIdx - today;
+   periodTotal = 0.0;
+   for( i = 0; i < nowUpperPeriod; i += 1 )
    {
-      free(tempMP);
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return TA_ALLOC_ERR;
+      periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+      today += 1;
    }
-   tempB = malloc((nbElement + maxBack) * sizeof(double));
-   if( !tempB )
+   nowUpper = periodTotal / nowUpperPeriod;
+   while( today <= startIdx )
    {
-      free(tempMP);
-      free(tempA);
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return TA_ALLOC_ERR;
+      medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+      nowUpper = fma(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+      today += 1;
    }
-   retCode = TA_S_MEDPRICE(mpStartIdx,endIdx,inHigh,inLow,&tempBegIdx,&tempNbElement,tempMP);
-   if( retCode != TA_SUCCESS )
+   today = TA_RMA_Lookback(lateLowerPeriod);
+   today = lateLowerIdx - today;
+   periodTotal = 0.0;
+   for( i = 0; i < lateLowerPeriod; i += 1 )
    {
-      free(tempMP);
-      free(tempA);
-      free(tempB);
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return retCode;
+      periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+      today += 1;
    }
-   retCode = TA_RMA(localStart - backJaw,localEnd,tempMP,optInJawPeriod,&tempBegIdx,&tempNbElement,tempA);
-   if( retCode != TA_SUCCESS )
+   lateLower = periodTotal / lateLowerPeriod;
+   while( today <= lateLowerIdx )
    {
-      free(tempMP);
-      free(tempA);
-      free(tempB);
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return retCode;
+      medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+      lateLower = fma(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+      today += 1;
    }
-   retCode = TA_RMA(localStart - backTeethUpper,localEnd,tempMP,optInTeethPeriod,&tempBegIdx,&tempNbElement,tempB);
-   if( retCode != TA_SUCCESS )
+   today = TA_RMA_Lookback(nowLowerPeriod);
+   today = startIdx - today;
+   periodTotal = 0.0;
+   for( i = 0; i < nowLowerPeriod; i += 1 )
    {
-      free(tempMP);
-      free(tempA);
-      free(tempB);
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return retCode;
+      periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+      today += 1;
    }
-   for( i = 0; i < nbElement; i += 1 )
+   nowLower = periodTotal / nowLowerPeriod;
+   while( today <= startIdx )
    {
-      outUpper[i] = fabs(tempA[i] - tempB[i]);
+      medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+      nowLower = fma(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+      today += 1;
    }
-   retCode = TA_RMA(localStart - backTeethLower,localEnd,tempMP,optInTeethPeriod,&tempBegIdx,&tempNbElement,tempA);
-   if( retCode != TA_SUCCESS )
+   outUpper[0] = fabs(lateUpper - nowUpper);
+   spread = lateLower - nowLower;
+   negSpread = nowLower - lateLower;
+   outLower[0] = (spread < negSpread) ? spread : negSpread;
+   outIdx = 1;
+   lateUpperIdx += 1;
+   lateLowerIdx += 1;
+   while( today <= endIdx )
    {
-      free(tempMP);
-      free(tempA);
-      free(tempB);
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return retCode;
+      medianPrice = ((double)inHigh[lateUpperIdx] + (double)inLow[lateUpperIdx]) / 2.0;
+      lateUpper = fma(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+      lateUpperIdx += 1;
+      medianPrice = ((double)inHigh[lateLowerIdx] + (double)inLow[lateLowerIdx]) / 2.0;
+      lateLower = fma(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+      lateLowerIdx += 1;
+      medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+      nowUpper = fma(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+      nowLower = fma(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+      today += 1;
+      outUpper[outIdx] = fabs(lateUpper - nowUpper);
+      spread = lateLower - nowLower;
+      negSpread = nowLower - lateLower;
+      outLower[outIdx] = (spread < negSpread) ? spread : negSpread;
+      outIdx += 1;
    }
-   retCode = TA_RMA(localStart - backLips,localEnd,tempMP,optInLipsPeriod,&tempBegIdx,&tempNbElement,tempB);
-   if( retCode != TA_SUCCESS )
-   {
-      free(tempMP);
-      free(tempA);
-      free(tempB);
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return retCode;
-   }
-   for( i = 0; i < nbElement; i += 1 )
-   {
-      outLower[i] = (tempA[i] < tempB[i]) ? tempA[i] - tempB[i] : tempB[i] - tempA[i];
-   }
-   free(tempMP);
-   free(tempA);
-   free(tempB);
    *outBegIdx= startIdx;
-   *outNBElement= nbElement;
+   *outNBElement= outIdx;
    return TA_SUCCESS;
 }
 
@@ -575,603 +612,101 @@ struct TA_GATOR_Stream {
    int optInTeethShift;
    int optInLipsPeriod;
    int optInLipsShift;
-   TA_MEDPRICE_Stream *sub0;
-   TA_RMA_Stream *sub1;
-   TA_RMA_Stream *sub2;
-   TA_RMA_Stream *sub3;
-   TA_RMA_Stream *sub4;
-   int lagPos0;
-   int lagCap0;
-   double *lagBuf0;
-   int lagPos1;
-   int lagCap1;
-   double *lagBuf1;
-   int lagPos2;
-   int lagCap2;
-   double *lagBuf2;
-   int lagPos3;
-   int lagCap3;
-   double *lagBuf3;
+   double lateUpper;
+   double pad_0;
+   double lateUpperAlpha;
+   double lateUpperBeta;
+   double pad_1;
+   double nowUpper;
+   double pad_2;
+   double nowUpperAlpha;
+   double nowUpperBeta;
+   double pad_3;
+   double lateLower;
+   double pad_4;
+   double lateLowerAlpha;
+   double lateLowerBeta;
+   double pad_5;
+   double nowLower;
+   double pad_6;
+   double nowLowerAlpha;
+   double nowLowerBeta;
+   int ringPos_lateLowerIdx;
+   int ringCap_lateLowerIdx;
+   double *ring_lateLowerIdx_derived;
+   int ringPos_lateUpperIdx;
+   int ringCap_lateUpperIdx;
+   double *ring_lateUpperIdx_derived;
 };
 
 /* Private function, not in public API. */
-static TA_RetCode TA_GATOR_StepImpl( struct TA_GATOR_Stream *sp, double inHigh, double inLow, double *outUpper, double *outLower )
+static void TA_GATOR_ReleaseImpl( struct TA_GATOR_Stream *sp )
 {
-   double cur_tempMP = 0.0;
-   double cur_tempA = 0.0;
-   double cur_tempB = 0.0;
-   double cur_outUpper = 0.0;
-   double cur_outLower = 0.0;
-   double lagIn0 = 0.0;
-   double lagTap0_0 = 0.0;
-   double lagIn1 = 0.0;
-   double lagTap1_0 = 0.0;
-   double lagIn2 = 0.0;
-   double lagTap2_0 = 0.0;
-   double lagIn3 = 0.0;
-   double lagTap3_0 = 0.0;
-   int lagCapL0 = 0;
-   int lagPosL0 = 0;
-   int lagCapL1 = 0;
-   int lagPosL1 = 0;
-   int lagCapL2 = 0;
-   int lagPosL2 = 0;
-   int lagCapL3 = 0;
-   int lagPosL3 = 0;
-
-
-   /* Pipeline the new bar through the sub-streams (batch tail order). */
-   {
-      TA_RetCode subRc = TA_MEDPRICE_Update( sp->sub0, inHigh, inLow, &cur_tempMP );
-      if( subRc != TA_SUCCESS ) return subRc;
-   }
-   {
-      TA_RetCode subRc = TA_RMA_Update( sp->sub1, cur_tempMP, &cur_tempA );
-      if( subRc != TA_SUCCESS ) return subRc;
-   }
-   lagIn0 = cur_tempA;
-   {
-      TA_RetCode subRc = TA_RMA_Update( sp->sub2, cur_tempMP, &cur_tempB );
-      if( subRc != TA_SUCCESS ) return subRc;
-   }
-   lagIn1 = cur_tempB;
-   /* Combine map (batch tail, per bar). */
-   lagTap0_0 = sp->lagBuf0[sp->lagPos0];
-   lagTap0_0 = (sp->lagCap0 == 0) ? lagIn0 : lagTap0_0;
-   lagTap1_0 = sp->lagBuf1[sp->lagPos1];
-   lagTap1_0 = (sp->lagCap1 == 0) ? lagIn1 : lagTap1_0;
-   cur_outUpper = fabs(lagTap0_0 - lagTap1_0);
-   {
-      TA_RetCode subRc = TA_RMA_Update( sp->sub3, cur_tempMP, &cur_tempA );
-      if( subRc != TA_SUCCESS ) return subRc;
-   }
-   lagIn2 = cur_tempA;
-   {
-      TA_RetCode subRc = TA_RMA_Update( sp->sub4, cur_tempMP, &cur_tempB );
-      if( subRc != TA_SUCCESS ) return subRc;
-   }
-   lagIn3 = cur_tempB;
-   /* Combine map (batch tail, per bar). */
-   lagTap2_0 = sp->lagBuf2[sp->lagPos2];
-   lagTap2_0 = (sp->lagCap2 == 0) ? lagIn2 : lagTap2_0;
-   lagTap3_0 = sp->lagBuf3[sp->lagPos3];
-   lagTap3_0 = (sp->lagCap3 == 0) ? lagIn3 : lagTap3_0;
-   cur_outLower = (lagTap2_0 < lagTap3_0) ? lagTap2_0 - lagTap3_0 : lagTap3_0 - lagTap2_0;
-   lagCapL0 = sp->lagCap0;
-   lagPosL0 = sp->lagPos0;
-   sp->lagBuf0[lagPosL0] = lagIn0;
-   lagPosL0 = lagPosL0 + 1;
-   if( lagPosL0 >= lagCapL0 )
-   {
-      lagPosL0 = 0;
-   }
-   sp->lagPos0 = lagPosL0;
-   lagCapL1 = sp->lagCap1;
-   lagPosL1 = sp->lagPos1;
-   sp->lagBuf1[lagPosL1] = lagIn1;
-   lagPosL1 = lagPosL1 + 1;
-   if( lagPosL1 >= lagCapL1 )
-   {
-      lagPosL1 = 0;
-   }
-   sp->lagPos1 = lagPosL1;
-   lagCapL2 = sp->lagCap2;
-   lagPosL2 = sp->lagPos2;
-   sp->lagBuf2[lagPosL2] = lagIn2;
-   lagPosL2 = lagPosL2 + 1;
-   if( lagPosL2 >= lagCapL2 )
-   {
-      lagPosL2 = 0;
-   }
-   sp->lagPos2 = lagPosL2;
-   lagCapL3 = sp->lagCap3;
-   lagPosL3 = sp->lagPos3;
-   sp->lagBuf3[lagPosL3] = lagIn3;
-   lagPosL3 = lagPosL3 + 1;
-   if( lagPosL3 >= lagCapL3 )
-   {
-      lagPosL3 = 0;
-   }
-   sp->lagPos3 = lagPosL3;
-   *outUpper = cur_outUpper;
-   *outLower = cur_outLower;
-   return TA_SUCCESS;
+   if( !sp ) return;
+   if( sp->ring_lateLowerIdx_derived ) TA_Free( sp->ring_lateLowerIdx_derived );
+   if( sp->ring_lateUpperIdx_derived ) TA_Free( sp->ring_lateUpperIdx_derived );
+   TA_Free( sp );
 }
 
-static TA_OPEN_INLINE TA_RetCode TA_GATOR_OpenBody( struct TA_GATOR_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, int *outBegIdx, int *outNBElement, double outUpper[], double outLower[], int outStride )
+/* Private function, not in public API. */
+static TA_FMA_STEP_INLINE void TA_GATOR_StepImpl( struct TA_GATOR_Stream *sp, double inHigh, double inLow, double *outUpper, double *outLower )
+{
+   double medianPrice;
+   double spread;
+   double negSpread;
+   int ringPosL_lateLowerIdx;
+   int ringPosL_lateUpperIdx;
+   double lateLower;
+   double nowLower;
+
+   lateLower = sp->lateLower;
+   nowLower = sp->nowLower;
+   if( sp->ringCap_lateLowerIdx == 0 )
+   {
+      sp->ring_lateLowerIdx_derived[0] = (inHigh + inLow) / 2.0;
+   }
+   if( sp->ringCap_lateUpperIdx == 0 )
+   {
+      sp->ring_lateUpperIdx_derived[0] = (inHigh + inLow) / 2.0;
+   }
+   medianPrice = sp->ring_lateUpperIdx_derived[sp->ringPos_lateUpperIdx];
+   sp->lateUpper = fma(sp->lateUpperBeta, sp->lateUpper, sp->lateUpperAlpha * medianPrice);
+   medianPrice = sp->ring_lateLowerIdx_derived[sp->ringPos_lateLowerIdx];
+   lateLower = fma(sp->lateLowerBeta, lateLower, sp->lateLowerAlpha * medianPrice);
+   medianPrice = (inHigh + inLow) / 2.0;
+   sp->nowUpper = fma(sp->nowUpperBeta, sp->nowUpper, sp->nowUpperAlpha * medianPrice);
+   nowLower = fma(sp->nowLowerBeta, nowLower, sp->nowLowerAlpha * medianPrice);
+   *outUpper= fabs(sp->lateUpper - sp->nowUpper);
+   spread = lateLower - nowLower;
+   negSpread = nowLower - lateLower;
+   *outLower= TA_MIN_LT_UNPREDICTABLE(spread, negSpread);
+   sp->cur_outUpper = *outUpper;
+   sp->cur_outLower = *outLower;
+   ringPosL_lateLowerIdx = sp->ringPos_lateLowerIdx;
+   sp->ring_lateLowerIdx_derived[ringPosL_lateLowerIdx] = medianPrice;
+   ringPosL_lateLowerIdx = ringPosL_lateLowerIdx + 1;
+   if( ringPosL_lateLowerIdx >= sp->ringCap_lateLowerIdx )
+   {
+      ringPosL_lateLowerIdx = 0;
+   }
+   sp->ringPos_lateLowerIdx = ringPosL_lateLowerIdx;
+   ringPosL_lateUpperIdx = sp->ringPos_lateUpperIdx;
+   sp->ring_lateUpperIdx_derived[ringPosL_lateUpperIdx] = medianPrice;
+   ringPosL_lateUpperIdx = ringPosL_lateUpperIdx + 1;
+   if( ringPosL_lateUpperIdx >= sp->ringCap_lateUpperIdx )
+   {
+      ringPosL_lateUpperIdx = 0;
+   }
+   sp->ringPos_lateUpperIdx = ringPosL_lateUpperIdx;
+   sp->lateLower = lateLower;
+   sp->nowLower = nowLower;
+}
+
+static TA_FMA_STEP_INLINE TA_RetCode TA_GATOR_OpenImpl( struct TA_GATOR_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, int *outBegIdx, int *outNBElement, double outUpper[], double outLower[], int outStride )
 {
    struct TA_GATOR_Stream *sp;
    int endIdx;
-   int dummyBegIdx;
-   int dummyNBElement;
-   TA_RetCode subRc;
-   double *sc_outUpper;
-   double *sc_outLower;
-   TA_MEDPRICE_Stream *sub0;
-   TA_RMA_Stream *sub1;
-   TA_RMA_Stream *sub2;
-   TA_RMA_Stream *sub3;
-   TA_RMA_Stream *sub4;
-   double *lagBuf0;
-   int lagCap0;
-   int lagPos0;
-   int lagD0_0;
-   double *lagBuf1;
-   int lagCap1;
-   int lagPos1;
-   int lagD1_0;
-   double *lagBuf2;
-   int lagCap2;
-   int lagPos2;
-   int lagD2_0;
-   double *lagBuf3;
-   int lagCap3;
-   int lagPos3;
-   int lagD3_0;
-   int lagNb0;
-   int lagNb1;
-   int lagNb2;
-   int lagNb3;
 
-   endIdx = historyLen - 1;
-   dummyBegIdx = 0;
-   dummyNBElement = 0;
-   subRc = TA_SUCCESS;
-   sub0 = NULL;
-   sub1 = NULL;
-   sub2 = NULL;
-   sub3 = NULL;
-   sub4 = NULL;
-   lagBuf0 = NULL;
-   lagCap0 = 0;
-   lagPos0 = 0;
-   lagD0_0 = 0;
-   lagBuf1 = NULL;
-   lagCap1 = 0;
-   lagPos1 = 0;
-   lagD1_0 = 0;
-   lagBuf2 = NULL;
-   lagCap2 = 0;
-   lagPos2 = 0;
-   lagD2_0 = 0;
-   lagBuf3 = NULL;
-   lagCap3 = 0;
-   lagPos3 = 0;
-   lagD3_0 = 0;
-   lagNb0 = 0;
-   lagNb1 = 0;
-   lagNb2 = 0;
-   lagNb3 = 0;
-   if( outStride ) sc_outUpper = outUpper;
-   else
-   {
-      sc_outUpper = (double *)TA_Malloc( sizeof(double) * (size_t)historyLen );
-      if( !sc_outUpper ) { return TA_ALLOC_ERR; }
-   }
-   if( outStride ) sc_outLower = outLower;
-   else
-   {
-      sc_outLower = (double *)TA_Malloc( sizeof(double) * (size_t)historyLen );
-      if( !sc_outLower ) { TA_Free( sc_outUpper ); return TA_ALLOC_ERR; }
-   }
-
-   {
-      TA_RetCode retCode;
-      int i;
-      int nbElement;
-      int maxBack;
-      int lookbackTotal;
-      int mpStartIdx;
-      int localStart;
-      int localEnd;
-      int backJaw;
-      int backTeethUpper;
-      int backTeethLower;
-      int backLips;
-      int tempBegIdx;
-      int tempNbElement;
-      double *tempMP;
-      double *tempA;
-      double *tempB;
-      lookbackTotal = TA_GATOR_Lookback(optInJawPeriod,optInJawShift,optInTeethPeriod,optInTeethShift,optInLipsPeriod,optInLipsShift);
-      /* Return before touching anything, so that an input which stops short of
-       * endIdx is never read past its end.
-       */
-      if( lookbackTotal > endIdx )
-      {
-         dummyBegIdx = 0;
-         dummyNBElement = 0;
-         *outBegIdx = 0; *outNBElement = 0;
-         TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-         return TA_INSUFFICIENT_HISTORY;
-      }
-      if( startIdx < lookbackTotal )
-      {
-         startIdx = lookbackTotal;
-      }
-      backJaw = 0;
-      backTeethUpper = 0;
-      if( optInJawShift > optInTeethShift )
-      {
-         backJaw = optInJawShift - optInTeethShift;
-      } else 
-      {
-         backTeethUpper = optInTeethShift - optInJawShift;
-      }
-      backTeethLower = 0;
-      backLips = 0;
-      if( optInTeethShift > optInLipsShift )
-      {
-         backTeethLower = optInTeethShift - optInLipsShift;
-      } else 
-      {
-         backLips = optInLipsShift - optInTeethShift;
-      }
-      maxBack = backJaw + backTeethUpper;
-      if( backTeethLower + backLips > maxBack )
-      {
-         maxBack = backTeethLower + backLips;
-      }
-      mpStartIdx = startIdx - lookbackTotal;
-      localStart = lookbackTotal;
-      localEnd = endIdx - mpStartIdx;
-      nbElement = endIdx - startIdx + 1;
-      tempMP = malloc((endIdx - mpStartIdx + 1) * sizeof(double));
-      if( !tempMP )
-      {
-         TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-         return TA_ALLOC_ERR;
-      }
-      tempA = malloc((nbElement + maxBack) * sizeof(double));
-      if( !tempA )
-      {
-         free( tempMP ); TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-         return TA_ALLOC_ERR;
-      }
-      tempB = malloc((nbElement + maxBack) * sizeof(double));
-      if( !tempB )
-      {
-         free( tempMP ); free( tempA ); TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-         return TA_ALLOC_ERR;
-      }
-      /* Every price is consumed here, before any output is written: an output
-       * may be aliased onto inHigh or inLow.
-       */
-      /* Sub-stream 0: medprice over `inHigh, inLow`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      {
-         subRc = TA_MEDPRICE_OpenAndFillInternal( &sub0, inHigh, inLow, (mpStartIdx), (endIdx) + 1, &tempBegIdx, &tempNbElement, tempMP );
-         if( TA_UNLIKELY(subRc != TA_SUCCESS) )
-         {
-            free(tempMP);
-            free(tempA);
-            free(tempB);
-            TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-            return subRc;
-         }
-      }
-      retCode = subRc;
-      if( retCode != TA_SUCCESS )
-      {
-         free(tempMP);
-         free(tempA);
-         free(tempB);
-         dummyBegIdx = 0;
-         dummyNBElement = 0;
-         TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-         return retCode;
-      }
-      /* Each leg is its own rma call starting at its read-back bar and seeded at
-       * its own lookback before that, so from a given first output bar neither
-       * histogram depends on the line it does not read; the teeth is therefore
-       * computed once per histogram. A leg read back by `back` bars starts that
-       * many bars early, so element i of its buffer is the bar the output's
-       * element i pairs it with.
-       */
-      /* Sub-stream 1: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      {
-         subRc = TA_RMA_OpenAndFillInternal( &sub1, tempMP, (localStart - backJaw), (localEnd) + 1, optInJawPeriod, &tempBegIdx, &tempNbElement, tempA );
-         if( TA_UNLIKELY(subRc != TA_SUCCESS) )
-         {
-            free(tempMP);
-            free(tempA);
-            free(tempB);
-            TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-            return subRc;
-         }
-      }
-      retCode = subRc;
-      if( retCode != TA_SUCCESS )
-      {
-         free(tempMP);
-         free(tempA);
-         free(tempB);
-         dummyBegIdx = 0;
-         dummyNBElement = 0;
-         TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-         return retCode;
-      }
-      lagNb0 = tempNbElement;
-      /* Sub-stream 2: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      {
-         subRc = TA_RMA_OpenAndFillInternal( &sub2, tempMP, (localStart - backTeethUpper), (localEnd) + 1, optInTeethPeriod, &tempBegIdx, &tempNbElement, tempB );
-         if( TA_UNLIKELY(subRc != TA_SUCCESS) )
-         {
-            free(tempMP);
-            free(tempA);
-            free(tempB);
-            TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-            return subRc;
-         }
-      }
-      retCode = subRc;
-      if( retCode != TA_SUCCESS )
-      {
-         free(tempMP);
-         free(tempA);
-         free(tempB);
-         dummyBegIdx = 0;
-         dummyNBElement = 0;
-         TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-         return retCode;
-      }
-      lagNb1 = tempNbElement;
-      if( TA_UNLIKELY(nbElement < 1) )
-      {
-         free(tempMP);
-         free(tempA);
-         free(tempB);
-         *outBegIdx = 0; *outNBElement = 0; TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-         return TA_INSUFFICIENT_HISTORY;
-      }
-      lagD0_0 = lagNb0 - nbElement;
-      if( TA_UNLIKELY(lagD0_0 < 0 || lagD0_0 > lagNb0 - 1) )
-      {
-         free(tempMP);
-         free(tempA);
-         free(tempB);
-         TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-         return TA_INTERNAL_ERROR(522);
-      }
-      lagD1_0 = lagNb1 - nbElement;
-      if( TA_UNLIKELY(lagD1_0 < 0 || lagD1_0 > lagNb1 - 1) )
-      {
-         free(tempMP);
-         free(tempA);
-         free(tempB);
-         TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-         return TA_INTERNAL_ERROR(523);
-      }
-      lagCap0 = lagD0_0;
-      lagBuf0 = (double *)TA_Malloc( sizeof(double) * (size_t)(lagCap0 > 0 ? lagCap0 : 1) );
-      if( TA_UNLIKELY(!lagBuf0) )
-      {
-         free(tempMP);
-         free(tempA);
-         free(tempB);
-         TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-         return TA_ALLOC_ERR;
-      }
-      lagBuf0[0] = 0.0;
-      memcpy( lagBuf0, tempA + (lagNb0 - lagCap0), sizeof(double) * (size_t)lagCap0 );
-      lagPos0 = 0;
-      lagCap1 = lagD1_0;
-      lagBuf1 = (double *)TA_Malloc( sizeof(double) * (size_t)(lagCap1 > 0 ? lagCap1 : 1) );
-      if( TA_UNLIKELY(!lagBuf1) )
-      {
-         free(tempMP);
-         free(tempA);
-         free(tempB);
-         TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-         return TA_ALLOC_ERR;
-      }
-      lagBuf1[0] = 0.0;
-      memcpy( lagBuf1, tempB + (lagNb1 - lagCap1), sizeof(double) * (size_t)lagCap1 );
-      lagPos1 = 0;
-      for( i = 0; i < nbElement; i += 1 )
-      {
-         sc_outUpper[i] = fabs(tempA[i] - tempB[i]);
-      }
-      /* Sub-stream 3: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      {
-         subRc = TA_RMA_OpenAndFillInternal( &sub3, tempMP, (localStart - backTeethLower), (localEnd) + 1, optInTeethPeriod, &tempBegIdx, &tempNbElement, tempA );
-         if( TA_UNLIKELY(subRc != TA_SUCCESS) )
-         {
-            free(tempMP);
-            free(tempA);
-            free(tempB);
-            TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-            return subRc;
-         }
-      }
-      retCode = subRc;
-      if( retCode != TA_SUCCESS )
-      {
-         free(tempMP);
-         free(tempA);
-         free(tempB);
-         dummyBegIdx = 0;
-         dummyNBElement = 0;
-         TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-         return retCode;
-      }
-      lagNb2 = tempNbElement;
-      /* Sub-stream 4: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      {
-         subRc = TA_RMA_OpenAndFillInternal( &sub4, tempMP, (localStart - backLips), (localEnd) + 1, optInLipsPeriod, &tempBegIdx, &tempNbElement, tempB );
-         if( TA_UNLIKELY(subRc != TA_SUCCESS) )
-         {
-            free(tempMP);
-            free(tempA);
-            free(tempB);
-            TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-            return subRc;
-         }
-      }
-      retCode = subRc;
-      if( retCode != TA_SUCCESS )
-      {
-         free(tempMP);
-         free(tempA);
-         free(tempB);
-         dummyBegIdx = 0;
-         dummyNBElement = 0;
-         TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-         return retCode;
-      }
-      lagNb3 = tempNbElement;
-      /* A zero spread must come out +0.0. Keep the select: gcc folds the literal
-       * 0.0 - fabs(x) into -fabs(x), which is -0.0 there.
-       */
-      if( TA_UNLIKELY(nbElement < 1) )
-      {
-         free(tempMP);
-         free(tempA);
-         free(tempB);
-         *outBegIdx = 0; *outNBElement = 0; TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-         return TA_INSUFFICIENT_HISTORY;
-      }
-      lagD2_0 = lagNb2 - nbElement;
-      if( TA_UNLIKELY(lagD2_0 < 0 || lagD2_0 > lagNb2 - 1) )
-      {
-         free(tempMP);
-         free(tempA);
-         free(tempB);
-         TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-         return TA_INTERNAL_ERROR(524);
-      }
-      lagD3_0 = lagNb3 - nbElement;
-      if( TA_UNLIKELY(lagD3_0 < 0 || lagD3_0 > lagNb3 - 1) )
-      {
-         free(tempMP);
-         free(tempA);
-         free(tempB);
-         TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-         return TA_INTERNAL_ERROR(525);
-      }
-      lagCap2 = lagD2_0;
-      lagBuf2 = (double *)TA_Malloc( sizeof(double) * (size_t)(lagCap2 > 0 ? lagCap2 : 1) );
-      if( TA_UNLIKELY(!lagBuf2) )
-      {
-         free(tempMP);
-         free(tempA);
-         free(tempB);
-         TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-         return TA_ALLOC_ERR;
-      }
-      lagBuf2[0] = 0.0;
-      memcpy( lagBuf2, tempA + (lagNb2 - lagCap2), sizeof(double) * (size_t)lagCap2 );
-      lagPos2 = 0;
-      lagCap3 = lagD3_0;
-      lagBuf3 = (double *)TA_Malloc( sizeof(double) * (size_t)(lagCap3 > 0 ? lagCap3 : 1) );
-      if( TA_UNLIKELY(!lagBuf3) )
-      {
-         free(tempMP);
-         free(tempA);
-         free(tempB);
-         TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 );
-         return TA_ALLOC_ERR;
-      }
-      lagBuf3[0] = 0.0;
-      memcpy( lagBuf3, tempB + (lagNb3 - lagCap3), sizeof(double) * (size_t)lagCap3 );
-      lagPos3 = 0;
-      for( i = 0; i < nbElement; i += 1 )
-      {
-         sc_outLower[i] = (tempA[i] < tempB[i]) ? tempA[i] - tempB[i] : tempB[i] - tempA[i];
-      }
-      free(tempMP);
-      free(tempA);
-      free(tempB);
-      dummyBegIdx = startIdx;
-      dummyNBElement = nbElement;
-
-      /* Capture the live producer state + sub handles. */
-      if( dummyNBElement < 1 ) { *outBegIdx = 0; *outNBElement = 0; TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 ); return TA_INSUFFICIENT_HISTORY; }
-      sp = (struct TA_GATOR_Stream *)TA_Malloc( sizeof(*sp) );
-      if( !sp ) { TA_MEDPRICE_Close( sub0 ); TA_RMA_Close( sub1 ); TA_RMA_Close( sub2 ); TA_RMA_Close( sub3 ); TA_RMA_Close( sub4 ); if( !outStride ) TA_Free( sc_outUpper ); if( !outStride ) TA_Free( sc_outLower ); TA_Free( lagBuf0 ); TA_Free( lagBuf1 ); TA_Free( lagBuf2 ); TA_Free( lagBuf3 ); return TA_ALLOC_ERR; }
-      memset( sp, 0, sizeof(*sp) );
-      sp->optInJawPeriod = optInJawPeriod;
-      sp->optInJawShift = optInJawShift;
-      sp->optInTeethPeriod = optInTeethPeriod;
-      sp->optInTeethShift = optInTeethShift;
-      sp->optInLipsPeriod = optInLipsPeriod;
-      sp->optInLipsShift = optInLipsShift;
-      sp->sub0 = sub0;
-      sp->sub1 = sub1;
-      sp->sub2 = sub2;
-      sp->sub3 = sub3;
-      sp->sub4 = sub4;
-      sp->lagPos0 = lagPos0;
-      sp->lagCap0 = lagCap0;
-      sp->lagBuf0 = lagBuf0;
-      sp->lagPos1 = lagPos1;
-      sp->lagCap1 = lagCap1;
-      sp->lagBuf1 = lagBuf1;
-      sp->lagPos2 = lagPos2;
-      sp->lagCap2 = lagCap2;
-      sp->lagBuf2 = lagBuf2;
-      sp->lagPos3 = lagPos3;
-      sp->lagCap3 = lagCap3;
-      sp->lagBuf3 = lagBuf3;
-      *outBegIdx = dummyBegIdx;
-      *outNBElement = dummyNBElement;
-      if( !outStride ) outUpper[0] = sc_outUpper[dummyNBElement - 1];
-      if( !outStride ) outLower[0] = sc_outLower[dummyNBElement - 1];
-      if( !outStride ) TA_Free( sc_outUpper );
-      if( !outStride ) TA_Free( sc_outLower );
-      sp->outRangeBegIdx = *outBegIdx;
-      sp->outRangeCount = *outNBElement;
-      sp->cur_outUpper = outUpper[(*outNBElement - 1) * outStride];
-      sp->cur_outLower = outLower[(*outNBElement - 1) * outStride];
-      *stream = sp;
-      return TA_SUCCESS;
-   }
-}
-
-static TA_OPEN_BODY TA_RetCode TA_GATOR_OpenFillFrame( struct TA_GATOR_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, int *outBegIdx, int *outNBElement, double outUpper[], double outLower[] )
-{
-   return TA_GATOR_OpenBody( stream, inHigh, inLow, startIdx, historyLen, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower, 1 );
-}
-
-static TA_OPEN_BODY TA_RetCode TA_GATOR_OpenSinkFrame( struct TA_GATOR_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, int *outBegIdx, int *outNBElement, double outUpper[], double outLower[] )
-{
-   double sink_outUpper = 0;
-   double sink_outLower = 0;
-   TA_RetCode retCode = TA_GATOR_OpenBody( stream, inHigh, inLow, startIdx, historyLen, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, &sink_outUpper, &sink_outLower, 0 );
-   if( retCode == TA_SUCCESS )
-   {
-      if( outUpper ) *outUpper = sink_outUpper;
-      if( outLower ) *outLower = sink_outLower;
-   }
-   return retCode;
-}
-
-static TA_RetCode TA_GATOR_OpenImpl( struct TA_GATOR_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, int *outBegIdx, int *outNBElement, double outUpper[], double outLower[], int outStride )
-{
    if( !stream ) return TA_BAD_PARAM;
    *stream = NULL;
    if( historyLen > TA_INDEX_MAX + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
@@ -1207,11 +742,250 @@ static TA_RetCode TA_GATOR_OpenImpl( struct TA_GATOR_Stream **stream, const doub
       return TA_INSUFFICIENT_HISTORY;
    }
 
-   return outStride ? TA_GATOR_OpenFillFrame( stream, inHigh, inLow, startIdx, historyLen, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower ) : TA_GATOR_OpenSinkFrame( stream, inHigh, inLow, startIdx, historyLen, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower );
+   endIdx = historyLen - 1;
+
+   {
+      int today;
+      int i;
+      int outIdx;
+      int lookbackTotal;
+      int backUpper;
+      int backLower;
+      int lateUpperIdx;
+      int lateLowerIdx;
+      int lateUpperPeriod;
+      int nowUpperPeriod;
+      int lateLowerPeriod;
+      int nowLowerPeriod;
+      double medianPrice;
+      double periodTotal;
+      double lateUpper = 0.0;
+      double lateUpperAlpha = 0.0;
+      double lateUpperBeta = 0.0;
+      double nowUpper = 0.0;
+      double nowUpperAlpha = 0.0;
+      double nowUpperBeta = 0.0;
+      double lateLower = 0.0;
+      double lateLowerAlpha = 0.0;
+      double lateLowerBeta = 0.0;
+      double nowLower = 0.0;
+      double nowLowerAlpha = 0.0;
+      double nowLowerBeta = 0.0;
+      double spread;
+      double negSpread;
+      lookbackTotal = TA_GATOR_Lookback(optInJawPeriod,optInJawShift,optInTeethPeriod,optInTeethShift,optInLipsPeriod,optInLipsShift);
+      if( startIdx < lookbackTotal )
+      {
+         startIdx = lookbackTotal;
+      }
+      /* Return before touching anything, so that an input which stops short of
+       * endIdx is never read past its end.
+       */
+      if( startIdx > endIdx )
+      {
+         *outBegIdx= 0;
+         *outNBElement= 0;
+         return TA_INSUFFICIENT_HISTORY;
+      }
+      /* In each histogram one line is read back (late) and the other is read at
+       * the output's own bar (now). Both outputs are symmetric in the two.
+       */
+      if( optInJawShift > optInTeethShift )
+      {
+         backUpper = optInJawShift - optInTeethShift;
+         lateUpperPeriod = optInJawPeriod;
+         nowUpperPeriod = optInTeethPeriod;
+      } else 
+      {
+         backUpper = optInTeethShift - optInJawShift;
+         lateUpperPeriod = optInTeethPeriod;
+         nowUpperPeriod = optInJawPeriod;
+      }
+      if( optInTeethShift > optInLipsShift )
+      {
+         backLower = optInTeethShift - optInLipsShift;
+         lateLowerPeriod = optInTeethPeriod;
+         nowLowerPeriod = optInLipsPeriod;
+      } else 
+      {
+         backLower = optInLipsShift - optInTeethShift;
+         lateLowerPeriod = optInLipsPeriod;
+         nowLowerPeriod = optInTeethPeriod;
+      }
+      /* Each line is exactly TA_RMA over the median price, bit for bit: keep
+       * rma.c's weights, seed order and one-statement step. Each seeds at its own
+       * lookback before the first bar it is read at, so from a given first output
+       * bar neither histogram depends on the line it does not read; the teeth is
+       * therefore advanced once per histogram.
+       */
+      lateUpperBeta = (double)(lateUpperPeriod - 1) / (double)lateUpperPeriod;
+      lateUpperAlpha = 1.0 - lateUpperBeta;
+      nowUpperBeta = (double)(nowUpperPeriod - 1) / (double)nowUpperPeriod;
+      nowUpperAlpha = 1.0 - nowUpperBeta;
+      lateLowerBeta = (double)(lateLowerPeriod - 1) / (double)lateLowerPeriod;
+      lateLowerAlpha = 1.0 - lateLowerBeta;
+      nowLowerBeta = (double)(nowLowerPeriod - 1) / (double)nowLowerPeriod;
+      nowLowerAlpha = 1.0 - nowLowerBeta;
+      lateUpperIdx = startIdx - backUpper;
+      lateLowerIdx = startIdx - backLower;
+      today = TA_RMA_Lookback(lateUpperPeriod);
+      today = lateUpperIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < lateUpperPeriod; i += 1 )
+      {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      lateUpper = periodTotal / lateUpperPeriod;
+      while( today <= lateUpperIdx )
+      {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         lateUpper = fma(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+         today += 1;
+      }
+      today = TA_RMA_Lookback(nowUpperPeriod);
+      today = startIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < nowUpperPeriod; i += 1 )
+      {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      nowUpper = periodTotal / nowUpperPeriod;
+      while( today <= startIdx )
+      {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         nowUpper = fma(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+         today += 1;
+      }
+      today = TA_RMA_Lookback(lateLowerPeriod);
+      today = lateLowerIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < lateLowerPeriod; i += 1 )
+      {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      lateLower = periodTotal / lateLowerPeriod;
+      while( today <= lateLowerIdx )
+      {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         lateLower = fma(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+         today += 1;
+      }
+      today = TA_RMA_Lookback(nowLowerPeriod);
+      today = startIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < nowLowerPeriod; i += 1 )
+      {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      nowLower = periodTotal / nowLowerPeriod;
+      while( today <= startIdx )
+      {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         nowLower = fma(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+         today += 1;
+      }
+      /* An output may be aliased onto inHigh or inLow: no store lands on a bar
+       * still to be read. A zero spread must come out +0.0. Keep the select: gcc
+       * folds the literal 0.0 - fabs(x) into -fabs(x), which is -0.0 there. The
+       * smaller of the two differences is a single min; choosing which one to
+       * compute is a branch.
+       */
+      outUpper[0 * outStride] = fabs(lateUpper - nowUpper);
+      spread = lateLower - nowLower;
+      negSpread = nowLower - lateLower;
+      outLower[0 * outStride] = (spread < negSpread) ? spread : negSpread;
+      outIdx = 1;
+      lateUpperIdx += 1;
+      lateLowerIdx += 1;
+      while( today <= endIdx )
+      {
+         medianPrice = (inHigh[lateUpperIdx] + inLow[lateUpperIdx]) / 2.0;
+         lateUpper = fma(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+         lateUpperIdx += 1;
+         medianPrice = (inHigh[lateLowerIdx] + inLow[lateLowerIdx]) / 2.0;
+         lateLower = fma(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+         lateLowerIdx += 1;
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         nowUpper = fma(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+         nowLower = fma(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+         today += 1;
+         outUpper[outIdx * outStride] = fabs(lateUpper - nowUpper);
+         spread = lateLower - nowLower;
+         negSpread = nowLower - lateLower;
+         outLower[outIdx * outStride] = (spread < negSpread) ? spread : negSpread;
+         outIdx += 1;
+      }
+      *outBegIdx= startIdx;
+      *outNBElement= outIdx;
+
+      /* Capture the live batch state into the handle. */
+      sp = (struct TA_GATOR_Stream *)TA_Malloc( sizeof(*sp) );
+      if( !sp ) { return TA_ALLOC_ERR; }
+      memset( sp, 0, sizeof(*sp) );
+      sp->optInJawPeriod = optInJawPeriod;
+      sp->optInJawShift = optInJawShift;
+      sp->optInTeethPeriod = optInTeethPeriod;
+      sp->optInTeethShift = optInTeethShift;
+      sp->optInLipsPeriod = optInLipsPeriod;
+      sp->optInLipsShift = optInLipsShift;
+      sp->lateUpper = lateUpper;
+      sp->lateUpperAlpha = lateUpperAlpha;
+      sp->lateUpperBeta = lateUpperBeta;
+      sp->nowUpper = nowUpper;
+      sp->nowUpperAlpha = nowUpperAlpha;
+      sp->nowUpperBeta = nowUpperBeta;
+      sp->lateLower = lateLower;
+      sp->lateLowerAlpha = lateLowerAlpha;
+      sp->lateLowerBeta = lateLowerBeta;
+      sp->nowLower = nowLower;
+      sp->nowLowerAlpha = nowLowerAlpha;
+      sp->nowLowerBeta = nowLowerBeta;
+      sp->ringCap_lateLowerIdx = (int)(today - lateLowerIdx);
+      if( sp->ringCap_lateLowerIdx < 0 || sp->ringCap_lateLowerIdx > historyLen ) { TA_GATOR_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(590); }
+      { size_t allocN = (size_t)(sp->ringCap_lateLowerIdx > 0 ? sp->ringCap_lateLowerIdx : 1);
+        sp->ring_lateLowerIdx_derived = (double *)TA_Malloc( sizeof(double) * allocN );
+        if( !sp->ring_lateLowerIdx_derived ) { TA_GATOR_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
+        { int fillJ;
+          for( fillJ = historyLen - sp->ringCap_lateLowerIdx; fillJ < historyLen; fillJ++ )
+             sp->ring_lateLowerIdx_derived[fillJ - (historyLen - sp->ringCap_lateLowerIdx)] = (inHigh[fillJ] + inLow[fillJ]) / 2.0;
+        }
+      }
+      sp->ringPos_lateLowerIdx = 0;
+      sp->ringCap_lateUpperIdx = (int)(today - lateUpperIdx);
+      if( sp->ringCap_lateUpperIdx < 0 || sp->ringCap_lateUpperIdx > historyLen ) { TA_GATOR_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(591); }
+      { size_t allocN = (size_t)(sp->ringCap_lateUpperIdx > 0 ? sp->ringCap_lateUpperIdx : 1);
+        sp->ring_lateUpperIdx_derived = (double *)TA_Malloc( sizeof(double) * allocN );
+        if( !sp->ring_lateUpperIdx_derived ) { TA_GATOR_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
+        { int fillJ;
+          for( fillJ = historyLen - sp->ringCap_lateUpperIdx; fillJ < historyLen; fillJ++ )
+             sp->ring_lateUpperIdx_derived[fillJ - (historyLen - sp->ringCap_lateUpperIdx)] = (inHigh[fillJ] + inLow[fillJ]) / 2.0;
+        }
+      }
+      sp->ringPos_lateUpperIdx = 0;
+      sp->outRangeBegIdx = *outBegIdx;
+      sp->outRangeCount = *outNBElement;
+      sp->cur_outUpper = outUpper[(*outNBElement - 1) * outStride];
+      sp->cur_outLower = outLower[(*outNBElement - 1) * outStride];
+      *stream = sp;
+      return TA_SUCCESS;
+   }
 }
 
-/* Private function, not in public API. */
-TA_RetCode TA_GATOR_OpenInternal( struct TA_GATOR_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, double *outUpper, double *outLower )
+TA_FMA_OPEN_CLONE static TA_RetCode TA_GATOR_OpenImplFma( struct TA_GATOR_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, int *outBegIdx, int *outNBElement, double outUpper[], double outLower[], int outStride )
+{
+   return TA_GATOR_OpenImpl( stream, inHigh, inLow, startIdx, historyLen, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower, outStride );
+}
+
+TA_FMA_OPEN_PLAIN static TA_RetCode TA_GATOR_OpenImplPlain( struct TA_GATOR_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, int *outBegIdx, int *outNBElement, double outUpper[], double outLower[], int outStride )
+{
+   return TA_GATOR_OpenImpl( stream, inHigh, inLow, startIdx, historyLen, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower, outStride );
+}
+
+TA_FMA_OPEN_CLONE static TA_RetCode TA_GATOR_OpenSinkFma( struct TA_GATOR_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, double *outUpper, double *outLower )
 {
    TA_RetCode retCode;
    int dummyBegIdx = 0;
@@ -1227,13 +1001,30 @@ TA_RetCode TA_GATOR_OpenInternal( struct TA_GATOR_Stream **stream, const double 
    return retCode;
 }
 
+/* Private function, not in public API. */
+TA_RetCode TA_GATOR_OpenInternal( struct TA_GATOR_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, double *outUpper, double *outLower )
+{
+   TA_RetCode retCode;
+   int dummyBegIdx = 0;
+   int dummyNBElement = 0;
+   double sink_outUpper = 0.0;
+   double sink_outLower = 0.0;
+   retCode = TA_FMA_AVAILABLE ? TA_GATOR_OpenImplFma( stream, inHigh, inLow, startIdx, historyLen, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, &dummyBegIdx, &dummyNBElement, &sink_outUpper, &sink_outLower, 0 ) : TA_GATOR_OpenImplPlain( stream, inHigh, inLow, startIdx, historyLen, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, &dummyBegIdx, &dummyNBElement, &sink_outUpper, &sink_outLower, 0 );
+   if( retCode == TA_SUCCESS )
+   {
+      *outUpper = sink_outUpper;
+      *outLower = sink_outLower;
+   }
+   return retCode;
+}
+
 TA_LIB_API TA_RetCode TA_GATOR_Open( TA_GATOR_Stream **stream, const double inHigh[], const double inLow[], int historyLen, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, double *outUpper, double *outLower )
 {
    if( !stream ) return TA_BAD_PARAM;
    *stream = NULL;
    if( historyLen > TA_INDEX_MAX + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
    if( !inHigh || !inLow || !outUpper || !outLower ) return TA_BAD_PARAM;
-   return TA_GATOR_OpenInternal( stream, inHigh, inLow, 0, historyLen, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outUpper, outLower );
+   return TA_FMA_AVAILABLE ? TA_GATOR_OpenSinkFma( stream, inHigh, inLow, 0, historyLen, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outUpper, outLower ) : TA_GATOR_OpenInternal( stream, inHigh, inLow, 0, historyLen, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outUpper, outLower );
 }
 
 TA_LIB_API TA_RetCode TA_GATOR_OpenAndFill( TA_GATOR_Stream **stream, const double inHigh[], const double inLow[], int historyLen, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, int *outBegIdx, int *outNBElement, double outUpper[], double outLower[] )
@@ -1249,101 +1040,75 @@ TA_LIB_API TA_RetCode TA_GATOR_OpenAndFill( TA_GATOR_Stream **stream, const doub
 /* Private function, not in public API. */
 TA_RetCode TA_GATOR_OpenAndFillInternal( struct TA_GATOR_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, int *outBegIdx, int *outNBElement, double outUpper[], double outLower[] )
 {
-   return TA_GATOR_OpenImpl( stream, inHigh, inLow, startIdx, historyLen, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower, 1 );
+   return TA_FMA_AVAILABLE ? TA_GATOR_OpenImplFma( stream, inHigh, inLow, startIdx, historyLen, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower, 1 ) : TA_GATOR_OpenImplPlain( stream, inHigh, inLow, startIdx, historyLen, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower, 1 );
 }
 
+TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_GATOR_Update( TA_GATOR_Stream *stream, double inHigh, double inLow, double *outUpper, double *outLower )
 {
-   TA_RetCode retCode;
-
    if( !stream ) return TA_BAD_PARAM;
    if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
       return TA_OUT_OF_RANGE_END_INDEX;
    if( !outUpper || !outLower ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inHigh ) || !TA_IS_FINITE( inLow ) ) return TA_BAD_PARAM;
-   retCode = TA_GATOR_StepImpl( stream, inHigh, inLow, outUpper, outLower );
-   if( retCode != TA_SUCCESS ) return retCode;
-   stream->cur_outUpper = *outUpper;
-   stream->cur_outLower = *outLower;
+   TA_GATOR_StepImpl( stream, inHigh, inLow, outUpper, outLower );
    stream->outRangeCount++;
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_GATOR_Peek( const TA_GATOR_Stream *stream, double inHigh, double inLow, double *outUpper, double *outLower )
 {
    const struct TA_GATOR_Stream *sp = stream;
-   double cur_tempMP = 0.0;
-   double cur_tempA = 0.0;
-   double cur_tempB = 0.0;
-   double cur_outUpper = 0.0;
-   double cur_outLower = 0.0;
-   double lagIn0 = 0.0;
-   double lagTap0_0 = 0.0;
-   double lagIn1 = 0.0;
-   double lagTap1_0 = 0.0;
-   double lagIn2 = 0.0;
-   double lagTap2_0 = 0.0;
-   double lagIn3 = 0.0;
-   double lagTap3_0 = 0.0;
+   double medianPrice;
+   double spread;
+   double negSpread;
+   double lateLower;
+   double lateUpper;
+   double nowLower;
+   double nowUpper;
+   double *ring_lateLowerIdx_derived;
+   double *ring_lateUpperIdx_derived;
+   int pkSlot0 = -1;
+   double pkVal0 = 0.0;
+   int pkSlot1 = -1;
+   double pkVal1 = 0.0;
 
    if( !stream || !outUpper || !outLower ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inHigh ) || !TA_IS_FINITE( inLow ) ) return TA_BAD_PARAM;
-
-   /* Pipeline the new bar through the sub-streams (batch tail order). */
+   lateLower = sp->lateLower;
+   lateUpper = sp->lateUpper;
+   nowLower = sp->nowLower;
+   nowUpper = sp->nowUpper;
+   ring_lateLowerIdx_derived = sp->ring_lateLowerIdx_derived;
+   ring_lateUpperIdx_derived = sp->ring_lateUpperIdx_derived;
+   if( sp->ringCap_lateLowerIdx == 0 )
    {
-      TA_RetCode subRc = TA_MEDPRICE_Peek( (const TA_MEDPRICE_Stream *)sp->sub0, inHigh, inLow, &cur_tempMP );
-      if( subRc != TA_SUCCESS ) return subRc;
+      pkSlot0 = 0;
+      pkVal0 = (inHigh + inLow) / 2.0;
    }
+   if( sp->ringCap_lateUpperIdx == 0 )
    {
-      TA_RetCode subRc = TA_RMA_Peek( (const TA_RMA_Stream *)sp->sub1, cur_tempMP, &cur_tempA );
-      if( subRc != TA_SUCCESS ) return subRc;
+      pkSlot1 = 0;
+      pkVal1 = (inHigh + inLow) / 2.0;
    }
-   lagIn0 = cur_tempA;
-   {
-      TA_RetCode subRc = TA_RMA_Peek( (const TA_RMA_Stream *)sp->sub2, cur_tempMP, &cur_tempB );
-      if( subRc != TA_SUCCESS ) return subRc;
-   }
-   lagIn1 = cur_tempB;
-   /* Combine map (batch tail, per bar). */
-   lagTap0_0 = sp->lagBuf0[sp->lagPos0];
-   lagTap0_0 = (sp->lagCap0 == 0) ? lagIn0 : lagTap0_0;
-   lagTap1_0 = sp->lagBuf1[sp->lagPos1];
-   lagTap1_0 = (sp->lagCap1 == 0) ? lagIn1 : lagTap1_0;
-   cur_outUpper = fabs(lagTap0_0 - lagTap1_0);
-   {
-      TA_RetCode subRc = TA_RMA_Peek( (const TA_RMA_Stream *)sp->sub3, cur_tempMP, &cur_tempA );
-      if( subRc != TA_SUCCESS ) return subRc;
-   }
-   lagIn2 = cur_tempA;
-   {
-      TA_RetCode subRc = TA_RMA_Peek( (const TA_RMA_Stream *)sp->sub4, cur_tempMP, &cur_tempB );
-      if( subRc != TA_SUCCESS ) return subRc;
-   }
-   lagIn3 = cur_tempB;
-   /* Combine map (batch tail, per bar). */
-   lagTap2_0 = sp->lagBuf2[sp->lagPos2];
-   lagTap2_0 = (sp->lagCap2 == 0) ? lagIn2 : lagTap2_0;
-   lagTap3_0 = sp->lagBuf3[sp->lagPos3];
-   lagTap3_0 = (sp->lagCap3 == 0) ? lagIn3 : lagTap3_0;
-   cur_outLower = (lagTap2_0 < lagTap3_0) ? lagTap2_0 - lagTap3_0 : lagTap3_0 - lagTap2_0;
-   *outUpper = cur_outUpper;
-   *outLower = cur_outLower;
+   medianPrice = (sp->ringPos_lateUpperIdx != pkSlot1) ? ring_lateUpperIdx_derived[sp->ringPos_lateUpperIdx] : pkVal1;
+   lateUpper = fma(sp->lateUpperBeta, lateUpper, sp->lateUpperAlpha * medianPrice);
+   medianPrice = (sp->ringPos_lateLowerIdx != pkSlot0) ? ring_lateLowerIdx_derived[sp->ringPos_lateLowerIdx] : pkVal0;
+   lateLower = fma(sp->lateLowerBeta, lateLower, sp->lateLowerAlpha * medianPrice);
+   medianPrice = (inHigh + inLow) / 2.0;
+   nowUpper = fma(sp->nowUpperBeta, nowUpper, sp->nowUpperAlpha * medianPrice);
+   nowLower = fma(sp->nowLowerBeta, nowLower, sp->nowLowerAlpha * medianPrice);
+   *outUpper= fabs(lateUpper - nowUpper);
+   spread = lateLower - nowLower;
+   negSpread = nowLower - lateLower;
+   *outLower= TA_MIN_LT_UNPREDICTABLE(spread, negSpread);
    return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_GATOR_Close( TA_GATOR_Stream *stream )
 {
-   if( !stream ) return TA_SUCCESS;
-   TA_MEDPRICE_Close( stream->sub0 );
-   TA_RMA_Close( stream->sub1 );
-   TA_RMA_Close( stream->sub2 );
-   TA_RMA_Close( stream->sub3 );
-   TA_RMA_Close( stream->sub4 );
-   TA_Free( stream->lagBuf0 );
-   TA_Free( stream->lagBuf1 );
-   TA_Free( stream->lagBuf2 );
-   TA_Free( stream->lagBuf3 );
-   TA_Free( stream );
+   TA_GATOR_ReleaseImpl( stream );
    return TA_SUCCESS;
 }
 
@@ -1382,50 +1147,18 @@ TA_LIB_API TA_RetCode TA_GATOR_Clone( const TA_GATOR_Stream *stream, TA_GATOR_St
    sp = (struct TA_GATOR_Stream *)TA_Malloc( sizeof(*sp) );
    if( !sp ) return TA_ALLOC_ERR;
    *sp = *stream;
-   sp->lagBuf0 = NULL;
-   sp->lagBuf1 = NULL;
-   sp->lagBuf2 = NULL;
-   sp->lagBuf3 = NULL;
-   sp->sub0 = NULL;
-   sp->sub1 = NULL;
-   sp->sub2 = NULL;
-   sp->sub3 = NULL;
-   sp->sub4 = NULL;
-   if( stream->lagBuf0 )
-   { size_t copyN = (size_t)(sp->lagCap0 > 0 ? sp->lagCap0 : 1);
-     sp->lagBuf0 = (double *)TA_Malloc( sizeof(double) * copyN );
-     if( !sp->lagBuf0 ) { TA_GATOR_Close( sp ); return TA_ALLOC_ERR; }
-     memcpy( sp->lagBuf0, stream->lagBuf0, sizeof(double) * copyN ); }
-   if( stream->lagBuf1 )
-   { size_t copyN = (size_t)(sp->lagCap1 > 0 ? sp->lagCap1 : 1);
-     sp->lagBuf1 = (double *)TA_Malloc( sizeof(double) * copyN );
-     if( !sp->lagBuf1 ) { TA_GATOR_Close( sp ); return TA_ALLOC_ERR; }
-     memcpy( sp->lagBuf1, stream->lagBuf1, sizeof(double) * copyN ); }
-   if( stream->lagBuf2 )
-   { size_t copyN = (size_t)(sp->lagCap2 > 0 ? sp->lagCap2 : 1);
-     sp->lagBuf2 = (double *)TA_Malloc( sizeof(double) * copyN );
-     if( !sp->lagBuf2 ) { TA_GATOR_Close( sp ); return TA_ALLOC_ERR; }
-     memcpy( sp->lagBuf2, stream->lagBuf2, sizeof(double) * copyN ); }
-   if( stream->lagBuf3 )
-   { size_t copyN = (size_t)(sp->lagCap3 > 0 ? sp->lagCap3 : 1);
-     sp->lagBuf3 = (double *)TA_Malloc( sizeof(double) * copyN );
-     if( !sp->lagBuf3 ) { TA_GATOR_Close( sp ); return TA_ALLOC_ERR; }
-     memcpy( sp->lagBuf3, stream->lagBuf3, sizeof(double) * copyN ); }
-   if( stream->sub0 )
-   { TA_RetCode subRc = TA_MEDPRICE_Clone( stream->sub0, &sp->sub0 );
-     if( subRc != TA_SUCCESS ) { TA_GATOR_Close( sp ); return subRc; } }
-   if( stream->sub1 )
-   { TA_RetCode subRc = TA_RMA_Clone( stream->sub1, &sp->sub1 );
-     if( subRc != TA_SUCCESS ) { TA_GATOR_Close( sp ); return subRc; } }
-   if( stream->sub2 )
-   { TA_RetCode subRc = TA_RMA_Clone( stream->sub2, &sp->sub2 );
-     if( subRc != TA_SUCCESS ) { TA_GATOR_Close( sp ); return subRc; } }
-   if( stream->sub3 )
-   { TA_RetCode subRc = TA_RMA_Clone( stream->sub3, &sp->sub3 );
-     if( subRc != TA_SUCCESS ) { TA_GATOR_Close( sp ); return subRc; } }
-   if( stream->sub4 )
-   { TA_RetCode subRc = TA_RMA_Clone( stream->sub4, &sp->sub4 );
-     if( subRc != TA_SUCCESS ) { TA_GATOR_Close( sp ); return subRc; } }
+   sp->ring_lateLowerIdx_derived = NULL;
+   sp->ring_lateUpperIdx_derived = NULL;
+   if( stream->ring_lateLowerIdx_derived )
+   { size_t copyN = (size_t)(sp->ringCap_lateLowerIdx > 0 ? sp->ringCap_lateLowerIdx : 1);
+     sp->ring_lateLowerIdx_derived = (double *)TA_Malloc( sizeof(double) * copyN );
+     if( !sp->ring_lateLowerIdx_derived ) { TA_GATOR_Close( sp ); return TA_ALLOC_ERR; }
+     memcpy( sp->ring_lateLowerIdx_derived, stream->ring_lateLowerIdx_derived, sizeof(double) * copyN ); }
+   if( stream->ring_lateUpperIdx_derived )
+   { size_t copyN = (size_t)(sp->ringCap_lateUpperIdx > 0 ? sp->ringCap_lateUpperIdx : 1);
+     sp->ring_lateUpperIdx_derived = (double *)TA_Malloc( sizeof(double) * copyN );
+     if( !sp->ring_lateUpperIdx_derived ) { TA_GATOR_Close( sp ); return TA_ALLOC_ERR; }
+     memcpy( sp->ring_lateUpperIdx_derived, stream->ring_lateUpperIdx_derived, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
 }

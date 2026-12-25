@@ -18,13 +18,18 @@
  *  Initial  Name/description
  *  -------------------------------------------------------------------
  *  KM       Kartik Maheshwari
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  * Change history:
  *
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  120826 KM     Initial version (#687).
+ *  122326 MF,CC  Keep the window's returns, one logarithm per bar.
  */
+
+/* Using hv_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 TA_LIB_API int TA_HV_Lookback( int optInTimePeriod, double optInAnnualization )
 {
@@ -63,7 +68,6 @@ TA_LIB_API TA_RetCode TA_HV( int    startIdx,
    double peakTotal2;
    double price;
    double prevPrice;
-   double trailingPrevPrice;
    double windowPrevPrice;
    double ret;
    double dev;
@@ -78,6 +82,11 @@ TA_LIB_API TA_RetCode TA_HV( int    startIdx,
    int trailingIdx;
    int windowStart;
    int barsSinceReseed;
+   int nbKept;
+   double local_retRing[64];
+   double *retRing = &local_retRing[0];
+   int retRing_Idx;
+   int maxIdx_retRing;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -99,6 +108,7 @@ TA_LIB_API TA_RetCode TA_HV( int    startIdx,
    if( !outReal )
       return TA_BAD_PARAM;
 
+   /* The returns the coming bars drop, oldest at retRing_Idx. */
    if( startIdx < optInTimePeriod )
    {
       startIdx = optInTimePeriod;
@@ -109,6 +119,27 @@ TA_LIB_API TA_RetCode TA_HV( int    startIdx,
       *outNBElement= 0;
       return TA_SUCCESS;
    }
+   /* A call of few bars drops few: it keeps no more, and allocates nothing. */
+   nbKept = endIdx - startIdx + 1;
+   if( nbKept > optInTimePeriod - 1 )
+   {
+      nbKept = optInTimePeriod - 1;
+   }
+   if( nbKept < 1 ) return TA_INTERNAL_ERROR(592);
+   if( (int)nbKept > (int)(sizeof(local_retRing)/sizeof(double)) )
+   {
+      retRing = TA_Malloc( sizeof(double)*nbKept );
+      if( !retRing )
+      {
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      retRing = &local_retRing[0];
+   }
+   maxIdx_retRing = (nbKept-1);
+   retRing_Idx = 0;
    dPeriod = (double)optInTimePeriod;
    invPeriod = 1.0 / dPeriod;
    sqrtAnnual = sqrt(optInAnnualization);
@@ -123,15 +154,19 @@ TA_LIB_API TA_RetCode TA_HV( int    startIdx,
    shift = ret;
    periodTotal1 = 0.0;
    periodTotal2 = 0.0;
-   for( j = trailingIdx + 1; j < startIdx; j += 1 )
+   for( j = 0; j < optInTimePeriod - 1; j += 1 )
    {
-      price = inReal[j];
+      price = inReal[trailingIdx + 1 + j];
       ret = 0.0;
       if( price > 0.0 && prevPrice > 0.0 )
       {
          ret = log(price / prevPrice);
       }
       prevPrice = price;
+      if( j < nbKept )
+      {
+         retRing[j] = ret;
+      }
       dev = ret - shift;
       periodTotal1 += dev;
       periodTotal2 += dev * dev;
@@ -155,17 +190,6 @@ TA_LIB_API TA_RetCode TA_HV( int    startIdx,
       peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
       meanDev = periodTotal1 * invPeriod;
       moment2 = periodTotal2 - meanDev * periodTotal1;
-      trailingPrevPrice = inReal[trailingIdx];
-      trailingIdx += 1;
-      price = inReal[trailingIdx];
-      ret = 0.0;
-      if( price > 0.0 && trailingPrevPrice > 0.0 )
-      {
-         ret = log(price / trailingPrevPrice);
-      }
-      dev = ret - shift;
-      periodTotal1 -= dev;
-      periodTotal2 -= dev * dev;
       barsSinceReseed -= 1;
       if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 )
       {
@@ -226,19 +250,17 @@ TA_LIB_API TA_RetCode TA_HV( int    startIdx,
             moment2 = periodTotal2 - meanDev * periodTotal1;
          }
          peakTotal2 = periodTotal2;
-         price = inReal[windowStart];
-         ret = 0.0;
-         if( price > 0.0 && inReal[windowStart - 1] > 0.0 )
-         {
-            ret = log(price / inReal[windowStart - 1]);
-         }
-         dev = ret - shift;
-         periodTotal1 -= dev;
-         periodTotal2 -= dev * dev;
       }
       outReal[outIdx++] = (moment2 > 0.0) ? sqrtAnnual * sqrt(moment2 / (dPeriod - 1.0)) : 0.0;
+      dev = retRing[retRing_Idx] - shift;
+      periodTotal1 -= dev;
+      periodTotal2 -= dev * dev;
+      retRing[retRing_Idx] = ret;
+      retRing_Idx++;
+      if( retRing_Idx > maxIdx_retRing ) retRing_Idx = 0;
       i += 1;
    } while( i <= endIdx );
+   if( retRing != &local_retRing[0] ) { TA_Free( retRing ); retRing = &local_retRing[0]; }
    *outNBElement= outIdx;
    *outBegIdx= startIdx;
    return TA_SUCCESS;
@@ -259,7 +281,6 @@ TA_RetCode TA_S_HV( int    startIdx,
    double peakTotal2;
    double price;
    double prevPrice;
-   double trailingPrevPrice;
    double windowPrevPrice;
    double ret;
    double dev;
@@ -274,6 +295,11 @@ TA_RetCode TA_S_HV( int    startIdx,
    int trailingIdx;
    int windowStart;
    int barsSinceReseed;
+   int nbKept;
+   double local_retRing[64];
+   double *retRing = &local_retRing[0];
+   int retRing_Idx;
+   int maxIdx_retRing;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -305,6 +331,26 @@ TA_RetCode TA_S_HV( int    startIdx,
       *outNBElement= 0;
       return TA_SUCCESS;
    }
+   nbKept = endIdx - startIdx + 1;
+   if( nbKept > optInTimePeriod - 1 )
+   {
+      nbKept = optInTimePeriod - 1;
+   }
+   if( nbKept < 1 ) return TA_INTERNAL_ERROR(592);
+   if( (int)nbKept > (int)(sizeof(local_retRing)/sizeof(double)) )
+   {
+      retRing = TA_Malloc( sizeof(double)*nbKept );
+      if( !retRing )
+      {
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      retRing = &local_retRing[0];
+   }
+   maxIdx_retRing = (nbKept-1);
+   retRing_Idx = 0;
    dPeriod = (double)optInTimePeriod;
    invPeriod = 1.0 / dPeriod;
    sqrtAnnual = sqrt(optInAnnualization);
@@ -319,15 +365,19 @@ TA_RetCode TA_S_HV( int    startIdx,
    shift = ret;
    periodTotal1 = 0.0;
    periodTotal2 = 0.0;
-   for( j = trailingIdx + 1; j < startIdx; j += 1 )
+   for( j = 0; j < optInTimePeriod - 1; j += 1 )
    {
-      price = (double)inReal[j];
+      price = (double)inReal[trailingIdx + 1 + j];
       ret = 0.0;
       if( price > 0.0 && prevPrice > 0.0 )
       {
          ret = log(price / prevPrice);
       }
       prevPrice = price;
+      if( j < nbKept )
+      {
+         retRing[j] = ret;
+      }
       dev = ret - shift;
       periodTotal1 += dev;
       periodTotal2 += dev * dev;
@@ -351,17 +401,6 @@ TA_RetCode TA_S_HV( int    startIdx,
       peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
       meanDev = periodTotal1 * invPeriod;
       moment2 = periodTotal2 - meanDev * periodTotal1;
-      trailingPrevPrice = (double)inReal[trailingIdx];
-      trailingIdx += 1;
-      price = (double)inReal[trailingIdx];
-      ret = 0.0;
-      if( price > 0.0 && trailingPrevPrice > 0.0 )
-      {
-         ret = log(price / trailingPrevPrice);
-      }
-      dev = ret - shift;
-      periodTotal1 -= dev;
-      periodTotal2 -= dev * dev;
       barsSinceReseed -= 1;
       if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 )
       {
@@ -422,19 +461,17 @@ TA_RetCode TA_S_HV( int    startIdx,
             moment2 = periodTotal2 - meanDev * periodTotal1;
          }
          peakTotal2 = periodTotal2;
-         price = (double)inReal[windowStart];
-         ret = 0.0;
-         if( price > 0.0 && (double)inReal[windowStart - 1] > 0.0 )
-         {
-            ret = log(price / (double)inReal[windowStart - 1]);
-         }
-         dev = ret - shift;
-         periodTotal1 -= dev;
-         periodTotal2 -= dev * dev;
       }
       outReal[outIdx++] = (moment2 > 0.0) ? sqrtAnnual * sqrt(moment2 / (dPeriod - 1.0)) : 0.0;
+      dev = retRing[retRing_Idx] - shift;
+      periodTotal1 -= dev;
+      periodTotal2 -= dev * dev;
+      retRing[retRing_Idx] = ret;
+      retRing_Idx++;
+      if( retRing_Idx > maxIdx_retRing ) retRing_Idx = 0;
       i += 1;
    } while( i <= endIdx );
+   if( retRing != &local_retRing[0] ) { TA_Free( retRing ); retRing = &local_retRing[0]; }
    *outNBElement= outIdx;
    *outBegIdx= startIdx;
    return TA_SUCCESS;
@@ -443,6 +480,7 @@ TA_RetCode TA_S_HV( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_HV_Stream {
+   double prevPrice;
    /* The bars this handle has an output for (see TA_HV_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -455,27 +493,23 @@ struct TA_HV_Stream {
    double periodTotal1;
    double periodTotal2;
    double peakTotal2;
-   double prevPrice;
    double pad_1;
    double dPeriod;
    double invPeriod;
    double sqrtAnnual;
-   int trailingIdx;
+   int ringSize;
    int barsSinceReseed;
-   int j;
-   int windowStart;
-   int i;
-   int xCap;
-   int xPhys;
-   int xMask;
-   double *x_inReal;
+   int retRing_Idx;
+   int maxIdx_retRing;
+   int cbSize_retRing;
+   double *cb_retRing;
 };
 
 /* Private function, not in public API. */
 static void TA_HV_ReleaseImpl( struct TA_HV_Stream *sp )
 {
    if( !sp ) return;
-   if( sp->x_inReal ) TA_Free( sp->x_inReal );
+   if( sp->cb_retRing ) TA_Free( sp->cb_retRing );
    TA_Free( sp );
 }
 
@@ -483,116 +517,110 @@ static void TA_HV_ReleaseImpl( struct TA_HV_Stream *sp )
 static void TA_HV_StepImpl( struct TA_HV_Stream *sp, double inReal, double *outReal )
 {
    double price;
-   double trailingPrevPrice;
-   double windowPrevPrice;
    double ret;
    double dev;
    double meanDev;
    double moment2;
+   int j;
+   double shift;
+   double periodTotal1;
+   double periodTotal2;
 
-   sp->x_inReal[sp->i & sp->xMask] = inReal;
-   price = sp->x_inReal[sp->i & sp->xMask];
+   shift = sp->shift;
+   periodTotal1 = sp->periodTotal1;
+   periodTotal2 = sp->periodTotal2;
+   price = inReal;
    ret = 0.0;
    if( price > 0.0 && sp->prevPrice > 0.0 )
    {
       ret = log(price / sp->prevPrice);
    }
    sp->prevPrice = price;
-   dev = ret - sp->shift;
-   sp->periodTotal1 += dev;
-   sp->periodTotal2 += dev * dev;
-   sp->peakTotal2 = (sp->periodTotal2 > sp->peakTotal2) ? sp->periodTotal2 : sp->peakTotal2;
-   meanDev = sp->periodTotal1 * sp->invPeriod;
-   moment2 = sp->periodTotal2 - meanDev * sp->periodTotal1;
-   trailingPrevPrice = sp->x_inReal[sp->trailingIdx & sp->xMask];
-   sp->trailingIdx += 1;
-   price = sp->x_inReal[sp->trailingIdx & sp->xMask];
-   ret = 0.0;
-   if( price > 0.0 && trailingPrevPrice > 0.0 )
-   {
-      ret = log(price / trailingPrevPrice);
-   }
-   dev = ret - sp->shift;
-   sp->periodTotal1 -= dev;
-   sp->periodTotal2 -= dev * dev;
+   dev = ret - shift;
+   periodTotal1 += dev;
+   periodTotal2 += dev * dev;
+   sp->peakTotal2 = (periodTotal2 > sp->peakTotal2) ? periodTotal2 : sp->peakTotal2;
+   meanDev = periodTotal1 * sp->invPeriod;
+   moment2 = periodTotal2 - meanDev * periodTotal1;
    sp->barsSinceReseed -= 1;
    if( moment2 < 0.01 * sp->peakTotal2 || sp->barsSinceReseed <= 0 )
    {
       sp->barsSinceReseed = 32 * sp->optInTimePeriod;
-      sp->windowStart = sp->i - sp->optInTimePeriod + 1;
-      windowPrevPrice = sp->x_inReal[(sp->windowStart - 1) & sp->xMask];
       dev = 0.0;
-      for( sp->j = sp->windowStart; sp->j <= sp->i; sp->j += 1 )
+      for( j = sp->retRing_Idx; j < sp->ringSize; j += 1 )
       {
-         price = sp->x_inReal[sp->j & sp->xMask];
-         ret = 0.0;
-         if( price > 0.0 && windowPrevPrice > 0.0 )
+         dev += sp->cb_retRing[j];
+      }
+      for( j = 0; j < sp->retRing_Idx; j += 1 )
+      {
+         dev += sp->cb_retRing[j];
+      }
+      dev += ret;
+      shift = dev * sp->invPeriod;
+      periodTotal1 = 0.0;
+      periodTotal2 = 0.0;
+      for( j = sp->retRing_Idx; j < sp->ringSize; j += 1 )
+      {
+         dev = sp->cb_retRing[j] - shift;
+         periodTotal1 += dev;
+         periodTotal2 += dev * dev;
+      }
+      for( j = 0; j < sp->retRing_Idx; j += 1 )
+      {
+         dev = sp->cb_retRing[j] - shift;
+         periodTotal1 += dev;
+         periodTotal2 += dev * dev;
+      }
+      dev = ret - shift;
+      periodTotal1 += dev;
+      periodTotal2 += dev * dev;
+      meanDev = periodTotal1 * sp->invPeriod;
+      moment2 = periodTotal2 - meanDev * periodTotal1;
+      if( moment2 < 0.000001 * periodTotal2 )
+      {
+         shift = ret;
+         periodTotal1 = 0.0;
+         periodTotal2 = 0.0;
+         for( j = sp->retRing_Idx; j < sp->ringSize; j += 1 )
          {
-            ret = log(price / windowPrevPrice);
+            dev = sp->cb_retRing[j] - shift;
+            periodTotal1 += dev;
+            periodTotal2 += dev * dev;
          }
-         windowPrevPrice = price;
-         dev += ret;
-      }
-      sp->shift = dev * sp->invPeriod;
-      windowPrevPrice = sp->x_inReal[(sp->windowStart - 1) & sp->xMask];
-      sp->periodTotal1 = 0.0;
-      sp->periodTotal2 = 0.0;
-      for( sp->j = sp->windowStart; sp->j <= sp->i; sp->j += 1 )
-      {
-         price = sp->x_inReal[sp->j & sp->xMask];
-         ret = 0.0;
-         if( price > 0.0 && windowPrevPrice > 0.0 )
+         for( j = 0; j < sp->retRing_Idx; j += 1 )
          {
-            ret = log(price / windowPrevPrice);
+            dev = sp->cb_retRing[j] - shift;
+            periodTotal1 += dev;
+            periodTotal2 += dev * dev;
          }
-         windowPrevPrice = price;
-         dev = ret - sp->shift;
-         sp->periodTotal1 += dev;
-         sp->periodTotal2 += dev * dev;
+         meanDev = periodTotal1 * sp->invPeriod;
+         moment2 = periodTotal2 - meanDev * periodTotal1;
       }
-      meanDev = sp->periodTotal1 * sp->invPeriod;
-      moment2 = sp->periodTotal2 - meanDev * sp->periodTotal1;
-      if( moment2 < 0.000001 * sp->periodTotal2 )
-      {
-         sp->shift = ret;
-         windowPrevPrice = sp->x_inReal[(sp->windowStart - 1) & sp->xMask];
-         sp->periodTotal1 = 0.0;
-         sp->periodTotal2 = 0.0;
-         for( sp->j = sp->windowStart; sp->j <= sp->i; sp->j += 1 )
-         {
-            price = sp->x_inReal[sp->j & sp->xMask];
-            ret = 0.0;
-            if( price > 0.0 && windowPrevPrice > 0.0 )
-            {
-               ret = log(price / windowPrevPrice);
-            }
-            windowPrevPrice = price;
-            dev = ret - sp->shift;
-            sp->periodTotal1 += dev;
-            sp->periodTotal2 += dev * dev;
-         }
-         meanDev = sp->periodTotal1 * sp->invPeriod;
-         moment2 = sp->periodTotal2 - meanDev * sp->periodTotal1;
-      }
-      sp->peakTotal2 = sp->periodTotal2;
-      price = sp->x_inReal[sp->windowStart & sp->xMask];
-      ret = 0.0;
-      if( price > 0.0 && sp->x_inReal[(sp->windowStart - 1) & sp->xMask] > 0.0 )
-      {
-         ret = log(price / sp->x_inReal[(sp->windowStart - 1) & sp->xMask]);
-      }
-      dev = ret - sp->shift;
-      sp->periodTotal1 -= dev;
-      sp->periodTotal2 -= dev * dev;
+      sp->peakTotal2 = periodTotal2;
    }
    *outReal= (moment2 > 0.0) ? sp->sqrtAnnual * sqrt(moment2 / (sp->dPeriod - 1.0)) : 0.0;
-   sp->i += 1;
+   dev = sp->cb_retRing[sp->retRing_Idx] - shift;
+   periodTotal1 -= dev;
+   periodTotal2 -= dev * dev;
+   sp->cb_retRing[sp->retRing_Idx] = ret;
+   sp->retRing_Idx = sp->retRing_Idx + 1;
+   if( sp->retRing_Idx > sp->maxIdx_retRing )
+   {
+      sp->retRing_Idx = 0;
+   }
    sp->cur_outReal = *outReal;
+   sp->shift = shift;
+   sp->periodTotal1 = periodTotal1;
+   sp->periodTotal2 = periodTotal2;
 }
 
 static TA_OPEN_INLINE TA_RetCode TA_HV_OpenBody( struct TA_HV_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double optInAnnualization, int *outBegIdx, int *outNBElement, double outReal[], int outStride )
 {
    struct TA_HV_Stream *sp;
+   double local_retRing[64];
+   double *retRing;
+   int retRing_Idx;
+   int maxIdx_retRing;
    int endIdx;
 
    endIdx = historyLen - 1;
@@ -604,8 +632,6 @@ static TA_OPEN_INLINE TA_RetCode TA_HV_OpenBody( struct TA_HV_Stream **stream, c
       double peakTotal2 = 0.0;
       double price;
       double prevPrice = 0.0;
-      double trailingPrevPrice;
-      double windowPrevPrice;
       double ret;
       double dev;
       double dPeriod = 0.0;
@@ -613,12 +639,12 @@ static TA_OPEN_INLINE TA_RetCode TA_HV_OpenBody( struct TA_HV_Stream **stream, c
       double meanDev;
       double moment2;
       double sqrtAnnual = 0.0;
-      int i = 0;
-      int j = 0;
+      int i;
+      int j;
       int outIdx;
-      int trailingIdx = 0;
-      int windowStart = 0;
+      int ringSize = 0;
       int barsSinceReseed = 0;
+      /* The returns before the current bar's, oldest at retRing_Idx. */
       if( startIdx < optInTimePeriod )
       {
          startIdx = optInTimePeriod;
@@ -629,12 +655,27 @@ static TA_OPEN_INLINE TA_RetCode TA_HV_OpenBody( struct TA_HV_Stream **stream, c
          *outNBElement= 0;
          return TA_INSUFFICIENT_HISTORY;
       }
+      ringSize = optInTimePeriod - 1;
+      if( ringSize < 1 ) return TA_INTERNAL_ERROR(592);
+      if( (int)ringSize > (int)(sizeof(local_retRing)/sizeof(double)) )
+      {
+         retRing = TA_Malloc( sizeof(double)*ringSize );
+         if( !retRing )
+         {
+            return TA_ALLOC_ERR;
+         }
+      }
+      else
+      {
+         retRing = &local_retRing[0];
+      }
+      maxIdx_retRing = (ringSize-1);
+      retRing_Idx = 0;
       dPeriod = (double)optInTimePeriod;
       invPeriod = 1.0 / dPeriod;
       sqrtAnnual = sqrt(optInAnnualization);
-      trailingIdx = startIdx - optInTimePeriod;
-      prevPrice = inReal[trailingIdx];
-      price = inReal[trailingIdx + 1];
+      prevPrice = inReal[startIdx - optInTimePeriod];
+      price = inReal[startIdx - optInTimePeriod + 1];
       ret = 0.0;
       if( price > 0.0 && prevPrice > 0.0 )
       {
@@ -643,16 +684,18 @@ static TA_OPEN_INLINE TA_RetCode TA_HV_OpenBody( struct TA_HV_Stream **stream, c
       shift = ret;
       periodTotal1 = 0.0;
       periodTotal2 = 0.0;
-      for( j = trailingIdx + 1; j < startIdx; j += 1 )
+      i = startIdx - optInTimePeriod + 1;
+      for( j = 0; j < ringSize; j += 1 )
       {
-         price = inReal[j];
-         ret = 0.0;
-         if( price > 0.0 && prevPrice > 0.0 )
-         {
-            ret = log(price / prevPrice);
-         }
+         price = inReal[i + j];
+         ret = (price > 0.0 && prevPrice > 0.0) ? log(price / prevPrice) : 0.0;
          prevPrice = price;
-         dev = ret - shift;
+         retRing[j] = ret;
+      }
+      /* A loop of its own: clang spills the totals around every log() call. */
+      for( j = 0; j < ringSize; j += 1 )
+      {
+         dev = retRing[j] - shift;
          periodTotal1 += dev;
          periodTotal2 += dev * dev;
       }
@@ -675,70 +718,54 @@ static TA_OPEN_INLINE TA_RetCode TA_HV_OpenBody( struct TA_HV_Stream **stream, c
          peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
          meanDev = periodTotal1 * invPeriod;
          moment2 = periodTotal2 - meanDev * periodTotal1;
-         trailingPrevPrice = inReal[trailingIdx];
-         trailingIdx += 1;
-         price = inReal[trailingIdx];
-         ret = 0.0;
-         if( price > 0.0 && trailingPrevPrice > 0.0 )
-         {
-            ret = log(price / trailingPrevPrice);
-         }
-         dev = ret - shift;
-         periodTotal1 -= dev;
-         periodTotal2 -= dev * dev;
          barsSinceReseed -= 1;
          if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 )
          {
             barsSinceReseed = 32 * optInTimePeriod;
-            windowStart = i - optInTimePeriod + 1;
-            windowPrevPrice = inReal[windowStart - 1];
             dev = 0.0;
-            for( j = windowStart; j <= i; j += 1 )
+            for( j = retRing_Idx; j < ringSize; j += 1 )
             {
-               price = inReal[j];
-               ret = 0.0;
-               if( price > 0.0 && windowPrevPrice > 0.0 )
-               {
-                  ret = log(price / windowPrevPrice);
-               }
-               windowPrevPrice = price;
-               dev += ret;
+               dev += retRing[j];
             }
+            for( j = 0; j < retRing_Idx; j += 1 )
+            {
+               dev += retRing[j];
+            }
+            dev += ret;
             shift = dev * invPeriod;
-            windowPrevPrice = inReal[windowStart - 1];
             periodTotal1 = 0.0;
             periodTotal2 = 0.0;
-            for( j = windowStart; j <= i; j += 1 )
+            for( j = retRing_Idx; j < ringSize; j += 1 )
             {
-               price = inReal[j];
-               ret = 0.0;
-               if( price > 0.0 && windowPrevPrice > 0.0 )
-               {
-                  ret = log(price / windowPrevPrice);
-               }
-               windowPrevPrice = price;
-               dev = ret - shift;
+               dev = retRing[j] - shift;
                periodTotal1 += dev;
                periodTotal2 += dev * dev;
             }
+            for( j = 0; j < retRing_Idx; j += 1 )
+            {
+               dev = retRing[j] - shift;
+               periodTotal1 += dev;
+               periodTotal2 += dev * dev;
+            }
+            dev = ret - shift;
+            periodTotal1 += dev;
+            periodTotal2 += dev * dev;
             meanDev = periodTotal1 * invPeriod;
             moment2 = periodTotal2 - meanDev * periodTotal1;
             if( moment2 < 0.000001 * periodTotal2 )
             {
                shift = ret;
-               windowPrevPrice = inReal[windowStart - 1];
                periodTotal1 = 0.0;
                periodTotal2 = 0.0;
-               for( j = windowStart; j <= i; j += 1 )
+               for( j = retRing_Idx; j < ringSize; j += 1 )
                {
-                  price = inReal[j];
-                  ret = 0.0;
-                  if( price > 0.0 && windowPrevPrice > 0.0 )
-                  {
-                     ret = log(price / windowPrevPrice);
-                  }
-                  windowPrevPrice = price;
-                  dev = ret - shift;
+                  dev = retRing[j] - shift;
+                  periodTotal1 += dev;
+                  periodTotal2 += dev * dev;
+               }
+               for( j = 0; j < retRing_Idx; j += 1 )
+               {
+                  dev = retRing[j] - shift;
                   periodTotal1 += dev;
                   periodTotal2 += dev * dev;
                }
@@ -746,17 +773,14 @@ static TA_OPEN_INLINE TA_RetCode TA_HV_OpenBody( struct TA_HV_Stream **stream, c
                moment2 = periodTotal2 - meanDev * periodTotal1;
             }
             peakTotal2 = periodTotal2;
-            price = inReal[windowStart];
-            ret = 0.0;
-            if( price > 0.0 && inReal[windowStart - 1] > 0.0 )
-            {
-               ret = log(price / inReal[windowStart - 1]);
-            }
-            dev = ret - shift;
-            periodTotal1 -= dev;
-            periodTotal2 -= dev * dev;
          }
          outReal[outIdx++ * outStride] = (moment2 > 0.0) ? sqrtAnnual * sqrt(moment2 / (dPeriod - 1.0)) : 0.0;
+         dev = retRing[retRing_Idx] - shift;
+         periodTotal1 -= dev;
+         periodTotal2 -= dev * dev;
+         retRing[retRing_Idx] = ret;
+         retRing_Idx++;
+         if( retRing_Idx > maxIdx_retRing ) retRing_Idx = 0;
          i += 1;
       } while( i <= endIdx );
       *outNBElement= outIdx;
@@ -764,7 +788,7 @@ static TA_OPEN_INLINE TA_RetCode TA_HV_OpenBody( struct TA_HV_Stream **stream, c
 
       /* Capture the live batch state into the handle. */
       sp = (struct TA_HV_Stream *)TA_Malloc( sizeof(*sp) );
-      if( !sp ) { return TA_ALLOC_ERR; }
+      if( !sp ) { if( retRing != &local_retRing[0] ) { TA_Free( retRing ); } return TA_ALLOC_ERR; }
       memset( sp, 0, sizeof(*sp) );
       sp->optInTimePeriod = optInTimePeriod;
       sp->optInAnnualization = optInAnnualization;
@@ -776,24 +800,16 @@ static TA_OPEN_INLINE TA_RetCode TA_HV_OpenBody( struct TA_HV_Stream **stream, c
       sp->dPeriod = dPeriod;
       sp->invPeriod = invPeriod;
       sp->sqrtAnnual = sqrtAnnual;
-      sp->trailingIdx = trailingIdx;
+      sp->ringSize = ringSize;
       sp->barsSinceReseed = barsSinceReseed;
-      sp->j = j;
-      sp->windowStart = windowStart;
-      sp->i = i;
-      sp->xCap = (int)(i - trailingIdx) + 1;
-      if( sp->xCap < 1 || sp->xCap > historyLen ) { TA_HV_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(566); }
-      sp->xPhys = 1;
-      while( sp->xPhys < sp->xCap ) sp->xPhys <<= 1;
-      sp->xMask = sp->xPhys - 1;
-      sp->x_inReal = (double *)TA_Malloc( sizeof(double) * (size_t)sp->xPhys );
-      if( !sp->x_inReal ) { TA_HV_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
-      { int fillJ;
-        for( fillJ = historyLen - sp->xCap; fillJ < historyLen; fillJ++ )
-        {
-           sp->x_inReal[fillJ & sp->xMask] = inReal[fillJ];
-        }
-      }
+      sp->retRing_Idx = retRing_Idx;
+      sp->maxIdx_retRing = maxIdx_retRing;
+      sp->cbSize_retRing = maxIdx_retRing + 1;
+      if( sp->cbSize_retRing < 1 || sp->cbSize_retRing > historyLen + 1 ) { if( retRing != &local_retRing[0] ) { TA_Free( retRing ); } TA_HV_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(593); }
+      sp->cb_retRing = (double *)TA_Malloc( sizeof(double) * (size_t)sp->cbSize_retRing );
+      if( !sp->cb_retRing ) { if( retRing != &local_retRing[0] ) { TA_Free( retRing ); } TA_HV_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
+      memcpy( sp->cb_retRing, retRing, sizeof(double) * (size_t)sp->cbSize_retRing );
+      if( retRing != &local_retRing[0] ) { TA_Free( retRing ); } 
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
@@ -898,40 +914,29 @@ TA_LIB_API TA_RetCode TA_HV_Peek( const TA_HV_Stream *stream, double inReal, dou
 {
    const struct TA_HV_Stream *sp = stream;
    double price;
-   double trailingPrevPrice;
-   double windowPrevPrice;
    double ret;
    double dev;
    double meanDev;
    double moment2;
-   int barsSinceReseed;
    int j;
+   int barsSinceReseed;
    double peakTotal2;
    double periodTotal1;
    double periodTotal2;
    double prevPrice;
    double shift;
-   int trailingIdx;
-   int windowStart;
-   double *x_inReal;
-   int pkSlot0 = -1;
-   double pkVal0 = 0.0;
+   double *cb_retRing;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
    barsSinceReseed = sp->barsSinceReseed;
-   j = sp->j;
    peakTotal2 = sp->peakTotal2;
    periodTotal1 = sp->periodTotal1;
    periodTotal2 = sp->periodTotal2;
    prevPrice = sp->prevPrice;
    shift = sp->shift;
-   trailingIdx = sp->trailingIdx;
-   windowStart = sp->windowStart;
-   x_inReal = sp->x_inReal;
-   pkSlot0 = sp->i & sp->xMask;
-   pkVal0 = inReal;
-   price = ((sp->i & sp->xMask) != pkSlot0) ? x_inReal[sp->i & sp->xMask] : pkVal0;
+   cb_retRing = sp->cb_retRing;
+   price = inReal;
    ret = 0.0;
    if( price > 0.0 && prevPrice > 0.0 )
    {
@@ -944,70 +949,54 @@ TA_LIB_API TA_RetCode TA_HV_Peek( const TA_HV_Stream *stream, double inReal, dou
    peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
    meanDev = periodTotal1 * sp->invPeriod;
    moment2 = periodTotal2 - meanDev * periodTotal1;
-   trailingPrevPrice = ((trailingIdx & sp->xMask) != pkSlot0) ? x_inReal[trailingIdx & sp->xMask] : pkVal0;
-   trailingIdx += 1;
-   price = ((trailingIdx & sp->xMask) != pkSlot0) ? x_inReal[trailingIdx & sp->xMask] : pkVal0;
-   ret = 0.0;
-   if( price > 0.0 && trailingPrevPrice > 0.0 )
-   {
-      ret = log(price / trailingPrevPrice);
-   }
-   dev = ret - shift;
-   periodTotal1 -= dev;
-   periodTotal2 -= dev * dev;
    barsSinceReseed -= 1;
    if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 )
    {
       barsSinceReseed = 32 * sp->optInTimePeriod;
-      windowStart = sp->i - sp->optInTimePeriod + 1;
-      windowPrevPrice = (((windowStart - 1) & sp->xMask) != pkSlot0) ? x_inReal[(windowStart - 1) & sp->xMask] : pkVal0;
       dev = 0.0;
-      for( j = windowStart; j <= sp->i; j += 1 )
+      for( j = sp->retRing_Idx; j < sp->ringSize; j += 1 )
       {
-         price = ((j & sp->xMask) != pkSlot0) ? x_inReal[j & sp->xMask] : pkVal0;
-         ret = 0.0;
-         if( price > 0.0 && windowPrevPrice > 0.0 )
-         {
-            ret = log(price / windowPrevPrice);
-         }
-         windowPrevPrice = price;
-         dev += ret;
+         dev += cb_retRing[j];
       }
+      for( j = 0; j < sp->retRing_Idx; j += 1 )
+      {
+         dev += cb_retRing[j];
+      }
+      dev += ret;
       shift = dev * sp->invPeriod;
-      windowPrevPrice = (((windowStart - 1) & sp->xMask) != pkSlot0) ? x_inReal[(windowStart - 1) & sp->xMask] : pkVal0;
       periodTotal1 = 0.0;
       periodTotal2 = 0.0;
-      for( j = windowStart; j <= sp->i; j += 1 )
+      for( j = sp->retRing_Idx; j < sp->ringSize; j += 1 )
       {
-         price = ((j & sp->xMask) != pkSlot0) ? x_inReal[j & sp->xMask] : pkVal0;
-         ret = 0.0;
-         if( price > 0.0 && windowPrevPrice > 0.0 )
-         {
-            ret = log(price / windowPrevPrice);
-         }
-         windowPrevPrice = price;
-         dev = ret - shift;
+         dev = cb_retRing[j] - shift;
          periodTotal1 += dev;
          periodTotal2 += dev * dev;
       }
+      for( j = 0; j < sp->retRing_Idx; j += 1 )
+      {
+         dev = cb_retRing[j] - shift;
+         periodTotal1 += dev;
+         periodTotal2 += dev * dev;
+      }
+      dev = ret - shift;
+      periodTotal1 += dev;
+      periodTotal2 += dev * dev;
       meanDev = periodTotal1 * sp->invPeriod;
       moment2 = periodTotal2 - meanDev * periodTotal1;
       if( moment2 < 0.000001 * periodTotal2 )
       {
          shift = ret;
-         windowPrevPrice = (((windowStart - 1) & sp->xMask) != pkSlot0) ? x_inReal[(windowStart - 1) & sp->xMask] : pkVal0;
          periodTotal1 = 0.0;
          periodTotal2 = 0.0;
-         for( j = windowStart; j <= sp->i; j += 1 )
+         for( j = sp->retRing_Idx; j < sp->ringSize; j += 1 )
          {
-            price = ((j & sp->xMask) != pkSlot0) ? x_inReal[j & sp->xMask] : pkVal0;
-            ret = 0.0;
-            if( price > 0.0 && windowPrevPrice > 0.0 )
-            {
-               ret = log(price / windowPrevPrice);
-            }
-            windowPrevPrice = price;
-            dev = ret - shift;
+            dev = cb_retRing[j] - shift;
+            periodTotal1 += dev;
+            periodTotal2 += dev * dev;
+         }
+         for( j = 0; j < sp->retRing_Idx; j += 1 )
+         {
+            dev = cb_retRing[j] - shift;
             periodTotal1 += dev;
             periodTotal2 += dev * dev;
          }
@@ -1015,15 +1004,6 @@ TA_LIB_API TA_RetCode TA_HV_Peek( const TA_HV_Stream *stream, double inReal, dou
          moment2 = periodTotal2 - meanDev * periodTotal1;
       }
       peakTotal2 = periodTotal2;
-      price = ((windowStart & sp->xMask) != pkSlot0) ? x_inReal[windowStart & sp->xMask] : pkVal0;
-      ret = 0.0;
-      if( price > 0.0 && ((((windowStart - 1) & sp->xMask) != pkSlot0) ? x_inReal[(windowStart - 1) & sp->xMask] : pkVal0) > 0.0 )
-      {
-         ret = log(price / ((((windowStart - 1) & sp->xMask) != pkSlot0) ? x_inReal[(windowStart - 1) & sp->xMask] : pkVal0));
-      }
-      dev = ret - shift;
-      periodTotal1 -= dev;
-      periodTotal2 -= dev * dev;
    }
    *outReal= (moment2 > 0.0) ? sp->sqrtAnnual * sqrt(moment2 / (sp->dPeriod - 1.0)) : 0.0;
    return TA_SUCCESS;
@@ -1069,12 +1049,12 @@ TA_LIB_API TA_RetCode TA_HV_Clone( const TA_HV_Stream *stream, TA_HV_Stream **cl
    sp = (struct TA_HV_Stream *)TA_Malloc( sizeof(*sp) );
    if( !sp ) return TA_ALLOC_ERR;
    *sp = *stream;
-   sp->x_inReal = NULL;
-   if( stream->x_inReal )
-   { size_t copyN = (size_t)(sp->xPhys);
-     sp->x_inReal = (double *)TA_Malloc( sizeof(double) * copyN );
-     if( !sp->x_inReal ) { TA_HV_Close( sp ); return TA_ALLOC_ERR; }
-     memcpy( sp->x_inReal, stream->x_inReal, sizeof(double) * copyN ); }
+   sp->cb_retRing = NULL;
+   if( stream->cb_retRing )
+   { size_t copyN = (size_t)(sp->cbSize_retRing);
+     sp->cb_retRing = (double *)TA_Malloc( sizeof(double) * copyN );
+     if( !sp->cb_retRing ) { TA_HV_Close( sp ); return TA_ALLOC_ERR; }
+     memcpy( sp->cb_retRing, stream->cb_retRing, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
 }

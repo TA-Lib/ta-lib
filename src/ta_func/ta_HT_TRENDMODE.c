@@ -36,7 +36,10 @@
  *                circular-buffer loop (which still uses i).
  *  100726 MF,CC  #492. The Auto rule sized on when the flags of two starts
  *                stop disagreeing.
+ *  122326 MF,CC  Reuse the sines and cosines of a cycle period.
  */
+
+/* Using ht_trendmode_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 TA_NOINLINE TA_LIB_API int TA_HT_TRENDMODE_Lookback( void )
 {
@@ -143,6 +146,13 @@ TA_LIB_API TA_RetCode TA_HT_TRENDMODE( int    startIdx,
    double DCPeriod;
    double imagPart;
    double realPart;
+   double local_sinCos[2550];
+   double *sinCos = &local_sinCos[0];
+   int rowPeriod[51];
+   int row;
+   int lastRow;
+   int rowStart;
+   int k;
    int daysInTrend;
    int trend;
    double prevDCPhase;
@@ -177,6 +187,11 @@ TA_LIB_API TA_RetCode TA_HT_TRENDMODE( int    startIdx,
    maxIdx_smoothPrice = (int)(sizeof(local_smoothPrice)/sizeof(double))-1;
    smoothPrice_Idx = 0;
    /* Variable used to calculate the dominant cycle phase */
+   /* The sine and cosine of the i-th of N angles, at sinCos[row*(row-1) + 2*i],
+    * filled when a bar first needs them. A long call gives each N a row of its
+    * own. A short one holds a single row: a buffer for all of them would cost it
+    * more than it saves.
+    */
    /* Variable used to calculate the trend mode */
    /* circular buffer already declared */
    iTrend3 = 0.0;
@@ -211,6 +226,29 @@ TA_LIB_API TA_RetCode TA_HT_TRENDMODE( int    startIdx,
       *outBegIdx= 0;
       *outNBElement= 0;
       return TA_SUCCESS;
+   }
+   if( endIdx - startIdx < 20 )
+   {
+      lastRow = 0;
+      i = 100;
+   } else 
+   {
+      lastRow = 50;
+      i = 2550;
+   }
+   if( i < 1 ) return TA_INTERNAL_ERROR(596);
+   if( (int)i > (int)(sizeof(local_sinCos)/sizeof(double)) )
+   {
+      sinCos = TA_Malloc( sizeof(double)*i );
+      if( !sinCos )
+      {
+         if( smoothPrice != &local_smoothPrice[0] ) TA_Free( smoothPrice );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      sinCos = &local_sinCos[0];
    }
    *outBegIdx= startIdx;
    /* Initialize the price smoother, which is simply a weighted
@@ -314,6 +352,10 @@ TA_LIB_API TA_RetCode TA_HT_TRENDMODE( int    startIdx,
    for( i = 0; i < 50; i += 1 )
    {
       smoothPrice[i] = 0.0;
+   }
+   for( i = 0; i <= 50; i += 1 )
+   {
+      rowPeriod[i] = 0;
    }
    /* The code is speed optimized and is most likely very
     * hard to follow if you do not already know well the
@@ -482,16 +524,35 @@ TA_LIB_API TA_RetCode TA_HT_TRENDMODE( int    startIdx,
       }
       realPart = 0.0;
       imagPart = 0.0;
+      row = DCPeriodInt;
+      if( row > lastRow )
+      {
+         row = lastRow;
+      }
+      rowStart = row * (row - 1);
+      if( rowPeriod[row] != DCPeriodInt )
+      {
+         rowPeriod[row] = DCPeriodInt;
+         k = rowStart;
+         for( i = 0; i < DCPeriodInt; i += 1 )
+         {
+            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+            sinCos[k + 1] = cos(tempReal);
+            sinCos[k] = sin(tempReal);
+            k += 2;
+         }
+      }
       /* idx is used to iterate for up to 50 of the last
        * value of smoothPrice.
        */
       idx = smoothPrice_Idx;
+      k = rowStart;
       for( i = 0; i < DCPeriodInt; i += 1 )
       {
-         tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
          tempReal2 = smoothPrice[idx];
-         realPart += sin(tempReal) * tempReal2;
-         imagPart += cos(tempReal) * tempReal2;
+         realPart += sinCos[k] * tempReal2;
+         imagPart += sinCos[k + 1] * tempReal2;
+         k += 2;
          if( idx == 0 )
          {
             idx = 50 - 1;
@@ -545,20 +606,11 @@ TA_LIB_API TA_RetCode TA_HT_TRENDMODE( int    startIdx,
        * exactly as published (Ehlers, "Rocket Science for Traders":
        * ITrend sums Price, not SmoothPrice). See issue #88.
        */
-      /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-       * loop with an inner guard is a streaming-friendly rewrite of the
-       * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-       * (idx starting at today): identical terms in identical order, so
-       * bit-for-bit unchanged, but the constant cap lets the rescan-window
-       * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-       */
+      /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
       tempReal = 0.0;
-      for( j = 0; j < 50; j += 1 )
+      for( j = 0; j < min(50,DCPeriodInt); j += 1 )
       {
-         if( j < DCPeriodInt )
-         {
-            tempReal += inReal[today - j];
-         }
+         tempReal += inReal[today - j];
       }
       if( DCPeriodInt > 0 )
       {
@@ -600,6 +652,7 @@ TA_LIB_API TA_RetCode TA_HT_TRENDMODE( int    startIdx,
       if( smoothPrice_Idx > maxIdx_smoothPrice ) smoothPrice_Idx = 0;
       today += 1;
    }
+   if( sinCos != &local_sinCos[0] ) { TA_Free( sinCos ); sinCos = &local_sinCos[0]; }
    *outNBElement= outIdx;
    return TA_SUCCESS;
 }
@@ -686,6 +739,13 @@ TA_RetCode TA_S_HT_TRENDMODE( int    startIdx,
    double DCPeriod;
    double imagPart;
    double realPart;
+   double local_sinCos[2550];
+   double *sinCos = &local_sinCos[0];
+   int rowPeriod[51];
+   int row;
+   int lastRow;
+   int rowStart;
+   int k;
    int daysInTrend;
    int trend;
    double prevDCPhase;
@@ -736,6 +796,29 @@ TA_RetCode TA_S_HT_TRENDMODE( int    startIdx,
       *outBegIdx= 0;
       *outNBElement= 0;
       return TA_SUCCESS;
+   }
+   if( endIdx - startIdx < 20 )
+   {
+      lastRow = 0;
+      i = 100;
+   } else 
+   {
+      lastRow = 50;
+      i = 2550;
+   }
+   if( i < 1 ) return TA_INTERNAL_ERROR(596);
+   if( (int)i > (int)(sizeof(local_sinCos)/sizeof(double)) )
+   {
+      sinCos = TA_Malloc( sizeof(double)*i );
+      if( !sinCos )
+      {
+         if( smoothPrice != &local_smoothPrice[0] ) TA_Free( smoothPrice );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      sinCos = &local_sinCos[0];
    }
    *outBegIdx= startIdx;
    trailingWMAIdx = startIdx - lookbackTotal;
@@ -820,6 +903,10 @@ TA_RetCode TA_S_HT_TRENDMODE( int    startIdx,
    for( i = 0; i < 50; i += 1 )
    {
       smoothPrice[i] = 0.0;
+   }
+   for( i = 0; i <= 50; i += 1 )
+   {
+      rowPeriod[i] = 0;
    }
    DCPhase = 0.0;
    while( today <= endIdx )
@@ -961,13 +1048,32 @@ TA_RetCode TA_S_HT_TRENDMODE( int    startIdx,
       }
       realPart = 0.0;
       imagPart = 0.0;
+      row = DCPeriodInt;
+      if( row > lastRow )
+      {
+         row = lastRow;
+      }
+      rowStart = row * (row - 1);
+      if( rowPeriod[row] != DCPeriodInt )
+      {
+         rowPeriod[row] = DCPeriodInt;
+         k = rowStart;
+         for( i = 0; i < DCPeriodInt; i += 1 )
+         {
+            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+            sinCos[k + 1] = cos(tempReal);
+            sinCos[k] = sin(tempReal);
+            k += 2;
+         }
+      }
       idx = smoothPrice_Idx;
+      k = rowStart;
       for( i = 0; i < DCPeriodInt; i += 1 )
       {
-         tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
          tempReal2 = smoothPrice[idx];
-         realPart += sin(tempReal) * tempReal2;
-         imagPart += cos(tempReal) * tempReal2;
+         realPart += sinCos[k] * tempReal2;
+         imagPart += sinCos[k + 1] * tempReal2;
+         k += 2;
          if( idx == 0 )
          {
             idx = 50 - 1;
@@ -1013,12 +1119,9 @@ TA_RetCode TA_S_HT_TRENDMODE( int    startIdx,
          DCPeriodInt = 0;
       }
       tempReal = 0.0;
-      for( j = 0; j < 50; j += 1 )
+      for( j = 0; j < min(50,DCPeriodInt); j += 1 )
       {
-         if( j < DCPeriodInt )
-         {
-            tempReal += (double)inReal[today - j];
-         }
+         tempReal += (double)inReal[today - j];
       }
       if( DCPeriodInt > 0 )
       {
@@ -1057,6 +1160,7 @@ TA_RetCode TA_S_HT_TRENDMODE( int    startIdx,
       if( smoothPrice_Idx > maxIdx_smoothPrice ) smoothPrice_Idx = 0;
       today += 1;
    }
+   if( sinCos != &local_sinCos[0] ) { TA_Free( sinCos ); sinCos = &local_sinCos[0]; }
    *outNBElement= outIdx;
    return TA_SUCCESS;
 }
@@ -1119,6 +1223,9 @@ struct TA_HT_TRENDMODE_Stream {
    double pad_2;
    double smoothPeriod;
    double DCPhase;
+   int rowPeriod;
+   double rowSin[50];
+   double rowCos[50];
    int daysInTrend;
    double sine;
    double leadSine;
@@ -1167,6 +1274,8 @@ static TA_FMA_STEP_INLINE void TA_HT_TRENDMODE_StepImpl( struct TA_HT_TRENDMODE_
    double DCPeriod;
    double imagPart;
    double realPart;
+   double sinAngle;
+   double cosAngle;
    int trend;
    double prevDCPhase;
    double trendline;
@@ -1174,7 +1283,9 @@ static TA_FMA_STEP_INLINE void TA_HT_TRENDMODE_StepImpl( struct TA_HT_TRENDMODE_
    double prevLeadSine;
    int ringPosL_trailingWMAIdx;
    int ringCapL_trailingWMAIdx;
+   double smoothPeriod;
 
+   smoothPeriod = sp->smoothPeriod;
    sp->win_j_inReal[sp->winPos_j] = inReal;
    adjustedPrevPeriod = fma(0.075, sp->period, 0.54);
    todayValue = inReal;
@@ -1319,10 +1430,10 @@ static TA_FMA_STEP_INLINE void TA_HT_TRENDMODE_StepImpl( struct TA_HT_TRENDMODE_
       sp->period = 50;
    }
    sp->period = fma(0.2, sp->period, 0.8 * tempReal);
-   sp->smoothPeriod = fma(0.67, sp->smoothPeriod, 0.33 * sp->period);
+   smoothPeriod = fma(0.67, smoothPeriod, 0.33 * sp->period);
    /* Compute Dominant Cycle Phase */
    prevDCPhase = sp->DCPhase;
-   DCPeriod = sp->smoothPeriod + 0.5;
+   DCPeriod = smoothPeriod + 0.5;
    /* A NaN period has no int value, and C leaves converting one undefined. */
    if( DCPeriod >= 0.0 )
    {
@@ -1337,19 +1448,42 @@ static TA_FMA_STEP_INLINE void TA_HT_TRENDMODE_StepImpl( struct TA_HT_TRENDMODE_
     * value of smoothPrice.
     */
    idx = sp->smoothPrice_Idx;
-   for( i = 0; i < DCPeriodInt; i += 1 )
+   if( DCPeriodInt == sp->rowPeriod )
    {
-      tempReal = (double)i * sp->constDeg2RadBy360 / (double)DCPeriodInt;
-      tempReal2 = sp->cb_smoothPrice[idx];
-      realPart += sin(tempReal) * tempReal2;
-      imagPart += cos(tempReal) * tempReal2;
-      if( idx == 0 )
+      for( i = 0; i < DCPeriodInt; i += 1 )
       {
-         idx = 50 - 1;
-      } else 
-      {
-         idx -= 1;
+         tempReal2 = sp->cb_smoothPrice[idx];
+         realPart += sp->rowSin[i] * tempReal2;
+         imagPart += sp->rowCos[i] * tempReal2;
+         if( idx == 0 )
+         {
+            idx = 50 - 1;
+         } else 
+         {
+            idx -= 1;
+         }
       }
+   } else 
+   {
+      for( i = 0; i < DCPeriodInt; i += 1 )
+      {
+         tempReal = (double)i * sp->constDeg2RadBy360 / (double)DCPeriodInt;
+         sinAngle = sin(tempReal);
+         cosAngle = cos(tempReal);
+         sp->rowSin[i] = sinAngle;
+         sp->rowCos[i] = cosAngle;
+         tempReal2 = sp->cb_smoothPrice[idx];
+         realPart += sinAngle * tempReal2;
+         imagPart += cosAngle * tempReal2;
+         if( idx == 0 )
+         {
+            idx = 50 - 1;
+         } else 
+         {
+            idx -= 1;
+         }
+      }
+      sp->rowPeriod = DCPeriodInt;
    }
    tempReal = fabs(imagPart);
    if( tempReal > 0.0 )
@@ -1367,7 +1501,7 @@ static TA_FMA_STEP_INLINE void TA_HT_TRENDMODE_StepImpl( struct TA_HT_TRENDMODE_
    }
    sp->DCPhase += 90.0;
    /* Compensate for one bar lag of the weighted moving average */
-   sp->DCPhase += 360.0 / sp->smoothPeriod;
+   sp->DCPhase += 360.0 / smoothPeriod;
    if( imagPart < 0.0 )
    {
       sp->DCPhase += 180.0;
@@ -1381,7 +1515,7 @@ static TA_FMA_STEP_INLINE void TA_HT_TRENDMODE_StepImpl( struct TA_HT_TRENDMODE_
    sp->sine = sin(sp->DCPhase * sp->deg2Rad);
    sp->leadSine = sin((sp->DCPhase + 45) * sp->deg2Rad);
    /* Compute Trendline */
-   DCPeriod = sp->smoothPeriod + 0.5;
+   DCPeriod = smoothPeriod + 0.5;
    /* A NaN period has no int value, and C leaves converting one undefined. */
    if( DCPeriod >= 0.0 )
    {
@@ -1396,20 +1530,11 @@ static TA_FMA_STEP_INLINE void TA_HT_TRENDMODE_StepImpl( struct TA_HT_TRENDMODE_
     * exactly as published (Ehlers, "Rocket Science for Traders":
     * ITrend sums Price, not SmoothPrice). See issue #88.
     */
-   /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-    * loop with an inner guard is a streaming-friendly rewrite of the
-    * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-    * (idx starting at today): identical terms in identical order, so
-    * bit-for-bit unchanged, but the constant cap lets the rescan-window
-    * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-    */
+   /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
    tempReal = 0.0;
-   for( j = 0; j < 50; j += 1 )
+   for( j = 0; j < min(50,DCPeriodInt); j += 1 )
    {
-      if( j < DCPeriodInt )
-      {
-         tempReal += sp->win_j_inReal[(sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j];
-      }
+      tempReal += sp->win_j_inReal[(sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j];
    }
    if( DCPeriodInt > 0 )
    {
@@ -1428,12 +1553,12 @@ static TA_FMA_STEP_INLINE void TA_HT_TRENDMODE_StepImpl( struct TA_HT_TRENDMODE_
       trend = 0;
    }
    sp->daysInTrend += 1;
-   if( sp->daysInTrend < 0.5 * sp->smoothPeriod )
+   if( sp->daysInTrend < 0.5 * smoothPeriod )
    {
       trend = 0;
    }
    tempReal = sp->DCPhase - prevDCPhase;
-   if( sp->smoothPeriod != 0.0 && (tempReal > 0.67 * 360.0 / sp->smoothPeriod && tempReal < 1.5 * 360.0 / sp->smoothPeriod) )
+   if( smoothPeriod != 0.0 && (tempReal > 0.67 * 360.0 / smoothPeriod && tempReal < 1.5 * 360.0 / smoothPeriod) )
    {
       trend = 0;
    }
@@ -1465,6 +1590,7 @@ static TA_FMA_STEP_INLINE void TA_HT_TRENDMODE_StepImpl( struct TA_HT_TRENDMODE_
       sp->winPos_j = 0;
    }
    sp->streamParity = 1 - sp->streamParity;
+   sp->smoothPeriod = smoothPeriod;
 }
 
 static TA_FMA_STEP_INLINE TA_RetCode TA_HT_TRENDMODE_OpenImpl( struct TA_HT_TRENDMODE_Stream **stream, const double inReal[], int startIdx, int historyLen, int *outBegIdx, int *outNBElement, int outInteger[], int outStride )
@@ -1571,6 +1697,12 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_HT_TRENDMODE_OpenImpl( struct TA_HT_TREN
       double DCPeriod;
       double imagPart;
       double realPart;
+      /* The angles of the last DCPeriodInt, which often repeats from bar to bar. */
+      int rowPeriod = 0;
+      double rowSin[50] = {0};
+      double rowCos[50] = {0};
+      double sinAngle;
+      double cosAngle;
       /* Variable used to calculate the trend mode */
       int daysInTrend = 0;
       int trend;
@@ -1713,6 +1845,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_HT_TRENDMODE_OpenImpl( struct TA_HT_TREN
       I1ForEvenPrev2 = 0.0;
       I1ForOddPrev2 = I1ForEvenPrev2;
       smoothPeriod = 0.0;
+      rowPeriod = 0;
       for( i = 0; i < 50; i += 1 )
       {
          smoothPrice[i] = 0.0;
@@ -1888,19 +2021,42 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_HT_TRENDMODE_OpenImpl( struct TA_HT_TREN
           * value of smoothPrice.
           */
          idx = smoothPrice_Idx;
-         for( i = 0; i < DCPeriodInt; i += 1 )
+         if( DCPeriodInt == rowPeriod )
          {
-            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
-            tempReal2 = smoothPrice[idx];
-            realPart += sin(tempReal) * tempReal2;
-            imagPart += cos(tempReal) * tempReal2;
-            if( idx == 0 )
+            for( i = 0; i < DCPeriodInt; i += 1 )
             {
-               idx = 50 - 1;
-            } else 
-            {
-               idx -= 1;
+               tempReal2 = smoothPrice[idx];
+               realPart += rowSin[i] * tempReal2;
+               imagPart += rowCos[i] * tempReal2;
+               if( idx == 0 )
+               {
+                  idx = 50 - 1;
+               } else 
+               {
+                  idx -= 1;
+               }
             }
+         } else 
+         {
+            for( i = 0; i < DCPeriodInt; i += 1 )
+            {
+               tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+               sinAngle = sin(tempReal);
+               cosAngle = cos(tempReal);
+               rowSin[i] = sinAngle;
+               rowCos[i] = cosAngle;
+               tempReal2 = smoothPrice[idx];
+               realPart += sinAngle * tempReal2;
+               imagPart += cosAngle * tempReal2;
+               if( idx == 0 )
+               {
+                  idx = 50 - 1;
+               } else 
+               {
+                  idx -= 1;
+               }
+            }
+            rowPeriod = DCPeriodInt;
          }
          tempReal = fabs(imagPart);
          if( tempReal > 0.0 )
@@ -1947,20 +2103,11 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_HT_TRENDMODE_OpenImpl( struct TA_HT_TREN
           * exactly as published (Ehlers, "Rocket Science for Traders":
           * ITrend sums Price, not SmoothPrice). See issue #88.
           */
-         /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-          * loop with an inner guard is a streaming-friendly rewrite of the
-          * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-          * (idx starting at today): identical terms in identical order, so
-          * bit-for-bit unchanged, but the constant cap lets the rescan-window
-          * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-          */
+         /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
          tempReal = 0.0;
-         for( j = 0; j < 50; j += 1 )
+         for( j = 0; j < min(50,DCPeriodInt); j += 1 )
          {
-            if( j < DCPeriodInt )
-            {
-               tempReal += inReal[today - j];
-            }
+            tempReal += inReal[today - j];
          }
          if( DCPeriodInt > 0 )
          {
@@ -2055,6 +2202,9 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_HT_TRENDMODE_OpenImpl( struct TA_HT_TREN
       sp->constDeg2RadBy360 = constDeg2RadBy360;
       sp->smoothPeriod = smoothPeriod;
       sp->DCPhase = DCPhase;
+      sp->rowPeriod = rowPeriod;
+      memcpy( sp->rowSin, rowSin, sizeof( sp->rowSin ) );
+      memcpy( sp->rowCos, rowCos, sizeof( sp->rowCos ) );
       sp->daysInTrend = daysInTrend;
       sp->sine = sine;
       sp->leadSine = leadSine;
@@ -2188,6 +2338,8 @@ TA_LIB_API TA_RetCode TA_HT_TRENDMODE_Peek( const TA_HT_TRENDMODE_Stream *stream
    double DCPeriod;
    double imagPart;
    double realPart;
+   double sinAngle;
+   double cosAngle;
    int trend;
    double prevDCPhase;
    double trendline;
@@ -2227,6 +2379,7 @@ TA_LIB_API TA_RetCode TA_HT_TRENDMODE_Peek( const TA_HT_TRENDMODE_Stream *stream
    double prev_jQ_Odd;
    double prev_jQ_input_Even;
    double prev_jQ_input_Odd;
+   int rowPeriod;
    double sine;
    double smoothPeriod;
    double trailingWMAValue;
@@ -2274,6 +2427,7 @@ TA_LIB_API TA_RetCode TA_HT_TRENDMODE_Peek( const TA_HT_TRENDMODE_Stream *stream
    prev_jQ_Odd = sp->prev_jQ_Odd;
    prev_jQ_input_Even = sp->prev_jQ_input_Even;
    prev_jQ_input_Odd = sp->prev_jQ_input_Odd;
+   rowPeriod = sp->rowPeriod;
    sine = sp->sine;
    smoothPeriod = sp->smoothPeriod;
    trailingWMAValue = sp->trailingWMAValue;
@@ -2436,19 +2590,40 @@ TA_LIB_API TA_RetCode TA_HT_TRENDMODE_Peek( const TA_HT_TRENDMODE_Stream *stream
     * value of smoothPrice.
     */
    idx = sp->smoothPrice_Idx;
-   for( i = 0; i < DCPeriodInt; i += 1 )
+   if( DCPeriodInt == rowPeriod )
    {
-      tempReal = (double)i * sp->constDeg2RadBy360 / (double)DCPeriodInt;
-      tempReal2 = (idx != pkSlot1) ? cb_smoothPrice[idx] : pkVal1;
-      realPart += sin(tempReal) * tempReal2;
-      imagPart += cos(tempReal) * tempReal2;
-      if( idx == 0 )
+      for( i = 0; i < DCPeriodInt; i += 1 )
       {
-         idx = 50 - 1;
-      } else 
-      {
-         idx -= 1;
+         tempReal2 = (idx != pkSlot1) ? cb_smoothPrice[idx] : pkVal1;
+         realPart += sp->rowSin[i] * tempReal2;
+         imagPart += sp->rowCos[i] * tempReal2;
+         if( idx == 0 )
+         {
+            idx = 50 - 1;
+         } else 
+         {
+            idx -= 1;
+         }
       }
+   } else 
+   {
+      for( i = 0; i < DCPeriodInt; i += 1 )
+      {
+         tempReal = (double)i * sp->constDeg2RadBy360 / (double)DCPeriodInt;
+         sinAngle = sin(tempReal);
+         cosAngle = cos(tempReal);
+         tempReal2 = (idx != pkSlot1) ? cb_smoothPrice[idx] : pkVal1;
+         realPart += sinAngle * tempReal2;
+         imagPart += cosAngle * tempReal2;
+         if( idx == 0 )
+         {
+            idx = 50 - 1;
+         } else 
+         {
+            idx -= 1;
+         }
+      }
+      rowPeriod = DCPeriodInt;
    }
    tempReal = fabs(imagPart);
    if( tempReal > 0.0 )
@@ -2495,20 +2670,11 @@ TA_LIB_API TA_RetCode TA_HT_TRENDMODE_Peek( const TA_HT_TRENDMODE_Stream *stream
     * exactly as published (Ehlers, "Rocket Science for Traders":
     * ITrend sums Price, not SmoothPrice). See issue #88.
     */
-   /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-    * loop with an inner guard is a streaming-friendly rewrite of the
-    * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-    * (idx starting at today): identical terms in identical order, so
-    * bit-for-bit unchanged, but the constant cap lets the rescan-window
-    * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-    */
+   /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
    tempReal = 0.0;
-   for( j = 0; j < 50; j += 1 )
+   for( j = 0; j < min(50,DCPeriodInt); j += 1 )
    {
-      if( j < DCPeriodInt )
-      {
-         tempReal += (((sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j) != pkSlot0) ? win_j_inReal[(sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j] : pkVal0;
-      }
+      tempReal += (((sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j) != pkSlot0) ? win_j_inReal[(sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j] : pkVal0;
    }
    if( DCPeriodInt > 0 )
    {

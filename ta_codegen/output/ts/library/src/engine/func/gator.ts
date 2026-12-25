@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/gator.ts';
 export * from '../../func/batch/gator.ts';
 
-const WASM_FROM_BARS = 30;
+const WASM_FROM_BARS = 125;
 
 /** @internal */
 export function gator(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: GatorOptions): GatorResult {

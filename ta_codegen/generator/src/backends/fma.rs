@@ -35,10 +35,10 @@
 /// Deliberately not accompanied by a count: a number written next to a list
 /// that grows is a comment that goes stale on the next indicator.
 pub const FUSING_INVENTORY: &[&str] = &[
-    "adosc", "apo", "atr", "bbands", "bbw", "cdlabandonedbaby",
+    "adosc", "alligator", "apo", "atr", "bbands", "bbw", "cdlabandonedbaby",
     "cdlmorningdojistar", "cdlmorningstar", "cdlpiercing", "cdlthrusting", "ce", "cksp",
     "cvi",
-    "dema", "dosc", "efi", "ema", "eri", "fisher", "fosc", "frama", "ht_dcperiod", "ht_dcphase", "ht_phasor", "ht_sine",
+    "dema", "dosc", "efi", "ema", "eri", "fisher", "fosc", "frama", "gator", "ht_dcperiod", "ht_dcphase", "ht_phasor", "ht_sine",
     "ht_trendline", "ht_trendmode", "kama", "kst", "kstext", "kurtosis", "kvo", "linearreg", "lrsi", "macd",
     "macdfix", "macdv", "mama", "massi", "natr", "percentb", "ppo", "pso", "pvo", "rma", "roofing", "rvi",
     "sar", "sarext", "skew", "sma", "smi", "ssf", "stc", "supertrend",

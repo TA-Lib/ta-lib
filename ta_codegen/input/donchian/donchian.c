@@ -4,6 +4,7 @@
  *  -------------------------------------------------------------------
  *  KL       Kevin Lin
  *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  * Change history:
  *
@@ -11,6 +12,8 @@
  *  -------------------------------------------------------------------
  *  090526 KL     First version (issue #342).
  *  090326 MF     Drop optInLag; the window ends at the current bar.
+ *  122326 MF,CC  Batch runs the block scan of MIDPRICE, except in Go and
+ *                TypeScript.
  */
 
 int donchian_lookback(int optInTimePeriod)
@@ -27,9 +30,13 @@ TA_RetCode donchian(int startIdx, int endIdx,
    double outRealMiddleBand[],
    double outRealLowerBand[])
 {
+   CIRCBUF_PROLOG(sufHighest,double,30);
+   CIRCBUF_PROLOG(preHighest,double,30);
+   CIRCBUF_PROLOG(sufLowest,double,30);
+   CIRCBUF_PROLOG(preLowest,double,30);
    double lowest, highest, tmpLow, tmpHigh;
    int outIdx, nbInitialElementNeeded;
-   int trailingIdx, lowestIdx, highestIdx, today, i;
+   int today, i, blockStart, nAvail, nbSuffix, m, blockNext;
 
    /* Donchian Channels over the optInTimePeriod bars ending at the current
     * bar:
@@ -66,14 +73,203 @@ TA_RetCode donchian(int startIdx, int endIdx,
    }
 
    /* Proceed with the calculation for the requested range.
-    * Note that this algorithm allows the input and
-    * output to be the same buffer: every position written (outIdx) sits
-    * at or below trailingIdx, the oldest position any later bar reads.
-    *
-    * The highest high and lowest low of the window are cached with their
-    * indices; the window is rescanned only when a cached extremum drops
-    * out of it (same approach as MIN/MAX/WILLR and MIDPRICE).
+    * Same block scan as MIDPRICE: every scratch array holds copies, so input
+    * and output may alias.
     */
+   outIdx = 0;
+   today = startIdx;
+
+   /* A short window, or one bar, costs less rescanned. */
+   if( optInTimePeriod < 5 || startIdx == endIdx )
+   {
+      while( today <= endIdx )
+      {
+         i = today;
+         highest = inHigh[i];
+         lowest = inLow[i];
+         while( i > today-nbInitialElementNeeded )
+         {
+            i--;
+            tmpHigh = inHigh[i];
+            if( tmpHigh > highest )
+            {
+               highest = tmpHigh;
+            }
+            tmpLow = inLow[i];
+            if( tmpLow < lowest )
+            {
+               lowest = tmpLow;
+            }
+         }
+         outRealUpperBand[outIdx]  = highest;
+         outRealLowerBand[outIdx]  = lowest;
+         outRealMiddleBand[outIdx] = (highest+lowest)/2.0;
+         outIdx++;
+         today++;
+      }
+      *outBegIdx    = startIdx;
+      *outNBElement = outIdx;
+      return TA_SUCCESS;
+   }
+
+   /* A suffix is read by a later bar of the block only: a call of few bars
+    * needs few, and no allocation.
+    */
+   nbSuffix = endIdx-startIdx;
+   if( nbSuffix > nbInitialElementNeeded )
+      nbSuffix = nbInitialElementNeeded;
+   CIRCBUF_INIT( sufHighest, double, nbSuffix+1 );
+   CIRCBUF_INIT( preHighest, double, nbSuffix+1 );
+   CIRCBUF_INIT( sufLowest, double, nbSuffix+1 );
+   CIRCBUF_INIT( preLowest, double, nbSuffix+1 );
+
+   blockStart = startIdx-nbInitialElementNeeded;
+
+   while( today <= endIdx )
+   {
+      i = blockStart + optInTimePeriod - 1;
+      highest = inHigh[i];
+      lowest = inLow[i];
+      nbSuffix = endIdx-today;
+      if( nbSuffix > nbInitialElementNeeded )
+         nbSuffix = nbInitialElementNeeded;
+      TA_UNROLL(4)
+      while( i > blockStart+nbSuffix )
+      {
+         i--;
+         tmpHigh = inHigh[i];
+         if( tmpHigh > highest )
+         {
+            highest = tmpHigh;
+         }
+         tmpLow = inLow[i];
+         if( tmpLow < lowest )
+         {
+            lowest = tmpLow;
+         }
+      }
+      sufHighest[nbSuffix] = highest;
+      sufLowest[nbSuffix] = lowest;
+      TA_UNROLL(4)
+      while( i > blockStart )
+      {
+         i--;
+         tmpHigh = inHigh[i];
+         if( tmpHigh > highest )
+         {
+            highest = tmpHigh;
+         }
+         tmpLow = inLow[i];
+         if( tmpLow < lowest )
+         {
+            lowest = tmpLow;
+         }
+         sufHighest[i - blockStart] = highest;
+         sufLowest[i - blockStart] = lowest;
+      }
+
+      outRealUpperBand[outIdx]  = highest;
+      outRealLowerBand[outIdx]  = lowest;
+      outRealMiddleBand[outIdx] = (highest+lowest)/2.0;
+      outIdx++;
+      today++;
+      if( today <= endIdx )
+      {
+         blockNext = blockStart + optInTimePeriod;
+         nAvail = endIdx - blockNext + 1;
+         if( nAvail > optInTimePeriod - 1 )
+         {
+            nAvail = optInTimePeriod - 1;
+         }
+         highest = inHigh[blockNext];
+         lowest = inLow[blockNext];
+         preHighest[0] = highest;
+         preLowest[0] = lowest;
+         i = 1;
+         TA_UNROLL(4)
+         while( i < nAvail )
+         {
+            tmpHigh = inHigh[blockNext + i];
+            if( tmpHigh > highest )
+            {
+               highest = tmpHigh;
+            }
+            tmpLow = inLow[blockNext + i];
+            if( tmpLow < lowest )
+            {
+               lowest = tmpLow;
+            }
+            preHighest[i] = highest;
+            preLowest[i] = lowest;
+            i++;
+         }
+
+         m = 1;
+         while( m <= nAvail )
+         {
+            highest = sufHighest[m];
+            if( preHighest[m - 1] > highest )
+            {
+               highest = preHighest[m - 1];
+            }
+            lowest = sufLowest[m];
+            if( preLowest[m - 1] < lowest )
+            {
+               lowest = preLowest[m - 1];
+            }
+            outRealUpperBand[outIdx]  = highest;
+            outRealLowerBand[outIdx]  = lowest;
+            outRealMiddleBand[outIdx] = (highest+lowest)/2.0;
+            outIdx++;
+            m++;
+         }
+         today = today + nAvail;
+      }
+      blockStart = blockStart + optInTimePeriod;
+   }
+
+   CIRCBUF_DESTROY(sufHighest);
+   CIRCBUF_DESTROY(preHighest);
+   CIRCBUF_DESTROY(sufLowest);
+   CIRCBUF_DESTROY(preLowest);
+
+   /* Keep the outBegIdx relative to the
+    * caller input before returning.
+    */
+   *outBegIdx    = startIdx;
+   *outNBElement = outIdx;
+
+   return TA_SUCCESS;
+}
+
+/* PRAGMA TA_ALT={STREAM,ALL_LANGUAGES} the block scan cannot be a per-bar automaton */
+/* PRAGMA TA_ALT={BATCH,GO} Go compiles the block scan's picks to branches */
+/* PRAGMA TA_ALT={BATCH,TS} V8 runs the block scan slower on a call of a hundred bars */
+TA_RetCode donchian_ALT1(int startIdx, int endIdx,
+   const double inHigh[],
+   const double inLow[],
+   int optInTimePeriod,
+   int *outBegIdx, int *outNBElement,
+   double outRealUpperBand[],
+   double outRealMiddleBand[],
+   double outRealLowerBand[])
+{
+   double lowest, highest, tmpLow, tmpHigh;
+   int outIdx, nbInitialElementNeeded;
+   int trailingIdx, lowestIdx, highestIdx, today, i;
+
+   nbInitialElementNeeded = (optInTimePeriod-1);
+
+   if( startIdx < nbInitialElementNeeded )
+      startIdx = nbInitialElementNeeded;
+
+   if( startIdx > endIdx )
+   {
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return TA_SUCCESS;
+   }
+
    outIdx = 0;
    today       = startIdx;
    trailingIdx = startIdx-nbInitialElementNeeded;
@@ -140,9 +336,6 @@ TA_RetCode donchian(int startIdx, int endIdx,
       today++;
    }
 
-   /* Keep the outBegIdx relative to the
-    * caller input before returning.
-    */
    *outBegIdx    = startIdx;
    *outNBElement = outIdx;
 

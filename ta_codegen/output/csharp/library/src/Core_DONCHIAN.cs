@@ -17,6 +17,7 @@ public partial class Core
     *  -------------------------------------------------------------------
     *  KL       Kevin Lin
     *  MF       Mario Fortier
+    *  CC       Claude Code (AI assistant)
     *
     * Change history:
     *
@@ -24,6 +25,8 @@ public partial class Core
     *  -------------------------------------------------------------------
     *  090526 KL     First version (issue #342).
     *  090326 MF     Drop optInLag; the window ends at the current bar.
+    *  122326 MF,CC  Batch runs the block scan of MIDPRICE, except in Go and
+    *                TypeScript.
     */
    /// <summary>
    /// Number of leading input bars <c>Donchian</c> consumes before it can
@@ -82,17 +85,23 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
+      double[] sufHighest;
+      double[] preHighest;
+      double[] sufLowest;
+      double[] preLowest;
       double lowest;
       double highest;
       double tmpLow;
       double tmpHigh;
       int outIdx;
       int nbInitialElementNeeded;
-      int trailingIdx;
-      int lowestIdx;
-      int highestIdx;
       int today;
       int i;
+      int blockStart;
+      int nAvail;
+      int nbSuffix;
+      int m;
+      int blockNext;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -141,62 +150,116 @@ public partial class Core
          return RetCode.Success ;
       }
       /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows the input and
-       * output to be the same buffer: every position written (outIdx) sits
-       * at or below trailingIdx, the oldest position any later bar reads.
-       *
-       * The highest high and lowest low of the window are cached with their
-       * indices; the window is rescanned only when a cached extremum drops
-       * out of it (same approach as MIN/MAX/WILLR and MIDPRICE).
+       * Same block scan as MIDPRICE: every scratch array holds copies, so input
+       * and output may alias.
        */
       outIdx = 0;
       today = startIdx;
-      trailingIdx = startIdx - nbInitialElementNeeded;
-      highestIdx = -1;
-      highest = 0.0;
-      lowestIdx = -1;
-      lowest = 0.0;
-      while( today <= endIdx ) {
-         tmpHigh = inHigh[today];
-         tmpLow = inLow[today];
-         if( highestIdx < trailingIdx ) {
-            highestIdx = trailingIdx;
-            highest = inHigh[highestIdx];
-            i = highestIdx;
-            while( ++i <= today ) {
+      /* A short window, or one bar, costs less rescanned. */
+      if( optInTimePeriod < 5 || startIdx == endIdx ) {
+         while( today <= endIdx ) {
+            i = today;
+            highest = inHigh[i];
+            lowest = inLow[i];
+            while( i > today - nbInitialElementNeeded ) {
+               i -= 1;
                tmpHigh = inHigh[i];
-               if( tmpHigh > highest ) {
-                  highestIdx = i;
-                  highest = tmpHigh;
-               }
-            }
-         } else {
-            var _pk0 = MaskLe(highest, tmpHigh);
-            highestIdx = Pick(_pk0, today, highestIdx);
-            highest = Pick(_pk0, tmpHigh, highest);
-         }
-         if( lowestIdx < trailingIdx ) {
-            lowestIdx = trailingIdx;
-            lowest = inLow[lowestIdx];
-            i = lowestIdx;
-            while( ++i <= today ) {
+               highest = MaxGt(tmpHigh, highest);
                tmpLow = inLow[i];
-               if( tmpLow < lowest ) {
-                  lowestIdx = i;
-                  lowest = tmpLow;
-               }
+               lowest = MinLt(tmpLow, lowest);
             }
-         } else {
-            var _pk1 = MaskLe(tmpLow, lowest);
-            lowestIdx = Pick(_pk1, today, lowestIdx);
-            lowest = Pick(_pk1, tmpLow, lowest);
+            outRealUpperBand[outIdx] = highest;
+            outRealLowerBand[outIdx] = lowest;
+            outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
+            outIdx += 1;
+            today += 1;
+         }
+         outBegIdx = startIdx;
+         outNBElement = outIdx;
+         return RetCode.Success ;
+      }
+      /* A suffix is read by a later bar of the block only: a call of few bars
+       * needs few, and no allocation.
+       */
+      nbSuffix = endIdx - startIdx;
+      if( nbSuffix > nbInitialElementNeeded ) {
+         nbSuffix = nbInitialElementNeeded;
+      }
+      if( nbSuffix + 1 < 1 ) return RetCode.InternalError;
+      sufHighest = new double[nbSuffix + 1];
+      if( nbSuffix + 1 < 1 ) return RetCode.InternalError;
+      preHighest = new double[nbSuffix + 1];
+      if( nbSuffix + 1 < 1 ) return RetCode.InternalError;
+      sufLowest = new double[nbSuffix + 1];
+      if( nbSuffix + 1 < 1 ) return RetCode.InternalError;
+      preLowest = new double[nbSuffix + 1];
+      blockStart = startIdx - nbInitialElementNeeded;
+      while( today <= endIdx ) {
+         i = blockStart + optInTimePeriod - 1;
+         highest = inHigh[i];
+         lowest = inLow[i];
+         nbSuffix = endIdx - today;
+         if( nbSuffix > nbInitialElementNeeded ) {
+            nbSuffix = nbInitialElementNeeded;
+         }
+         while( i > blockStart + nbSuffix ) {
+            i -= 1;
+            tmpHigh = inHigh[i];
+            highest = MaxGt(tmpHigh, highest);
+            tmpLow = inLow[i];
+            lowest = MinLt(tmpLow, lowest);
+         }
+         sufHighest[nbSuffix] = highest;
+         sufLowest[nbSuffix] = lowest;
+         while( i > blockStart ) {
+            i -= 1;
+            tmpHigh = inHigh[i];
+            highest = MaxGt(tmpHigh, highest);
+            tmpLow = inLow[i];
+            lowest = MinLt(tmpLow, lowest);
+            sufHighest[i - blockStart] = highest;
+            sufLowest[i - blockStart] = lowest;
          }
          outRealUpperBand[outIdx] = highest;
          outRealLowerBand[outIdx] = lowest;
          outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
          outIdx += 1;
-         trailingIdx += 1;
          today += 1;
+         if( today <= endIdx ) {
+            blockNext = blockStart + optInTimePeriod;
+            nAvail = endIdx - blockNext + 1;
+            if( nAvail > optInTimePeriod - 1 ) {
+               nAvail = optInTimePeriod - 1;
+            }
+            highest = inHigh[blockNext];
+            lowest = inLow[blockNext];
+            preHighest[0] = highest;
+            preLowest[0] = lowest;
+            i = 1;
+            while( i < nAvail ) {
+               tmpHigh = inHigh[blockNext + i];
+               highest = MaxGt(tmpHigh, highest);
+               tmpLow = inLow[blockNext + i];
+               lowest = MinLt(tmpLow, lowest);
+               preHighest[i] = highest;
+               preLowest[i] = lowest;
+               i += 1;
+            }
+            m = 1;
+            while( m <= nAvail ) {
+               highest = sufHighest[m];
+               highest = MaxGt(preHighest[m - 1], highest);
+               lowest = sufLowest[m];
+               lowest = MinLt(preLowest[m - 1], lowest);
+               outRealUpperBand[outIdx] = highest;
+               outRealLowerBand[outIdx] = lowest;
+               outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
+               outIdx += 1;
+               m += 1;
+            }
+            today = today + nAvail;
+         }
+         blockStart = blockStart + optInTimePeriod;
       }
       /* Keep the outBegIdx relative to the
        * caller input before returning.
@@ -218,17 +281,23 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
+      double[] sufHighest;
+      double[] preHighest;
+      double[] sufLowest;
+      double[] preLowest;
       double lowest;
       double highest;
       double tmpLow;
       double tmpHigh;
       int outIdx;
       int nbInitialElementNeeded;
-      int trailingIdx;
-      int lowestIdx;
-      int highestIdx;
       int today;
       int i;
+      int blockStart;
+      int nAvail;
+      int nbSuffix;
+      int m;
+      int blockNext;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -257,52 +326,107 @@ public partial class Core
       }
       outIdx = 0;
       today = startIdx;
-      trailingIdx = startIdx - nbInitialElementNeeded;
-      highestIdx = -1;
-      highest = 0.0;
-      lowestIdx = -1;
-      lowest = 0.0;
-      while( today <= endIdx ) {
-         tmpHigh = (double)inHigh[today];
-         tmpLow = (double)inLow[today];
-         if( highestIdx < trailingIdx ) {
-            highestIdx = trailingIdx;
-            highest = (double)inHigh[highestIdx];
-            i = highestIdx;
-            while( ++i <= today ) {
+      if( optInTimePeriod < 5 || startIdx == endIdx ) {
+         while( today <= endIdx ) {
+            i = today;
+            highest = (double)inHigh[i];
+            lowest = (double)inLow[i];
+            while( i > today - nbInitialElementNeeded ) {
+               i -= 1;
                tmpHigh = (double)inHigh[i];
-               if( tmpHigh > highest ) {
-                  highestIdx = i;
-                  highest = tmpHigh;
-               }
-            }
-         } else {
-            var _pk0 = MaskLe(highest, tmpHigh);
-            highestIdx = Pick(_pk0, today, highestIdx);
-            highest = Pick(_pk0, tmpHigh, highest);
-         }
-         if( lowestIdx < trailingIdx ) {
-            lowestIdx = trailingIdx;
-            lowest = (double)inLow[lowestIdx];
-            i = lowestIdx;
-            while( ++i <= today ) {
+               highest = MaxGt(tmpHigh, highest);
                tmpLow = (double)inLow[i];
-               if( tmpLow < lowest ) {
-                  lowestIdx = i;
-                  lowest = tmpLow;
-               }
+               lowest = MinLt(tmpLow, lowest);
             }
-         } else {
-            var _pk1 = MaskLe(tmpLow, lowest);
-            lowestIdx = Pick(_pk1, today, lowestIdx);
-            lowest = Pick(_pk1, tmpLow, lowest);
+            outRealUpperBand[outIdx] = highest;
+            outRealLowerBand[outIdx] = lowest;
+            outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
+            outIdx += 1;
+            today += 1;
+         }
+         outBegIdx = startIdx;
+         outNBElement = outIdx;
+         return RetCode.Success ;
+      }
+      nbSuffix = endIdx - startIdx;
+      if( nbSuffix > nbInitialElementNeeded ) {
+         nbSuffix = nbInitialElementNeeded;
+      }
+      if( nbSuffix + 1 < 1 ) return RetCode.InternalError;
+      sufHighest = new double[nbSuffix + 1];
+      if( nbSuffix + 1 < 1 ) return RetCode.InternalError;
+      preHighest = new double[nbSuffix + 1];
+      if( nbSuffix + 1 < 1 ) return RetCode.InternalError;
+      sufLowest = new double[nbSuffix + 1];
+      if( nbSuffix + 1 < 1 ) return RetCode.InternalError;
+      preLowest = new double[nbSuffix + 1];
+      blockStart = startIdx - nbInitialElementNeeded;
+      while( today <= endIdx ) {
+         i = blockStart + optInTimePeriod - 1;
+         highest = (double)inHigh[i];
+         lowest = (double)inLow[i];
+         nbSuffix = endIdx - today;
+         if( nbSuffix > nbInitialElementNeeded ) {
+            nbSuffix = nbInitialElementNeeded;
+         }
+         while( i > blockStart + nbSuffix ) {
+            i -= 1;
+            tmpHigh = (double)inHigh[i];
+            highest = MaxGt(tmpHigh, highest);
+            tmpLow = (double)inLow[i];
+            lowest = MinLt(tmpLow, lowest);
+         }
+         sufHighest[nbSuffix] = highest;
+         sufLowest[nbSuffix] = lowest;
+         while( i > blockStart ) {
+            i -= 1;
+            tmpHigh = (double)inHigh[i];
+            highest = MaxGt(tmpHigh, highest);
+            tmpLow = (double)inLow[i];
+            lowest = MinLt(tmpLow, lowest);
+            sufHighest[i - blockStart] = highest;
+            sufLowest[i - blockStart] = lowest;
          }
          outRealUpperBand[outIdx] = highest;
          outRealLowerBand[outIdx] = lowest;
          outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
          outIdx += 1;
-         trailingIdx += 1;
          today += 1;
+         if( today <= endIdx ) {
+            blockNext = blockStart + optInTimePeriod;
+            nAvail = endIdx - blockNext + 1;
+            if( nAvail > optInTimePeriod - 1 ) {
+               nAvail = optInTimePeriod - 1;
+            }
+            highest = (double)inHigh[blockNext];
+            lowest = (double)inLow[blockNext];
+            preHighest[0] = highest;
+            preLowest[0] = lowest;
+            i = 1;
+            while( i < nAvail ) {
+               tmpHigh = (double)inHigh[blockNext + i];
+               highest = MaxGt(tmpHigh, highest);
+               tmpLow = (double)inLow[blockNext + i];
+               lowest = MinLt(tmpLow, lowest);
+               preHighest[i] = highest;
+               preLowest[i] = lowest;
+               i += 1;
+            }
+            m = 1;
+            while( m <= nAvail ) {
+               highest = sufHighest[m];
+               highest = MaxGt(preHighest[m - 1], highest);
+               lowest = sufLowest[m];
+               lowest = MinLt(preLowest[m - 1], lowest);
+               outRealUpperBand[outIdx] = highest;
+               outRealLowerBand[outIdx] = lowest;
+               outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
+               outIdx += 1;
+               m += 1;
+            }
+            today = today + nAvail;
+         }
+         blockStart = blockStart + optInTimePeriod;
       }
       outBegIdx = startIdx;
       outNBElement = outIdx;
@@ -517,6 +641,8 @@ public partial class Core
       return new OutRange(outBegIdx, outNBElement);
    }
    /**** Streaming API *****/
+
+   /* Using donchian_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
    /// <summary>One <c>DONCHIAN</c> output set, in batch output order.</summary>
    /// <remarks>
@@ -819,45 +945,15 @@ public partial class Core
          outNBElement = 0;
          return RetCode.InsufficientHistory;
       }
-      /* Donchian Channels over the optInTimePeriod bars ending at the current
-       * bar:
-       *
-       *    Upper  = Highest High of the window
-       *    Lower  = Lowest  Low  of the window
-       *    Middle = (Upper + Lower) / 2
-       *
-       * The window includes the current bar, matching every other library and
-       * charting platform. A breakout rule compares the current bar against the
-       * PREVIOUS bar's band, which is where the one-bar offset belongs.
-       *
-       * Upper/Middle/Lower are bit-identical to MAX(high,N)/MIDPRICE(N)/MIN(low,N).
-       */
-      /* Identify the minimum number of price bar needed
-       * to identify at least one output over the specified
-       * period.
-       */
       nbInitialElementNeeded = optInTimePeriod - 1;
-      /* Move up the start index if there is not
-       * enough initial data.
-       */
       if( startIdx < nbInitialElementNeeded ) {
          startIdx = nbInitialElementNeeded;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx ) {
          outBegIdx = 0;
          outNBElement = 0;
          return RetCode.InsufficientHistory ;
       }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows the input and
-       * output to be the same buffer: every position written (outIdx) sits
-       * at or below trailingIdx, the oldest position any later bar reads.
-       *
-       * The highest high and lowest low of the window are cached with their
-       * indices; the window is rescanned only when a cached extremum drops
-       * out of it (same approach as MIN/MAX/WILLR and MIDPRICE).
-       */
       outIdx = 0;
       today = startIdx;
       trailingIdx = startIdx - nbInitialElementNeeded;
@@ -905,9 +1001,6 @@ public partial class Core
          trailingIdx += 1;
          today += 1;
       }
-      /* Keep the outBegIdx relative to the
-       * caller input before returning.
-       */
       outBegIdx = startIdx;
       outNBElement = outIdx;
       /* Capture the live batch state into the handle. */

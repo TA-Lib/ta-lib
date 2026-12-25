@@ -318,15 +318,17 @@ ramp pins only one of the two.
 **Which tier that still describes** matters, because #147 replaced half of it.
 The batch tier of MIN, MAX, MINMAX, MIDPOINT, MIDPRICE and WILLR is now a Van
 Herk / Gil-Werman block scan: branchless, a fixed number of comparisons per bar
-at any period, input-independent. So for those six, `constant`, `mono-*` and
+at any period, input-independent. DONCHIAN runs one too except in Go and
+TypeScript, and AROON, AROONOSC and MINMAXINDEX in C and Rust. For all of these,
+`constant`, `mono-*` and
 `trend-chop-*` all cost the same through `ta_bench --language=c` (the batch
 call) and the shape sweep says nothing about them. The rescan — and everything
 above — is still what STOCH and STOCHF run, and still what the *streaming* tier
-of all six runs, which is what `ta_bench --shape=... --mode=open` and
+of all of them runs, which is what `ta_bench --shape=... --mode=open` and
 `ta_bench_stream`'s `update_ns` measure. Reach for the shape sweep when the arm
-under test is one of those; for the six functions' batch arm it is inert.
+under test is one of those; for a block scan it is inert.
 
-The Java batch arm of those six is the one exception: it takes its keyed scan
+The Java batch arm is the one exception: it takes its keyed scan
 only when the scanned inputs are non-negative and NaN-free over the call's
 range. The close of `randwalk` and `randwalk-hi` goes negative on a long
 series, so MIN, MAX, MINMAX and MIDPOINT can time the fallback there, and a

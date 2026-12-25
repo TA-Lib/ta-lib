@@ -9281,6 +9281,7 @@ public final class Core {
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  110726 MF,CC  First version (issue #584).
+ *  122326 MF,CC  The three RMA advance in one pass, without a scratch array.
  */
 
    /**
@@ -9447,12 +9448,21 @@ public final class Core {
                           double outTeeth[],
                           double outLips[] )
    {
-      RetCode retCode;
+      int today;
+      int i;
+      int outIdx;
       int lookbackTotal;
-      int mpStartIdx;
-      MInteger tempBegIdx = new MInteger();
-      MInteger tempNbElement = new MInteger();
-      double[] tempMP;
+      double medianPrice;
+      double periodTotal;
+      double jaw;
+      double jawAlpha;
+      double jawBeta;
+      double teeth;
+      double teethAlpha;
+      double teethBeta;
+      double lips;
+      double lipsAlpha;
+      double lipsBeta;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -9493,60 +9503,85 @@ public final class Core {
          return RetCode.BAD_PARAM ;
       }
       lookbackTotal = alligatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
       /* Return before touching anything, so that an input which stops short of
        * endIdx is never read past its end.
        */
-      if( lookbackTotal > endIdx ) {
+      if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      if( startIdx < lookbackTotal ) {
-         startIdx = lookbackTotal;
-      }
-      mpStartIdx = startIdx - lookbackTotal;
-      tempMP = new double[(int)((endIdx - mpStartIdx + 1) * 1)];
-      /* Every price is consumed here, before any output is written: an output
-       * may be aliased onto inHigh or inLow.
+      /* Each leg is exactly TA_RMA over the median price, bit for bit: keep
+       * rma.c's weights, seed order and one-statement step. Each seeds at its OWN
+       * lookback before startIdx, so no leg moves when another leg's period
+       * changes. A caller who wants the short legs converged sets
+       * TA_FUNC_UNST_RMA.
        */
-      OutRange _xr0 = medprice(mpStartIdx, endIdx, inHigh, inLow, tempMP);
-      tempBegIdx.value = _xr0.begIdx();
-      tempNbElement.value = _xr0.count();
-      retCode = RetCode.SUCCESS;
-      /* Each leg is entered at startIdx (local index lookbackTotal) and seeds at
-       * its OWN lookback before it, so each is exactly TA_RMA over the bars it
-       * reads and no leg moves when another leg's period changes. A caller who
-       * wants the short legs converged sets TA_FUNC_UNST_RMA.
+      jawBeta = (double)(optInJawPeriod - 1) / (double)optInJawPeriod;
+      jawAlpha = 1.0 - jawBeta;
+      teethBeta = (double)(optInTeethPeriod - 1) / (double)optInTeethPeriod;
+      teethAlpha = 1.0 - teethBeta;
+      lipsBeta = (double)(optInLipsPeriod - 1) / (double)optInLipsPeriod;
+      lipsAlpha = 1.0 - lipsBeta;
+      today = startIdx - rmaLookback(optInJawPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInJawPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      jaw = periodTotal / optInJawPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         jaw = Math.fma(jawBeta, jaw, jawAlpha * medianPrice);
+         today += 1;
+      }
+      today = startIdx - rmaLookback(optInTeethPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInTeethPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      teeth = periodTotal / optInTeethPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         teeth = Math.fma(teethBeta, teeth, teethAlpha * medianPrice);
+         today += 1;
+      }
+      today = startIdx - rmaLookback(optInLipsPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInLipsPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      lips = periodTotal / optInLipsPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         lips = Math.fma(lipsBeta, lips, lipsAlpha * medianPrice);
+         today += 1;
+      }
+      /* An output may be aliased onto inHigh or inLow: no store lands on a bar
+       * still to be read.
        */
-      OutRange _xr1 = rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInJawPeriod, outJaw);
-      tempBegIdx.value = _xr1.begIdx();
-      tempNbElement.value = _xr1.count();
-      retCode = RetCode.SUCCESS;
-      if( tempNbElement.value == 0 ) {
-         outBegIdx.value = 0;
-         outNBElement.value = 0;
-         return retCode ;
-      }
-      OutRange _xr2 = rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInTeethPeriod, outTeeth);
-      tempBegIdx.value = _xr2.begIdx();
-      tempNbElement.value = _xr2.count();
-      retCode = RetCode.SUCCESS;
-      if( tempNbElement.value == 0 ) {
-         outBegIdx.value = 0;
-         outNBElement.value = 0;
-         return retCode ;
-      }
-      OutRange _xr3 = rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInLipsPeriod, outLips);
-      tempBegIdx.value = _xr3.begIdx();
-      tempNbElement.value = _xr3.count();
-      retCode = RetCode.SUCCESS;
-      if( tempNbElement.value == 0 ) {
-         outBegIdx.value = 0;
-         outNBElement.value = 0;
-         return retCode ;
+      outJaw[0] = jaw;
+      outTeeth[0] = teeth;
+      outLips[0] = lips;
+      outIdx = 1;
+      while( today <= endIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+         jaw = Math.fma(jawBeta, jaw, jawAlpha * medianPrice);
+         teeth = Math.fma(teethBeta, teeth, teethAlpha * medianPrice);
+         lips = Math.fma(lipsBeta, lips, lipsAlpha * medianPrice);
+         outJaw[outIdx] = jaw;
+         outTeeth[outIdx] = teeth;
+         outLips[outIdx] = lips;
+         outIdx += 1;
       }
       outBegIdx.value = startIdx;
-      outNBElement.value = tempNbElement.value;
+      outNBElement.value = outIdx;
       return RetCode.SUCCESS ;
    }
    RetCode alligatorImpl( int startIdx,
@@ -9565,12 +9600,21 @@ public final class Core {
                           double outTeeth[],
                           double outLips[] )
    {
-      RetCode retCode;
+      int today;
+      int i;
+      int outIdx;
       int lookbackTotal;
-      int mpStartIdx;
-      MInteger tempBegIdx = new MInteger();
-      MInteger tempNbElement = new MInteger();
-      double[] tempMP;
+      double medianPrice;
+      double periodTotal;
+      double jaw;
+      double jawAlpha;
+      double jawBeta;
+      double teeth;
+      double teethAlpha;
+      double teethBeta;
+      double lips;
+      double lipsAlpha;
+      double lipsBeta;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -9611,49 +9655,73 @@ public final class Core {
          return RetCode.BAD_PARAM ;
       }
       lookbackTotal = alligatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
-      if( lookbackTotal > endIdx ) {
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
+      if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      if( startIdx < lookbackTotal ) {
-         startIdx = lookbackTotal;
+      jawBeta = (double)(optInJawPeriod - 1) / (double)optInJawPeriod;
+      jawAlpha = 1.0 - jawBeta;
+      teethBeta = (double)(optInTeethPeriod - 1) / (double)optInTeethPeriod;
+      teethAlpha = 1.0 - teethBeta;
+      lipsBeta = (double)(optInLipsPeriod - 1) / (double)optInLipsPeriod;
+      lipsAlpha = 1.0 - lipsBeta;
+      today = startIdx - rmaLookback(optInJawPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInJawPeriod; i += 1 ) {
+         periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
       }
-      mpStartIdx = startIdx - lookbackTotal;
-      tempMP = new double[(int)((endIdx - mpStartIdx + 1) * 1)];
-      OutRange _xr0 = medprice(mpStartIdx, endIdx, inHigh, inLow, tempMP);
-      tempBegIdx.value = _xr0.begIdx();
-      tempNbElement.value = _xr0.count();
-      retCode = RetCode.SUCCESS;
-      OutRange _xr1 = rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInJawPeriod, outJaw);
-      tempBegIdx.value = _xr1.begIdx();
-      tempNbElement.value = _xr1.count();
-      retCode = RetCode.SUCCESS;
-      if( tempNbElement.value == 0 ) {
-         outBegIdx.value = 0;
-         outNBElement.value = 0;
-         return retCode ;
+      jaw = periodTotal / optInJawPeriod;
+      while( today <= startIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         jaw = Math.fma(jawBeta, jaw, jawAlpha * medianPrice);
+         today += 1;
       }
-      OutRange _xr2 = rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInTeethPeriod, outTeeth);
-      tempBegIdx.value = _xr2.begIdx();
-      tempNbElement.value = _xr2.count();
-      retCode = RetCode.SUCCESS;
-      if( tempNbElement.value == 0 ) {
-         outBegIdx.value = 0;
-         outNBElement.value = 0;
-         return retCode ;
+      today = startIdx - rmaLookback(optInTeethPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInTeethPeriod; i += 1 ) {
+         periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
       }
-      OutRange _xr3 = rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInLipsPeriod, outLips);
-      tempBegIdx.value = _xr3.begIdx();
-      tempNbElement.value = _xr3.count();
-      retCode = RetCode.SUCCESS;
-      if( tempNbElement.value == 0 ) {
-         outBegIdx.value = 0;
-         outNBElement.value = 0;
-         return retCode ;
+      teeth = periodTotal / optInTeethPeriod;
+      while( today <= startIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         teeth = Math.fma(teethBeta, teeth, teethAlpha * medianPrice);
+         today += 1;
+      }
+      today = startIdx - rmaLookback(optInLipsPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInLipsPeriod; i += 1 ) {
+         periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
+      }
+      lips = periodTotal / optInLipsPeriod;
+      while( today <= startIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         lips = Math.fma(lipsBeta, lips, lipsAlpha * medianPrice);
+         today += 1;
+      }
+      outJaw[0] = jaw;
+      outTeeth[0] = teeth;
+      outLips[0] = lips;
+      outIdx = 1;
+      while( today <= endIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
+         jaw = Math.fma(jawBeta, jaw, jawAlpha * medianPrice);
+         teeth = Math.fma(teethBeta, teeth, teethAlpha * medianPrice);
+         lips = Math.fma(lipsBeta, lips, lipsAlpha * medianPrice);
+         outJaw[outIdx] = jaw;
+         outTeeth[outIdx] = teeth;
+         outLips[outIdx] = lips;
+         outIdx += 1;
       }
       outBegIdx.value = startIdx;
-      outNBElement.value = tempNbElement.value;
+      outNBElement.value = outIdx;
       return RetCode.SUCCESS ;
    }
    /**
@@ -9897,13 +9965,18 @@ public final class Core {
       private int optInTeethShift;
       private int optInLipsPeriod;
       private int optInLipsShift;
+      private double jaw;
+      private double jawAlpha;
+      private double jawBeta;
+      private double teeth;
+      private double teethAlpha;
+      private double teethBeta;
+      private double lips;
+      private double lipsAlpha;
+      private double lipsBeta;
       private double cur_outJaw;
       private double cur_outTeeth;
       private double cur_outLips;
-      private MedpriceStream sub0;
-      private RmaStream sub1;
-      private RmaStream sub2;
-      private RmaStream sub3;
       private int outRangeBegIdx;
       private int outRangeCount;
 
@@ -9951,13 +10024,18 @@ public final class Core {
          this.optInTeethShift = other.optInTeethShift;
          this.optInLipsPeriod = other.optInLipsPeriod;
          this.optInLipsShift = other.optInLipsShift;
+         this.jaw = other.jaw;
+         this.jawAlpha = other.jawAlpha;
+         this.jawBeta = other.jawBeta;
+         this.teeth = other.teeth;
+         this.teethAlpha = other.teethAlpha;
+         this.teethBeta = other.teethBeta;
+         this.lips = other.lips;
+         this.lipsAlpha = other.lipsAlpha;
+         this.lipsBeta = other.lipsBeta;
          this.cur_outJaw = other.cur_outJaw;
          this.cur_outTeeth = other.cur_outTeeth;
          this.cur_outLips = other.cur_outLips;
-         this.sub0 = new MedpriceStream(other.sub0);
-         this.sub1 = new RmaStream(other.sub1);
-         this.sub2 = new RmaStream(other.sub2);
-         this.sub3 = new RmaStream(other.sub3);
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -10006,15 +10084,20 @@ public final class Core {
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("ALLIGATOR peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          AlligatorStream sp = this;
-         double cur_tempMP = 0.0;
-         double cur_outJaw = 0.0;
-         double cur_outTeeth = 0.0;
-         double cur_outLips = 0.0;
-         /* Pipeline the new bar through the sub-streams (batch tail order). */
-         cur_tempMP = sp.sub0.peek(inHigh, inLow);
-         cur_outJaw = sp.sub1.peek(cur_tempMP);
-         cur_outTeeth = sp.sub2.peek(cur_tempMP);
-         cur_outLips = sp.sub3.peek(cur_tempMP);
+         double medianPrice;
+         double cur_outJaw;
+         double cur_outLips;
+         double cur_outTeeth;
+         double jaw = sp.jaw;
+         double lips = sp.lips;
+         double teeth = sp.teeth;
+         medianPrice = (inHigh + inLow) / 2.0;
+         jaw = Math.fma(sp.jawBeta, jaw, sp.jawAlpha * medianPrice);
+         teeth = Math.fma(sp.teethBeta, teeth, sp.teethAlpha * medianPrice);
+         lips = Math.fma(sp.lipsBeta, lips, sp.lipsAlpha * medianPrice);
+         cur_outJaw = jaw;
+         cur_outTeeth = teeth;
+         cur_outLips = lips;
          out.jaw = cur_outJaw;
          out.teeth = cur_outTeeth;
          out.lips = cur_outLips;
@@ -10075,27 +10158,32 @@ public final class Core {
    }
    private void alligatorStepImpl( AlligatorStream sp, double inHigh, double inLow )
    {
-      double cur_tempMP = 0.0;
-      double cur_outJaw = 0.0;
-      double cur_outTeeth = 0.0;
-      double cur_outLips = 0.0;
-      /* Pipeline the new bar through the sub-streams (batch tail order). */
-      cur_tempMP = sp.sub0.update(inHigh, inLow);
-      cur_outJaw = sp.sub1.update(cur_tempMP);
-      cur_outTeeth = sp.sub2.update(cur_tempMP);
-      cur_outLips = sp.sub3.update(cur_tempMP);
-      sp.cur_outJaw = cur_outJaw;
-      sp.cur_outTeeth = cur_outTeeth;
-      sp.cur_outLips = cur_outLips;
+      double medianPrice;
+      medianPrice = (inHigh + inLow) / 2.0;
+      sp.jaw = Math.fma(sp.jawBeta, sp.jaw, sp.jawAlpha * medianPrice);
+      sp.teeth = Math.fma(sp.teethBeta, sp.teeth, sp.teethAlpha * medianPrice);
+      sp.lips = Math.fma(sp.lipsBeta, sp.lips, sp.lipsAlpha * medianPrice);
+      sp.cur_outJaw = sp.jaw;
+      sp.cur_outTeeth = sp.teeth;
+      sp.cur_outLips = sp.lips;
    }
    private RetCode alligatorOpenImpl( AlligatorStream sp, double inHigh[], double inLow[], int startIdx, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, MInteger outBegIdx, MInteger outNBElement, double outJaw[], double outTeeth[], double outLips[], int outStride )
    {
-      RetCode retCode;
+      int today;
+      int i;
+      int outIdx;
       int lookbackTotal;
-      int mpStartIdx;
-      MInteger tempBegIdx = new MInteger();
-      MInteger tempNbElement = new MInteger();
-      double[] tempMP;
+      double medianPrice = 0;
+      double periodTotal;
+      double jaw;
+      double jawAlpha;
+      double jawBeta;
+      double teeth;
+      double teethAlpha;
+      double teethBeta;
+      double lips;
+      double lipsAlpha;
+      double lipsBeta;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -10139,94 +10227,105 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      if( historyLen < alligatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift) + 1 ) {
-         return RetCode.INSUFFICIENT_HISTORY;
-      }
-      double[] sc_outJaw = outStride == 1 ? outJaw : new double[historyLen];
-      double[] sc_outTeeth = outStride == 1 ? outTeeth : new double[historyLen];
-      double[] sc_outLips = outStride == 1 ? outLips : new double[historyLen];
-      int lagNb0 = 0;
-      int lagNb1 = 0;
       lookbackTotal = alligatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
-      /* Return before touching anything, so that an input which stops short of
-       * endIdx is never read past its end.
-       */
-      if( lookbackTotal > endIdx ) {
-         outBegIdx.value = 0;
-         outNBElement.value = 0;
-         return RetCode.INSUFFICIENT_HISTORY ;
-      }
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      mpStartIdx = startIdx - lookbackTotal;
-      tempMP = new double[(int)((endIdx - mpStartIdx + 1) * 1)];
-      /* Every price is consumed here, before any output is written: an output
-       * may be aliased onto inHigh or inLow.
+      /* Return before touching anything, so that an input which stops short of
+       * endIdx is never read past its end.
        */
-      /* Sub-stream 0: medprice over `inHigh, inLow`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      MedpriceStream sub0 = medpriceOpenAndFillInternal(inHigh, inLow, mpStartIdx, tempBegIdx, tempNbElement, tempMP);
-      retCode = RetCode.SUCCESS;
-      /* Each leg is entered at startIdx (local index lookbackTotal) and seeds at
-       * its OWN lookback before it, so each is exactly TA_RMA over the bars it
-       * reads and no leg moves when another leg's period changes. A caller who
-       * wants the short legs converged sets TA_FUNC_UNST_RMA.
-       */
-      /* Sub-stream 1: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      RmaStream sub1 = rmaOpenAndFillInternal(java.util.Arrays.copyOfRange(tempMP, 0, (endIdx - mpStartIdx) + 1), lookbackTotal, optInJawPeriod, tempBegIdx, tempNbElement, sc_outJaw);
-      retCode = RetCode.SUCCESS;
-      if( tempNbElement.value == 0 ) {
+      if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
-      lagNb0 = tempNbElement.value;
-      /* Sub-stream 2: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      RmaStream sub2 = rmaOpenAndFillInternal(java.util.Arrays.copyOfRange(tempMP, 0, (endIdx - mpStartIdx) + 1), lookbackTotal, optInTeethPeriod, tempBegIdx, tempNbElement, sc_outTeeth);
-      retCode = RetCode.SUCCESS;
-      if( tempNbElement.value == 0 ) {
-         outBegIdx.value = 0;
-         outNBElement.value = 0;
-         return RetCode.INSUFFICIENT_HISTORY ;
+      /* Each leg is exactly TA_RMA over the median price, bit for bit: keep
+       * rma.c's weights, seed order and one-statement step. Each seeds at its OWN
+       * lookback before startIdx, so no leg moves when another leg's period
+       * changes. A caller who wants the short legs converged sets
+       * TA_FUNC_UNST_RMA.
+       */
+      jawBeta = (double)(optInJawPeriod - 1) / (double)optInJawPeriod;
+      jawAlpha = 1.0 - jawBeta;
+      teethBeta = (double)(optInTeethPeriod - 1) / (double)optInTeethPeriod;
+      teethAlpha = 1.0 - teethBeta;
+      lipsBeta = (double)(optInLipsPeriod - 1) / (double)optInLipsPeriod;
+      lipsAlpha = 1.0 - lipsBeta;
+      today = startIdx - rmaLookback(optInJawPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInJawPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
       }
-      lagNb1 = tempNbElement.value;
-      /* Sub-stream 3: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      RmaStream sub3 = rmaOpenAndFillInternal(java.util.Arrays.copyOfRange(tempMP, 0, (endIdx - mpStartIdx) + 1), lookbackTotal, optInLipsPeriod, tempBegIdx, tempNbElement, sc_outLips);
-      retCode = RetCode.SUCCESS;
-      if( tempNbElement.value == 0 ) {
-         outBegIdx.value = 0;
-         outNBElement.value = 0;
-         return RetCode.INSUFFICIENT_HISTORY ;
+      jaw = periodTotal / optInJawPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         jaw = Math.fma(jawBeta, jaw, jawAlpha * medianPrice);
+         today += 1;
+      }
+      today = startIdx - rmaLookback(optInTeethPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInTeethPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      teeth = periodTotal / optInTeethPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         teeth = Math.fma(teethBeta, teeth, teethAlpha * medianPrice);
+         today += 1;
+      }
+      today = startIdx - rmaLookback(optInLipsPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInLipsPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      lips = periodTotal / optInLipsPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         lips = Math.fma(lipsBeta, lips, lipsAlpha * medianPrice);
+         today += 1;
+      }
+      /* An output may be aliased onto inHigh or inLow: no store lands on a bar
+       * still to be read.
+       */
+      outJaw[0 * outStride] = jaw;
+      outTeeth[0 * outStride] = teeth;
+      outLips[0 * outStride] = lips;
+      outIdx = 1;
+      while( today <= endIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+         jaw = Math.fma(jawBeta, jaw, jawAlpha * medianPrice);
+         teeth = Math.fma(teethBeta, teeth, teethAlpha * medianPrice);
+         lips = Math.fma(lipsBeta, lips, lipsAlpha * medianPrice);
+         outJaw[outIdx * outStride] = jaw;
+         outTeeth[outIdx * outStride] = teeth;
+         outLips[outIdx * outStride] = lips;
+         outIdx += 1;
       }
       outBegIdx.value = startIdx;
-      outNBElement.value = tempNbElement.value;
-      /* Capture the live producer state + sub handles. */
-      if( outNBElement.value < 1 ) {
-         return RetCode.INSUFFICIENT_HISTORY;
-      }
-      if( lagNb0 - outNBElement.value != 0 ) {
-         return RetCode.INTERNAL_ERROR;
-      }
-      if( lagNb1 - outNBElement.value != 0 ) {
-         return RetCode.INTERNAL_ERROR;
-      }
+      outNBElement.value = outIdx;
+      /* Capture the live batch state into the handle. */
       sp.optInJawPeriod = optInJawPeriod;
       sp.optInJawShift = optInJawShift;
       sp.optInTeethPeriod = optInTeethPeriod;
       sp.optInTeethShift = optInTeethShift;
       sp.optInLipsPeriod = optInLipsPeriod;
       sp.optInLipsShift = optInLipsShift;
-      sp.sub0 = sub0;
-      sp.sub1 = sub1;
-      sp.sub2 = sub2;
-      sp.sub3 = sub3;
-      sp.cur_outJaw = sc_outJaw[outNBElement.value - 1];
-      sp.cur_outTeeth = sc_outTeeth[outNBElement.value - 1];
-      sp.cur_outLips = sc_outLips[outNBElement.value - 1];
+      sp.jaw = jaw;
+      sp.jawAlpha = jawAlpha;
+      sp.jawBeta = jawBeta;
+      sp.teeth = teeth;
+      sp.teethAlpha = teethAlpha;
+      sp.teethBeta = teethBeta;
+      sp.lips = lips;
+      sp.lipsAlpha = lipsAlpha;
+      sp.lipsBeta = lipsBeta;
+      sp.cur_outJaw = outJaw[(outNBElement.value - 1) * outStride];
+      sp.cur_outTeeth = outTeeth[(outNBElement.value - 1) * outStride];
+      sp.cur_outLips = outLips[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
    }
    /* alligatorOpenAndFill anchored at startIdx — the composed-open fusion seam. */
@@ -13888,6 +13987,7 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  MF       Mario Fortier
  *  AM       Adrian Michel <michel@pacbell.net>
+ *  CC       Claude Code (AI assistant)
  *
  * Change history:
  *
@@ -13896,6 +13996,7 @@ public final class Core {
  *  120802 MF   Template creation.
  *  052603 MF   Adapt code to compile with .NET Managed C++
  *  050703 MF   Fix algorithm base on Adrian Michel bug report #748163
+ *  122326 MF,CC C and Rust batch run a block scan that carries the index
  */
 
    /**
@@ -14804,6 +14905,7 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  MF       Mario Fortier
  *  AM       Adrian Michel <michel@pacbell.net>
+ *  CC       Claude Code (AI assistant)
  *
  *
  * Change history:
@@ -14813,6 +14915,7 @@ public final class Core {
  *  120802 MF   Template creation.
  *  052603 MF   Adapt code to compile with .NET Managed C++
  *  050703 MF   Fix algorithm base on Adrian Michel bug report #748163
+ *  122326 MF,CC C and Rust batch run a block scan that carries the index
  */
 
    /**
@@ -108650,6 +108753,7 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  KL       Kevin Lin
  *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  * Change history:
  *
@@ -108657,6 +108761,8 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  090526 KL     First version (issue #342).
  *  090326 MF     Drop optInLag; the window ends at the current bar.
+ *  122326 MF,CC  Batch runs the block scan of MIDPRICE, except in Go and
+ *                TypeScript.
  */
 
    /**
@@ -108713,17 +108819,31 @@ public final class Core {
                          double outRealMiddleBand[],
                          double outRealLowerBand[] )
    {
+      double[] sufHighest;
+      int sufHighest_Idx = 0;
+      int maxIdx_sufHighest;
+      double[] preHighest;
+      int preHighest_Idx = 0;
+      int maxIdx_preHighest;
+      double[] sufLowest;
+      int sufLowest_Idx = 0;
+      int maxIdx_sufLowest;
+      double[] preLowest;
+      int preLowest_Idx = 0;
+      int maxIdx_preLowest;
       double lowest;
       double highest;
       double tmpLow;
       double tmpHigh;
       int outIdx;
       int nbInitialElementNeeded;
-      int trailingIdx;
-      int lowestIdx;
-      int highestIdx;
       int today;
       int i;
+      int blockStart;
+      int nAvail;
+      int nbSuffix;
+      int m;
+      int blockNext;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -108769,64 +108889,313 @@ public final class Core {
          return RetCode.SUCCESS ;
       }
       /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows the input and
-       * output to be the same buffer: every position written (outIdx) sits
-       * at or below trailingIdx, the oldest position any later bar reads.
-       *
-       * The highest high and lowest low of the window are cached with their
-       * indices; the window is rescanned only when a cached extremum drops
-       * out of it (same approach as MIN/MAX/WILLR and MIDPRICE).
+       * Same block scan as MIDPRICE: every scratch array holds copies, so input
+       * and output may alias.
        */
       outIdx = 0;
       today = startIdx;
-      trailingIdx = startIdx - nbInitialElementNeeded;
-      highestIdx = -1;
-      highest = 0.0;
-      lowestIdx = -1;
-      lowest = 0.0;
-      while( today <= endIdx ) {
-         tmpHigh = inHigh[today];
-         tmpLow = inLow[today];
-         if( highestIdx < trailingIdx ) {
-            highestIdx = trailingIdx;
-            highest = inHigh[highestIdx];
-            i = highestIdx;
-            while( ++i <= today ) {
+      /* A short window, or one bar, costs less rescanned. */
+      if( optInTimePeriod < 5 || startIdx == endIdx ) {
+         while( today <= endIdx ) {
+            i = today;
+            highest = inHigh[i];
+            lowest = inLow[i];
+            while( i > today - nbInitialElementNeeded ) {
+               i -= 1;
                tmpHigh = inHigh[i];
                if( tmpHigh > highest ) {
-                  highestIdx = i;
                   highest = tmpHigh;
                }
-            }
-         } else if( tmpHigh >= highest ) {
-            highestIdx = today;
-            highest = tmpHigh;
-         }
-         if( lowestIdx < trailingIdx ) {
-            lowestIdx = trailingIdx;
-            lowest = inLow[lowestIdx];
-            i = lowestIdx;
-            while( ++i <= today ) {
                tmpLow = inLow[i];
                if( tmpLow < lowest ) {
-                  lowestIdx = i;
                   lowest = tmpLow;
                }
             }
-         } else if( tmpLow <= lowest ) {
-            lowestIdx = today;
-            lowest = tmpLow;
+            outRealUpperBand[outIdx] = highest;
+            outRealLowerBand[outIdx] = lowest;
+            outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
+            outIdx += 1;
+            today += 1;
+         }
+         outBegIdx.value = startIdx;
+         outNBElement.value = outIdx;
+         return RetCode.SUCCESS ;
+      }
+      /* A suffix is read by a later bar of the block only: a call of few bars
+       * needs few, and no allocation.
+       */
+      nbSuffix = endIdx - startIdx;
+      if( nbSuffix > nbInitialElementNeeded ) {
+         nbSuffix = nbInitialElementNeeded;
+      }
+      if( keyable(inHigh, startIdx - donchianLookback(optInTimePeriod), endIdx) && keyable(inLow, startIdx - donchianLookback(optInTimePeriod), endIdx) ) {
+         return donchianKeyedImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+      }
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      sufHighest = new double[nbSuffix + 1];
+      maxIdx_sufHighest = (nbSuffix + 1)-1;
+      sufHighest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      preHighest = new double[nbSuffix + 1];
+      maxIdx_preHighest = (nbSuffix + 1)-1;
+      preHighest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      sufLowest = new double[nbSuffix + 1];
+      maxIdx_sufLowest = (nbSuffix + 1)-1;
+      sufLowest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      preLowest = new double[nbSuffix + 1];
+      maxIdx_preLowest = (nbSuffix + 1)-1;
+      preLowest_Idx = 0;
+      blockStart = startIdx - nbInitialElementNeeded;
+      while( today <= endIdx ) {
+         i = blockStart + optInTimePeriod - 1;
+         highest = inHigh[i];
+         lowest = inLow[i];
+         nbSuffix = endIdx - today;
+         if( nbSuffix > nbInitialElementNeeded ) {
+            nbSuffix = nbInitialElementNeeded;
+         }
+         while( i > blockStart + nbSuffix ) {
+            i -= 1;
+            tmpHigh = inHigh[i];
+            if( tmpHigh > highest ) {
+               highest = tmpHigh;
+            }
+            tmpLow = inLow[i];
+            if( tmpLow < lowest ) {
+               lowest = tmpLow;
+            }
+         }
+         sufHighest[nbSuffix] = highest;
+         sufLowest[nbSuffix] = lowest;
+         while( i > blockStart ) {
+            i -= 1;
+            tmpHigh = inHigh[i];
+            if( tmpHigh > highest ) {
+               highest = tmpHigh;
+            }
+            tmpLow = inLow[i];
+            if( tmpLow < lowest ) {
+               lowest = tmpLow;
+            }
+            sufHighest[i - blockStart] = highest;
+            sufLowest[i - blockStart] = lowest;
          }
          outRealUpperBand[outIdx] = highest;
          outRealLowerBand[outIdx] = lowest;
          outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
          outIdx += 1;
-         trailingIdx += 1;
          today += 1;
+         if( today <= endIdx ) {
+            blockNext = blockStart + optInTimePeriod;
+            nAvail = endIdx - blockNext + 1;
+            if( nAvail > optInTimePeriod - 1 ) {
+               nAvail = optInTimePeriod - 1;
+            }
+            highest = inHigh[blockNext];
+            lowest = inLow[blockNext];
+            preHighest[0] = highest;
+            preLowest[0] = lowest;
+            i = 1;
+            while( i < nAvail ) {
+               tmpHigh = inHigh[blockNext + i];
+               if( tmpHigh > highest ) {
+                  highest = tmpHigh;
+               }
+               tmpLow = inLow[blockNext + i];
+               if( tmpLow < lowest ) {
+                  lowest = tmpLow;
+               }
+               preHighest[i] = highest;
+               preLowest[i] = lowest;
+               i += 1;
+            }
+            m = 1;
+            while( m <= nAvail ) {
+               highest = sufHighest[m];
+               if( preHighest[m - 1] > highest ) {
+                  highest = preHighest[m - 1];
+               }
+               lowest = sufLowest[m];
+               if( preLowest[m - 1] < lowest ) {
+                  lowest = preLowest[m - 1];
+               }
+               outRealUpperBand[outIdx] = highest;
+               outRealLowerBand[outIdx] = lowest;
+               outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
+               outIdx += 1;
+               m += 1;
+            }
+            today = today + nAvail;
+         }
+         blockStart = blockStart + optInTimePeriod;
       }
       /* Keep the outBegIdx relative to the
        * caller input before returning.
        */
+      outBegIdx.value = startIdx;
+      outNBElement.value = outIdx;
+      return RetCode.SUCCESS ;
+   }
+   /* Exact only where keyable() held for every scanned input over [startIdx - lookback, endIdx]. */
+   RetCode donchianKeyedImpl( int startIdx,
+                              int endIdx,
+                              double inHigh[],
+                              double inLow[],
+                              int optInTimePeriod,
+                              MInteger outBegIdx,
+                              MInteger outNBElement,
+                              double outRealUpperBand[],
+                              double outRealMiddleBand[],
+                              double outRealLowerBand[] )
+   {
+      long[] sufHighest;
+      int sufHighest_Idx = 0;
+      int maxIdx_sufHighest;
+      long[] preHighest;
+      int preHighest_Idx = 0;
+      int maxIdx_preHighest;
+      long[] sufLowest;
+      int sufLowest_Idx = 0;
+      int maxIdx_sufLowest;
+      long[] preLowest;
+      int preLowest_Idx = 0;
+      int maxIdx_preLowest;
+      long lowest;
+      long highest;
+      long tmpLow;
+      long tmpHigh;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int nbSuffix;
+      int m;
+      int blockNext;
+      nbInitialElementNeeded = optInTimePeriod - 1;
+      if( startIdx < nbInitialElementNeeded ) {
+         startIdx = nbInitialElementNeeded;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.SUCCESS ;
+      }
+      outIdx = 0;
+      today = startIdx;
+      if( optInTimePeriod < 5 || startIdx == endIdx ) {
+         while( today <= endIdx ) {
+            i = today;
+            highest = Double.doubleToRawLongBits(inHigh[i]);
+            lowest = Double.doubleToRawLongBits(inLow[i]);
+            while( i > today - nbInitialElementNeeded ) {
+               i -= 1;
+               tmpHigh = Double.doubleToRawLongBits(inHigh[i]);
+               highest = keyMax(highest, tmpHigh);
+               tmpLow = Double.doubleToRawLongBits(inLow[i]);
+               lowest = keyMin(lowest, tmpLow);
+            }
+            outRealUpperBand[outIdx] = Double.longBitsToDouble(highest);
+            outRealLowerBand[outIdx] = Double.longBitsToDouble(lowest);
+            outRealMiddleBand[outIdx] = (Double.longBitsToDouble(highest) + Double.longBitsToDouble(lowest)) / 2.0;
+            outIdx += 1;
+            today += 1;
+         }
+         outBegIdx.value = startIdx;
+         outNBElement.value = outIdx;
+         return RetCode.SUCCESS ;
+      }
+      nbSuffix = endIdx - startIdx;
+      if( nbSuffix > nbInitialElementNeeded ) {
+         nbSuffix = nbInitialElementNeeded;
+      }
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      sufHighest = new long[nbSuffix + 1];
+      maxIdx_sufHighest = (nbSuffix + 1)-1;
+      sufHighest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      preHighest = new long[nbSuffix + 1];
+      maxIdx_preHighest = (nbSuffix + 1)-1;
+      preHighest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      sufLowest = new long[nbSuffix + 1];
+      maxIdx_sufLowest = (nbSuffix + 1)-1;
+      sufLowest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      preLowest = new long[nbSuffix + 1];
+      maxIdx_preLowest = (nbSuffix + 1)-1;
+      preLowest_Idx = 0;
+      blockStart = startIdx - nbInitialElementNeeded;
+      while( today <= endIdx ) {
+         i = blockStart + optInTimePeriod - 1;
+         highest = Double.doubleToRawLongBits(inHigh[i]);
+         lowest = Double.doubleToRawLongBits(inLow[i]);
+         nbSuffix = endIdx - today;
+         if( nbSuffix > nbInitialElementNeeded ) {
+            nbSuffix = nbInitialElementNeeded;
+         }
+         while( i > blockStart + nbSuffix ) {
+            i -= 1;
+            tmpHigh = Double.doubleToRawLongBits(inHigh[i]);
+            highest = keyMax(highest, tmpHigh);
+            tmpLow = Double.doubleToRawLongBits(inLow[i]);
+            lowest = keyMin(lowest, tmpLow);
+         }
+         sufHighest[nbSuffix] = highest;
+         sufLowest[nbSuffix] = lowest;
+         while( i > blockStart ) {
+            i -= 1;
+            tmpHigh = Double.doubleToRawLongBits(inHigh[i]);
+            highest = keyMax(highest, tmpHigh);
+            tmpLow = Double.doubleToRawLongBits(inLow[i]);
+            lowest = keyMin(lowest, tmpLow);
+            sufHighest[i - blockStart] = highest;
+            sufLowest[i - blockStart] = lowest;
+         }
+         outRealUpperBand[outIdx] = Double.longBitsToDouble(highest);
+         outRealLowerBand[outIdx] = Double.longBitsToDouble(lowest);
+         outRealMiddleBand[outIdx] = (Double.longBitsToDouble(highest) + Double.longBitsToDouble(lowest)) / 2.0;
+         outIdx += 1;
+         today += 1;
+         if( today <= endIdx ) {
+            blockNext = blockStart + optInTimePeriod;
+            nAvail = endIdx - blockNext + 1;
+            if( nAvail > optInTimePeriod - 1 ) {
+               nAvail = optInTimePeriod - 1;
+            }
+            highest = Double.doubleToRawLongBits(inHigh[blockNext]);
+            lowest = Double.doubleToRawLongBits(inLow[blockNext]);
+            preHighest[0] = highest;
+            preLowest[0] = lowest;
+            i = 1;
+            while( i < nAvail ) {
+               tmpHigh = Double.doubleToRawLongBits(inHigh[blockNext + i]);
+               highest = keyMax(highest, tmpHigh);
+               tmpLow = Double.doubleToRawLongBits(inLow[blockNext + i]);
+               lowest = keyMin(lowest, tmpLow);
+               preHighest[i] = highest;
+               preLowest[i] = lowest;
+               i += 1;
+            }
+            m = 1;
+            while( m <= nAvail ) {
+               highest = sufHighest[m];
+               highest = keyMax(highest, preHighest[m - 1]);
+               lowest = sufLowest[m];
+               lowest = keyMin(lowest, preLowest[m - 1]);
+               outRealUpperBand[outIdx] = Double.longBitsToDouble(highest);
+               outRealLowerBand[outIdx] = Double.longBitsToDouble(lowest);
+               outRealMiddleBand[outIdx] = (Double.longBitsToDouble(highest) + Double.longBitsToDouble(lowest)) / 2.0;
+               outIdx += 1;
+               m += 1;
+            }
+            today = today + nAvail;
+         }
+         blockStart = blockStart + optInTimePeriod;
+      }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       return RetCode.SUCCESS ;
@@ -108842,17 +109211,31 @@ public final class Core {
                          double outRealMiddleBand[],
                          double outRealLowerBand[] )
    {
+      double[] sufHighest;
+      int sufHighest_Idx = 0;
+      int maxIdx_sufHighest;
+      double[] preHighest;
+      int preHighest_Idx = 0;
+      int maxIdx_preHighest;
+      double[] sufLowest;
+      int sufLowest_Idx = 0;
+      int maxIdx_sufLowest;
+      double[] preLowest;
+      int preLowest_Idx = 0;
+      int maxIdx_preLowest;
       double lowest;
       double highest;
       double tmpLow;
       double tmpHigh;
       int outIdx;
       int nbInitialElementNeeded;
-      int trailingIdx;
-      int lowestIdx;
-      int highestIdx;
       int today;
       int i;
+      int blockStart;
+      int nAvail;
+      int nbSuffix;
+      int m;
+      int blockNext;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -108878,50 +109261,300 @@ public final class Core {
       }
       outIdx = 0;
       today = startIdx;
-      trailingIdx = startIdx - nbInitialElementNeeded;
-      highestIdx = -1;
-      highest = 0.0;
-      lowestIdx = -1;
-      lowest = 0.0;
-      while( today <= endIdx ) {
-         tmpHigh = (double)inHigh[today];
-         tmpLow = (double)inLow[today];
-         if( highestIdx < trailingIdx ) {
-            highestIdx = trailingIdx;
-            highest = (double)inHigh[highestIdx];
-            i = highestIdx;
-            while( ++i <= today ) {
+      if( optInTimePeriod < 5 || startIdx == endIdx ) {
+         while( today <= endIdx ) {
+            i = today;
+            highest = (double)inHigh[i];
+            lowest = (double)inLow[i];
+            while( i > today - nbInitialElementNeeded ) {
+               i -= 1;
                tmpHigh = (double)inHigh[i];
                if( tmpHigh > highest ) {
-                  highestIdx = i;
                   highest = tmpHigh;
                }
-            }
-         } else if( tmpHigh >= highest ) {
-            highestIdx = today;
-            highest = tmpHigh;
-         }
-         if( lowestIdx < trailingIdx ) {
-            lowestIdx = trailingIdx;
-            lowest = (double)inLow[lowestIdx];
-            i = lowestIdx;
-            while( ++i <= today ) {
                tmpLow = (double)inLow[i];
                if( tmpLow < lowest ) {
-                  lowestIdx = i;
                   lowest = tmpLow;
                }
             }
-         } else if( tmpLow <= lowest ) {
-            lowestIdx = today;
-            lowest = tmpLow;
+            outRealUpperBand[outIdx] = highest;
+            outRealLowerBand[outIdx] = lowest;
+            outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
+            outIdx += 1;
+            today += 1;
+         }
+         outBegIdx.value = startIdx;
+         outNBElement.value = outIdx;
+         return RetCode.SUCCESS ;
+      }
+      nbSuffix = endIdx - startIdx;
+      if( nbSuffix > nbInitialElementNeeded ) {
+         nbSuffix = nbInitialElementNeeded;
+      }
+      if( keyable(inHigh, startIdx - donchianLookback(optInTimePeriod), endIdx) && keyable(inLow, startIdx - donchianLookback(optInTimePeriod), endIdx) ) {
+         return donchianKeyedImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+      }
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      sufHighest = new double[nbSuffix + 1];
+      maxIdx_sufHighest = (nbSuffix + 1)-1;
+      sufHighest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      preHighest = new double[nbSuffix + 1];
+      maxIdx_preHighest = (nbSuffix + 1)-1;
+      preHighest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      sufLowest = new double[nbSuffix + 1];
+      maxIdx_sufLowest = (nbSuffix + 1)-1;
+      sufLowest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      preLowest = new double[nbSuffix + 1];
+      maxIdx_preLowest = (nbSuffix + 1)-1;
+      preLowest_Idx = 0;
+      blockStart = startIdx - nbInitialElementNeeded;
+      while( today <= endIdx ) {
+         i = blockStart + optInTimePeriod - 1;
+         highest = (double)inHigh[i];
+         lowest = (double)inLow[i];
+         nbSuffix = endIdx - today;
+         if( nbSuffix > nbInitialElementNeeded ) {
+            nbSuffix = nbInitialElementNeeded;
+         }
+         while( i > blockStart + nbSuffix ) {
+            i -= 1;
+            tmpHigh = (double)inHigh[i];
+            if( tmpHigh > highest ) {
+               highest = tmpHigh;
+            }
+            tmpLow = (double)inLow[i];
+            if( tmpLow < lowest ) {
+               lowest = tmpLow;
+            }
+         }
+         sufHighest[nbSuffix] = highest;
+         sufLowest[nbSuffix] = lowest;
+         while( i > blockStart ) {
+            i -= 1;
+            tmpHigh = (double)inHigh[i];
+            if( tmpHigh > highest ) {
+               highest = tmpHigh;
+            }
+            tmpLow = (double)inLow[i];
+            if( tmpLow < lowest ) {
+               lowest = tmpLow;
+            }
+            sufHighest[i - blockStart] = highest;
+            sufLowest[i - blockStart] = lowest;
          }
          outRealUpperBand[outIdx] = highest;
          outRealLowerBand[outIdx] = lowest;
          outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
          outIdx += 1;
-         trailingIdx += 1;
          today += 1;
+         if( today <= endIdx ) {
+            blockNext = blockStart + optInTimePeriod;
+            nAvail = endIdx - blockNext + 1;
+            if( nAvail > optInTimePeriod - 1 ) {
+               nAvail = optInTimePeriod - 1;
+            }
+            highest = (double)inHigh[blockNext];
+            lowest = (double)inLow[blockNext];
+            preHighest[0] = highest;
+            preLowest[0] = lowest;
+            i = 1;
+            while( i < nAvail ) {
+               tmpHigh = (double)inHigh[blockNext + i];
+               if( tmpHigh > highest ) {
+                  highest = tmpHigh;
+               }
+               tmpLow = (double)inLow[blockNext + i];
+               if( tmpLow < lowest ) {
+                  lowest = tmpLow;
+               }
+               preHighest[i] = highest;
+               preLowest[i] = lowest;
+               i += 1;
+            }
+            m = 1;
+            while( m <= nAvail ) {
+               highest = sufHighest[m];
+               if( preHighest[m - 1] > highest ) {
+                  highest = preHighest[m - 1];
+               }
+               lowest = sufLowest[m];
+               if( preLowest[m - 1] < lowest ) {
+                  lowest = preLowest[m - 1];
+               }
+               outRealUpperBand[outIdx] = highest;
+               outRealLowerBand[outIdx] = lowest;
+               outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
+               outIdx += 1;
+               m += 1;
+            }
+            today = today + nAvail;
+         }
+         blockStart = blockStart + optInTimePeriod;
+      }
+      outBegIdx.value = startIdx;
+      outNBElement.value = outIdx;
+      return RetCode.SUCCESS ;
+   }
+   /* Exact only where keyable() held for every scanned input over [startIdx - lookback, endIdx]. */
+   RetCode donchianKeyedImpl( int startIdx,
+                              int endIdx,
+                              float inHigh[],
+                              float inLow[],
+                              int optInTimePeriod,
+                              MInteger outBegIdx,
+                              MInteger outNBElement,
+                              double outRealUpperBand[],
+                              double outRealMiddleBand[],
+                              double outRealLowerBand[] )
+   {
+      long[] sufHighest;
+      int sufHighest_Idx = 0;
+      int maxIdx_sufHighest;
+      long[] preHighest;
+      int preHighest_Idx = 0;
+      int maxIdx_preHighest;
+      long[] sufLowest;
+      int sufLowest_Idx = 0;
+      int maxIdx_sufLowest;
+      long[] preLowest;
+      int preLowest_Idx = 0;
+      int maxIdx_preLowest;
+      long lowest;
+      long highest;
+      long tmpLow;
+      long tmpHigh;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int nbSuffix;
+      int m;
+      int blockNext;
+      nbInitialElementNeeded = optInTimePeriod - 1;
+      if( startIdx < nbInitialElementNeeded ) {
+         startIdx = nbInitialElementNeeded;
+      }
+      if( startIdx > endIdx ) {
+         outBegIdx.value = 0;
+         outNBElement.value = 0;
+         return RetCode.SUCCESS ;
+      }
+      outIdx = 0;
+      today = startIdx;
+      if( optInTimePeriod < 5 || startIdx == endIdx ) {
+         while( today <= endIdx ) {
+            i = today;
+            highest = Double.doubleToRawLongBits((double)inHigh[i]);
+            lowest = Double.doubleToRawLongBits((double)inLow[i]);
+            while( i > today - nbInitialElementNeeded ) {
+               i -= 1;
+               tmpHigh = Double.doubleToRawLongBits((double)inHigh[i]);
+               highest = keyMax(highest, tmpHigh);
+               tmpLow = Double.doubleToRawLongBits((double)inLow[i]);
+               lowest = keyMin(lowest, tmpLow);
+            }
+            outRealUpperBand[outIdx] = Double.longBitsToDouble(highest);
+            outRealLowerBand[outIdx] = Double.longBitsToDouble(lowest);
+            outRealMiddleBand[outIdx] = (Double.longBitsToDouble(highest) + Double.longBitsToDouble(lowest)) / 2.0;
+            outIdx += 1;
+            today += 1;
+         }
+         outBegIdx.value = startIdx;
+         outNBElement.value = outIdx;
+         return RetCode.SUCCESS ;
+      }
+      nbSuffix = endIdx - startIdx;
+      if( nbSuffix > nbInitialElementNeeded ) {
+         nbSuffix = nbInitialElementNeeded;
+      }
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      sufHighest = new long[nbSuffix + 1];
+      maxIdx_sufHighest = (nbSuffix + 1)-1;
+      sufHighest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      preHighest = new long[nbSuffix + 1];
+      maxIdx_preHighest = (nbSuffix + 1)-1;
+      preHighest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      sufLowest = new long[nbSuffix + 1];
+      maxIdx_sufLowest = (nbSuffix + 1)-1;
+      sufLowest_Idx = 0;
+      if( nbSuffix + 1 < 1 ) return RetCode.INTERNAL_ERROR;
+      preLowest = new long[nbSuffix + 1];
+      maxIdx_preLowest = (nbSuffix + 1)-1;
+      preLowest_Idx = 0;
+      blockStart = startIdx - nbInitialElementNeeded;
+      while( today <= endIdx ) {
+         i = blockStart + optInTimePeriod - 1;
+         highest = Double.doubleToRawLongBits((double)inHigh[i]);
+         lowest = Double.doubleToRawLongBits((double)inLow[i]);
+         nbSuffix = endIdx - today;
+         if( nbSuffix > nbInitialElementNeeded ) {
+            nbSuffix = nbInitialElementNeeded;
+         }
+         while( i > blockStart + nbSuffix ) {
+            i -= 1;
+            tmpHigh = Double.doubleToRawLongBits((double)inHigh[i]);
+            highest = keyMax(highest, tmpHigh);
+            tmpLow = Double.doubleToRawLongBits((double)inLow[i]);
+            lowest = keyMin(lowest, tmpLow);
+         }
+         sufHighest[nbSuffix] = highest;
+         sufLowest[nbSuffix] = lowest;
+         while( i > blockStart ) {
+            i -= 1;
+            tmpHigh = Double.doubleToRawLongBits((double)inHigh[i]);
+            highest = keyMax(highest, tmpHigh);
+            tmpLow = Double.doubleToRawLongBits((double)inLow[i]);
+            lowest = keyMin(lowest, tmpLow);
+            sufHighest[i - blockStart] = highest;
+            sufLowest[i - blockStart] = lowest;
+         }
+         outRealUpperBand[outIdx] = Double.longBitsToDouble(highest);
+         outRealLowerBand[outIdx] = Double.longBitsToDouble(lowest);
+         outRealMiddleBand[outIdx] = (Double.longBitsToDouble(highest) + Double.longBitsToDouble(lowest)) / 2.0;
+         outIdx += 1;
+         today += 1;
+         if( today <= endIdx ) {
+            blockNext = blockStart + optInTimePeriod;
+            nAvail = endIdx - blockNext + 1;
+            if( nAvail > optInTimePeriod - 1 ) {
+               nAvail = optInTimePeriod - 1;
+            }
+            highest = Double.doubleToRawLongBits((double)inHigh[blockNext]);
+            lowest = Double.doubleToRawLongBits((double)inLow[blockNext]);
+            preHighest[0] = highest;
+            preLowest[0] = lowest;
+            i = 1;
+            while( i < nAvail ) {
+               tmpHigh = Double.doubleToRawLongBits((double)inHigh[blockNext + i]);
+               highest = keyMax(highest, tmpHigh);
+               tmpLow = Double.doubleToRawLongBits((double)inLow[blockNext + i]);
+               lowest = keyMin(lowest, tmpLow);
+               preHighest[i] = highest;
+               preLowest[i] = lowest;
+               i += 1;
+            }
+            m = 1;
+            while( m <= nAvail ) {
+               highest = sufHighest[m];
+               highest = keyMax(highest, preHighest[m - 1]);
+               lowest = sufLowest[m];
+               lowest = keyMin(lowest, preLowest[m - 1]);
+               outRealUpperBand[outIdx] = Double.longBitsToDouble(highest);
+               outRealLowerBand[outIdx] = Double.longBitsToDouble(lowest);
+               outRealMiddleBand[outIdx] = (Double.longBitsToDouble(highest) + Double.longBitsToDouble(lowest)) / 2.0;
+               outIdx += 1;
+               m += 1;
+            }
+            today = today + nAvail;
+         }
+         blockStart = blockStart + optInTimePeriod;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -109095,6 +109728,8 @@ public final class Core {
       return new OutRange(outBegIdx.value, outNBElement.value);
    }
 /**** Streaming API *****/
+
+/* Using donchian_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
    /**
     * A live DONCHIAN stream (unrelated to {@code java.util.stream}): one value per
@@ -109411,45 +110046,15 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      /* Donchian Channels over the optInTimePeriod bars ending at the current
-       * bar:
-       *
-       *    Upper  = Highest High of the window
-       *    Lower  = Lowest  Low  of the window
-       *    Middle = (Upper + Lower) / 2
-       *
-       * The window includes the current bar, matching every other library and
-       * charting platform. A breakout rule compares the current bar against the
-       * PREVIOUS bar's band, which is where the one-bar offset belongs.
-       *
-       * Upper/Middle/Lower are bit-identical to MAX(high,N)/MIDPRICE(N)/MIN(low,N).
-       */
-      /* Identify the minimum number of price bar needed
-       * to identify at least one output over the specified
-       * period.
-       */
       nbInitialElementNeeded = optInTimePeriod - 1;
-      /* Move up the start index if there is not
-       * enough initial data.
-       */
       if( startIdx < nbInitialElementNeeded ) {
          startIdx = nbInitialElementNeeded;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows the input and
-       * output to be the same buffer: every position written (outIdx) sits
-       * at or below trailingIdx, the oldest position any later bar reads.
-       *
-       * The highest high and lowest low of the window are cached with their
-       * indices; the window is rescanned only when a cached extremum drops
-       * out of it (same approach as MIN/MAX/WILLR and MIDPRICE).
-       */
       outIdx = 0;
       today = startIdx;
       trailingIdx = startIdx - nbInitialElementNeeded;
@@ -109497,9 +110102,6 @@ public final class Core {
          trailingIdx += 1;
          today += 1;
       }
-      /* Keep the outBegIdx relative to the
-       * caller input before returning.
-       */
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
@@ -123360,6 +123962,7 @@ public final class Core {
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  110726 MF,CC  First version (issue #583).
+ *  122326 MF,CC  The four RMA advance in one pass, without scratch arrays.
  */
 
    /**
@@ -123548,23 +124151,34 @@ public final class Core {
                       double outUpper[],
                       double outLower[] )
    {
-      RetCode retCode;
+      int today;
       int i;
-      int nbElement;
-      int maxBack;
+      int outIdx;
       int lookbackTotal;
-      int mpStartIdx;
-      int localStart;
-      int localEnd;
-      int backJaw;
-      int backTeethUpper;
-      int backTeethLower;
-      int backLips;
-      MInteger tempBegIdx = new MInteger();
-      MInteger tempNbElement = new MInteger();
-      double[] tempMP;
-      double[] tempA;
-      double[] tempB;
+      int backUpper;
+      int backLower;
+      int lateUpperIdx;
+      int lateLowerIdx;
+      int lateUpperPeriod;
+      int nowUpperPeriod;
+      int lateLowerPeriod;
+      int nowLowerPeriod;
+      double medianPrice;
+      double periodTotal;
+      double lateUpper;
+      double lateUpperAlpha;
+      double lateUpperBeta;
+      double nowUpper;
+      double nowUpperAlpha;
+      double nowUpperBeta;
+      double lateLower;
+      double lateLowerAlpha;
+      double lateLowerBeta;
+      double nowLower;
+      double nowLowerAlpha;
+      double nowLowerBeta;
+      double spread;
+      double negSpread;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -123605,83 +124219,138 @@ public final class Core {
          return RetCode.BAD_PARAM ;
       }
       lookbackTotal = gatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
       /* Return before touching anything, so that an input which stops short of
        * endIdx is never read past its end.
        */
-      if( lookbackTotal > endIdx ) {
+      if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      if( startIdx < lookbackTotal ) {
-         startIdx = lookbackTotal;
-      }
-      backJaw = 0;
-      backTeethUpper = 0;
+      /* In each histogram one line is read back (late) and the other is read at
+       * the output's own bar (now). Both outputs are symmetric in the two.
+       */
       if( optInJawShift > optInTeethShift ) {
-         backJaw = optInJawShift - optInTeethShift;
+         backUpper = optInJawShift - optInTeethShift;
+         lateUpperPeriod = optInJawPeriod;
+         nowUpperPeriod = optInTeethPeriod;
       } else {
-         backTeethUpper = optInTeethShift - optInJawShift;
+         backUpper = optInTeethShift - optInJawShift;
+         lateUpperPeriod = optInTeethPeriod;
+         nowUpperPeriod = optInJawPeriod;
       }
-      backTeethLower = 0;
-      backLips = 0;
       if( optInTeethShift > optInLipsShift ) {
-         backTeethLower = optInTeethShift - optInLipsShift;
+         backLower = optInTeethShift - optInLipsShift;
+         lateLowerPeriod = optInTeethPeriod;
+         nowLowerPeriod = optInLipsPeriod;
       } else {
-         backLips = optInLipsShift - optInTeethShift;
+         backLower = optInLipsShift - optInTeethShift;
+         lateLowerPeriod = optInLipsPeriod;
+         nowLowerPeriod = optInTeethPeriod;
       }
-      maxBack = backJaw + backTeethUpper;
-      if( backTeethLower + backLips > maxBack ) {
-         maxBack = backTeethLower + backLips;
+      /* Each line is exactly TA_RMA over the median price, bit for bit: keep
+       * rma.c's weights, seed order and one-statement step. Each seeds at its own
+       * lookback before the first bar it is read at, so from a given first output
+       * bar neither histogram depends on the line it does not read; the teeth is
+       * therefore advanced once per histogram.
+       */
+      lateUpperBeta = (double)(lateUpperPeriod - 1) / (double)lateUpperPeriod;
+      lateUpperAlpha = 1.0 - lateUpperBeta;
+      nowUpperBeta = (double)(nowUpperPeriod - 1) / (double)nowUpperPeriod;
+      nowUpperAlpha = 1.0 - nowUpperBeta;
+      lateLowerBeta = (double)(lateLowerPeriod - 1) / (double)lateLowerPeriod;
+      lateLowerAlpha = 1.0 - lateLowerBeta;
+      nowLowerBeta = (double)(nowLowerPeriod - 1) / (double)nowLowerPeriod;
+      nowLowerAlpha = 1.0 - nowLowerBeta;
+      lateUpperIdx = startIdx - backUpper;
+      lateLowerIdx = startIdx - backLower;
+      today = rmaLookback(lateUpperPeriod);
+      today = lateUpperIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < lateUpperPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
       }
-      mpStartIdx = startIdx - lookbackTotal;
-      localStart = lookbackTotal;
-      localEnd = endIdx - mpStartIdx;
-      nbElement = endIdx - startIdx + 1;
-      tempMP = new double[(int)((endIdx - mpStartIdx + 1) * 1)];
-      tempA = new double[(int)((nbElement + maxBack) * 1)];
-      tempB = new double[(int)((nbElement + maxBack) * 1)];
-      /* Every price is consumed here, before any output is written: an output
-       * may be aliased onto inHigh or inLow.
-       */
-      OutRange _xr0 = medprice(mpStartIdx, endIdx, inHigh, inLow, tempMP);
-      tempBegIdx.value = _xr0.begIdx();
-      tempNbElement.value = _xr0.count();
-      retCode = RetCode.SUCCESS;
-      /* Each leg is its own rma call starting at its read-back bar and seeded at
-       * its own lookback before that, so from a given first output bar neither
-       * histogram depends on the line it does not read; the teeth is therefore
-       * computed once per histogram. A leg read back by `back` bars starts that
-       * many bars early, so element i of its buffer is the bar the output's
-       * element i pairs it with.
-       */
-      OutRange _xr1 = rma(localStart - backJaw, localEnd, tempMP, optInJawPeriod, tempA);
-      tempBegIdx.value = _xr1.begIdx();
-      tempNbElement.value = _xr1.count();
-      retCode = RetCode.SUCCESS;
-      OutRange _xr2 = rma(localStart - backTeethUpper, localEnd, tempMP, optInTeethPeriod, tempB);
-      tempBegIdx.value = _xr2.begIdx();
-      tempNbElement.value = _xr2.count();
-      retCode = RetCode.SUCCESS;
-      for( i = 0; i < nbElement; i += 1 ) {
-         outUpper[i] = Math.abs(tempA[i] - tempB[i]);
+      lateUpper = periodTotal / lateUpperPeriod;
+      while( today <= lateUpperIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         lateUpper = Math.fma(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+         today += 1;
       }
-      OutRange _xr3 = rma(localStart - backTeethLower, localEnd, tempMP, optInTeethPeriod, tempA);
-      tempBegIdx.value = _xr3.begIdx();
-      tempNbElement.value = _xr3.count();
-      retCode = RetCode.SUCCESS;
-      OutRange _xr4 = rma(localStart - backLips, localEnd, tempMP, optInLipsPeriod, tempB);
-      tempBegIdx.value = _xr4.begIdx();
-      tempNbElement.value = _xr4.count();
-      retCode = RetCode.SUCCESS;
-      /* A zero spread must come out +0.0. Keep the select: gcc folds the literal
-       * 0.0 - fabs(x) into -fabs(x), which is -0.0 there.
+      today = rmaLookback(nowUpperPeriod);
+      today = startIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < nowUpperPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      nowUpper = periodTotal / nowUpperPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         nowUpper = Math.fma(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+         today += 1;
+      }
+      today = rmaLookback(lateLowerPeriod);
+      today = lateLowerIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < lateLowerPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      lateLower = periodTotal / lateLowerPeriod;
+      while( today <= lateLowerIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         lateLower = Math.fma(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+         today += 1;
+      }
+      today = rmaLookback(nowLowerPeriod);
+      today = startIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < nowLowerPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      nowLower = periodTotal / nowLowerPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         nowLower = Math.fma(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+         today += 1;
+      }
+      /* An output may be aliased onto inHigh or inLow: no store lands on a bar
+       * still to be read. A zero spread must come out +0.0. Keep the select: gcc
+       * folds the literal 0.0 - fabs(x) into -fabs(x), which is -0.0 there. The
+       * smaller of the two differences is a single min; choosing which one to
+       * compute is a branch.
        */
-      for( i = 0; i < nbElement; i += 1 ) {
-         outLower[i] = (tempA[i] < tempB[i]) ? tempA[i] - tempB[i] : tempB[i] - tempA[i];
+      outUpper[0] = Math.abs(lateUpper - nowUpper);
+      spread = lateLower - nowLower;
+      negSpread = nowLower - lateLower;
+      outLower[0] = (spread < negSpread) ? spread : negSpread;
+      outIdx = 1;
+      lateUpperIdx += 1;
+      lateLowerIdx += 1;
+      while( today <= endIdx ) {
+         medianPrice = (inHigh[lateUpperIdx] + inLow[lateUpperIdx]) / 2.0;
+         lateUpper = Math.fma(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+         lateUpperIdx += 1;
+         medianPrice = (inHigh[lateLowerIdx] + inLow[lateLowerIdx]) / 2.0;
+         lateLower = Math.fma(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+         lateLowerIdx += 1;
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         nowUpper = Math.fma(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+         nowLower = Math.fma(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+         today += 1;
+         outUpper[outIdx] = Math.abs(lateUpper - nowUpper);
+         spread = lateLower - nowLower;
+         negSpread = nowLower - lateLower;
+         outLower[outIdx] = (spread < negSpread) ? spread : negSpread;
+         outIdx += 1;
       }
       outBegIdx.value = startIdx;
-      outNBElement.value = nbElement;
+      outNBElement.value = outIdx;
       return RetCode.SUCCESS ;
    }
    RetCode gatorImpl( int startIdx,
@@ -123699,23 +124368,34 @@ public final class Core {
                       double outUpper[],
                       double outLower[] )
    {
-      RetCode retCode;
+      int today;
       int i;
-      int nbElement;
-      int maxBack;
+      int outIdx;
       int lookbackTotal;
-      int mpStartIdx;
-      int localStart;
-      int localEnd;
-      int backJaw;
-      int backTeethUpper;
-      int backTeethLower;
-      int backLips;
-      MInteger tempBegIdx = new MInteger();
-      MInteger tempNbElement = new MInteger();
-      double[] tempMP;
-      double[] tempA;
-      double[] tempB;
+      int backUpper;
+      int backLower;
+      int lateUpperIdx;
+      int lateLowerIdx;
+      int lateUpperPeriod;
+      int nowUpperPeriod;
+      int lateLowerPeriod;
+      int nowLowerPeriod;
+      double medianPrice;
+      double periodTotal;
+      double lateUpper;
+      double lateUpperAlpha;
+      double lateUpperBeta;
+      double nowUpper;
+      double nowUpperAlpha;
+      double nowUpperBeta;
+      double lateLower;
+      double lateLowerAlpha;
+      double lateLowerBeta;
+      double nowLower;
+      double nowLowerAlpha;
+      double nowLowerBeta;
+      double spread;
+      double negSpread;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -123756,67 +124436,120 @@ public final class Core {
          return RetCode.BAD_PARAM ;
       }
       lookbackTotal = gatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
-      if( lookbackTotal > endIdx ) {
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
+      if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      if( startIdx < lookbackTotal ) {
-         startIdx = lookbackTotal;
-      }
-      backJaw = 0;
-      backTeethUpper = 0;
       if( optInJawShift > optInTeethShift ) {
-         backJaw = optInJawShift - optInTeethShift;
+         backUpper = optInJawShift - optInTeethShift;
+         lateUpperPeriod = optInJawPeriod;
+         nowUpperPeriod = optInTeethPeriod;
       } else {
-         backTeethUpper = optInTeethShift - optInJawShift;
+         backUpper = optInTeethShift - optInJawShift;
+         lateUpperPeriod = optInTeethPeriod;
+         nowUpperPeriod = optInJawPeriod;
       }
-      backTeethLower = 0;
-      backLips = 0;
       if( optInTeethShift > optInLipsShift ) {
-         backTeethLower = optInTeethShift - optInLipsShift;
+         backLower = optInTeethShift - optInLipsShift;
+         lateLowerPeriod = optInTeethPeriod;
+         nowLowerPeriod = optInLipsPeriod;
       } else {
-         backLips = optInLipsShift - optInTeethShift;
+         backLower = optInLipsShift - optInTeethShift;
+         lateLowerPeriod = optInLipsPeriod;
+         nowLowerPeriod = optInTeethPeriod;
       }
-      maxBack = backJaw + backTeethUpper;
-      if( backTeethLower + backLips > maxBack ) {
-         maxBack = backTeethLower + backLips;
+      lateUpperBeta = (double)(lateUpperPeriod - 1) / (double)lateUpperPeriod;
+      lateUpperAlpha = 1.0 - lateUpperBeta;
+      nowUpperBeta = (double)(nowUpperPeriod - 1) / (double)nowUpperPeriod;
+      nowUpperAlpha = 1.0 - nowUpperBeta;
+      lateLowerBeta = (double)(lateLowerPeriod - 1) / (double)lateLowerPeriod;
+      lateLowerAlpha = 1.0 - lateLowerBeta;
+      nowLowerBeta = (double)(nowLowerPeriod - 1) / (double)nowLowerPeriod;
+      nowLowerAlpha = 1.0 - nowLowerBeta;
+      lateUpperIdx = startIdx - backUpper;
+      lateLowerIdx = startIdx - backLower;
+      today = rmaLookback(lateUpperPeriod);
+      today = lateUpperIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < lateUpperPeriod; i += 1 ) {
+         periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
       }
-      mpStartIdx = startIdx - lookbackTotal;
-      localStart = lookbackTotal;
-      localEnd = endIdx - mpStartIdx;
-      nbElement = endIdx - startIdx + 1;
-      tempMP = new double[(int)((endIdx - mpStartIdx + 1) * 1)];
-      tempA = new double[(int)((nbElement + maxBack) * 1)];
-      tempB = new double[(int)((nbElement + maxBack) * 1)];
-      OutRange _xr0 = medprice(mpStartIdx, endIdx, inHigh, inLow, tempMP);
-      tempBegIdx.value = _xr0.begIdx();
-      tempNbElement.value = _xr0.count();
-      retCode = RetCode.SUCCESS;
-      OutRange _xr1 = rma(localStart - backJaw, localEnd, tempMP, optInJawPeriod, tempA);
-      tempBegIdx.value = _xr1.begIdx();
-      tempNbElement.value = _xr1.count();
-      retCode = RetCode.SUCCESS;
-      OutRange _xr2 = rma(localStart - backTeethUpper, localEnd, tempMP, optInTeethPeriod, tempB);
-      tempBegIdx.value = _xr2.begIdx();
-      tempNbElement.value = _xr2.count();
-      retCode = RetCode.SUCCESS;
-      for( i = 0; i < nbElement; i += 1 ) {
-         outUpper[i] = Math.abs(tempA[i] - tempB[i]);
+      lateUpper = periodTotal / lateUpperPeriod;
+      while( today <= lateUpperIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         lateUpper = Math.fma(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+         today += 1;
       }
-      OutRange _xr3 = rma(localStart - backTeethLower, localEnd, tempMP, optInTeethPeriod, tempA);
-      tempBegIdx.value = _xr3.begIdx();
-      tempNbElement.value = _xr3.count();
-      retCode = RetCode.SUCCESS;
-      OutRange _xr4 = rma(localStart - backLips, localEnd, tempMP, optInLipsPeriod, tempB);
-      tempBegIdx.value = _xr4.begIdx();
-      tempNbElement.value = _xr4.count();
-      retCode = RetCode.SUCCESS;
-      for( i = 0; i < nbElement; i += 1 ) {
-         outLower[i] = (tempA[i] < tempB[i]) ? tempA[i] - tempB[i] : tempB[i] - tempA[i];
+      today = rmaLookback(nowUpperPeriod);
+      today = startIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < nowUpperPeriod; i += 1 ) {
+         periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
+      }
+      nowUpper = periodTotal / nowUpperPeriod;
+      while( today <= startIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         nowUpper = Math.fma(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+         today += 1;
+      }
+      today = rmaLookback(lateLowerPeriod);
+      today = lateLowerIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < lateLowerPeriod; i += 1 ) {
+         periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
+      }
+      lateLower = periodTotal / lateLowerPeriod;
+      while( today <= lateLowerIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         lateLower = Math.fma(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+         today += 1;
+      }
+      today = rmaLookback(nowLowerPeriod);
+      today = startIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < nowLowerPeriod; i += 1 ) {
+         periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
+      }
+      nowLower = periodTotal / nowLowerPeriod;
+      while( today <= startIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         nowLower = Math.fma(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+         today += 1;
+      }
+      outUpper[0] = Math.abs(lateUpper - nowUpper);
+      spread = lateLower - nowLower;
+      negSpread = nowLower - lateLower;
+      outLower[0] = (spread < negSpread) ? spread : negSpread;
+      outIdx = 1;
+      lateUpperIdx += 1;
+      lateLowerIdx += 1;
+      while( today <= endIdx ) {
+         medianPrice = ((double)inHigh[lateUpperIdx] + (double)inLow[lateUpperIdx]) / 2.0;
+         lateUpper = Math.fma(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+         lateUpperIdx += 1;
+         medianPrice = ((double)inHigh[lateLowerIdx] + (double)inLow[lateLowerIdx]) / 2.0;
+         lateLower = Math.fma(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+         lateLowerIdx += 1;
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         nowUpper = Math.fma(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+         nowLower = Math.fma(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+         today += 1;
+         outUpper[outIdx] = Math.abs(lateUpper - nowUpper);
+         spread = lateLower - nowLower;
+         negSpread = nowLower - lateLower;
+         outLower[outIdx] = (spread < negSpread) ? spread : negSpread;
+         outIdx += 1;
       }
       outBegIdx.value = startIdx;
-      outNBElement.value = nbElement;
+      outNBElement.value = outIdx;
       return RetCode.SUCCESS ;
    }
    /**
@@ -124044,25 +124777,26 @@ public final class Core {
       private int optInTeethShift;
       private int optInLipsPeriod;
       private int optInLipsShift;
+      private double lateUpper;
+      private double lateUpperAlpha;
+      private double lateUpperBeta;
+      private double nowUpper;
+      private double nowUpperAlpha;
+      private double nowUpperBeta;
+      private double lateLower;
+      private double lateLowerAlpha;
+      private double lateLowerBeta;
+      private double nowLower;
+      private double nowLowerAlpha;
+      private double nowLowerBeta;
+      private int ringPos_lateLowerIdx;
+      private int ringCap_lateLowerIdx;
+      private double[] ring_lateLowerIdx_derived;
+      private int ringPos_lateUpperIdx;
+      private int ringCap_lateUpperIdx;
+      private double[] ring_lateUpperIdx_derived;
       private double cur_outUpper;
       private double cur_outLower;
-      private int lagPos0;
-      private int lagCap0;
-      private double[] lagBuf0;
-      private int lagPos1;
-      private int lagCap1;
-      private double[] lagBuf1;
-      private int lagPos2;
-      private int lagCap2;
-      private double[] lagBuf2;
-      private int lagPos3;
-      private int lagCap3;
-      private double[] lagBuf3;
-      private MedpriceStream sub0;
-      private RmaStream sub1;
-      private RmaStream sub2;
-      private RmaStream sub3;
-      private RmaStream sub4;
       private int outRangeBegIdx;
       private int outRangeCount;
 
@@ -124110,25 +124844,26 @@ public final class Core {
          this.optInTeethShift = other.optInTeethShift;
          this.optInLipsPeriod = other.optInLipsPeriod;
          this.optInLipsShift = other.optInLipsShift;
+         this.lateUpper = other.lateUpper;
+         this.lateUpperAlpha = other.lateUpperAlpha;
+         this.lateUpperBeta = other.lateUpperBeta;
+         this.nowUpper = other.nowUpper;
+         this.nowUpperAlpha = other.nowUpperAlpha;
+         this.nowUpperBeta = other.nowUpperBeta;
+         this.lateLower = other.lateLower;
+         this.lateLowerAlpha = other.lateLowerAlpha;
+         this.lateLowerBeta = other.lateLowerBeta;
+         this.nowLower = other.nowLower;
+         this.nowLowerAlpha = other.nowLowerAlpha;
+         this.nowLowerBeta = other.nowLowerBeta;
+         this.ringPos_lateLowerIdx = other.ringPos_lateLowerIdx;
+         this.ringCap_lateLowerIdx = other.ringCap_lateLowerIdx;
+         this.ring_lateLowerIdx_derived = other.ring_lateLowerIdx_derived.clone();
+         this.ringPos_lateUpperIdx = other.ringPos_lateUpperIdx;
+         this.ringCap_lateUpperIdx = other.ringCap_lateUpperIdx;
+         this.ring_lateUpperIdx_derived = other.ring_lateUpperIdx_derived.clone();
          this.cur_outUpper = other.cur_outUpper;
          this.cur_outLower = other.cur_outLower;
-         this.lagPos0 = other.lagPos0;
-         this.lagCap0 = other.lagCap0;
-         this.lagBuf0 = other.lagBuf0.clone();
-         this.lagPos1 = other.lagPos1;
-         this.lagCap1 = other.lagCap1;
-         this.lagBuf1 = other.lagBuf1.clone();
-         this.lagPos2 = other.lagPos2;
-         this.lagCap2 = other.lagCap2;
-         this.lagBuf2 = other.lagBuf2.clone();
-         this.lagPos3 = other.lagPos3;
-         this.lagCap3 = other.lagCap3;
-         this.lagBuf3 = other.lagBuf3.clone();
-         this.sub0 = new MedpriceStream(other.sub0);
-         this.sub1 = new RmaStream(other.sub1);
-         this.sub2 = new RmaStream(other.sub2);
-         this.sub3 = new RmaStream(other.sub3);
-         this.sub4 = new RmaStream(other.sub4);
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -124176,41 +124911,38 @@ public final class Core {
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("GATOR peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          GatorStream sp = this;
-         double cur_tempMP = 0.0;
-         double cur_tempA = 0.0;
-         double cur_tempB = 0.0;
-         double cur_outUpper = 0.0;
-         double cur_outLower = 0.0;
-         double lagIn0 = 0.0;
-         double lagTap0_0 = 0.0;
-         double lagIn1 = 0.0;
-         double lagTap1_0 = 0.0;
-         double lagIn2 = 0.0;
-         double lagTap2_0 = 0.0;
-         double lagIn3 = 0.0;
-         double lagTap3_0 = 0.0;
-         /* Pipeline the new bar through the sub-streams (batch tail order). */
-         cur_tempMP = sp.sub0.peek(inHigh, inLow);
-         cur_tempA = sp.sub1.peek(cur_tempMP);
-         lagIn0 = cur_tempA;
-         cur_tempB = sp.sub2.peek(cur_tempMP);
-         lagIn1 = cur_tempB;
-         /* Combine map (batch tail, per bar). */
-         lagTap0_0 = sp.lagBuf0[sp.lagPos0];
-         lagTap0_0 = (sp.lagCap0 == 0) ? lagIn0 : lagTap0_0;
-         lagTap1_0 = sp.lagBuf1[sp.lagPos1];
-         lagTap1_0 = (sp.lagCap1 == 0) ? lagIn1 : lagTap1_0;
-         cur_outUpper = Math.abs(lagTap0_0 - lagTap1_0);
-         cur_tempA = sp.sub3.peek(cur_tempMP);
-         lagIn2 = cur_tempA;
-         cur_tempB = sp.sub4.peek(cur_tempMP);
-         lagIn3 = cur_tempB;
-         /* Combine map (batch tail, per bar). */
-         lagTap2_0 = sp.lagBuf2[sp.lagPos2];
-         lagTap2_0 = (sp.lagCap2 == 0) ? lagIn2 : lagTap2_0;
-         lagTap3_0 = sp.lagBuf3[sp.lagPos3];
-         lagTap3_0 = (sp.lagCap3 == 0) ? lagIn3 : lagTap3_0;
-         cur_outLower = (lagTap2_0 < lagTap3_0) ? lagTap2_0 - lagTap3_0 : lagTap3_0 - lagTap2_0;
+         double medianPrice;
+         double spread;
+         double negSpread;
+         double cur_outLower;
+         double cur_outUpper;
+         double lateLower = sp.lateLower;
+         double lateUpper = sp.lateUpper;
+         double nowLower = sp.nowLower;
+         double nowUpper = sp.nowUpper;
+         int pkSlot0 = -1;
+         double pkVal0 = 0.0;
+         int pkSlot1 = -1;
+         double pkVal1 = 0.0;
+         if( sp.ringCap_lateLowerIdx == 0 ) {
+            pkSlot0 = 0;
+            pkVal0 = (inHigh + inLow) / 2.0;
+         }
+         if( sp.ringCap_lateUpperIdx == 0 ) {
+            pkSlot1 = 0;
+            pkVal1 = (inHigh + inLow) / 2.0;
+         }
+         medianPrice = (sp.ringPos_lateUpperIdx != pkSlot1) ? sp.ring_lateUpperIdx_derived[sp.ringPos_lateUpperIdx] : pkVal1;
+         lateUpper = Math.fma(sp.lateUpperBeta, lateUpper, sp.lateUpperAlpha * medianPrice);
+         medianPrice = (sp.ringPos_lateLowerIdx != pkSlot0) ? sp.ring_lateLowerIdx_derived[sp.ringPos_lateLowerIdx] : pkVal0;
+         lateLower = Math.fma(sp.lateLowerBeta, lateLower, sp.lateLowerAlpha * medianPrice);
+         medianPrice = (inHigh + inLow) / 2.0;
+         nowUpper = Math.fma(sp.nowUpperBeta, nowUpper, sp.nowUpperAlpha * medianPrice);
+         nowLower = Math.fma(sp.nowLowerBeta, nowLower, sp.nowLowerAlpha * medianPrice);
+         cur_outUpper = Math.abs(lateUpper - nowUpper);
+         spread = lateLower - nowLower;
+         negSpread = nowLower - lateLower;
+         cur_outLower = (spread < negSpread) ? spread : negSpread;
          out.upper = cur_outUpper;
          out.lower = cur_outLower;
       }
@@ -124267,95 +124999,69 @@ public final class Core {
    }
    private void gatorStepImpl( GatorStream sp, double inHigh, double inLow )
    {
-      double cur_tempMP = 0.0;
-      double cur_tempA = 0.0;
-      double cur_tempB = 0.0;
-      double cur_outUpper = 0.0;
-      double cur_outLower = 0.0;
-      double lagIn0 = 0.0;
-      double lagTap0_0 = 0.0;
-      double lagIn1 = 0.0;
-      double lagTap1_0 = 0.0;
-      double lagIn2 = 0.0;
-      double lagTap2_0 = 0.0;
-      double lagIn3 = 0.0;
-      double lagTap3_0 = 0.0;
-      int lagCapL0 = 0;
-      int lagPosL0 = 0;
-      int lagCapL1 = 0;
-      int lagPosL1 = 0;
-      int lagCapL2 = 0;
-      int lagPosL2 = 0;
-      int lagCapL3 = 0;
-      int lagPosL3 = 0;
-      /* Pipeline the new bar through the sub-streams (batch tail order). */
-      cur_tempMP = sp.sub0.update(inHigh, inLow);
-      cur_tempA = sp.sub1.update(cur_tempMP);
-      lagIn0 = cur_tempA;
-      cur_tempB = sp.sub2.update(cur_tempMP);
-      lagIn1 = cur_tempB;
-      /* Combine map (batch tail, per bar). */
-      lagTap0_0 = sp.lagBuf0[sp.lagPos0];
-      lagTap0_0 = (sp.lagCap0 == 0) ? lagIn0 : lagTap0_0;
-      lagTap1_0 = sp.lagBuf1[sp.lagPos1];
-      lagTap1_0 = (sp.lagCap1 == 0) ? lagIn1 : lagTap1_0;
-      cur_outUpper = Math.abs(lagTap0_0 - lagTap1_0);
-      cur_tempA = sp.sub3.update(cur_tempMP);
-      lagIn2 = cur_tempA;
-      cur_tempB = sp.sub4.update(cur_tempMP);
-      lagIn3 = cur_tempB;
-      /* Combine map (batch tail, per bar). */
-      lagTap2_0 = sp.lagBuf2[sp.lagPos2];
-      lagTap2_0 = (sp.lagCap2 == 0) ? lagIn2 : lagTap2_0;
-      lagTap3_0 = sp.lagBuf3[sp.lagPos3];
-      lagTap3_0 = (sp.lagCap3 == 0) ? lagIn3 : lagTap3_0;
-      cur_outLower = (lagTap2_0 < lagTap3_0) ? lagTap2_0 - lagTap3_0 : lagTap3_0 - lagTap2_0;
-      lagCapL0 = sp.lagCap0;
-      lagPosL0 = sp.lagPos0;
-      sp.lagBuf0[lagPosL0] = lagIn0;
-      lagPosL0 = lagPosL0 + 1;
-      lagPosL0 = lagPosL0 & (lagPosL0 - lagCapL0 >> 31);
-      sp.lagPos0 = lagPosL0;
-      lagCapL1 = sp.lagCap1;
-      lagPosL1 = sp.lagPos1;
-      sp.lagBuf1[lagPosL1] = lagIn1;
-      lagPosL1 = lagPosL1 + 1;
-      lagPosL1 = lagPosL1 & (lagPosL1 - lagCapL1 >> 31);
-      sp.lagPos1 = lagPosL1;
-      lagCapL2 = sp.lagCap2;
-      lagPosL2 = sp.lagPos2;
-      sp.lagBuf2[lagPosL2] = lagIn2;
-      lagPosL2 = lagPosL2 + 1;
-      lagPosL2 = lagPosL2 & (lagPosL2 - lagCapL2 >> 31);
-      sp.lagPos2 = lagPosL2;
-      lagCapL3 = sp.lagCap3;
-      lagPosL3 = sp.lagPos3;
-      sp.lagBuf3[lagPosL3] = lagIn3;
-      lagPosL3 = lagPosL3 + 1;
-      lagPosL3 = lagPosL3 & (lagPosL3 - lagCapL3 >> 31);
-      sp.lagPos3 = lagPosL3;
-      sp.cur_outUpper = cur_outUpper;
-      sp.cur_outLower = cur_outLower;
+      double medianPrice;
+      double spread;
+      double negSpread;
+      int ringPosL_lateLowerIdx;
+      int ringPosL_lateUpperIdx;
+      if( sp.ringCap_lateLowerIdx == 0 ) {
+         sp.ring_lateLowerIdx_derived[0] = (inHigh + inLow) / 2.0;
+      }
+      if( sp.ringCap_lateUpperIdx == 0 ) {
+         sp.ring_lateUpperIdx_derived[0] = (inHigh + inLow) / 2.0;
+      }
+      medianPrice = sp.ring_lateUpperIdx_derived[sp.ringPos_lateUpperIdx];
+      sp.lateUpper = Math.fma(sp.lateUpperBeta, sp.lateUpper, sp.lateUpperAlpha * medianPrice);
+      medianPrice = sp.ring_lateLowerIdx_derived[sp.ringPos_lateLowerIdx];
+      sp.lateLower = Math.fma(sp.lateLowerBeta, sp.lateLower, sp.lateLowerAlpha * medianPrice);
+      medianPrice = (inHigh + inLow) / 2.0;
+      sp.nowUpper = Math.fma(sp.nowUpperBeta, sp.nowUpper, sp.nowUpperAlpha * medianPrice);
+      sp.nowLower = Math.fma(sp.nowLowerBeta, sp.nowLower, sp.nowLowerAlpha * medianPrice);
+      sp.cur_outUpper = Math.abs(sp.lateUpper - sp.nowUpper);
+      spread = sp.lateLower - sp.nowLower;
+      negSpread = sp.nowLower - sp.lateLower;
+      sp.cur_outLower = (spread < negSpread) ? spread : negSpread;
+      ringPosL_lateLowerIdx = sp.ringPos_lateLowerIdx;
+      sp.ring_lateLowerIdx_derived[ringPosL_lateLowerIdx] = medianPrice;
+      ringPosL_lateLowerIdx = ringPosL_lateLowerIdx + 1;
+      ringPosL_lateLowerIdx = ringPosL_lateLowerIdx & (ringPosL_lateLowerIdx - sp.ringCap_lateLowerIdx >> 31);
+      sp.ringPos_lateLowerIdx = ringPosL_lateLowerIdx;
+      ringPosL_lateUpperIdx = sp.ringPos_lateUpperIdx;
+      sp.ring_lateUpperIdx_derived[ringPosL_lateUpperIdx] = medianPrice;
+      ringPosL_lateUpperIdx = ringPosL_lateUpperIdx + 1;
+      ringPosL_lateUpperIdx = ringPosL_lateUpperIdx & (ringPosL_lateUpperIdx - sp.ringCap_lateUpperIdx >> 31);
+      sp.ringPos_lateUpperIdx = ringPosL_lateUpperIdx;
    }
    private RetCode gatorOpenImpl( GatorStream sp, double inHigh[], double inLow[], int startIdx, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, MInteger outBegIdx, MInteger outNBElement, double outUpper[], double outLower[], int outStride )
    {
-      RetCode retCode;
+      int today;
       int i;
-      int nbElement;
-      int maxBack;
+      int outIdx;
       int lookbackTotal;
-      int mpStartIdx;
-      int localStart;
-      int localEnd;
-      int backJaw;
-      int backTeethUpper;
-      int backTeethLower;
-      int backLips;
-      MInteger tempBegIdx = new MInteger();
-      MInteger tempNbElement = new MInteger();
-      double[] tempMP;
-      double[] tempA;
-      double[] tempB;
+      int backUpper;
+      int backLower;
+      int lateUpperIdx;
+      int lateLowerIdx;
+      int lateUpperPeriod;
+      int nowUpperPeriod;
+      int lateLowerPeriod;
+      int nowLowerPeriod;
+      double medianPrice = 0;
+      double periodTotal;
+      double lateUpper;
+      double lateUpperAlpha;
+      double lateUpperBeta;
+      double nowUpper;
+      double nowUpperAlpha;
+      double nowUpperBeta;
+      double lateLower;
+      double lateLowerAlpha;
+      double lateLowerBeta;
+      double nowLower;
+      double nowLowerAlpha;
+      double nowLowerBeta;
+      double spread;
+      double negSpread;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -124399,154 +125105,157 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      if( historyLen < gatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift) + 1 ) {
-         return RetCode.INSUFFICIENT_HISTORY;
-      }
-      double[] sc_outUpper = outStride == 1 ? outUpper : new double[historyLen];
-      double[] sc_outLower = outStride == 1 ? outLower : new double[historyLen];
-      int lagPos0 = 0;
-      int lagCap0 = 0;
-      double[] lagBuf0 = null;
-      int lagPos1 = 0;
-      int lagCap1 = 0;
-      double[] lagBuf1 = null;
-      int lagPos2 = 0;
-      int lagCap2 = 0;
-      double[] lagBuf2 = null;
-      int lagPos3 = 0;
-      int lagCap3 = 0;
-      double[] lagBuf3 = null;
-      int lagD0_0 = 0;
-      int lagD1_0 = 0;
-      int lagD2_0 = 0;
-      int lagD3_0 = 0;
-      int lagNb0 = 0;
-      int lagNb1 = 0;
-      int lagNb2 = 0;
-      int lagNb3 = 0;
       lookbackTotal = gatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
       /* Return before touching anything, so that an input which stops short of
        * endIdx is never read past its end.
        */
-      if( lookbackTotal > endIdx ) {
+      if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
-      if( startIdx < lookbackTotal ) {
-         startIdx = lookbackTotal;
-      }
-      backJaw = 0;
-      backTeethUpper = 0;
+      /* In each histogram one line is read back (late) and the other is read at
+       * the output's own bar (now). Both outputs are symmetric in the two.
+       */
       if( optInJawShift > optInTeethShift ) {
-         backJaw = optInJawShift - optInTeethShift;
+         backUpper = optInJawShift - optInTeethShift;
+         lateUpperPeriod = optInJawPeriod;
+         nowUpperPeriod = optInTeethPeriod;
       } else {
-         backTeethUpper = optInTeethShift - optInJawShift;
+         backUpper = optInTeethShift - optInJawShift;
+         lateUpperPeriod = optInTeethPeriod;
+         nowUpperPeriod = optInJawPeriod;
       }
-      backTeethLower = 0;
-      backLips = 0;
       if( optInTeethShift > optInLipsShift ) {
-         backTeethLower = optInTeethShift - optInLipsShift;
+         backLower = optInTeethShift - optInLipsShift;
+         lateLowerPeriod = optInTeethPeriod;
+         nowLowerPeriod = optInLipsPeriod;
       } else {
-         backLips = optInLipsShift - optInTeethShift;
+         backLower = optInLipsShift - optInTeethShift;
+         lateLowerPeriod = optInLipsPeriod;
+         nowLowerPeriod = optInTeethPeriod;
       }
-      maxBack = backJaw + backTeethUpper;
-      if( backTeethLower + backLips > maxBack ) {
-         maxBack = backTeethLower + backLips;
-      }
-      mpStartIdx = startIdx - lookbackTotal;
-      localStart = lookbackTotal;
-      localEnd = endIdx - mpStartIdx;
-      nbElement = endIdx - startIdx + 1;
-      tempMP = new double[(int)((endIdx - mpStartIdx + 1) * 1)];
-      tempA = new double[(int)((nbElement + maxBack) * 1)];
-      tempB = new double[(int)((nbElement + maxBack) * 1)];
-      /* Every price is consumed here, before any output is written: an output
-       * may be aliased onto inHigh or inLow.
+      /* Each line is exactly TA_RMA over the median price, bit for bit: keep
+       * rma.c's weights, seed order and one-statement step. Each seeds at its own
+       * lookback before the first bar it is read at, so from a given first output
+       * bar neither histogram depends on the line it does not read; the teeth is
+       * therefore advanced once per histogram.
        */
-      /* Sub-stream 0: medprice over `inHigh, inLow`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      MedpriceStream sub0 = medpriceOpenAndFillInternal(inHigh, inLow, mpStartIdx, tempBegIdx, tempNbElement, tempMP);
-      retCode = RetCode.SUCCESS;
-      /* Each leg is its own rma call starting at its read-back bar and seeded at
-       * its own lookback before that, so from a given first output bar neither
-       * histogram depends on the line it does not read; the teeth is therefore
-       * computed once per histogram. A leg read back by `back` bars starts that
-       * many bars early, so element i of its buffer is the bar the output's
-       * element i pairs it with.
+      lateUpperBeta = (double)(lateUpperPeriod - 1) / (double)lateUpperPeriod;
+      lateUpperAlpha = 1.0 - lateUpperBeta;
+      nowUpperBeta = (double)(nowUpperPeriod - 1) / (double)nowUpperPeriod;
+      nowUpperAlpha = 1.0 - nowUpperBeta;
+      lateLowerBeta = (double)(lateLowerPeriod - 1) / (double)lateLowerPeriod;
+      lateLowerAlpha = 1.0 - lateLowerBeta;
+      nowLowerBeta = (double)(nowLowerPeriod - 1) / (double)nowLowerPeriod;
+      nowLowerAlpha = 1.0 - nowLowerBeta;
+      lateUpperIdx = startIdx - backUpper;
+      lateLowerIdx = startIdx - backLower;
+      today = rmaLookback(lateUpperPeriod);
+      today = lateUpperIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < lateUpperPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      lateUpper = periodTotal / lateUpperPeriod;
+      while( today <= lateUpperIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         lateUpper = Math.fma(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+         today += 1;
+      }
+      today = rmaLookback(nowUpperPeriod);
+      today = startIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < nowUpperPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      nowUpper = periodTotal / nowUpperPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         nowUpper = Math.fma(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+         today += 1;
+      }
+      today = rmaLookback(lateLowerPeriod);
+      today = lateLowerIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < lateLowerPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      lateLower = periodTotal / lateLowerPeriod;
+      while( today <= lateLowerIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         lateLower = Math.fma(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+         today += 1;
+      }
+      today = rmaLookback(nowLowerPeriod);
+      today = startIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < nowLowerPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      nowLower = periodTotal / nowLowerPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         nowLower = Math.fma(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+         today += 1;
+      }
+      /* An output may be aliased onto inHigh or inLow: no store lands on a bar
+       * still to be read. A zero spread must come out +0.0. Keep the select: gcc
+       * folds the literal 0.0 - fabs(x) into -fabs(x), which is -0.0 there. The
+       * smaller of the two differences is a single min; choosing which one to
+       * compute is a branch.
        */
-      /* Sub-stream 1: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      RmaStream sub1 = rmaOpenAndFillInternal(java.util.Arrays.copyOfRange(tempMP, 0, (localEnd) + 1), localStart - backJaw, optInJawPeriod, tempBegIdx, tempNbElement, tempA);
-      retCode = RetCode.SUCCESS;
-      lagNb0 = tempNbElement.value;
-      /* Sub-stream 2: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      RmaStream sub2 = rmaOpenAndFillInternal(java.util.Arrays.copyOfRange(tempMP, 0, (localEnd) + 1), localStart - backTeethUpper, optInTeethPeriod, tempBegIdx, tempNbElement, tempB);
-      retCode = RetCode.SUCCESS;
-      lagNb1 = tempNbElement.value;
-      if( nbElement < 1 ) {
-         return RetCode.INSUFFICIENT_HISTORY;
-      }
-      lagD0_0 = lagNb0 - nbElement;
-      if( lagD0_0 < 0 || lagD0_0 > lagNb0 - 1 ) {
-         return RetCode.INTERNAL_ERROR;
-      }
-      lagD1_0 = lagNb1 - nbElement;
-      if( lagD1_0 < 0 || lagD1_0 > lagNb1 - 1 ) {
-         return RetCode.INTERNAL_ERROR;
-      }
-      lagCap0 = lagD0_0;
-      lagBuf0 = new double[Math.max(lagCap0, 1)];
-      System.arraycopy(tempA, lagNb0 - lagCap0, lagBuf0, 0, lagCap0);
-      lagPos0 = 0;
-      lagCap1 = lagD1_0;
-      lagBuf1 = new double[Math.max(lagCap1, 1)];
-      System.arraycopy(tempB, lagNb1 - lagCap1, lagBuf1, 0, lagCap1);
-      lagPos1 = 0;
-      for( i = 0; i < nbElement; i += 1 ) {
-         sc_outUpper[i] = Math.abs(tempA[i] - tempB[i]);
-      }
-      /* Sub-stream 3: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      RmaStream sub3 = rmaOpenAndFillInternal(java.util.Arrays.copyOfRange(tempMP, 0, (localEnd) + 1), localStart - backTeethLower, optInTeethPeriod, tempBegIdx, tempNbElement, tempA);
-      retCode = RetCode.SUCCESS;
-      lagNb2 = tempNbElement.value;
-      /* Sub-stream 4: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      RmaStream sub4 = rmaOpenAndFillInternal(java.util.Arrays.copyOfRange(tempMP, 0, (localEnd) + 1), localStart - backLips, optInLipsPeriod, tempBegIdx, tempNbElement, tempB);
-      retCode = RetCode.SUCCESS;
-      lagNb3 = tempNbElement.value;
-      /* A zero spread must come out +0.0. Keep the select: gcc folds the literal
-       * 0.0 - fabs(x) into -fabs(x), which is -0.0 there.
-       */
-      if( nbElement < 1 ) {
-         return RetCode.INSUFFICIENT_HISTORY;
-      }
-      lagD2_0 = lagNb2 - nbElement;
-      if( lagD2_0 < 0 || lagD2_0 > lagNb2 - 1 ) {
-         return RetCode.INTERNAL_ERROR;
-      }
-      lagD3_0 = lagNb3 - nbElement;
-      if( lagD3_0 < 0 || lagD3_0 > lagNb3 - 1 ) {
-         return RetCode.INTERNAL_ERROR;
-      }
-      lagCap2 = lagD2_0;
-      lagBuf2 = new double[Math.max(lagCap2, 1)];
-      System.arraycopy(tempA, lagNb2 - lagCap2, lagBuf2, 0, lagCap2);
-      lagPos2 = 0;
-      lagCap3 = lagD3_0;
-      lagBuf3 = new double[Math.max(lagCap3, 1)];
-      System.arraycopy(tempB, lagNb3 - lagCap3, lagBuf3, 0, lagCap3);
-      lagPos3 = 0;
-      for( i = 0; i < nbElement; i += 1 ) {
-         sc_outLower[i] = (tempA[i] < tempB[i]) ? tempA[i] - tempB[i] : tempB[i] - tempA[i];
+      outUpper[0 * outStride] = Math.abs(lateUpper - nowUpper);
+      spread = lateLower - nowLower;
+      negSpread = nowLower - lateLower;
+      outLower[0 * outStride] = (spread < negSpread) ? spread : negSpread;
+      outIdx = 1;
+      lateUpperIdx += 1;
+      lateLowerIdx += 1;
+      while( today <= endIdx ) {
+         medianPrice = (inHigh[lateUpperIdx] + inLow[lateUpperIdx]) / 2.0;
+         lateUpper = Math.fma(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+         lateUpperIdx += 1;
+         medianPrice = (inHigh[lateLowerIdx] + inLow[lateLowerIdx]) / 2.0;
+         lateLower = Math.fma(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+         lateLowerIdx += 1;
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         nowUpper = Math.fma(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+         nowLower = Math.fma(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+         today += 1;
+         outUpper[outIdx * outStride] = Math.abs(lateUpper - nowUpper);
+         spread = lateLower - nowLower;
+         negSpread = nowLower - lateLower;
+         outLower[outIdx * outStride] = (spread < negSpread) ? spread : negSpread;
+         outIdx += 1;
       }
       outBegIdx.value = startIdx;
-      outNBElement.value = nbElement;
-      /* Capture the live producer state + sub handles. */
-      if( outNBElement.value < 1 ) {
-         return RetCode.INSUFFICIENT_HISTORY;
+      outNBElement.value = outIdx;
+      /* Capture the live batch state into the handle. */
+      int cap_lateLowerIdx = today - lateLowerIdx;
+      if( cap_lateLowerIdx < 0 || cap_lateLowerIdx > historyLen ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      int allocN_lateLowerIdx = (cap_lateLowerIdx > 0)? cap_lateLowerIdx : 1;
+      double[] capRing_lateLowerIdx_derived = new double[allocN_lateLowerIdx];
+      for( int fillJ = historyLen - cap_lateLowerIdx; fillJ < historyLen; fillJ++ ) {
+         capRing_lateLowerIdx_derived[fillJ - (historyLen - cap_lateLowerIdx)] = (inHigh[fillJ] + inLow[fillJ]) / 2.0;
+      }
+      int cap_lateUpperIdx = today - lateUpperIdx;
+      if( cap_lateUpperIdx < 0 || cap_lateUpperIdx > historyLen ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      int allocN_lateUpperIdx = (cap_lateUpperIdx > 0)? cap_lateUpperIdx : 1;
+      double[] capRing_lateUpperIdx_derived = new double[allocN_lateUpperIdx];
+      for( int fillJ = historyLen - cap_lateUpperIdx; fillJ < historyLen; fillJ++ ) {
+         capRing_lateUpperIdx_derived[fillJ - (historyLen - cap_lateUpperIdx)] = (inHigh[fillJ] + inLow[fillJ]) / 2.0;
       }
       sp.optInJawPeriod = optInJawPeriod;
       sp.optInJawShift = optInJawShift;
@@ -124554,25 +125263,26 @@ public final class Core {
       sp.optInTeethShift = optInTeethShift;
       sp.optInLipsPeriod = optInLipsPeriod;
       sp.optInLipsShift = optInLipsShift;
-      sp.sub0 = sub0;
-      sp.sub1 = sub1;
-      sp.sub2 = sub2;
-      sp.sub3 = sub3;
-      sp.sub4 = sub4;
-      sp.lagPos0 = lagPos0;
-      sp.lagCap0 = lagCap0;
-      sp.lagBuf0 = lagBuf0;
-      sp.lagPos1 = lagPos1;
-      sp.lagCap1 = lagCap1;
-      sp.lagBuf1 = lagBuf1;
-      sp.lagPos2 = lagPos2;
-      sp.lagCap2 = lagCap2;
-      sp.lagBuf2 = lagBuf2;
-      sp.lagPos3 = lagPos3;
-      sp.lagCap3 = lagCap3;
-      sp.lagBuf3 = lagBuf3;
-      sp.cur_outUpper = sc_outUpper[outNBElement.value - 1];
-      sp.cur_outLower = sc_outLower[outNBElement.value - 1];
+      sp.lateUpper = lateUpper;
+      sp.lateUpperAlpha = lateUpperAlpha;
+      sp.lateUpperBeta = lateUpperBeta;
+      sp.nowUpper = nowUpper;
+      sp.nowUpperAlpha = nowUpperAlpha;
+      sp.nowUpperBeta = nowUpperBeta;
+      sp.lateLower = lateLower;
+      sp.lateLowerAlpha = lateLowerAlpha;
+      sp.lateLowerBeta = lateLowerBeta;
+      sp.nowLower = nowLower;
+      sp.nowLowerAlpha = nowLowerAlpha;
+      sp.nowLowerBeta = nowLowerBeta;
+      sp.ringPos_lateLowerIdx = 0;
+      sp.ringCap_lateLowerIdx = cap_lateLowerIdx;
+      sp.ring_lateLowerIdx_derived = capRing_lateLowerIdx_derived;
+      sp.ringPos_lateUpperIdx = 0;
+      sp.ringCap_lateUpperIdx = cap_lateUpperIdx;
+      sp.ring_lateUpperIdx_derived = capRing_lateUpperIdx_derived;
+      sp.cur_outUpper = outUpper[(outNBElement.value - 1) * outStride];
+      sp.cur_outLower = outLower[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
    }
    /* gatorOpenAndFill anchored at startIdx — the composed-open fusion seam. */
@@ -129757,15 +130467,19 @@ public final class Core {
  *  Initial  Name/description
  *  -------------------------------------------------------------------
  *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  *
  * Change history:
  *
- *  MMDDYY BY   Description
+ *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
- *  120802 MF   Template creation.
- *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  120802 MF     Template creation.
+ *  052603 MF     Adapt code to compile with .NET Managed C++
+ *  122326 MF,CC  Reuse the sines and cosines of a cycle period.
  */
+
+/* Using ht_dcphase_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
    /**
     * Number of leading input bars {@link Core#htDcphase} consumes before it can
@@ -129884,6 +130598,14 @@ public final class Core {
       double DCPeriod;
       double imagPart;
       double realPart;
+      double[] sinCos;
+      int sinCos_Idx = 0;
+      int maxIdx_sinCos;
+      int[] rowPeriod = new int[51];
+      int row;
+      int lastRow;
+      int rowStart;
+      int k;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -129900,6 +130622,11 @@ public final class Core {
        */
       smoothPrice = new double[maxIdx_smoothPrice+1];
       /* Variable used to calculate the dominant cycle phase */
+      /* The sine and cosine of the i-th of N angles, at sinCos[row*(row-1) + 2*i],
+       * filled when a bar first needs them. A long call gives each N a row of its
+       * own. A short one holds a single row: a buffer for all of them would cost it
+       * more than it saves.
+       */
       /* circular buffer already declared */
       /* Constant */
       tempReal = Math.atan(1);
@@ -129921,6 +130648,17 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
+      if( endIdx - startIdx < 20 ) {
+         lastRow = 0;
+         i = 100;
+      } else {
+         lastRow = 50;
+         i = 2550;
+      }
+      if( i < 1 ) return RetCode.INTERNAL_ERROR;
+      sinCos = new double[i];
+      maxIdx_sinCos = (i)-1;
+      sinCos_Idx = 0;
       outBegIdx.value = startIdx;
       /* Initialize the price smoother, which is simply a weighted
        * moving average of the price.
@@ -130021,6 +130759,9 @@ public final class Core {
       smoothPeriod = 0.0;
       for( i = 0; i < 50; i += 1 ) {
          smoothPrice[i] = 0.0;
+      }
+      for( i = 0; i <= 50; i += 1 ) {
+         rowPeriod[i] = 0;
       }
       /* The code is speed optimized and is most likely very
        * hard to follow if you do not already know well the
@@ -130177,15 +130918,31 @@ public final class Core {
          }
          realPart = 0.0;
          imagPart = 0.0;
+         row = DCPeriodInt;
+         if( row > lastRow ) {
+            row = lastRow;
+         }
+         rowStart = row * (row - 1);
+         if( rowPeriod[row] != DCPeriodInt ) {
+            rowPeriod[row] = DCPeriodInt;
+            k = rowStart;
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+               sinCos[k + 1] = Math.cos(tempReal);
+               sinCos[k] = Math.sin(tempReal);
+               k += 2;
+            }
+         }
          /* idx is used to iterate for up to 50 of the last
           * value of smoothPrice.
           */
          idx = smoothPrice_Idx;
+         k = rowStart;
          for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
             tempReal2 = smoothPrice[idx];
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
+            realPart += sinCos[k] * tempReal2;
+            imagPart += sinCos[k + 1] * tempReal2;
+            k += 2;
             if( idx == 0 ) {
                idx = 50 - 1;
             } else {
@@ -130297,6 +131054,14 @@ public final class Core {
       double DCPeriod;
       double imagPart;
       double realPart;
+      double[] sinCos;
+      int sinCos_Idx = 0;
+      int maxIdx_sinCos;
+      int[] rowPeriod = new int[51];
+      int row;
+      int lastRow;
+      int rowStart;
+      int k;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -130318,6 +131083,17 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
+      if( endIdx - startIdx < 20 ) {
+         lastRow = 0;
+         i = 100;
+      } else {
+         lastRow = 50;
+         i = 2550;
+      }
+      if( i < 1 ) return RetCode.INTERNAL_ERROR;
+      sinCos = new double[i];
+      maxIdx_sinCos = (i)-1;
+      sinCos_Idx = 0;
       outBegIdx.value = startIdx;
       trailingWMAIdx = startIdx - lookbackTotal;
       today = trailingWMAIdx;
@@ -130399,6 +131175,9 @@ public final class Core {
       smoothPeriod = 0.0;
       for( i = 0; i < 50; i += 1 ) {
          smoothPrice[i] = 0.0;
+      }
+      for( i = 0; i <= 50; i += 1 ) {
+         rowPeriod[i] = 0;
       }
       DCPhase = 0.0;
       while( today <= endIdx ) {
@@ -130528,12 +131307,28 @@ public final class Core {
          }
          realPart = 0.0;
          imagPart = 0.0;
+         row = DCPeriodInt;
+         if( row > lastRow ) {
+            row = lastRow;
+         }
+         rowStart = row * (row - 1);
+         if( rowPeriod[row] != DCPeriodInt ) {
+            rowPeriod[row] = DCPeriodInt;
+            k = rowStart;
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+               sinCos[k + 1] = Math.cos(tempReal);
+               sinCos[k] = Math.sin(tempReal);
+               k += 2;
+            }
+         }
          idx = smoothPrice_Idx;
+         k = rowStart;
          for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
             tempReal2 = smoothPrice[idx];
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
+            realPart += sinCos[k] * tempReal2;
+            imagPart += sinCos[k + 1] * tempReal2;
+            k += 2;
             if( idx == 0 ) {
                idx = 50 - 1;
             } else {
@@ -130752,6 +131547,9 @@ public final class Core {
       private double constDeg2RadBy360;
       private double smoothPeriod;
       private double DCPhase;
+      private int rowPeriod;
+      private double[] rowSin;
+      private double[] rowCos;
       private int smoothPrice_Idx;
       private int maxIdx_smoothPrice;
       private int streamParity;
@@ -130844,6 +131642,9 @@ public final class Core {
          this.constDeg2RadBy360 = other.constDeg2RadBy360;
          this.smoothPeriod = other.smoothPeriod;
          this.DCPhase = other.DCPhase;
+         this.rowPeriod = other.rowPeriod;
+         this.rowSin = other.rowSin.clone();
+         this.rowCos = other.rowCos.clone();
          this.smoothPrice_Idx = other.smoothPrice_Idx;
          this.maxIdx_smoothPrice = other.maxIdx_smoothPrice;
          this.streamParity = other.streamParity;
@@ -130914,6 +131715,8 @@ public final class Core {
          double DCPeriod;
          double imagPart;
          double realPart;
+         double sinAngle;
+         double cosAngle;
          double DCPhase = sp.DCPhase;
          double I1ForEvenPrev3 = sp.I1ForEvenPrev3;
          double I1ForOddPrev3 = sp.I1ForOddPrev3;
@@ -130942,6 +131745,7 @@ public final class Core {
          double prev_jQ_Odd = sp.prev_jQ_Odd;
          double prev_jQ_input_Even = sp.prev_jQ_input_Even;
          double prev_jQ_input_Odd = sp.prev_jQ_input_Odd;
+         int rowPeriod = sp.rowPeriod;
          double smoothPeriod = sp.smoothPeriod;
          double trailingWMAValue = sp.trailingWMAValue;
          int pkSlot0;
@@ -131071,15 +131875,30 @@ public final class Core {
           * value of smoothPrice.
           */
          idx = sp.smoothPrice_Idx;
-         for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
-            tempReal2 = (idx != pkSlot0) ? sp.cb_smoothPrice[idx] : pkVal0;
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
-            if( idx == 0 ) {
-               idx = 50 - 1;
-            } else {
-               idx -= 1;
+         if( DCPeriodInt == rowPeriod ) {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal2 = (idx != pkSlot0) ? sp.cb_smoothPrice[idx] : pkVal0;
+               realPart += sp.rowSin[i] * tempReal2;
+               imagPart += sp.rowCos[i] * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
+            }
+         } else {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
+               sinAngle = Math.sin(tempReal);
+               cosAngle = Math.cos(tempReal);
+               tempReal2 = (idx != pkSlot0) ? sp.cb_smoothPrice[idx] : pkVal0;
+               realPart += sinAngle * tempReal2;
+               imagPart += cosAngle * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
             }
          }
          tempReal = Math.abs(imagPart);
@@ -131151,6 +131970,8 @@ public final class Core {
       double DCPeriod;
       double imagPart;
       double realPart;
+      double sinAngle;
+      double cosAngle;
       int ringPosL_trailingWMAIdx;
       int ringCapL_trailingWMAIdx;
       adjustedPrevPeriod = Math.fma(0.075, sp.period, 0.54);
@@ -131303,16 +132124,34 @@ public final class Core {
        * value of smoothPrice.
        */
       idx = sp.smoothPrice_Idx;
-      for( i = 0; i < DCPeriodInt; i += 1 ) {
-         tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
-         tempReal2 = sp.cb_smoothPrice[idx];
-         realPart += Math.sin(tempReal) * tempReal2;
-         imagPart += Math.cos(tempReal) * tempReal2;
-         if( idx == 0 ) {
-            idx = 50 - 1;
-         } else {
-            idx -= 1;
+      if( DCPeriodInt == sp.rowPeriod ) {
+         for( i = 0; i < DCPeriodInt; i += 1 ) {
+            tempReal2 = sp.cb_smoothPrice[idx];
+            realPart += sp.rowSin[i] * tempReal2;
+            imagPart += sp.rowCos[i] * tempReal2;
+            if( idx == 0 ) {
+               idx = 50 - 1;
+            } else {
+               idx -= 1;
+            }
          }
+      } else {
+         for( i = 0; i < DCPeriodInt; i += 1 ) {
+            tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
+            sinAngle = Math.sin(tempReal);
+            cosAngle = Math.cos(tempReal);
+            sp.rowSin[i] = sinAngle;
+            sp.rowCos[i] = cosAngle;
+            tempReal2 = sp.cb_smoothPrice[idx];
+            realPart += sinAngle * tempReal2;
+            imagPart += cosAngle * tempReal2;
+            if( idx == 0 ) {
+               idx = 50 - 1;
+            } else {
+               idx -= 1;
+            }
+         }
+         sp.rowPeriod = DCPeriodInt;
       }
       tempReal = Math.abs(imagPart);
       if( tempReal > 0.0 ) {
@@ -131417,6 +132256,11 @@ public final class Core {
       double DCPeriod = 0;
       double imagPart = 0;
       double realPart = 0;
+      int rowPeriod;
+      double[] rowSin = new double[50];
+      double[] rowCos = new double[50];
+      double sinAngle = 0;
+      double cosAngle = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -131437,6 +132281,7 @@ public final class Core {
        */
       smoothPrice = new double[maxIdx_smoothPrice+1];
       /* Variable used to calculate the dominant cycle phase */
+      /* The angles of the last DCPeriodInt, which often repeats from bar to bar. */
       /* circular buffer already declared */
       /* Constant */
       tempReal = Math.atan(1);
@@ -131556,6 +132401,7 @@ public final class Core {
       I1ForEvenPrev2 = 0.0;
       I1ForOddPrev2 = I1ForEvenPrev2;
       smoothPeriod = 0.0;
+      rowPeriod = 0;
       for( i = 0; i < 50; i += 1 ) {
          smoothPrice[i] = 0.0;
       }
@@ -131718,16 +132564,34 @@ public final class Core {
           * value of smoothPrice.
           */
          idx = smoothPrice_Idx;
-         for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
-            tempReal2 = smoothPrice[idx];
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
-            if( idx == 0 ) {
-               idx = 50 - 1;
-            } else {
-               idx -= 1;
+         if( DCPeriodInt == rowPeriod ) {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal2 = smoothPrice[idx];
+               realPart += rowSin[i] * tempReal2;
+               imagPart += rowCos[i] * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
             }
+         } else {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+               sinAngle = Math.sin(tempReal);
+               cosAngle = Math.cos(tempReal);
+               rowSin[i] = sinAngle;
+               rowCos[i] = cosAngle;
+               tempReal2 = smoothPrice[idx];
+               realPart += sinAngle * tempReal2;
+               imagPart += cosAngle * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
+            }
+            rowPeriod = DCPeriodInt;
          }
          tempReal = Math.abs(imagPart);
          if( tempReal > 0.0 ) {
@@ -131812,6 +132676,9 @@ public final class Core {
       sp.constDeg2RadBy360 = constDeg2RadBy360;
       sp.smoothPeriod = smoothPeriod;
       sp.DCPhase = DCPhase;
+      sp.rowPeriod = rowPeriod;
+      sp.rowSin = rowSin;
+      sp.rowCos = rowCos;
       sp.smoothPrice_Idx = smoothPrice_Idx;
       sp.maxIdx_smoothPrice = maxIdx_smoothPrice;
       sp.streamParity = historyLen % 2;
@@ -133685,15 +134552,19 @@ public final class Core {
  *  Initial  Name/description
  *  -------------------------------------------------------------------
  *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  *
  * Change history:
  *
- *  MMDDYY BY   Description
+ *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
- *  120802 MF   Template creation.
- *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  120802 MF     Template creation.
+ *  052603 MF     Adapt code to compile with .NET Managed C++
+ *  122326 MF,CC  Reuse the sines and cosines of a cycle period.
  */
+
+/* Using ht_sine_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
    /**
     * Number of leading input bars {@link Core#htSine} consumes before it can
@@ -133814,6 +134685,14 @@ public final class Core {
       double DCPeriod;
       double imagPart;
       double realPart;
+      double[] sinCos;
+      int sinCos_Idx = 0;
+      int maxIdx_sinCos;
+      int[] rowPeriod = new int[51];
+      int row;
+      int lastRow;
+      int rowStart;
+      int k;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -133833,6 +134712,11 @@ public final class Core {
        */
       smoothPrice = new double[maxIdx_smoothPrice+1];
       /* Variable used to calculate the dominant cycle phase */
+      /* The sine and cosine of the i-th of N angles, at sinCos[row*(row-1) + 2*i],
+       * filled when a bar first needs them. A long call gives each N a row of its
+       * own. A short one holds a single row: a buffer for all of them would cost it
+       * more than it saves.
+       */
       /* circular buffer already declared */
       /* The following could be replaced by constant eventually. */
       tempReal = Math.atan(1);
@@ -133855,6 +134739,17 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
+      if( endIdx - startIdx < 20 ) {
+         lastRow = 0;
+         i = 100;
+      } else {
+         lastRow = 50;
+         i = 2550;
+      }
+      if( i < 1 ) return RetCode.INTERNAL_ERROR;
+      sinCos = new double[i];
+      maxIdx_sinCos = (i)-1;
+      sinCos_Idx = 0;
       outBegIdx.value = startIdx;
       /* Initialize the price smoother, which is simply a weighted
        * moving average of the price.
@@ -133955,6 +134850,9 @@ public final class Core {
       smoothPeriod = 0.0;
       for( i = 0; i < 50; i += 1 ) {
          smoothPrice[i] = 0.0;
+      }
+      for( i = 0; i <= 50; i += 1 ) {
+         rowPeriod[i] = 0;
       }
       /* The code is speed optimized and is most likely very
        * hard to follow if you do not already know well the
@@ -134111,15 +135009,31 @@ public final class Core {
          }
          realPart = 0.0;
          imagPart = 0.0;
+         row = DCPeriodInt;
+         if( row > lastRow ) {
+            row = lastRow;
+         }
+         rowStart = row * (row - 1);
+         if( rowPeriod[row] != DCPeriodInt ) {
+            rowPeriod[row] = DCPeriodInt;
+            k = rowStart;
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+               sinCos[k + 1] = Math.cos(tempReal);
+               sinCos[k] = Math.sin(tempReal);
+               k += 2;
+            }
+         }
          /* idx is used to iterate for up to 50 of the last
           * value of smoothPrice.
           */
          idx = smoothPrice_Idx;
+         k = rowStart;
          for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
             tempReal2 = smoothPrice[idx];
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
+            realPart += sinCos[k] * tempReal2;
+            imagPart += sinCos[k + 1] * tempReal2;
+            k += 2;
             if( idx == 0 ) {
                idx = 50 - 1;
             } else {
@@ -134234,6 +135148,14 @@ public final class Core {
       double DCPeriod;
       double imagPart;
       double realPart;
+      double[] sinCos;
+      int sinCos_Idx = 0;
+      int maxIdx_sinCos;
+      int[] rowPeriod = new int[51];
+      int row;
+      int lastRow;
+      int rowStart;
+      int k;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -134259,6 +135181,17 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
+      if( endIdx - startIdx < 20 ) {
+         lastRow = 0;
+         i = 100;
+      } else {
+         lastRow = 50;
+         i = 2550;
+      }
+      if( i < 1 ) return RetCode.INTERNAL_ERROR;
+      sinCos = new double[i];
+      maxIdx_sinCos = (i)-1;
+      sinCos_Idx = 0;
       outBegIdx.value = startIdx;
       trailingWMAIdx = startIdx - lookbackTotal;
       today = trailingWMAIdx;
@@ -134340,6 +135273,9 @@ public final class Core {
       smoothPeriod = 0.0;
       for( i = 0; i < 50; i += 1 ) {
          smoothPrice[i] = 0.0;
+      }
+      for( i = 0; i <= 50; i += 1 ) {
+         rowPeriod[i] = 0;
       }
       DCPhase = 0.0;
       while( today <= endIdx ) {
@@ -134469,12 +135405,28 @@ public final class Core {
          }
          realPart = 0.0;
          imagPart = 0.0;
+         row = DCPeriodInt;
+         if( row > lastRow ) {
+            row = lastRow;
+         }
+         rowStart = row * (row - 1);
+         if( rowPeriod[row] != DCPeriodInt ) {
+            rowPeriod[row] = DCPeriodInt;
+            k = rowStart;
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+               sinCos[k + 1] = Math.cos(tempReal);
+               sinCos[k] = Math.sin(tempReal);
+               k += 2;
+            }
+         }
          idx = smoothPrice_Idx;
+         k = rowStart;
          for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
             tempReal2 = smoothPrice[idx];
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
+            realPart += sinCos[k] * tempReal2;
+            imagPart += sinCos[k + 1] * tempReal2;
+            k += 2;
             if( idx == 0 ) {
                idx = 50 - 1;
             } else {
@@ -134699,6 +135651,9 @@ public final class Core {
       private double constDeg2RadBy360;
       private double smoothPeriod;
       private double DCPhase;
+      private int rowPeriod;
+      private double[] rowSin;
+      private double[] rowCos;
       private int smoothPrice_Idx;
       private int maxIdx_smoothPrice;
       private int streamParity;
@@ -134793,6 +135748,9 @@ public final class Core {
          this.constDeg2RadBy360 = other.constDeg2RadBy360;
          this.smoothPeriod = other.smoothPeriod;
          this.DCPhase = other.DCPhase;
+         this.rowPeriod = other.rowPeriod;
+         this.rowSin = other.rowSin.clone();
+         this.rowCos = other.rowCos.clone();
          this.smoothPrice_Idx = other.smoothPrice_Idx;
          this.maxIdx_smoothPrice = other.maxIdx_smoothPrice;
          this.streamParity = other.streamParity;
@@ -134867,6 +135825,8 @@ public final class Core {
          double DCPeriod;
          double imagPart;
          double realPart;
+         double sinAngle;
+         double cosAngle;
          double DCPhase = sp.DCPhase;
          double I1ForEvenPrev3 = sp.I1ForEvenPrev3;
          double I1ForOddPrev3 = sp.I1ForOddPrev3;
@@ -134896,6 +135856,7 @@ public final class Core {
          double prev_jQ_Odd = sp.prev_jQ_Odd;
          double prev_jQ_input_Even = sp.prev_jQ_input_Even;
          double prev_jQ_input_Odd = sp.prev_jQ_input_Odd;
+         int rowPeriod = sp.rowPeriod;
          double smoothPeriod = sp.smoothPeriod;
          double trailingWMAValue = sp.trailingWMAValue;
          int pkSlot0;
@@ -135025,15 +135986,30 @@ public final class Core {
           * value of smoothPrice.
           */
          idx = sp.smoothPrice_Idx;
-         for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
-            tempReal2 = (idx != pkSlot0) ? sp.cb_smoothPrice[idx] : pkVal0;
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
-            if( idx == 0 ) {
-               idx = 50 - 1;
-            } else {
-               idx -= 1;
+         if( DCPeriodInt == rowPeriod ) {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal2 = (idx != pkSlot0) ? sp.cb_smoothPrice[idx] : pkVal0;
+               realPart += sp.rowSin[i] * tempReal2;
+               imagPart += sp.rowCos[i] * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
+            }
+         } else {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
+               sinAngle = Math.sin(tempReal);
+               cosAngle = Math.cos(tempReal);
+               tempReal2 = (idx != pkSlot0) ? sp.cb_smoothPrice[idx] : pkVal0;
+               realPart += sinAngle * tempReal2;
+               imagPart += cosAngle * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
             }
          }
          tempReal = Math.abs(imagPart);
@@ -135131,6 +136107,8 @@ public final class Core {
       double DCPeriod;
       double imagPart;
       double realPart;
+      double sinAngle;
+      double cosAngle;
       int ringPosL_trailingWMAIdx;
       int ringCapL_trailingWMAIdx;
       adjustedPrevPeriod = Math.fma(0.075, sp.period, 0.54);
@@ -135283,16 +136261,34 @@ public final class Core {
        * value of smoothPrice.
        */
       idx = sp.smoothPrice_Idx;
-      for( i = 0; i < DCPeriodInt; i += 1 ) {
-         tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
-         tempReal2 = sp.cb_smoothPrice[idx];
-         realPart += Math.sin(tempReal) * tempReal2;
-         imagPart += Math.cos(tempReal) * tempReal2;
-         if( idx == 0 ) {
-            idx = 50 - 1;
-         } else {
-            idx -= 1;
+      if( DCPeriodInt == sp.rowPeriod ) {
+         for( i = 0; i < DCPeriodInt; i += 1 ) {
+            tempReal2 = sp.cb_smoothPrice[idx];
+            realPart += sp.rowSin[i] * tempReal2;
+            imagPart += sp.rowCos[i] * tempReal2;
+            if( idx == 0 ) {
+               idx = 50 - 1;
+            } else {
+               idx -= 1;
+            }
          }
+      } else {
+         for( i = 0; i < DCPeriodInt; i += 1 ) {
+            tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
+            sinAngle = Math.sin(tempReal);
+            cosAngle = Math.cos(tempReal);
+            sp.rowSin[i] = sinAngle;
+            sp.rowCos[i] = cosAngle;
+            tempReal2 = sp.cb_smoothPrice[idx];
+            realPart += sinAngle * tempReal2;
+            imagPart += cosAngle * tempReal2;
+            if( idx == 0 ) {
+               idx = 50 - 1;
+            } else {
+               idx -= 1;
+            }
+         }
+         sp.rowPeriod = DCPeriodInt;
       }
       tempReal = Math.abs(imagPart);
       if( tempReal > 0.0 ) {
@@ -135399,6 +136395,11 @@ public final class Core {
       double DCPeriod = 0;
       double imagPart = 0;
       double realPart = 0;
+      int rowPeriod;
+      double[] rowSin = new double[50];
+      double[] rowCos = new double[50];
+      double sinAngle = 0;
+      double cosAngle = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -135419,6 +136420,7 @@ public final class Core {
        */
       smoothPrice = new double[maxIdx_smoothPrice+1];
       /* Variable used to calculate the dominant cycle phase */
+      /* The angles of the last DCPeriodInt, which often repeats from bar to bar. */
       /* circular buffer already declared */
       /* The following could be replaced by constant eventually. */
       tempReal = Math.atan(1);
@@ -135539,6 +136541,7 @@ public final class Core {
       I1ForEvenPrev2 = 0.0;
       I1ForOddPrev2 = I1ForEvenPrev2;
       smoothPeriod = 0.0;
+      rowPeriod = 0;
       for( i = 0; i < 50; i += 1 ) {
          smoothPrice[i] = 0.0;
       }
@@ -135701,16 +136704,34 @@ public final class Core {
           * value of smoothPrice.
           */
          idx = smoothPrice_Idx;
-         for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
-            tempReal2 = smoothPrice[idx];
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
-            if( idx == 0 ) {
-               idx = 50 - 1;
-            } else {
-               idx -= 1;
+         if( DCPeriodInt == rowPeriod ) {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal2 = smoothPrice[idx];
+               realPart += rowSin[i] * tempReal2;
+               imagPart += rowCos[i] * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
             }
+         } else {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+               sinAngle = Math.sin(tempReal);
+               cosAngle = Math.cos(tempReal);
+               rowSin[i] = sinAngle;
+               rowCos[i] = cosAngle;
+               tempReal2 = smoothPrice[idx];
+               realPart += sinAngle * tempReal2;
+               imagPart += cosAngle * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
+            }
+            rowPeriod = DCPeriodInt;
          }
          tempReal = Math.abs(imagPart);
          if( tempReal > 0.0 ) {
@@ -135797,6 +136818,9 @@ public final class Core {
       sp.constDeg2RadBy360 = constDeg2RadBy360;
       sp.smoothPeriod = smoothPeriod;
       sp.DCPhase = DCPhase;
+      sp.rowPeriod = rowPeriod;
+      sp.rowSin = rowSin;
+      sp.rowCos = rowCos;
       sp.smoothPrice_Idx = smoothPrice_Idx;
       sp.maxIdx_smoothPrice = maxIdx_smoothPrice;
       sp.streamParity = historyLen % 2;
@@ -135908,6 +136932,7 @@ public final class Core {
  *                literal cap lets the streaming rescan-window machinery bound it.
  *  100726 MF,CC  #492. The Auto rule sized on when the integer cycle period
  *                of two starts stops disagreeing.
+ *  122326 MF,CC  The price sum stops at the cycle period.
  */
 
    /**
@@ -136312,18 +137337,10 @@ public final class Core {
           * Trendline sums Price — not SmoothPrice, which only feeds
           * the Hilbert detrender above). See issue #88.
           */
-         /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-          * loop with an inner guard is a streaming-friendly rewrite of the
-          * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-          * (idx starting at today): identical terms in identical order, so
-          * bit-for-bit unchanged, but the constant cap lets the rescan-window
-          * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-          */
+         /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
          tempReal = 0.0;
-         for( i = 0; i < 50; i += 1 ) {
-            if( i < DCPeriodInt ) {
-               tempReal += inReal[today - i];
-            }
+         for( i = 0; i < 50 && i < DCPeriodInt; i += 1 ) {
+            tempReal += inReal[today - i];
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -136637,10 +137654,8 @@ public final class Core {
             DCPeriodInt = 0;
          }
          tempReal = 0.0;
-         for( i = 0; i < 50; i += 1 ) {
-            if( i < DCPeriodInt ) {
-               tempReal += (double)inReal[today - i];
-            }
+         for( i = 0; i < 50 && i < DCPeriodInt; i += 1 ) {
+            tempReal += (double)inReal[today - i];
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -137148,19 +138163,11 @@ public final class Core {
           * Trendline sums Price — not SmoothPrice, which only feeds
           * the Hilbert detrender above). See issue #88.
           */
-         /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-          * loop with an inner guard is a streaming-friendly rewrite of the
-          * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-          * (idx starting at today): identical terms in identical order, so
-          * bit-for-bit unchanged, but the constant cap lets the rescan-window
-          * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-          */
+         /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
          tempReal = 0.0;
-         for( i = 0; i < 50; i += 1 ) {
-            if( i < DCPeriodInt ) {
-               pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-               tempReal += (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
-            }
+         for( i = 0; i < 50 && i < DCPeriodInt; i += 1 ) {
+            pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+            tempReal += (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -137361,18 +138368,10 @@ public final class Core {
        * Trendline sums Price — not SmoothPrice, which only feeds
        * the Hilbert detrender above). See issue #88.
        */
-      /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-       * loop with an inner guard is a streaming-friendly rewrite of the
-       * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-       * (idx starting at today): identical terms in identical order, so
-       * bit-for-bit unchanged, but the constant cap lets the rescan-window
-       * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-       */
+      /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
       tempReal = 0.0;
-      for( i = 0; i < 50; i += 1 ) {
-         if( i < DCPeriodInt ) {
-            tempReal += sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
-         }
+      for( i = 0; i < 50 && i < DCPeriodInt; i += 1 ) {
+         tempReal += sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
       }
       if( DCPeriodInt > 0 ) {
          tempReal = tempReal / (double)DCPeriodInt;
@@ -137750,18 +138749,10 @@ public final class Core {
           * Trendline sums Price — not SmoothPrice, which only feeds
           * the Hilbert detrender above). See issue #88.
           */
-         /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-          * loop with an inner guard is a streaming-friendly rewrite of the
-          * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-          * (idx starting at today): identical terms in identical order, so
-          * bit-for-bit unchanged, but the constant cap lets the rescan-window
-          * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-          */
+         /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
          tempReal = 0.0;
-         for( i = 0; i < 50; i += 1 ) {
-            if( i < DCPeriodInt ) {
-               tempReal += inReal[today - i];
-            }
+         for( i = 0; i < 50 && i < DCPeriodInt; i += 1 ) {
+            tempReal += inReal[today - i];
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -137940,7 +138931,10 @@ public final class Core {
  *                circular-buffer loop (which still uses i).
  *  100726 MF,CC  #492. The Auto rule sized on when the flags of two starts
  *                stop disagreeing.
+ *  122326 MF,CC  Reuse the sines and cosines of a cycle period.
  */
+
+/* Using ht_trendmode_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
    /**
     * Number of leading input bars {@link Core#htTrendmode} consumes before it
@@ -138067,6 +139061,14 @@ public final class Core {
       double DCPeriod;
       double imagPart;
       double realPart;
+      double[] sinCos;
+      int sinCos_Idx = 0;
+      int maxIdx_sinCos;
+      int[] rowPeriod = new int[51];
+      int row;
+      int lastRow;
+      int rowStart;
+      int k;
       int daysInTrend;
       int trend;
       double prevDCPhase;
@@ -138092,6 +139094,11 @@ public final class Core {
        */
       smoothPrice = new double[maxIdx_smoothPrice+1];
       /* Variable used to calculate the dominant cycle phase */
+      /* The sine and cosine of the i-th of N angles, at sinCos[row*(row-1) + 2*i],
+       * filled when a bar first needs them. A long call gives each N a row of its
+       * own. A short one holds a single row: a buffer for all of them would cost it
+       * more than it saves.
+       */
       /* Variable used to calculate the trend mode */
       /* circular buffer already declared */
       iTrend3 = 0.0;
@@ -138125,6 +139132,17 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
+      if( endIdx - startIdx < 20 ) {
+         lastRow = 0;
+         i = 100;
+      } else {
+         lastRow = 50;
+         i = 2550;
+      }
+      if( i < 1 ) return RetCode.INTERNAL_ERROR;
+      sinCos = new double[i];
+      maxIdx_sinCos = (i)-1;
+      sinCos_Idx = 0;
       outBegIdx.value = startIdx;
       /* Initialize the price smoother, which is simply a weighted
        * moving average of the price.
@@ -138225,6 +139243,9 @@ public final class Core {
       smoothPeriod = 0.0;
       for( i = 0; i < 50; i += 1 ) {
          smoothPrice[i] = 0.0;
+      }
+      for( i = 0; i <= 50; i += 1 ) {
+         rowPeriod[i] = 0;
       }
       /* The code is speed optimized and is most likely very
        * hard to follow if you do not already know well the
@@ -138382,15 +139403,31 @@ public final class Core {
          }
          realPart = 0.0;
          imagPart = 0.0;
+         row = DCPeriodInt;
+         if( row > lastRow ) {
+            row = lastRow;
+         }
+         rowStart = row * (row - 1);
+         if( rowPeriod[row] != DCPeriodInt ) {
+            rowPeriod[row] = DCPeriodInt;
+            k = rowStart;
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+               sinCos[k + 1] = Math.cos(tempReal);
+               sinCos[k] = Math.sin(tempReal);
+               k += 2;
+            }
+         }
          /* idx is used to iterate for up to 50 of the last
           * value of smoothPrice.
           */
          idx = smoothPrice_Idx;
+         k = rowStart;
          for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
             tempReal2 = smoothPrice[idx];
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
+            realPart += sinCos[k] * tempReal2;
+            imagPart += sinCos[k + 1] * tempReal2;
+            k += 2;
             if( idx == 0 ) {
                idx = 50 - 1;
             } else {
@@ -138434,18 +139471,10 @@ public final class Core {
           * exactly as published (Ehlers, "Rocket Science for Traders":
           * ITrend sums Price, not SmoothPrice). See issue #88.
           */
-         /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-          * loop with an inner guard is a streaming-friendly rewrite of the
-          * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-          * (idx starting at today): identical terms in identical order, so
-          * bit-for-bit unchanged, but the constant cap lets the rescan-window
-          * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-          */
+         /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
          tempReal = 0.0;
-         for( j = 0; j < 50; j += 1 ) {
-            if( j < DCPeriodInt ) {
-               tempReal += inReal[today - j];
-            }
+         for( j = 0; j < 50 && j < DCPeriodInt; j += 1 ) {
+            tempReal += inReal[today - j];
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -138564,6 +139593,14 @@ public final class Core {
       double DCPeriod;
       double imagPart;
       double realPart;
+      double[] sinCos;
+      int sinCos_Idx = 0;
+      int maxIdx_sinCos;
+      int[] rowPeriod = new int[51];
+      int row;
+      int lastRow;
+      int rowStart;
+      int k;
       int daysInTrend;
       int trend;
       double prevDCPhase;
@@ -138604,6 +139641,17 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
+      if( endIdx - startIdx < 20 ) {
+         lastRow = 0;
+         i = 100;
+      } else {
+         lastRow = 50;
+         i = 2550;
+      }
+      if( i < 1 ) return RetCode.INTERNAL_ERROR;
+      sinCos = new double[i];
+      maxIdx_sinCos = (i)-1;
+      sinCos_Idx = 0;
       outBegIdx.value = startIdx;
       trailingWMAIdx = startIdx - lookbackTotal;
       today = trailingWMAIdx;
@@ -138685,6 +139733,9 @@ public final class Core {
       smoothPeriod = 0.0;
       for( i = 0; i < 50; i += 1 ) {
          smoothPrice[i] = 0.0;
+      }
+      for( i = 0; i <= 50; i += 1 ) {
+         rowPeriod[i] = 0;
       }
       DCPhase = 0.0;
       while( today <= endIdx ) {
@@ -138815,12 +139866,28 @@ public final class Core {
          }
          realPart = 0.0;
          imagPart = 0.0;
+         row = DCPeriodInt;
+         if( row > lastRow ) {
+            row = lastRow;
+         }
+         rowStart = row * (row - 1);
+         if( rowPeriod[row] != DCPeriodInt ) {
+            rowPeriod[row] = DCPeriodInt;
+            k = rowStart;
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+               sinCos[k + 1] = Math.cos(tempReal);
+               sinCos[k] = Math.sin(tempReal);
+               k += 2;
+            }
+         }
          idx = smoothPrice_Idx;
+         k = rowStart;
          for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
             tempReal2 = smoothPrice[idx];
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
+            realPart += sinCos[k] * tempReal2;
+            imagPart += sinCos[k + 1] * tempReal2;
+            k += 2;
             if( idx == 0 ) {
                idx = 50 - 1;
             } else {
@@ -138856,10 +139923,8 @@ public final class Core {
             DCPeriodInt = 0;
          }
          tempReal = 0.0;
-         for( j = 0; j < 50; j += 1 ) {
-            if( j < DCPeriodInt ) {
-               tempReal += (double)inReal[today - j];
-            }
+         for( j = 0; j < 50 && j < DCPeriodInt; j += 1 ) {
+            tempReal += (double)inReal[today - j];
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -139077,6 +140142,9 @@ public final class Core {
       private double constDeg2RadBy360;
       private double smoothPeriod;
       private double DCPhase;
+      private int rowPeriod;
+      private double[] rowSin;
+      private double[] rowCos;
       private int daysInTrend;
       private double sine;
       private double leadSine;
@@ -139179,6 +140247,9 @@ public final class Core {
          this.constDeg2RadBy360 = other.constDeg2RadBy360;
          this.smoothPeriod = other.smoothPeriod;
          this.DCPhase = other.DCPhase;
+         this.rowPeriod = other.rowPeriod;
+         this.rowSin = other.rowSin.clone();
+         this.rowCos = other.rowCos.clone();
          this.daysInTrend = other.daysInTrend;
          this.sine = other.sine;
          this.leadSine = other.leadSine;
@@ -139256,6 +140327,8 @@ public final class Core {
          double DCPeriod;
          double imagPart;
          double realPart;
+         double sinAngle;
+         double cosAngle;
          int trend;
          double prevDCPhase;
          double trendline;
@@ -139294,6 +140367,7 @@ public final class Core {
          double prev_jQ_Odd = sp.prev_jQ_Odd;
          double prev_jQ_input_Even = sp.prev_jQ_input_Even;
          double prev_jQ_input_Odd = sp.prev_jQ_input_Odd;
+         int rowPeriod = sp.rowPeriod;
          double sine = sp.sine;
          double smoothPeriod = sp.smoothPeriod;
          double trailingWMAValue = sp.trailingWMAValue;
@@ -139430,15 +140504,30 @@ public final class Core {
           * value of smoothPrice.
           */
          idx = sp.smoothPrice_Idx;
-         for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
-            tempReal2 = (idx != pkSlot1) ? sp.cb_smoothPrice[idx] : pkVal1;
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
-            if( idx == 0 ) {
-               idx = 50 - 1;
-            } else {
-               idx -= 1;
+         if( DCPeriodInt == rowPeriod ) {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal2 = (idx != pkSlot1) ? sp.cb_smoothPrice[idx] : pkVal1;
+               realPart += sp.rowSin[i] * tempReal2;
+               imagPart += sp.rowCos[i] * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
+            }
+         } else {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
+               sinAngle = Math.sin(tempReal);
+               cosAngle = Math.cos(tempReal);
+               tempReal2 = (idx != pkSlot1) ? sp.cb_smoothPrice[idx] : pkVal1;
+               realPart += sinAngle * tempReal2;
+               imagPart += cosAngle * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
             }
          }
          tempReal = Math.abs(imagPart);
@@ -139478,19 +140567,11 @@ public final class Core {
           * exactly as published (Ehlers, "Rocket Science for Traders":
           * ITrend sums Price, not SmoothPrice). See issue #88.
           */
-         /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-          * loop with an inner guard is a streaming-friendly rewrite of the
-          * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-          * (idx starting at today): identical terms in identical order, so
-          * bit-for-bit unchanged, but the constant cap lets the rescan-window
-          * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-          */
+         /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
          tempReal = 0.0;
-         for( j = 0; j < 50; j += 1 ) {
-            if( j < DCPeriodInt ) {
-               pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
-               tempReal += (pkIdx0 != pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0;
-            }
+         for( j = 0; j < 50 && j < DCPeriodInt; j += 1 ) {
+            pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+            tempReal += (pkIdx0 != pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0;
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -139566,6 +140647,8 @@ public final class Core {
       double DCPeriod;
       double imagPart;
       double realPart;
+      double sinAngle;
+      double cosAngle;
       int trend;
       double prevDCPhase;
       double trendline;
@@ -139725,16 +140808,34 @@ public final class Core {
        * value of smoothPrice.
        */
       idx = sp.smoothPrice_Idx;
-      for( i = 0; i < DCPeriodInt; i += 1 ) {
-         tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
-         tempReal2 = sp.cb_smoothPrice[idx];
-         realPart += Math.sin(tempReal) * tempReal2;
-         imagPart += Math.cos(tempReal) * tempReal2;
-         if( idx == 0 ) {
-            idx = 50 - 1;
-         } else {
-            idx -= 1;
+      if( DCPeriodInt == sp.rowPeriod ) {
+         for( i = 0; i < DCPeriodInt; i += 1 ) {
+            tempReal2 = sp.cb_smoothPrice[idx];
+            realPart += sp.rowSin[i] * tempReal2;
+            imagPart += sp.rowCos[i] * tempReal2;
+            if( idx == 0 ) {
+               idx = 50 - 1;
+            } else {
+               idx -= 1;
+            }
          }
+      } else {
+         for( i = 0; i < DCPeriodInt; i += 1 ) {
+            tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
+            sinAngle = Math.sin(tempReal);
+            cosAngle = Math.cos(tempReal);
+            sp.rowSin[i] = sinAngle;
+            sp.rowCos[i] = cosAngle;
+            tempReal2 = sp.cb_smoothPrice[idx];
+            realPart += sinAngle * tempReal2;
+            imagPart += cosAngle * tempReal2;
+            if( idx == 0 ) {
+               idx = 50 - 1;
+            } else {
+               idx -= 1;
+            }
+         }
+         sp.rowPeriod = DCPeriodInt;
       }
       tempReal = Math.abs(imagPart);
       if( tempReal > 0.0 ) {
@@ -139773,18 +140874,10 @@ public final class Core {
        * exactly as published (Ehlers, "Rocket Science for Traders":
        * ITrend sums Price, not SmoothPrice). See issue #88.
        */
-      /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-       * loop with an inner guard is a streaming-friendly rewrite of the
-       * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-       * (idx starting at today): identical terms in identical order, so
-       * bit-for-bit unchanged, but the constant cap lets the rescan-window
-       * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-       */
+      /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
       tempReal = 0.0;
-      for( j = 0; j < 50; j += 1 ) {
-         if( j < DCPeriodInt ) {
-            tempReal += sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
-         }
+      for( j = 0; j < 50 && j < DCPeriodInt; j += 1 ) {
+         tempReal += sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
       }
       if( DCPeriodInt > 0 ) {
          tempReal = tempReal / (double)DCPeriodInt;
@@ -139905,6 +140998,11 @@ public final class Core {
       double DCPeriod = 0;
       double imagPart = 0;
       double realPart = 0;
+      int rowPeriod;
+      double[] rowSin = new double[50];
+      double[] rowCos = new double[50];
+      double sinAngle = 0;
+      double cosAngle = 0;
       int daysInTrend;
       int trend = 0;
       double prevDCPhase;
@@ -139934,6 +141032,7 @@ public final class Core {
        */
       smoothPrice = new double[maxIdx_smoothPrice+1];
       /* Variable used to calculate the dominant cycle phase */
+      /* The angles of the last DCPeriodInt, which often repeats from bar to bar. */
       /* Variable used to calculate the trend mode */
       /* circular buffer already declared */
       iTrend3 = 0.0;
@@ -140065,6 +141164,7 @@ public final class Core {
       I1ForEvenPrev2 = 0.0;
       I1ForOddPrev2 = I1ForEvenPrev2;
       smoothPeriod = 0.0;
+      rowPeriod = 0;
       for( i = 0; i < 50; i += 1 ) {
          smoothPrice[i] = 0.0;
       }
@@ -140228,16 +141328,34 @@ public final class Core {
           * value of smoothPrice.
           */
          idx = smoothPrice_Idx;
-         for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
-            tempReal2 = smoothPrice[idx];
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
-            if( idx == 0 ) {
-               idx = 50 - 1;
-            } else {
-               idx -= 1;
+         if( DCPeriodInt == rowPeriod ) {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal2 = smoothPrice[idx];
+               realPart += rowSin[i] * tempReal2;
+               imagPart += rowCos[i] * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
             }
+         } else {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+               sinAngle = Math.sin(tempReal);
+               cosAngle = Math.cos(tempReal);
+               rowSin[i] = sinAngle;
+               rowCos[i] = cosAngle;
+               tempReal2 = smoothPrice[idx];
+               realPart += sinAngle * tempReal2;
+               imagPart += cosAngle * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
+            }
+            rowPeriod = DCPeriodInt;
          }
          tempReal = Math.abs(imagPart);
          if( tempReal > 0.0 ) {
@@ -140276,18 +141394,10 @@ public final class Core {
           * exactly as published (Ehlers, "Rocket Science for Traders":
           * ITrend sums Price, not SmoothPrice). See issue #88.
           */
-         /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-          * loop with an inner guard is a streaming-friendly rewrite of the
-          * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-          * (idx starting at today): identical terms in identical order, so
-          * bit-for-bit unchanged, but the constant cap lets the rescan-window
-          * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-          */
+         /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
          tempReal = 0.0;
-         for( j = 0; j < 50; j += 1 ) {
-            if( j < DCPeriodInt ) {
-               tempReal += inReal[today - j];
-            }
+         for( j = 0; j < 50 && j < DCPeriodInt; j += 1 ) {
+            tempReal += inReal[today - j];
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -140389,6 +141499,9 @@ public final class Core {
       sp.constDeg2RadBy360 = constDeg2RadBy360;
       sp.smoothPeriod = smoothPeriod;
       sp.DCPhase = DCPhase;
+      sp.rowPeriod = rowPeriod;
+      sp.rowSin = rowSin;
+      sp.rowCos = rowCos;
       sp.daysInTrend = daysInTrend;
       sp.sine = sine;
       sp.leadSine = leadSine;
@@ -140479,13 +141592,18 @@ public final class Core {
  *  Initial  Name/description
  *  -------------------------------------------------------------------
  *  KM       Kartik Maheshwari
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  * Change history:
  *
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  120826 KM     Initial version (#687).
+ *  122326 MF,CC  Keep the window's returns, one logarithm per bar.
  */
+
+/* Using hv_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
    /**
     * Number of leading input bars {@link Core#hv} consumes before it can
@@ -140554,7 +141672,6 @@ public final class Core {
       double peakTotal2;
       double price;
       double prevPrice;
-      double trailingPrevPrice;
       double windowPrevPrice;
       double ret;
       double dev;
@@ -140569,6 +141686,10 @@ public final class Core {
       int trailingIdx;
       int windowStart;
       int barsSinceReseed;
+      int nbKept;
+      double[] retRing;
+      int retRing_Idx = 0;
+      int maxIdx_retRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -140585,6 +141706,7 @@ public final class Core {
       } else if( !(optInAnnualization >= 0e0 && optInAnnualization <= REAL_MAX) ) {
          return RetCode.BAD_PARAM;
       }
+      /* The returns the coming bars drop, oldest at retRing_Idx. */
       if( startIdx < optInTimePeriod ) {
          startIdx = optInTimePeriod;
       }
@@ -140593,6 +141715,15 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
+      /* A call of few bars drops few: it keeps no more, and allocates nothing. */
+      nbKept = endIdx - startIdx + 1;
+      if( nbKept > optInTimePeriod - 1 ) {
+         nbKept = optInTimePeriod - 1;
+      }
+      if( nbKept < 1 ) return RetCode.INTERNAL_ERROR;
+      retRing = new double[nbKept];
+      maxIdx_retRing = (nbKept)-1;
+      retRing_Idx = 0;
       dPeriod = (double)optInTimePeriod;
       invPeriod = 1.0 / dPeriod;
       sqrtAnnual = Math.sqrt(optInAnnualization);
@@ -140606,13 +141737,16 @@ public final class Core {
       shift = ret;
       periodTotal1 = 0.0;
       periodTotal2 = 0.0;
-      for( j = trailingIdx + 1; j < startIdx; j += 1 ) {
-         price = inReal[j];
+      for( j = 0; j < optInTimePeriod - 1; j += 1 ) {
+         price = inReal[trailingIdx + 1 + j];
          ret = 0.0;
          if( price > 0.0 && prevPrice > 0.0 ) {
             ret = Math.log(price / prevPrice);
          }
          prevPrice = price;
+         if( j < nbKept ) {
+            retRing[j] = ret;
+         }
          dev = ret - shift;
          periodTotal1 += dev;
          periodTotal2 += dev * dev;
@@ -140634,16 +141768,6 @@ public final class Core {
          peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
          meanDev = periodTotal1 * invPeriod;
          moment2 = periodTotal2 - meanDev * periodTotal1;
-         trailingPrevPrice = inReal[trailingIdx];
-         trailingIdx += 1;
-         price = inReal[trailingIdx];
-         ret = 0.0;
-         if( price > 0.0 && trailingPrevPrice > 0.0 ) {
-            ret = Math.log(price / trailingPrevPrice);
-         }
-         dev = ret - shift;
-         periodTotal1 -= dev;
-         periodTotal2 -= dev * dev;
          barsSinceReseed -= 1;
          if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 ) {
             barsSinceReseed = 32 * optInTimePeriod;
@@ -140696,16 +141820,14 @@ public final class Core {
                moment2 = periodTotal2 - meanDev * periodTotal1;
             }
             peakTotal2 = periodTotal2;
-            price = inReal[windowStart];
-            ret = 0.0;
-            if( price > 0.0 && inReal[windowStart - 1] > 0.0 ) {
-               ret = Math.log(price / inReal[windowStart - 1]);
-            }
-            dev = ret - shift;
-            periodTotal1 -= dev;
-            periodTotal2 -= dev * dev;
          }
          outReal[outIdx++] = (moment2 > 0.0) ? sqrtAnnual * Math.sqrt(moment2 / (dPeriod - 1.0)) : 0.0;
+         dev = retRing[retRing_Idx] - shift;
+         periodTotal1 -= dev;
+         periodTotal2 -= dev * dev;
+         retRing[retRing_Idx] = ret;
+         retRing_Idx++;
+         if( retRing_Idx > maxIdx_retRing ) { retRing_Idx = 0; }
          i += 1;
       } while( i <= endIdx );
       outNBElement.value = outIdx;
@@ -140727,7 +141849,6 @@ public final class Core {
       double peakTotal2;
       double price;
       double prevPrice;
-      double trailingPrevPrice;
       double windowPrevPrice;
       double ret;
       double dev;
@@ -140742,6 +141863,10 @@ public final class Core {
       int trailingIdx;
       int windowStart;
       int barsSinceReseed;
+      int nbKept;
+      double[] retRing;
+      int retRing_Idx = 0;
+      int maxIdx_retRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -140766,6 +141891,14 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
+      nbKept = endIdx - startIdx + 1;
+      if( nbKept > optInTimePeriod - 1 ) {
+         nbKept = optInTimePeriod - 1;
+      }
+      if( nbKept < 1 ) return RetCode.INTERNAL_ERROR;
+      retRing = new double[nbKept];
+      maxIdx_retRing = (nbKept)-1;
+      retRing_Idx = 0;
       dPeriod = (double)optInTimePeriod;
       invPeriod = 1.0 / dPeriod;
       sqrtAnnual = Math.sqrt(optInAnnualization);
@@ -140779,13 +141912,16 @@ public final class Core {
       shift = ret;
       periodTotal1 = 0.0;
       periodTotal2 = 0.0;
-      for( j = trailingIdx + 1; j < startIdx; j += 1 ) {
-         price = (double)inReal[j];
+      for( j = 0; j < optInTimePeriod - 1; j += 1 ) {
+         price = (double)inReal[trailingIdx + 1 + j];
          ret = 0.0;
          if( price > 0.0 && prevPrice > 0.0 ) {
             ret = Math.log(price / prevPrice);
          }
          prevPrice = price;
+         if( j < nbKept ) {
+            retRing[j] = ret;
+         }
          dev = ret - shift;
          periodTotal1 += dev;
          periodTotal2 += dev * dev;
@@ -140807,16 +141943,6 @@ public final class Core {
          peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
          meanDev = periodTotal1 * invPeriod;
          moment2 = periodTotal2 - meanDev * periodTotal1;
-         trailingPrevPrice = (double)inReal[trailingIdx];
-         trailingIdx += 1;
-         price = (double)inReal[trailingIdx];
-         ret = 0.0;
-         if( price > 0.0 && trailingPrevPrice > 0.0 ) {
-            ret = Math.log(price / trailingPrevPrice);
-         }
-         dev = ret - shift;
-         periodTotal1 -= dev;
-         periodTotal2 -= dev * dev;
          barsSinceReseed -= 1;
          if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 ) {
             barsSinceReseed = 32 * optInTimePeriod;
@@ -140869,16 +141995,14 @@ public final class Core {
                moment2 = periodTotal2 - meanDev * periodTotal1;
             }
             peakTotal2 = periodTotal2;
-            price = (double)inReal[windowStart];
-            ret = 0.0;
-            if( price > 0.0 && (double)inReal[windowStart - 1] > 0.0 ) {
-               ret = Math.log(price / (double)inReal[windowStart - 1]);
-            }
-            dev = ret - shift;
-            periodTotal1 -= dev;
-            periodTotal2 -= dev * dev;
          }
          outReal[outIdx++] = (moment2 > 0.0) ? sqrtAnnual * Math.sqrt(moment2 / (dPeriod - 1.0)) : 0.0;
+         dev = retRing[retRing_Idx] - shift;
+         periodTotal1 -= dev;
+         periodTotal2 -= dev * dev;
+         retRing[retRing_Idx] = ret;
+         retRing_Idx++;
+         if( retRing_Idx > maxIdx_retRing ) { retRing_Idx = 0; }
          i += 1;
       } while( i <= endIdx );
       outNBElement.value = outIdx;
@@ -141048,13 +142172,11 @@ public final class Core {
       private double dPeriod;
       private double invPeriod;
       private double sqrtAnnual;
-      private int trailingIdx;
+      private int ringSize;
       private int barsSinceReseed;
-      private int j;
-      private int windowStart;
-      private int i;
-      private int xMask;
-      private double[] x_inReal;
+      private int retRing_Idx;
+      private int maxIdx_retRing;
+      private double[] cb_retRing;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
@@ -141107,13 +142229,11 @@ public final class Core {
          this.dPeriod = other.dPeriod;
          this.invPeriod = other.invPeriod;
          this.sqrtAnnual = other.sqrtAnnual;
-         this.trailingIdx = other.trailingIdx;
+         this.ringSize = other.ringSize;
          this.barsSinceReseed = other.barsSinceReseed;
-         this.j = other.j;
-         this.windowStart = other.windowStart;
-         this.i = other.i;
-         this.xMask = other.xMask;
-         this.x_inReal = other.x_inReal.clone();
+         this.retRing_Idx = other.retRing_Idx;
+         this.maxIdx_retRing = other.maxIdx_retRing;
+         this.cb_retRing = other.cb_retRing.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -141160,27 +142280,19 @@ public final class Core {
             throw nonFiniteBar("HV peek", "inReal");
          HvStream sp = this;
          double price;
-         double trailingPrevPrice;
-         double windowPrevPrice;
          double ret;
          double dev;
          double meanDev;
          double moment2;
+         int j;
          int barsSinceReseed = sp.barsSinceReseed;
          double cur_outReal;
-         int j;
          double peakTotal2 = sp.peakTotal2;
          double periodTotal1 = sp.periodTotal1;
          double periodTotal2 = sp.periodTotal2;
          double prevPrice = sp.prevPrice;
          double shift = sp.shift;
-         int trailingIdx = sp.trailingIdx;
-         int windowStart;
-         int pkSlot0;
-         double pkVal0;
-         pkSlot0 = sp.i & sp.xMask;
-         pkVal0 = inReal;
-         price = ((sp.i & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.i & sp.xMask] : pkVal0;
+         price = inReal;
          ret = 0.0;
          if( price > 0.0 && prevPrice > 0.0 ) {
             ret = Math.log(price / prevPrice);
@@ -141191,74 +142303,51 @@ public final class Core {
          peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
          meanDev = periodTotal1 * sp.invPeriod;
          moment2 = periodTotal2 - meanDev * periodTotal1;
-         trailingPrevPrice = ((trailingIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[trailingIdx & sp.xMask] : pkVal0;
-         trailingIdx += 1;
-         price = ((trailingIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[trailingIdx & sp.xMask] : pkVal0;
-         ret = 0.0;
-         if( price > 0.0 && trailingPrevPrice > 0.0 ) {
-            ret = Math.log(price / trailingPrevPrice);
-         }
-         dev = ret - shift;
-         periodTotal1 -= dev;
-         periodTotal2 -= dev * dev;
          barsSinceReseed -= 1;
          if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 ) {
-            windowStart = sp.i - sp.optInTimePeriod + 1;
-            windowPrevPrice = (((windowStart - 1) & sp.xMask) != pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0;
             dev = 0.0;
-            for( j = windowStart; j <= sp.i; j += 1 ) {
-               price = ((j & sp.xMask) != pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0;
-               ret = 0.0;
-               if( price > 0.0 && windowPrevPrice > 0.0 ) {
-                  ret = Math.log(price / windowPrevPrice);
-               }
-               windowPrevPrice = price;
-               dev += ret;
+            for( j = sp.retRing_Idx; j < sp.ringSize; j += 1 ) {
+               dev += sp.cb_retRing[j];
             }
+            for( j = 0; j < sp.retRing_Idx; j += 1 ) {
+               dev += sp.cb_retRing[j];
+            }
+            dev += ret;
             shift = dev * sp.invPeriod;
-            windowPrevPrice = (((windowStart - 1) & sp.xMask) != pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0;
             periodTotal1 = 0.0;
             periodTotal2 = 0.0;
-            for( j = windowStart; j <= sp.i; j += 1 ) {
-               price = ((j & sp.xMask) != pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0;
-               ret = 0.0;
-               if( price > 0.0 && windowPrevPrice > 0.0 ) {
-                  ret = Math.log(price / windowPrevPrice);
-               }
-               windowPrevPrice = price;
-               dev = ret - shift;
+            for( j = sp.retRing_Idx; j < sp.ringSize; j += 1 ) {
+               dev = sp.cb_retRing[j] - shift;
                periodTotal1 += dev;
                periodTotal2 += dev * dev;
             }
+            for( j = 0; j < sp.retRing_Idx; j += 1 ) {
+               dev = sp.cb_retRing[j] - shift;
+               periodTotal1 += dev;
+               periodTotal2 += dev * dev;
+            }
+            dev = ret - shift;
+            periodTotal1 += dev;
+            periodTotal2 += dev * dev;
             meanDev = periodTotal1 * sp.invPeriod;
             moment2 = periodTotal2 - meanDev * periodTotal1;
             if( moment2 < 0.000001 * periodTotal2 ) {
                shift = ret;
-               windowPrevPrice = (((windowStart - 1) & sp.xMask) != pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0;
                periodTotal1 = 0.0;
                periodTotal2 = 0.0;
-               for( j = windowStart; j <= sp.i; j += 1 ) {
-                  price = ((j & sp.xMask) != pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0;
-                  ret = 0.0;
-                  if( price > 0.0 && windowPrevPrice > 0.0 ) {
-                     ret = Math.log(price / windowPrevPrice);
-                  }
-                  windowPrevPrice = price;
-                  dev = ret - shift;
+               for( j = sp.retRing_Idx; j < sp.ringSize; j += 1 ) {
+                  dev = sp.cb_retRing[j] - shift;
+                  periodTotal1 += dev;
+                  periodTotal2 += dev * dev;
+               }
+               for( j = 0; j < sp.retRing_Idx; j += 1 ) {
+                  dev = sp.cb_retRing[j] - shift;
                   periodTotal1 += dev;
                   periodTotal2 += dev * dev;
                }
                meanDev = periodTotal1 * sp.invPeriod;
                moment2 = periodTotal2 - meanDev * periodTotal1;
             }
-            price = ((windowStart & sp.xMask) != pkSlot0) ? sp.x_inReal[windowStart & sp.xMask] : pkVal0;
-            ret = 0.0;
-            if( price > 0.0 && ((((windowStart - 1) & sp.xMask) != pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0) > 0.0 ) {
-               ret = Math.log(price / ((((windowStart - 1) & sp.xMask) != pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0));
-            }
-            dev = ret - shift;
-            periodTotal1 -= dev;
-            periodTotal2 -= dev * dev;
          }
          cur_outReal = (moment2 > 0.0) ? sp.sqrtAnnual * Math.sqrt(moment2 / (sp.dPeriod - 1.0)) : 0.0;
          return cur_outReal;
@@ -141293,14 +142382,12 @@ public final class Core {
    private void hvStepImpl( HvStream sp, double inReal )
    {
       double price;
-      double trailingPrevPrice;
-      double windowPrevPrice;
       double ret;
       double dev;
       double meanDev;
       double moment2;
-      sp.x_inReal[sp.i & sp.xMask] = inReal;
-      price = sp.x_inReal[sp.i & sp.xMask];
+      int j;
+      price = inReal;
       ret = 0.0;
       if( price > 0.0 && sp.prevPrice > 0.0 ) {
          ret = Math.log(price / sp.prevPrice);
@@ -141312,61 +142399,46 @@ public final class Core {
       sp.peakTotal2 = (sp.periodTotal2 > sp.peakTotal2) ? sp.periodTotal2 : sp.peakTotal2;
       meanDev = sp.periodTotal1 * sp.invPeriod;
       moment2 = sp.periodTotal2 - meanDev * sp.periodTotal1;
-      trailingPrevPrice = sp.x_inReal[sp.trailingIdx & sp.xMask];
-      sp.trailingIdx += 1;
-      price = sp.x_inReal[sp.trailingIdx & sp.xMask];
-      ret = 0.0;
-      if( price > 0.0 && trailingPrevPrice > 0.0 ) {
-         ret = Math.log(price / trailingPrevPrice);
-      }
-      dev = ret - sp.shift;
-      sp.periodTotal1 -= dev;
-      sp.periodTotal2 -= dev * dev;
       sp.barsSinceReseed -= 1;
       if( moment2 < 0.01 * sp.peakTotal2 || sp.barsSinceReseed <= 0 ) {
          sp.barsSinceReseed = 32 * sp.optInTimePeriod;
-         sp.windowStart = sp.i - sp.optInTimePeriod + 1;
-         windowPrevPrice = sp.x_inReal[(sp.windowStart - 1) & sp.xMask];
          dev = 0.0;
-         for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 ) {
-            price = sp.x_inReal[sp.j & sp.xMask];
-            ret = 0.0;
-            if( price > 0.0 && windowPrevPrice > 0.0 ) {
-               ret = Math.log(price / windowPrevPrice);
-            }
-            windowPrevPrice = price;
-            dev += ret;
+         for( j = sp.retRing_Idx; j < sp.ringSize; j += 1 ) {
+            dev += sp.cb_retRing[j];
          }
+         for( j = 0; j < sp.retRing_Idx; j += 1 ) {
+            dev += sp.cb_retRing[j];
+         }
+         dev += ret;
          sp.shift = dev * sp.invPeriod;
-         windowPrevPrice = sp.x_inReal[(sp.windowStart - 1) & sp.xMask];
          sp.periodTotal1 = 0.0;
          sp.periodTotal2 = 0.0;
-         for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 ) {
-            price = sp.x_inReal[sp.j & sp.xMask];
-            ret = 0.0;
-            if( price > 0.0 && windowPrevPrice > 0.0 ) {
-               ret = Math.log(price / windowPrevPrice);
-            }
-            windowPrevPrice = price;
-            dev = ret - sp.shift;
+         for( j = sp.retRing_Idx; j < sp.ringSize; j += 1 ) {
+            dev = sp.cb_retRing[j] - sp.shift;
             sp.periodTotal1 += dev;
             sp.periodTotal2 += dev * dev;
          }
+         for( j = 0; j < sp.retRing_Idx; j += 1 ) {
+            dev = sp.cb_retRing[j] - sp.shift;
+            sp.periodTotal1 += dev;
+            sp.periodTotal2 += dev * dev;
+         }
+         dev = ret - sp.shift;
+         sp.periodTotal1 += dev;
+         sp.periodTotal2 += dev * dev;
          meanDev = sp.periodTotal1 * sp.invPeriod;
          moment2 = sp.periodTotal2 - meanDev * sp.periodTotal1;
          if( moment2 < 0.000001 * sp.periodTotal2 ) {
             sp.shift = ret;
-            windowPrevPrice = sp.x_inReal[(sp.windowStart - 1) & sp.xMask];
             sp.periodTotal1 = 0.0;
             sp.periodTotal2 = 0.0;
-            for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 ) {
-               price = sp.x_inReal[sp.j & sp.xMask];
-               ret = 0.0;
-               if( price > 0.0 && windowPrevPrice > 0.0 ) {
-                  ret = Math.log(price / windowPrevPrice);
-               }
-               windowPrevPrice = price;
-               dev = ret - sp.shift;
+            for( j = sp.retRing_Idx; j < sp.ringSize; j += 1 ) {
+               dev = sp.cb_retRing[j] - sp.shift;
+               sp.periodTotal1 += dev;
+               sp.periodTotal2 += dev * dev;
+            }
+            for( j = 0; j < sp.retRing_Idx; j += 1 ) {
+               dev = sp.cb_retRing[j] - sp.shift;
                sp.periodTotal1 += dev;
                sp.periodTotal2 += dev * dev;
             }
@@ -141374,17 +142446,16 @@ public final class Core {
             moment2 = sp.periodTotal2 - meanDev * sp.periodTotal1;
          }
          sp.peakTotal2 = sp.periodTotal2;
-         price = sp.x_inReal[sp.windowStart & sp.xMask];
-         ret = 0.0;
-         if( price > 0.0 && sp.x_inReal[(sp.windowStart - 1) & sp.xMask] > 0.0 ) {
-            ret = Math.log(price / sp.x_inReal[(sp.windowStart - 1) & sp.xMask]);
-         }
-         dev = ret - sp.shift;
-         sp.periodTotal1 -= dev;
-         sp.periodTotal2 -= dev * dev;
       }
       sp.cur_outReal = (moment2 > 0.0) ? sp.sqrtAnnual * Math.sqrt(moment2 / (sp.dPeriod - 1.0)) : 0.0;
-      sp.i += 1;
+      dev = sp.cb_retRing[sp.retRing_Idx] - sp.shift;
+      sp.periodTotal1 -= dev;
+      sp.periodTotal2 -= dev * dev;
+      sp.cb_retRing[sp.retRing_Idx] = ret;
+      sp.retRing_Idx = sp.retRing_Idx + 1;
+      if( sp.retRing_Idx > sp.maxIdx_retRing ) {
+         sp.retRing_Idx = 0;
+      }
    }
    private RetCode hvOpenImpl( HvStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
@@ -141394,8 +142465,6 @@ public final class Core {
       double peakTotal2;
       double price;
       double prevPrice;
-      double trailingPrevPrice = 0;
-      double windowPrevPrice = 0;
       double ret;
       double dev = 0;
       double dPeriod;
@@ -141406,9 +142475,11 @@ public final class Core {
       int i;
       int j;
       int outIdx;
-      int trailingIdx;
-      int windowStart = 0;
+      int ringSize;
       int barsSinceReseed;
+      double[] retRing;
+      int retRing_Idx = 0;
+      int maxIdx_retRing = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -141429,6 +142500,7 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
+      /* The returns before the current bar's, oldest at retRing_Idx. */
       if( startIdx < optInTimePeriod ) {
          startIdx = optInTimePeriod;
       }
@@ -141437,12 +142509,16 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
+      ringSize = optInTimePeriod - 1;
+      if( ringSize < 1 ) return RetCode.INTERNAL_ERROR;
+      retRing = new double[ringSize];
+      maxIdx_retRing = (ringSize)-1;
+      retRing_Idx = 0;
       dPeriod = (double)optInTimePeriod;
       invPeriod = 1.0 / dPeriod;
       sqrtAnnual = Math.sqrt(optInAnnualization);
-      trailingIdx = startIdx - optInTimePeriod;
-      prevPrice = inReal[trailingIdx];
-      price = inReal[trailingIdx + 1];
+      prevPrice = inReal[startIdx - optInTimePeriod];
+      price = inReal[startIdx - optInTimePeriod + 1];
       ret = 0.0;
       if( price > 0.0 && prevPrice > 0.0 ) {
          ret = Math.log(price / prevPrice);
@@ -141450,14 +142526,16 @@ public final class Core {
       shift = ret;
       periodTotal1 = 0.0;
       periodTotal2 = 0.0;
-      for( j = trailingIdx + 1; j < startIdx; j += 1 ) {
-         price = inReal[j];
-         ret = 0.0;
-         if( price > 0.0 && prevPrice > 0.0 ) {
-            ret = Math.log(price / prevPrice);
-         }
+      i = startIdx - optInTimePeriod + 1;
+      for( j = 0; j < ringSize; j += 1 ) {
+         price = inReal[i + j];
+         ret = (price > 0.0 && prevPrice > 0.0) ? Math.log(price / prevPrice) : 0.0;
          prevPrice = price;
-         dev = ret - shift;
+         retRing[j] = ret;
+      }
+      /* A loop of its own: clang spills the totals around every log() call. */
+      for( j = 0; j < ringSize; j += 1 ) {
+         dev = retRing[j] - shift;
          periodTotal1 += dev;
          periodTotal2 += dev * dev;
       }
@@ -141478,61 +142556,46 @@ public final class Core {
          peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
          meanDev = periodTotal1 * invPeriod;
          moment2 = periodTotal2 - meanDev * periodTotal1;
-         trailingPrevPrice = inReal[trailingIdx];
-         trailingIdx += 1;
-         price = inReal[trailingIdx];
-         ret = 0.0;
-         if( price > 0.0 && trailingPrevPrice > 0.0 ) {
-            ret = Math.log(price / trailingPrevPrice);
-         }
-         dev = ret - shift;
-         periodTotal1 -= dev;
-         periodTotal2 -= dev * dev;
          barsSinceReseed -= 1;
          if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 ) {
             barsSinceReseed = 32 * optInTimePeriod;
-            windowStart = i - optInTimePeriod + 1;
-            windowPrevPrice = inReal[windowStart - 1];
             dev = 0.0;
-            for( j = windowStart; j <= i; j += 1 ) {
-               price = inReal[j];
-               ret = 0.0;
-               if( price > 0.0 && windowPrevPrice > 0.0 ) {
-                  ret = Math.log(price / windowPrevPrice);
-               }
-               windowPrevPrice = price;
-               dev += ret;
+            for( j = retRing_Idx; j < ringSize; j += 1 ) {
+               dev += retRing[j];
             }
+            for( j = 0; j < retRing_Idx; j += 1 ) {
+               dev += retRing[j];
+            }
+            dev += ret;
             shift = dev * invPeriod;
-            windowPrevPrice = inReal[windowStart - 1];
             periodTotal1 = 0.0;
             periodTotal2 = 0.0;
-            for( j = windowStart; j <= i; j += 1 ) {
-               price = inReal[j];
-               ret = 0.0;
-               if( price > 0.0 && windowPrevPrice > 0.0 ) {
-                  ret = Math.log(price / windowPrevPrice);
-               }
-               windowPrevPrice = price;
-               dev = ret - shift;
+            for( j = retRing_Idx; j < ringSize; j += 1 ) {
+               dev = retRing[j] - shift;
                periodTotal1 += dev;
                periodTotal2 += dev * dev;
             }
+            for( j = 0; j < retRing_Idx; j += 1 ) {
+               dev = retRing[j] - shift;
+               periodTotal1 += dev;
+               periodTotal2 += dev * dev;
+            }
+            dev = ret - shift;
+            periodTotal1 += dev;
+            periodTotal2 += dev * dev;
             meanDev = periodTotal1 * invPeriod;
             moment2 = periodTotal2 - meanDev * periodTotal1;
             if( moment2 < 0.000001 * periodTotal2 ) {
                shift = ret;
-               windowPrevPrice = inReal[windowStart - 1];
                periodTotal1 = 0.0;
                periodTotal2 = 0.0;
-               for( j = windowStart; j <= i; j += 1 ) {
-                  price = inReal[j];
-                  ret = 0.0;
-                  if( price > 0.0 && windowPrevPrice > 0.0 ) {
-                     ret = Math.log(price / windowPrevPrice);
-                  }
-                  windowPrevPrice = price;
-                  dev = ret - shift;
+               for( j = retRing_Idx; j < ringSize; j += 1 ) {
+                  dev = retRing[j] - shift;
+                  periodTotal1 += dev;
+                  periodTotal2 += dev * dev;
+               }
+               for( j = 0; j < retRing_Idx; j += 1 ) {
+                  dev = retRing[j] - shift;
                   periodTotal1 += dev;
                   periodTotal2 += dev * dev;
                }
@@ -141540,32 +142603,22 @@ public final class Core {
                moment2 = periodTotal2 - meanDev * periodTotal1;
             }
             peakTotal2 = periodTotal2;
-            price = inReal[windowStart];
-            ret = 0.0;
-            if( price > 0.0 && inReal[windowStart - 1] > 0.0 ) {
-               ret = Math.log(price / inReal[windowStart - 1]);
-            }
-            dev = ret - shift;
-            periodTotal1 -= dev;
-            periodTotal2 -= dev * dev;
          }
          outReal[outIdx++ * outStride] = (moment2 > 0.0) ? sqrtAnnual * Math.sqrt(moment2 / (dPeriod - 1.0)) : 0.0;
+         dev = retRing[retRing_Idx] - shift;
+         periodTotal1 -= dev;
+         periodTotal2 -= dev * dev;
+         retRing[retRing_Idx] = ret;
+         retRing_Idx++;
+         if( retRing_Idx > maxIdx_retRing ) { retRing_Idx = 0; }
          i += 1;
       } while( i <= endIdx );
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
-      int capX = i - trailingIdx + 1;
-      if( capX < 1 || capX > historyLen ) {
+      int capCb_retRing = maxIdx_retRing + 1;
+      if( capCb_retRing > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
-      }
-      int physX = 1;
-      while( physX < capX ) {
-         physX <<= 1;
-      }
-      double[] capX_inReal = new double[physX];
-      for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
-         capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
       sp.optInTimePeriod = optInTimePeriod;
       sp.optInAnnualization = optInAnnualization;
@@ -141577,13 +142630,11 @@ public final class Core {
       sp.dPeriod = dPeriod;
       sp.invPeriod = invPeriod;
       sp.sqrtAnnual = sqrtAnnual;
-      sp.trailingIdx = trailingIdx;
+      sp.ringSize = ringSize;
       sp.barsSinceReseed = barsSinceReseed;
-      sp.j = j;
-      sp.windowStart = windowStart;
-      sp.i = i;
-      sp.xMask = physX - 1;
-      sp.x_inReal = capX_inReal;
+      sp.retRing_Idx = retRing_Idx;
+      sp.maxIdx_retRing = maxIdx_retRing;
+      sp.cb_retRing = retRing;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
    }
@@ -141595,8 +142646,6 @@ public final class Core {
       double peakTotal2;
       double price;
       double prevPrice;
-      double trailingPrevPrice;
-      double windowPrevPrice = 0;
       double ret;
       double dev;
       double dPeriod;
@@ -141607,9 +142656,11 @@ public final class Core {
       int i;
       int j;
       int outIdx;
-      int trailingIdx;
-      int windowStart = 0;
+      int ringSize;
       int barsSinceReseed;
+      double[] retRing;
+      int retRing_Idx = 0;
+      int maxIdx_retRing = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -141630,6 +142681,7 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
+      /* The returns before the current bar's, oldest at retRing_Idx. */
       if( startIdx < optInTimePeriod ) {
          startIdx = optInTimePeriod;
       }
@@ -141638,12 +142690,16 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
+      ringSize = optInTimePeriod - 1;
+      if( ringSize < 1 ) return RetCode.INTERNAL_ERROR;
+      retRing = new double[ringSize];
+      maxIdx_retRing = (ringSize)-1;
+      retRing_Idx = 0;
       dPeriod = (double)optInTimePeriod;
       invPeriod = 1.0 / dPeriod;
       sqrtAnnual = Math.sqrt(optInAnnualization);
-      trailingIdx = startIdx - optInTimePeriod;
-      prevPrice = inReal[trailingIdx];
-      price = inReal[trailingIdx + 1];
+      prevPrice = inReal[startIdx - optInTimePeriod];
+      price = inReal[startIdx - optInTimePeriod + 1];
       ret = 0.0;
       if( price > 0.0 && prevPrice > 0.0 ) {
          ret = Math.log(price / prevPrice);
@@ -141651,14 +142707,16 @@ public final class Core {
       shift = ret;
       periodTotal1 = 0.0;
       periodTotal2 = 0.0;
-      for( j = trailingIdx + 1; j < startIdx; j += 1 ) {
-         price = inReal[j];
-         ret = 0.0;
-         if( price > 0.0 && prevPrice > 0.0 ) {
-            ret = Math.log(price / prevPrice);
-         }
+      i = startIdx - optInTimePeriod + 1;
+      for( j = 0; j < ringSize; j += 1 ) {
+         price = inReal[i + j];
+         ret = (price > 0.0 && prevPrice > 0.0) ? Math.log(price / prevPrice) : 0.0;
          prevPrice = price;
-         dev = ret - shift;
+         retRing[j] = ret;
+      }
+      /* A loop of its own: clang spills the totals around every log() call. */
+      for( j = 0; j < ringSize; j += 1 ) {
+         dev = retRing[j] - shift;
          periodTotal1 += dev;
          periodTotal2 += dev * dev;
       }
@@ -141679,61 +142737,46 @@ public final class Core {
          peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
          meanDev = periodTotal1 * invPeriod;
          moment2 = periodTotal2 - meanDev * periodTotal1;
-         trailingPrevPrice = inReal[trailingIdx];
-         trailingIdx += 1;
-         price = inReal[trailingIdx];
-         ret = 0.0;
-         if( price > 0.0 && trailingPrevPrice > 0.0 ) {
-            ret = Math.log(price / trailingPrevPrice);
-         }
-         dev = ret - shift;
-         periodTotal1 -= dev;
-         periodTotal2 -= dev * dev;
          barsSinceReseed -= 1;
          if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 ) {
             barsSinceReseed = 32 * optInTimePeriod;
-            windowStart = i - optInTimePeriod + 1;
-            windowPrevPrice = inReal[windowStart - 1];
             dev = 0.0;
-            for( j = windowStart; j <= i; j += 1 ) {
-               price = inReal[j];
-               ret = 0.0;
-               if( price > 0.0 && windowPrevPrice > 0.0 ) {
-                  ret = Math.log(price / windowPrevPrice);
-               }
-               windowPrevPrice = price;
-               dev += ret;
+            for( j = retRing_Idx; j < ringSize; j += 1 ) {
+               dev += retRing[j];
             }
+            for( j = 0; j < retRing_Idx; j += 1 ) {
+               dev += retRing[j];
+            }
+            dev += ret;
             shift = dev * invPeriod;
-            windowPrevPrice = inReal[windowStart - 1];
             periodTotal1 = 0.0;
             periodTotal2 = 0.0;
-            for( j = windowStart; j <= i; j += 1 ) {
-               price = inReal[j];
-               ret = 0.0;
-               if( price > 0.0 && windowPrevPrice > 0.0 ) {
-                  ret = Math.log(price / windowPrevPrice);
-               }
-               windowPrevPrice = price;
-               dev = ret - shift;
+            for( j = retRing_Idx; j < ringSize; j += 1 ) {
+               dev = retRing[j] - shift;
                periodTotal1 += dev;
                periodTotal2 += dev * dev;
             }
+            for( j = 0; j < retRing_Idx; j += 1 ) {
+               dev = retRing[j] - shift;
+               periodTotal1 += dev;
+               periodTotal2 += dev * dev;
+            }
+            dev = ret - shift;
+            periodTotal1 += dev;
+            periodTotal2 += dev * dev;
             meanDev = periodTotal1 * invPeriod;
             moment2 = periodTotal2 - meanDev * periodTotal1;
             if( moment2 < 0.000001 * periodTotal2 ) {
                shift = ret;
-               windowPrevPrice = inReal[windowStart - 1];
                periodTotal1 = 0.0;
                periodTotal2 = 0.0;
-               for( j = windowStart; j <= i; j += 1 ) {
-                  price = inReal[j];
-                  ret = 0.0;
-                  if( price > 0.0 && windowPrevPrice > 0.0 ) {
-                     ret = Math.log(price / windowPrevPrice);
-                  }
-                  windowPrevPrice = price;
-                  dev = ret - shift;
+               for( j = retRing_Idx; j < ringSize; j += 1 ) {
+                  dev = retRing[j] - shift;
+                  periodTotal1 += dev;
+                  periodTotal2 += dev * dev;
+               }
+               for( j = 0; j < retRing_Idx; j += 1 ) {
+                  dev = retRing[j] - shift;
                   periodTotal1 += dev;
                   periodTotal2 += dev * dev;
                }
@@ -141741,16 +142784,14 @@ public final class Core {
                moment2 = periodTotal2 - meanDev * periodTotal1;
             }
             peakTotal2 = periodTotal2;
-            price = inReal[windowStart];
-            ret = 0.0;
-            if( price > 0.0 && inReal[windowStart - 1] > 0.0 ) {
-               ret = Math.log(price / inReal[windowStart - 1]);
-            }
-            dev = ret - shift;
-            periodTotal1 -= dev;
-            periodTotal2 -= dev * dev;
          }
          outIdx += 1;
+         dev = retRing[retRing_Idx] - shift;
+         periodTotal1 -= dev;
+         periodTotal2 -= dev * dev;
+         retRing[retRing_Idx] = ret;
+         retRing_Idx++;
+         if( retRing_Idx > maxIdx_retRing ) { retRing_Idx = 0; }
          i += 1;
       }
       price = inReal[i];
@@ -141765,61 +142806,46 @@ public final class Core {
       peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
       meanDev = periodTotal1 * invPeriod;
       moment2 = periodTotal2 - meanDev * periodTotal1;
-      trailingPrevPrice = inReal[trailingIdx];
-      trailingIdx += 1;
-      price = inReal[trailingIdx];
-      ret = 0.0;
-      if( price > 0.0 && trailingPrevPrice > 0.0 ) {
-         ret = Math.log(price / trailingPrevPrice);
-      }
-      dev = ret - shift;
-      periodTotal1 -= dev;
-      periodTotal2 -= dev * dev;
       barsSinceReseed -= 1;
       if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 ) {
          barsSinceReseed = 32 * optInTimePeriod;
-         windowStart = i - optInTimePeriod + 1;
-         windowPrevPrice = inReal[windowStart - 1];
          dev = 0.0;
-         for( j = windowStart; j <= i; j += 1 ) {
-            price = inReal[j];
-            ret = 0.0;
-            if( price > 0.0 && windowPrevPrice > 0.0 ) {
-               ret = Math.log(price / windowPrevPrice);
-            }
-            windowPrevPrice = price;
-            dev += ret;
+         for( j = retRing_Idx; j < ringSize; j += 1 ) {
+            dev += retRing[j];
          }
+         for( j = 0; j < retRing_Idx; j += 1 ) {
+            dev += retRing[j];
+         }
+         dev += ret;
          shift = dev * invPeriod;
-         windowPrevPrice = inReal[windowStart - 1];
          periodTotal1 = 0.0;
          periodTotal2 = 0.0;
-         for( j = windowStart; j <= i; j += 1 ) {
-            price = inReal[j];
-            ret = 0.0;
-            if( price > 0.0 && windowPrevPrice > 0.0 ) {
-               ret = Math.log(price / windowPrevPrice);
-            }
-            windowPrevPrice = price;
-            dev = ret - shift;
+         for( j = retRing_Idx; j < ringSize; j += 1 ) {
+            dev = retRing[j] - shift;
             periodTotal1 += dev;
             periodTotal2 += dev * dev;
          }
+         for( j = 0; j < retRing_Idx; j += 1 ) {
+            dev = retRing[j] - shift;
+            periodTotal1 += dev;
+            periodTotal2 += dev * dev;
+         }
+         dev = ret - shift;
+         periodTotal1 += dev;
+         periodTotal2 += dev * dev;
          meanDev = periodTotal1 * invPeriod;
          moment2 = periodTotal2 - meanDev * periodTotal1;
          if( moment2 < 0.000001 * periodTotal2 ) {
             shift = ret;
-            windowPrevPrice = inReal[windowStart - 1];
             periodTotal1 = 0.0;
             periodTotal2 = 0.0;
-            for( j = windowStart; j <= i; j += 1 ) {
-               price = inReal[j];
-               ret = 0.0;
-               if( price > 0.0 && windowPrevPrice > 0.0 ) {
-                  ret = Math.log(price / windowPrevPrice);
-               }
-               windowPrevPrice = price;
-               dev = ret - shift;
+            for( j = retRing_Idx; j < ringSize; j += 1 ) {
+               dev = retRing[j] - shift;
+               periodTotal1 += dev;
+               periodTotal2 += dev * dev;
+            }
+            for( j = 0; j < retRing_Idx; j += 1 ) {
+               dev = retRing[j] - shift;
                periodTotal1 += dev;
                periodTotal2 += dev * dev;
             }
@@ -141827,32 +142853,22 @@ public final class Core {
             moment2 = periodTotal2 - meanDev * periodTotal1;
          }
          peakTotal2 = periodTotal2;
-         price = inReal[windowStart];
-         ret = 0.0;
-         if( price > 0.0 && inReal[windowStart - 1] > 0.0 ) {
-            ret = Math.log(price / inReal[windowStart - 1]);
-         }
-         dev = ret - shift;
-         periodTotal1 -= dev;
-         periodTotal2 -= dev * dev;
       }
       outReal[0] = (moment2 > 0.0) ? sqrtAnnual * Math.sqrt(moment2 / (dPeriod - 1.0)) : 0.0;
       outIdx += 1;
+      dev = retRing[retRing_Idx] - shift;
+      periodTotal1 -= dev;
+      periodTotal2 -= dev * dev;
+      retRing[retRing_Idx] = ret;
+      retRing_Idx++;
+      if( retRing_Idx > maxIdx_retRing ) { retRing_Idx = 0; }
       i += 1;
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
-      int capX = i - trailingIdx + 1;
-      if( capX < 1 || capX > historyLen ) {
+      int capCb_retRing = maxIdx_retRing + 1;
+      if( capCb_retRing > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
-      }
-      int physX = 1;
-      while( physX < capX ) {
-         physX <<= 1;
-      }
-      double[] capX_inReal = new double[physX];
-      for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
-         capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
       sp.optInTimePeriod = optInTimePeriod;
       sp.optInAnnualization = optInAnnualization;
@@ -141864,13 +142880,11 @@ public final class Core {
       sp.dPeriod = dPeriod;
       sp.invPeriod = invPeriod;
       sp.sqrtAnnual = sqrtAnnual;
-      sp.trailingIdx = trailingIdx;
+      sp.ringSize = ringSize;
       sp.barsSinceReseed = barsSinceReseed;
-      sp.j = j;
-      sp.windowStart = windowStart;
-      sp.i = i;
-      sp.xMask = physX - 1;
-      sp.x_inReal = capX_inReal;
+      sp.retRing_Idx = retRing_Idx;
+      sp.maxIdx_retRing = maxIdx_retRing;
+      sp.cb_retRing = retRing;
       sp.cur_outReal = outReal[0];
       return RetCode.SUCCESS;
    }
@@ -187251,6 +188265,7 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  120906 AC   Creation (equal to MINMAX but outputs index)
  *  100526 MF,CC A tie names the newest bar from any start (#503)
+ *  122326 MF,CC C and Rust batch run a block scan that carries the index
  */
 
    /**

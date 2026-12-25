@@ -10,6 +10,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  110726 MF,CC  First version (issue #584).
+ *  122326 MF,CC  The three RMA advance in one pass, without a scratch array.
  */
 
 int alligator_display_shift(int optInJawPeriod, int optInJawShift,
@@ -63,98 +64,111 @@ TA_RetCode alligator(int startIdx, int endIdx,
    double outTeeth[],
    double outLips[])
 {
-   TA_RetCode retCode;
+   int today, i, outIdx;
    int lookbackTotal;
-   int mpStartIdx;
-   int tempBegIdx, tempNbElement;
-   double *tempMP;
+   double medianPrice, periodTotal;
+   double jaw, jawAlpha, jawBeta;
+   double teeth, teethAlpha, teethBeta;
+   double lips, lipsAlpha, lipsBeta;
 
    lookbackTotal = alligator_lookback( optInJawPeriod, optInJawShift,
       optInTeethPeriod, optInTeethShift,
       optInLipsPeriod, optInLipsShift );
 
+   if( startIdx < lookbackTotal )
+      startIdx = lookbackTotal;
+
    /* Return before touching anything, so that an input which stops short of
     * endIdx is never read past its end.
     */
-   if( lookbackTotal > endIdx )
+   if( startIdx > endIdx )
    {
       *outBegIdx = 0;
       *outNBElement = 0;
       return TA_SUCCESS;
    }
 
-   if( startIdx < lookbackTotal )
-      startIdx = lookbackTotal;
-
-   mpStartIdx = startIdx - lookbackTotal;
-
-   tempMP = malloc((endIdx-mpStartIdx+1) * sizeof(double));
-   if( !tempMP )
-   {
-      *outBegIdx = 0;
-      *outNBElement = 0;
-      return TA_ALLOC_ERR;
-   }
-
-   /* Every price is consumed here, before any output is written: an output
-    * may be aliased onto inHigh or inLow.
+   /* Each leg is exactly TA_RMA over the median price, bit for bit: keep
+    * rma.c's weights, seed order and one-statement step. Each seeds at its OWN
+    * lookback before startIdx, so no leg moves when another leg's period
+    * changes. A caller who wants the short legs converged sets
+    * TA_FUNC_UNST_RMA.
     */
-   retCode = medprice( mpStartIdx, endIdx, inHigh, inLow,
-      &tempBegIdx, &tempNbElement, tempMP );
+   jawBeta = (double)(optInJawPeriod - 1) / (double)optInJawPeriod;
+   jawAlpha = 1.0 - jawBeta;
+   teethBeta = (double)(optInTeethPeriod - 1) / (double)optInTeethPeriod;
+   teethAlpha = 1.0 - teethBeta;
+   lipsBeta = (double)(optInLipsPeriod - 1) / (double)optInLipsPeriod;
+   lipsAlpha = 1.0 - lipsBeta;
 
-   if( retCode != TA_SUCCESS )
+   today = startIdx - rma_lookback( optInJawPeriod );
+   periodTotal = 0.0;
+   for( i=0; i < optInJawPeriod; i++ )
    {
-      free( tempMP );
-      *outBegIdx = 0;
-      *outNBElement = 0;
-      return retCode;
+      periodTotal += (inHigh[today]+inLow[today])/2.0;
+      today++;
+   }
+   jaw = periodTotal / optInJawPeriod;
+   while( today <= startIdx )
+   {
+      medianPrice = (inHigh[today]+inLow[today])/2.0;
+      jaw = jawAlpha * medianPrice + jawBeta * jaw;
+      today++;
    }
 
-   /* Each leg is entered at startIdx (local index lookbackTotal) and seeds at
-    * its OWN lookback before it, so each is exactly TA_RMA over the bars it
-    * reads and no leg moves when another leg's period changes. A caller who
-    * wants the short legs converged sets TA_FUNC_UNST_RMA.
+   today = startIdx - rma_lookback( optInTeethPeriod );
+   periodTotal = 0.0;
+   for( i=0; i < optInTeethPeriod; i++ )
+   {
+      periodTotal += (inHigh[today]+inLow[today])/2.0;
+      today++;
+   }
+   teeth = periodTotal / optInTeethPeriod;
+   while( today <= startIdx )
+   {
+      medianPrice = (inHigh[today]+inLow[today])/2.0;
+      teeth = teethAlpha * medianPrice + teethBeta * teeth;
+      today++;
+   }
+
+   today = startIdx - rma_lookback( optInLipsPeriod );
+   periodTotal = 0.0;
+   for( i=0; i < optInLipsPeriod; i++ )
+   {
+      periodTotal += (inHigh[today]+inLow[today])/2.0;
+      today++;
+   }
+   lips = periodTotal / optInLipsPeriod;
+   while( today <= startIdx )
+   {
+      medianPrice = (inHigh[today]+inLow[today])/2.0;
+      lips = lipsAlpha * medianPrice + lipsBeta * lips;
+      today++;
+   }
+
+   /* An output may be aliased onto inHigh or inLow: no store lands on a bar
+    * still to be read.
     */
-   retCode = rma( lookbackTotal, endIdx-mpStartIdx, tempMP,
-      optInJawPeriod,
-      &tempBegIdx, &tempNbElement, outJaw );
+   outJaw[0] = jaw;
+   outTeeth[0] = teeth;
+   outLips[0] = lips;
+   outIdx = 1;
 
-   if( (retCode != TA_SUCCESS) || (tempNbElement == 0) )
+   while( today <= endIdx )
    {
-      free( tempMP );
-      *outBegIdx = 0;
-      *outNBElement = 0;
-      return retCode;
+      medianPrice = (inHigh[today]+inLow[today])/2.0;
+      today++;
+      jaw = jawAlpha * medianPrice + jawBeta * jaw;
+      teeth = teethAlpha * medianPrice + teethBeta * teeth;
+      lips = lipsAlpha * medianPrice + lipsBeta * lips;
+      outJaw[outIdx] = jaw;
+      outTeeth[outIdx] = teeth;
+      outLips[outIdx] = lips;
+      outIdx++;
    }
-
-   retCode = rma( lookbackTotal, endIdx-mpStartIdx, tempMP,
-      optInTeethPeriod,
-      &tempBegIdx, &tempNbElement, outTeeth );
-
-   if( (retCode != TA_SUCCESS) || (tempNbElement == 0) )
-   {
-      free( tempMP );
-      *outBegIdx = 0;
-      *outNBElement = 0;
-      return retCode;
-   }
-
-   retCode = rma( lookbackTotal, endIdx-mpStartIdx, tempMP,
-      optInLipsPeriod,
-      &tempBegIdx, &tempNbElement, outLips );
-
-   if( (retCode != TA_SUCCESS) || (tempNbElement == 0) )
-   {
-      free( tempMP );
-      *outBegIdx = 0;
-      *outNBElement = 0;
-      return retCode;
-   }
-
-   free( tempMP );
 
    *outBegIdx = startIdx;
-   *outNBElement = tempNbElement;
+   *outNBElement = outIdx;
 
    return TA_SUCCESS;
 }

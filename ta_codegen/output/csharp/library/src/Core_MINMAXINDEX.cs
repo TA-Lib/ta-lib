@@ -25,6 +25,7 @@ public partial class Core
     *  -------------------------------------------------------------------
     *  120906 AC   Creation (equal to MINMAX but outputs index)
     *  100526 MF,CC A tie names the newest bar from any start (#503)
+    *  122326 MF,CC C and Rust batch run a block scan that carries the index
     */
    /// <summary>
    /// Number of leading input bars <c>Minmaxindex</c> consumes before it can

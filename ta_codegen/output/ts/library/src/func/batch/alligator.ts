@@ -13,20 +13,19 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  110726 MF,CC  First version (issue #584).
+ *  122326 MF,CC  The three RMA advance in one pass, without a scratch array.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
+import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { INPUT_LOOP_BARS, inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
-import { medpricePositional } from '../batch/medprice.ts';
-import { rmaPositional } from '../batch/rma.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
+import { rmaLookbackPositional } from '../shared/rma.ts';
 import { PARAM_RANGES, alligatorLookbackPositional, alligatorOptionsOf } from '../shared/alligator.ts';
 import type { AlligatorOptions, AlligatorResult, alligatorLookback } from '../shared/alligator.ts';
-
-let alligator_tempMP_slot: Float64Array | null = null;
 
 /** @internal */
 export function alligatorImpl(
@@ -47,12 +46,21 @@ export function alligatorImpl(
   outTeeth: Float64Array,
   outLips: Float64Array,
 ): RetCode {
-  let retCode: RetCode = RetCode.SUCCESS;
+  let today = 0;
+  let i = 0;
+  let outIdx = 0;
   let lookbackTotal = 0;
-  let mpStartIdx = 0;
-  const tempBegIdx = new MInteger();
-  const tempNbElement = new MInteger();
-  let tempMP!: Float64Array;
+  let medianPrice = 0;
+  let periodTotal = 0;
+  let jaw = 0;
+  let jawAlpha = 0;
+  let jawBeta = 0;
+  let teeth = 0;
+  let teethAlpha = 0;
+  let teethBeta = 0;
+  let lips = 0;
+  let lipsAlpha = 0;
+  let lipsBeta = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -93,65 +101,169 @@ export function alligatorImpl(
     return RetCode.BAD_PARAM;
   }
   lookbackTotal = alligatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core);
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
   /* Return before touching anything, so that an input which stops short of
    * endIdx is never read past its end.
    */
-  if (lookbackTotal > endIdx) {
+  if (startIdx > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
-  if (startIdx < lookbackTotal) {
-    startIdx = lookbackTotal;
-  }
-  mpStartIdx = startIdx - lookbackTotal;
-  tempMP = scratchF64(alligator_tempMP_slot, endIdx - mpStartIdx + 1);
-  alligator_tempMP_slot = null;
-  /* Every price is consumed here, before any output is written: an output
-   * may be aliased onto inHigh or inLow.
+  /* Each leg is exactly TA_RMA over the median price, bit for bit: keep
+   * rma.c's weights, seed order and one-statement step. Each seeds at its OWN
+   * lookback before startIdx, so no leg moves when another leg's period
+   * changes. A caller who wants the short legs converged sets
+   * TA_FUNC_UNST_RMA.
    */
-  const _xr0 = medpricePositional(mpStartIdx, endIdx, inHigh, inLow, tempMP, core);
-  tempBegIdx.value = _xr0.begIdx;
-  tempNbElement.value = _xr0.count;
-  retCode = RetCode.SUCCESS;
-  /* Each leg is entered at startIdx (local index lookbackTotal) and seeds at
-   * its OWN lookback before it, so each is exactly TA_RMA over the bars it
-   * reads and no leg moves when another leg's period changes. A caller who
-   * wants the short legs converged sets TA_FUNC_UNST_RMA.
+  jawBeta = (optInJawPeriod - 1) / optInJawPeriod;
+  jawAlpha = 1.0 - jawBeta;
+  teethBeta = (optInTeethPeriod - 1) / optInTeethPeriod;
+  teethAlpha = 1.0 - teethBeta;
+  lipsBeta = (optInLipsPeriod - 1) / optInLipsPeriod;
+  lipsAlpha = 1.0 - lipsBeta;
+  today = startIdx - rmaLookbackPositional(optInJawPeriod, core);
+  periodTotal = 0.0;
+  for (i = 0; i < optInJawPeriod; i += 1) {
+    periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+    today += 1;
+  }
+  jaw = periodTotal / optInJawPeriod;
+  while (today <= startIdx) {
+    medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+    {
+      const _a: number = jawBeta, _b: number = jaw, _c: number = jawAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      jaw = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    today += 1;
+  }
+  today = startIdx - rmaLookbackPositional(optInTeethPeriod, core);
+  periodTotal = 0.0;
+  for (i = 0; i < optInTeethPeriod; i += 1) {
+    periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+    today += 1;
+  }
+  teeth = periodTotal / optInTeethPeriod;
+  while (today <= startIdx) {
+    medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+    {
+      const _a: number = teethBeta, _b: number = teeth, _c: number = teethAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      teeth = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    today += 1;
+  }
+  today = startIdx - rmaLookbackPositional(optInLipsPeriod, core);
+  periodTotal = 0.0;
+  for (i = 0; i < optInLipsPeriod; i += 1) {
+    periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+    today += 1;
+  }
+  lips = periodTotal / optInLipsPeriod;
+  while (today <= startIdx) {
+    medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+    {
+      const _a: number = lipsBeta, _b: number = lips, _c: number = lipsAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      lips = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    today += 1;
+  }
+  /* An output may be aliased onto inHigh or inLow: no store lands on a bar
+   * still to be read.
    */
-  const _xr1 = rmaPositional(lookbackTotal, endIdx - mpStartIdx, tempMP, optInJawPeriod, outJaw, core);
-  tempBegIdx.value = _xr1.begIdx;
-  tempNbElement.value = _xr1.count;
-  retCode = RetCode.SUCCESS;
-  if (tempNbElement.value === 0) {
-    alligator_tempMP_slot = keepScratch(alligator_tempMP_slot, tempMP);
-    outBegIdx.value = 0;
-    outNBElement.value = 0;
-    return retCode;
+  outJaw[0] = jaw;
+  outTeeth[0] = teeth;
+  outLips[0] = lips;
+  outIdx = 1;
+  while (today <= endIdx) {
+    medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+    today += 1;
+    {
+      const _a: number = jawBeta, _b: number = jaw, _c: number = jawAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      jaw = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    {
+      const _a: number = teethBeta, _b: number = teeth, _c: number = teethAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      teeth = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    {
+      const _a: number = lipsBeta, _b: number = lips, _c: number = lipsAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      lips = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    outJaw[outIdx] = jaw;
+    outTeeth[outIdx] = teeth;
+    outLips[outIdx] = lips;
+    outIdx += 1;
   }
-  const _xr2 = rmaPositional(lookbackTotal, endIdx - mpStartIdx, tempMP, optInTeethPeriod, outTeeth, core);
-  tempBegIdx.value = _xr2.begIdx;
-  tempNbElement.value = _xr2.count;
-  retCode = RetCode.SUCCESS;
-  if (tempNbElement.value === 0) {
-    alligator_tempMP_slot = keepScratch(alligator_tempMP_slot, tempMP);
-    outBegIdx.value = 0;
-    outNBElement.value = 0;
-    return retCode;
-  }
-  const _xr3 = rmaPositional(lookbackTotal, endIdx - mpStartIdx, tempMP, optInLipsPeriod, outLips, core);
-  tempBegIdx.value = _xr3.begIdx;
-  tempNbElement.value = _xr3.count;
-  retCode = RetCode.SUCCESS;
-  if (tempNbElement.value === 0) {
-    alligator_tempMP_slot = keepScratch(alligator_tempMP_slot, tempMP);
-    outBegIdx.value = 0;
-    outNBElement.value = 0;
-    return retCode;
-  }
-  alligator_tempMP_slot = keepScratch(alligator_tempMP_slot, tempMP);
   outBegIdx.value = startIdx;
-  outNBElement.value = tempNbElement.value;
+  outNBElement.value = outIdx;
   return RetCode.SUCCESS;
 }
 

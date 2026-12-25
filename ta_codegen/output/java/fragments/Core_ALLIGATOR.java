@@ -10,6 +10,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  110726 MF,CC  First version (issue #584).
+ *  122326 MF,CC  The three RMA advance in one pass, without a scratch array.
  */
 
    /**
@@ -176,12 +177,21 @@
                           double outTeeth[],
                           double outLips[] )
    {
-      RetCode retCode;
+      int today;
+      int i;
+      int outIdx;
       int lookbackTotal;
-      int mpStartIdx;
-      MInteger tempBegIdx = new MInteger();
-      MInteger tempNbElement = new MInteger();
-      double[] tempMP;
+      double medianPrice;
+      double periodTotal;
+      double jaw;
+      double jawAlpha;
+      double jawBeta;
+      double teeth;
+      double teethAlpha;
+      double teethBeta;
+      double lips;
+      double lipsAlpha;
+      double lipsBeta;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -222,60 +232,85 @@
          return RetCode.BAD_PARAM ;
       }
       lookbackTotal = alligatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
       /* Return before touching anything, so that an input which stops short of
        * endIdx is never read past its end.
        */
-      if( lookbackTotal > endIdx ) {
+      if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      if( startIdx < lookbackTotal ) {
-         startIdx = lookbackTotal;
-      }
-      mpStartIdx = startIdx - lookbackTotal;
-      tempMP = new double[(int)((endIdx - mpStartIdx + 1) * 1)];
-      /* Every price is consumed here, before any output is written: an output
-       * may be aliased onto inHigh or inLow.
+      /* Each leg is exactly TA_RMA over the median price, bit for bit: keep
+       * rma.c's weights, seed order and one-statement step. Each seeds at its OWN
+       * lookback before startIdx, so no leg moves when another leg's period
+       * changes. A caller who wants the short legs converged sets
+       * TA_FUNC_UNST_RMA.
        */
-      OutRange _xr0 = medprice(mpStartIdx, endIdx, inHigh, inLow, tempMP);
-      tempBegIdx.value = _xr0.begIdx();
-      tempNbElement.value = _xr0.count();
-      retCode = RetCode.SUCCESS;
-      /* Each leg is entered at startIdx (local index lookbackTotal) and seeds at
-       * its OWN lookback before it, so each is exactly TA_RMA over the bars it
-       * reads and no leg moves when another leg's period changes. A caller who
-       * wants the short legs converged sets TA_FUNC_UNST_RMA.
+      jawBeta = (double)(optInJawPeriod - 1) / (double)optInJawPeriod;
+      jawAlpha = 1.0 - jawBeta;
+      teethBeta = (double)(optInTeethPeriod - 1) / (double)optInTeethPeriod;
+      teethAlpha = 1.0 - teethBeta;
+      lipsBeta = (double)(optInLipsPeriod - 1) / (double)optInLipsPeriod;
+      lipsAlpha = 1.0 - lipsBeta;
+      today = startIdx - rmaLookback(optInJawPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInJawPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      jaw = periodTotal / optInJawPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         jaw = Math.fma(jawBeta, jaw, jawAlpha * medianPrice);
+         today += 1;
+      }
+      today = startIdx - rmaLookback(optInTeethPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInTeethPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      teeth = periodTotal / optInTeethPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         teeth = Math.fma(teethBeta, teeth, teethAlpha * medianPrice);
+         today += 1;
+      }
+      today = startIdx - rmaLookback(optInLipsPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInLipsPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      lips = periodTotal / optInLipsPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         lips = Math.fma(lipsBeta, lips, lipsAlpha * medianPrice);
+         today += 1;
+      }
+      /* An output may be aliased onto inHigh or inLow: no store lands on a bar
+       * still to be read.
        */
-      OutRange _xr1 = rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInJawPeriod, outJaw);
-      tempBegIdx.value = _xr1.begIdx();
-      tempNbElement.value = _xr1.count();
-      retCode = RetCode.SUCCESS;
-      if( tempNbElement.value == 0 ) {
-         outBegIdx.value = 0;
-         outNBElement.value = 0;
-         return retCode ;
-      }
-      OutRange _xr2 = rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInTeethPeriod, outTeeth);
-      tempBegIdx.value = _xr2.begIdx();
-      tempNbElement.value = _xr2.count();
-      retCode = RetCode.SUCCESS;
-      if( tempNbElement.value == 0 ) {
-         outBegIdx.value = 0;
-         outNBElement.value = 0;
-         return retCode ;
-      }
-      OutRange _xr3 = rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInLipsPeriod, outLips);
-      tempBegIdx.value = _xr3.begIdx();
-      tempNbElement.value = _xr3.count();
-      retCode = RetCode.SUCCESS;
-      if( tempNbElement.value == 0 ) {
-         outBegIdx.value = 0;
-         outNBElement.value = 0;
-         return retCode ;
+      outJaw[0] = jaw;
+      outTeeth[0] = teeth;
+      outLips[0] = lips;
+      outIdx = 1;
+      while( today <= endIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+         jaw = Math.fma(jawBeta, jaw, jawAlpha * medianPrice);
+         teeth = Math.fma(teethBeta, teeth, teethAlpha * medianPrice);
+         lips = Math.fma(lipsBeta, lips, lipsAlpha * medianPrice);
+         outJaw[outIdx] = jaw;
+         outTeeth[outIdx] = teeth;
+         outLips[outIdx] = lips;
+         outIdx += 1;
       }
       outBegIdx.value = startIdx;
-      outNBElement.value = tempNbElement.value;
+      outNBElement.value = outIdx;
       return RetCode.SUCCESS ;
    }
    RetCode alligatorImpl( int startIdx,
@@ -294,12 +329,21 @@
                           double outTeeth[],
                           double outLips[] )
    {
-      RetCode retCode;
+      int today;
+      int i;
+      int outIdx;
       int lookbackTotal;
-      int mpStartIdx;
-      MInteger tempBegIdx = new MInteger();
-      MInteger tempNbElement = new MInteger();
-      double[] tempMP;
+      double medianPrice;
+      double periodTotal;
+      double jaw;
+      double jawAlpha;
+      double jawBeta;
+      double teeth;
+      double teethAlpha;
+      double teethBeta;
+      double lips;
+      double lipsAlpha;
+      double lipsBeta;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -340,49 +384,73 @@
          return RetCode.BAD_PARAM ;
       }
       lookbackTotal = alligatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
-      if( lookbackTotal > endIdx ) {
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
+      if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      if( startIdx < lookbackTotal ) {
-         startIdx = lookbackTotal;
+      jawBeta = (double)(optInJawPeriod - 1) / (double)optInJawPeriod;
+      jawAlpha = 1.0 - jawBeta;
+      teethBeta = (double)(optInTeethPeriod - 1) / (double)optInTeethPeriod;
+      teethAlpha = 1.0 - teethBeta;
+      lipsBeta = (double)(optInLipsPeriod - 1) / (double)optInLipsPeriod;
+      lipsAlpha = 1.0 - lipsBeta;
+      today = startIdx - rmaLookback(optInJawPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInJawPeriod; i += 1 ) {
+         periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
       }
-      mpStartIdx = startIdx - lookbackTotal;
-      tempMP = new double[(int)((endIdx - mpStartIdx + 1) * 1)];
-      OutRange _xr0 = medprice(mpStartIdx, endIdx, inHigh, inLow, tempMP);
-      tempBegIdx.value = _xr0.begIdx();
-      tempNbElement.value = _xr0.count();
-      retCode = RetCode.SUCCESS;
-      OutRange _xr1 = rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInJawPeriod, outJaw);
-      tempBegIdx.value = _xr1.begIdx();
-      tempNbElement.value = _xr1.count();
-      retCode = RetCode.SUCCESS;
-      if( tempNbElement.value == 0 ) {
-         outBegIdx.value = 0;
-         outNBElement.value = 0;
-         return retCode ;
+      jaw = periodTotal / optInJawPeriod;
+      while( today <= startIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         jaw = Math.fma(jawBeta, jaw, jawAlpha * medianPrice);
+         today += 1;
       }
-      OutRange _xr2 = rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInTeethPeriod, outTeeth);
-      tempBegIdx.value = _xr2.begIdx();
-      tempNbElement.value = _xr2.count();
-      retCode = RetCode.SUCCESS;
-      if( tempNbElement.value == 0 ) {
-         outBegIdx.value = 0;
-         outNBElement.value = 0;
-         return retCode ;
+      today = startIdx - rmaLookback(optInTeethPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInTeethPeriod; i += 1 ) {
+         periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
       }
-      OutRange _xr3 = rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInLipsPeriod, outLips);
-      tempBegIdx.value = _xr3.begIdx();
-      tempNbElement.value = _xr3.count();
-      retCode = RetCode.SUCCESS;
-      if( tempNbElement.value == 0 ) {
-         outBegIdx.value = 0;
-         outNBElement.value = 0;
-         return retCode ;
+      teeth = periodTotal / optInTeethPeriod;
+      while( today <= startIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         teeth = Math.fma(teethBeta, teeth, teethAlpha * medianPrice);
+         today += 1;
+      }
+      today = startIdx - rmaLookback(optInLipsPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInLipsPeriod; i += 1 ) {
+         periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
+      }
+      lips = periodTotal / optInLipsPeriod;
+      while( today <= startIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         lips = Math.fma(lipsBeta, lips, lipsAlpha * medianPrice);
+         today += 1;
+      }
+      outJaw[0] = jaw;
+      outTeeth[0] = teeth;
+      outLips[0] = lips;
+      outIdx = 1;
+      while( today <= endIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
+         jaw = Math.fma(jawBeta, jaw, jawAlpha * medianPrice);
+         teeth = Math.fma(teethBeta, teeth, teethAlpha * medianPrice);
+         lips = Math.fma(lipsBeta, lips, lipsAlpha * medianPrice);
+         outJaw[outIdx] = jaw;
+         outTeeth[outIdx] = teeth;
+         outLips[outIdx] = lips;
+         outIdx += 1;
       }
       outBegIdx.value = startIdx;
-      outNBElement.value = tempNbElement.value;
+      outNBElement.value = outIdx;
       return RetCode.SUCCESS ;
    }
    /**
@@ -626,13 +694,18 @@
       private int optInTeethShift;
       private int optInLipsPeriod;
       private int optInLipsShift;
+      private double jaw;
+      private double jawAlpha;
+      private double jawBeta;
+      private double teeth;
+      private double teethAlpha;
+      private double teethBeta;
+      private double lips;
+      private double lipsAlpha;
+      private double lipsBeta;
       private double cur_outJaw;
       private double cur_outTeeth;
       private double cur_outLips;
-      private MedpriceStream sub0;
-      private RmaStream sub1;
-      private RmaStream sub2;
-      private RmaStream sub3;
       private int outRangeBegIdx;
       private int outRangeCount;
 
@@ -680,13 +753,18 @@
          this.optInTeethShift = other.optInTeethShift;
          this.optInLipsPeriod = other.optInLipsPeriod;
          this.optInLipsShift = other.optInLipsShift;
+         this.jaw = other.jaw;
+         this.jawAlpha = other.jawAlpha;
+         this.jawBeta = other.jawBeta;
+         this.teeth = other.teeth;
+         this.teethAlpha = other.teethAlpha;
+         this.teethBeta = other.teethBeta;
+         this.lips = other.lips;
+         this.lipsAlpha = other.lipsAlpha;
+         this.lipsBeta = other.lipsBeta;
          this.cur_outJaw = other.cur_outJaw;
          this.cur_outTeeth = other.cur_outTeeth;
          this.cur_outLips = other.cur_outLips;
-         this.sub0 = new MedpriceStream(other.sub0);
-         this.sub1 = new RmaStream(other.sub1);
-         this.sub2 = new RmaStream(other.sub2);
-         this.sub3 = new RmaStream(other.sub3);
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -735,15 +813,20 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("ALLIGATOR peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          AlligatorStream sp = this;
-         double cur_tempMP = 0.0;
-         double cur_outJaw = 0.0;
-         double cur_outTeeth = 0.0;
-         double cur_outLips = 0.0;
-         /* Pipeline the new bar through the sub-streams (batch tail order). */
-         cur_tempMP = sp.sub0.peek(inHigh, inLow);
-         cur_outJaw = sp.sub1.peek(cur_tempMP);
-         cur_outTeeth = sp.sub2.peek(cur_tempMP);
-         cur_outLips = sp.sub3.peek(cur_tempMP);
+         double medianPrice;
+         double cur_outJaw;
+         double cur_outLips;
+         double cur_outTeeth;
+         double jaw = sp.jaw;
+         double lips = sp.lips;
+         double teeth = sp.teeth;
+         medianPrice = (inHigh + inLow) / 2.0;
+         jaw = Math.fma(sp.jawBeta, jaw, sp.jawAlpha * medianPrice);
+         teeth = Math.fma(sp.teethBeta, teeth, sp.teethAlpha * medianPrice);
+         lips = Math.fma(sp.lipsBeta, lips, sp.lipsAlpha * medianPrice);
+         cur_outJaw = jaw;
+         cur_outTeeth = teeth;
+         cur_outLips = lips;
          out.jaw = cur_outJaw;
          out.teeth = cur_outTeeth;
          out.lips = cur_outLips;
@@ -804,27 +887,32 @@
    }
    private void alligatorStepImpl( AlligatorStream sp, double inHigh, double inLow )
    {
-      double cur_tempMP = 0.0;
-      double cur_outJaw = 0.0;
-      double cur_outTeeth = 0.0;
-      double cur_outLips = 0.0;
-      /* Pipeline the new bar through the sub-streams (batch tail order). */
-      cur_tempMP = sp.sub0.update(inHigh, inLow);
-      cur_outJaw = sp.sub1.update(cur_tempMP);
-      cur_outTeeth = sp.sub2.update(cur_tempMP);
-      cur_outLips = sp.sub3.update(cur_tempMP);
-      sp.cur_outJaw = cur_outJaw;
-      sp.cur_outTeeth = cur_outTeeth;
-      sp.cur_outLips = cur_outLips;
+      double medianPrice;
+      medianPrice = (inHigh + inLow) / 2.0;
+      sp.jaw = Math.fma(sp.jawBeta, sp.jaw, sp.jawAlpha * medianPrice);
+      sp.teeth = Math.fma(sp.teethBeta, sp.teeth, sp.teethAlpha * medianPrice);
+      sp.lips = Math.fma(sp.lipsBeta, sp.lips, sp.lipsAlpha * medianPrice);
+      sp.cur_outJaw = sp.jaw;
+      sp.cur_outTeeth = sp.teeth;
+      sp.cur_outLips = sp.lips;
    }
    private RetCode alligatorOpenImpl( AlligatorStream sp, double inHigh[], double inLow[], int startIdx, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, MInteger outBegIdx, MInteger outNBElement, double outJaw[], double outTeeth[], double outLips[], int outStride )
    {
-      RetCode retCode;
+      int today;
+      int i;
+      int outIdx;
       int lookbackTotal;
-      int mpStartIdx;
-      MInteger tempBegIdx = new MInteger();
-      MInteger tempNbElement = new MInteger();
-      double[] tempMP;
+      double medianPrice = 0;
+      double periodTotal;
+      double jaw;
+      double jawAlpha;
+      double jawBeta;
+      double teeth;
+      double teethAlpha;
+      double teethBeta;
+      double lips;
+      double lipsAlpha;
+      double lipsBeta;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -868,94 +956,105 @@
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      if( historyLen < alligatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift) + 1 ) {
-         return RetCode.INSUFFICIENT_HISTORY;
-      }
-      double[] sc_outJaw = outStride == 1 ? outJaw : new double[historyLen];
-      double[] sc_outTeeth = outStride == 1 ? outTeeth : new double[historyLen];
-      double[] sc_outLips = outStride == 1 ? outLips : new double[historyLen];
-      int lagNb0 = 0;
-      int lagNb1 = 0;
       lookbackTotal = alligatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
-      /* Return before touching anything, so that an input which stops short of
-       * endIdx is never read past its end.
-       */
-      if( lookbackTotal > endIdx ) {
-         outBegIdx.value = 0;
-         outNBElement.value = 0;
-         return RetCode.INSUFFICIENT_HISTORY ;
-      }
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      mpStartIdx = startIdx - lookbackTotal;
-      tempMP = new double[(int)((endIdx - mpStartIdx + 1) * 1)];
-      /* Every price is consumed here, before any output is written: an output
-       * may be aliased onto inHigh or inLow.
+      /* Return before touching anything, so that an input which stops short of
+       * endIdx is never read past its end.
        */
-      /* Sub-stream 0: medprice over `inHigh, inLow`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      MedpriceStream sub0 = medpriceOpenAndFillInternal(inHigh, inLow, mpStartIdx, tempBegIdx, tempNbElement, tempMP);
-      retCode = RetCode.SUCCESS;
-      /* Each leg is entered at startIdx (local index lookbackTotal) and seeds at
-       * its OWN lookback before it, so each is exactly TA_RMA over the bars it
-       * reads and no leg moves when another leg's period changes. A caller who
-       * wants the short legs converged sets TA_FUNC_UNST_RMA.
-       */
-      /* Sub-stream 1: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      RmaStream sub1 = rmaOpenAndFillInternal(java.util.Arrays.copyOfRange(tempMP, 0, (endIdx - mpStartIdx) + 1), lookbackTotal, optInJawPeriod, tempBegIdx, tempNbElement, sc_outJaw);
-      retCode = RetCode.SUCCESS;
-      if( tempNbElement.value == 0 ) {
+      if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
-      lagNb0 = tempNbElement.value;
-      /* Sub-stream 2: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      RmaStream sub2 = rmaOpenAndFillInternal(java.util.Arrays.copyOfRange(tempMP, 0, (endIdx - mpStartIdx) + 1), lookbackTotal, optInTeethPeriod, tempBegIdx, tempNbElement, sc_outTeeth);
-      retCode = RetCode.SUCCESS;
-      if( tempNbElement.value == 0 ) {
-         outBegIdx.value = 0;
-         outNBElement.value = 0;
-         return RetCode.INSUFFICIENT_HISTORY ;
+      /* Each leg is exactly TA_RMA over the median price, bit for bit: keep
+       * rma.c's weights, seed order and one-statement step. Each seeds at its OWN
+       * lookback before startIdx, so no leg moves when another leg's period
+       * changes. A caller who wants the short legs converged sets
+       * TA_FUNC_UNST_RMA.
+       */
+      jawBeta = (double)(optInJawPeriod - 1) / (double)optInJawPeriod;
+      jawAlpha = 1.0 - jawBeta;
+      teethBeta = (double)(optInTeethPeriod - 1) / (double)optInTeethPeriod;
+      teethAlpha = 1.0 - teethBeta;
+      lipsBeta = (double)(optInLipsPeriod - 1) / (double)optInLipsPeriod;
+      lipsAlpha = 1.0 - lipsBeta;
+      today = startIdx - rmaLookback(optInJawPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInJawPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
       }
-      lagNb1 = tempNbElement.value;
-      /* Sub-stream 3: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      RmaStream sub3 = rmaOpenAndFillInternal(java.util.Arrays.copyOfRange(tempMP, 0, (endIdx - mpStartIdx) + 1), lookbackTotal, optInLipsPeriod, tempBegIdx, tempNbElement, sc_outLips);
-      retCode = RetCode.SUCCESS;
-      if( tempNbElement.value == 0 ) {
-         outBegIdx.value = 0;
-         outNBElement.value = 0;
-         return RetCode.INSUFFICIENT_HISTORY ;
+      jaw = periodTotal / optInJawPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         jaw = Math.fma(jawBeta, jaw, jawAlpha * medianPrice);
+         today += 1;
+      }
+      today = startIdx - rmaLookback(optInTeethPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInTeethPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      teeth = periodTotal / optInTeethPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         teeth = Math.fma(teethBeta, teeth, teethAlpha * medianPrice);
+         today += 1;
+      }
+      today = startIdx - rmaLookback(optInLipsPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInLipsPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      lips = periodTotal / optInLipsPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         lips = Math.fma(lipsBeta, lips, lipsAlpha * medianPrice);
+         today += 1;
+      }
+      /* An output may be aliased onto inHigh or inLow: no store lands on a bar
+       * still to be read.
+       */
+      outJaw[0 * outStride] = jaw;
+      outTeeth[0 * outStride] = teeth;
+      outLips[0 * outStride] = lips;
+      outIdx = 1;
+      while( today <= endIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+         jaw = Math.fma(jawBeta, jaw, jawAlpha * medianPrice);
+         teeth = Math.fma(teethBeta, teeth, teethAlpha * medianPrice);
+         lips = Math.fma(lipsBeta, lips, lipsAlpha * medianPrice);
+         outJaw[outIdx * outStride] = jaw;
+         outTeeth[outIdx * outStride] = teeth;
+         outLips[outIdx * outStride] = lips;
+         outIdx += 1;
       }
       outBegIdx.value = startIdx;
-      outNBElement.value = tempNbElement.value;
-      /* Capture the live producer state + sub handles. */
-      if( outNBElement.value < 1 ) {
-         return RetCode.INSUFFICIENT_HISTORY;
-      }
-      if( lagNb0 - outNBElement.value != 0 ) {
-         return RetCode.INTERNAL_ERROR;
-      }
-      if( lagNb1 - outNBElement.value != 0 ) {
-         return RetCode.INTERNAL_ERROR;
-      }
+      outNBElement.value = outIdx;
+      /* Capture the live batch state into the handle. */
       sp.optInJawPeriod = optInJawPeriod;
       sp.optInJawShift = optInJawShift;
       sp.optInTeethPeriod = optInTeethPeriod;
       sp.optInTeethShift = optInTeethShift;
       sp.optInLipsPeriod = optInLipsPeriod;
       sp.optInLipsShift = optInLipsShift;
-      sp.sub0 = sub0;
-      sp.sub1 = sub1;
-      sp.sub2 = sub2;
-      sp.sub3 = sub3;
-      sp.cur_outJaw = sc_outJaw[outNBElement.value - 1];
-      sp.cur_outTeeth = sc_outTeeth[outNBElement.value - 1];
-      sp.cur_outLips = sc_outLips[outNBElement.value - 1];
+      sp.jaw = jaw;
+      sp.jawAlpha = jawAlpha;
+      sp.jawBeta = jawBeta;
+      sp.teeth = teeth;
+      sp.teethAlpha = teethAlpha;
+      sp.teethBeta = teethBeta;
+      sp.lips = lips;
+      sp.lipsAlpha = lipsAlpha;
+      sp.lipsBeta = lipsBeta;
+      sp.cur_outJaw = outJaw[(outNBElement.value - 1) * outStride];
+      sp.cur_outTeeth = outTeeth[(outNBElement.value - 1) * outStride];
+      sp.cur_outLips = outLips[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
    }
    /* alligatorOpenAndFill anchored at startIdx — the composed-open fusion seam. */

@@ -1657,7 +1657,7 @@ impl<'a> Ctx<'a> {
 
     fn for_c(&self, s: &Statement, init: &Statement, condition: &Expr, update: &Statement, body: &[Statement], out: &mut Vec<String>) {
         if self.shift_copy(init, condition, update, body, out)
-            || self.capped_loop(s, init, condition, update, body, out)
+            || self.capped_loop(init, condition, update, body, out)
             || self.lockstep_loop(s, Some(init), condition, body, Some(update), out)
         {
             return;
@@ -2379,11 +2379,10 @@ impl<'a> Ctx<'a> {
         true
     }
 
-    /// The loop by [`super::go_lockstep::capped`], in any tier: capped at
-    /// `min(K, B)` passes, and the variable left at `K` where read later.
-    fn capped_loop(&self, s: &Statement, init: &Statement, condition: &Expr, update: &Statement, body: &[Statement], out: &mut Vec<String>) -> bool {
+    /// The loop by [`super::lockstep::capped`], in any tier.
+    fn capped_loop(&self, init: &Statement, condition: &Expr, update: &Statement, body: &[Statement], out: &mut Vec<String>) -> bool {
         let int_expr = |e: &Expr| self.env.type_of(e).numeric() == CType::Int32;
-        let Some(c) = super::go_lockstep::capped(init, condition, update, body, &int_expr) else { return false };
+        let Some(c) = super::lockstep::capped(condition, &int_expr) else { return false };
         let mut sc = Scope::default();
         let b = self.lower_as(c.bound, CType::Int32, &mut sc);
         if !sc.is_empty() {
@@ -2394,15 +2393,10 @@ impl<'a> Ctx<'a> {
             _ => return false,
         };
         let post = self.for_post(update);
-        let v = GExpr::name(go_ident(&c.var));
-        let test = GExpr::bin(v.clone(), GOp::Lt, GExpr::call("min", vec![int_lit(c.cap), strip_paren(b)]));
+        let test = GExpr::bin(GExpr::name(go_ident(c.var)), GOp::Lt, GExpr::call("min", vec![int_lit(c.cap), strip_paren(b)]));
         out.push(format!("for {header_init}; {}; {post} {{", test.render()));
-        out.extend(indented(&self.block(c.body)));
+        out.extend(indented(&self.block(body)));
         out.push("}".to_string());
-        let live = self.live_after.borrow().get(&super::go_select::addr(s)).is_none_or(|l| l.contains(&c.var));
-        if live {
-            out.push(format!("{} = {}", v.render(), c.cap));
-        }
         true
     }
 

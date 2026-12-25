@@ -17,6 +17,7 @@
  *  -------------------------------------------------------------------
  *  MF       Mario Fortier
  *  AM       Adrian Michel <michel@pacbell.net>
+ *  CC       Claude Code (AI assistant)
  *
  *
  * Change history:
@@ -26,10 +27,13 @@
  *  120802 MF   Template creation.
  *  052603 MF   Adapt code to compile with .NET Managed C++
  *  050703 MF   Fix algorithm base on Adrian Michel bug report #748163
+ *  122326 MF,CC C and Rust batch run a block scan that carries the index
  */
 
 // Import types from parent module
 use super::*;
+
+/* Using aroonosc_ALT1 for TA_ALT={BATCH,RUST} */
 
 impl Core {
     /// Lookback period for [`Core::aroonosc`]: the number of leading input values consumed before
@@ -109,33 +113,32 @@ impl Core {
         assert!(_assertStart > endIdx || endIdx < inLow.len());
         assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
         let mut startIdx = startIdx;
-        let mut lowest: f64 = 0.0_f64;
+        let mut local_sufHighestIdx: [i32; 30] = [0i32; 30];
+        let mut heap_sufHighestIdx: Vec<i32> = Vec::new();
+        let mut sufHighestIdx: &mut [i32] = &mut [];
+        let mut local_sufLowestIdx: [i32; 30] = [0i32; 30];
+        let mut heap_sufLowestIdx: Vec<i32> = Vec::new();
+        let mut sufLowestIdx: &mut [i32] = &mut [];
         let mut highest: f64 = 0.0_f64;
-        let mut tmp: f64 = 0.0_f64;
+        let mut lowest: f64 = 0.0_f64;
+        let mut tmpHigh: f64 = 0.0_f64;
+        let mut tmpLow: f64 = 0.0_f64;
         let mut factor: f64 = 0.0_f64;
-        let mut aroon: f64 = 0.0_f64;
         let mut outIdx: usize = 0_usize;
-        let mut trailingIdx: usize = 0_usize;
-        let mut lowestIdx: i32 = 0_i32;
-        let mut highestIdx: i32 = 0_i32;
+        let mut lookbackTotal: usize = 0_usize;
         let mut today: usize = 0_usize;
+        let mut blockStart: usize = 0_usize;
+        let mut blockEnd: usize = 0_usize;
+        let mut nbSuffix: usize = 0_usize;
         let mut i: usize = 0_usize;
-        // This code is almost identical to the TA_AROON function
-        // except that instead of outputing ArroonUp and AroonDown
-        // individually, an oscillator is build from both.
-        //
-        //  AroonOsc = AroonUp- AroonDown;
-        // This function is using a speed optimized algorithm
-        // for the min/max logic.
-        //
-        // You might want to first look at how TA_MIN/TA_MAX works
-        // and this function will become easier to understand.
-        // Move up the start index if there is not
-        // enough initial data.
-        if startIdx < (optInTimePeriod as usize) {
-            startIdx = optInTimePeriod as usize;
+        let mut highestIdx: usize = 0_usize;
+        let mut lowestIdx: usize = 0_usize;
+        let mut windowHighIdx: usize = 0_usize;
+        let mut windowLowIdx: usize = 0_usize;
+        lookbackTotal = optInTimePeriod as usize;
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
         }
-        // Make sure there is still something to evaluate.
         if startIdx > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
@@ -143,69 +146,111 @@ impl Core {
         }
         let inHigh = &inHigh[..=endIdx];
         let inLow = &inLow[..=endIdx];
-        // Proceed with the calculation for the requested range.
-        // Note that this algorithm allows the input and
-        // output to be the same buffer.
+        // A suffix is read by a later bar of the block only: a call of few bars
+        // needs few, and no allocation.
+        nbSuffix = endIdx - startIdx;
+        if nbSuffix > lookbackTotal {
+            nbSuffix = lookbackTotal;
+        }
+        if nbSuffix + 1 < 1 { return RetCode::InternalError; }
+        if (nbSuffix + 1) as usize <= 30usize {
+            sufHighestIdx = &mut local_sufHighestIdx[..(nbSuffix + 1) as usize];
+        } else {
+            heap_sufHighestIdx = vec![0i32; (nbSuffix + 1) as usize];
+            sufHighestIdx = &mut heap_sufHighestIdx;
+        }
+        if nbSuffix + 1 < 1 { return RetCode::InternalError; }
+        if (nbSuffix + 1) as usize <= 30usize {
+            sufLowestIdx = &mut local_sufLowestIdx[..(nbSuffix + 1) as usize];
+        } else {
+            heap_sufLowestIdx = vec![0i32; (nbSuffix + 1) as usize];
+            sufLowestIdx = &mut heap_sufLowestIdx;
+        }
         outIdx = 0;
         today = startIdx;
-        trailingIdx = startIdx - (optInTimePeriod as usize);
-        lowestIdx = -1;
-        highestIdx = -1;
-        lowest = 0.0;
-        highest = 0.0;
+        blockStart = startIdx - lookbackTotal;
         factor = settled!((100.0 as f64) / (optInTimePeriod as f64));
         while today <= endIdx {
-            // Keep track of the lowestIdx
-            tmp = inLow[today];
-            if lowestIdx < (trailingIdx as i32) {
-                lowestIdx = trailingIdx as i32;
-                lowest = inLow[lowestIdx as usize];
-                i = lowestIdx as usize;
-                while { i += 1; i } <= today {
-                    tmp = inLow[i];
-                    if tmp <= lowest {
-                        lowestIdx = i as i32;
-                        lowest = tmp;
-                    }
-                }
-            } else {
-                lowestIdx = std::hint::select_unpredictable(tmp <= lowest, today as i32, lowestIdx);
-                lowest = std::hint::select_unpredictable(tmp <= lowest, tmp, lowest);
+            // Newest bar first with a strict compare here, oldest first below with a
+            // tie taken: the index is always that of the newest of equal bars.
+            i = today;
+            highestIdx = i;
+            highest = inHigh[i];
+            lowestIdx = i;
+            lowest = inLow[i];
+            nbSuffix = endIdx - today;
+            if nbSuffix > lookbackTotal {
+                nbSuffix = lookbackTotal;
             }
-            // Keep track of the highestIdx
-            tmp = inHigh[today];
-            if highestIdx < (trailingIdx as i32) {
-                highestIdx = trailingIdx as i32;
-                highest = inHigh[highestIdx as usize];
-                i = highestIdx as usize;
-                while { i += 1; i } <= today {
-                    tmp = inHigh[i];
-                    if tmp >= highest {
-                        highestIdx = i as i32;
-                        highest = tmp;
-                    }
+            blockEnd = today + nbSuffix;
+            while i > blockStart + nbSuffix {
+                i -= 1;
+                tmpHigh = inHigh[i];
+                if tmpHigh > highest {
+                    highestIdx = i;
+                    highest = tmpHigh;
                 }
-            } else {
-                highestIdx = std::hint::select_unpredictable(tmp >= highest, today as i32, highestIdx);
-                highest = std::hint::select_unpredictable(tmp >= highest, tmp, highest);
+                tmpLow = inLow[i];
+                if tmpLow < lowest {
+                    lowestIdx = i;
+                    lowest = tmpLow;
+                }
             }
-            // The oscillator is the following:
-            //  AroonUp   = factor*(optInTimePeriod-(today-highestIdx));
-            //  AroonDown = factor*(optInTimePeriod-(today-lowestIdx));
-            //  AroonOsc  = AroonUp-AroonDown;
-            //
-            // An arithmetic simplification give us:
-            //  Aroon = factor*(highestIdx-lowestIdx)
-            aroon = factor * ((highestIdx - lowestIdx) as f64);
-            // Note: Do not forget that input and output buffer can be the same,
-            //       so writing to the output is the last thing being done here.
-            outReal[outIdx] = aroon;
+            sufHighestIdx[nbSuffix] = highestIdx as i32;
+            sufLowestIdx[nbSuffix] = lowestIdx as i32;
+            while i > blockStart {
+                i -= 1;
+                tmpHigh = inHigh[i];
+                if tmpHigh > highest {
+                    highestIdx = i;
+                    highest = tmpHigh;
+                }
+                tmpLow = inLow[i];
+                if tmpLow < lowest {
+                    lowestIdx = i;
+                    lowest = tmpLow;
+                }
+                sufHighestIdx[i - blockStart] = highestIdx as i32;
+                sufLowestIdx[i - blockStart] = lowestIdx as i32;
+            }
+            // Subtract as doubles: an index is unsigned in Rust.
+            outReal[outIdx] = factor * ((highestIdx as f64) - (lowestIdx as f64));
             outIdx += 1;
-            trailingIdx += 1;
+            blockStart = today + 1;
             today += 1;
+            if today <= blockEnd {
+                highestIdx = today;
+                highest = inHigh[today];
+                lowestIdx = today;
+                lowest = inLow[today];
+                i = 1;
+                if today <= blockEnd {
+                    let _wn: usize = blockEnd - today + 1;
+                    let _w0 = &inHigh[today..][.._wn];
+                    let _w1 = &inLow[today..][.._wn];
+                    let _w2 = &mut outReal[outIdx..][.._wn];
+                    let _w3 = &sufHighestIdx[i..][.._wn];
+                    let _w4 = &sufLowestIdx[i..][.._wn];
+                    for _wk in 0.._wn {
+                        tmpHigh = _w0[_wk];
+                        highest = if tmpHigh > highest { tmpHigh } else { highest };
+                        highestIdx = if highest > tmpHigh { highestIdx } else { today };
+                        tmpLow = _w1[_wk];
+                        lowest = if tmpLow < lowest { tmpLow } else { lowest };
+                        lowestIdx = if lowest < tmpLow { lowestIdx } else { today };
+                        windowHighIdx = _w3[_wk] as usize;
+                        windowHighIdx = if highest < inHigh[windowHighIdx] { windowHighIdx } else { highestIdx };
+                        windowLowIdx = _w4[_wk] as usize;
+                        windowLowIdx = if lowest > inLow[windowLowIdx] { windowLowIdx } else { lowestIdx };
+                        // In place, a write lands on a bar older than every index still to be read.
+                        _w2[_wk] = factor * ((windowHighIdx as f64) - (windowLowIdx as f64));
+                        outIdx += 1;
+                        i += 1;
+                        today += 1;
+                    }
+                }
+            }
         }
-        // Keep the outBegIdx relative to the
-        // caller input before returning.
         *outBegIdx = startIdx;
         *outNBElement = outIdx;
         return RetCode::Success;

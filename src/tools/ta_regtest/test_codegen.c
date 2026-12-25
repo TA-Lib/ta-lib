@@ -5915,6 +5915,10 @@ static ErrorNumber test_codegen_for_language(
                        ctx.streamNonGe1Functions);
                 ctx.error = TA_CODEGEN_STREAM_MISMATCH;
             }
+            /* 0 is legal here: scripts/synth_gate.py is what requires more. */
+            if( ctx.streamFunctions != 0 )
+                printf("  range-minimum vectors: %d function(s), %lld leg(s) compared\n",
+                       ctx.streamNonGe1Functions, ctx.streamRangeMinLegs);
             /* Ride-along floors. Two numerators, one per leg: a single
              * combined floor passes while either leg is dead, which is how the
              * OpenAndFill compare stayed green across 178 functions.

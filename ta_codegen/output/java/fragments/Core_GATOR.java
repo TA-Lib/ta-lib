@@ -10,6 +10,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  110726 MF,CC  First version (issue #583).
+ *  122326 MF,CC  The four RMA advance in one pass, without scratch arrays.
  */
 
    /**
@@ -198,23 +199,34 @@
                       double outUpper[],
                       double outLower[] )
    {
-      RetCode retCode;
+      int today;
       int i;
-      int nbElement;
-      int maxBack;
+      int outIdx;
       int lookbackTotal;
-      int mpStartIdx;
-      int localStart;
-      int localEnd;
-      int backJaw;
-      int backTeethUpper;
-      int backTeethLower;
-      int backLips;
-      MInteger tempBegIdx = new MInteger();
-      MInteger tempNbElement = new MInteger();
-      double[] tempMP;
-      double[] tempA;
-      double[] tempB;
+      int backUpper;
+      int backLower;
+      int lateUpperIdx;
+      int lateLowerIdx;
+      int lateUpperPeriod;
+      int nowUpperPeriod;
+      int lateLowerPeriod;
+      int nowLowerPeriod;
+      double medianPrice;
+      double periodTotal;
+      double lateUpper;
+      double lateUpperAlpha;
+      double lateUpperBeta;
+      double nowUpper;
+      double nowUpperAlpha;
+      double nowUpperBeta;
+      double lateLower;
+      double lateLowerAlpha;
+      double lateLowerBeta;
+      double nowLower;
+      double nowLowerAlpha;
+      double nowLowerBeta;
+      double spread;
+      double negSpread;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -255,83 +267,138 @@
          return RetCode.BAD_PARAM ;
       }
       lookbackTotal = gatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
       /* Return before touching anything, so that an input which stops short of
        * endIdx is never read past its end.
        */
-      if( lookbackTotal > endIdx ) {
+      if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      if( startIdx < lookbackTotal ) {
-         startIdx = lookbackTotal;
-      }
-      backJaw = 0;
-      backTeethUpper = 0;
+      /* In each histogram one line is read back (late) and the other is read at
+       * the output's own bar (now). Both outputs are symmetric in the two.
+       */
       if( optInJawShift > optInTeethShift ) {
-         backJaw = optInJawShift - optInTeethShift;
+         backUpper = optInJawShift - optInTeethShift;
+         lateUpperPeriod = optInJawPeriod;
+         nowUpperPeriod = optInTeethPeriod;
       } else {
-         backTeethUpper = optInTeethShift - optInJawShift;
+         backUpper = optInTeethShift - optInJawShift;
+         lateUpperPeriod = optInTeethPeriod;
+         nowUpperPeriod = optInJawPeriod;
       }
-      backTeethLower = 0;
-      backLips = 0;
       if( optInTeethShift > optInLipsShift ) {
-         backTeethLower = optInTeethShift - optInLipsShift;
+         backLower = optInTeethShift - optInLipsShift;
+         lateLowerPeriod = optInTeethPeriod;
+         nowLowerPeriod = optInLipsPeriod;
       } else {
-         backLips = optInLipsShift - optInTeethShift;
+         backLower = optInLipsShift - optInTeethShift;
+         lateLowerPeriod = optInLipsPeriod;
+         nowLowerPeriod = optInTeethPeriod;
       }
-      maxBack = backJaw + backTeethUpper;
-      if( backTeethLower + backLips > maxBack ) {
-         maxBack = backTeethLower + backLips;
+      /* Each line is exactly TA_RMA over the median price, bit for bit: keep
+       * rma.c's weights, seed order and one-statement step. Each seeds at its own
+       * lookback before the first bar it is read at, so from a given first output
+       * bar neither histogram depends on the line it does not read; the teeth is
+       * therefore advanced once per histogram.
+       */
+      lateUpperBeta = (double)(lateUpperPeriod - 1) / (double)lateUpperPeriod;
+      lateUpperAlpha = 1.0 - lateUpperBeta;
+      nowUpperBeta = (double)(nowUpperPeriod - 1) / (double)nowUpperPeriod;
+      nowUpperAlpha = 1.0 - nowUpperBeta;
+      lateLowerBeta = (double)(lateLowerPeriod - 1) / (double)lateLowerPeriod;
+      lateLowerAlpha = 1.0 - lateLowerBeta;
+      nowLowerBeta = (double)(nowLowerPeriod - 1) / (double)nowLowerPeriod;
+      nowLowerAlpha = 1.0 - nowLowerBeta;
+      lateUpperIdx = startIdx - backUpper;
+      lateLowerIdx = startIdx - backLower;
+      today = rmaLookback(lateUpperPeriod);
+      today = lateUpperIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < lateUpperPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
       }
-      mpStartIdx = startIdx - lookbackTotal;
-      localStart = lookbackTotal;
-      localEnd = endIdx - mpStartIdx;
-      nbElement = endIdx - startIdx + 1;
-      tempMP = new double[(int)((endIdx - mpStartIdx + 1) * 1)];
-      tempA = new double[(int)((nbElement + maxBack) * 1)];
-      tempB = new double[(int)((nbElement + maxBack) * 1)];
-      /* Every price is consumed here, before any output is written: an output
-       * may be aliased onto inHigh or inLow.
-       */
-      OutRange _xr0 = medprice(mpStartIdx, endIdx, inHigh, inLow, tempMP);
-      tempBegIdx.value = _xr0.begIdx();
-      tempNbElement.value = _xr0.count();
-      retCode = RetCode.SUCCESS;
-      /* Each leg is its own rma call starting at its read-back bar and seeded at
-       * its own lookback before that, so from a given first output bar neither
-       * histogram depends on the line it does not read; the teeth is therefore
-       * computed once per histogram. A leg read back by `back` bars starts that
-       * many bars early, so element i of its buffer is the bar the output's
-       * element i pairs it with.
-       */
-      OutRange _xr1 = rma(localStart - backJaw, localEnd, tempMP, optInJawPeriod, tempA);
-      tempBegIdx.value = _xr1.begIdx();
-      tempNbElement.value = _xr1.count();
-      retCode = RetCode.SUCCESS;
-      OutRange _xr2 = rma(localStart - backTeethUpper, localEnd, tempMP, optInTeethPeriod, tempB);
-      tempBegIdx.value = _xr2.begIdx();
-      tempNbElement.value = _xr2.count();
-      retCode = RetCode.SUCCESS;
-      for( i = 0; i < nbElement; i += 1 ) {
-         outUpper[i] = Math.abs(tempA[i] - tempB[i]);
+      lateUpper = periodTotal / lateUpperPeriod;
+      while( today <= lateUpperIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         lateUpper = Math.fma(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+         today += 1;
       }
-      OutRange _xr3 = rma(localStart - backTeethLower, localEnd, tempMP, optInTeethPeriod, tempA);
-      tempBegIdx.value = _xr3.begIdx();
-      tempNbElement.value = _xr3.count();
-      retCode = RetCode.SUCCESS;
-      OutRange _xr4 = rma(localStart - backLips, localEnd, tempMP, optInLipsPeriod, tempB);
-      tempBegIdx.value = _xr4.begIdx();
-      tempNbElement.value = _xr4.count();
-      retCode = RetCode.SUCCESS;
-      /* A zero spread must come out +0.0. Keep the select: gcc folds the literal
-       * 0.0 - fabs(x) into -fabs(x), which is -0.0 there.
+      today = rmaLookback(nowUpperPeriod);
+      today = startIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < nowUpperPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      nowUpper = periodTotal / nowUpperPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         nowUpper = Math.fma(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+         today += 1;
+      }
+      today = rmaLookback(lateLowerPeriod);
+      today = lateLowerIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < lateLowerPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      lateLower = periodTotal / lateLowerPeriod;
+      while( today <= lateLowerIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         lateLower = Math.fma(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+         today += 1;
+      }
+      today = rmaLookback(nowLowerPeriod);
+      today = startIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < nowLowerPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      nowLower = periodTotal / nowLowerPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         nowLower = Math.fma(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+         today += 1;
+      }
+      /* An output may be aliased onto inHigh or inLow: no store lands on a bar
+       * still to be read. A zero spread must come out +0.0. Keep the select: gcc
+       * folds the literal 0.0 - fabs(x) into -fabs(x), which is -0.0 there. The
+       * smaller of the two differences is a single min; choosing which one to
+       * compute is a branch.
        */
-      for( i = 0; i < nbElement; i += 1 ) {
-         outLower[i] = (tempA[i] < tempB[i]) ? tempA[i] - tempB[i] : tempB[i] - tempA[i];
+      outUpper[0] = Math.abs(lateUpper - nowUpper);
+      spread = lateLower - nowLower;
+      negSpread = nowLower - lateLower;
+      outLower[0] = (spread < negSpread) ? spread : negSpread;
+      outIdx = 1;
+      lateUpperIdx += 1;
+      lateLowerIdx += 1;
+      while( today <= endIdx ) {
+         medianPrice = (inHigh[lateUpperIdx] + inLow[lateUpperIdx]) / 2.0;
+         lateUpper = Math.fma(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+         lateUpperIdx += 1;
+         medianPrice = (inHigh[lateLowerIdx] + inLow[lateLowerIdx]) / 2.0;
+         lateLower = Math.fma(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+         lateLowerIdx += 1;
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         nowUpper = Math.fma(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+         nowLower = Math.fma(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+         today += 1;
+         outUpper[outIdx] = Math.abs(lateUpper - nowUpper);
+         spread = lateLower - nowLower;
+         negSpread = nowLower - lateLower;
+         outLower[outIdx] = (spread < negSpread) ? spread : negSpread;
+         outIdx += 1;
       }
       outBegIdx.value = startIdx;
-      outNBElement.value = nbElement;
+      outNBElement.value = outIdx;
       return RetCode.SUCCESS ;
    }
    RetCode gatorImpl( int startIdx,
@@ -349,23 +416,34 @@
                       double outUpper[],
                       double outLower[] )
    {
-      RetCode retCode;
+      int today;
       int i;
-      int nbElement;
-      int maxBack;
+      int outIdx;
       int lookbackTotal;
-      int mpStartIdx;
-      int localStart;
-      int localEnd;
-      int backJaw;
-      int backTeethUpper;
-      int backTeethLower;
-      int backLips;
-      MInteger tempBegIdx = new MInteger();
-      MInteger tempNbElement = new MInteger();
-      double[] tempMP;
-      double[] tempA;
-      double[] tempB;
+      int backUpper;
+      int backLower;
+      int lateUpperIdx;
+      int lateLowerIdx;
+      int lateUpperPeriod;
+      int nowUpperPeriod;
+      int lateLowerPeriod;
+      int nowLowerPeriod;
+      double medianPrice;
+      double periodTotal;
+      double lateUpper;
+      double lateUpperAlpha;
+      double lateUpperBeta;
+      double nowUpper;
+      double nowUpperAlpha;
+      double nowUpperBeta;
+      double lateLower;
+      double lateLowerAlpha;
+      double lateLowerBeta;
+      double nowLower;
+      double nowLowerAlpha;
+      double nowLowerBeta;
+      double spread;
+      double negSpread;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -406,67 +484,120 @@
          return RetCode.BAD_PARAM ;
       }
       lookbackTotal = gatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
-      if( lookbackTotal > endIdx ) {
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
+      if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      if( startIdx < lookbackTotal ) {
-         startIdx = lookbackTotal;
-      }
-      backJaw = 0;
-      backTeethUpper = 0;
       if( optInJawShift > optInTeethShift ) {
-         backJaw = optInJawShift - optInTeethShift;
+         backUpper = optInJawShift - optInTeethShift;
+         lateUpperPeriod = optInJawPeriod;
+         nowUpperPeriod = optInTeethPeriod;
       } else {
-         backTeethUpper = optInTeethShift - optInJawShift;
+         backUpper = optInTeethShift - optInJawShift;
+         lateUpperPeriod = optInTeethPeriod;
+         nowUpperPeriod = optInJawPeriod;
       }
-      backTeethLower = 0;
-      backLips = 0;
       if( optInTeethShift > optInLipsShift ) {
-         backTeethLower = optInTeethShift - optInLipsShift;
+         backLower = optInTeethShift - optInLipsShift;
+         lateLowerPeriod = optInTeethPeriod;
+         nowLowerPeriod = optInLipsPeriod;
       } else {
-         backLips = optInLipsShift - optInTeethShift;
+         backLower = optInLipsShift - optInTeethShift;
+         lateLowerPeriod = optInLipsPeriod;
+         nowLowerPeriod = optInTeethPeriod;
       }
-      maxBack = backJaw + backTeethUpper;
-      if( backTeethLower + backLips > maxBack ) {
-         maxBack = backTeethLower + backLips;
+      lateUpperBeta = (double)(lateUpperPeriod - 1) / (double)lateUpperPeriod;
+      lateUpperAlpha = 1.0 - lateUpperBeta;
+      nowUpperBeta = (double)(nowUpperPeriod - 1) / (double)nowUpperPeriod;
+      nowUpperAlpha = 1.0 - nowUpperBeta;
+      lateLowerBeta = (double)(lateLowerPeriod - 1) / (double)lateLowerPeriod;
+      lateLowerAlpha = 1.0 - lateLowerBeta;
+      nowLowerBeta = (double)(nowLowerPeriod - 1) / (double)nowLowerPeriod;
+      nowLowerAlpha = 1.0 - nowLowerBeta;
+      lateUpperIdx = startIdx - backUpper;
+      lateLowerIdx = startIdx - backLower;
+      today = rmaLookback(lateUpperPeriod);
+      today = lateUpperIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < lateUpperPeriod; i += 1 ) {
+         periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
       }
-      mpStartIdx = startIdx - lookbackTotal;
-      localStart = lookbackTotal;
-      localEnd = endIdx - mpStartIdx;
-      nbElement = endIdx - startIdx + 1;
-      tempMP = new double[(int)((endIdx - mpStartIdx + 1) * 1)];
-      tempA = new double[(int)((nbElement + maxBack) * 1)];
-      tempB = new double[(int)((nbElement + maxBack) * 1)];
-      OutRange _xr0 = medprice(mpStartIdx, endIdx, inHigh, inLow, tempMP);
-      tempBegIdx.value = _xr0.begIdx();
-      tempNbElement.value = _xr0.count();
-      retCode = RetCode.SUCCESS;
-      OutRange _xr1 = rma(localStart - backJaw, localEnd, tempMP, optInJawPeriod, tempA);
-      tempBegIdx.value = _xr1.begIdx();
-      tempNbElement.value = _xr1.count();
-      retCode = RetCode.SUCCESS;
-      OutRange _xr2 = rma(localStart - backTeethUpper, localEnd, tempMP, optInTeethPeriod, tempB);
-      tempBegIdx.value = _xr2.begIdx();
-      tempNbElement.value = _xr2.count();
-      retCode = RetCode.SUCCESS;
-      for( i = 0; i < nbElement; i += 1 ) {
-         outUpper[i] = Math.abs(tempA[i] - tempB[i]);
+      lateUpper = periodTotal / lateUpperPeriod;
+      while( today <= lateUpperIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         lateUpper = Math.fma(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+         today += 1;
       }
-      OutRange _xr3 = rma(localStart - backTeethLower, localEnd, tempMP, optInTeethPeriod, tempA);
-      tempBegIdx.value = _xr3.begIdx();
-      tempNbElement.value = _xr3.count();
-      retCode = RetCode.SUCCESS;
-      OutRange _xr4 = rma(localStart - backLips, localEnd, tempMP, optInLipsPeriod, tempB);
-      tempBegIdx.value = _xr4.begIdx();
-      tempNbElement.value = _xr4.count();
-      retCode = RetCode.SUCCESS;
-      for( i = 0; i < nbElement; i += 1 ) {
-         outLower[i] = (tempA[i] < tempB[i]) ? tempA[i] - tempB[i] : tempB[i] - tempA[i];
+      today = rmaLookback(nowUpperPeriod);
+      today = startIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < nowUpperPeriod; i += 1 ) {
+         periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
+      }
+      nowUpper = periodTotal / nowUpperPeriod;
+      while( today <= startIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         nowUpper = Math.fma(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+         today += 1;
+      }
+      today = rmaLookback(lateLowerPeriod);
+      today = lateLowerIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < lateLowerPeriod; i += 1 ) {
+         periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
+      }
+      lateLower = periodTotal / lateLowerPeriod;
+      while( today <= lateLowerIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         lateLower = Math.fma(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+         today += 1;
+      }
+      today = rmaLookback(nowLowerPeriod);
+      today = startIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < nowLowerPeriod; i += 1 ) {
+         periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
+      }
+      nowLower = periodTotal / nowLowerPeriod;
+      while( today <= startIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         nowLower = Math.fma(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+         today += 1;
+      }
+      outUpper[0] = Math.abs(lateUpper - nowUpper);
+      spread = lateLower - nowLower;
+      negSpread = nowLower - lateLower;
+      outLower[0] = (spread < negSpread) ? spread : negSpread;
+      outIdx = 1;
+      lateUpperIdx += 1;
+      lateLowerIdx += 1;
+      while( today <= endIdx ) {
+         medianPrice = ((double)inHigh[lateUpperIdx] + (double)inLow[lateUpperIdx]) / 2.0;
+         lateUpper = Math.fma(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+         lateUpperIdx += 1;
+         medianPrice = ((double)inHigh[lateLowerIdx] + (double)inLow[lateLowerIdx]) / 2.0;
+         lateLower = Math.fma(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+         lateLowerIdx += 1;
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         nowUpper = Math.fma(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+         nowLower = Math.fma(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+         today += 1;
+         outUpper[outIdx] = Math.abs(lateUpper - nowUpper);
+         spread = lateLower - nowLower;
+         negSpread = nowLower - lateLower;
+         outLower[outIdx] = (spread < negSpread) ? spread : negSpread;
+         outIdx += 1;
       }
       outBegIdx.value = startIdx;
-      outNBElement.value = nbElement;
+      outNBElement.value = outIdx;
       return RetCode.SUCCESS ;
    }
    /**
@@ -694,25 +825,26 @@
       private int optInTeethShift;
       private int optInLipsPeriod;
       private int optInLipsShift;
+      private double lateUpper;
+      private double lateUpperAlpha;
+      private double lateUpperBeta;
+      private double nowUpper;
+      private double nowUpperAlpha;
+      private double nowUpperBeta;
+      private double lateLower;
+      private double lateLowerAlpha;
+      private double lateLowerBeta;
+      private double nowLower;
+      private double nowLowerAlpha;
+      private double nowLowerBeta;
+      private int ringPos_lateLowerIdx;
+      private int ringCap_lateLowerIdx;
+      private double[] ring_lateLowerIdx_derived;
+      private int ringPos_lateUpperIdx;
+      private int ringCap_lateUpperIdx;
+      private double[] ring_lateUpperIdx_derived;
       private double cur_outUpper;
       private double cur_outLower;
-      private int lagPos0;
-      private int lagCap0;
-      private double[] lagBuf0;
-      private int lagPos1;
-      private int lagCap1;
-      private double[] lagBuf1;
-      private int lagPos2;
-      private int lagCap2;
-      private double[] lagBuf2;
-      private int lagPos3;
-      private int lagCap3;
-      private double[] lagBuf3;
-      private MedpriceStream sub0;
-      private RmaStream sub1;
-      private RmaStream sub2;
-      private RmaStream sub3;
-      private RmaStream sub4;
       private int outRangeBegIdx;
       private int outRangeCount;
 
@@ -760,25 +892,26 @@
          this.optInTeethShift = other.optInTeethShift;
          this.optInLipsPeriod = other.optInLipsPeriod;
          this.optInLipsShift = other.optInLipsShift;
+         this.lateUpper = other.lateUpper;
+         this.lateUpperAlpha = other.lateUpperAlpha;
+         this.lateUpperBeta = other.lateUpperBeta;
+         this.nowUpper = other.nowUpper;
+         this.nowUpperAlpha = other.nowUpperAlpha;
+         this.nowUpperBeta = other.nowUpperBeta;
+         this.lateLower = other.lateLower;
+         this.lateLowerAlpha = other.lateLowerAlpha;
+         this.lateLowerBeta = other.lateLowerBeta;
+         this.nowLower = other.nowLower;
+         this.nowLowerAlpha = other.nowLowerAlpha;
+         this.nowLowerBeta = other.nowLowerBeta;
+         this.ringPos_lateLowerIdx = other.ringPos_lateLowerIdx;
+         this.ringCap_lateLowerIdx = other.ringCap_lateLowerIdx;
+         this.ring_lateLowerIdx_derived = other.ring_lateLowerIdx_derived.clone();
+         this.ringPos_lateUpperIdx = other.ringPos_lateUpperIdx;
+         this.ringCap_lateUpperIdx = other.ringCap_lateUpperIdx;
+         this.ring_lateUpperIdx_derived = other.ring_lateUpperIdx_derived.clone();
          this.cur_outUpper = other.cur_outUpper;
          this.cur_outLower = other.cur_outLower;
-         this.lagPos0 = other.lagPos0;
-         this.lagCap0 = other.lagCap0;
-         this.lagBuf0 = other.lagBuf0.clone();
-         this.lagPos1 = other.lagPos1;
-         this.lagCap1 = other.lagCap1;
-         this.lagBuf1 = other.lagBuf1.clone();
-         this.lagPos2 = other.lagPos2;
-         this.lagCap2 = other.lagCap2;
-         this.lagBuf2 = other.lagBuf2.clone();
-         this.lagPos3 = other.lagPos3;
-         this.lagCap3 = other.lagCap3;
-         this.lagBuf3 = other.lagBuf3.clone();
-         this.sub0 = new MedpriceStream(other.sub0);
-         this.sub1 = new RmaStream(other.sub1);
-         this.sub2 = new RmaStream(other.sub2);
-         this.sub3 = new RmaStream(other.sub3);
-         this.sub4 = new RmaStream(other.sub4);
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -826,41 +959,38 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("GATOR peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          GatorStream sp = this;
-         double cur_tempMP = 0.0;
-         double cur_tempA = 0.0;
-         double cur_tempB = 0.0;
-         double cur_outUpper = 0.0;
-         double cur_outLower = 0.0;
-         double lagIn0 = 0.0;
-         double lagTap0_0 = 0.0;
-         double lagIn1 = 0.0;
-         double lagTap1_0 = 0.0;
-         double lagIn2 = 0.0;
-         double lagTap2_0 = 0.0;
-         double lagIn3 = 0.0;
-         double lagTap3_0 = 0.0;
-         /* Pipeline the new bar through the sub-streams (batch tail order). */
-         cur_tempMP = sp.sub0.peek(inHigh, inLow);
-         cur_tempA = sp.sub1.peek(cur_tempMP);
-         lagIn0 = cur_tempA;
-         cur_tempB = sp.sub2.peek(cur_tempMP);
-         lagIn1 = cur_tempB;
-         /* Combine map (batch tail, per bar). */
-         lagTap0_0 = sp.lagBuf0[sp.lagPos0];
-         lagTap0_0 = (sp.lagCap0 == 0) ? lagIn0 : lagTap0_0;
-         lagTap1_0 = sp.lagBuf1[sp.lagPos1];
-         lagTap1_0 = (sp.lagCap1 == 0) ? lagIn1 : lagTap1_0;
-         cur_outUpper = Math.abs(lagTap0_0 - lagTap1_0);
-         cur_tempA = sp.sub3.peek(cur_tempMP);
-         lagIn2 = cur_tempA;
-         cur_tempB = sp.sub4.peek(cur_tempMP);
-         lagIn3 = cur_tempB;
-         /* Combine map (batch tail, per bar). */
-         lagTap2_0 = sp.lagBuf2[sp.lagPos2];
-         lagTap2_0 = (sp.lagCap2 == 0) ? lagIn2 : lagTap2_0;
-         lagTap3_0 = sp.lagBuf3[sp.lagPos3];
-         lagTap3_0 = (sp.lagCap3 == 0) ? lagIn3 : lagTap3_0;
-         cur_outLower = (lagTap2_0 < lagTap3_0) ? lagTap2_0 - lagTap3_0 : lagTap3_0 - lagTap2_0;
+         double medianPrice;
+         double spread;
+         double negSpread;
+         double cur_outLower;
+         double cur_outUpper;
+         double lateLower = sp.lateLower;
+         double lateUpper = sp.lateUpper;
+         double nowLower = sp.nowLower;
+         double nowUpper = sp.nowUpper;
+         int pkSlot0 = -1;
+         double pkVal0 = 0.0;
+         int pkSlot1 = -1;
+         double pkVal1 = 0.0;
+         if( sp.ringCap_lateLowerIdx == 0 ) {
+            pkSlot0 = 0;
+            pkVal0 = (inHigh + inLow) / 2.0;
+         }
+         if( sp.ringCap_lateUpperIdx == 0 ) {
+            pkSlot1 = 0;
+            pkVal1 = (inHigh + inLow) / 2.0;
+         }
+         medianPrice = (sp.ringPos_lateUpperIdx != pkSlot1) ? sp.ring_lateUpperIdx_derived[sp.ringPos_lateUpperIdx] : pkVal1;
+         lateUpper = Math.fma(sp.lateUpperBeta, lateUpper, sp.lateUpperAlpha * medianPrice);
+         medianPrice = (sp.ringPos_lateLowerIdx != pkSlot0) ? sp.ring_lateLowerIdx_derived[sp.ringPos_lateLowerIdx] : pkVal0;
+         lateLower = Math.fma(sp.lateLowerBeta, lateLower, sp.lateLowerAlpha * medianPrice);
+         medianPrice = (inHigh + inLow) / 2.0;
+         nowUpper = Math.fma(sp.nowUpperBeta, nowUpper, sp.nowUpperAlpha * medianPrice);
+         nowLower = Math.fma(sp.nowLowerBeta, nowLower, sp.nowLowerAlpha * medianPrice);
+         cur_outUpper = Math.abs(lateUpper - nowUpper);
+         spread = lateLower - nowLower;
+         negSpread = nowLower - lateLower;
+         cur_outLower = (spread < negSpread) ? spread : negSpread;
          out.upper = cur_outUpper;
          out.lower = cur_outLower;
       }
@@ -917,95 +1047,69 @@
    }
    private void gatorStepImpl( GatorStream sp, double inHigh, double inLow )
    {
-      double cur_tempMP = 0.0;
-      double cur_tempA = 0.0;
-      double cur_tempB = 0.0;
-      double cur_outUpper = 0.0;
-      double cur_outLower = 0.0;
-      double lagIn0 = 0.0;
-      double lagTap0_0 = 0.0;
-      double lagIn1 = 0.0;
-      double lagTap1_0 = 0.0;
-      double lagIn2 = 0.0;
-      double lagTap2_0 = 0.0;
-      double lagIn3 = 0.0;
-      double lagTap3_0 = 0.0;
-      int lagCapL0 = 0;
-      int lagPosL0 = 0;
-      int lagCapL1 = 0;
-      int lagPosL1 = 0;
-      int lagCapL2 = 0;
-      int lagPosL2 = 0;
-      int lagCapL3 = 0;
-      int lagPosL3 = 0;
-      /* Pipeline the new bar through the sub-streams (batch tail order). */
-      cur_tempMP = sp.sub0.update(inHigh, inLow);
-      cur_tempA = sp.sub1.update(cur_tempMP);
-      lagIn0 = cur_tempA;
-      cur_tempB = sp.sub2.update(cur_tempMP);
-      lagIn1 = cur_tempB;
-      /* Combine map (batch tail, per bar). */
-      lagTap0_0 = sp.lagBuf0[sp.lagPos0];
-      lagTap0_0 = (sp.lagCap0 == 0) ? lagIn0 : lagTap0_0;
-      lagTap1_0 = sp.lagBuf1[sp.lagPos1];
-      lagTap1_0 = (sp.lagCap1 == 0) ? lagIn1 : lagTap1_0;
-      cur_outUpper = Math.abs(lagTap0_0 - lagTap1_0);
-      cur_tempA = sp.sub3.update(cur_tempMP);
-      lagIn2 = cur_tempA;
-      cur_tempB = sp.sub4.update(cur_tempMP);
-      lagIn3 = cur_tempB;
-      /* Combine map (batch tail, per bar). */
-      lagTap2_0 = sp.lagBuf2[sp.lagPos2];
-      lagTap2_0 = (sp.lagCap2 == 0) ? lagIn2 : lagTap2_0;
-      lagTap3_0 = sp.lagBuf3[sp.lagPos3];
-      lagTap3_0 = (sp.lagCap3 == 0) ? lagIn3 : lagTap3_0;
-      cur_outLower = (lagTap2_0 < lagTap3_0) ? lagTap2_0 - lagTap3_0 : lagTap3_0 - lagTap2_0;
-      lagCapL0 = sp.lagCap0;
-      lagPosL0 = sp.lagPos0;
-      sp.lagBuf0[lagPosL0] = lagIn0;
-      lagPosL0 = lagPosL0 + 1;
-      lagPosL0 = lagPosL0 & (lagPosL0 - lagCapL0 >> 31);
-      sp.lagPos0 = lagPosL0;
-      lagCapL1 = sp.lagCap1;
-      lagPosL1 = sp.lagPos1;
-      sp.lagBuf1[lagPosL1] = lagIn1;
-      lagPosL1 = lagPosL1 + 1;
-      lagPosL1 = lagPosL1 & (lagPosL1 - lagCapL1 >> 31);
-      sp.lagPos1 = lagPosL1;
-      lagCapL2 = sp.lagCap2;
-      lagPosL2 = sp.lagPos2;
-      sp.lagBuf2[lagPosL2] = lagIn2;
-      lagPosL2 = lagPosL2 + 1;
-      lagPosL2 = lagPosL2 & (lagPosL2 - lagCapL2 >> 31);
-      sp.lagPos2 = lagPosL2;
-      lagCapL3 = sp.lagCap3;
-      lagPosL3 = sp.lagPos3;
-      sp.lagBuf3[lagPosL3] = lagIn3;
-      lagPosL3 = lagPosL3 + 1;
-      lagPosL3 = lagPosL3 & (lagPosL3 - lagCapL3 >> 31);
-      sp.lagPos3 = lagPosL3;
-      sp.cur_outUpper = cur_outUpper;
-      sp.cur_outLower = cur_outLower;
+      double medianPrice;
+      double spread;
+      double negSpread;
+      int ringPosL_lateLowerIdx;
+      int ringPosL_lateUpperIdx;
+      if( sp.ringCap_lateLowerIdx == 0 ) {
+         sp.ring_lateLowerIdx_derived[0] = (inHigh + inLow) / 2.0;
+      }
+      if( sp.ringCap_lateUpperIdx == 0 ) {
+         sp.ring_lateUpperIdx_derived[0] = (inHigh + inLow) / 2.0;
+      }
+      medianPrice = sp.ring_lateUpperIdx_derived[sp.ringPos_lateUpperIdx];
+      sp.lateUpper = Math.fma(sp.lateUpperBeta, sp.lateUpper, sp.lateUpperAlpha * medianPrice);
+      medianPrice = sp.ring_lateLowerIdx_derived[sp.ringPos_lateLowerIdx];
+      sp.lateLower = Math.fma(sp.lateLowerBeta, sp.lateLower, sp.lateLowerAlpha * medianPrice);
+      medianPrice = (inHigh + inLow) / 2.0;
+      sp.nowUpper = Math.fma(sp.nowUpperBeta, sp.nowUpper, sp.nowUpperAlpha * medianPrice);
+      sp.nowLower = Math.fma(sp.nowLowerBeta, sp.nowLower, sp.nowLowerAlpha * medianPrice);
+      sp.cur_outUpper = Math.abs(sp.lateUpper - sp.nowUpper);
+      spread = sp.lateLower - sp.nowLower;
+      negSpread = sp.nowLower - sp.lateLower;
+      sp.cur_outLower = (spread < negSpread) ? spread : negSpread;
+      ringPosL_lateLowerIdx = sp.ringPos_lateLowerIdx;
+      sp.ring_lateLowerIdx_derived[ringPosL_lateLowerIdx] = medianPrice;
+      ringPosL_lateLowerIdx = ringPosL_lateLowerIdx + 1;
+      ringPosL_lateLowerIdx = ringPosL_lateLowerIdx & (ringPosL_lateLowerIdx - sp.ringCap_lateLowerIdx >> 31);
+      sp.ringPos_lateLowerIdx = ringPosL_lateLowerIdx;
+      ringPosL_lateUpperIdx = sp.ringPos_lateUpperIdx;
+      sp.ring_lateUpperIdx_derived[ringPosL_lateUpperIdx] = medianPrice;
+      ringPosL_lateUpperIdx = ringPosL_lateUpperIdx + 1;
+      ringPosL_lateUpperIdx = ringPosL_lateUpperIdx & (ringPosL_lateUpperIdx - sp.ringCap_lateUpperIdx >> 31);
+      sp.ringPos_lateUpperIdx = ringPosL_lateUpperIdx;
    }
    private RetCode gatorOpenImpl( GatorStream sp, double inHigh[], double inLow[], int startIdx, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, MInteger outBegIdx, MInteger outNBElement, double outUpper[], double outLower[], int outStride )
    {
-      RetCode retCode;
+      int today;
       int i;
-      int nbElement;
-      int maxBack;
+      int outIdx;
       int lookbackTotal;
-      int mpStartIdx;
-      int localStart;
-      int localEnd;
-      int backJaw;
-      int backTeethUpper;
-      int backTeethLower;
-      int backLips;
-      MInteger tempBegIdx = new MInteger();
-      MInteger tempNbElement = new MInteger();
-      double[] tempMP;
-      double[] tempA;
-      double[] tempB;
+      int backUpper;
+      int backLower;
+      int lateUpperIdx;
+      int lateLowerIdx;
+      int lateUpperPeriod;
+      int nowUpperPeriod;
+      int lateLowerPeriod;
+      int nowLowerPeriod;
+      double medianPrice = 0;
+      double periodTotal;
+      double lateUpper;
+      double lateUpperAlpha;
+      double lateUpperBeta;
+      double nowUpper;
+      double nowUpperAlpha;
+      double nowUpperBeta;
+      double lateLower;
+      double lateLowerAlpha;
+      double lateLowerBeta;
+      double nowLower;
+      double nowLowerAlpha;
+      double nowLowerBeta;
+      double spread;
+      double negSpread;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -1049,154 +1153,157 @@
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      if( historyLen < gatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift) + 1 ) {
-         return RetCode.INSUFFICIENT_HISTORY;
-      }
-      double[] sc_outUpper = outStride == 1 ? outUpper : new double[historyLen];
-      double[] sc_outLower = outStride == 1 ? outLower : new double[historyLen];
-      int lagPos0 = 0;
-      int lagCap0 = 0;
-      double[] lagBuf0 = null;
-      int lagPos1 = 0;
-      int lagCap1 = 0;
-      double[] lagBuf1 = null;
-      int lagPos2 = 0;
-      int lagCap2 = 0;
-      double[] lagBuf2 = null;
-      int lagPos3 = 0;
-      int lagCap3 = 0;
-      double[] lagBuf3 = null;
-      int lagD0_0 = 0;
-      int lagD1_0 = 0;
-      int lagD2_0 = 0;
-      int lagD3_0 = 0;
-      int lagNb0 = 0;
-      int lagNb1 = 0;
-      int lagNb2 = 0;
-      int lagNb3 = 0;
       lookbackTotal = gatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
       /* Return before touching anything, so that an input which stops short of
        * endIdx is never read past its end.
        */
-      if( lookbackTotal > endIdx ) {
+      if( startIdx > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
-      if( startIdx < lookbackTotal ) {
-         startIdx = lookbackTotal;
-      }
-      backJaw = 0;
-      backTeethUpper = 0;
+      /* In each histogram one line is read back (late) and the other is read at
+       * the output's own bar (now). Both outputs are symmetric in the two.
+       */
       if( optInJawShift > optInTeethShift ) {
-         backJaw = optInJawShift - optInTeethShift;
+         backUpper = optInJawShift - optInTeethShift;
+         lateUpperPeriod = optInJawPeriod;
+         nowUpperPeriod = optInTeethPeriod;
       } else {
-         backTeethUpper = optInTeethShift - optInJawShift;
+         backUpper = optInTeethShift - optInJawShift;
+         lateUpperPeriod = optInTeethPeriod;
+         nowUpperPeriod = optInJawPeriod;
       }
-      backTeethLower = 0;
-      backLips = 0;
       if( optInTeethShift > optInLipsShift ) {
-         backTeethLower = optInTeethShift - optInLipsShift;
+         backLower = optInTeethShift - optInLipsShift;
+         lateLowerPeriod = optInTeethPeriod;
+         nowLowerPeriod = optInLipsPeriod;
       } else {
-         backLips = optInLipsShift - optInTeethShift;
+         backLower = optInLipsShift - optInTeethShift;
+         lateLowerPeriod = optInLipsPeriod;
+         nowLowerPeriod = optInTeethPeriod;
       }
-      maxBack = backJaw + backTeethUpper;
-      if( backTeethLower + backLips > maxBack ) {
-         maxBack = backTeethLower + backLips;
-      }
-      mpStartIdx = startIdx - lookbackTotal;
-      localStart = lookbackTotal;
-      localEnd = endIdx - mpStartIdx;
-      nbElement = endIdx - startIdx + 1;
-      tempMP = new double[(int)((endIdx - mpStartIdx + 1) * 1)];
-      tempA = new double[(int)((nbElement + maxBack) * 1)];
-      tempB = new double[(int)((nbElement + maxBack) * 1)];
-      /* Every price is consumed here, before any output is written: an output
-       * may be aliased onto inHigh or inLow.
+      /* Each line is exactly TA_RMA over the median price, bit for bit: keep
+       * rma.c's weights, seed order and one-statement step. Each seeds at its own
+       * lookback before the first bar it is read at, so from a given first output
+       * bar neither histogram depends on the line it does not read; the teeth is
+       * therefore advanced once per histogram.
        */
-      /* Sub-stream 0: medprice over `inHigh, inLow`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      MedpriceStream sub0 = medpriceOpenAndFillInternal(inHigh, inLow, mpStartIdx, tempBegIdx, tempNbElement, tempMP);
-      retCode = RetCode.SUCCESS;
-      /* Each leg is its own rma call starting at its read-back bar and seeded at
-       * its own lookback before that, so from a given first output bar neither
-       * histogram depends on the line it does not read; the teeth is therefore
-       * computed once per histogram. A leg read back by `back` bars starts that
-       * many bars early, so element i of its buffer is the bar the output's
-       * element i pairs it with.
+      lateUpperBeta = (double)(lateUpperPeriod - 1) / (double)lateUpperPeriod;
+      lateUpperAlpha = 1.0 - lateUpperBeta;
+      nowUpperBeta = (double)(nowUpperPeriod - 1) / (double)nowUpperPeriod;
+      nowUpperAlpha = 1.0 - nowUpperBeta;
+      lateLowerBeta = (double)(lateLowerPeriod - 1) / (double)lateLowerPeriod;
+      lateLowerAlpha = 1.0 - lateLowerBeta;
+      nowLowerBeta = (double)(nowLowerPeriod - 1) / (double)nowLowerPeriod;
+      nowLowerAlpha = 1.0 - nowLowerBeta;
+      lateUpperIdx = startIdx - backUpper;
+      lateLowerIdx = startIdx - backLower;
+      today = rmaLookback(lateUpperPeriod);
+      today = lateUpperIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < lateUpperPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      lateUpper = periodTotal / lateUpperPeriod;
+      while( today <= lateUpperIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         lateUpper = Math.fma(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+         today += 1;
+      }
+      today = rmaLookback(nowUpperPeriod);
+      today = startIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < nowUpperPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      nowUpper = periodTotal / nowUpperPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         nowUpper = Math.fma(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+         today += 1;
+      }
+      today = rmaLookback(lateLowerPeriod);
+      today = lateLowerIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < lateLowerPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      lateLower = periodTotal / lateLowerPeriod;
+      while( today <= lateLowerIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         lateLower = Math.fma(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+         today += 1;
+      }
+      today = rmaLookback(nowLowerPeriod);
+      today = startIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < nowLowerPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      nowLower = periodTotal / nowLowerPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         nowLower = Math.fma(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+         today += 1;
+      }
+      /* An output may be aliased onto inHigh or inLow: no store lands on a bar
+       * still to be read. A zero spread must come out +0.0. Keep the select: gcc
+       * folds the literal 0.0 - fabs(x) into -fabs(x), which is -0.0 there. The
+       * smaller of the two differences is a single min; choosing which one to
+       * compute is a branch.
        */
-      /* Sub-stream 1: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      RmaStream sub1 = rmaOpenAndFillInternal(java.util.Arrays.copyOfRange(tempMP, 0, (localEnd) + 1), localStart - backJaw, optInJawPeriod, tempBegIdx, tempNbElement, tempA);
-      retCode = RetCode.SUCCESS;
-      lagNb0 = tempNbElement.value;
-      /* Sub-stream 2: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      RmaStream sub2 = rmaOpenAndFillInternal(java.util.Arrays.copyOfRange(tempMP, 0, (localEnd) + 1), localStart - backTeethUpper, optInTeethPeriod, tempBegIdx, tempNbElement, tempB);
-      retCode = RetCode.SUCCESS;
-      lagNb1 = tempNbElement.value;
-      if( nbElement < 1 ) {
-         return RetCode.INSUFFICIENT_HISTORY;
-      }
-      lagD0_0 = lagNb0 - nbElement;
-      if( lagD0_0 < 0 || lagD0_0 > lagNb0 - 1 ) {
-         return RetCode.INTERNAL_ERROR;
-      }
-      lagD1_0 = lagNb1 - nbElement;
-      if( lagD1_0 < 0 || lagD1_0 > lagNb1 - 1 ) {
-         return RetCode.INTERNAL_ERROR;
-      }
-      lagCap0 = lagD0_0;
-      lagBuf0 = new double[Math.max(lagCap0, 1)];
-      System.arraycopy(tempA, lagNb0 - lagCap0, lagBuf0, 0, lagCap0);
-      lagPos0 = 0;
-      lagCap1 = lagD1_0;
-      lagBuf1 = new double[Math.max(lagCap1, 1)];
-      System.arraycopy(tempB, lagNb1 - lagCap1, lagBuf1, 0, lagCap1);
-      lagPos1 = 0;
-      for( i = 0; i < nbElement; i += 1 ) {
-         sc_outUpper[i] = Math.abs(tempA[i] - tempB[i]);
-      }
-      /* Sub-stream 3: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      RmaStream sub3 = rmaOpenAndFillInternal(java.util.Arrays.copyOfRange(tempMP, 0, (localEnd) + 1), localStart - backTeethLower, optInTeethPeriod, tempBegIdx, tempNbElement, tempA);
-      retCode = RetCode.SUCCESS;
-      lagNb2 = tempNbElement.value;
-      /* Sub-stream 4: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      RmaStream sub4 = rmaOpenAndFillInternal(java.util.Arrays.copyOfRange(tempMP, 0, (localEnd) + 1), localStart - backLips, optInLipsPeriod, tempBegIdx, tempNbElement, tempB);
-      retCode = RetCode.SUCCESS;
-      lagNb3 = tempNbElement.value;
-      /* A zero spread must come out +0.0. Keep the select: gcc folds the literal
-       * 0.0 - fabs(x) into -fabs(x), which is -0.0 there.
-       */
-      if( nbElement < 1 ) {
-         return RetCode.INSUFFICIENT_HISTORY;
-      }
-      lagD2_0 = lagNb2 - nbElement;
-      if( lagD2_0 < 0 || lagD2_0 > lagNb2 - 1 ) {
-         return RetCode.INTERNAL_ERROR;
-      }
-      lagD3_0 = lagNb3 - nbElement;
-      if( lagD3_0 < 0 || lagD3_0 > lagNb3 - 1 ) {
-         return RetCode.INTERNAL_ERROR;
-      }
-      lagCap2 = lagD2_0;
-      lagBuf2 = new double[Math.max(lagCap2, 1)];
-      System.arraycopy(tempA, lagNb2 - lagCap2, lagBuf2, 0, lagCap2);
-      lagPos2 = 0;
-      lagCap3 = lagD3_0;
-      lagBuf3 = new double[Math.max(lagCap3, 1)];
-      System.arraycopy(tempB, lagNb3 - lagCap3, lagBuf3, 0, lagCap3);
-      lagPos3 = 0;
-      for( i = 0; i < nbElement; i += 1 ) {
-         sc_outLower[i] = (tempA[i] < tempB[i]) ? tempA[i] - tempB[i] : tempB[i] - tempA[i];
+      outUpper[0 * outStride] = Math.abs(lateUpper - nowUpper);
+      spread = lateLower - nowLower;
+      negSpread = nowLower - lateLower;
+      outLower[0 * outStride] = (spread < negSpread) ? spread : negSpread;
+      outIdx = 1;
+      lateUpperIdx += 1;
+      lateLowerIdx += 1;
+      while( today <= endIdx ) {
+         medianPrice = (inHigh[lateUpperIdx] + inLow[lateUpperIdx]) / 2.0;
+         lateUpper = Math.fma(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+         lateUpperIdx += 1;
+         medianPrice = (inHigh[lateLowerIdx] + inLow[lateLowerIdx]) / 2.0;
+         lateLower = Math.fma(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+         lateLowerIdx += 1;
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         nowUpper = Math.fma(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+         nowLower = Math.fma(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+         today += 1;
+         outUpper[outIdx * outStride] = Math.abs(lateUpper - nowUpper);
+         spread = lateLower - nowLower;
+         negSpread = nowLower - lateLower;
+         outLower[outIdx * outStride] = (spread < negSpread) ? spread : negSpread;
+         outIdx += 1;
       }
       outBegIdx.value = startIdx;
-      outNBElement.value = nbElement;
-      /* Capture the live producer state + sub handles. */
-      if( outNBElement.value < 1 ) {
-         return RetCode.INSUFFICIENT_HISTORY;
+      outNBElement.value = outIdx;
+      /* Capture the live batch state into the handle. */
+      int cap_lateLowerIdx = today - lateLowerIdx;
+      if( cap_lateLowerIdx < 0 || cap_lateLowerIdx > historyLen ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      int allocN_lateLowerIdx = (cap_lateLowerIdx > 0)? cap_lateLowerIdx : 1;
+      double[] capRing_lateLowerIdx_derived = new double[allocN_lateLowerIdx];
+      for( int fillJ = historyLen - cap_lateLowerIdx; fillJ < historyLen; fillJ++ ) {
+         capRing_lateLowerIdx_derived[fillJ - (historyLen - cap_lateLowerIdx)] = (inHigh[fillJ] + inLow[fillJ]) / 2.0;
+      }
+      int cap_lateUpperIdx = today - lateUpperIdx;
+      if( cap_lateUpperIdx < 0 || cap_lateUpperIdx > historyLen ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      int allocN_lateUpperIdx = (cap_lateUpperIdx > 0)? cap_lateUpperIdx : 1;
+      double[] capRing_lateUpperIdx_derived = new double[allocN_lateUpperIdx];
+      for( int fillJ = historyLen - cap_lateUpperIdx; fillJ < historyLen; fillJ++ ) {
+         capRing_lateUpperIdx_derived[fillJ - (historyLen - cap_lateUpperIdx)] = (inHigh[fillJ] + inLow[fillJ]) / 2.0;
       }
       sp.optInJawPeriod = optInJawPeriod;
       sp.optInJawShift = optInJawShift;
@@ -1204,25 +1311,26 @@
       sp.optInTeethShift = optInTeethShift;
       sp.optInLipsPeriod = optInLipsPeriod;
       sp.optInLipsShift = optInLipsShift;
-      sp.sub0 = sub0;
-      sp.sub1 = sub1;
-      sp.sub2 = sub2;
-      sp.sub3 = sub3;
-      sp.sub4 = sub4;
-      sp.lagPos0 = lagPos0;
-      sp.lagCap0 = lagCap0;
-      sp.lagBuf0 = lagBuf0;
-      sp.lagPos1 = lagPos1;
-      sp.lagCap1 = lagCap1;
-      sp.lagBuf1 = lagBuf1;
-      sp.lagPos2 = lagPos2;
-      sp.lagCap2 = lagCap2;
-      sp.lagBuf2 = lagBuf2;
-      sp.lagPos3 = lagPos3;
-      sp.lagCap3 = lagCap3;
-      sp.lagBuf3 = lagBuf3;
-      sp.cur_outUpper = sc_outUpper[outNBElement.value - 1];
-      sp.cur_outLower = sc_outLower[outNBElement.value - 1];
+      sp.lateUpper = lateUpper;
+      sp.lateUpperAlpha = lateUpperAlpha;
+      sp.lateUpperBeta = lateUpperBeta;
+      sp.nowUpper = nowUpper;
+      sp.nowUpperAlpha = nowUpperAlpha;
+      sp.nowUpperBeta = nowUpperBeta;
+      sp.lateLower = lateLower;
+      sp.lateLowerAlpha = lateLowerAlpha;
+      sp.lateLowerBeta = lateLowerBeta;
+      sp.nowLower = nowLower;
+      sp.nowLowerAlpha = nowLowerAlpha;
+      sp.nowLowerBeta = nowLowerBeta;
+      sp.ringPos_lateLowerIdx = 0;
+      sp.ringCap_lateLowerIdx = cap_lateLowerIdx;
+      sp.ring_lateLowerIdx_derived = capRing_lateLowerIdx_derived;
+      sp.ringPos_lateUpperIdx = 0;
+      sp.ringCap_lateUpperIdx = cap_lateUpperIdx;
+      sp.ring_lateUpperIdx_derived = capRing_lateUpperIdx_derived;
+      sp.cur_outUpper = outUpper[(outNBElement.value - 1) * outStride];
+      sp.cur_outLower = outLower[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
    }
    /* gatorOpenAndFill anchored at startIdx — the composed-open fusion seam. */

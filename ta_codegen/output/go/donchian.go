@@ -6,6 +6,8 @@
 
 package talib
 
+// Using donchian_ALT1 for TA_ALT={BATCH,GO}
+
 func (c *Core) donchianLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 20
@@ -235,6 +237,8 @@ func (c *Core) DONCHIAN(startIdx, endIdx int, inHigh, inLow []float64, optInTime
 	}
 	return OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }
+
+// Using donchian_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES}
 
 // DONCHIANStream is a live DONCHIAN over a growing series:
 // [DONCHIANStream.Update] takes each new closed bar and returns the values

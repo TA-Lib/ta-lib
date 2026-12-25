@@ -16,18 +16,22 @@
  *  Initial  Name/description
  *  -------------------------------------------------------------------
  *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  *
  * Change history:
  *
- *  MMDDYY BY   Description
+ *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
- *  120802 MF   Template creation.
- *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  120802 MF     Template creation.
+ *  052603 MF     Adapt code to compile with .NET Managed C++
+ *  122326 MF,CC  Reuse the sines and cosines of a cycle period.
  */
 
 // Import types from parent module
 use super::*;
+
+/* Using ht_sine_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 impl Core {
     /// Lookback period for [`Core::ht_sine`]: the number of leading input values consumed before
@@ -190,6 +194,14 @@ impl Core {
         let mut DCPeriod: f64 = 0.0_f64;
         let mut imagPart: f64 = 0.0_f64;
         let mut realPart: f64 = 0.0_f64;
+        let mut local_sinCos: [f64; 2550] = [0.0_f64; 2550];
+        let mut heap_sinCos: Vec<f64> = Vec::new();
+        let mut sinCos: &mut [f64] = &mut [];
+        let mut rowPeriod: [i32; 51 as usize] = [0i32; 51 as usize];
+        let mut row: usize = 0_usize;
+        let mut lastRow: usize = 0_usize;
+        let mut rowStart: usize = 0_usize;
+        let mut k: usize = 0_usize;
         a = 0.0962;
         b = 0.5769;
         // Variable used for the price smoother (a weighted moving average).
@@ -200,6 +212,10 @@ impl Core {
         smoothPrice = &mut local_smoothPrice;
         smoothPrice_Idx = 0;
         // Variable used to calculate the dominant cycle phase
+        // The sine and cosine of the i-th of N angles, at sinCos[row*(row-1) + 2*i],
+        // filled when a bar first needs them. A long call gives each N a row of its
+        // own. A short one holds a single row: a buffer for all of them would cost it
+        // more than it saves.
         // circular buffer already declared
         // The following could be replaced by constant eventually.
         tempReal = (1_f64).atan();
@@ -221,6 +237,20 @@ impl Core {
             return RetCode::Success;
         }
         let inReal = &inReal[..=endIdx];
+        if endIdx - startIdx < 20 {
+            lastRow = 0;
+            i = 100;
+        } else {
+            lastRow = 50;
+            i = 2550;
+        }
+        if i < 1 { return RetCode::InternalError; }
+        if i as usize <= 2550usize {
+            sinCos = &mut local_sinCos[..i as usize];
+        } else {
+            heap_sinCos = vec![0.0_f64; (i) as usize];
+            sinCos = &mut heap_sinCos;
+        }
         *outBegIdx = startIdx;
         // Initialize the price smoother, which is simply a weighted
         // moving average of the price.
@@ -322,9 +352,12 @@ impl Core {
             let _w0 = &mut smoothPrice[i..][.._wn];
             for _wk in 0.._wn {
                 _w0[_wk] = 0.0;
-                i += 1;
             }
         }
+        for i in 0..50 + 1 {
+            rowPeriod[i] = 0;
+        }
+        i = 50 + 1;
         // The code is speed optimized and is most likely very
         // hard to follow if you do not already know well the
         // original algorithm.
@@ -479,16 +512,35 @@ impl Core {
             }
             realPart = 0.0;
             imagPart = 0.0;
+            row = DCPeriodInt as usize;
+            if row > lastRow {
+                row = lastRow;
+            }
+            rowStart = row * (row - 1);
+            if (rowPeriod[row] as i32) != DCPeriodInt {
+                rowPeriod[row] = DCPeriodInt;
+                k = rowStart;
+                // for( i = 0; ((i) as i32) < DCPeriodInt; i += 1 )
+                i = 0;
+                while (i as i32) < DCPeriodInt {
+                    tempReal = (i as f64) * constDeg2RadBy360 / (DCPeriodInt as f64);
+                    sinCos[k + 1] = tempReal.cos();
+                    sinCos[k] = tempReal.sin();
+                    k += 2;
+                    i += 1;
+                }
+            }
             // idx is used to iterate for up to 50 of the last
             // value of smoothPrice.
             idx = smoothPrice_Idx;
+            k = rowStart;
             // for( i = 0; ((i) as i32) < DCPeriodInt; i += 1 )
             i = 0;
             while (i as i32) < DCPeriodInt {
-                tempReal = (i as f64) * constDeg2RadBy360 / (DCPeriodInt as f64);
                 tempReal2 = smoothPrice[idx];
-                realPart += tempReal.sin() * tempReal2;
-                imagPart += tempReal.cos() * tempReal2;
+                realPart += sinCos[k] * tempReal2;
+                imagPart += sinCos[k + 1] * tempReal2;
+                k += 2;
                 if idx == 0 {
                     idx = (50 - 1) as usize;
                 } else {
@@ -668,81 +720,85 @@ struct HtSineStreamState {
     constDeg2RadBy360: f64,
     hilbertIdx: usize,
     period: f64,
-    smoothPrice_Idx: usize,
+    rowPeriod: usize,
     periodWMASum: f64,
-    maxIdx_smoothPrice: usize,
+    smoothPrice_Idx: usize,
     periodWMASub: f64,
-    streamParity: usize,
+    maxIdx_smoothPrice: usize,
     trailingWMAValue: f64,
-    ringPos_trailingWMAIdx: usize,
+    streamParity: usize,
     detrender_Odd: [f64; 3 as usize],
-    ringCap_trailingWMAIdx: usize,
+    ringPos_trailingWMAIdx: usize,
     detrender_Even: [f64; 3 as usize],
-    ring_trailingWMAIdx_inReal: Vec<f64>,
+    ringCap_trailingWMAIdx: usize,
     prev_detrender_Odd: f64,
-    cb_smoothPrice: Vec<f64>,
+    ring_trailingWMAIdx_inReal: Vec<f64>,
     prev_detrender_Even: f64,
-    _pad0: u64,
+    cb_smoothPrice: Vec<f64>,
     prev_detrender_input_Odd: f64,
-    _pad1: u64,
+    _pad0: u64,
     prev_detrender_input_Even: f64,
-    _pad2: u64,
+    _pad1: u64,
     Q1_Odd: [f64; 3 as usize],
-    _pad3: u64,
+    _pad2: u64,
     Q1_Even: [f64; 3 as usize],
-    _pad4: u64,
+    _pad3: u64,
     prev_Q1_Odd: f64,
-    _pad5: u64,
+    _pad4: u64,
     prev_Q1_Even: f64,
-    _pad6: u64,
+    _pad5: u64,
     prev_Q1_input_Odd: f64,
-    _pad7: u64,
+    _pad6: u64,
     prev_Q1_input_Even: f64,
-    _pad8: u64,
+    _pad7: u64,
     jI_Odd: [f64; 3 as usize],
-    _pad9: u64,
+    _pad8: u64,
     jI_Even: [f64; 3 as usize],
-    _pad10: u64,
+    _pad9: u64,
     prev_jI_Odd: f64,
-    _pad11: u64,
+    _pad10: u64,
     prev_jI_Even: f64,
-    _pad12: u64,
+    _pad11: u64,
     prev_jI_input_Odd: f64,
-    _pad13: u64,
+    _pad12: u64,
     prev_jI_input_Even: f64,
-    _pad14: u64,
+    _pad13: u64,
     jQ_Odd: [f64; 3 as usize],
-    _pad15: u64,
+    _pad14: u64,
     jQ_Even: [f64; 3 as usize],
-    _pad16: u64,
+    _pad15: u64,
     prev_jQ_Odd: f64,
-    _pad17: u64,
+    _pad16: u64,
     prev_jQ_Even: f64,
-    _pad18: u64,
+    _pad17: u64,
     prev_jQ_input_Odd: f64,
-    _pad19: u64,
+    _pad18: u64,
     prev_jQ_input_Even: f64,
-    _pad20: u64,
+    _pad19: u64,
     prevQ2: f64,
-    _pad21: u64,
+    _pad20: u64,
     prevI2: f64,
-    _pad22: u64,
+    _pad21: u64,
     Re: f64,
-    _pad23: u64,
+    _pad22: u64,
     Im: f64,
-    _pad24: u64,
+    _pad23: u64,
     I1ForOddPrev2: f64,
-    _pad25: u64,
+    _pad24: u64,
     I1ForOddPrev3: f64,
-    _pad26: u64,
+    _pad25: u64,
     I1ForEvenPrev2: f64,
-    _pad27: u64,
+    _pad26: u64,
     I1ForEvenPrev3: f64,
-    _pad28: u64,
+    _pad27: u64,
     smoothPeriod: f64,
-    _pad29: u64,
+    _pad28: u64,
     DCPhase: f64,
+    _pad29: u64,
+    rowSin: [f64; 50 as usize],
     _pad30: u64,
+    rowCos: [f64; 50 as usize],
+    _pad31: u64,
     cur_outSine: f64,
     cur_outLeadSine: f64,
 }
@@ -794,6 +850,9 @@ struct HtSineStreamState {
     constDeg2RadBy360: f64,
     smoothPeriod: f64,
     DCPhase: f64,
+    rowPeriod: usize,
+    rowSin: [f64; 50 as usize],
+    rowCos: [f64; 50 as usize],
     smoothPrice_Idx: usize,
     maxIdx_smoothPrice: usize,
     streamParity: usize,
@@ -829,6 +888,8 @@ impl Core {
         let mut DCPeriod: f64 = 0.0_f64;
         let mut imagPart: f64 = 0.0_f64;
         let mut realPart: f64 = 0.0_f64;
+        let mut sinAngle: f64 = 0.0_f64;
+        let mut cosAngle: f64 = 0.0_f64;
         let mut ringPosL_trailingWMAIdx: usize = 0_usize;
         let mut ringCapL_trailingWMAIdx: usize = 0_usize;
         adjustedPrevPeriod = fmadd!(0.075 as f64, sp.period, 0.54);
@@ -977,19 +1038,40 @@ impl Core {
         // idx is used to iterate for up to 50 of the last
         // value of smoothPrice.
         idx = sp.smoothPrice_Idx;
-        // for( i = 0; ((i) as i32) < DCPeriodInt; i += 1 )
-        i = 0;
-        while (i as i32) < DCPeriodInt {
-            tempReal = (i as f64) * sp.constDeg2RadBy360 / (DCPeriodInt as f64);
-            tempReal2 = sp.cb_smoothPrice[idx];
-            realPart += tempReal.sin() * tempReal2;
-            imagPart += tempReal.cos() * tempReal2;
-            if idx == 0 {
-                idx = (50 - 1) as usize;
-            } else {
-                idx -= 1;
+        if DCPeriodInt == (sp.rowPeriod as i32) {
+            // for( i = 0; ((i) as i32) < DCPeriodInt; i += 1 )
+            i = 0;
+            while (i as i32) < DCPeriodInt {
+                tempReal2 = sp.cb_smoothPrice[idx];
+                realPart += sp.rowSin[i] * tempReal2;
+                imagPart += sp.rowCos[i] * tempReal2;
+                if idx == 0 {
+                    idx = (50 - 1) as usize;
+                } else {
+                    idx -= 1;
+                }
+                i += 1;
             }
-            i += 1;
+        } else {
+            // for( i = 0; ((i) as i32) < DCPeriodInt; i += 1 )
+            i = 0;
+            while (i as i32) < DCPeriodInt {
+                tempReal = (i as f64) * sp.constDeg2RadBy360 / (DCPeriodInt as f64);
+                sinAngle = tempReal.sin();
+                cosAngle = tempReal.cos();
+                sp.rowSin[i] = sinAngle;
+                sp.rowCos[i] = cosAngle;
+                tempReal2 = sp.cb_smoothPrice[idx];
+                realPart += sinAngle * tempReal2;
+                imagPart += cosAngle * tempReal2;
+                if idx == 0 {
+                    idx = (50 - 1) as usize;
+                } else {
+                    idx -= 1;
+                }
+                i += 1;
+            }
+            sp.rowPeriod = DCPeriodInt as usize;
         }
         tempReal = imagPart.abs();
         if tempReal > 0.0 {
@@ -1134,6 +1216,11 @@ impl Core {
         let mut DCPeriod: f64 = 0.0_f64;
         let mut imagPart: f64 = 0.0_f64;
         let mut realPart: f64 = 0.0_f64;
+        let mut rowPeriod: usize = 0_usize;
+        let mut rowSin: [f64; 50 as usize] = [0.0_f64; 50 as usize];
+        let mut rowCos: [f64; 50 as usize] = [0.0_f64; 50 as usize];
+        let mut sinAngle: f64 = 0.0_f64;
+        let mut cosAngle: f64 = 0.0_f64;
         a = 0.0962;
         b = 0.5769;
         // Variable used for the price smoother (a weighted moving average).
@@ -1144,6 +1231,7 @@ impl Core {
         smoothPrice = vec![0.0_f64; maxIdx_smoothPrice + 1];
         smoothPrice_Idx = 0;
         // Variable used to calculate the dominant cycle phase
+        // The angles of the last DCPeriodInt, which often repeats from bar to bar.
         // circular buffer already declared
         // The following could be replaced by constant eventually.
         tempReal = (1_f64).atan();
@@ -1259,6 +1347,7 @@ impl Core {
         I1ForEvenPrev2 = 0.0;
         I1ForOddPrev2 = I1ForEvenPrev2;
         smoothPeriod = 0.0;
+        rowPeriod = 0;
         // for( i = 0; i < 50; i += 1 )
         i = 0;
         while i < 50 {
@@ -1422,19 +1511,40 @@ impl Core {
             // idx is used to iterate for up to 50 of the last
             // value of smoothPrice.
             idx = smoothPrice_Idx;
-            // for( i = 0; ((i) as i32) < DCPeriodInt; i += 1 )
-            i = 0;
-            while (i as i32) < DCPeriodInt {
-                tempReal = (i as f64) * constDeg2RadBy360 / (DCPeriodInt as f64);
-                tempReal2 = smoothPrice[idx];
-                realPart += tempReal.sin() * tempReal2;
-                imagPart += tempReal.cos() * tempReal2;
-                if idx == 0 {
-                    idx = (50 - 1) as usize;
-                } else {
-                    idx -= 1;
+            if DCPeriodInt == (rowPeriod as i32) {
+                // for( i = 0; ((i) as i32) < DCPeriodInt; i += 1 )
+                i = 0;
+                while (i as i32) < DCPeriodInt {
+                    tempReal2 = smoothPrice[idx];
+                    realPart += rowSin[i] * tempReal2;
+                    imagPart += rowCos[i] * tempReal2;
+                    if idx == 0 {
+                        idx = (50 - 1) as usize;
+                    } else {
+                        idx -= 1;
+                    }
+                    i += 1;
                 }
-                i += 1;
+            } else {
+                // for( i = 0; ((i) as i32) < DCPeriodInt; i += 1 )
+                i = 0;
+                while (i as i32) < DCPeriodInt {
+                    tempReal = (i as f64) * constDeg2RadBy360 / (DCPeriodInt as f64);
+                    sinAngle = tempReal.sin();
+                    cosAngle = tempReal.cos();
+                    rowSin[i] = sinAngle;
+                    rowCos[i] = cosAngle;
+                    tempReal2 = smoothPrice[idx];
+                    realPart += sinAngle * tempReal2;
+                    imagPart += cosAngle * tempReal2;
+                    if idx == 0 {
+                        idx = (50 - 1) as usize;
+                    } else {
+                        idx -= 1;
+                    }
+                    i += 1;
+                }
+                rowPeriod = DCPeriodInt as usize;
             }
             tempReal = imagPart.abs();
             if tempReal > 0.0 {
@@ -1524,6 +1634,9 @@ impl Core {
             constDeg2RadBy360,
             smoothPeriod,
             DCPhase,
+            rowPeriod,
+            rowSin,
+            rowCos,
             smoothPrice_Idx,
             maxIdx_smoothPrice,
             streamParity: historyLen % 2,
@@ -1595,6 +1708,8 @@ impl Core {
             _pad29: 0,
             #[cfg(target_arch = "aarch64")]
             _pad30: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad31: 0,
         };
         Ok(HtSineStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
@@ -1783,6 +1898,8 @@ impl HtSineStream {
             let mut DCPeriod: f64 = 0.0_f64;
             let mut imagPart: f64 = 0.0_f64;
             let mut realPart: f64 = 0.0_f64;
+            let mut sinAngle: f64 = 0.0_f64;
+            let mut cosAngle: f64 = 0.0_f64;
             let mut DCPhase = sp.DCPhase;
             let I1ForEvenPrev3 = sp.I1ForEvenPrev3;
             let I1ForOddPrev3 = sp.I1ForOddPrev3;
@@ -1809,6 +1926,7 @@ impl HtSineStream {
             let mut prev_jQ_Odd = sp.prev_jQ_Odd;
             let prev_jQ_input_Even = sp.prev_jQ_input_Even;
             let prev_jQ_input_Odd = sp.prev_jQ_input_Odd;
+            let rowPeriod = sp.rowPeriod;
             let mut smoothPeriod = sp.smoothPeriod;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
@@ -1930,19 +2048,37 @@ impl HtSineStream {
             // idx is used to iterate for up to 50 of the last
             // value of smoothPrice.
             idx = sp.smoothPrice_Idx;
-            // for( i = 0; ((i) as i32) < DCPeriodInt; i += 1 )
-            i = 0;
-            while (i as i32) < DCPeriodInt {
-                tempReal = (i as f64) * sp.constDeg2RadBy360 / (DCPeriodInt as f64);
-                tempReal2 = if (idx as usize) != pkSlot0 { sp.cb_smoothPrice[idx] } else { pkVal0 };
-                realPart += tempReal.sin() * tempReal2;
-                imagPart += tempReal.cos() * tempReal2;
-                if idx == 0 {
-                    idx = (50 - 1) as usize;
-                } else {
-                    idx -= 1;
+            if DCPeriodInt == (rowPeriod as i32) {
+                // for( i = 0; ((i) as i32) < DCPeriodInt; i += 1 )
+                i = 0;
+                while (i as i32) < DCPeriodInt {
+                    tempReal2 = if (idx as usize) != pkSlot0 { sp.cb_smoothPrice[idx] } else { pkVal0 };
+                    realPart += sp.rowSin[i] * tempReal2;
+                    imagPart += sp.rowCos[i] * tempReal2;
+                    if idx == 0 {
+                        idx = (50 - 1) as usize;
+                    } else {
+                        idx -= 1;
+                    }
+                    i += 1;
                 }
-                i += 1;
+            } else {
+                // for( i = 0; ((i) as i32) < DCPeriodInt; i += 1 )
+                i = 0;
+                while (i as i32) < DCPeriodInt {
+                    tempReal = (i as f64) * sp.constDeg2RadBy360 / (DCPeriodInt as f64);
+                    sinAngle = tempReal.sin();
+                    cosAngle = tempReal.cos();
+                    tempReal2 = if (idx as usize) != pkSlot0 { sp.cb_smoothPrice[idx] } else { pkVal0 };
+                    realPart += sinAngle * tempReal2;
+                    imagPart += cosAngle * tempReal2;
+                    if idx == 0 {
+                        idx = (50 - 1) as usize;
+                    } else {
+                        idx -= 1;
+                    }
+                    i += 1;
+                }
             }
             tempReal = imagPart.abs();
             if tempReal > 0.0 {

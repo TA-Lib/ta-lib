@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/aroonosc.ts';
 export * from '../../func/batch/aroonosc.ts';
 
+const WASM_FROM_BARS = 1000;
+
 /** @internal */
 export function aroonosc(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AroonoscOptions): AroonoscResult {
-  if (engineRoute.mode !== 0) {
-    let routed: AroonoscResult | null;
-    try {
-      routed = aroonoscWasm(prices, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('AROONOSC', aroonoscJs(prices, options));
-    }
+  let routed: AroonoscResult | null;
+  try {
+    routed = aroonoscWasm(prices, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('AROONOSC', aroonoscJs(prices, options));
   }
   return aroonoscJs(prices, options);
 }
@@ -42,19 +42,17 @@ export function aroonoscPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = aroonoscPositionalWasm(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('AROONOSC', aroonoscPositionalJs(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = aroonoscPositionalWasm(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('AROONOSC', aroonoscPositionalJs(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outReal, core));
   }
   return aroonoscPositionalJs(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outReal, core);
 }
@@ -68,6 +66,9 @@ function aroonoscWasm(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const n = seriesLength(inHighArg);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -106,6 +107,9 @@ function aroonoscWasm(prices: { open?: ArrayLike<number> | undefined; high: Arra
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return aroonoscBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, optInTimePeriod, outReal);
   }
@@ -167,6 +171,9 @@ function aroonoscPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayL
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -193,6 +200,9 @@ function aroonoscPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayL
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

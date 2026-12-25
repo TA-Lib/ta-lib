@@ -19,6 +19,7 @@
  *  -------------------------------------------------------------------
  *  KL       Kevin Lin
  *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  * Change history:
  *
@@ -26,6 +27,8 @@
  *  -------------------------------------------------------------------
  *  090526 KL     First version (issue #342).
  *  090326 MF     Drop optInLag; the window ends at the current bar.
+ *  122326 MF,CC  Batch runs the block scan of MIDPRICE, except in Go and
+ *                TypeScript.
  */
 
 TA_LIB_API int TA_DONCHIAN_Lookback( int optInTimePeriod )
@@ -57,17 +60,27 @@ TA_LIB_API TA_RetCode TA_DONCHIAN( int    startIdx,
                                    double        outRealMiddleBand[],
                                    double        outRealLowerBand[] )
 {
+   double local_sufHighest[30];
+   double *sufHighest = &local_sufHighest[0];
+   double local_preHighest[30];
+   double *preHighest = &local_preHighest[0];
+   double local_sufLowest[30];
+   double *sufLowest = &local_sufLowest[0];
+   double local_preLowest[30];
+   double *preLowest = &local_preLowest[0];
    double lowest;
    double highest;
    double tmpLow;
    double tmpHigh;
    int outIdx;
    int nbInitialElementNeeded;
-   int trailingIdx;
-   int lowestIdx;
-   int highestIdx;
    int today;
    int i;
+   int blockStart;
+   int nAvail;
+   int nbSuffix;
+   int m;
+   int blockNext;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -126,72 +139,216 @@ TA_LIB_API TA_RetCode TA_DONCHIAN( int    startIdx,
       return TA_SUCCESS;
    }
    /* Proceed with the calculation for the requested range.
-    * Note that this algorithm allows the input and
-    * output to be the same buffer: every position written (outIdx) sits
-    * at or below trailingIdx, the oldest position any later bar reads.
-    *
-    * The highest high and lowest low of the window are cached with their
-    * indices; the window is rescanned only when a cached extremum drops
-    * out of it (same approach as MIN/MAX/WILLR and MIDPRICE).
+    * Same block scan as MIDPRICE: every scratch array holds copies, so input
+    * and output may alias.
     */
    outIdx = 0;
    today = startIdx;
-   trailingIdx = startIdx - nbInitialElementNeeded;
-   highestIdx = -1;
-   highest = 0.0;
-   lowestIdx = -1;
-   lowest = 0.0;
-   while( today <= endIdx )
+   /* A short window, or one bar, costs less rescanned. */
+   if( optInTimePeriod < 5 || startIdx == endIdx )
    {
-      tmpHigh = inHigh[today];
-      tmpLow = inLow[today];
-      if( highestIdx < trailingIdx )
+      while( today <= endIdx )
       {
-         highestIdx = trailingIdx;
-         highest = inHigh[highestIdx];
-         i = highestIdx;
-         TA_UNROLL(4)
-         while( ++i <= today )
+         i = today;
+         highest = inHigh[i];
+         lowest = inLow[i];
+         while( i > today - nbInitialElementNeeded )
          {
+            i -= 1;
             tmpHigh = inHigh[i];
             if( tmpHigh > highest )
             {
-               highestIdx = i;
                highest = tmpHigh;
             }
-         }
-      } else if( tmpHigh >= highest )
-      {
-         highestIdx = today;
-         highest = tmpHigh;
-      }
-      if( lowestIdx < trailingIdx )
-      {
-         lowestIdx = trailingIdx;
-         lowest = inLow[lowestIdx];
-         i = lowestIdx;
-         TA_UNROLL(4)
-         while( ++i <= today )
-         {
             tmpLow = inLow[i];
             if( tmpLow < lowest )
             {
-               lowestIdx = i;
                lowest = tmpLow;
             }
          }
-      } else if( tmpLow <= lowest )
+         outRealUpperBand[outIdx] = highest;
+         outRealLowerBand[outIdx] = lowest;
+         outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
+         outIdx += 1;
+         today += 1;
+      }
+      *outBegIdx= startIdx;
+      *outNBElement= outIdx;
+      return TA_SUCCESS;
+   }
+   /* A suffix is read by a later bar of the block only: a call of few bars
+    * needs few, and no allocation.
+    */
+   nbSuffix = endIdx - startIdx;
+   if( nbSuffix > nbInitialElementNeeded )
+   {
+      nbSuffix = nbInitialElementNeeded;
+   }
+   if( (nbSuffix + 1) < 1 ) return TA_INTERNAL_ERROR(601);
+   if( (int)(nbSuffix + 1) > (int)(sizeof(local_sufHighest)/sizeof(double)) )
+   {
+      sufHighest = TA_Malloc( sizeof(double)*(nbSuffix + 1) );
+      if( !sufHighest )
       {
-         lowestIdx = today;
-         lowest = tmpLow;
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      sufHighest = &local_sufHighest[0];
+   }
+   if( (nbSuffix + 1) < 1 ) return TA_INTERNAL_ERROR(602);
+   if( (int)(nbSuffix + 1) > (int)(sizeof(local_preHighest)/sizeof(double)) )
+   {
+      preHighest = TA_Malloc( sizeof(double)*(nbSuffix + 1) );
+      if( !preHighest )
+      {
+         if( sufHighest != &local_sufHighest[0] ) TA_Free( sufHighest );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      preHighest = &local_preHighest[0];
+   }
+   if( (nbSuffix + 1) < 1 ) return TA_INTERNAL_ERROR(603);
+   if( (int)(nbSuffix + 1) > (int)(sizeof(local_sufLowest)/sizeof(double)) )
+   {
+      sufLowest = TA_Malloc( sizeof(double)*(nbSuffix + 1) );
+      if( !sufLowest )
+      {
+         if( sufHighest != &local_sufHighest[0] ) TA_Free( sufHighest );
+         if( preHighest != &local_preHighest[0] ) TA_Free( preHighest );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      sufLowest = &local_sufLowest[0];
+   }
+   if( (nbSuffix + 1) < 1 ) return TA_INTERNAL_ERROR(604);
+   if( (int)(nbSuffix + 1) > (int)(sizeof(local_preLowest)/sizeof(double)) )
+   {
+      preLowest = TA_Malloc( sizeof(double)*(nbSuffix + 1) );
+      if( !preLowest )
+      {
+         if( sufHighest != &local_sufHighest[0] ) TA_Free( sufHighest );
+         if( preHighest != &local_preHighest[0] ) TA_Free( preHighest );
+         if( sufLowest != &local_sufLowest[0] ) TA_Free( sufLowest );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      preLowest = &local_preLowest[0];
+   }
+   blockStart = startIdx - nbInitialElementNeeded;
+   while( today <= endIdx )
+   {
+      i = blockStart + optInTimePeriod - 1;
+      highest = inHigh[i];
+      lowest = inLow[i];
+      nbSuffix = endIdx - today;
+      if( nbSuffix > nbInitialElementNeeded )
+      {
+         nbSuffix = nbInitialElementNeeded;
+      }
+      TA_UNROLL(4)
+      while( i > blockStart + nbSuffix )
+      {
+         i -= 1;
+         tmpHigh = inHigh[i];
+         if( tmpHigh > highest )
+         {
+            highest = tmpHigh;
+         }
+         tmpLow = inLow[i];
+         if( tmpLow < lowest )
+         {
+            lowest = tmpLow;
+         }
+      }
+      sufHighest[nbSuffix] = highest;
+      sufLowest[nbSuffix] = lowest;
+      TA_UNROLL(4)
+      while( i > blockStart )
+      {
+         i -= 1;
+         tmpHigh = inHigh[i];
+         if( tmpHigh > highest )
+         {
+            highest = tmpHigh;
+         }
+         tmpLow = inLow[i];
+         if( tmpLow < lowest )
+         {
+            lowest = tmpLow;
+         }
+         sufHighest[i - blockStart] = highest;
+         sufLowest[i - blockStart] = lowest;
       }
       outRealUpperBand[outIdx] = highest;
       outRealLowerBand[outIdx] = lowest;
       outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
       outIdx += 1;
-      trailingIdx += 1;
       today += 1;
+      if( today <= endIdx )
+      {
+         blockNext = blockStart + optInTimePeriod;
+         nAvail = endIdx - blockNext + 1;
+         if( nAvail > optInTimePeriod - 1 )
+         {
+            nAvail = optInTimePeriod - 1;
+         }
+         highest = inHigh[blockNext];
+         lowest = inLow[blockNext];
+         preHighest[0] = highest;
+         preLowest[0] = lowest;
+         i = 1;
+         TA_UNROLL(4)
+         while( i < nAvail )
+         {
+            tmpHigh = inHigh[blockNext + i];
+            if( tmpHigh > highest )
+            {
+               highest = tmpHigh;
+            }
+            tmpLow = inLow[blockNext + i];
+            if( tmpLow < lowest )
+            {
+               lowest = tmpLow;
+            }
+            preHighest[i] = highest;
+            preLowest[i] = lowest;
+            i += 1;
+         }
+         m = 1;
+         while( m <= nAvail )
+         {
+            highest = sufHighest[m];
+            if( preHighest[m - 1] > highest )
+            {
+               highest = preHighest[m - 1];
+            }
+            lowest = sufLowest[m];
+            if( preLowest[m - 1] < lowest )
+            {
+               lowest = preLowest[m - 1];
+            }
+            outRealUpperBand[outIdx] = highest;
+            outRealLowerBand[outIdx] = lowest;
+            outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
+            outIdx += 1;
+            m += 1;
+         }
+         today = today + nAvail;
+      }
+      blockStart = blockStart + optInTimePeriod;
    }
+   if( sufHighest != &local_sufHighest[0] ) { TA_Free( sufHighest ); sufHighest = &local_sufHighest[0]; }
+   if( preHighest != &local_preHighest[0] ) { TA_Free( preHighest ); preHighest = &local_preHighest[0]; }
+   if( sufLowest != &local_sufLowest[0] ) { TA_Free( sufLowest ); sufLowest = &local_sufLowest[0]; }
+   if( preLowest != &local_preLowest[0] ) { TA_Free( preLowest ); preLowest = &local_preLowest[0]; }
    /* Keep the outBegIdx relative to the
     * caller input before returning.
     */
@@ -211,17 +368,27 @@ TA_RetCode TA_S_DONCHIAN( int    startIdx,
                           double        outRealMiddleBand[],
                           double        outRealLowerBand[] )
 {
+   double local_sufHighest[30];
+   double *sufHighest = &local_sufHighest[0];
+   double local_preHighest[30];
+   double *preHighest = &local_preHighest[0];
+   double local_sufLowest[30];
+   double *sufLowest = &local_sufLowest[0];
+   double local_preLowest[30];
+   double *preLowest = &local_preLowest[0];
    double lowest;
    double highest;
    double tmpLow;
    double tmpHigh;
    int outIdx;
    int nbInitialElementNeeded;
-   int trailingIdx;
-   int lowestIdx;
-   int highestIdx;
    int today;
    int i;
+   int blockStart;
+   int nAvail;
+   int nbSuffix;
+   int m;
+   int blockNext;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -260,68 +427,215 @@ TA_RetCode TA_S_DONCHIAN( int    startIdx,
    }
    outIdx = 0;
    today = startIdx;
-   trailingIdx = startIdx - nbInitialElementNeeded;
-   highestIdx = -1;
-   highest = 0.0;
-   lowestIdx = -1;
-   lowest = 0.0;
-   while( today <= endIdx )
+   if( optInTimePeriod < 5 || startIdx == endIdx )
    {
-      tmpHigh = (double)inHigh[today];
-      tmpLow = (double)inLow[today];
-      if( highestIdx < trailingIdx )
+      while( today <= endIdx )
       {
-         highestIdx = trailingIdx;
-         highest = (double)inHigh[highestIdx];
-         i = highestIdx;
-         TA_UNROLL(4)
-         while( ++i <= today )
+         i = today;
+         highest = (double)inHigh[i];
+         lowest = (double)inLow[i];
+         while( i > today - nbInitialElementNeeded )
          {
+            i -= 1;
             tmpHigh = (double)inHigh[i];
             if( tmpHigh > highest )
             {
-               highestIdx = i;
                highest = tmpHigh;
             }
-         }
-      } else if( tmpHigh >= highest )
-      {
-         highestIdx = today;
-         highest = tmpHigh;
-      }
-      if( lowestIdx < trailingIdx )
-      {
-         lowestIdx = trailingIdx;
-         lowest = (double)inLow[lowestIdx];
-         i = lowestIdx;
-         TA_UNROLL(4)
-         while( ++i <= today )
-         {
             tmpLow = (double)inLow[i];
             if( tmpLow < lowest )
             {
-               lowestIdx = i;
                lowest = tmpLow;
             }
          }
-      } else if( tmpLow <= lowest )
+         outRealUpperBand[outIdx] = highest;
+         outRealLowerBand[outIdx] = lowest;
+         outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
+         outIdx += 1;
+         today += 1;
+      }
+      *outBegIdx= startIdx;
+      *outNBElement= outIdx;
+      return TA_SUCCESS;
+   }
+   nbSuffix = endIdx - startIdx;
+   if( nbSuffix > nbInitialElementNeeded )
+   {
+      nbSuffix = nbInitialElementNeeded;
+   }
+   if( (nbSuffix + 1) < 1 ) return TA_INTERNAL_ERROR(601);
+   if( (int)(nbSuffix + 1) > (int)(sizeof(local_sufHighest)/sizeof(double)) )
+   {
+      sufHighest = TA_Malloc( sizeof(double)*(nbSuffix + 1) );
+      if( !sufHighest )
       {
-         lowestIdx = today;
-         lowest = tmpLow;
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      sufHighest = &local_sufHighest[0];
+   }
+   if( (nbSuffix + 1) < 1 ) return TA_INTERNAL_ERROR(602);
+   if( (int)(nbSuffix + 1) > (int)(sizeof(local_preHighest)/sizeof(double)) )
+   {
+      preHighest = TA_Malloc( sizeof(double)*(nbSuffix + 1) );
+      if( !preHighest )
+      {
+         if( sufHighest != &local_sufHighest[0] ) TA_Free( sufHighest );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      preHighest = &local_preHighest[0];
+   }
+   if( (nbSuffix + 1) < 1 ) return TA_INTERNAL_ERROR(603);
+   if( (int)(nbSuffix + 1) > (int)(sizeof(local_sufLowest)/sizeof(double)) )
+   {
+      sufLowest = TA_Malloc( sizeof(double)*(nbSuffix + 1) );
+      if( !sufLowest )
+      {
+         if( sufHighest != &local_sufHighest[0] ) TA_Free( sufHighest );
+         if( preHighest != &local_preHighest[0] ) TA_Free( preHighest );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      sufLowest = &local_sufLowest[0];
+   }
+   if( (nbSuffix + 1) < 1 ) return TA_INTERNAL_ERROR(604);
+   if( (int)(nbSuffix + 1) > (int)(sizeof(local_preLowest)/sizeof(double)) )
+   {
+      preLowest = TA_Malloc( sizeof(double)*(nbSuffix + 1) );
+      if( !preLowest )
+      {
+         if( sufHighest != &local_sufHighest[0] ) TA_Free( sufHighest );
+         if( preHighest != &local_preHighest[0] ) TA_Free( preHighest );
+         if( sufLowest != &local_sufLowest[0] ) TA_Free( sufLowest );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      preLowest = &local_preLowest[0];
+   }
+   blockStart = startIdx - nbInitialElementNeeded;
+   while( today <= endIdx )
+   {
+      i = blockStart + optInTimePeriod - 1;
+      highest = (double)inHigh[i];
+      lowest = (double)inLow[i];
+      nbSuffix = endIdx - today;
+      if( nbSuffix > nbInitialElementNeeded )
+      {
+         nbSuffix = nbInitialElementNeeded;
+      }
+      TA_UNROLL(4)
+      while( i > blockStart + nbSuffix )
+      {
+         i -= 1;
+         tmpHigh = (double)inHigh[i];
+         if( tmpHigh > highest )
+         {
+            highest = tmpHigh;
+         }
+         tmpLow = (double)inLow[i];
+         if( tmpLow < lowest )
+         {
+            lowest = tmpLow;
+         }
+      }
+      sufHighest[nbSuffix] = highest;
+      sufLowest[nbSuffix] = lowest;
+      TA_UNROLL(4)
+      while( i > blockStart )
+      {
+         i -= 1;
+         tmpHigh = (double)inHigh[i];
+         if( tmpHigh > highest )
+         {
+            highest = tmpHigh;
+         }
+         tmpLow = (double)inLow[i];
+         if( tmpLow < lowest )
+         {
+            lowest = tmpLow;
+         }
+         sufHighest[i - blockStart] = highest;
+         sufLowest[i - blockStart] = lowest;
       }
       outRealUpperBand[outIdx] = highest;
       outRealLowerBand[outIdx] = lowest;
       outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
       outIdx += 1;
-      trailingIdx += 1;
       today += 1;
+      if( today <= endIdx )
+      {
+         blockNext = blockStart + optInTimePeriod;
+         nAvail = endIdx - blockNext + 1;
+         if( nAvail > optInTimePeriod - 1 )
+         {
+            nAvail = optInTimePeriod - 1;
+         }
+         highest = (double)inHigh[blockNext];
+         lowest = (double)inLow[blockNext];
+         preHighest[0] = highest;
+         preLowest[0] = lowest;
+         i = 1;
+         TA_UNROLL(4)
+         while( i < nAvail )
+         {
+            tmpHigh = (double)inHigh[blockNext + i];
+            if( tmpHigh > highest )
+            {
+               highest = tmpHigh;
+            }
+            tmpLow = (double)inLow[blockNext + i];
+            if( tmpLow < lowest )
+            {
+               lowest = tmpLow;
+            }
+            preHighest[i] = highest;
+            preLowest[i] = lowest;
+            i += 1;
+         }
+         m = 1;
+         while( m <= nAvail )
+         {
+            highest = sufHighest[m];
+            if( preHighest[m - 1] > highest )
+            {
+               highest = preHighest[m - 1];
+            }
+            lowest = sufLowest[m];
+            if( preLowest[m - 1] < lowest )
+            {
+               lowest = preLowest[m - 1];
+            }
+            outRealUpperBand[outIdx] = highest;
+            outRealLowerBand[outIdx] = lowest;
+            outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
+            outIdx += 1;
+            m += 1;
+         }
+         today = today + nAvail;
+      }
+      blockStart = blockStart + optInTimePeriod;
    }
+   if( sufHighest != &local_sufHighest[0] ) { TA_Free( sufHighest ); sufHighest = &local_sufHighest[0]; }
+   if( preHighest != &local_preHighest[0] ) { TA_Free( preHighest ); preHighest = &local_preHighest[0]; }
+   if( sufLowest != &local_sufLowest[0] ) { TA_Free( sufLowest ); sufLowest = &local_sufLowest[0]; }
+   if( preLowest != &local_preLowest[0] ) { TA_Free( preLowest ); preLowest = &local_preLowest[0]; }
    *outBegIdx= startIdx;
    *outNBElement= outIdx;
    return TA_SUCCESS;
 }
 
 /**** Streaming API *****/
+
+/* Using donchian_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
 struct TA_DONCHIAN_Stream {
    /* The bars this handle has an output for (see TA_DONCHIAN_OutRange). */
@@ -440,47 +754,17 @@ static TA_OPEN_INLINE TA_RetCode TA_DONCHIAN_OpenBody( struct TA_DONCHIAN_Stream
       int highestIdx = 0;
       int today = 0;
       int i = 0;
-      /* Donchian Channels over the optInTimePeriod bars ending at the current
-       * bar:
-       *
-       *    Upper  = Highest High of the window
-       *    Lower  = Lowest  Low  of the window
-       *    Middle = (Upper + Lower) / 2
-       *
-       * The window includes the current bar, matching every other library and
-       * charting platform. A breakout rule compares the current bar against the
-       * PREVIOUS bar's band, which is where the one-bar offset belongs.
-       *
-       * Upper/Middle/Lower are bit-identical to MAX(high,N)/MIDPRICE(N)/MIN(low,N).
-       */
-      /* Identify the minimum number of price bar needed
-       * to identify at least one output over the specified
-       * period.
-       */
       nbInitialElementNeeded = optInTimePeriod - 1;
-      /* Move up the start index if there is not
-       * enough initial data.
-       */
       if( startIdx < nbInitialElementNeeded )
       {
          startIdx = nbInitialElementNeeded;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx )
       {
          *outBegIdx= 0;
          *outNBElement= 0;
          return TA_INSUFFICIENT_HISTORY;
       }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows the input and
-       * output to be the same buffer: every position written (outIdx) sits
-       * at or below trailingIdx, the oldest position any later bar reads.
-       *
-       * The highest high and lowest low of the window are cached with their
-       * indices; the window is rescanned only when a cached extremum drops
-       * out of it (same approach as MIN/MAX/WILLR and MIDPRICE).
-       */
       outIdx = 0;
       today = startIdx;
       trailingIdx = startIdx - nbInitialElementNeeded;
@@ -539,9 +823,6 @@ static TA_OPEN_INLINE TA_RetCode TA_DONCHIAN_OpenBody( struct TA_DONCHIAN_Stream
          trailingIdx += 1;
          today += 1;
       }
-      /* Keep the outBegIdx relative to the
-       * caller input before returning.
-       */
       *outBegIdx= startIdx;
       *outNBElement= outIdx;
 

@@ -2787,7 +2787,8 @@ fn java_renders_the_block_scan_with_a_keyed_twin() {
     let registry = common::make_registry();
     let helpers = common::make_helpers();
     // (name, selects per twin, key arrays per twin, the guard's scanned inputs, the lookback's arguments)
-    let scans: [(&str, usize, usize, &[&str], &str); 8] = [
+    let scans: [(&str, usize, usize, &[&str], &str); 9] = [
+        ("donchian", 10, 4, &["inHigh", "inLow"], "optInTimePeriod"),
         ("max", 3, 2, &["inReal"], "optInTimePeriod"),
         ("midpoint", 6, 4, &["inReal"], "optInTimePeriod"),
         ("midprice", 6, 4, &["inHigh", "inLow"], "optInTimePeriod"),

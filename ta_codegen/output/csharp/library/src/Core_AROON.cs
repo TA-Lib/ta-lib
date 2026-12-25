@@ -17,6 +17,7 @@ public partial class Core
     *  -------------------------------------------------------------------
     *  MF       Mario Fortier
     *  AM       Adrian Michel <michel@pacbell.net>
+    *  CC       Claude Code (AI assistant)
     *
     * Change history:
     *
@@ -25,6 +26,7 @@ public partial class Core
     *  120802 MF   Template creation.
     *  052603 MF   Adapt code to compile with .NET Managed C++
     *  050703 MF   Fix algorithm base on Adrian Michel bug report #748163
+    *  122326 MF,CC C and Rust batch run a block scan that carries the index
     */
    /// <summary>
    /// Number of leading input bars <c>Aroon</c> consumes before it can produce

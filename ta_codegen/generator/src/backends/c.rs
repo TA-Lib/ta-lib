@@ -1621,6 +1621,7 @@ impl StatementEmitter for CStmt<'_> {
             CircBuf::Init { id, layout, size } => {
                 let fields = circbuf_fields(id, layout);
                 let sz = render_expr(size, self.ctx, self.registry, self.helpers);
+                let sz = if matches!(size, Expr::Var(_)) { sz } else { format!("({sz})") };
                 let (first, first_t) = &fields[0];
                 let et0 = c_type_name(first_t);
                 let mut s = String::new();
@@ -2043,11 +2044,17 @@ impl StatementEmitter for CStmt<'_> {
         let update_str = render_forc_part(
             update, self.ctx, self.enums, self.registry, self.helpers,
         );
+        // `min` is a macro that reads its argument twice.
+        let test = super::lockstep::capped(condition, &|e| matches!(e, Expr::Var(_)))
+            .map_or_else(|| condition.clone(), |c| {
+                let limit = Expr::FuncCall("min".into(), vec![Expr::IntLiteral(c.cap), c.bound.clone()]);
+                Expr::BinOp(Box::new(Expr::Var(c.var.into())), BinOp::Less, Box::new(limit))
+            });
         let mut out = format!(
             "{}for( {}; {}; {} )\n{}{{\n",
             pad,
             init_str.trim(),
-            render_expr(condition, self.ctx, self.registry, self.helpers),
+            render_expr(&test, self.ctx, self.registry, self.helpers),
             update_str.trim(),
             pad
         );

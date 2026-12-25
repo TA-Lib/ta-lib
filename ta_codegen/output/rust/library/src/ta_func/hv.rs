@@ -16,16 +16,21 @@
  *  Initial  Name/description
  *  -------------------------------------------------------------------
  *  KM       Kartik Maheshwari
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  * Change history:
  *
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  120826 KM     Initial version (#687).
+ *  122326 MF,CC  Keep the window's returns, one logarithm per bar.
  */
 
 // Import types from parent module
 use super::*;
+
+/* Using hv_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 impl Core {
     /// Lookback period for [`Core::hv`]: the number of leading input values consumed before the
@@ -122,7 +127,6 @@ impl Core {
         let mut peakTotal2: f64 = 0.0_f64;
         let mut price: f64 = 0.0_f64;
         let mut prevPrice: f64 = 0.0_f64;
-        let mut trailingPrevPrice: f64 = 0.0_f64;
         let mut windowPrevPrice: f64 = 0.0_f64;
         let mut ret: f64 = 0.0_f64;
         let mut dev: f64 = 0.0_f64;
@@ -137,6 +141,12 @@ impl Core {
         let mut trailingIdx: usize = 0_usize;
         let mut windowStart: usize = 0_usize;
         let mut barsSinceReseed: usize = 0_usize;
+        let mut nbKept: usize = 0_usize;
+        let mut local_retRing: [f64; 64] = [0.0_f64; 64];
+        let mut heap_retRing: Vec<f64> = Vec::new();
+        let mut retRing: &mut [f64] = &mut [];
+        let mut retRing_Idx: usize = 0;
+        // The returns the coming bars drop, oldest at retRing_Idx.
         if startIdx < (optInTimePeriod as usize) {
             startIdx = optInTimePeriod as usize;
         }
@@ -146,6 +156,19 @@ impl Core {
             return RetCode::Success;
         }
         let inReal = &inReal[..=endIdx];
+        // A call of few bars drops few: it keeps no more, and allocates nothing.
+        nbKept = endIdx - startIdx + 1;
+        if nbKept > ((optInTimePeriod - 1) as usize) {
+            nbKept = (optInTimePeriod - 1) as usize;
+        }
+        if nbKept < 1 { return RetCode::InternalError; }
+        if nbKept as usize <= 64usize {
+            retRing = &mut local_retRing[..nbKept as usize];
+        } else {
+            heap_retRing = vec![0.0_f64; (nbKept) as usize];
+            retRing = &mut heap_retRing;
+        }
+        retRing_Idx = 0;
         dPeriod = optInTimePeriod as f64;
         invPeriod = settled!(1.0 / dPeriod);
         sqrtAnnual = optInAnnualization.sqrt();
@@ -159,15 +182,18 @@ impl Core {
         shift = ret;
         periodTotal1 = 0.0;
         periodTotal2 = 0.0;
-        // for( j = trailingIdx + 1; j < startIdx; j += 1 )
-        j = trailingIdx + 1;
-        while j < startIdx {
-            price = inReal[j];
+        // for( j = 0; j < ((optInTimePeriod - 1) as usize); j += 1 )
+        j = 0;
+        while j < ((optInTimePeriod - 1) as usize) {
+            price = inReal[trailingIdx + 1 + j];
             ret = 0.0;
             if price > 0.0 && prevPrice > 0.0 {
                 ret = (price / prevPrice).ln();
             }
             prevPrice = price;
+            if j < nbKept {
+                retRing[j] = ret;
+            }
             dev = ret - shift;
             periodTotal1 += dev;
             periodTotal2 += dev * dev;
@@ -190,16 +216,6 @@ impl Core {
             peakTotal2 = if periodTotal2 > peakTotal2 { periodTotal2 } else { peakTotal2 };
             meanDev = periodTotal1 * invPeriod;
             moment2 = periodTotal2 - meanDev * periodTotal1;
-            trailingPrevPrice = inReal[trailingIdx];
-            trailingIdx += 1;
-            price = inReal[trailingIdx];
-            ret = 0.0;
-            if price > 0.0 && trailingPrevPrice > 0.0 {
-                ret = (price / trailingPrevPrice).ln();
-            }
-            dev = ret - shift;
-            periodTotal1 -= dev;
-            periodTotal2 -= dev * dev;
             barsSinceReseed -= 1;
             if moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 {
                 barsSinceReseed = (32 * optInTimePeriod) as usize;
@@ -252,17 +268,15 @@ impl Core {
                     moment2 = periodTotal2 - meanDev * periodTotal1;
                 }
                 peakTotal2 = periodTotal2;
-                price = inReal[windowStart];
-                ret = 0.0;
-                if price > 0.0 && inReal[windowStart - 1] > 0.0 {
-                    ret = (price / inReal[windowStart - 1]).ln();
-                }
-                dev = ret - shift;
-                periodTotal1 -= dev;
-                periodTotal2 -= dev * dev;
             }
             outReal[outIdx] = if moment2 > 0.0 { sqrtAnnual * (moment2 / (dPeriod - 1.0)).sqrt() } else { 0.0 };
             outIdx += 1;
+            dev = retRing[retRing_Idx] - shift;
+            periodTotal1 -= dev;
+            periodTotal2 -= dev * dev;
+            retRing[retRing_Idx] = ret;
+            retRing_Idx += 1;
+            if retRing_Idx >= retRing.len() { retRing_Idx = 0; }
             i += 1;
             if !(i <= endIdx) { break; }
         }
@@ -406,27 +420,22 @@ pub struct HvStream {
 #[repr(C)]
 #[derive(Debug, Clone)]
 struct HvStreamState {
+    prevPrice: f64,
+    ringSize: usize,
     dPeriod: f64,
     invPeriod: f64,
     sqrtAnnual: f64,
     barsSinceReseed: usize,
     shift: f64,
-    x_inReal: Vec<f64>,
+    retRing_Idx: usize,
     periodTotal1: f64,
-    _pad0: u64,
+    maxIdx_retRing: usize,
     periodTotal2: f64,
-    _pad1: u64,
+    cb_retRing: Vec<f64>,
     peakTotal2: f64,
-    _pad2: u64,
-    prevPrice: f64,
-    _pad3: u64,
+    _pad0: u64,
     cur_outReal: f64,
     optInTimePeriod: i32,
-    trailingIdx: i32,
-    j: i32,
-    windowStart: i32,
-    i: i32,
-    xMask: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -441,13 +450,11 @@ struct HvStreamState {
     dPeriod: f64,
     invPeriod: f64,
     sqrtAnnual: f64,
-    trailingIdx: i32,
+    ringSize: usize,
     barsSinceReseed: usize,
-    j: i32,
-    windowStart: i32,
-    i: i32,
-    xMask: i32,
-    x_inReal: Vec<f64>,
+    retRing_Idx: usize,
+    maxIdx_retRing: usize,
+    cb_retRing: Vec<f64>,
     cur_outReal: f64,
 }
 
@@ -456,14 +463,12 @@ impl Core {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
         let mut price: f64 = 0.0_f64;
-        let mut trailingPrevPrice: f64 = 0.0_f64;
-        let mut windowPrevPrice: f64 = 0.0_f64;
         let mut ret: f64 = 0.0_f64;
         let mut dev: f64 = 0.0_f64;
         let mut meanDev: f64 = 0.0_f64;
         let mut moment2: f64 = 0.0_f64;
-        sp.x_inReal[(sp.i & sp.xMask) as usize] = inReal;
-        price = sp.x_inReal[(sp.i & sp.xMask) as usize];
+        let mut j: usize = 0_usize;
+        price = inReal;
         ret = 0.0;
         if price > 0.0 && sp.prevPrice > 0.0 {
             ret = (price / sp.prevPrice).ln();
@@ -475,88 +480,81 @@ impl Core {
         sp.peakTotal2 = if sp.periodTotal2 > sp.peakTotal2 { sp.periodTotal2 } else { sp.peakTotal2 };
         meanDev = sp.periodTotal1 * sp.invPeriod;
         moment2 = sp.periodTotal2 - meanDev * sp.periodTotal1;
-        trailingPrevPrice = sp.x_inReal[(sp.trailingIdx & sp.xMask) as usize];
-        sp.trailingIdx += 1;
-        price = sp.x_inReal[(sp.trailingIdx & sp.xMask) as usize];
-        ret = 0.0;
-        if price > 0.0 && trailingPrevPrice > 0.0 {
-            ret = (price / trailingPrevPrice).ln();
-        }
-        dev = ret - sp.shift;
-        sp.periodTotal1 -= dev;
-        sp.periodTotal2 -= dev * dev;
         sp.barsSinceReseed -= 1;
         if moment2 < 0.01 * sp.peakTotal2 || sp.barsSinceReseed <= 0 {
             sp.barsSinceReseed = (32 * sp.optInTimePeriod) as usize;
-            sp.windowStart = sp.i - sp.optInTimePeriod + 1;
-            windowPrevPrice = sp.x_inReal[(sp.windowStart - 1 & sp.xMask) as usize];
             dev = 0.0;
-            // for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 )
-            sp.j = sp.windowStart;
-            while sp.j <= sp.i {
-                price = sp.x_inReal[(sp.j & sp.xMask) as usize];
-                ret = 0.0;
-                if price > 0.0 && windowPrevPrice > 0.0 {
-                    ret = (price / windowPrevPrice).ln();
-                }
-                windowPrevPrice = price;
-                dev += ret;
-                sp.j += 1;
+            // for( j = sp.retRing_Idx; j < sp.ringSize; j += 1 )
+            j = sp.retRing_Idx;
+            while j < sp.ringSize {
+                dev += sp.cb_retRing[j];
+                j += 1;
             }
+            // for( j = 0; j < sp.retRing_Idx; j += 1 )
+            j = 0;
+            while j < sp.retRing_Idx {
+                dev += sp.cb_retRing[j];
+                j += 1;
+            }
+            dev += ret;
             sp.shift = dev * sp.invPeriod;
-            windowPrevPrice = sp.x_inReal[(sp.windowStart - 1 & sp.xMask) as usize];
             sp.periodTotal1 = 0.0;
             sp.periodTotal2 = 0.0;
-            // for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 )
-            sp.j = sp.windowStart;
-            while sp.j <= sp.i {
-                price = sp.x_inReal[(sp.j & sp.xMask) as usize];
-                ret = 0.0;
-                if price > 0.0 && windowPrevPrice > 0.0 {
-                    ret = (price / windowPrevPrice).ln();
-                }
-                windowPrevPrice = price;
-                dev = ret - sp.shift;
+            // for( j = sp.retRing_Idx; j < sp.ringSize; j += 1 )
+            j = sp.retRing_Idx;
+            while j < sp.ringSize {
+                dev = sp.cb_retRing[j] - sp.shift;
                 sp.periodTotal1 += dev;
                 sp.periodTotal2 += dev * dev;
-                sp.j += 1;
+                j += 1;
             }
+            // for( j = 0; j < sp.retRing_Idx; j += 1 )
+            j = 0;
+            while j < sp.retRing_Idx {
+                dev = sp.cb_retRing[j] - sp.shift;
+                sp.periodTotal1 += dev;
+                sp.periodTotal2 += dev * dev;
+                j += 1;
+            }
+            dev = ret - sp.shift;
+            sp.periodTotal1 += dev;
+            sp.periodTotal2 += dev * dev;
             meanDev = sp.periodTotal1 * sp.invPeriod;
             moment2 = sp.periodTotal2 - meanDev * sp.periodTotal1;
             if moment2 < 0.000001 * sp.periodTotal2 {
                 sp.shift = ret;
-                windowPrevPrice = sp.x_inReal[(sp.windowStart - 1 & sp.xMask) as usize];
                 sp.periodTotal1 = 0.0;
                 sp.periodTotal2 = 0.0;
-                // for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 )
-                sp.j = sp.windowStart;
-                while sp.j <= sp.i {
-                    price = sp.x_inReal[(sp.j & sp.xMask) as usize];
-                    ret = 0.0;
-                    if price > 0.0 && windowPrevPrice > 0.0 {
-                        ret = (price / windowPrevPrice).ln();
-                    }
-                    windowPrevPrice = price;
-                    dev = ret - sp.shift;
+                // for( j = sp.retRing_Idx; j < sp.ringSize; j += 1 )
+                j = sp.retRing_Idx;
+                while j < sp.ringSize {
+                    dev = sp.cb_retRing[j] - sp.shift;
                     sp.periodTotal1 += dev;
                     sp.periodTotal2 += dev * dev;
-                    sp.j += 1;
+                    j += 1;
+                }
+                // for( j = 0; j < sp.retRing_Idx; j += 1 )
+                j = 0;
+                while j < sp.retRing_Idx {
+                    dev = sp.cb_retRing[j] - sp.shift;
+                    sp.periodTotal1 += dev;
+                    sp.periodTotal2 += dev * dev;
+                    j += 1;
                 }
                 meanDev = sp.periodTotal1 * sp.invPeriod;
                 moment2 = sp.periodTotal2 - meanDev * sp.periodTotal1;
             }
             sp.peakTotal2 = sp.periodTotal2;
-            price = sp.x_inReal[(sp.windowStart & sp.xMask) as usize];
-            ret = 0.0;
-            if price > 0.0 && sp.x_inReal[(sp.windowStart - 1 & sp.xMask) as usize] > 0.0 {
-                ret = (price / sp.x_inReal[(sp.windowStart - 1 & sp.xMask) as usize]).ln();
-            }
-            dev = ret - sp.shift;
-            sp.periodTotal1 -= dev;
-            sp.periodTotal2 -= dev * dev;
         }
         *outReal = if moment2 > 0.0 { sp.sqrtAnnual * (moment2 / (sp.dPeriod - 1.0)).sqrt() } else { 0.0 };
-        sp.i += 1;
+        dev = sp.cb_retRing[sp.retRing_Idx] - sp.shift;
+        sp.periodTotal1 -= dev;
+        sp.periodTotal2 -= dev * dev;
+        sp.cb_retRing[sp.retRing_Idx] = ret;
+        sp.retRing_Idx = sp.retRing_Idx + 1;
+        if sp.retRing_Idx > sp.maxIdx_retRing {
+            sp.retRing_Idx = 0;
+        }
         sp.cur_outReal = *outReal;
         *outReal
     }
@@ -608,8 +606,6 @@ impl Core {
         let mut peakTotal2: f64 = 0.0_f64;
         let mut price: f64 = 0.0_f64;
         let mut prevPrice: f64 = 0.0_f64;
-        let mut trailingPrevPrice: f64 = 0.0_f64;
-        let mut windowPrevPrice: f64 = 0.0_f64;
         let mut ret: f64 = 0.0_f64;
         let mut dev: f64 = 0.0_f64;
         let mut dPeriod: f64 = 0.0_f64;
@@ -620,9 +616,12 @@ impl Core {
         let mut i: usize = 0_usize;
         let mut j: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
-        let mut trailingIdx: usize = 0_usize;
-        let mut windowStart: usize = 0_usize;
+        let mut ringSize: usize = 0_usize;
         let mut barsSinceReseed: usize = 0_usize;
+        let mut retRing: Vec<f64> = Vec::new();
+        let mut retRing_Idx: usize = 0;
+        let mut maxIdx_retRing: usize = 63;
+        // The returns before the current bar's, oldest at retRing_Idx.
         if startIdx < (optInTimePeriod as usize) {
             startIdx = optInTimePeriod as usize;
         }
@@ -631,12 +630,16 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
+        ringSize = (optInTimePeriod - 1) as usize;
+        if ringSize < 1 { return Err(RetCode::InternalError); }
+        retRing = vec![0.0_f64; (ringSize) as usize];
+        maxIdx_retRing = (ringSize as usize) - 1;
+        retRing_Idx = 0;
         dPeriod = optInTimePeriod as f64;
         invPeriod = 1.0 / dPeriod;
         sqrtAnnual = optInAnnualization.sqrt();
-        trailingIdx = startIdx - (optInTimePeriod as usize);
-        prevPrice = inReal[trailingIdx];
-        price = inReal[trailingIdx + 1];
+        prevPrice = inReal[(startIdx - (optInTimePeriod as usize)) as usize];
+        price = inReal[(startIdx - (optInTimePeriod as usize) + 1) as usize];
         ret = 0.0;
         if price > 0.0 && prevPrice > 0.0 {
             ret = (price / prevPrice).ln();
@@ -644,19 +647,30 @@ impl Core {
         shift = ret;
         periodTotal1 = 0.0;
         periodTotal2 = 0.0;
-        // for( j = trailingIdx + 1; j < startIdx; j += 1 )
-        j = trailingIdx + 1;
-        while j < startIdx {
-            price = inReal[j];
-            ret = 0.0;
-            if price > 0.0 && prevPrice > 0.0 {
-                ret = (price / prevPrice).ln();
+        i = startIdx - (optInTimePeriod as usize) + 1;
+        j = 0;
+        if j < ringSize {
+            let _wn: usize = ringSize - j;
+            let _w0 = &inReal[i + j..][.._wn];
+            let _w1 = &mut retRing[j..][.._wn];
+            for _wk in 0.._wn {
+                price = _w0[_wk];
+                ret = if price > 0.0 && prevPrice > 0.0 { (price / prevPrice).ln() } else { 0.0 };
+                prevPrice = price;
+                _w1[_wk] = ret;
             }
-            prevPrice = price;
-            dev = ret - shift;
-            periodTotal1 += dev;
-            periodTotal2 += dev * dev;
-            j += 1;
+        }
+        // A loop of its own: clang spills the totals around every log() call.
+        j = 0;
+        if j < ringSize {
+            let _wn: usize = ringSize - j;
+            let _w0 = &retRing[j..][.._wn];
+            for _wk in 0.._wn {
+                dev = _w0[_wk] - shift;
+                periodTotal1 += dev;
+                periodTotal2 += dev * dev;
+                j += 1;
+            }
         }
         i = startIdx;
         outIdx = 0;
@@ -675,80 +689,93 @@ impl Core {
             peakTotal2 = if periodTotal2 > peakTotal2 { periodTotal2 } else { peakTotal2 };
             meanDev = periodTotal1 * invPeriod;
             moment2 = periodTotal2 - meanDev * periodTotal1;
-            trailingPrevPrice = inReal[trailingIdx];
-            trailingIdx += 1;
-            price = inReal[trailingIdx];
-            ret = 0.0;
-            if price > 0.0 && trailingPrevPrice > 0.0 {
-                ret = (price / trailingPrevPrice).ln();
-            }
-            dev = ret - shift;
-            periodTotal1 -= dev;
-            periodTotal2 -= dev * dev;
             barsSinceReseed -= 1;
             if moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 {
                 barsSinceReseed = (32 * optInTimePeriod) as usize;
-                windowStart = i - (optInTimePeriod as usize) + 1;
-                windowPrevPrice = inReal[windowStart - 1];
                 dev = 0.0;
-                for j in windowStart..i + 1 {
-                    price = inReal[j];
-                    ret = 0.0;
-                    if price > 0.0 && windowPrevPrice > 0.0 {
-                        ret = (price / windowPrevPrice).ln();
+                j = retRing_Idx;
+                if j < ringSize {
+                    let _wn: usize = ringSize - j;
+                    let _w0 = &retRing[j..][.._wn];
+                    for _wk in 0.._wn {
+                        dev += _w0[_wk];
                     }
-                    windowPrevPrice = price;
-                    dev += ret;
                 }
+                j = 0;
+                if j < retRing_Idx {
+                    let _wn: usize = retRing_Idx - j;
+                    let _w0 = &retRing[j..][.._wn];
+                    for _wk in 0.._wn {
+                        dev += _w0[_wk];
+                    }
+                }
+                dev += ret;
                 shift = dev * invPeriod;
-                windowPrevPrice = inReal[windowStart - 1];
                 periodTotal1 = 0.0;
                 periodTotal2 = 0.0;
-                for j in windowStart..i + 1 {
-                    price = inReal[j];
-                    ret = 0.0;
-                    if price > 0.0 && windowPrevPrice > 0.0 {
-                        ret = (price / windowPrevPrice).ln();
+                j = retRing_Idx;
+                if j < ringSize {
+                    let _wn: usize = ringSize - j;
+                    let _w0 = &retRing[j..][.._wn];
+                    for _wk in 0.._wn {
+                        dev = _w0[_wk] - shift;
+                        periodTotal1 += dev;
+                        periodTotal2 += dev * dev;
                     }
-                    windowPrevPrice = price;
-                    dev = ret - shift;
-                    periodTotal1 += dev;
-                    periodTotal2 += dev * dev;
                 }
-                j = i + 1;
+                j = 0;
+                if j < retRing_Idx {
+                    let _wn: usize = retRing_Idx - j;
+                    let _w0 = &retRing[j..][.._wn];
+                    for _wk in 0.._wn {
+                        dev = _w0[_wk] - shift;
+                        periodTotal1 += dev;
+                        periodTotal2 += dev * dev;
+                        j += 1;
+                    }
+                }
+                dev = ret - shift;
+                periodTotal1 += dev;
+                periodTotal2 += dev * dev;
                 meanDev = periodTotal1 * invPeriod;
                 moment2 = periodTotal2 - meanDev * periodTotal1;
                 if moment2 < 0.000001 * periodTotal2 {
                     shift = ret;
-                    windowPrevPrice = inReal[windowStart - 1];
                     periodTotal1 = 0.0;
                     periodTotal2 = 0.0;
-                    for j in windowStart..i + 1 {
-                        price = inReal[j];
-                        ret = 0.0;
-                        if price > 0.0 && windowPrevPrice > 0.0 {
-                            ret = (price / windowPrevPrice).ln();
+                    j = retRing_Idx;
+                    if j < ringSize {
+                        let _wn: usize = ringSize - j;
+                        let _w0 = &retRing[j..][.._wn];
+                        for _wk in 0.._wn {
+                            dev = _w0[_wk] - shift;
+                            periodTotal1 += dev;
+                            periodTotal2 += dev * dev;
                         }
-                        windowPrevPrice = price;
-                        dev = ret - shift;
-                        periodTotal1 += dev;
-                        periodTotal2 += dev * dev;
                     }
-                    j = i + 1;
+                    j = 0;
+                    if j < retRing_Idx {
+                        let _wn: usize = retRing_Idx - j;
+                        let _w0 = &retRing[j..][.._wn];
+                        for _wk in 0.._wn {
+                            dev = _w0[_wk] - shift;
+                            periodTotal1 += dev;
+                            periodTotal2 += dev * dev;
+                            j += 1;
+                        }
+                    }
                     meanDev = periodTotal1 * invPeriod;
                     moment2 = periodTotal2 - meanDev * periodTotal1;
                 }
                 peakTotal2 = periodTotal2;
-                price = inReal[windowStart];
-                ret = 0.0;
-                if price > 0.0 && inReal[windowStart - 1] > 0.0 {
-                    ret = (price / inReal[windowStart - 1]).ln();
-                }
-                dev = ret - shift;
-                periodTotal1 -= dev;
-                periodTotal2 -= dev * dev;
             }
             outIdx += 1;
+            dev = retRing[retRing_Idx] - shift;
+            periodTotal1 -= dev;
+            periodTotal2 -= dev * dev;
+            retRing[retRing_Idx] = ret;
+            retRing_Idx += 1;
+            if retRing_Idx > maxIdx_retRing { retRing_Idx = 0; }
             i += 1;
         }
         price = inReal[i];
@@ -763,101 +790,100 @@ impl Core {
         peakTotal2 = if periodTotal2 > peakTotal2 { periodTotal2 } else { peakTotal2 };
         meanDev = periodTotal1 * invPeriod;
         moment2 = periodTotal2 - meanDev * periodTotal1;
-        trailingPrevPrice = inReal[trailingIdx];
-        trailingIdx += 1;
-        price = inReal[trailingIdx];
-        ret = 0.0;
-        if price > 0.0 && trailingPrevPrice > 0.0 {
-            ret = (price / trailingPrevPrice).ln();
-        }
-        dev = ret - shift;
-        periodTotal1 -= dev;
-        periodTotal2 -= dev * dev;
         barsSinceReseed -= 1;
         if moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 {
             barsSinceReseed = (32 * optInTimePeriod) as usize;
-            windowStart = i - (optInTimePeriod as usize) + 1;
-            windowPrevPrice = inReal[windowStart - 1];
             dev = 0.0;
-            for j in windowStart..i + 1 {
-                price = inReal[j];
-                ret = 0.0;
-                if price > 0.0 && windowPrevPrice > 0.0 {
-                    ret = (price / windowPrevPrice).ln();
+            j = retRing_Idx;
+            if j < ringSize {
+                let _wn: usize = ringSize - j;
+                let _w0 = &retRing[j..][.._wn];
+                for _wk in 0.._wn {
+                    dev += _w0[_wk];
                 }
-                windowPrevPrice = price;
-                dev += ret;
             }
+            j = 0;
+            if j < retRing_Idx {
+                let _wn: usize = retRing_Idx - j;
+                let _w0 = &retRing[j..][.._wn];
+                for _wk in 0.._wn {
+                    dev += _w0[_wk];
+                }
+            }
+            dev += ret;
             shift = dev * invPeriod;
-            windowPrevPrice = inReal[windowStart - 1];
             periodTotal1 = 0.0;
             periodTotal2 = 0.0;
-            for j in windowStart..i + 1 {
-                price = inReal[j];
-                ret = 0.0;
-                if price > 0.0 && windowPrevPrice > 0.0 {
-                    ret = (price / windowPrevPrice).ln();
+            j = retRing_Idx;
+            if j < ringSize {
+                let _wn: usize = ringSize - j;
+                let _w0 = &retRing[j..][.._wn];
+                for _wk in 0.._wn {
+                    dev = _w0[_wk] - shift;
+                    periodTotal1 += dev;
+                    periodTotal2 += dev * dev;
                 }
-                windowPrevPrice = price;
-                dev = ret - shift;
-                periodTotal1 += dev;
-                periodTotal2 += dev * dev;
             }
-            j = i + 1;
+            j = 0;
+            if j < retRing_Idx {
+                let _wn: usize = retRing_Idx - j;
+                let _w0 = &retRing[j..][.._wn];
+                for _wk in 0.._wn {
+                    dev = _w0[_wk] - shift;
+                    periodTotal1 += dev;
+                    periodTotal2 += dev * dev;
+                    j += 1;
+                }
+            }
+            dev = ret - shift;
+            periodTotal1 += dev;
+            periodTotal2 += dev * dev;
             meanDev = periodTotal1 * invPeriod;
             moment2 = periodTotal2 - meanDev * periodTotal1;
             if moment2 < 0.000001 * periodTotal2 {
                 shift = ret;
-                windowPrevPrice = inReal[windowStart - 1];
                 periodTotal1 = 0.0;
                 periodTotal2 = 0.0;
-                for j in windowStart..i + 1 {
-                    price = inReal[j];
-                    ret = 0.0;
-                    if price > 0.0 && windowPrevPrice > 0.0 {
-                        ret = (price / windowPrevPrice).ln();
+                j = retRing_Idx;
+                if j < ringSize {
+                    let _wn: usize = ringSize - j;
+                    let _w0 = &retRing[j..][.._wn];
+                    for _wk in 0.._wn {
+                        dev = _w0[_wk] - shift;
+                        periodTotal1 += dev;
+                        periodTotal2 += dev * dev;
                     }
-                    windowPrevPrice = price;
-                    dev = ret - shift;
-                    periodTotal1 += dev;
-                    periodTotal2 += dev * dev;
                 }
-                j = i + 1;
+                j = 0;
+                if j < retRing_Idx {
+                    let _wn: usize = retRing_Idx - j;
+                    let _w0 = &retRing[j..][.._wn];
+                    for _wk in 0.._wn {
+                        dev = _w0[_wk] - shift;
+                        periodTotal1 += dev;
+                        periodTotal2 += dev * dev;
+                    }
+                }
                 meanDev = periodTotal1 * invPeriod;
                 moment2 = periodTotal2 - meanDev * periodTotal1;
             }
             peakTotal2 = periodTotal2;
-            price = inReal[windowStart];
-            ret = 0.0;
-            if price > 0.0 && inReal[windowStart - 1] > 0.0 {
-                ret = (price / inReal[windowStart - 1]).ln();
-            }
-            dev = ret - shift;
-            periodTotal1 -= dev;
-            periodTotal2 -= dev * dev;
         }
         outReal[0] = if moment2 > 0.0 { sqrtAnnual * (moment2 / (dPeriod - 1.0)).sqrt() } else { 0.0 };
         outIdx += 1;
-        i += 1;
+        dev = retRing[retRing_Idx] - shift;
+        periodTotal1 -= dev;
+        periodTotal2 -= dev * dev;
+        retRing[retRing_Idx] = ret;
+        retRing_Idx += 1;
+        if retRing_Idx > maxIdx_retRing { retRing_Idx = 0; }
         *outNBElement = outIdx;
         *outBegIdx = startIdx;
 
         // Capture the live batch state into the handle.
-        let capX: i64 = (i as i64) - (trailingIdx as i64) + 1;
-        if capX < 1 || capX > historyLen as i64 {
+        let cbSize_retRing: usize = maxIdx_retRing + 1;
+        if cbSize_retRing > historyLen + 1 {
             return Err(RetCode::InternalError);
-        }
-        let mut physX: i64 = 1;
-        while physX < capX {
-            physX <<= 1;
-        }
-        let mut x_inReal: Vec<f64> = vec![0.0_f64; physX as usize];
-        {
-            let mut fillJ: usize = historyLen - capX as usize;
-            while fillJ < historyLen {
-                x_inReal[fillJ & (physX as usize - 1)] = inReal[fillJ];
-                fillJ += 1;
-            }
         }
         let state = HvStreamState {
             optInTimePeriod,
@@ -869,22 +895,14 @@ impl Core {
             dPeriod,
             invPeriod,
             sqrtAnnual,
-            trailingIdx: trailingIdx as i32,
+            ringSize,
             barsSinceReseed,
-            j: j as i32,
-            windowStart: windowStart as i32,
-            i: i as i32,
+            retRing_Idx,
+            maxIdx_retRing,
             cur_outReal: outReal[0],
-            xMask: (physX - 1) as i32,
-            x_inReal,
+            cb_retRing: retRing,
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad2: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad3: 0,
         };
         Ok(HvStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
@@ -903,8 +921,6 @@ impl Core {
         let mut peakTotal2: f64 = 0.0_f64;
         let mut price: f64 = 0.0_f64;
         let mut prevPrice: f64 = 0.0_f64;
-        let mut trailingPrevPrice: f64 = 0.0_f64;
-        let mut windowPrevPrice: f64 = 0.0_f64;
         let mut ret: f64 = 0.0_f64;
         let mut dev: f64 = 0.0_f64;
         let mut dPeriod: f64 = 0.0_f64;
@@ -915,9 +931,12 @@ impl Core {
         let mut i: usize = 0_usize;
         let mut j: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
-        let mut trailingIdx: usize = 0_usize;
-        let mut windowStart: usize = 0_usize;
+        let mut ringSize: usize = 0_usize;
         let mut barsSinceReseed: usize = 0_usize;
+        let mut retRing: Vec<f64> = Vec::new();
+        let mut retRing_Idx: usize = 0;
+        let mut maxIdx_retRing: usize = 63;
+        // The returns before the current bar's, oldest at retRing_Idx.
         if startIdx < (optInTimePeriod as usize) {
             startIdx = optInTimePeriod as usize;
         }
@@ -926,12 +945,16 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
+        ringSize = (optInTimePeriod - 1) as usize;
+        if ringSize < 1 { return Err(RetCode::InternalError); }
+        retRing = vec![0.0_f64; (ringSize) as usize];
+        maxIdx_retRing = (ringSize as usize) - 1;
+        retRing_Idx = 0;
         dPeriod = optInTimePeriod as f64;
         invPeriod = 1.0 / dPeriod;
         sqrtAnnual = optInAnnualization.sqrt();
-        trailingIdx = startIdx - (optInTimePeriod as usize);
-        prevPrice = inReal[trailingIdx];
-        price = inReal[trailingIdx + 1];
+        prevPrice = inReal[(startIdx - (optInTimePeriod as usize)) as usize];
+        price = inReal[(startIdx - (optInTimePeriod as usize) + 1) as usize];
         ret = 0.0;
         if price > 0.0 && prevPrice > 0.0 {
             ret = (price / prevPrice).ln();
@@ -939,19 +962,30 @@ impl Core {
         shift = ret;
         periodTotal1 = 0.0;
         periodTotal2 = 0.0;
-        // for( j = trailingIdx + 1; j < startIdx; j += 1 )
-        j = trailingIdx + 1;
-        while j < startIdx {
-            price = inReal[j];
-            ret = 0.0;
-            if price > 0.0 && prevPrice > 0.0 {
-                ret = (price / prevPrice).ln();
+        i = startIdx - (optInTimePeriod as usize) + 1;
+        j = 0;
+        if j < ringSize {
+            let _wn: usize = ringSize - j;
+            let _w0 = &inReal[i + j..][.._wn];
+            let _w1 = &mut retRing[j..][.._wn];
+            for _wk in 0.._wn {
+                price = _w0[_wk];
+                ret = if price > 0.0 && prevPrice > 0.0 { (price / prevPrice).ln() } else { 0.0 };
+                prevPrice = price;
+                _w1[_wk] = ret;
             }
-            prevPrice = price;
-            dev = ret - shift;
-            periodTotal1 += dev;
-            periodTotal2 += dev * dev;
-            j += 1;
+        }
+        // A loop of its own: clang spills the totals around every log() call.
+        j = 0;
+        if j < ringSize {
+            let _wn: usize = ringSize - j;
+            let _w0 = &retRing[j..][.._wn];
+            for _wk in 0.._wn {
+                dev = _w0[_wk] - shift;
+                periodTotal1 += dev;
+                periodTotal2 += dev * dev;
+                j += 1;
+            }
         }
         i = startIdx;
         outIdx = 0;
@@ -970,81 +1004,94 @@ impl Core {
             peakTotal2 = if periodTotal2 > peakTotal2 { periodTotal2 } else { peakTotal2 };
             meanDev = periodTotal1 * invPeriod;
             moment2 = periodTotal2 - meanDev * periodTotal1;
-            trailingPrevPrice = inReal[trailingIdx];
-            trailingIdx += 1;
-            price = inReal[trailingIdx];
-            ret = 0.0;
-            if price > 0.0 && trailingPrevPrice > 0.0 {
-                ret = (price / trailingPrevPrice).ln();
-            }
-            dev = ret - shift;
-            periodTotal1 -= dev;
-            periodTotal2 -= dev * dev;
             barsSinceReseed -= 1;
             if moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 {
                 barsSinceReseed = (32 * optInTimePeriod) as usize;
-                windowStart = i - (optInTimePeriod as usize) + 1;
-                windowPrevPrice = inReal[windowStart - 1];
                 dev = 0.0;
-                for j in windowStart..i + 1 {
-                    price = inReal[j];
-                    ret = 0.0;
-                    if price > 0.0 && windowPrevPrice > 0.0 {
-                        ret = (price / windowPrevPrice).ln();
+                j = retRing_Idx;
+                if j < ringSize {
+                    let _wn: usize = ringSize - j;
+                    let _w0 = &retRing[j..][.._wn];
+                    for _wk in 0.._wn {
+                        dev += _w0[_wk];
                     }
-                    windowPrevPrice = price;
-                    dev += ret;
                 }
+                j = 0;
+                if j < retRing_Idx {
+                    let _wn: usize = retRing_Idx - j;
+                    let _w0 = &retRing[j..][.._wn];
+                    for _wk in 0.._wn {
+                        dev += _w0[_wk];
+                    }
+                }
+                dev += ret;
                 shift = dev * invPeriod;
-                windowPrevPrice = inReal[windowStart - 1];
                 periodTotal1 = 0.0;
                 periodTotal2 = 0.0;
-                for j in windowStart..i + 1 {
-                    price = inReal[j];
-                    ret = 0.0;
-                    if price > 0.0 && windowPrevPrice > 0.0 {
-                        ret = (price / windowPrevPrice).ln();
+                j = retRing_Idx;
+                if j < ringSize {
+                    let _wn: usize = ringSize - j;
+                    let _w0 = &retRing[j..][.._wn];
+                    for _wk in 0.._wn {
+                        dev = _w0[_wk] - shift;
+                        periodTotal1 += dev;
+                        periodTotal2 += dev * dev;
                     }
-                    windowPrevPrice = price;
-                    dev = ret - shift;
-                    periodTotal1 += dev;
-                    periodTotal2 += dev * dev;
                 }
-                j = i + 1;
+                j = 0;
+                if j < retRing_Idx {
+                    let _wn: usize = retRing_Idx - j;
+                    let _w0 = &retRing[j..][.._wn];
+                    for _wk in 0.._wn {
+                        dev = _w0[_wk] - shift;
+                        periodTotal1 += dev;
+                        periodTotal2 += dev * dev;
+                        j += 1;
+                    }
+                }
+                dev = ret - shift;
+                periodTotal1 += dev;
+                periodTotal2 += dev * dev;
                 meanDev = periodTotal1 * invPeriod;
                 moment2 = periodTotal2 - meanDev * periodTotal1;
                 if moment2 < 0.000001 * periodTotal2 {
                     shift = ret;
-                    windowPrevPrice = inReal[windowStart - 1];
                     periodTotal1 = 0.0;
                     periodTotal2 = 0.0;
-                    for j in windowStart..i + 1 {
-                        price = inReal[j];
-                        ret = 0.0;
-                        if price > 0.0 && windowPrevPrice > 0.0 {
-                            ret = (price / windowPrevPrice).ln();
+                    j = retRing_Idx;
+                    if j < ringSize {
+                        let _wn: usize = ringSize - j;
+                        let _w0 = &retRing[j..][.._wn];
+                        for _wk in 0.._wn {
+                            dev = _w0[_wk] - shift;
+                            periodTotal1 += dev;
+                            periodTotal2 += dev * dev;
                         }
-                        windowPrevPrice = price;
-                        dev = ret - shift;
-                        periodTotal1 += dev;
-                        periodTotal2 += dev * dev;
                     }
-                    j = i + 1;
+                    j = 0;
+                    if j < retRing_Idx {
+                        let _wn: usize = retRing_Idx - j;
+                        let _w0 = &retRing[j..][.._wn];
+                        for _wk in 0.._wn {
+                            dev = _w0[_wk] - shift;
+                            periodTotal1 += dev;
+                            periodTotal2 += dev * dev;
+                            j += 1;
+                        }
+                    }
                     meanDev = periodTotal1 * invPeriod;
                     moment2 = periodTotal2 - meanDev * periodTotal1;
                 }
                 peakTotal2 = periodTotal2;
-                price = inReal[windowStart];
-                ret = 0.0;
-                if price > 0.0 && inReal[windowStart - 1] > 0.0 {
-                    ret = (price / inReal[windowStart - 1]).ln();
-                }
-                dev = ret - shift;
-                periodTotal1 -= dev;
-                periodTotal2 -= dev * dev;
             }
             outReal[outIdx] = if moment2 > 0.0 { sqrtAnnual * (moment2 / (dPeriod - 1.0)).sqrt() } else { 0.0 };
             outIdx += 1;
+            dev = retRing[retRing_Idx] - shift;
+            periodTotal1 -= dev;
+            periodTotal2 -= dev * dev;
+            retRing[retRing_Idx] = ret;
+            retRing_Idx += 1;
+            if retRing_Idx > maxIdx_retRing { retRing_Idx = 0; }
             i += 1;
             if !(i <= endIdx) { break; }
         }
@@ -1052,21 +1099,9 @@ impl Core {
         *outBegIdx = startIdx;
 
         // Capture the live batch state into the handle.
-        let capX: i64 = (i as i64) - (trailingIdx as i64) + 1;
-        if capX < 1 || capX > historyLen as i64 {
+        let cbSize_retRing: usize = maxIdx_retRing + 1;
+        if cbSize_retRing > historyLen + 1 {
             return Err(RetCode::InternalError);
-        }
-        let mut physX: i64 = 1;
-        while physX < capX {
-            physX <<= 1;
-        }
-        let mut x_inReal: Vec<f64> = vec![0.0_f64; physX as usize];
-        {
-            let mut fillJ: usize = historyLen - capX as usize;
-            while fillJ < historyLen {
-                x_inReal[fillJ & (physX as usize - 1)] = inReal[fillJ];
-                fillJ += 1;
-            }
         }
         let state = HvStreamState {
             optInTimePeriod,
@@ -1078,22 +1113,14 @@ impl Core {
             dPeriod,
             invPeriod,
             sqrtAnnual,
-            trailingIdx: trailingIdx as i32,
+            ringSize,
             barsSinceReseed,
-            j: j as i32,
-            windowStart: windowStart as i32,
-            i: i as i32,
+            retRing_Idx,
+            maxIdx_retRing,
             cur_outReal: outReal[*outNBElement - 1],
-            xMask: (physX - 1) as i32,
-            x_inReal,
+            cb_retRing: retRing,
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad2: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad3: 0,
         };
         Ok(HvStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
@@ -1254,26 +1281,18 @@ impl HvStream {
             let sp = &self.state;
             let outReal = &mut outReal;
             let mut price: f64 = 0.0_f64;
-            let mut trailingPrevPrice: f64 = 0.0_f64;
-            let mut windowPrevPrice: f64 = 0.0_f64;
             let mut ret: f64 = 0.0_f64;
             let mut dev: f64 = 0.0_f64;
             let mut meanDev: f64 = 0.0_f64;
             let mut moment2: f64 = 0.0_f64;
+            let mut j: usize = 0_usize;
             let mut barsSinceReseed = sp.barsSinceReseed;
-            let mut j = sp.j;
             let mut peakTotal2 = sp.peakTotal2;
             let mut periodTotal1 = sp.periodTotal1;
             let mut periodTotal2 = sp.periodTotal2;
             let prevPrice = sp.prevPrice;
             let mut shift = sp.shift;
-            let mut trailingIdx = sp.trailingIdx;
-            let mut windowStart = sp.windowStart;
-            let mut pkSlot0: usize = usize::MAX;
-            let mut pkVal0: f64 = 0.0_f64;
-            pkSlot0 = (sp.i & sp.xMask) as usize;
-            pkVal0 = inReal;
-            price = if ((sp.i & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(sp.i & sp.xMask) as usize] } else { pkVal0 };
+            price = inReal;
             ret = 0.0;
             if price > 0.0 && prevPrice > 0.0 {
                 ret = (price / prevPrice).ln();
@@ -1284,68 +1303,62 @@ impl HvStream {
             peakTotal2 = if periodTotal2 > peakTotal2 { periodTotal2 } else { peakTotal2 };
             meanDev = periodTotal1 * sp.invPeriod;
             moment2 = periodTotal2 - meanDev * periodTotal1;
-            trailingPrevPrice = if ((trailingIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(trailingIdx & sp.xMask) as usize] } else { pkVal0 };
-            trailingIdx += 1;
-            price = if ((trailingIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(trailingIdx & sp.xMask) as usize] } else { pkVal0 };
-            ret = 0.0;
-            if price > 0.0 && trailingPrevPrice > 0.0 {
-                ret = (price / trailingPrevPrice).ln();
-            }
-            dev = ret - shift;
-            periodTotal1 -= dev;
-            periodTotal2 -= dev * dev;
             barsSinceReseed -= 1;
             if moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 {
-                windowStart = sp.i - sp.optInTimePeriod + 1;
-                windowPrevPrice = if ((windowStart - 1 & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(windowStart - 1 & sp.xMask) as usize] } else { pkVal0 };
                 dev = 0.0;
-                // for( j = windowStart; j <= sp.i; j += 1 )
-                j = windowStart;
-                while j <= sp.i {
-                    price = if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(j & sp.xMask) as usize] } else { pkVal0 };
-                    ret = 0.0;
-                    if price > 0.0 && windowPrevPrice > 0.0 {
-                        ret = (price / windowPrevPrice).ln();
-                    }
-                    windowPrevPrice = price;
-                    dev += ret;
+                // for( j = sp.retRing_Idx; j < sp.ringSize; j += 1 )
+                j = sp.retRing_Idx;
+                while j < sp.ringSize {
+                    dev += sp.cb_retRing[j];
                     j += 1;
                 }
+                // for( j = 0; j < sp.retRing_Idx; j += 1 )
+                j = 0;
+                while j < sp.retRing_Idx {
+                    dev += sp.cb_retRing[j];
+                    j += 1;
+                }
+                dev += ret;
                 shift = dev * sp.invPeriod;
-                windowPrevPrice = if ((windowStart - 1 & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(windowStart - 1 & sp.xMask) as usize] } else { pkVal0 };
                 periodTotal1 = 0.0;
                 periodTotal2 = 0.0;
-                // for( j = windowStart; j <= sp.i; j += 1 )
-                j = windowStart;
-                while j <= sp.i {
-                    price = if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(j & sp.xMask) as usize] } else { pkVal0 };
-                    ret = 0.0;
-                    if price > 0.0 && windowPrevPrice > 0.0 {
-                        ret = (price / windowPrevPrice).ln();
-                    }
-                    windowPrevPrice = price;
-                    dev = ret - shift;
+                // for( j = sp.retRing_Idx; j < sp.ringSize; j += 1 )
+                j = sp.retRing_Idx;
+                while j < sp.ringSize {
+                    dev = sp.cb_retRing[j] - shift;
                     periodTotal1 += dev;
                     periodTotal2 += dev * dev;
                     j += 1;
                 }
+                // for( j = 0; j < sp.retRing_Idx; j += 1 )
+                j = 0;
+                while j < sp.retRing_Idx {
+                    dev = sp.cb_retRing[j] - shift;
+                    periodTotal1 += dev;
+                    periodTotal2 += dev * dev;
+                    j += 1;
+                }
+                dev = ret - shift;
+                periodTotal1 += dev;
+                periodTotal2 += dev * dev;
                 meanDev = periodTotal1 * sp.invPeriod;
                 moment2 = periodTotal2 - meanDev * periodTotal1;
                 if moment2 < 0.000001 * periodTotal2 {
                     shift = ret;
-                    windowPrevPrice = if ((windowStart - 1 & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(windowStart - 1 & sp.xMask) as usize] } else { pkVal0 };
                     periodTotal1 = 0.0;
                     periodTotal2 = 0.0;
-                    // for( j = windowStart; j <= sp.i; j += 1 )
-                    j = windowStart;
-                    while j <= sp.i {
-                        price = if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(j & sp.xMask) as usize] } else { pkVal0 };
-                        ret = 0.0;
-                        if price > 0.0 && windowPrevPrice > 0.0 {
-                            ret = (price / windowPrevPrice).ln();
-                        }
-                        windowPrevPrice = price;
-                        dev = ret - shift;
+                    // for( j = sp.retRing_Idx; j < sp.ringSize; j += 1 )
+                    j = sp.retRing_Idx;
+                    while j < sp.ringSize {
+                        dev = sp.cb_retRing[j] - shift;
+                        periodTotal1 += dev;
+                        periodTotal2 += dev * dev;
+                        j += 1;
+                    }
+                    // for( j = 0; j < sp.retRing_Idx; j += 1 )
+                    j = 0;
+                    while j < sp.retRing_Idx {
+                        dev = sp.cb_retRing[j] - shift;
                         periodTotal1 += dev;
                         periodTotal2 += dev * dev;
                         j += 1;

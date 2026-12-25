@@ -18,15 +18,19 @@
  *  Initial  Name/description
  *  -------------------------------------------------------------------
  *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  *
  * Change history:
  *
- *  MMDDYY BY   Description
+ *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
- *  120802 MF   Template creation.
- *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  120802 MF     Template creation.
+ *  052603 MF     Adapt code to compile with .NET Managed C++
+ *  122326 MF,CC  Reuse the sines and cosines of a cycle period.
  */
+
+/* Using ht_dcphase_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 TA_NOINLINE TA_LIB_API int TA_HT_DCPHASE_Lookback( void )
 {
@@ -125,6 +129,13 @@ TA_LIB_API TA_RetCode TA_HT_DCPHASE( int    startIdx,
    double DCPeriod;
    double imagPart;
    double realPart;
+   double local_sinCos[2550];
+   double *sinCos = &local_sinCos[0];
+   int rowPeriod[51];
+   int row;
+   int lastRow;
+   int rowStart;
+   int k;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -150,6 +161,11 @@ TA_LIB_API TA_RetCode TA_HT_DCPHASE( int    startIdx,
    maxIdx_smoothPrice = (int)(sizeof(local_smoothPrice)/sizeof(double))-1;
    smoothPrice_Idx = 0;
    /* Variable used to calculate the dominant cycle phase */
+   /* The sine and cosine of the i-th of N angles, at sinCos[row*(row-1) + 2*i],
+    * filled when a bar first needs them. A long call gives each N a row of its
+    * own. A short one holds a single row: a buffer for all of them would cost it
+    * more than it saves.
+    */
    /* circular buffer already declared */
    /* Constant */
    tempReal = atan(1);
@@ -172,6 +188,29 @@ TA_LIB_API TA_RetCode TA_HT_DCPHASE( int    startIdx,
       *outBegIdx= 0;
       *outNBElement= 0;
       return TA_SUCCESS;
+   }
+   if( endIdx - startIdx < 20 )
+   {
+      lastRow = 0;
+      i = 100;
+   } else 
+   {
+      lastRow = 50;
+      i = 2550;
+   }
+   if( i < 1 ) return TA_INTERNAL_ERROR(594);
+   if( (int)i > (int)(sizeof(local_sinCos)/sizeof(double)) )
+   {
+      sinCos = TA_Malloc( sizeof(double)*i );
+      if( !sinCos )
+      {
+         if( smoothPrice != &local_smoothPrice[0] ) TA_Free( smoothPrice );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      sinCos = &local_sinCos[0];
    }
    *outBegIdx= startIdx;
    /* Initialize the price smoother, which is simply a weighted
@@ -275,6 +314,10 @@ TA_LIB_API TA_RetCode TA_HT_DCPHASE( int    startIdx,
    for( i = 0; i < 50; i += 1 )
    {
       smoothPrice[i] = 0.0;
+   }
+   for( i = 0; i <= 50; i += 1 )
+   {
+      rowPeriod[i] = 0;
    }
    /* The code is speed optimized and is most likely very
     * hard to follow if you do not already know well the
@@ -442,16 +485,35 @@ TA_LIB_API TA_RetCode TA_HT_DCPHASE( int    startIdx,
       }
       realPart = 0.0;
       imagPart = 0.0;
+      row = DCPeriodInt;
+      if( row > lastRow )
+      {
+         row = lastRow;
+      }
+      rowStart = row * (row - 1);
+      if( rowPeriod[row] != DCPeriodInt )
+      {
+         rowPeriod[row] = DCPeriodInt;
+         k = rowStart;
+         for( i = 0; i < DCPeriodInt; i += 1 )
+         {
+            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+            sinCos[k + 1] = cos(tempReal);
+            sinCos[k] = sin(tempReal);
+            k += 2;
+         }
+      }
       /* idx is used to iterate for up to 50 of the last
        * value of smoothPrice.
        */
       idx = smoothPrice_Idx;
+      k = rowStart;
       for( i = 0; i < DCPeriodInt; i += 1 )
       {
-         tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
          tempReal2 = smoothPrice[idx];
-         realPart += sin(tempReal) * tempReal2;
-         imagPart += cos(tempReal) * tempReal2;
+         realPart += sinCos[k] * tempReal2;
+         imagPart += sinCos[k + 1] * tempReal2;
+         k += 2;
          if( idx == 0 )
          {
             idx = 50 - 1;
@@ -494,6 +556,7 @@ TA_LIB_API TA_RetCode TA_HT_DCPHASE( int    startIdx,
       if( smoothPrice_Idx > maxIdx_smoothPrice ) smoothPrice_Idx = 0;
       today += 1;
    }
+   if( sinCos != &local_sinCos[0] ) { TA_Free( sinCos ); sinCos = &local_sinCos[0]; }
    *outNBElement= outIdx;
    return TA_SUCCESS;
 }
@@ -575,6 +638,13 @@ TA_RetCode TA_S_HT_DCPHASE( int    startIdx,
    double DCPeriod;
    double imagPart;
    double realPart;
+   double local_sinCos[2550];
+   double *sinCos = &local_sinCos[0];
+   int rowPeriod[51];
+   int row;
+   int lastRow;
+   int rowStart;
+   int k;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -606,6 +676,29 @@ TA_RetCode TA_S_HT_DCPHASE( int    startIdx,
       *outBegIdx= 0;
       *outNBElement= 0;
       return TA_SUCCESS;
+   }
+   if( endIdx - startIdx < 20 )
+   {
+      lastRow = 0;
+      i = 100;
+   } else 
+   {
+      lastRow = 50;
+      i = 2550;
+   }
+   if( i < 1 ) return TA_INTERNAL_ERROR(594);
+   if( (int)i > (int)(sizeof(local_sinCos)/sizeof(double)) )
+   {
+      sinCos = TA_Malloc( sizeof(double)*i );
+      if( !sinCos )
+      {
+         if( smoothPrice != &local_smoothPrice[0] ) TA_Free( smoothPrice );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      sinCos = &local_sinCos[0];
    }
    *outBegIdx= startIdx;
    trailingWMAIdx = startIdx - lookbackTotal;
@@ -690,6 +783,10 @@ TA_RetCode TA_S_HT_DCPHASE( int    startIdx,
    for( i = 0; i < 50; i += 1 )
    {
       smoothPrice[i] = 0.0;
+   }
+   for( i = 0; i <= 50; i += 1 )
+   {
+      rowPeriod[i] = 0;
    }
    DCPhase = 0.0;
    while( today <= endIdx )
@@ -830,13 +927,32 @@ TA_RetCode TA_S_HT_DCPHASE( int    startIdx,
       }
       realPart = 0.0;
       imagPart = 0.0;
+      row = DCPeriodInt;
+      if( row > lastRow )
+      {
+         row = lastRow;
+      }
+      rowStart = row * (row - 1);
+      if( rowPeriod[row] != DCPeriodInt )
+      {
+         rowPeriod[row] = DCPeriodInt;
+         k = rowStart;
+         for( i = 0; i < DCPeriodInt; i += 1 )
+         {
+            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+            sinCos[k + 1] = cos(tempReal);
+            sinCos[k] = sin(tempReal);
+            k += 2;
+         }
+      }
       idx = smoothPrice_Idx;
+      k = rowStart;
       for( i = 0; i < DCPeriodInt; i += 1 )
       {
-         tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
          tempReal2 = smoothPrice[idx];
-         realPart += sin(tempReal) * tempReal2;
-         imagPart += cos(tempReal) * tempReal2;
+         realPart += sinCos[k] * tempReal2;
+         imagPart += sinCos[k + 1] * tempReal2;
+         k += 2;
          if( idx == 0 )
          {
             idx = 50 - 1;
@@ -877,6 +993,7 @@ TA_RetCode TA_S_HT_DCPHASE( int    startIdx,
       if( smoothPrice_Idx > maxIdx_smoothPrice ) smoothPrice_Idx = 0;
       today += 1;
    }
+   if( sinCos != &local_sinCos[0] ) { TA_Free( sinCos ); sinCos = &local_sinCos[0]; }
    *outNBElement= outIdx;
    return TA_SUCCESS;
 }
@@ -935,6 +1052,9 @@ struct TA_HT_DCPHASE_Stream {
    double pad_2;
    double smoothPeriod;
    double DCPhase;
+   int rowPeriod;
+   double rowSin[50];
+   double rowCos[50];
    int smoothPrice_Idx;
    int maxIdx_smoothPrice;
    int streamParity;
@@ -975,9 +1095,13 @@ static TA_FMA_STEP_INLINE void TA_HT_DCPHASE_StepImpl( struct TA_HT_DCPHASE_Stre
    double DCPeriod;
    double imagPart;
    double realPart;
+   double sinAngle;
+   double cosAngle;
    int ringPosL_trailingWMAIdx;
    int ringCapL_trailingWMAIdx;
+   double smoothPeriod;
 
+   smoothPeriod = sp->smoothPeriod;
    adjustedPrevPeriod = fma(0.075, sp->period, 0.54);
    todayValue = inReal;
    sp->periodWMASub += todayValue;
@@ -1121,9 +1245,9 @@ static TA_FMA_STEP_INLINE void TA_HT_DCPHASE_StepImpl( struct TA_HT_DCPHASE_Stre
       sp->period = 50;
    }
    sp->period = fma(0.2, sp->period, 0.8 * tempReal);
-   sp->smoothPeriod = fma(0.67, sp->smoothPeriod, 0.33 * sp->period);
+   smoothPeriod = fma(0.67, smoothPeriod, 0.33 * sp->period);
    /* Compute Dominant Cycle Phase */
-   DCPeriod = sp->smoothPeriod + 0.5;
+   DCPeriod = smoothPeriod + 0.5;
    /* A NaN period has no int value, and C leaves converting one undefined. */
    if( DCPeriod >= 0.0 )
    {
@@ -1138,19 +1262,42 @@ static TA_FMA_STEP_INLINE void TA_HT_DCPHASE_StepImpl( struct TA_HT_DCPHASE_Stre
     * value of smoothPrice.
     */
    idx = sp->smoothPrice_Idx;
-   for( i = 0; i < DCPeriodInt; i += 1 )
+   if( DCPeriodInt == sp->rowPeriod )
    {
-      tempReal = (double)i * sp->constDeg2RadBy360 / (double)DCPeriodInt;
-      tempReal2 = sp->cb_smoothPrice[idx];
-      realPart += sin(tempReal) * tempReal2;
-      imagPart += cos(tempReal) * tempReal2;
-      if( idx == 0 )
+      for( i = 0; i < DCPeriodInt; i += 1 )
       {
-         idx = 50 - 1;
-      } else 
-      {
-         idx -= 1;
+         tempReal2 = sp->cb_smoothPrice[idx];
+         realPart += sp->rowSin[i] * tempReal2;
+         imagPart += sp->rowCos[i] * tempReal2;
+         if( idx == 0 )
+         {
+            idx = 50 - 1;
+         } else 
+         {
+            idx -= 1;
+         }
       }
+   } else 
+   {
+      for( i = 0; i < DCPeriodInt; i += 1 )
+      {
+         tempReal = (double)i * sp->constDeg2RadBy360 / (double)DCPeriodInt;
+         sinAngle = sin(tempReal);
+         cosAngle = cos(tempReal);
+         sp->rowSin[i] = sinAngle;
+         sp->rowCos[i] = cosAngle;
+         tempReal2 = sp->cb_smoothPrice[idx];
+         realPart += sinAngle * tempReal2;
+         imagPart += cosAngle * tempReal2;
+         if( idx == 0 )
+         {
+            idx = 50 - 1;
+         } else 
+         {
+            idx -= 1;
+         }
+      }
+      sp->rowPeriod = DCPeriodInt;
    }
    tempReal = fabs(imagPart);
    if( tempReal > 0.0 )
@@ -1168,7 +1315,7 @@ static TA_FMA_STEP_INLINE void TA_HT_DCPHASE_StepImpl( struct TA_HT_DCPHASE_Stre
    }
    sp->DCPhase += 90.0;
    /* Compensate for one bar lag of the weighted moving average */
-   sp->DCPhase += 360.0 / sp->smoothPeriod;
+   sp->DCPhase += 360.0 / smoothPeriod;
    if( imagPart < 0.0 )
    {
       sp->DCPhase += 180.0;
@@ -1195,6 +1342,7 @@ static TA_FMA_STEP_INLINE void TA_HT_DCPHASE_StepImpl( struct TA_HT_DCPHASE_Stre
    }
    sp->ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx;
    sp->streamParity = 1 - sp->streamParity;
+   sp->smoothPeriod = smoothPeriod;
 }
 
 static TA_FMA_STEP_INLINE TA_RetCode TA_HT_DCPHASE_OpenImpl( struct TA_HT_DCPHASE_Stream **stream, const double inReal[], int startIdx, int historyLen, int *outBegIdx, int *outNBElement, double outReal[], int outStride )
@@ -1295,6 +1443,12 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_HT_DCPHASE_OpenImpl( struct TA_HT_DCPHAS
       double DCPeriod;
       double imagPart;
       double realPart;
+      /* The angles of the last DCPeriodInt, which often repeats from bar to bar. */
+      int rowPeriod = 0;
+      double rowSin[50] = {0};
+      double rowCos[50] = {0};
+      double sinAngle;
+      double cosAngle;
       /* circular buffer already declared */
       /* Constant */
       tempReal = atan(1);
@@ -1417,6 +1571,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_HT_DCPHASE_OpenImpl( struct TA_HT_DCPHAS
       I1ForEvenPrev2 = 0.0;
       I1ForOddPrev2 = I1ForEvenPrev2;
       smoothPeriod = 0.0;
+      rowPeriod = 0;
       for( i = 0; i < 50; i += 1 )
       {
          smoothPrice[i] = 0.0;
@@ -1591,19 +1746,42 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_HT_DCPHASE_OpenImpl( struct TA_HT_DCPHAS
           * value of smoothPrice.
           */
          idx = smoothPrice_Idx;
-         for( i = 0; i < DCPeriodInt; i += 1 )
+         if( DCPeriodInt == rowPeriod )
          {
-            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
-            tempReal2 = smoothPrice[idx];
-            realPart += sin(tempReal) * tempReal2;
-            imagPart += cos(tempReal) * tempReal2;
-            if( idx == 0 )
+            for( i = 0; i < DCPeriodInt; i += 1 )
             {
-               idx = 50 - 1;
-            } else 
-            {
-               idx -= 1;
+               tempReal2 = smoothPrice[idx];
+               realPart += rowSin[i] * tempReal2;
+               imagPart += rowCos[i] * tempReal2;
+               if( idx == 0 )
+               {
+                  idx = 50 - 1;
+               } else 
+               {
+                  idx -= 1;
+               }
             }
+         } else 
+         {
+            for( i = 0; i < DCPeriodInt; i += 1 )
+            {
+               tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+               sinAngle = sin(tempReal);
+               cosAngle = cos(tempReal);
+               rowSin[i] = sinAngle;
+               rowCos[i] = cosAngle;
+               tempReal2 = smoothPrice[idx];
+               realPart += sinAngle * tempReal2;
+               imagPart += cosAngle * tempReal2;
+               if( idx == 0 )
+               {
+                  idx = 50 - 1;
+               } else 
+               {
+                  idx -= 1;
+               }
+            }
+            rowPeriod = DCPeriodInt;
          }
          tempReal = fabs(imagPart);
          if( tempReal > 0.0 )
@@ -1688,6 +1866,9 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_HT_DCPHASE_OpenImpl( struct TA_HT_DCPHAS
       sp->constDeg2RadBy360 = constDeg2RadBy360;
       sp->smoothPeriod = smoothPeriod;
       sp->DCPhase = DCPhase;
+      sp->rowPeriod = rowPeriod;
+      memcpy( sp->rowSin, rowSin, sizeof( sp->rowSin ) );
+      memcpy( sp->rowCos, rowCos, sizeof( sp->rowCos ) );
       sp->smoothPrice_Idx = smoothPrice_Idx;
       sp->maxIdx_smoothPrice = maxIdx_smoothPrice;
       sp->streamParity = historyLen % 2;
@@ -1811,6 +1992,8 @@ TA_LIB_API TA_RetCode TA_HT_DCPHASE_Peek( const TA_HT_DCPHASE_Stream *stream, do
    double DCPeriod;
    double imagPart;
    double realPart;
+   double sinAngle;
+   double cosAngle;
    double DCPhase;
    double I1ForEvenPrev2;
    double I1ForEvenPrev3;
@@ -1840,6 +2023,7 @@ TA_LIB_API TA_RetCode TA_HT_DCPHASE_Peek( const TA_HT_DCPHASE_Stream *stream, do
    double prev_jQ_Odd;
    double prev_jQ_input_Even;
    double prev_jQ_input_Odd;
+   int rowPeriod;
    double smoothPeriod;
    double trailingWMAValue;
    double *cb_smoothPrice;
@@ -1878,6 +2062,7 @@ TA_LIB_API TA_RetCode TA_HT_DCPHASE_Peek( const TA_HT_DCPHASE_Stream *stream, do
    prev_jQ_Odd = sp->prev_jQ_Odd;
    prev_jQ_input_Even = sp->prev_jQ_input_Even;
    prev_jQ_input_Odd = sp->prev_jQ_input_Odd;
+   rowPeriod = sp->rowPeriod;
    smoothPeriod = sp->smoothPeriod;
    trailingWMAValue = sp->trailingWMAValue;
    cb_smoothPrice = sp->cb_smoothPrice;
@@ -2035,19 +2220,40 @@ TA_LIB_API TA_RetCode TA_HT_DCPHASE_Peek( const TA_HT_DCPHASE_Stream *stream, do
     * value of smoothPrice.
     */
    idx = sp->smoothPrice_Idx;
-   for( i = 0; i < DCPeriodInt; i += 1 )
+   if( DCPeriodInt == rowPeriod )
    {
-      tempReal = (double)i * sp->constDeg2RadBy360 / (double)DCPeriodInt;
-      tempReal2 = (idx != pkSlot0) ? cb_smoothPrice[idx] : pkVal0;
-      realPart += sin(tempReal) * tempReal2;
-      imagPart += cos(tempReal) * tempReal2;
-      if( idx == 0 )
+      for( i = 0; i < DCPeriodInt; i += 1 )
       {
-         idx = 50 - 1;
-      } else 
-      {
-         idx -= 1;
+         tempReal2 = (idx != pkSlot0) ? cb_smoothPrice[idx] : pkVal0;
+         realPart += sp->rowSin[i] * tempReal2;
+         imagPart += sp->rowCos[i] * tempReal2;
+         if( idx == 0 )
+         {
+            idx = 50 - 1;
+         } else 
+         {
+            idx -= 1;
+         }
       }
+   } else 
+   {
+      for( i = 0; i < DCPeriodInt; i += 1 )
+      {
+         tempReal = (double)i * sp->constDeg2RadBy360 / (double)DCPeriodInt;
+         sinAngle = sin(tempReal);
+         cosAngle = cos(tempReal);
+         tempReal2 = (idx != pkSlot0) ? cb_smoothPrice[idx] : pkVal0;
+         realPart += sinAngle * tempReal2;
+         imagPart += cosAngle * tempReal2;
+         if( idx == 0 )
+         {
+            idx = 50 - 1;
+         } else 
+         {
+            idx -= 1;
+         }
+      }
+      rowPeriod = DCPeriodInt;
    }
    tempReal = fabs(imagPart);
    if( tempReal > 0.0 )

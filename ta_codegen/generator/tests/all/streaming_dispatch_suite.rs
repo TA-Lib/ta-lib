@@ -299,13 +299,13 @@ fn test_frames_index_outputs_by_declaration_position() {
 }
 
 /// The flag picks the functions ta_regtest adds range-minimum vectors for and
-/// floors, so a 0 in every row disarms both with nothing failing. A GATOR tap is 0 bars
+/// floors, so a 0 in every row disarms both with nothing failing. A SYNTH29 tap is 0 bars
 /// deep at some shifts; ADXR's one tap is at least 1 deep at every period.
 #[test]
 fn stream_rows_flag_only_a_tap_that_may_be_zero_deep() {
-    let funcs: Vec<ir::FuncDef> = ["gator", "adxr"].iter().map(|n| load_indicator(n).0).collect();
+    let funcs = [crate::common::load_synth("synth29").0, load_indicator("adxr").0];
     let streamed = backends::stream_frame::render(&funcs, make_registry());
-    assert!(streamed.contains("TA_VOutIsInt_GATOR, 1, {"), "GATOR's row must carry nonGe1Tap 1");
+    assert!(streamed.contains("TA_VOutIsInt_SYNTH29, 1, {"), "SYNTH29's row must carry nonGe1Tap 1");
     assert!(streamed.contains("TA_VOutIsInt_ADXR, 0, {"), "ADXR's row must carry nonGe1Tap 0");
 }
 
@@ -1553,7 +1553,7 @@ fn test_c_ht_trendline_raw_price_window() {
     let step = s.split("TA_HT_TRENDLINE_StepImpl").nth(1).unwrap();
     let step = &step[..step.find("TA_HT_TRENDLINE_OpenImpl").unwrap_or(step.len())];
     assert!(step.contains("sp->win_i_inReal[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ?"), "de-modulo window read of bar today-i");
-    assert!(step.contains("if( i < DCPeriodInt )"), "guarded to the first DCPeriodInt bars");
+    assert!(step.contains("i < min(50,DCPeriodInt)"), "stops after the first DCPeriodInt bars");
     assert!(step.contains("*outReal= tempReal2;"), "unconditional trendline output");
 }
 

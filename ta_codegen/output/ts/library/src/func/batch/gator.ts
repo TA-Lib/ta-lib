@@ -13,22 +13,19 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  110726 MF,CC  First version (issue #583).
+ *  122326 MF,CC  The four RMA advance in one pass, without scratch arrays.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
+import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { INPUT_LOOP_BARS, inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
-import { medpricePositional } from '../batch/medprice.ts';
-import { rmaPositional } from '../batch/rma.ts';
+import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
+import { rmaLookbackPositional } from '../shared/rma.ts';
 import { PARAM_RANGES, gatorLookbackPositional, gatorOptionsOf } from '../shared/gator.ts';
 import type { GatorOptions, GatorResult, gatorLookback } from '../shared/gator.ts';
-
-let gator_tempA_slot: Float64Array | null = null;
-let gator_tempB_slot: Float64Array | null = null;
-let gator_tempMP_slot: Float64Array | null = null;
 
 /** @internal */
 export function gatorImpl(
@@ -48,22 +45,34 @@ export function gatorImpl(
   outUpper: Float64Array,
   outLower: Float64Array,
 ): RetCode {
+  let today = 0;
   let i = 0;
-  let nbElement = 0;
-  let maxBack = 0;
+  let outIdx = 0;
   let lookbackTotal = 0;
-  let mpStartIdx = 0;
-  let localStart = 0;
-  let localEnd = 0;
-  let backJaw = 0;
-  let backTeethUpper = 0;
-  let backTeethLower = 0;
-  let backLips = 0;
-  const tempBegIdx = new MInteger();
-  const tempNbElement = new MInteger();
-  let tempMP!: Float64Array;
-  let tempA!: Float64Array;
-  let tempB!: Float64Array;
+  let backUpper = 0;
+  let backLower = 0;
+  let lateUpperIdx = 0;
+  let lateLowerIdx = 0;
+  let lateUpperPeriod = 0;
+  let nowUpperPeriod = 0;
+  let lateLowerPeriod = 0;
+  let nowLowerPeriod = 0;
+  let medianPrice = 0;
+  let periodTotal = 0;
+  let lateUpper = 0;
+  let lateUpperAlpha = 0;
+  let lateUpperBeta = 0;
+  let nowUpper = 0;
+  let nowUpperAlpha = 0;
+  let nowUpperBeta = 0;
+  let lateLower = 0;
+  let lateLowerAlpha = 0;
+  let lateLowerBeta = 0;
+  let nowLower = 0;
+  let nowLowerAlpha = 0;
+  let nowLowerBeta = 0;
+  let spread = 0;
+  let negSpread = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -104,84 +113,250 @@ export function gatorImpl(
     return RetCode.BAD_PARAM;
   }
   lookbackTotal = gatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core);
+  if (startIdx < lookbackTotal) {
+    startIdx = lookbackTotal;
+  }
   /* Return before touching anything, so that an input which stops short of
    * endIdx is never read past its end.
    */
-  if (lookbackTotal > endIdx) {
+  if (startIdx > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
-  if (startIdx < lookbackTotal) {
-    startIdx = lookbackTotal;
-  }
-  backJaw = 0;
-  backTeethUpper = 0;
+  /* In each histogram one line is read back (late) and the other is read at
+   * the output's own bar (now). Both outputs are symmetric in the two.
+   */
   if (optInJawShift > optInTeethShift) {
-    backJaw = optInJawShift - optInTeethShift;
+    backUpper = optInJawShift - optInTeethShift;
+    lateUpperPeriod = optInJawPeriod;
+    nowUpperPeriod = optInTeethPeriod;
   } else {
-    backTeethUpper = optInTeethShift - optInJawShift;
+    backUpper = optInTeethShift - optInJawShift;
+    lateUpperPeriod = optInTeethPeriod;
+    nowUpperPeriod = optInJawPeriod;
   }
-  backTeethLower = 0;
-  backLips = 0;
   if (optInTeethShift > optInLipsShift) {
-    backTeethLower = optInTeethShift - optInLipsShift;
+    backLower = optInTeethShift - optInLipsShift;
+    lateLowerPeriod = optInTeethPeriod;
+    nowLowerPeriod = optInLipsPeriod;
   } else {
-    backLips = optInLipsShift - optInTeethShift;
+    backLower = optInLipsShift - optInTeethShift;
+    lateLowerPeriod = optInLipsPeriod;
+    nowLowerPeriod = optInTeethPeriod;
   }
-  maxBack = backJaw + backTeethUpper;
-  if (backTeethLower + backLips > maxBack) {
-    maxBack = backTeethLower + backLips;
-  }
-  mpStartIdx = startIdx - lookbackTotal;
-  localStart = lookbackTotal;
-  localEnd = endIdx - mpStartIdx;
-  nbElement = endIdx - startIdx + 1;
-  tempMP = scratchF64(gator_tempMP_slot, endIdx - mpStartIdx + 1);
-  gator_tempMP_slot = null;
-  tempA = scratchF64(gator_tempA_slot, nbElement + maxBack);
-  gator_tempA_slot = null;
-  tempB = scratchF64(gator_tempB_slot, nbElement + maxBack);
-  gator_tempB_slot = null;
-  /* Every price is consumed here, before any output is written: an output
-   * may be aliased onto inHigh or inLow.
+  /* Each line is exactly TA_RMA over the median price, bit for bit: keep
+   * rma.c's weights, seed order and one-statement step. Each seeds at its own
+   * lookback before the first bar it is read at, so from a given first output
+   * bar neither histogram depends on the line it does not read; the teeth is
+   * therefore advanced once per histogram.
    */
-  const _xr0 = medpricePositional(mpStartIdx, endIdx, inHigh, inLow, tempMP, core);
-  tempBegIdx.value = _xr0.begIdx;
-  tempNbElement.value = _xr0.count;
-  /* Each leg is its own rma call starting at its read-back bar and seeded at
-   * its own lookback before that, so from a given first output bar neither
-   * histogram depends on the line it does not read; the teeth is therefore
-   * computed once per histogram. A leg read back by `back` bars starts that
-   * many bars early, so element i of its buffer is the bar the output's
-   * element i pairs it with.
-   */
-  const _xr1 = rmaPositional(localStart - backJaw, localEnd, tempMP, optInJawPeriod, tempA, core);
-  tempBegIdx.value = _xr1.begIdx;
-  tempNbElement.value = _xr1.count;
-  const _xr2 = rmaPositional(localStart - backTeethUpper, localEnd, tempMP, optInTeethPeriod, tempB, core);
-  tempBegIdx.value = _xr2.begIdx;
-  tempNbElement.value = _xr2.count;
-  for (i = 0; i < nbElement; i += 1) {
-    outUpper[i] = Math.abs(tempA[i] - tempB[i]);
+  lateUpperBeta = (lateUpperPeriod - 1) / lateUpperPeriod;
+  lateUpperAlpha = 1.0 - lateUpperBeta;
+  nowUpperBeta = (nowUpperPeriod - 1) / nowUpperPeriod;
+  nowUpperAlpha = 1.0 - nowUpperBeta;
+  lateLowerBeta = (lateLowerPeriod - 1) / lateLowerPeriod;
+  lateLowerAlpha = 1.0 - lateLowerBeta;
+  nowLowerBeta = (nowLowerPeriod - 1) / nowLowerPeriod;
+  nowLowerAlpha = 1.0 - nowLowerBeta;
+  lateUpperIdx = startIdx - backUpper;
+  lateLowerIdx = startIdx - backLower;
+  today = rmaLookbackPositional(lateUpperPeriod, core);
+  today = lateUpperIdx - today;
+  periodTotal = 0.0;
+  for (i = 0; i < lateUpperPeriod; i += 1) {
+    periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+    today += 1;
   }
-  const _xr3 = rmaPositional(localStart - backTeethLower, localEnd, tempMP, optInTeethPeriod, tempA, core);
-  tempBegIdx.value = _xr3.begIdx;
-  tempNbElement.value = _xr3.count;
-  const _xr4 = rmaPositional(localStart - backLips, localEnd, tempMP, optInLipsPeriod, tempB, core);
-  tempBegIdx.value = _xr4.begIdx;
-  tempNbElement.value = _xr4.count;
-  /* A zero spread must come out +0.0. Keep the select: gcc folds the literal
-   * 0.0 - fabs(x) into -fabs(x), which is -0.0 there.
-   */
-  for (i = 0; i < nbElement; i += 1) {
-    outLower[i] = (tempA[i] < tempB[i]) ? tempA[i] - tempB[i] : tempB[i] - tempA[i];
+  lateUpper = periodTotal / lateUpperPeriod;
+  while (today <= lateUpperIdx) {
+    medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+    {
+      const _a: number = lateUpperBeta, _b: number = lateUpper, _c: number = lateUpperAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      lateUpper = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    today += 1;
   }
-  gator_tempMP_slot = keepScratch(gator_tempMP_slot, tempMP);
-  gator_tempA_slot = keepScratch(gator_tempA_slot, tempA);
-  gator_tempB_slot = keepScratch(gator_tempB_slot, tempB);
+  today = rmaLookbackPositional(nowUpperPeriod, core);
+  today = startIdx - today;
+  periodTotal = 0.0;
+  for (i = 0; i < nowUpperPeriod; i += 1) {
+    periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+    today += 1;
+  }
+  nowUpper = periodTotal / nowUpperPeriod;
+  while (today <= startIdx) {
+    medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+    {
+      const _a: number = nowUpperBeta, _b: number = nowUpper, _c: number = nowUpperAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      nowUpper = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    today += 1;
+  }
+  today = rmaLookbackPositional(lateLowerPeriod, core);
+  today = lateLowerIdx - today;
+  periodTotal = 0.0;
+  for (i = 0; i < lateLowerPeriod; i += 1) {
+    periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+    today += 1;
+  }
+  lateLower = periodTotal / lateLowerPeriod;
+  while (today <= lateLowerIdx) {
+    medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+    {
+      const _a: number = lateLowerBeta, _b: number = lateLower, _c: number = lateLowerAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      lateLower = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    today += 1;
+  }
+  today = rmaLookbackPositional(nowLowerPeriod, core);
+  today = startIdx - today;
+  periodTotal = 0.0;
+  for (i = 0; i < nowLowerPeriod; i += 1) {
+    periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+    today += 1;
+  }
+  nowLower = periodTotal / nowLowerPeriod;
+  while (today <= startIdx) {
+    medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+    {
+      const _a: number = nowLowerBeta, _b: number = nowLower, _c: number = nowLowerAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      nowLower = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    today += 1;
+  }
+  /* An output may be aliased onto inHigh or inLow: no store lands on a bar
+   * still to be read. A zero spread must come out +0.0. Keep the select: gcc
+   * folds the literal 0.0 - fabs(x) into -fabs(x), which is -0.0 there. The
+   * smaller of the two differences is a single min; choosing which one to
+   * compute is a branch.
+   */
+  outUpper[0] = Math.abs(lateUpper - nowUpper);
+  spread = lateLower - nowLower;
+  negSpread = nowLower - lateLower;
+  outLower[0] = (spread < negSpread) ? spread : negSpread;
+  outIdx = 1;
+  lateUpperIdx += 1;
+  lateLowerIdx += 1;
+  while (today <= endIdx) {
+    medianPrice = (inHigh[lateUpperIdx] + inLow[lateUpperIdx]) / 2.0;
+    {
+      const _a: number = lateUpperBeta, _b: number = lateUpper, _c: number = lateUpperAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      lateUpper = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    lateUpperIdx += 1;
+    medianPrice = (inHigh[lateLowerIdx] + inLow[lateLowerIdx]) / 2.0;
+    {
+      const _a: number = lateLowerBeta, _b: number = lateLower, _c: number = lateLowerAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      lateLower = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    lateLowerIdx += 1;
+    medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+    {
+      const _a: number = nowUpperBeta, _b: number = nowUpper, _c: number = nowUpperAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      nowUpper = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    {
+      const _a: number = nowLowerBeta, _b: number = nowLower, _c: number = nowLowerAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      nowLower = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    today += 1;
+    outUpper[outIdx] = Math.abs(lateUpper - nowUpper);
+    spread = lateLower - nowLower;
+    negSpread = nowLower - lateLower;
+    outLower[outIdx] = (spread < negSpread) ? spread : negSpread;
+    outIdx += 1;
+  }
   outBegIdx.value = startIdx;
-  outNBElement.value = nbElement;
+  outNBElement.value = outIdx;
   return RetCode.SUCCESS;
 }
 

@@ -6,14 +6,16 @@
  *  Initial  Name/description
  *  -------------------------------------------------------------------
  *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  *
  * Change history:
  *
- *  MMDDYY BY   Description
+ *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
- *  120802 MF   Template creation.
- *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  120802 MF     Template creation.
+ *  052603 MF     Adapt code to compile with .NET Managed C++
+ *  122326 MF,CC  Reuse the sines and cosines of a cycle period.
  */
 
 import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -25,6 +27,10 @@ import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { htDcphaseLookbackPositional, htDcphaseOptionsOf } from '../shared/htDcphase.ts';
 import type { HtDcphaseOptions, HtDcphaseResult, htDcphaseLookback } from '../shared/htDcphase.ts';
+
+/* Using ht_dcphase_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
+
+let htDcphase_sinCos_slot: Float64Array | null = null;
 
 /** @internal */
 export function htDcphaseImpl(
@@ -104,6 +110,12 @@ export function htDcphaseImpl(
   let DCPeriod = 0;
   let imagPart = 0;
   let realPart = 0;
+  let sinCos!: Float64Array;
+  const rowPeriod = new Int32Array(51);
+  let row = 0;
+  let lastRow = 0;
+  let rowStart = 0;
+  let k = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -120,6 +132,11 @@ export function htDcphaseImpl(
    */
   smoothPrice = new Float64Array(maxIdx_smoothPrice + 1);
   /* Variable used to calculate the dominant cycle phase */
+  /* The sine and cosine of the i-th of N angles, at sinCos[row*(row-1) + 2*i],
+   * filled when a bar first needs them. A long call gives each N a row of its
+   * own. A short one holds a single row: a buffer for all of them would cost it
+   * more than it saves.
+   */
   /* circular buffer already declared */
   /* Constant */
   tempReal = Math.atan(1);
@@ -140,6 +157,25 @@ export function htDcphaseImpl(
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return RetCode.SUCCESS;
+  }
+  if (endIdx - startIdx < 20) {
+    lastRow = 0;
+    i = 100;
+  } else {
+    lastRow = 50;
+    i = 2550;
+  }
+  if (i < 1) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  if (i <= 2550) {
+    sinCos = htDcphase_sinCos_slot ?? new Float64Array(2550);
+    htDcphase_sinCos_slot = null;
+  } else {
+    sinCos = new Float64Array(i);
+  }
+  if (sinCos.length < i) {
+    return RetCode.INTERNAL_ERROR;
   }
   outBegIdx.value = startIdx;
   /* Initialize the price smoother, which is simply a weighted
@@ -241,6 +277,9 @@ export function htDcphaseImpl(
   smoothPeriod = 0.0;
   for (i = 0; i < 50; i += 1) {
     smoothPrice[i] = 0.0;
+  }
+  for (i = 0; i <= 50; i += 1) {
+    rowPeriod[i] = 0;
   }
   /* The code is speed optimized and is most likely very
    * hard to follow if you do not already know well the
@@ -539,15 +578,31 @@ export function htDcphaseImpl(
     }
     realPart = 0.0;
     imagPart = 0.0;
+    row = DCPeriodInt;
+    if (row > lastRow) {
+      row = lastRow;
+    }
+    rowStart = ((row * (row - 1)) | 0);
+    if (rowPeriod[row] !== DCPeriodInt) {
+      rowPeriod[row] = DCPeriodInt;
+      k = rowStart;
+      for (i = 0; i < DCPeriodInt; i += 1) {
+        tempReal = i * constDeg2RadBy360 / DCPeriodInt;
+        sinCos[k + 1] = Math.cos(tempReal);
+        sinCos[k] = Math.sin(tempReal);
+        k += 2;
+      }
+    }
     /* idx is used to iterate for up to 50 of the last
      * value of smoothPrice.
      */
     idx = smoothPrice_Idx;
+    k = rowStart;
     for (i = 0; i < DCPeriodInt; i += 1) {
-      tempReal = i * constDeg2RadBy360 / DCPeriodInt;
       tempReal2 = smoothPrice[idx];
-      realPart += Math.sin(tempReal) * tempReal2;
-      imagPart += Math.cos(tempReal) * tempReal2;
+      realPart += sinCos[k] * tempReal2;
+      imagPart += sinCos[k + 1] * tempReal2;
+      k += 2;
       if (idx === 0) {
         idx = 50 - 1;
       } else {
@@ -582,6 +637,9 @@ export function htDcphaseImpl(
       smoothPrice_Idx = 0;
     }
     today += 1;
+  }
+  if (sinCos.length === 2550) {
+    htDcphase_sinCos_slot = sinCos;
   }
   outNBElement.value = outIdx;
   return RetCode.SUCCESS;

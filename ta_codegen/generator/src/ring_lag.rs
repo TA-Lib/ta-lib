@@ -2420,7 +2420,10 @@ mod tests {
     }
 
     fn load(name: &str) -> FuncDef {
-        let base = base();
+        load_from(&base(), name)
+    }
+
+    fn load_from(base: &std::path::Path, name: &str) -> FuncDef {
         let mut f = crate::parser::yaml::parse_yaml(&base.join(format!("{name}/{name}.yaml")));
         let parsed = crate::parser::c_source::parse_c_source(&base.join(format!("{name}/{name}.c")));
         crate::parser::c_source::wire_parsed_source(&mut f, &parsed);
@@ -2668,12 +2671,13 @@ mod tests {
     }
 
     #[test]
-    fn gator_clamp_floors_the_medprice_start() {
-        let gator = load("gator");
-        let callees = [load("medprice"), load("rma")];
+    fn a_clamp_floors_the_medprice_start() {
+        let synth = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("input_synth");
+        let f = load_from(&synth, "synth29");
+        let callees = [load("medprice"), load("midpoint")];
         let lookup = crate::streaming::FuncsLookup(&callees);
-        let first = gator.body.iter().position(|s| sub_step(s, &lookup).is_some()).unwrap();
-        let (mut w, subs) = walk(&gator, &lookup, &gator.body[..=first]);
+        let first = f.body.iter().position(|s| sub_step(s, &lookup).is_some()).unwrap();
+        let (mut w, subs) = walk(&f, &lookup, &f.body[..=first]);
         assert!(w.reachable());
         // No straight-line body: an atom, at least 0 by its own declarations.
         let lt = w.value(&var("lookbackTotal"));

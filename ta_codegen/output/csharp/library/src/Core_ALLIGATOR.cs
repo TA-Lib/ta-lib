@@ -23,6 +23,7 @@ public partial class Core
     *  MMDDYY BY     Description
     *  -------------------------------------------------------------------
     *  110726 MF,CC  First version (issue #584).
+    *  122326 MF,CC  The three RMA advance in one pass, without a scratch array.
     */
    /// <summary>
    /// Number of leading input bars <c>Alligator</c> consumes before it can
@@ -180,11 +181,21 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
+      int today;
+      int i;
+      int outIdx;
       int lookbackTotal;
-      int mpStartIdx;
-      int tempNbElement = 0;
-      Span<double> tempMP;
+      double medianPrice;
+      double periodTotal;
+      double jaw;
+      double jawAlpha;
+      double jawBeta;
+      double teeth;
+      double teethAlpha;
+      double teethBeta;
+      double lips;
+      double lipsAlpha;
+      double lipsBeta;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -227,63 +238,86 @@ public partial class Core
       if( (outJaw.Overlaps(inHigh) && outJaw != inHigh) || (outJaw.Overlaps(inLow) && outJaw != inLow) || (outTeeth.Overlaps(inHigh) && outTeeth != inHigh) || (outTeeth.Overlaps(inLow) && outTeeth != inLow) || (outLips.Overlaps(inHigh) && outLips != inHigh) || (outLips.Overlaps(inLow) && outLips != inLow) ) {
          return RetCode.BadParam ;
       }
-      double[]? _rent_tempMP = null;
       lookbackTotal = AlligatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
       /* Return before touching anything, so that an input which stops short of
        * endIdx is never read past its end.
        */
-      if( lookbackTotal > endIdx ) {
+      if( startIdx > endIdx ) {
          outBegIdx = 0;
          outNBElement = 0;
          return RetCode.Success ;
       }
-      if( startIdx < lookbackTotal ) {
-         startIdx = lookbackTotal;
-      }
-      mpStartIdx = startIdx - lookbackTotal;
-      _rent_tempMP = System.Buffers.ArrayPool<double>.Shared.Rent((int)((endIdx - mpStartIdx + 1) * 1));
-      tempMP = _rent_tempMP.AsSpan(0, (int)((endIdx - mpStartIdx + 1) * 1));
-      /* Every price is consumed here, before any output is written: an output
-       * may be aliased onto inHigh or inLow.
+      /* Each leg is exactly TA_RMA over the median price, bit for bit: keep
+       * rma.c's weights, seed order and one-statement step. Each seeds at its OWN
+       * lookback before startIdx, so no leg moves when another leg's period
+       * changes. A caller who wants the short legs converged sets
+       * TA_FUNC_UNST_RMA.
        */
-      OutRange _xr0 = Medprice(mpStartIdx, endIdx, inHigh, inLow, tempMP);
-      tempNbElement = _xr0.Count;
-      retCode = RetCode.Success;
-      /* Each leg is entered at startIdx (local index lookbackTotal) and seeds at
-       * its OWN lookback before it, so each is exactly TA_RMA over the bars it
-       * reads and no leg moves when another leg's period changes. A caller who
-       * wants the short legs converged sets TA_FUNC_UNST_RMA.
+      jawBeta = (double)(optInJawPeriod - 1) / (double)optInJawPeriod;
+      jawAlpha = 1.0 - jawBeta;
+      teethBeta = (double)(optInTeethPeriod - 1) / (double)optInTeethPeriod;
+      teethAlpha = 1.0 - teethBeta;
+      lipsBeta = (double)(optInLipsPeriod - 1) / (double)optInLipsPeriod;
+      lipsAlpha = 1.0 - lipsBeta;
+      today = startIdx - RmaLookback(optInJawPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInJawPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      jaw = periodTotal / optInJawPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         jaw = Math.FusedMultiplyAdd(jawBeta, jaw, jawAlpha * medianPrice);
+         today += 1;
+      }
+      today = startIdx - RmaLookback(optInTeethPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInTeethPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      teeth = periodTotal / optInTeethPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         teeth = Math.FusedMultiplyAdd(teethBeta, teeth, teethAlpha * medianPrice);
+         today += 1;
+      }
+      today = startIdx - RmaLookback(optInLipsPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInLipsPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      lips = periodTotal / optInLipsPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         lips = Math.FusedMultiplyAdd(lipsBeta, lips, lipsAlpha * medianPrice);
+         today += 1;
+      }
+      /* An output may be aliased onto inHigh or inLow: no store lands on a bar
+       * still to be read.
        */
-      OutRange _xr1 = Rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInJawPeriod, outJaw);
-      tempNbElement = _xr1.Count;
-      retCode = RetCode.Success;
-      if( tempNbElement == 0 ) {
-         ReturnScratch(ref _rent_tempMP);
-         outBegIdx = 0;
-         outNBElement = 0;
-         return retCode ;
+      outJaw[0] = jaw;
+      outTeeth[0] = teeth;
+      outLips[0] = lips;
+      outIdx = 1;
+      while( today <= endIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+         jaw = Math.FusedMultiplyAdd(jawBeta, jaw, jawAlpha * medianPrice);
+         teeth = Math.FusedMultiplyAdd(teethBeta, teeth, teethAlpha * medianPrice);
+         lips = Math.FusedMultiplyAdd(lipsBeta, lips, lipsAlpha * medianPrice);
+         outJaw[outIdx] = jaw;
+         outTeeth[outIdx] = teeth;
+         outLips[outIdx] = lips;
+         outIdx += 1;
       }
-      OutRange _xr2 = Rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInTeethPeriod, outTeeth);
-      tempNbElement = _xr2.Count;
-      retCode = RetCode.Success;
-      if( tempNbElement == 0 ) {
-         ReturnScratch(ref _rent_tempMP);
-         outBegIdx = 0;
-         outNBElement = 0;
-         return retCode ;
-      }
-      OutRange _xr3 = Rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInLipsPeriod, outLips);
-      tempNbElement = _xr3.Count;
-      retCode = RetCode.Success;
-      if( tempNbElement == 0 ) {
-         ReturnScratch(ref _rent_tempMP);
-         outBegIdx = 0;
-         outNBElement = 0;
-         return retCode ;
-      }
-      ReturnScratch(ref _rent_tempMP);
       outBegIdx = startIdx;
-      outNBElement = tempNbElement;
+      outNBElement = outIdx;
       return RetCode.Success ;
    }
    internal RetCode AlligatorImpl( int startIdx,
@@ -304,11 +338,21 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
+      int today;
+      int i;
+      int outIdx;
       int lookbackTotal;
-      int mpStartIdx;
-      int tempNbElement = 0;
-      Span<double> tempMP;
+      double medianPrice;
+      double periodTotal;
+      double jaw;
+      double jawAlpha;
+      double jawBeta;
+      double teeth;
+      double teethAlpha;
+      double teethBeta;
+      double lips;
+      double lipsAlpha;
+      double lipsBeta;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -351,52 +395,74 @@ public partial class Core
       if( System.Runtime.InteropServices.MemoryMarshal.AsBytes(outJaw).Overlaps(System.Runtime.InteropServices.MemoryMarshal.AsBytes(inHigh)) || System.Runtime.InteropServices.MemoryMarshal.AsBytes(outJaw).Overlaps(System.Runtime.InteropServices.MemoryMarshal.AsBytes(inLow)) || System.Runtime.InteropServices.MemoryMarshal.AsBytes(outTeeth).Overlaps(System.Runtime.InteropServices.MemoryMarshal.AsBytes(inHigh)) || System.Runtime.InteropServices.MemoryMarshal.AsBytes(outTeeth).Overlaps(System.Runtime.InteropServices.MemoryMarshal.AsBytes(inLow)) || System.Runtime.InteropServices.MemoryMarshal.AsBytes(outLips).Overlaps(System.Runtime.InteropServices.MemoryMarshal.AsBytes(inHigh)) || System.Runtime.InteropServices.MemoryMarshal.AsBytes(outLips).Overlaps(System.Runtime.InteropServices.MemoryMarshal.AsBytes(inLow)) ) {
          return RetCode.BadParam ;
       }
-      double[]? _rent_tempMP = null;
       lookbackTotal = AlligatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
-      if( lookbackTotal > endIdx ) {
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
+      if( startIdx > endIdx ) {
          outBegIdx = 0;
          outNBElement = 0;
          return RetCode.Success ;
       }
-      if( startIdx < lookbackTotal ) {
-         startIdx = lookbackTotal;
+      jawBeta = (double)(optInJawPeriod - 1) / (double)optInJawPeriod;
+      jawAlpha = 1.0 - jawBeta;
+      teethBeta = (double)(optInTeethPeriod - 1) / (double)optInTeethPeriod;
+      teethAlpha = 1.0 - teethBeta;
+      lipsBeta = (double)(optInLipsPeriod - 1) / (double)optInLipsPeriod;
+      lipsAlpha = 1.0 - lipsBeta;
+      today = startIdx - RmaLookback(optInJawPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInJawPeriod; i += 1 ) {
+         periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
       }
-      mpStartIdx = startIdx - lookbackTotal;
-      _rent_tempMP = System.Buffers.ArrayPool<double>.Shared.Rent((int)((endIdx - mpStartIdx + 1) * 1));
-      tempMP = _rent_tempMP.AsSpan(0, (int)((endIdx - mpStartIdx + 1) * 1));
-      OutRange _xr0 = Medprice(mpStartIdx, endIdx, inHigh, inLow, tempMP);
-      tempNbElement = _xr0.Count;
-      retCode = RetCode.Success;
-      OutRange _xr1 = Rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInJawPeriod, outJaw);
-      tempNbElement = _xr1.Count;
-      retCode = RetCode.Success;
-      if( tempNbElement == 0 ) {
-         ReturnScratch(ref _rent_tempMP);
-         outBegIdx = 0;
-         outNBElement = 0;
-         return retCode ;
+      jaw = periodTotal / optInJawPeriod;
+      while( today <= startIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         jaw = Math.FusedMultiplyAdd(jawBeta, jaw, jawAlpha * medianPrice);
+         today += 1;
       }
-      OutRange _xr2 = Rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInTeethPeriod, outTeeth);
-      tempNbElement = _xr2.Count;
-      retCode = RetCode.Success;
-      if( tempNbElement == 0 ) {
-         ReturnScratch(ref _rent_tempMP);
-         outBegIdx = 0;
-         outNBElement = 0;
-         return retCode ;
+      today = startIdx - RmaLookback(optInTeethPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInTeethPeriod; i += 1 ) {
+         periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
       }
-      OutRange _xr3 = Rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInLipsPeriod, outLips);
-      tempNbElement = _xr3.Count;
-      retCode = RetCode.Success;
-      if( tempNbElement == 0 ) {
-         ReturnScratch(ref _rent_tempMP);
-         outBegIdx = 0;
-         outNBElement = 0;
-         return retCode ;
+      teeth = periodTotal / optInTeethPeriod;
+      while( today <= startIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         teeth = Math.FusedMultiplyAdd(teethBeta, teeth, teethAlpha * medianPrice);
+         today += 1;
       }
-      ReturnScratch(ref _rent_tempMP);
+      today = startIdx - RmaLookback(optInLipsPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInLipsPeriod; i += 1 ) {
+         periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
+      }
+      lips = periodTotal / optInLipsPeriod;
+      while( today <= startIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         lips = Math.FusedMultiplyAdd(lipsBeta, lips, lipsAlpha * medianPrice);
+         today += 1;
+      }
+      outJaw[0] = jaw;
+      outTeeth[0] = teeth;
+      outLips[0] = lips;
+      outIdx = 1;
+      while( today <= endIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
+         jaw = Math.FusedMultiplyAdd(jawBeta, jaw, jawAlpha * medianPrice);
+         teeth = Math.FusedMultiplyAdd(teethBeta, teeth, teethAlpha * medianPrice);
+         lips = Math.FusedMultiplyAdd(lipsBeta, lips, lipsAlpha * medianPrice);
+         outJaw[outIdx] = jaw;
+         outTeeth[outIdx] = teeth;
+         outLips[outIdx] = lips;
+         outIdx += 1;
+      }
       outBegIdx = startIdx;
-      outNBElement = tempNbElement;
+      outNBElement = outIdx;
       return RetCode.Success ;
    }
    /// <summary>
@@ -684,13 +750,18 @@ public partial class Core
       internal int optInTeethShift;
       internal int optInLipsPeriod;
       internal int optInLipsShift;
+      internal double jaw;
+      internal double jawAlpha;
+      internal double jawBeta;
+      internal double teeth;
+      internal double teethAlpha;
+      internal double teethBeta;
+      internal double lips;
+      internal double lipsAlpha;
+      internal double lipsBeta;
       internal double cur_outJaw;
       internal double cur_outTeeth;
       internal double cur_outLips;
-      internal MedpriceStream sub0 = null!;
-      internal RmaStream sub1 = null!;
-      internal RmaStream sub2 = null!;
-      internal RmaStream sub3 = null!;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
@@ -738,13 +809,18 @@ public partial class Core
          this.optInTeethShift = other.optInTeethShift;
          this.optInLipsPeriod = other.optInLipsPeriod;
          this.optInLipsShift = other.optInLipsShift;
+         this.jaw = other.jaw;
+         this.jawAlpha = other.jawAlpha;
+         this.jawBeta = other.jawBeta;
+         this.teeth = other.teeth;
+         this.teethAlpha = other.teethAlpha;
+         this.teethBeta = other.teethBeta;
+         this.lips = other.lips;
+         this.lipsAlpha = other.lipsAlpha;
+         this.lipsBeta = other.lipsBeta;
          this.cur_outJaw = other.cur_outJaw;
          this.cur_outTeeth = other.cur_outTeeth;
          this.cur_outLips = other.cur_outLips;
-         this.sub0 = new MedpriceStream(other.sub0);
-         this.sub1 = new RmaStream(other.sub1);
-         this.sub2 = new RmaStream(other.sub2);
-         this.sub3 = new RmaStream(other.sub3);
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -795,15 +871,20 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("ALLIGATOR", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
          AlligatorStream sp = this;
-         double cur_tempMP = 0.0;
-         double cur_outJaw = 0.0;
-         double cur_outTeeth = 0.0;
-         double cur_outLips = 0.0;
-         /* Pipeline the new bar through the sub-streams (batch tail order). */
-         cur_tempMP = sp.sub0.Peek(inHigh, inLow);
-         cur_outJaw = sp.sub1.Peek(cur_tempMP);
-         cur_outTeeth = sp.sub2.Peek(cur_tempMP);
-         cur_outLips = sp.sub3.Peek(cur_tempMP);
+         double medianPrice;
+         double cur_outJaw;
+         double cur_outLips;
+         double cur_outTeeth;
+         double jaw = sp.jaw;
+         double lips = sp.lips;
+         double teeth = sp.teeth;
+         medianPrice = (inHigh + inLow) / 2.0;
+         jaw = Math.FusedMultiplyAdd(sp.jawBeta, jaw, sp.jawAlpha * medianPrice);
+         teeth = Math.FusedMultiplyAdd(sp.teethBeta, teeth, sp.teethAlpha * medianPrice);
+         lips = Math.FusedMultiplyAdd(sp.lipsBeta, lips, sp.lipsAlpha * medianPrice);
+         cur_outJaw = jaw;
+         cur_outTeeth = teeth;
+         cur_outLips = lips;
          return new AlligatorValue(cur_outJaw, cur_outTeeth, cur_outLips);
       }
 
@@ -826,29 +907,35 @@ public partial class Core
 
    private void AlligatorStepImpl( AlligatorStream sp, double inHigh, double inLow )
    {
-      double cur_tempMP = 0.0;
-      double cur_outJaw = 0.0;
-      double cur_outTeeth = 0.0;
-      double cur_outLips = 0.0;
-      /* Pipeline the new bar through the sub-streams (batch tail order). */
-      cur_tempMP = sp.sub0.Update(inHigh, inLow);
-      cur_outJaw = sp.sub1.Update(cur_tempMP);
-      cur_outTeeth = sp.sub2.Update(cur_tempMP);
-      cur_outLips = sp.sub3.Update(cur_tempMP);
-      sp.cur_outJaw = cur_outJaw;
-      sp.cur_outTeeth = cur_outTeeth;
-      sp.cur_outLips = cur_outLips;
+      double medianPrice;
+      medianPrice = (inHigh + inLow) / 2.0;
+      sp.jaw = Math.FusedMultiplyAdd(sp.jawBeta, sp.jaw, sp.jawAlpha * medianPrice);
+      sp.teeth = Math.FusedMultiplyAdd(sp.teethBeta, sp.teeth, sp.teethAlpha * medianPrice);
+      sp.lips = Math.FusedMultiplyAdd(sp.lipsBeta, sp.lips, sp.lipsAlpha * medianPrice);
+      sp.cur_outJaw = sp.jaw;
+      sp.cur_outTeeth = sp.teeth;
+      sp.cur_outLips = sp.lips;
    }
 
    private RetCode AlligatorOpenImpl( AlligatorStream sp, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, out int outBegIdx, out int outNBElement, Span<double> outJaw, Span<double> outTeeth, Span<double> outLips, int outStride )
    {
       outBegIdx = 0;
       outNBElement = 0;
+      int today;
+      int i;
+      int outIdx;
       int lookbackTotal;
-      int mpStartIdx;
-      int tempBegIdx = 0;
-      int tempNbElement = 0;
-      Span<double> tempMP;
+      double medianPrice = 0;
+      double periodTotal;
+      double jaw;
+      double jawAlpha;
+      double jawBeta;
+      double teeth;
+      double teethAlpha;
+      double teethBeta;
+      double lips;
+      double lipsAlpha;
+      double lipsBeta;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -892,99 +979,105 @@ public partial class Core
          outNBElement = 0;
          return RetCode.InsufficientHistory;
       }
-      if( historyLen < AlligatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift) + 1 ) {
-         return RetCode.InsufficientHistory;
-      }
-      Span<double> sc_outJaw = outStride == 1 ? outJaw : new double[historyLen];
-      Span<double> sc_outTeeth = outStride == 1 ? outTeeth : new double[historyLen];
-      Span<double> sc_outLips = outStride == 1 ? outLips : new double[historyLen];
-      int lagNb0 = 0;
-      int lagNb1 = 0;
       lookbackTotal = AlligatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
-      /* Return before touching anything, so that an input which stops short of
-       * endIdx is never read past its end.
-       */
-      if( lookbackTotal > endIdx ) {
-         outBegIdx = 0;
-         outNBElement = 0;
-         return RetCode.InsufficientHistory ;
-      }
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      mpStartIdx = startIdx - lookbackTotal;
-      tempMP = new double[(int)((endIdx - mpStartIdx + 1) * 1)];
-      /* Every price is consumed here, before any output is written: an output
-       * may be aliased onto inHigh or inLow.
+      /* Return before touching anything, so that an input which stops short of
+       * endIdx is never read past its end.
        */
-      /* Sub-stream 0: medprice over `inHigh, inLow`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      MedpriceStream sub0 = MedpriceOpenAndFillInternal(inHigh, inLow, mpStartIdx, out tempBegIdx, out tempNbElement, tempMP);
-      /* Each leg is entered at startIdx (local index lookbackTotal) and seeds at
-       * its OWN lookback before it, so each is exactly TA_RMA over the bars it
-       * reads and no leg moves when another leg's period changes. A caller who
-       * wants the short legs converged sets TA_FUNC_UNST_RMA.
-       */
-      /* Sub-stream 1: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      int subLen1 = (endIdx - mpStartIdx) + 1;
-      double[] subSrc1_0 = new double[subLen1];
-      tempMP.Slice(0, subLen1).CopyTo(subSrc1_0);
-      RmaStream sub1 = RmaOpenAndFillInternal(subSrc1_0, lookbackTotal, optInJawPeriod, out tempBegIdx, out tempNbElement, sc_outJaw);
-      if( tempNbElement == 0 ) {
+      if( startIdx > endIdx ) {
          outBegIdx = 0;
          outNBElement = 0;
          return RetCode.InsufficientHistory ;
       }
-      lagNb0 = tempNbElement;
-      /* Sub-stream 2: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      int subLen2 = (endIdx - mpStartIdx) + 1;
-      double[] subSrc2_0 = new double[subLen2];
-      tempMP.Slice(0, subLen2).CopyTo(subSrc2_0);
-      RmaStream sub2 = RmaOpenAndFillInternal(subSrc2_0, lookbackTotal, optInTeethPeriod, out tempBegIdx, out tempNbElement, sc_outTeeth);
-      if( tempNbElement == 0 ) {
-         outBegIdx = 0;
-         outNBElement = 0;
-         return RetCode.InsufficientHistory ;
+      /* Each leg is exactly TA_RMA over the median price, bit for bit: keep
+       * rma.c's weights, seed order and one-statement step. Each seeds at its OWN
+       * lookback before startIdx, so no leg moves when another leg's period
+       * changes. A caller who wants the short legs converged sets
+       * TA_FUNC_UNST_RMA.
+       */
+      jawBeta = (double)(optInJawPeriod - 1) / (double)optInJawPeriod;
+      jawAlpha = 1.0 - jawBeta;
+      teethBeta = (double)(optInTeethPeriod - 1) / (double)optInTeethPeriod;
+      teethAlpha = 1.0 - teethBeta;
+      lipsBeta = (double)(optInLipsPeriod - 1) / (double)optInLipsPeriod;
+      lipsAlpha = 1.0 - lipsBeta;
+      today = startIdx - RmaLookback(optInJawPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInJawPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
       }
-      lagNb1 = tempNbElement;
-      /* Sub-stream 3: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      int subLen3 = (endIdx - mpStartIdx) + 1;
-      double[] subSrc3_0 = new double[subLen3];
-      tempMP.Slice(0, subLen3).CopyTo(subSrc3_0);
-      RmaStream sub3 = RmaOpenAndFillInternal(subSrc3_0, lookbackTotal, optInLipsPeriod, out tempBegIdx, out tempNbElement, sc_outLips);
-      if( tempNbElement == 0 ) {
-         outBegIdx = 0;
-         outNBElement = 0;
-         return RetCode.InsufficientHistory ;
+      jaw = periodTotal / optInJawPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         jaw = Math.FusedMultiplyAdd(jawBeta, jaw, jawAlpha * medianPrice);
+         today += 1;
+      }
+      today = startIdx - RmaLookback(optInTeethPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInTeethPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      teeth = periodTotal / optInTeethPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         teeth = Math.FusedMultiplyAdd(teethBeta, teeth, teethAlpha * medianPrice);
+         today += 1;
+      }
+      today = startIdx - RmaLookback(optInLipsPeriod);
+      periodTotal = 0.0;
+      for( i = 0; i < optInLipsPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      lips = periodTotal / optInLipsPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         lips = Math.FusedMultiplyAdd(lipsBeta, lips, lipsAlpha * medianPrice);
+         today += 1;
+      }
+      /* An output may be aliased onto inHigh or inLow: no store lands on a bar
+       * still to be read.
+       */
+      outJaw[0 * outStride] = jaw;
+      outTeeth[0 * outStride] = teeth;
+      outLips[0 * outStride] = lips;
+      outIdx = 1;
+      while( today <= endIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+         jaw = Math.FusedMultiplyAdd(jawBeta, jaw, jawAlpha * medianPrice);
+         teeth = Math.FusedMultiplyAdd(teethBeta, teeth, teethAlpha * medianPrice);
+         lips = Math.FusedMultiplyAdd(lipsBeta, lips, lipsAlpha * medianPrice);
+         outJaw[outIdx * outStride] = jaw;
+         outTeeth[outIdx * outStride] = teeth;
+         outLips[outIdx * outStride] = lips;
+         outIdx += 1;
       }
       outBegIdx = startIdx;
-      outNBElement = tempNbElement;
-      /* Capture the live producer state + sub handles. */
-      if( outNBElement < 1 ) {
-         return RetCode.InsufficientHistory;
-      }
-      if( lagNb0 - outNBElement != 0 ) {
-         return RetCode.InternalError;
-      }
-      if( lagNb1 - outNBElement != 0 ) {
-         return RetCode.InternalError;
-      }
+      outNBElement = outIdx;
+      /* Capture the live batch state into the handle. */
       sp.optInJawPeriod = optInJawPeriod;
       sp.optInJawShift = optInJawShift;
       sp.optInTeethPeriod = optInTeethPeriod;
       sp.optInTeethShift = optInTeethShift;
       sp.optInLipsPeriod = optInLipsPeriod;
       sp.optInLipsShift = optInLipsShift;
-      sp.sub0 = sub0;
-      sp.sub1 = sub1;
-      sp.sub2 = sub2;
-      sp.sub3 = sub3;
-      sp.cur_outJaw = sc_outJaw[outNBElement - 1];
-      sp.cur_outTeeth = sc_outTeeth[outNBElement - 1];
-      sp.cur_outLips = sc_outLips[outNBElement - 1];
+      sp.jaw = jaw;
+      sp.jawAlpha = jawAlpha;
+      sp.jawBeta = jawBeta;
+      sp.teeth = teeth;
+      sp.teethAlpha = teethAlpha;
+      sp.teethBeta = teethBeta;
+      sp.lips = lips;
+      sp.lipsAlpha = lipsAlpha;
+      sp.lipsBeta = lipsBeta;
+      sp.cur_outJaw = outJaw[(outNBElement - 1) * outStride];
+      sp.cur_outTeeth = outTeeth[(outNBElement - 1) * outStride];
+      sp.cur_outLips = outLips[(outNBElement - 1) * outStride];
       return RetCode.Success;
    }
 

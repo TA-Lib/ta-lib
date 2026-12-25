@@ -400,6 +400,67 @@ static ErrorNumber test_elementary_lanes( void )
    return TA_TEST_PASS;
 }
 
+/* A cycle of 60 bars holds the dominant cycle at its ceiling of 50, which no
+ * other series here comes near. The price sum of both functions stops there: one
+ * bar less moves the trendline by 2, and turns the trend flag on.
+ */
+static ErrorNumber test_ht_longest_cycle( void )
+{
+   enum { NB = 252, FIRST = 150 };
+   double in[NB], cycle[NB], line[NB], mean[NB], expected;
+   int mode[NB];
+   int i, j, n, begCycle, begLine, begMode, nb;
+
+   for( i=0; i < NB; i++ )
+      in[i] = 100.0 + 10.0*sin( i*2.0*3.14159265358979323846/60.0 );
+
+   if( TA_HT_DCPERIOD( 0, NB-1, in, &begCycle, &nb, cycle ) != TA_SUCCESS || nb != NB-begCycle ||
+       TA_HT_TRENDLINE( 0, NB-1, in, &begLine, &nb, line ) != TA_SUCCESS || nb != NB-begLine )
+   {
+      printf( "HT longest cycle: bad return\n" );
+      return TA_TESTUTIL_TFRR_BAD_PARAM;
+   }
+   for( i=FIRST-3; i < NB; i++ )
+   {
+      n = (int)(cycle[i-begCycle]+0.5);
+      if( n != 50 )
+      {
+         printf( "HT longest cycle: %d at bar %d, not 50\n", n, i );
+         return TA_TESTUTIL_TFRR_BAD_PARAM;
+      }
+      mean[i] = 0.0;
+      for( j=0; j < n; j++ )
+         mean[i] += in[i-j];
+      mean[i] /= n;
+   }
+   for( i=FIRST; i < NB; i++ )
+   {
+      expected = (4.0*mean[i] + 3.0*mean[i-1] + 2.0*mean[i-2] + mean[i-3])/10.0;
+      if( fabs( line[i-begLine]-expected ) > 1e-9 )
+      {
+         printf( "HT_TRENDLINE longest cycle: bar %d is %g, not %g\n", i, line[i-begLine], expected );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+   }
+
+   for( i=0; i < NB; i++ )
+      in[i] = 100.0 + sin( i*2.0*3.14159265358979323846/60.0 );
+   if( TA_HT_TRENDMODE( 0, NB-1, in, &begMode, &nb, mode ) != TA_SUCCESS || nb != NB-begMode )
+   {
+      printf( "HT longest cycle: bad return\n" );
+      return TA_TESTUTIL_TFRR_BAD_PARAM;
+   }
+   for( i=FIRST; i < NB; i++ )
+   {
+      if( mode[i-begMode] != 0 )
+      {
+         printf( "HT_TRENDMODE longest cycle: a trend at bar %d\n", i );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+   }
+   return TA_TEST_PASS;
+}
+
 ErrorNumber test_func_1in_1out( TA_History *history )
 {
    unsigned int i;
@@ -433,6 +494,10 @@ ErrorNumber test_func_1in_1out( TA_History *history )
       return retValue;
 
    retValue = test_elementary_lanes();
+   if( retValue != TA_TEST_PASS )
+      return retValue;
+
+   retValue = test_ht_longest_cycle();
    if( retValue != TA_TEST_PASS )
       return retValue;
 

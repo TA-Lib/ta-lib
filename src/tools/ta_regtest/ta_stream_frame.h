@@ -10700,7 +10700,7 @@ static const TA_StreamEntry TA_StreamTable[] = {
    { "FRAMA", TA_FRAMA_SFrameOpen, TA_FRAMA_SFrameFill, TA_FRAMA_SFrameClose,
      2, TA_VIn_FRAMA, 1, TA_VOpt_FRAMA, 1, TA_VOutIsInt_FRAMA, 0, { -1, -1, -1 } },
    { "GATOR", TA_GATOR_SFrameOpen, TA_GATOR_SFrameFill, TA_GATOR_SFrameClose,
-     2, TA_VIn_GATOR, 6, TA_VOpt_GATOR, 2, TA_VOutIsInt_GATOR, 1, { -1, -1, -1 } },
+     2, TA_VIn_GATOR, 6, TA_VOpt_GATOR, 2, TA_VOutIsInt_GATOR, 0, { -1, -1, -1 } },
    { "HA", TA_HA_SFrameOpen, TA_HA_SFrameFill, TA_HA_SFrameClose,
      4, TA_VIn_HA, 0, NULL, 4, TA_VOutIsInt_HA, 0, { -1, -1, -1 } },
    { "HMA", TA_HMA_SFrameOpen, TA_HMA_SFrameFill, TA_HMA_SFrameClose,

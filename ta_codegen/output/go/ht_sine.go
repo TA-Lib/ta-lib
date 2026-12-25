@@ -8,6 +8,8 @@ package talib
 
 import "math"
 
+// Using ht_sine_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES}
+
 // float64(x*y) and float64(<literal>) round where C rounds: without the
 // conversion Go may fuse a product into a multiply-add, or fold a constant
 // expression exactly, and the last bit then differs from C's.
@@ -88,6 +90,13 @@ func (c *Core) htSineImpl(startIdx, endIdx int32, inReal []float64, outBegIdx, o
 	var DCPeriod float64
 	var imagPart float64
 	var realPart float64
+	var sinCos []float64
+	var local_sinCos [2550]float64
+	var rowPeriod [51]int32
+	var row int32
+	var lastRow int32
+	var rowStart int32
+	var k int32
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -112,6 +121,21 @@ func (c *Core) htSineImpl(startIdx, endIdx int32, inReal []float64, outBegIdx, o
 		*outBegIdx = 0
 		*outNBElement = 0
 		return Success
+	}
+	if endIdx-startIdx < 20 {
+		lastRow = 0
+		i = 100
+	} else {
+		lastRow = 50
+		i = 2550
+	}
+	if i < 1 {
+		return InternalError
+	}
+	if i <= 2550 {
+		sinCos = local_sinCos[:i]
+	} else {
+		sinCos = make([]float64, i)
 	}
 	*outBegIdx = startIdx
 	trailingWMAIdx = startIdx - lookbackTotal
@@ -203,6 +227,9 @@ func (c *Core) htSineImpl(startIdx, endIdx int32, inReal []float64, outBegIdx, o
 	smoothPeriod = 0.0
 	for i = 0; i < 50; i += 1 {
 		smoothPrice[i] = 0.0
+	}
+	for i = 0; i <= 50; i += 1 {
+		rowPeriod[i] = 0
 	}
 	DCPhase = 0.0
 	for today <= endIdx {
@@ -334,12 +361,28 @@ func (c *Core) htSineImpl(startIdx, endIdx int32, inReal []float64, outBegIdx, o
 		}
 		realPart = 0.0
 		imagPart = 0.0
+		row = DCPeriodInt
+		if row > lastRow {
+			row = lastRow
+		}
+		rowStart = row * (row - 1)
+		if rowPeriod[row] != DCPeriodInt {
+			rowPeriod[row] = DCPeriodInt
+			k = rowStart
+			for i = 0; i < DCPeriodInt; i += 1 {
+				tempReal = float64(float64(i)*constDeg2RadBy360) / float64(DCPeriodInt)
+				sinCos[k+1] = math.Cos(tempReal)
+				sinCos[k] = math.Sin(tempReal)
+				k += 2
+			}
+		}
 		idx = smoothPrice_Idx
+		k = rowStart
 		for i = 0; i < DCPeriodInt; i += 1 {
-			tempReal = float64(float64(i)*constDeg2RadBy360) / float64(DCPeriodInt)
 			tempReal2 = smoothPrice[idx]
-			realPart += float64(math.Sin(tempReal) * tempReal2)
-			imagPart += float64(math.Cos(tempReal) * tempReal2)
+			realPart += float64(sinCos[k] * tempReal2)
+			imagPart += float64(sinCos[k+1] * tempReal2)
+			k += 2
 			if idx == 0 {
 				idx = 50 - 1
 			} else {
@@ -516,6 +559,9 @@ type HT_SINEStream struct {
 	constDeg2RadBy360          float64
 	smoothPeriod               float64
 	DCPhase                    float64
+	rowPeriod                  int32
+	rowSin                     [50]float64
+	rowCos                     [50]float64
 	smoothPrice_Idx            int32
 	maxIdx_smoothPrice         int32
 	streamParity               int32
@@ -577,6 +623,8 @@ func (sp *HT_SINEStream) Update(inReal float64) (float64, float64, error) {
 	var DCPeriod float64
 	var imagPart float64
 	var realPart float64
+	var sinAngle float64
+	var cosAngle float64
 	var ringPosL_trailingWMAIdx int32
 	var ringCapL_trailingWMAIdx int32
 	var cb_smoothPrice []float64
@@ -709,18 +757,37 @@ func (sp *HT_SINEStream) Update(inReal float64) (float64, float64, error) {
 	realPart = 0.0
 	imagPart = 0.0
 	idx = sp.smoothPrice_Idx
-	cb_smoothPrice = sp.cb_smoothPrice
-	constDeg2RadBy360 = sp.constDeg2RadBy360
-	for i = 0; i < DCPeriodInt; i += 1 {
-		tempReal = float64(float64(i)*constDeg2RadBy360) / float64(DCPeriodInt)
-		tempReal2 = cb_smoothPrice[idx]
-		realPart += float64(math.Sin(tempReal) * tempReal2)
-		imagPart += float64(math.Cos(tempReal) * tempReal2)
-		if idx == 0 {
-			idx = 50 - 1
-		} else {
-			idx -= 1
+	if DCPeriodInt == sp.rowPeriod {
+		cb_smoothPrice = sp.cb_smoothPrice
+		for i = 0; i < DCPeriodInt; i += 1 {
+			tempReal2 = cb_smoothPrice[idx]
+			realPart += float64(sp.rowSin[i] * tempReal2)
+			imagPart += float64(sp.rowCos[i] * tempReal2)
+			if idx == 0 {
+				idx = 50 - 1
+			} else {
+				idx -= 1
+			}
 		}
+	} else {
+		cb_smoothPrice = sp.cb_smoothPrice
+		constDeg2RadBy360 = sp.constDeg2RadBy360
+		for i = 0; i < DCPeriodInt; i += 1 {
+			tempReal = float64(float64(i)*constDeg2RadBy360) / float64(DCPeriodInt)
+			sinAngle = math.Sin(tempReal)
+			cosAngle = math.Cos(tempReal)
+			sp.rowSin[i] = sinAngle
+			sp.rowCos[i] = cosAngle
+			tempReal2 = cb_smoothPrice[idx]
+			realPart += float64(sinAngle * tempReal2)
+			imagPart += float64(cosAngle * tempReal2)
+			if idx == 0 {
+				idx = 50 - 1
+			} else {
+				idx -= 1
+			}
+		}
+		sp.rowPeriod = DCPeriodInt
 	}
 	tempReal = math.Abs(imagPart)
 	if tempReal > 0.0 {
@@ -776,6 +843,8 @@ func (sp *HT_SINEStream) Peek(inReal float64) (float64, float64, error) {
 	var DCPeriod float64
 	var imagPart float64
 	var realPart float64
+	var sinAngle float64
+	var cosAngle float64
 	var cb_smoothPrice []float64
 	var constDeg2RadBy360 float64
 	DCPhase := sp.DCPhase
@@ -807,6 +876,7 @@ func (sp *HT_SINEStream) Peek(inReal float64) (float64, float64, error) {
 	prev_jQ_Odd := sp.prev_jQ_Odd
 	prev_jQ_input_Even := sp.prev_jQ_input_Even
 	prev_jQ_input_Odd := sp.prev_jQ_input_Odd
+	rowPeriod := sp.rowPeriod
 	smoothPeriod := sp.smoothPeriod
 	trailingWMAValue := sp.trailingWMAValue
 	var pkSlot0 int32
@@ -913,23 +983,45 @@ func (sp *HT_SINEStream) Peek(inReal float64) (float64, float64, error) {
 	realPart = 0.0
 	imagPart = 0.0
 	idx = sp.smoothPrice_Idx
-	cb_smoothPrice = sp.cb_smoothPrice
-	constDeg2RadBy360 = sp.constDeg2RadBy360
-	for i = 0; i < DCPeriodInt; i += 1 {
-		tempReal = float64(float64(i)*constDeg2RadBy360) / float64(DCPeriodInt)
-		var _T0 float64
-		if idx != pkSlot0 {
-			_T0 = cb_smoothPrice[idx]
-		} else {
-			_T0 = pkVal0
+	if DCPeriodInt == rowPeriod {
+		cb_smoothPrice = sp.cb_smoothPrice
+		for i = 0; i < DCPeriodInt; i += 1 {
+			var _T0 float64
+			if idx != pkSlot0 {
+				_T0 = cb_smoothPrice[idx]
+			} else {
+				_T0 = pkVal0
+			}
+			tempReal2 = _T0
+			realPart += float64(sp.rowSin[i] * tempReal2)
+			imagPart += float64(sp.rowCos[i] * tempReal2)
+			if idx == 0 {
+				idx = 50 - 1
+			} else {
+				idx -= 1
+			}
 		}
-		tempReal2 = _T0
-		realPart += float64(math.Sin(tempReal) * tempReal2)
-		imagPart += float64(math.Cos(tempReal) * tempReal2)
-		if idx == 0 {
-			idx = 50 - 1
-		} else {
-			idx -= 1
+	} else {
+		cb_smoothPrice = sp.cb_smoothPrice
+		constDeg2RadBy360 = sp.constDeg2RadBy360
+		for i = 0; i < DCPeriodInt; i += 1 {
+			tempReal = float64(float64(i)*constDeg2RadBy360) / float64(DCPeriodInt)
+			sinAngle = math.Sin(tempReal)
+			cosAngle = math.Cos(tempReal)
+			var _T1 float64
+			if idx != pkSlot0 {
+				_T1 = cb_smoothPrice[idx]
+			} else {
+				_T1 = pkVal0
+			}
+			tempReal2 = _T1
+			realPart += float64(sinAngle * tempReal2)
+			imagPart += float64(cosAngle * tempReal2)
+			if idx == 0 {
+				idx = 50 - 1
+			} else {
+				idx -= 1
+			}
 		}
 	}
 	tempReal = math.Abs(imagPart)
@@ -1035,6 +1127,11 @@ func (c *Core) htSineOpenImpl(sp *HT_SINEStream, inReal []float64, startIdx int3
 	var DCPeriod float64
 	var imagPart float64
 	var realPart float64
+	var rowPeriod int32
+	var rowSin [50]float64
+	var rowCos [50]float64
+	var sinAngle float64
+	var cosAngle float64
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -1149,6 +1246,7 @@ func (c *Core) htSineOpenImpl(sp *HT_SINEStream, inReal []float64, startIdx int3
 	I1ForEvenPrev2 = 0.0
 	I1ForOddPrev2 = I1ForEvenPrev2
 	smoothPeriod = 0.0
+	rowPeriod = 0
 	for i = 0; i < 50; i += 1 {
 		smoothPrice[i] = 0.0
 	}
@@ -1283,16 +1381,34 @@ func (c *Core) htSineOpenImpl(sp *HT_SINEStream, inReal []float64, startIdx int3
 		realPart = 0.0
 		imagPart = 0.0
 		idx = smoothPrice_Idx
-		for i = 0; i < DCPeriodInt; i += 1 {
-			tempReal = float64(float64(i)*constDeg2RadBy360) / float64(DCPeriodInt)
-			tempReal2 = smoothPrice[idx]
-			realPart += float64(math.Sin(tempReal) * tempReal2)
-			imagPart += float64(math.Cos(tempReal) * tempReal2)
-			if idx == 0 {
-				idx = 50 - 1
-			} else {
-				idx -= 1
+		if DCPeriodInt == rowPeriod {
+			for i = 0; i < DCPeriodInt; i += 1 {
+				tempReal2 = smoothPrice[idx]
+				realPart += float64(rowSin[i] * tempReal2)
+				imagPart += float64(rowCos[i] * tempReal2)
+				if idx == 0 {
+					idx = 50 - 1
+				} else {
+					idx -= 1
+				}
 			}
+		} else {
+			for i = 0; i < DCPeriodInt; i += 1 {
+				tempReal = float64(float64(i)*constDeg2RadBy360) / float64(DCPeriodInt)
+				sinAngle = math.Sin(tempReal)
+				cosAngle = math.Cos(tempReal)
+				rowSin[i] = sinAngle
+				rowCos[i] = cosAngle
+				tempReal2 = smoothPrice[idx]
+				realPart += float64(sinAngle * tempReal2)
+				imagPart += float64(cosAngle * tempReal2)
+				if idx == 0 {
+					idx = 50 - 1
+				} else {
+					idx -= 1
+				}
+			}
+			rowPeriod = DCPeriodInt
 		}
 		tempReal = math.Abs(imagPart)
 		if tempReal > 0.0 {
@@ -1372,6 +1488,9 @@ func (c *Core) htSineOpenImpl(sp *HT_SINEStream, inReal []float64, startIdx int3
 	sp.constDeg2RadBy360 = constDeg2RadBy360
 	sp.smoothPeriod = smoothPeriod
 	sp.DCPhase = DCPhase
+	sp.rowPeriod = rowPeriod
+	sp.rowSin = rowSin
+	sp.rowCos = rowCos
 	sp.smoothPrice_Idx = smoothPrice_Idx
 	sp.maxIdx_smoothPrice = maxIdx_smoothPrice
 	sp.streamParity = historyLen % 2
