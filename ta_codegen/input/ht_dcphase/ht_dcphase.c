@@ -526,7 +526,7 @@ TA_RetCode ht_dcphase_ALT1(int startIdx, int endIdx,
    int DCPeriodInt;
    double DCPhase, DCPeriod, imagPart, realPart;
 
-   /* The sine and cosine of the i-th of N angles, at sinCos[row*(row-1) + 2*i],
+   /* The sine and cosine of the i-th of N angles, at sinCos[row*row - row + 2*i],
     * filled when a bar first needs them. A long call gives each N a row of its
     * own. A short one holds a single row: a buffer for all of them would cost it
     * more than it saves.
@@ -827,7 +827,7 @@ TA_RetCode ht_dcphase_ALT1(int startIdx, int endIdx,
       row = DCPeriodInt;
       if( row > lastRow )
          row = lastRow;
-      rowStart = row*(row-1);
+      rowStart = row*row - row;
       if( rowPeriod[row] != DCPeriodInt )
       {
          rowPeriod[row] = DCPeriodInt;

@@ -365,7 +365,7 @@ func (c *Core) htSineImpl(startIdx, endIdx int32, inReal []float64, outBegIdx, o
 		if row > lastRow {
 			row = lastRow
 		}
-		rowStart = row * (row - 1)
+		rowStart = row*row - row
 		if rowPeriod[row] != DCPeriodInt {
 			rowPeriod[row] = DCPeriodInt
 			k = rowStart
