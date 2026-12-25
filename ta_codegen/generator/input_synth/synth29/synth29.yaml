@@ -1,0 +1,58 @@
+name: SYNTH29
+group: Math Operators
+hint: Synthetic gate function 29 - four legs read back by parameters, in two buffers each written twice (never shipped)
+flags: [stream]
+inputs:
+  - name: inPriceHL
+    type: price
+    price_components: [high, low]
+optional_inputs:
+  - name: optInJawPeriod
+    type: integer
+    display_name: Jaw Period
+    hint: Time period for the jaw leg
+    range: [2, 100000]
+    default: 13
+    suggested: [2, 200, 1]
+  - name: optInJawShift
+    type: integer
+    display_name: Jaw Shift
+    hint: Shift of the jaw leg
+    range: [0, 100000]
+    default: 8
+    suggested: [0, 30, 1]
+  - name: optInTeethPeriod
+    type: integer
+    display_name: Teeth Period
+    hint: Time period for the teeth leg
+    range: [2, 100000]
+    default: 8
+    suggested: [2, 200, 1]
+  - name: optInTeethShift
+    type: integer
+    display_name: Teeth Shift
+    hint: Shift of the teeth leg
+    range: [0, 100000]
+    default: 5
+    suggested: [0, 30, 1]
+  - name: optInLipsPeriod
+    type: integer
+    display_name: Lips Period
+    hint: Time period for the lips leg
+    range: [2, 100000]
+    default: 5
+    suggested: [2, 200, 1]
+  - name: optInLipsShift
+    type: integer
+    display_name: Lips Shift
+    hint: Shift of the lips leg
+    range: [0, 100000]
+    default: 3
+    suggested: [0, 30, 1]
+outputs:
+  - name: outUpper
+    type: real
+    flags: [line]
+  - name: outLower
+    type: real
+    flags: [line]

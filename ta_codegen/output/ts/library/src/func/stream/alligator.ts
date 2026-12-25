@@ -4,10 +4,10 @@
 import { badSink, coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
+import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { MedpriceStream, medpriceOpenAndFillInternal } from '../stream/medprice.ts';
-import { RmaStream, rmaOpenAndFillInternal } from '../stream/rma.ts';
+import { rmaLookbackPositional } from '../shared/rma.ts';
 import { PARAM_RANGES, alligatorLookbackPositional, alligatorOptionsOf } from '../shared/alligator.ts';
 import type { AlligatorOptions, AlligatorResult } from '../shared/alligator.ts';
 import type { alligator } from '../batch/alligator.ts';
@@ -38,19 +38,29 @@ export class AlligatorStream {
   /** @internal */
   optInLipsShift: number = 0;
   /** @internal */
+  jaw: number = 0;
+  /** @internal */
+  jawAlpha: number = 0;
+  /** @internal */
+  jawBeta: number = 0;
+  /** @internal */
+  teeth: number = 0;
+  /** @internal */
+  teethAlpha: number = 0;
+  /** @internal */
+  teethBeta: number = 0;
+  /** @internal */
+  lips: number = 0;
+  /** @internal */
+  lipsAlpha: number = 0;
+  /** @internal */
+  lipsBeta: number = 0;
+  /** @internal */
   cur_outJaw: number = 0;
   /** @internal */
   cur_outTeeth: number = 0;
   /** @internal */
   cur_outLips: number = 0;
-  /** @internal */
-  sub0!: MedpriceStream;
-  /** @internal */
-  sub1!: RmaStream;
-  /** @internal */
-  sub2!: RmaStream;
-  /** @internal */
-  sub3!: RmaStream;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
@@ -143,14 +153,62 @@ export class AlligatorStream {
     const sp = this;
     const inHigh = high;
     const inLow = low;
-    let cur_tempMP = 0;
+    let medianPrice = 0;
     let cur_outJaw = 0;
-    let cur_outTeeth = 0;
     let cur_outLips = 0;
-    cur_tempMP = sp.sub0.peek(inHigh, inLow);
-    cur_outJaw = sp.sub1.peek(cur_tempMP);
-    cur_outTeeth = sp.sub2.peek(cur_tempMP);
-    cur_outLips = sp.sub3.peek(cur_tempMP);
+    let cur_outTeeth = 0;
+    let jaw = sp.jaw;
+    let lips = sp.lips;
+    let teeth = sp.teeth;
+    medianPrice = (inHigh + inLow) / 2.0;
+    {
+      const _a: number = sp.jawBeta, _b: number = jaw, _c: number = sp.jawAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      jaw = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    {
+      const _a: number = sp.teethBeta, _b: number = teeth, _c: number = sp.teethAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      teeth = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    {
+      const _a: number = sp.lipsBeta, _b: number = lips, _c: number = sp.lipsAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      lips = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    cur_outJaw = jaw;
+    cur_outTeeth = teeth;
+    cur_outLips = lips;
     if (out === undefined) {
       out = new AlligatorOut();
     }
@@ -196,13 +254,18 @@ export class AlligatorStream {
     c.optInTeethShift = this.optInTeethShift;
     c.optInLipsPeriod = this.optInLipsPeriod;
     c.optInLipsShift = this.optInLipsShift;
+    c.jaw = this.jaw;
+    c.jawAlpha = this.jawAlpha;
+    c.jawBeta = this.jawBeta;
+    c.teeth = this.teeth;
+    c.teethAlpha = this.teethAlpha;
+    c.teethBeta = this.teethBeta;
+    c.lips = this.lips;
+    c.lipsAlpha = this.lipsAlpha;
+    c.lipsBeta = this.lipsBeta;
     c.cur_outJaw = this.cur_outJaw;
     c.cur_outTeeth = this.cur_outTeeth;
     c.cur_outLips = this.cur_outLips;
-    c.sub0 = this.sub0.clone();
-    c.sub1 = this.sub1.clone();
-    c.sub2 = this.sub2.clone();
-    c.sub3 = this.sub3.clone();
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
     return c;
@@ -225,17 +288,56 @@ export class AlligatorOut {
 }
 
 function alligatorStepImpl(sp: AlligatorStream, inHigh: number, inLow: number): void {
-  let cur_tempMP = 0;
-  let cur_outJaw = 0;
-  let cur_outTeeth = 0;
-  let cur_outLips = 0;
-  cur_tempMP = sp.sub0.update(inHigh, inLow);
-  cur_outJaw = sp.sub1.update(cur_tempMP);
-  cur_outTeeth = sp.sub2.update(cur_tempMP);
-  cur_outLips = sp.sub3.update(cur_tempMP);
-  sp.cur_outJaw = cur_outJaw;
-  sp.cur_outTeeth = cur_outTeeth;
-  sp.cur_outLips = cur_outLips;
+  let medianPrice = 0;
+  medianPrice = (inHigh + inLow) / 2.0;
+  {
+    const _a: number = sp.jawBeta, _b: number = sp.jaw, _c: number = sp.jawAlpha * medianPrice;
+    const _p = _a * _b;
+    let _t = 134217729 * _a;
+    const _ah = _t - (_t - _a), _al = _a - _ah;
+    _t = 134217729 * _b;
+    const _bh = _t - (_t - _b), _bl = _b - _bh;
+    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+    const _v = _tl + _pl, _v2 = _v + _v;
+    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+    sp.jaw = _w && (_pl === 0 || _v === 0) ? _th
+      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+  }
+  {
+    const _a: number = sp.teethBeta, _b: number = sp.teeth, _c: number = sp.teethAlpha * medianPrice;
+    const _p = _a * _b;
+    let _t = 134217729 * _a;
+    const _ah = _t - (_t - _a), _al = _a - _ah;
+    _t = 134217729 * _b;
+    const _bh = _t - (_t - _b), _bl = _b - _bh;
+    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+    const _v = _tl + _pl, _v2 = _v + _v;
+    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+    sp.teeth = _w && (_pl === 0 || _v === 0) ? _th
+      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+  }
+  {
+    const _a: number = sp.lipsBeta, _b: number = sp.lips, _c: number = sp.lipsAlpha * medianPrice;
+    const _p = _a * _b;
+    let _t = 134217729 * _a;
+    const _ah = _t - (_t - _a), _al = _a - _ah;
+    _t = 134217729 * _b;
+    const _bh = _t - (_t - _b), _bl = _b - _bh;
+    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+    const _v = _tl + _pl, _v2 = _v + _v;
+    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+    sp.lips = _w && (_pl === 0 || _v === 0) ? _th
+      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+  }
+  sp.cur_outJaw = sp.jaw;
+  sp.cur_outTeeth = sp.teeth;
+  sp.cur_outLips = sp.lips;
 }
 
 function alligatorOpenImpl(
@@ -257,11 +359,21 @@ function alligatorOpenImpl(
   outStride: number,
 ): RetCode {
   const core = sp.core;
+  let today = 0;
+  let i = 0;
+  let outIdx = 0;
   let lookbackTotal = 0;
-  let mpStartIdx = 0;
-  const tempBegIdx = new MInteger();
-  const tempNbElement = new MInteger();
-  let tempMP!: Float64Array;
+  let medianPrice = 0;
+  let periodTotal = 0;
+  let jaw = 0;
+  let jawAlpha = 0;
+  let jawBeta = 0;
+  let teeth = 0;
+  let teethAlpha = 0;
+  let teethBeta = 0;
+  let lips = 0;
+  let lipsAlpha = 0;
+  let lipsBeta = 0;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -305,81 +417,188 @@ function alligatorOpenImpl(
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  if (historyLen < alligatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core) + 1) {
-    return RetCode.INSUFFICIENT_HISTORY;
-  }
-  const sc_outJaw = outStride === 1 ? outJaw : new Float64Array(historyLen);
-  const sc_outTeeth = outStride === 1 ? outTeeth : new Float64Array(historyLen);
-  const sc_outLips = outStride === 1 ? outLips : new Float64Array(historyLen);
-  let lagNb0 = 0;
-  let lagNb1 = 0;
   lookbackTotal = alligatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core);
-  /* Return before touching anything, so that an input which stops short of
-   * endIdx is never read past its end.
-   */
-  if (lookbackTotal > endIdx) {
-    outBegIdx.value = 0;
-    outNBElement.value = 0;
-    return RetCode.INSUFFICIENT_HISTORY;
-  }
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
   }
-  mpStartIdx = startIdx - lookbackTotal;
-  tempMP = new Float64Array(endIdx - mpStartIdx + 1);
-  /* Every price is consumed here, before any output is written: an output
-   * may be aliased onto inHigh or inLow.
+  /* Return before touching anything, so that an input which stops short of
+   * endIdx is never read past its end.
    */
-  const sub0 = medpriceOpenAndFillInternal(core, inHigh, inLow, mpStartIdx, tempBegIdx, tempNbElement, tempMP);
-  /* Each leg is entered at startIdx (local index lookbackTotal) and seeds at
-   * its OWN lookback before it, so each is exactly TA_RMA over the bars it
-   * reads and no leg moves when another leg's period changes. A caller who
-   * wants the short legs converged sets TA_FUNC_UNST_RMA.
-   */
-  const sub1 = rmaOpenAndFillInternal(core, tempMP.slice(0, (endIdx - mpStartIdx) + 1), lookbackTotal, optInJawPeriod, tempBegIdx, tempNbElement, sc_outJaw);
-  if (tempNbElement.value === 0) {
+  if (startIdx > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  lagNb0 = tempNbElement.value;
-  const sub2 = rmaOpenAndFillInternal(core, tempMP.slice(0, (endIdx - mpStartIdx) + 1), lookbackTotal, optInTeethPeriod, tempBegIdx, tempNbElement, sc_outTeeth);
-  if (tempNbElement.value === 0) {
-    outBegIdx.value = 0;
-    outNBElement.value = 0;
-    return RetCode.INSUFFICIENT_HISTORY;
+  /* Each leg is exactly TA_RMA over the median price, bit for bit: keep
+   * rma.c's weights, seed order and one-statement step. Each seeds at its OWN
+   * lookback before startIdx, so no leg moves when another leg's period
+   * changes. A caller who wants the short legs converged sets
+   * TA_FUNC_UNST_RMA.
+   */
+  jawBeta = (optInJawPeriod - 1) / optInJawPeriod;
+  jawAlpha = 1.0 - jawBeta;
+  teethBeta = (optInTeethPeriod - 1) / optInTeethPeriod;
+  teethAlpha = 1.0 - teethBeta;
+  lipsBeta = (optInLipsPeriod - 1) / optInLipsPeriod;
+  lipsAlpha = 1.0 - lipsBeta;
+  today = startIdx - rmaLookbackPositional(optInJawPeriod, core);
+  periodTotal = 0.0;
+  for (i = 0; i < optInJawPeriod; i += 1) {
+    periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+    today += 1;
   }
-  lagNb1 = tempNbElement.value;
-  const sub3 = rmaOpenAndFillInternal(core, tempMP.slice(0, (endIdx - mpStartIdx) + 1), lookbackTotal, optInLipsPeriod, tempBegIdx, tempNbElement, sc_outLips);
-  if (tempNbElement.value === 0) {
-    outBegIdx.value = 0;
-    outNBElement.value = 0;
-    return RetCode.INSUFFICIENT_HISTORY;
+  jaw = periodTotal / optInJawPeriod;
+  while (today <= startIdx) {
+    medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+    {
+      const _a: number = jawBeta, _b: number = jaw, _c: number = jawAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      jaw = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    today += 1;
+  }
+  today = startIdx - rmaLookbackPositional(optInTeethPeriod, core);
+  periodTotal = 0.0;
+  for (i = 0; i < optInTeethPeriod; i += 1) {
+    periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+    today += 1;
+  }
+  teeth = periodTotal / optInTeethPeriod;
+  while (today <= startIdx) {
+    medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+    {
+      const _a: number = teethBeta, _b: number = teeth, _c: number = teethAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      teeth = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    today += 1;
+  }
+  today = startIdx - rmaLookbackPositional(optInLipsPeriod, core);
+  periodTotal = 0.0;
+  for (i = 0; i < optInLipsPeriod; i += 1) {
+    periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+    today += 1;
+  }
+  lips = periodTotal / optInLipsPeriod;
+  while (today <= startIdx) {
+    medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+    {
+      const _a: number = lipsBeta, _b: number = lips, _c: number = lipsAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      lips = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    today += 1;
+  }
+  /* An output may be aliased onto inHigh or inLow: no store lands on a bar
+   * still to be read.
+   */
+  outJaw[((0 * outStride) | 0)] = jaw;
+  outTeeth[((0 * outStride) | 0)] = teeth;
+  outLips[((0 * outStride) | 0)] = lips;
+  outIdx = 1;
+  while (today <= endIdx) {
+    medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+    today += 1;
+    {
+      const _a: number = jawBeta, _b: number = jaw, _c: number = jawAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      jaw = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    {
+      const _a: number = teethBeta, _b: number = teeth, _c: number = teethAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      teeth = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    {
+      const _a: number = lipsBeta, _b: number = lips, _c: number = lipsAlpha * medianPrice;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      lips = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
+    outJaw[((outIdx * outStride) | 0)] = jaw;
+    outTeeth[((outIdx * outStride) | 0)] = teeth;
+    outLips[((outIdx * outStride) | 0)] = lips;
+    outIdx += 1;
   }
   outBegIdx.value = startIdx;
-  outNBElement.value = tempNbElement.value;
-  if (outNBElement.value < 1) {
-    return RetCode.INSUFFICIENT_HISTORY;
-  }
-  if (lagNb0 - outNBElement.value !== 0) {
-    return RetCode.INTERNAL_ERROR;
-  }
-  if (lagNb1 - outNBElement.value !== 0) {
-    return RetCode.INTERNAL_ERROR;
-  }
+  outNBElement.value = outIdx;
   sp.optInJawPeriod = optInJawPeriod;
   sp.optInJawShift = optInJawShift;
   sp.optInTeethPeriod = optInTeethPeriod;
   sp.optInTeethShift = optInTeethShift;
   sp.optInLipsPeriod = optInLipsPeriod;
   sp.optInLipsShift = optInLipsShift;
-  sp.sub0 = sub0;
-  sp.sub1 = sub1;
-  sp.sub2 = sub2;
-  sp.sub3 = sub3;
-  sp.cur_outJaw = sc_outJaw[outNBElement.value - 1];
-  sp.cur_outTeeth = sc_outTeeth[outNBElement.value - 1];
-  sp.cur_outLips = sc_outLips[outNBElement.value - 1];
+  sp.jaw = jaw;
+  sp.jawAlpha = jawAlpha;
+  sp.jawBeta = jawBeta;
+  sp.teeth = teeth;
+  sp.teethAlpha = teethAlpha;
+  sp.teethBeta = teethBeta;
+  sp.lips = lips;
+  sp.lipsAlpha = lipsAlpha;
+  sp.lipsBeta = lipsBeta;
+  sp.cur_outJaw = outJaw[(outNBElement.value - 1) * outStride];
+  sp.cur_outTeeth = outTeeth[(outNBElement.value - 1) * outStride];
+  sp.cur_outLips = outLips[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;
 }
 

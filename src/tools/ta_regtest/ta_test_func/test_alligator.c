@@ -28,8 +28,8 @@
  *        leg is the longest in turn, at four shift triples: the shifts must
  *        not move a value. Also the leg that drives server_verify.
  *     2. UNSTABLE PERIOD. The lookback is max(period) - 1 + U at each
- *        TA_FUNC_UNST_RMA setting, the call starts there, and leg 1's
- *        composition still holds.
+ *        TA_FUNC_UNST_RMA setting, and from every startIdx the call begins no
+ *        earlier and leg 1's composition still holds.
  *     3. PERIOD 1. Every line is exactly (high + low) / 2 on every bar.
  *     4. EDGES. A range ending before the lookback returns nothing; a
  *        one-bar range at the lookback returns that bar of the full call; a
@@ -168,9 +168,9 @@ static const AlgGolden algGolden[] =
 
 /* Leg 1: periods x shifts x 3 legs, one memcmp each. */
 #define ALG_COMPOSE_CMP  (ALG_NB_PERIODS*ALG_NB_SHIFTS*3)
-/* Leg 2: per period triple and setting, _Lookback and the call's begIdx, then
- * the three legs. */
-#define ALG_UNST_CMP     (ALG_NB_PERIODS*ALG_NB_UNST*(2+3))
+/* Leg 2: per period triple and setting, _Lookback, then at every startIdx the
+ * call's range and the three legs. */
+#define ALG_UNST_CMP     (ALG_NB_PERIODS*ALG_NB_UNST*(1+ALG_NB_BAR*(1+3)))
 /* Leg 3: shifts x 252 bars x 3 outputs. */
 #define ALG_PERIOD1_CMP  (ALG_NB_SHIFTS*ALG_NB_BAR*3)
 /* Leg 4: the empty range, three outputs of the one-bar range, then three legs
@@ -392,7 +392,7 @@ static ErrorNumber test_alg_unst( const TA_History *history )
    TA_RetCode rc;
    TA_Integer begIdx, nbElement;
    ErrorNumber e;
-   int t, u, nb, want, got;
+   int t, u, nb, want, got, start, first;
 
    nb = (int)history->nbBars;
    out[0] = outJ; out[1] = outT; out[2] = outL;
@@ -418,26 +418,31 @@ static ErrorNumber test_alg_unst( const TA_History *history )
          }
          g_algUnstCmp++;
 
-         rc = TA_ALLIGATOR( 0, nb-1, history->high, history->low,
-                            p->jawP, sh->jawS, p->teethP, sh->teethS,
-                            p->lipsP, sh->lipsS,
-                            &begIdx, &nbElement, outJ, outT, outL );
-         if( rc != TA_SUCCESS || begIdx != want || nbElement != nb - want )
+         for( start = 0; start < nb; start++ )
          {
-            printf( "Fail: TA_ALLIGATOR(%d,%d,%d) at unstable %d rc=%d range "
-                    "%d/%d, lookback %d\n", p->jawP, p->teethP, p->lipsP,
-                    algUnst[u], (int)rc, (int)begIdx, (int)nbElement, want );
-            TA_SetUnstablePeriod( TA_FUNC_UNST_RMA, 0 );
-            return TA_TESTUTIL_TFRR_BAD_RETCODE;
-         }
-         g_algUnstCmp++;
+            first = start > want ? start : want;
+            rc = TA_ALLIGATOR( start, nb-1, history->high, history->low,
+                               p->jawP, sh->jawS, p->teethP, sh->teethS,
+                               p->lipsP, sh->lipsS,
+                               &begIdx, &nbElement, outJ, outT, outL );
+            if( rc != TA_SUCCESS || begIdx != first || nbElement != nb - first )
+            {
+               printf( "Fail: TA_ALLIGATOR(%d,%d,%d) at unstable %d startIdx %d "
+                       "rc=%d range %d/%d, lookback %d\n", p->jawP, p->teethP,
+                       p->lipsP, algUnst[u], start, (int)rc, (int)begIdx,
+                       (int)nbElement, want );
+               TA_SetUnstablePeriod( TA_FUNC_UNST_RMA, 0 );
+               return TA_TESTUTIL_TFRR_BAD_RETCODE;
+            }
+            g_algUnstCmp++;
 
-         e = algCheckComposition( history, p, sh, begIdx, nbElement, out,
-                                  &g_algUnstCmp );
-         if( e != TA_TEST_PASS )
-         {
-            TA_SetUnstablePeriod( TA_FUNC_UNST_RMA, 0 );
-            return e;
+            e = algCheckComposition( history, p, sh, begIdx, nbElement, out,
+                                     &g_algUnstCmp );
+            if( e != TA_TEST_PASS )
+            {
+               TA_SetUnstablePeriod( TA_FUNC_UNST_RMA, 0 );
+               return e;
+            }
          }
       }
    }

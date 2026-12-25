@@ -23,6 +23,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  110726 MF,CC  First version (issue #584).
+ *  122326 MF,CC  The three RMA advance in one pass, without a scratch array.
  */
 
 // Import types from parent module
@@ -163,6 +164,52 @@ impl Core {
         endIdx: usize,
         inHigh: &[f64],
         inLow: &[f64],
+        optInJawPeriod: i32,
+        optInJawShift: i32,
+        optInTeethPeriod: i32,
+        optInTeethShift: i32,
+        optInLipsPeriod: i32,
+        optInLipsShift: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outJaw: &mut [f64],
+        outTeeth: &mut [f64],
+        outLips: &mut [f64],
+    ) -> RetCode {
+        #[cfg(target_arch = "x86_64")]
+        return ta_lib_dispatch::dispatch_fma!(self, alligator_impl_fma, alligator_impl_scalar, (startIdx, endIdx, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outJaw, outTeeth, outLips));
+        #[cfg(not(target_arch = "x86_64"))]
+        self.alligator_impl_scalar(startIdx, endIdx, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outJaw, outTeeth, outLips)
+    }
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "fma")]
+    fn alligator_impl_fma(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        optInJawPeriod: i32,
+        optInJawShift: i32,
+        optInTeethPeriod: i32,
+        optInTeethShift: i32,
+        optInLipsPeriod: i32,
+        optInLipsShift: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outJaw: &mut [f64],
+        outTeeth: &mut [f64],
+        outLips: &mut [f64],
+    ) -> RetCode {
+        self.alligator_impl_scalar(startIdx, endIdx, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outJaw, outTeeth, outLips)
+    }
+    #[inline(always)]
+    fn alligator_impl_scalar(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
         mut optInJawPeriod: i32,
         mut optInJawShift: i32,
         mut optInTeethPeriod: i32,
@@ -222,57 +269,131 @@ impl Core {
             return RetCode::BadParam;
         }
         let mut startIdx = startIdx;
-        let mut retCode: RetCode = RetCode::Success;
+        let mut today: usize = 0_usize;
+        let mut i: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
-        let mut mpStartIdx: usize = 0_usize;
-        let mut tempNbElement: usize = 0_usize;
-        let mut tempMP: Vec<f64> = Vec::new();
+        let mut medianPrice: f64 = 0.0_f64;
+        let mut periodTotal: f64 = 0.0_f64;
+        let mut jaw: f64 = 0.0_f64;
+        let mut jawAlpha: f64 = 0.0_f64;
+        let mut jawBeta: f64 = 0.0_f64;
+        let mut teeth: f64 = 0.0_f64;
+        let mut teethAlpha: f64 = 0.0_f64;
+        let mut teethBeta: f64 = 0.0_f64;
+        let mut lips: f64 = 0.0_f64;
+        let mut lipsAlpha: f64 = 0.0_f64;
+        let mut lipsBeta: f64 = 0.0_f64;
         lookbackTotal = self.alligator_lookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift).unwrap_or(usize::MAX);
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
         // Return before touching anything, so that an input which stops short of
         // endIdx is never read past its end.
-        if lookbackTotal > endIdx {
+        if startIdx > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
             return RetCode::Success;
         }
-        if startIdx < lookbackTotal {
-            startIdx = lookbackTotal;
+        let inHigh = &inHigh[..=endIdx];
+        let inLow = &inLow[..=endIdx];
+        // Each leg is exactly TA_RMA over the median price, bit for bit: keep
+        // rma.c's weights, seed order and one-statement step. Each seeds at its OWN
+        // lookback before startIdx, so no leg moves when another leg's period
+        // changes. A caller who wants the short legs converged sets
+        // TA_FUNC_UNST_RMA.
+        jawBeta = settled!(((optInJawPeriod - 1) as f64) / (optInJawPeriod as f64));
+        jawAlpha = 1.0 - jawBeta;
+        teethBeta = settled!(((optInTeethPeriod - 1) as f64) / (optInTeethPeriod as f64));
+        teethAlpha = 1.0 - teethBeta;
+        lipsBeta = settled!(((optInLipsPeriod - 1) as f64) / (optInLipsPeriod as f64));
+        lipsAlpha = 1.0 - lipsBeta;
+        today = startIdx - self.rma_lookback(optInJawPeriod).unwrap_or(usize::MAX);
+        periodTotal = 0.0;
+        i = 0;
+        if i < (optInJawPeriod as usize) {
+            let _wn: usize = (optInJawPeriod as usize) - i;
+            let _w0 = &inHigh[today..][.._wn];
+            let _w1 = &inLow[today..][.._wn];
+            for _wk in 0.._wn {
+                periodTotal += (_w0[_wk] + _w1[_wk]) / 2.0;
+                today += 1;
+            }
         }
-        mpStartIdx = startIdx - lookbackTotal;
-        tempMP = vec![0.0_f64; ((endIdx - mpStartIdx + 1) * 1) as usize];
-        // Every price is consumed here, before any output is written: an output
-        // may be aliased onto inHigh or inLow.
-        let _xr0 = match self.medprice(mpStartIdx, endIdx, inHigh, inLow, &mut tempMP[..]) { Ok(_r) => _r, Err(_e) => return _e };
-        // Each leg is entered at startIdx (local index lookbackTotal) and seeds at
-        // its OWN lookback before it, so each is exactly TA_RMA over the bars it
-        // reads and no leg moves when another leg's period changes. A caller who
-        // wants the short legs converged sets TA_FUNC_UNST_RMA.
-        let _xr1 = match self.rma(lookbackTotal, endIdx - mpStartIdx, &tempMP, optInJawPeriod, outJaw) { Ok(_r) => _r, Err(_e) => return _e };
-        tempNbElement = _xr1.count;
-        retCode = RetCode::Success;
-        if tempNbElement == 0 {
-            *outBegIdx = 0;
-            *outNBElement = 0;
-            return retCode;
+        jaw = periodTotal / (optInJawPeriod as f64);
+        carry!(let jaw_c = jaw);
+        while today <= startIdx {
+            medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+            jaw = fmadd!(jawBeta, jaw @ jaw_c, jawAlpha * medianPrice);
+            today += 1;
         }
-        let _xr2 = match self.rma(lookbackTotal, endIdx - mpStartIdx, &tempMP, optInTeethPeriod, outTeeth) { Ok(_r) => _r, Err(_e) => return _e };
-        tempNbElement = _xr2.count;
-        retCode = RetCode::Success;
-        if tempNbElement == 0 {
-            *outBegIdx = 0;
-            *outNBElement = 0;
-            return retCode;
+        today = startIdx - self.rma_lookback(optInTeethPeriod).unwrap_or(usize::MAX);
+        periodTotal = 0.0;
+        i = 0;
+        if i < (optInTeethPeriod as usize) {
+            let _wn: usize = (optInTeethPeriod as usize) - i;
+            let _w0 = &inHigh[today..][.._wn];
+            let _w1 = &inLow[today..][.._wn];
+            for _wk in 0.._wn {
+                periodTotal += (_w0[_wk] + _w1[_wk]) / 2.0;
+                today += 1;
+            }
         }
-        let _xr3 = match self.rma(lookbackTotal, endIdx - mpStartIdx, &tempMP, optInLipsPeriod, outLips) { Ok(_r) => _r, Err(_e) => return _e };
-        tempNbElement = _xr3.count;
-        retCode = RetCode::Success;
-        if tempNbElement == 0 {
-            *outBegIdx = 0;
-            *outNBElement = 0;
-            return retCode;
+        teeth = periodTotal / (optInTeethPeriod as f64);
+        carry!(let teeth_c = teeth);
+        while today <= startIdx {
+            medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+            teeth = fmadd!(teethBeta, teeth @ teeth_c, teethAlpha * medianPrice);
+            today += 1;
+        }
+        today = startIdx - self.rma_lookback(optInLipsPeriod).unwrap_or(usize::MAX);
+        periodTotal = 0.0;
+        i = 0;
+        if i < (optInLipsPeriod as usize) {
+            let _wn: usize = (optInLipsPeriod as usize) - i;
+            let _w0 = &inHigh[today..][.._wn];
+            let _w1 = &inLow[today..][.._wn];
+            for _wk in 0.._wn {
+                periodTotal += (_w0[_wk] + _w1[_wk]) / 2.0;
+                today += 1;
+            }
+        }
+        lips = periodTotal / (optInLipsPeriod as f64);
+        carry!(let lips_c = lips);
+        while today <= startIdx {
+            medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+            lips = fmadd!(lipsBeta, lips @ lips_c, lipsAlpha * medianPrice);
+            today += 1;
+        }
+        // An output may be aliased onto inHigh or inLow: no store lands on a bar
+        // still to be read.
+        outJaw[0] = jaw;
+        outTeeth[0] = teeth;
+        outLips[0] = lips;
+        outIdx = 1;
+        carry!(let jaw_c = jaw);
+        carry!(let teeth_c = teeth);
+        carry!(let lips_c = lips);
+        if today <= endIdx {
+            let _wn: usize = endIdx - today + 1;
+            let _w0 = &inHigh[today..][.._wn];
+            let _w1 = &inLow[today..][.._wn];
+            let _w2 = &mut outJaw[outIdx..][.._wn];
+            let _w3 = &mut outLips[outIdx..][.._wn];
+            let _w4 = &mut outTeeth[outIdx..][.._wn];
+            for _wk in 0.._wn {
+                medianPrice = (_w0[_wk] + _w1[_wk]) / 2.0;
+                jaw = fmadd!(jawBeta, jaw @ jaw_c, jawAlpha * medianPrice);
+                teeth = fmadd!(teethBeta, teeth @ teeth_c, teethAlpha * medianPrice);
+                lips = fmadd!(lipsBeta, lips @ lips_c, lipsAlpha * medianPrice);
+                _w2[_wk] = jaw;
+                _w4[_wk] = teeth;
+                _w3[_wk] = lips;
+                outIdx += 1;
+            }
         }
         *outBegIdx = startIdx;
-        *outNBElement = tempNbElement;
+        *outNBElement = outIdx;
         return RetCode::Success;
     }
     /// Bill Williams' Alligator (*Trading Chaos*, 1995): three smoothed moving averages of the
@@ -456,45 +577,89 @@ pub struct AlligatorStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
 #[derive(Debug, Clone)]
 struct AlligatorStreamState {
-    sub0: MedpriceStream,
-    sub1: RmaStream,
-    sub2: RmaStream,
-    sub3: RmaStream,
+    jawAlpha: f64,
+    jawBeta: f64,
+    teethAlpha: f64,
+    teethBeta: f64,
+    lipsAlpha: f64,
+    lipsBeta: f64,
+    _pad0: u64,
+    jaw: f64,
+    _pad1: u64,
+    teeth: f64,
+    _pad2: u64,
+    lips: f64,
+    _pad3: u64,
+    cur_outJaw: f64,
+    cur_outTeeth: f64,
+    cur_outLips: f64,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
+#[derive(Debug, Clone)]
+struct AlligatorStreamState {
+    jaw: f64,
+    jawAlpha: f64,
+    jawBeta: f64,
+    teeth: f64,
+    teethAlpha: f64,
+    teethBeta: f64,
+    lips: f64,
+    lipsAlpha: f64,
+    lipsBeta: f64,
     cur_outJaw: f64,
     cur_outTeeth: f64,
     cur_outLips: f64,
 }
 
 impl Core {
-    #[inline]
-    fn alligator_step_impl(sp: &mut AlligatorStreamState, inHigh: f64, inLow: f64) -> Result<(f64, f64, f64), RetCode> {
+    #[inline(always)]
+    fn alligator_step_impl(sp: &mut AlligatorStreamState, inHigh: f64, inLow: f64) -> (f64, f64, f64) {
         let mut outJaw: f64 = 0.0_f64;
         let outJaw = &mut outJaw;
         let mut outTeeth: f64 = 0.0_f64;
         let outTeeth = &mut outTeeth;
         let mut outLips: f64 = 0.0_f64;
         let outLips = &mut outLips;
-        let mut cur_tempMP: f64 = 0.0_f64;
-        let mut cur_outJaw: f64 = 0.0_f64;
-        let mut cur_outTeeth: f64 = 0.0_f64;
-        let mut cur_outLips: f64 = 0.0_f64;
-
-        // Pipeline the new bar through the sub-streams (batch tail order).
-        cur_tempMP = sp.sub0.update(inHigh, inLow)?;
-        cur_outJaw = sp.sub1.update(cur_tempMP)?;
-        cur_outTeeth = sp.sub2.update(cur_tempMP)?;
-        cur_outLips = sp.sub3.update(cur_tempMP)?;
-        *outJaw = cur_outJaw;
-        *outTeeth = cur_outTeeth;
-        *outLips = cur_outLips;
-        Ok((*outJaw, *outTeeth, *outLips))
+        let mut medianPrice: f64 = 0.0_f64;
+        medianPrice = (inHigh + inLow) / 2.0;
+        sp.jaw = fmadd!(sp.jawBeta, sp.jaw, sp.jawAlpha * medianPrice);
+        sp.teeth = fmadd!(sp.teethBeta, sp.teeth, sp.teethAlpha * medianPrice);
+        sp.lips = fmadd!(sp.lipsBeta, sp.lips, sp.lipsAlpha * medianPrice);
+        *outJaw = sp.jaw;
+        *outTeeth = sp.teeth;
+        *outLips = sp.lips;
+        sp.cur_outJaw = *outJaw;
+        sp.cur_outTeeth = *outTeeth;
+        sp.cur_outLips = *outLips;
+        (*outJaw, *outTeeth, *outLips)
     }
 
     /// The single whole-history transcription behind [`Core::alligator_open_internal`]
     /// (stride 0, scalar sink) and [`Core::alligator_open_and_fill`] (stride 1, caller slices).
     pub(crate) fn alligator_open_impl(
+        &self, inHigh: &[f64], inLow: &[f64], startIdx: usize, optInJawPeriod: i32, optInJawShift: i32, optInTeethPeriod: i32, optInTeethShift: i32, optInLipsPeriod: i32, optInLipsShift: i32, outBegIdx: &mut usize, outNBElement: &mut usize, outJaw: &mut [f64], outTeeth: &mut [f64], outLips: &mut [f64], outStride: usize,
+    ) -> Result<AlligatorStream, RetCode> {
+        #[cfg(target_arch = "x86_64")]
+        return ta_lib_dispatch::dispatch_fma!(self, alligator_open_impl_fma, alligator_open_impl_scalar, (inHigh, inLow, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outJaw, outTeeth, outLips, outStride));
+        #[cfg(not(target_arch = "x86_64"))]
+        self.alligator_open_impl_scalar(inHigh, inLow, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outJaw, outTeeth, outLips, outStride)
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "fma")]
+    fn alligator_open_impl_fma(
+        &self, inHigh: &[f64], inLow: &[f64], startIdx: usize, optInJawPeriod: i32, optInJawShift: i32, optInTeethPeriod: i32, optInTeethShift: i32, optInLipsPeriod: i32, optInLipsShift: i32, outBegIdx: &mut usize, outNBElement: &mut usize, outJaw: &mut [f64], outTeeth: &mut [f64], outLips: &mut [f64], outStride: usize,
+    ) -> Result<AlligatorStream, RetCode> {
+        self.alligator_open_impl_scalar(inHigh, inLow, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outJaw, outTeeth, outLips, outStride)
+    }
+
+    #[inline(always)]
+    fn alligator_open_impl_scalar(
         &self, inHigh: &[f64], inLow: &[f64], startIdx: usize, mut optInJawPeriod: i32, mut optInJawShift: i32, mut optInTeethPeriod: i32, mut optInTeethShift: i32, mut optInLipsPeriod: i32, mut optInLipsShift: i32, outBegIdx: &mut usize, outNBElement: &mut usize, outJaw: &mut [f64], outTeeth: &mut [f64], outLips: &mut [f64], outStride: usize,
     ) -> Result<AlligatorStream, RetCode> {
         if inHigh.len() > Self::INDEX_MAX + 1 {
@@ -541,110 +706,137 @@ impl Core {
         }
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
-        let mut owned_sc_outJaw: Vec<f64> =
-            if outStride == 1 { Vec::new() } else { vec![0.0_f64; historyLen] };
-        let sc_outJaw: &mut [f64] =
-            if outStride == 1 { &mut *outJaw } else { &mut owned_sc_outJaw };
-        let mut owned_sc_outTeeth: Vec<f64> =
-            if outStride == 1 { Vec::new() } else { vec![0.0_f64; historyLen] };
-        let sc_outTeeth: &mut [f64] =
-            if outStride == 1 { &mut *outTeeth } else { &mut owned_sc_outTeeth };
-        let mut owned_sc_outLips: Vec<f64> =
-            if outStride == 1 { Vec::new() } else { vec![0.0_f64; historyLen] };
-        let sc_outLips: &mut [f64] =
-            if outStride == 1 { &mut *outLips } else { &mut owned_sc_outLips };
-        let mut lagNb0: i64 = 0;
-        let mut lagNb1: i64 = 0;
+        let mut today: usize = 0_usize;
+        let mut i: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
-        let mut mpStartIdx: usize = 0_usize;
-        let mut tempBegIdx: usize = 0_usize;
-        let mut tempNbElement: usize = 0_usize;
-        let mut tempMP: Vec<f64> = Vec::new();
+        let mut medianPrice: f64 = 0.0_f64;
+        let mut periodTotal: f64 = 0.0_f64;
+        let mut jaw: f64 = 0.0_f64;
+        let mut jawAlpha: f64 = 0.0_f64;
+        let mut jawBeta: f64 = 0.0_f64;
+        let mut teeth: f64 = 0.0_f64;
+        let mut teethAlpha: f64 = 0.0_f64;
+        let mut teethBeta: f64 = 0.0_f64;
+        let mut lips: f64 = 0.0_f64;
+        let mut lipsAlpha: f64 = 0.0_f64;
+        let mut lipsBeta: f64 = 0.0_f64;
         lookbackTotal = self.alligator_lookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift)?;
-        // Return before touching anything, so that an input which stops short of
-        // endIdx is never read past its end.
-        if lookbackTotal > endIdx {
-            *outBegIdx = 0;
-            *outNBElement = 0;
-            return Err(RetCode::InsufficientHistory);
-        }
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
         }
-        mpStartIdx = startIdx - lookbackTotal;
-        tempMP = vec![0.0_f64; ((endIdx - mpStartIdx + 1) * 1) as usize];
-        // Every price is consumed here, before any output is written: an output
-        // may be aliased onto inHigh or inLow.
-        // Sub-stream 0: medprice over `inHigh, inLow`, warmed from bar 0 up to the
-        // sub-call's own startIdx (the seeding point).
-        let sub0 = self.medprice_open_and_fill_internal(&inHigh[..(endIdx as usize) + 1], &inLow[..(endIdx as usize) + 1], mpStartIdx as usize, &mut tempBegIdx, &mut tempNbElement, &mut tempMP[..])?;
-        // Each leg is entered at startIdx (local index lookbackTotal) and seeds at
-        // its OWN lookback before it, so each is exactly TA_RMA over the bars it
-        // reads and no leg moves when another leg's period changes. A caller who
-        // wants the short legs converged sets TA_FUNC_UNST_RMA.
-        // Sub-stream 1: rma over `tempMP`, warmed from bar 0 up to the
-        // sub-call's own startIdx (the seeding point).
-        let sub1 = self.rma_open_and_fill_internal(&tempMP[..((endIdx - mpStartIdx) as usize) + 1], lookbackTotal as usize, optInJawPeriod, &mut tempBegIdx, &mut tempNbElement, &mut sc_outJaw[..])?;
-        if tempNbElement == 0 {
+        // Return before touching anything, so that an input which stops short of
+        // endIdx is never read past its end.
+        if startIdx > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        lagNb0 = tempNbElement as i64;
-        // Sub-stream 2: rma over `tempMP`, warmed from bar 0 up to the
-        // sub-call's own startIdx (the seeding point).
-        let sub2 = self.rma_open_and_fill_internal(&tempMP[..((endIdx - mpStartIdx) as usize) + 1], lookbackTotal as usize, optInTeethPeriod, &mut tempBegIdx, &mut tempNbElement, &mut sc_outTeeth[..])?;
-        if tempNbElement == 0 {
-            *outBegIdx = 0;
-            *outNBElement = 0;
-            return Err(RetCode::InsufficientHistory);
+        // Each leg is exactly TA_RMA over the median price, bit for bit: keep
+        // rma.c's weights, seed order and one-statement step. Each seeds at its OWN
+        // lookback before startIdx, so no leg moves when another leg's period
+        // changes. A caller who wants the short legs converged sets
+        // TA_FUNC_UNST_RMA.
+        jawBeta = ((optInJawPeriod - 1) as f64) / (optInJawPeriod as f64);
+        jawAlpha = 1.0 - jawBeta;
+        teethBeta = ((optInTeethPeriod - 1) as f64) / (optInTeethPeriod as f64);
+        teethAlpha = 1.0 - teethBeta;
+        lipsBeta = ((optInLipsPeriod - 1) as f64) / (optInLipsPeriod as f64);
+        lipsAlpha = 1.0 - lipsBeta;
+        today = startIdx - self.rma_lookback(optInJawPeriod)?;
+        periodTotal = 0.0;
+        // for( i = 0; i < ((optInJawPeriod) as usize); i += 1 )
+        i = 0;
+        while i < (optInJawPeriod as usize) {
+            periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+            today += 1;
+            i += 1;
         }
-        lagNb1 = tempNbElement as i64;
-        // Sub-stream 3: rma over `tempMP`, warmed from bar 0 up to the
-        // sub-call's own startIdx (the seeding point).
-        let sub3 = self.rma_open_and_fill_internal(&tempMP[..((endIdx - mpStartIdx) as usize) + 1], lookbackTotal as usize, optInLipsPeriod, &mut tempBegIdx, &mut tempNbElement, &mut sc_outLips[..])?;
-        if tempNbElement == 0 {
-            *outBegIdx = 0;
-            *outNBElement = 0;
-            return Err(RetCode::InsufficientHistory);
+        jaw = periodTotal / (optInJawPeriod as f64);
+        carry!(let jaw_c = jaw);
+        while today <= startIdx {
+            medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+            jaw = fmadd!(jawBeta, jaw @ jaw_c, jawAlpha * medianPrice);
+            today += 1;
+        }
+        today = startIdx - self.rma_lookback(optInTeethPeriod)?;
+        periodTotal = 0.0;
+        // for( i = 0; i < ((optInTeethPeriod) as usize); i += 1 )
+        i = 0;
+        while i < (optInTeethPeriod as usize) {
+            periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+            today += 1;
+            i += 1;
+        }
+        teeth = periodTotal / (optInTeethPeriod as f64);
+        carry!(let teeth_c = teeth);
+        while today <= startIdx {
+            medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+            teeth = fmadd!(teethBeta, teeth @ teeth_c, teethAlpha * medianPrice);
+            today += 1;
+        }
+        today = startIdx - self.rma_lookback(optInLipsPeriod)?;
+        periodTotal = 0.0;
+        // for( i = 0; i < ((optInLipsPeriod) as usize); i += 1 )
+        i = 0;
+        while i < (optInLipsPeriod as usize) {
+            periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+            today += 1;
+            i += 1;
+        }
+        lips = periodTotal / (optInLipsPeriod as f64);
+        carry!(let lips_c = lips);
+        while today <= startIdx {
+            medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+            lips = fmadd!(lipsBeta, lips @ lips_c, lipsAlpha * medianPrice);
+            today += 1;
+        }
+        // An output may be aliased onto inHigh or inLow: no store lands on a bar
+        // still to be read.
+        outJaw[0] = jaw;
+        outTeeth[0] = teeth;
+        outLips[0] = lips;
+        outIdx = 1;
+        carry!(let jaw_c = jaw);
+        carry!(let teeth_c = teeth);
+        carry!(let lips_c = lips);
+        while today <= endIdx {
+            medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+            today += 1;
+            jaw = fmadd!(jawBeta, jaw @ jaw_c, jawAlpha * medianPrice);
+            teeth = fmadd!(teethBeta, teeth @ teeth_c, teethAlpha * medianPrice);
+            lips = fmadd!(lipsBeta, lips @ lips_c, lipsAlpha * medianPrice);
+            outJaw[outIdx * outStride] = jaw;
+            outTeeth[outIdx * outStride] = teeth;
+            outLips[outIdx * outStride] = lips;
+            outIdx += 1;
         }
         *outBegIdx = startIdx;
-        *outNBElement = tempNbElement;
+        *outNBElement = outIdx;
 
-        // Capture the live producer state + sub handles.
-        if *outNBElement < 1 {
-            return Err(RetCode::InsufficientHistory);
-        }
-        if lagNb0 - (*outNBElement as i64) != 0 {
-            return Err(RetCode::InternalError);
-        }
-        if lagNb1 - (*outNBElement as i64) != 0 {
-            return Err(RetCode::InternalError);
-        }
-        let mut state = AlligatorStreamState {
-            cur_outJaw: 0.0_f64,
-            cur_outTeeth: 0.0_f64,
-            cur_outLips: 0.0_f64,
-            sub0,
-            sub1,
-            sub2,
-            sub3,
+        // Capture the live batch state into the handle.
+        let state = AlligatorStreamState {
+            jaw,
+            jawAlpha,
+            jawBeta,
+            teeth,
+            teethAlpha,
+            teethBeta,
+            lips,
+            lipsAlpha,
+            lipsBeta,
+            cur_outJaw: outJaw[(*outNBElement - 1) * outStride],
+            cur_outTeeth: outTeeth[(*outNBElement - 1) * outStride],
+            cur_outLips: outLips[(*outNBElement - 1) * outStride],
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
         };
-        state.cur_outJaw = sc_outJaw[*outNBElement - 1];
-        state.cur_outTeeth = sc_outTeeth[*outNBElement - 1];
-        state.cur_outLips = sc_outLips[*outNBElement - 1];
-        if outStride != 1 && *outNBElement > 0 {
-            let last_sc_outJaw = sc_outJaw[*outNBElement - 1];
-            outJaw[0] = last_sc_outJaw;
-        }
-        if outStride != 1 && *outNBElement > 0 {
-            let last_sc_outTeeth = sc_outTeeth[*outNBElement - 1];
-            outTeeth[0] = last_sc_outTeeth;
-        }
-        if outStride != 1 && *outNBElement > 0 {
-            let last_sc_outLips = sc_outLips[*outNBElement - 1];
-            outLips[0] = last_sc_outLips;
-        }
         Ok(AlligatorStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
 
@@ -798,16 +990,27 @@ impl AlligatorStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_ALLIGATOR_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64) -> Result<(f64, f64, f64), RetCode> {
+        #[cfg(target_arch = "x86_64")]
+        return ta_lib_dispatch::dispatch_fma!(self, update_fma, update_scalar, (inHigh, inLow));
+        #[cfg(not(target_arch = "x86_64"))]
+        self.update_scalar(inHigh, inLow)
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "fma")]
+    fn update_fma(&mut self, inHigh: f64, inLow: f64) -> Result<(f64, f64, f64), RetCode> {
+        self.update_scalar(inHigh, inLow)
+    }
+
+    #[inline(always)]
+    fn update_scalar(&mut self, inHigh: f64, inLow: f64) -> Result<(f64, f64, f64), RetCode> {
         if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let (outJaw, outTeeth, outLips) = Core::alligator_step_impl(&mut self.state, inHigh, inLow)?;
-        self.state.cur_outJaw = outJaw;
-        self.state.cur_outTeeth = outTeeth;
-        self.state.cur_outLips = outLips;
+        let (outJaw, outTeeth, outLips) = Core::alligator_step_impl(&mut self.state, inHigh, inLow);
         self.out.count += 1;
         Ok((outJaw, outTeeth, outLips))
     }
@@ -837,19 +1040,17 @@ impl AlligatorStream {
             let outJaw = &mut outJaw;
             let outTeeth = &mut outTeeth;
             let outLips = &mut outLips;
-            let mut cur_tempMP: f64 = 0.0_f64;
-            let mut cur_outJaw: f64 = 0.0_f64;
-            let mut cur_outTeeth: f64 = 0.0_f64;
-            let mut cur_outLips: f64 = 0.0_f64;
-
-            // Pipeline the new bar through the sub-streams (batch tail order).
-            cur_tempMP = sp.sub0.peek(inHigh, inLow)?;
-            cur_outJaw = sp.sub1.peek(cur_tempMP)?;
-            cur_outTeeth = sp.sub2.peek(cur_tempMP)?;
-            cur_outLips = sp.sub3.peek(cur_tempMP)?;
-            *outJaw = cur_outJaw;
-            *outTeeth = cur_outTeeth;
-            *outLips = cur_outLips;
+            let mut medianPrice: f64 = 0.0_f64;
+            let mut jaw = sp.jaw;
+            let mut lips = sp.lips;
+            let mut teeth = sp.teeth;
+            medianPrice = (inHigh + inLow) / 2.0;
+            jaw = fmadd!(sp.jawBeta, jaw, sp.jawAlpha * medianPrice);
+            teeth = fmadd!(sp.teethBeta, teeth, sp.teethAlpha * medianPrice);
+            lips = fmadd!(sp.lipsBeta, lips, sp.lipsAlpha * medianPrice);
+            *outJaw = jaw;
+            *outTeeth = teeth;
+            *outLips = lips;
         }
         Ok((outJaw, outTeeth, outLips))
     }

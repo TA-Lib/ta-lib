@@ -336,6 +336,15 @@ def main():
                 sys.exit(f"synth_gate: VACUOUS — {lang} saw {seen} SYNTH "
                          f"function(s), expected {nfix}")
 
+        # ta_regtest floors its range-minimum legs only for a function with a tap
+        # that may be 0 bars deep; the shipped functions may hold none, so the
+        # fixtures have to. TS-WASM runs no stream leg of its own.
+        range_min = re.findall(r"^  range-minimum vectors: (\d+) function\(s\), (\d+) leg",
+                               out1, re.M)
+        if len(range_min) != LANGS - 1 or any(int(n) == 0 for r in range_min for n in r):
+            sys.exit(f"synth_gate: VACUOUS — range-minimum (functions, legs) per "
+                     f"language {range_min}, expected {LANGS - 1} nonzero pairs")
+
         # Hash leg: the PASS line prints the number of functions actually
         # swept past the --function filter (funcsSwept in test_codegen.c).
         m = re.search(r"PASS — (\d+) function\(s\) swept", out2)

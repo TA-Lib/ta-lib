@@ -23,6 +23,7 @@ public partial class Core
     *  MMDDYY BY     Description
     *  -------------------------------------------------------------------
     *  110726 MF,CC  First version (issue #583).
+    *  122326 MF,CC  The four RMA advance in one pass, without scratch arrays.
     */
    /// <summary>
    /// Number of leading input bars <c>Gator</c> consumes before it can produce
@@ -202,20 +203,34 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
+      int today;
       int i;
-      int nbElement;
-      int maxBack;
+      int outIdx;
       int lookbackTotal;
-      int mpStartIdx;
-      int localStart;
-      int localEnd;
-      int backJaw;
-      int backTeethUpper;
-      int backTeethLower;
-      int backLips;
-      Span<double> tempMP;
-      Span<double> tempA;
-      Span<double> tempB;
+      int backUpper;
+      int backLower;
+      int lateUpperIdx;
+      int lateLowerIdx;
+      int lateUpperPeriod;
+      int nowUpperPeriod;
+      int lateLowerPeriod;
+      int nowLowerPeriod;
+      double medianPrice;
+      double periodTotal;
+      double lateUpper;
+      double lateUpperAlpha;
+      double lateUpperBeta;
+      double nowUpper;
+      double nowUpperAlpha;
+      double nowUpperBeta;
+      double lateLower;
+      double lateLowerAlpha;
+      double lateLowerBeta;
+      double nowLower;
+      double nowLowerAlpha;
+      double nowLowerBeta;
+      double spread;
+      double negSpread;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -258,108 +273,139 @@ public partial class Core
       if( (outUpper.Overlaps(inHigh) && outUpper != inHigh) || (outUpper.Overlaps(inLow) && outUpper != inLow) || (outLower.Overlaps(inHigh) && outLower != inHigh) || (outLower.Overlaps(inLow) && outLower != inLow) ) {
          return RetCode.BadParam ;
       }
-      double[]? _rent_tempA = null;
-      double[]? _rent_tempB = null;
-      double[]? _rent_tempMP = null;
       lookbackTotal = GatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
       /* Return before touching anything, so that an input which stops short of
        * endIdx is never read past its end.
        */
-      if( lookbackTotal > endIdx ) {
+      if( startIdx > endIdx ) {
          outBegIdx = 0;
          outNBElement = 0;
          return RetCode.Success ;
       }
-      if( startIdx < lookbackTotal ) {
-         startIdx = lookbackTotal;
-      }
-      backJaw = 0;
-      backTeethUpper = 0;
+      /* In each histogram one line is read back (late) and the other is read at
+       * the output's own bar (now). Both outputs are symmetric in the two.
+       */
       if( optInJawShift > optInTeethShift ) {
-         backJaw = optInJawShift - optInTeethShift;
+         backUpper = optInJawShift - optInTeethShift;
+         lateUpperPeriod = optInJawPeriod;
+         nowUpperPeriod = optInTeethPeriod;
       } else {
-         backTeethUpper = optInTeethShift - optInJawShift;
+         backUpper = optInTeethShift - optInJawShift;
+         lateUpperPeriod = optInTeethPeriod;
+         nowUpperPeriod = optInJawPeriod;
       }
-      backTeethLower = 0;
-      backLips = 0;
       if( optInTeethShift > optInLipsShift ) {
-         backTeethLower = optInTeethShift - optInLipsShift;
+         backLower = optInTeethShift - optInLipsShift;
+         lateLowerPeriod = optInTeethPeriod;
+         nowLowerPeriod = optInLipsPeriod;
       } else {
-         backLips = optInLipsShift - optInTeethShift;
+         backLower = optInLipsShift - optInTeethShift;
+         lateLowerPeriod = optInLipsPeriod;
+         nowLowerPeriod = optInTeethPeriod;
       }
-      maxBack = backJaw + backTeethUpper;
-      if( backTeethLower + backLips > maxBack ) {
-         maxBack = backTeethLower + backLips;
-      }
-      mpStartIdx = startIdx - lookbackTotal;
-      localStart = lookbackTotal;
-      localEnd = endIdx - mpStartIdx;
-      nbElement = endIdx - startIdx + 1;
-      _rent_tempMP = System.Buffers.ArrayPool<double>.Shared.Rent((int)((endIdx - mpStartIdx + 1) * 1));
-      tempMP = _rent_tempMP.AsSpan(0, (int)((endIdx - mpStartIdx + 1) * 1));
-      _rent_tempA = System.Buffers.ArrayPool<double>.Shared.Rent((int)((nbElement + maxBack) * 1));
-      tempA = _rent_tempA.AsSpan(0, (int)((nbElement + maxBack) * 1));
-      _rent_tempB = System.Buffers.ArrayPool<double>.Shared.Rent((int)((nbElement + maxBack) * 1));
-      tempB = _rent_tempB.AsSpan(0, (int)((nbElement + maxBack) * 1));
-      /* Every price is consumed here, before any output is written: an output
-       * may be aliased onto inHigh or inLow.
+      /* Each line is exactly TA_RMA over the median price, bit for bit: keep
+       * rma.c's weights, seed order and one-statement step. Each seeds at its own
+       * lookback before the first bar it is read at, so from a given first output
+       * bar neither histogram depends on the line it does not read; the teeth is
+       * therefore advanced once per histogram.
        */
-      OutRange _xr0 = Medprice(mpStartIdx, endIdx, inHigh, inLow, tempMP);
-      /* Each leg is its own rma call starting at its read-back bar and seeded at
-       * its own lookback before that, so from a given first output bar neither
-       * histogram depends on the line it does not read; the teeth is therefore
-       * computed once per histogram. A leg read back by `back` bars starts that
-       * many bars early, so element i of its buffer is the bar the output's
-       * element i pairs it with.
-       */
-      OutRange _xr1 = Rma(localStart - backJaw, localEnd, tempMP, optInJawPeriod, tempA);
-      OutRange _xr2 = Rma(localStart - backTeethUpper, localEnd, tempMP, optInTeethPeriod, tempB);
-      i = 0;
-      if( i < nbElement ) {
-         int _wn = nbElement - i;
-         var _w0 = outUpper.Slice(i, _wn);
-         var _w1 = tempA.Slice(i, _w0.Length);
-         var _w2 = tempB.Slice(i, _w0.Length);
-         int _wk = 0;
-         for( ; _wk <= _w0.Length - 4; _wk += 4 ) {
-            _w0[_wk] = Math.Abs(_w1[_wk] - _w2[_wk]);
-            _w0[_wk + 1] = Math.Abs(_w1[_wk + 1] - _w2[_wk + 1]);
-            _w0[_wk + 2] = Math.Abs(_w1[_wk + 2] - _w2[_wk + 2]);
-            _w0[_wk + 3] = Math.Abs(_w1[_wk + 3] - _w2[_wk + 3]);
-         }
-         for( ; _wk < _w0.Length; _wk++ ) {
-            _w0[_wk] = Math.Abs(_w1[_wk] - _w2[_wk]);
-         }
-         i += _wn;
+      lateUpperBeta = (double)(lateUpperPeriod - 1) / (double)lateUpperPeriod;
+      lateUpperAlpha = 1.0 - lateUpperBeta;
+      nowUpperBeta = (double)(nowUpperPeriod - 1) / (double)nowUpperPeriod;
+      nowUpperAlpha = 1.0 - nowUpperBeta;
+      lateLowerBeta = (double)(lateLowerPeriod - 1) / (double)lateLowerPeriod;
+      lateLowerAlpha = 1.0 - lateLowerBeta;
+      nowLowerBeta = (double)(nowLowerPeriod - 1) / (double)nowLowerPeriod;
+      nowLowerAlpha = 1.0 - nowLowerBeta;
+      lateUpperIdx = startIdx - backUpper;
+      lateLowerIdx = startIdx - backLower;
+      today = RmaLookback(lateUpperPeriod);
+      today = lateUpperIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < lateUpperPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
       }
-      OutRange _xr3 = Rma(localStart - backTeethLower, localEnd, tempMP, optInTeethPeriod, tempA);
-      OutRange _xr4 = Rma(localStart - backLips, localEnd, tempMP, optInLipsPeriod, tempB);
-      /* A zero spread must come out +0.0. Keep the select: gcc folds the literal
-       * 0.0 - fabs(x) into -fabs(x), which is -0.0 there.
-       */
-      i = 0;
-      if( i < nbElement ) {
-         int _wn = nbElement - i;
-         var _w0 = outLower.Slice(i, _wn);
-         var _w1 = tempA.Slice(i, _w0.Length);
-         var _w2 = tempB.Slice(i, _w0.Length);
-         int _wk = 0;
-         for( ; _wk <= _w0.Length - 4; _wk += 4 ) {
-            _w0[_wk] = (_w1[_wk] < _w2[_wk]) ? _w1[_wk] - _w2[_wk] : _w2[_wk] - _w1[_wk];
-            _w0[_wk + 1] = (_w1[_wk + 1] < _w2[_wk + 1]) ? _w1[_wk + 1] - _w2[_wk + 1] : _w2[_wk + 1] - _w1[_wk + 1];
-            _w0[_wk + 2] = (_w1[_wk + 2] < _w2[_wk + 2]) ? _w1[_wk + 2] - _w2[_wk + 2] : _w2[_wk + 2] - _w1[_wk + 2];
-            _w0[_wk + 3] = (_w1[_wk + 3] < _w2[_wk + 3]) ? _w1[_wk + 3] - _w2[_wk + 3] : _w2[_wk + 3] - _w1[_wk + 3];
-         }
-         for( ; _wk < _w0.Length; _wk++ ) {
-            _w0[_wk] = (_w1[_wk] < _w2[_wk]) ? _w1[_wk] - _w2[_wk] : _w2[_wk] - _w1[_wk];
-         }
-         i += _wn;
+      lateUpper = periodTotal / lateUpperPeriod;
+      while( today <= lateUpperIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         lateUpper = Math.FusedMultiplyAdd(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+         today += 1;
       }
-      ReturnScratch(ref _rent_tempMP);
-      ReturnScratch(ref _rent_tempA);
-      ReturnScratch(ref _rent_tempB);
+      today = RmaLookback(nowUpperPeriod);
+      today = startIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < nowUpperPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      nowUpper = periodTotal / nowUpperPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         nowUpper = Math.FusedMultiplyAdd(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+         today += 1;
+      }
+      today = RmaLookback(lateLowerPeriod);
+      today = lateLowerIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < lateLowerPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      lateLower = periodTotal / lateLowerPeriod;
+      while( today <= lateLowerIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         lateLower = Math.FusedMultiplyAdd(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+         today += 1;
+      }
+      today = RmaLookback(nowLowerPeriod);
+      today = startIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < nowLowerPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      nowLower = periodTotal / nowLowerPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         nowLower = Math.FusedMultiplyAdd(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+         today += 1;
+      }
+      /* An output may be aliased onto inHigh or inLow: no store lands on a bar
+       * still to be read. A zero spread must come out +0.0. Keep the select: gcc
+       * folds the literal 0.0 - fabs(x) into -fabs(x), which is -0.0 there. The
+       * smaller of the two differences is a single min; choosing which one to
+       * compute is a branch.
+       */
+      outUpper[0] = Math.Abs(lateUpper - nowUpper);
+      spread = lateLower - nowLower;
+      negSpread = nowLower - lateLower;
+      outLower[0] = MinLt(spread, negSpread);
+      outIdx = 1;
+      lateUpperIdx += 1;
+      lateLowerIdx += 1;
+      while( today <= endIdx ) {
+         medianPrice = (inHigh[lateUpperIdx] + inLow[lateUpperIdx]) / 2.0;
+         lateUpper = Math.FusedMultiplyAdd(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+         lateUpperIdx += 1;
+         medianPrice = (inHigh[lateLowerIdx] + inLow[lateLowerIdx]) / 2.0;
+         lateLower = Math.FusedMultiplyAdd(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+         lateLowerIdx += 1;
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         nowUpper = Math.FusedMultiplyAdd(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+         nowLower = Math.FusedMultiplyAdd(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+         today += 1;
+         outUpper[outIdx] = Math.Abs(lateUpper - nowUpper);
+         spread = lateLower - nowLower;
+         negSpread = nowLower - lateLower;
+         outLower[outIdx] = MinLt(spread, negSpread);
+         outIdx += 1;
+      }
       outBegIdx = startIdx;
-      outNBElement = nbElement;
+      outNBElement = outIdx;
       return RetCode.Success ;
    }
    internal RetCode GatorImpl( int startIdx,
@@ -379,20 +425,34 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
+      int today;
       int i;
-      int nbElement;
-      int maxBack;
+      int outIdx;
       int lookbackTotal;
-      int mpStartIdx;
-      int localStart;
-      int localEnd;
-      int backJaw;
-      int backTeethUpper;
-      int backTeethLower;
-      int backLips;
-      Span<double> tempMP;
-      Span<double> tempA;
-      Span<double> tempB;
+      int backUpper;
+      int backLower;
+      int lateUpperIdx;
+      int lateLowerIdx;
+      int lateUpperPeriod;
+      int nowUpperPeriod;
+      int lateLowerPeriod;
+      int nowLowerPeriod;
+      double medianPrice;
+      double periodTotal;
+      double lateUpper;
+      double lateUpperAlpha;
+      double lateUpperBeta;
+      double nowUpper;
+      double nowUpperAlpha;
+      double nowUpperBeta;
+      double lateLower;
+      double lateLowerAlpha;
+      double lateLowerBeta;
+      double nowLower;
+      double nowLowerAlpha;
+      double nowLowerBeta;
+      double spread;
+      double negSpread;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -435,92 +495,121 @@ public partial class Core
       if( System.Runtime.InteropServices.MemoryMarshal.AsBytes(outUpper).Overlaps(System.Runtime.InteropServices.MemoryMarshal.AsBytes(inHigh)) || System.Runtime.InteropServices.MemoryMarshal.AsBytes(outUpper).Overlaps(System.Runtime.InteropServices.MemoryMarshal.AsBytes(inLow)) || System.Runtime.InteropServices.MemoryMarshal.AsBytes(outLower).Overlaps(System.Runtime.InteropServices.MemoryMarshal.AsBytes(inHigh)) || System.Runtime.InteropServices.MemoryMarshal.AsBytes(outLower).Overlaps(System.Runtime.InteropServices.MemoryMarshal.AsBytes(inLow)) ) {
          return RetCode.BadParam ;
       }
-      double[]? _rent_tempA = null;
-      double[]? _rent_tempB = null;
-      double[]? _rent_tempMP = null;
       lookbackTotal = GatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
-      if( lookbackTotal > endIdx ) {
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
+      if( startIdx > endIdx ) {
          outBegIdx = 0;
          outNBElement = 0;
          return RetCode.Success ;
       }
-      if( startIdx < lookbackTotal ) {
-         startIdx = lookbackTotal;
-      }
-      backJaw = 0;
-      backTeethUpper = 0;
       if( optInJawShift > optInTeethShift ) {
-         backJaw = optInJawShift - optInTeethShift;
+         backUpper = optInJawShift - optInTeethShift;
+         lateUpperPeriod = optInJawPeriod;
+         nowUpperPeriod = optInTeethPeriod;
       } else {
-         backTeethUpper = optInTeethShift - optInJawShift;
+         backUpper = optInTeethShift - optInJawShift;
+         lateUpperPeriod = optInTeethPeriod;
+         nowUpperPeriod = optInJawPeriod;
       }
-      backTeethLower = 0;
-      backLips = 0;
       if( optInTeethShift > optInLipsShift ) {
-         backTeethLower = optInTeethShift - optInLipsShift;
+         backLower = optInTeethShift - optInLipsShift;
+         lateLowerPeriod = optInTeethPeriod;
+         nowLowerPeriod = optInLipsPeriod;
       } else {
-         backLips = optInLipsShift - optInTeethShift;
+         backLower = optInLipsShift - optInTeethShift;
+         lateLowerPeriod = optInLipsPeriod;
+         nowLowerPeriod = optInTeethPeriod;
       }
-      maxBack = backJaw + backTeethUpper;
-      if( backTeethLower + backLips > maxBack ) {
-         maxBack = backTeethLower + backLips;
+      lateUpperBeta = (double)(lateUpperPeriod - 1) / (double)lateUpperPeriod;
+      lateUpperAlpha = 1.0 - lateUpperBeta;
+      nowUpperBeta = (double)(nowUpperPeriod - 1) / (double)nowUpperPeriod;
+      nowUpperAlpha = 1.0 - nowUpperBeta;
+      lateLowerBeta = (double)(lateLowerPeriod - 1) / (double)lateLowerPeriod;
+      lateLowerAlpha = 1.0 - lateLowerBeta;
+      nowLowerBeta = (double)(nowLowerPeriod - 1) / (double)nowLowerPeriod;
+      nowLowerAlpha = 1.0 - nowLowerBeta;
+      lateUpperIdx = startIdx - backUpper;
+      lateLowerIdx = startIdx - backLower;
+      today = RmaLookback(lateUpperPeriod);
+      today = lateUpperIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < lateUpperPeriod; i += 1 ) {
+         periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
       }
-      mpStartIdx = startIdx - lookbackTotal;
-      localStart = lookbackTotal;
-      localEnd = endIdx - mpStartIdx;
-      nbElement = endIdx - startIdx + 1;
-      _rent_tempMP = System.Buffers.ArrayPool<double>.Shared.Rent((int)((endIdx - mpStartIdx + 1) * 1));
-      tempMP = _rent_tempMP.AsSpan(0, (int)((endIdx - mpStartIdx + 1) * 1));
-      _rent_tempA = System.Buffers.ArrayPool<double>.Shared.Rent((int)((nbElement + maxBack) * 1));
-      tempA = _rent_tempA.AsSpan(0, (int)((nbElement + maxBack) * 1));
-      _rent_tempB = System.Buffers.ArrayPool<double>.Shared.Rent((int)((nbElement + maxBack) * 1));
-      tempB = _rent_tempB.AsSpan(0, (int)((nbElement + maxBack) * 1));
-      OutRange _xr0 = Medprice(mpStartIdx, endIdx, inHigh, inLow, tempMP);
-      OutRange _xr1 = Rma(localStart - backJaw, localEnd, tempMP, optInJawPeriod, tempA);
-      OutRange _xr2 = Rma(localStart - backTeethUpper, localEnd, tempMP, optInTeethPeriod, tempB);
-      i = 0;
-      if( i < nbElement ) {
-         int _wn = nbElement - i;
-         var _w0 = outUpper.Slice(i, _wn);
-         var _w1 = tempA.Slice(i, _w0.Length);
-         var _w2 = tempB.Slice(i, _w0.Length);
-         int _wk = 0;
-         for( ; _wk <= _w0.Length - 4; _wk += 4 ) {
-            _w0[_wk] = Math.Abs(_w1[_wk] - _w2[_wk]);
-            _w0[_wk + 1] = Math.Abs(_w1[_wk + 1] - _w2[_wk + 1]);
-            _w0[_wk + 2] = Math.Abs(_w1[_wk + 2] - _w2[_wk + 2]);
-            _w0[_wk + 3] = Math.Abs(_w1[_wk + 3] - _w2[_wk + 3]);
-         }
-         for( ; _wk < _w0.Length; _wk++ ) {
-            _w0[_wk] = Math.Abs(_w1[_wk] - _w2[_wk]);
-         }
-         i += _wn;
+      lateUpper = periodTotal / lateUpperPeriod;
+      while( today <= lateUpperIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         lateUpper = Math.FusedMultiplyAdd(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+         today += 1;
       }
-      OutRange _xr3 = Rma(localStart - backTeethLower, localEnd, tempMP, optInTeethPeriod, tempA);
-      OutRange _xr4 = Rma(localStart - backLips, localEnd, tempMP, optInLipsPeriod, tempB);
-      i = 0;
-      if( i < nbElement ) {
-         int _wn = nbElement - i;
-         var _w0 = outLower.Slice(i, _wn);
-         var _w1 = tempA.Slice(i, _w0.Length);
-         var _w2 = tempB.Slice(i, _w0.Length);
-         int _wk = 0;
-         for( ; _wk <= _w0.Length - 4; _wk += 4 ) {
-            _w0[_wk] = (_w1[_wk] < _w2[_wk]) ? _w1[_wk] - _w2[_wk] : _w2[_wk] - _w1[_wk];
-            _w0[_wk + 1] = (_w1[_wk + 1] < _w2[_wk + 1]) ? _w1[_wk + 1] - _w2[_wk + 1] : _w2[_wk + 1] - _w1[_wk + 1];
-            _w0[_wk + 2] = (_w1[_wk + 2] < _w2[_wk + 2]) ? _w1[_wk + 2] - _w2[_wk + 2] : _w2[_wk + 2] - _w1[_wk + 2];
-            _w0[_wk + 3] = (_w1[_wk + 3] < _w2[_wk + 3]) ? _w1[_wk + 3] - _w2[_wk + 3] : _w2[_wk + 3] - _w1[_wk + 3];
-         }
-         for( ; _wk < _w0.Length; _wk++ ) {
-            _w0[_wk] = (_w1[_wk] < _w2[_wk]) ? _w1[_wk] - _w2[_wk] : _w2[_wk] - _w1[_wk];
-         }
-         i += _wn;
+      today = RmaLookback(nowUpperPeriod);
+      today = startIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < nowUpperPeriod; i += 1 ) {
+         periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
       }
-      ReturnScratch(ref _rent_tempMP);
-      ReturnScratch(ref _rent_tempA);
-      ReturnScratch(ref _rent_tempB);
+      nowUpper = periodTotal / nowUpperPeriod;
+      while( today <= startIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         nowUpper = Math.FusedMultiplyAdd(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+         today += 1;
+      }
+      today = RmaLookback(lateLowerPeriod);
+      today = lateLowerIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < lateLowerPeriod; i += 1 ) {
+         periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
+      }
+      lateLower = periodTotal / lateLowerPeriod;
+      while( today <= lateLowerIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         lateLower = Math.FusedMultiplyAdd(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+         today += 1;
+      }
+      today = RmaLookback(nowLowerPeriod);
+      today = startIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < nowLowerPeriod; i += 1 ) {
+         periodTotal += ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         today += 1;
+      }
+      nowLower = periodTotal / nowLowerPeriod;
+      while( today <= startIdx ) {
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         nowLower = Math.FusedMultiplyAdd(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+         today += 1;
+      }
+      outUpper[0] = Math.Abs(lateUpper - nowUpper);
+      spread = lateLower - nowLower;
+      negSpread = nowLower - lateLower;
+      outLower[0] = MinLt(spread, negSpread);
+      outIdx = 1;
+      lateUpperIdx += 1;
+      lateLowerIdx += 1;
+      while( today <= endIdx ) {
+         medianPrice = ((double)inHigh[lateUpperIdx] + (double)inLow[lateUpperIdx]) / 2.0;
+         lateUpper = Math.FusedMultiplyAdd(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+         lateUpperIdx += 1;
+         medianPrice = ((double)inHigh[lateLowerIdx] + (double)inLow[lateLowerIdx]) / 2.0;
+         lateLower = Math.FusedMultiplyAdd(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+         lateLowerIdx += 1;
+         medianPrice = ((double)inHigh[today] + (double)inLow[today]) / 2.0;
+         nowUpper = Math.FusedMultiplyAdd(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+         nowLower = Math.FusedMultiplyAdd(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+         today += 1;
+         outUpper[outIdx] = Math.Abs(lateUpper - nowUpper);
+         spread = lateLower - nowLower;
+         negSpread = nowLower - lateLower;
+         outLower[outIdx] = MinLt(spread, negSpread);
+         outIdx += 1;
+      }
       outBegIdx = startIdx;
-      outNBElement = nbElement;
+      outNBElement = outIdx;
       return RetCode.Success ;
    }
    /// <summary>
@@ -791,25 +880,26 @@ public partial class Core
       internal int optInTeethShift;
       internal int optInLipsPeriod;
       internal int optInLipsShift;
+      internal double lateUpper;
+      internal double lateUpperAlpha;
+      internal double lateUpperBeta;
+      internal double nowUpper;
+      internal double nowUpperAlpha;
+      internal double nowUpperBeta;
+      internal double lateLower;
+      internal double lateLowerAlpha;
+      internal double lateLowerBeta;
+      internal double nowLower;
+      internal double nowLowerAlpha;
+      internal double nowLowerBeta;
+      internal int ringPos_lateLowerIdx;
+      internal int ringCap_lateLowerIdx;
+      internal double[] ring_lateLowerIdx_derived = [];
+      internal int ringPos_lateUpperIdx;
+      internal int ringCap_lateUpperIdx;
+      internal double[] ring_lateUpperIdx_derived = [];
       internal double cur_outUpper;
       internal double cur_outLower;
-      internal int lagPos0;
-      internal int lagCap0;
-      internal double[] lagBuf0 = [];
-      internal int lagPos1;
-      internal int lagCap1;
-      internal double[] lagBuf1 = [];
-      internal int lagPos2;
-      internal int lagCap2;
-      internal double[] lagBuf2 = [];
-      internal int lagPos3;
-      internal int lagCap3;
-      internal double[] lagBuf3 = [];
-      internal MedpriceStream sub0 = null!;
-      internal RmaStream sub1 = null!;
-      internal RmaStream sub2 = null!;
-      internal RmaStream sub3 = null!;
-      internal RmaStream sub4 = null!;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
@@ -857,29 +947,28 @@ public partial class Core
          this.optInTeethShift = other.optInTeethShift;
          this.optInLipsPeriod = other.optInLipsPeriod;
          this.optInLipsShift = other.optInLipsShift;
+         this.lateUpper = other.lateUpper;
+         this.lateUpperAlpha = other.lateUpperAlpha;
+         this.lateUpperBeta = other.lateUpperBeta;
+         this.nowUpper = other.nowUpper;
+         this.nowUpperAlpha = other.nowUpperAlpha;
+         this.nowUpperBeta = other.nowUpperBeta;
+         this.lateLower = other.lateLower;
+         this.lateLowerAlpha = other.lateLowerAlpha;
+         this.lateLowerBeta = other.lateLowerBeta;
+         this.nowLower = other.nowLower;
+         this.nowLowerAlpha = other.nowLowerAlpha;
+         this.nowLowerBeta = other.nowLowerBeta;
+         this.ringPos_lateLowerIdx = other.ringPos_lateLowerIdx;
+         this.ringCap_lateLowerIdx = other.ringCap_lateLowerIdx;
+         this.ring_lateLowerIdx_derived = new double[other.ring_lateLowerIdx_derived.Length];
+         Array.Copy( other.ring_lateLowerIdx_derived, this.ring_lateLowerIdx_derived, other.ring_lateLowerIdx_derived.Length );
+         this.ringPos_lateUpperIdx = other.ringPos_lateUpperIdx;
+         this.ringCap_lateUpperIdx = other.ringCap_lateUpperIdx;
+         this.ring_lateUpperIdx_derived = new double[other.ring_lateUpperIdx_derived.Length];
+         Array.Copy( other.ring_lateUpperIdx_derived, this.ring_lateUpperIdx_derived, other.ring_lateUpperIdx_derived.Length );
          this.cur_outUpper = other.cur_outUpper;
          this.cur_outLower = other.cur_outLower;
-         this.lagPos0 = other.lagPos0;
-         this.lagCap0 = other.lagCap0;
-         this.lagBuf0 = new double[other.lagBuf0.Length];
-         Array.Copy( other.lagBuf0, this.lagBuf0, other.lagBuf0.Length );
-         this.lagPos1 = other.lagPos1;
-         this.lagCap1 = other.lagCap1;
-         this.lagBuf1 = new double[other.lagBuf1.Length];
-         Array.Copy( other.lagBuf1, this.lagBuf1, other.lagBuf1.Length );
-         this.lagPos2 = other.lagPos2;
-         this.lagCap2 = other.lagCap2;
-         this.lagBuf2 = new double[other.lagBuf2.Length];
-         Array.Copy( other.lagBuf2, this.lagBuf2, other.lagBuf2.Length );
-         this.lagPos3 = other.lagPos3;
-         this.lagCap3 = other.lagCap3;
-         this.lagBuf3 = new double[other.lagBuf3.Length];
-         Array.Copy( other.lagBuf3, this.lagBuf3, other.lagBuf3.Length );
-         this.sub0 = new MedpriceStream(other.sub0);
-         this.sub1 = new RmaStream(other.sub1);
-         this.sub2 = new RmaStream(other.sub2);
-         this.sub3 = new RmaStream(other.sub3);
-         this.sub4 = new RmaStream(other.sub4);
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
       }
@@ -930,41 +1019,38 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("GATOR", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
          GatorStream sp = this;
-         double cur_tempMP = 0.0;
-         double cur_tempA = 0.0;
-         double cur_tempB = 0.0;
-         double cur_outUpper = 0.0;
-         double cur_outLower = 0.0;
-         double lagIn0 = 0.0;
-         double lagTap0_0 = 0.0;
-         double lagIn1 = 0.0;
-         double lagTap1_0 = 0.0;
-         double lagIn2 = 0.0;
-         double lagTap2_0 = 0.0;
-         double lagIn3 = 0.0;
-         double lagTap3_0 = 0.0;
-         /* Pipeline the new bar through the sub-streams (batch tail order). */
-         cur_tempMP = sp.sub0.Peek(inHigh, inLow);
-         cur_tempA = sp.sub1.Peek(cur_tempMP);
-         lagIn0 = cur_tempA;
-         cur_tempB = sp.sub2.Peek(cur_tempMP);
-         lagIn1 = cur_tempB;
-         /* Combine map (batch tail, per bar). */
-         lagTap0_0 = sp.lagBuf0[sp.lagPos0];
-         lagTap0_0 = (sp.lagCap0 == 0) ? lagIn0 : lagTap0_0;
-         lagTap1_0 = sp.lagBuf1[sp.lagPos1];
-         lagTap1_0 = (sp.lagCap1 == 0) ? lagIn1 : lagTap1_0;
-         cur_outUpper = Math.Abs(lagTap0_0 - lagTap1_0);
-         cur_tempA = sp.sub3.Peek(cur_tempMP);
-         lagIn2 = cur_tempA;
-         cur_tempB = sp.sub4.Peek(cur_tempMP);
-         lagIn3 = cur_tempB;
-         /* Combine map (batch tail, per bar). */
-         lagTap2_0 = sp.lagBuf2[sp.lagPos2];
-         lagTap2_0 = (sp.lagCap2 == 0) ? lagIn2 : lagTap2_0;
-         lagTap3_0 = sp.lagBuf3[sp.lagPos3];
-         lagTap3_0 = (sp.lagCap3 == 0) ? lagIn3 : lagTap3_0;
-         cur_outLower = (lagTap2_0 < lagTap3_0) ? lagTap2_0 - lagTap3_0 : lagTap3_0 - lagTap2_0;
+         double medianPrice;
+         double spread;
+         double negSpread;
+         double cur_outLower;
+         double cur_outUpper;
+         double lateLower = sp.lateLower;
+         double lateUpper = sp.lateUpper;
+         double nowLower = sp.nowLower;
+         double nowUpper = sp.nowUpper;
+         int pkSlot0 = -1;
+         double pkVal0 = 0.0;
+         int pkSlot1 = -1;
+         double pkVal1 = 0.0;
+         if( sp.ringCap_lateLowerIdx == 0 ) {
+            pkSlot0 = 0;
+            pkVal0 = (inHigh + inLow) / 2.0;
+         }
+         if( sp.ringCap_lateUpperIdx == 0 ) {
+            pkSlot1 = 0;
+            pkVal1 = (inHigh + inLow) / 2.0;
+         }
+         medianPrice = (sp.ringPos_lateUpperIdx != pkSlot1) ? sp.ring_lateUpperIdx_derived[sp.ringPos_lateUpperIdx] : pkVal1;
+         lateUpper = Math.FusedMultiplyAdd(sp.lateUpperBeta, lateUpper, sp.lateUpperAlpha * medianPrice);
+         medianPrice = (sp.ringPos_lateLowerIdx != pkSlot0) ? sp.ring_lateLowerIdx_derived[sp.ringPos_lateLowerIdx] : pkVal0;
+         lateLower = Math.FusedMultiplyAdd(sp.lateLowerBeta, lateLower, sp.lateLowerAlpha * medianPrice);
+         medianPrice = (inHigh + inLow) / 2.0;
+         nowUpper = Math.FusedMultiplyAdd(sp.nowUpperBeta, nowUpper, sp.nowUpperAlpha * medianPrice);
+         nowLower = Math.FusedMultiplyAdd(sp.nowLowerBeta, nowLower, sp.nowLowerAlpha * medianPrice);
+         cur_outUpper = Math.Abs(lateUpper - nowUpper);
+         spread = lateLower - nowLower;
+         negSpread = nowLower - lateLower;
+         cur_outLower = MinLt(spread, negSpread);
          return new GatorValue(cur_outUpper, cur_outLower);
       }
 
@@ -987,105 +1073,76 @@ public partial class Core
 
    private void GatorStepImpl( GatorStream sp, double inHigh, double inLow )
    {
-      double cur_tempMP = 0.0;
-      double cur_tempA = 0.0;
-      double cur_tempB = 0.0;
-      double cur_outUpper = 0.0;
-      double cur_outLower = 0.0;
-      double lagIn0 = 0.0;
-      double lagTap0_0 = 0.0;
-      double lagIn1 = 0.0;
-      double lagTap1_0 = 0.0;
-      double lagIn2 = 0.0;
-      double lagTap2_0 = 0.0;
-      double lagIn3 = 0.0;
-      double lagTap3_0 = 0.0;
-      int lagCapL0 = 0;
-      int lagPosL0 = 0;
-      int lagCapL1 = 0;
-      int lagPosL1 = 0;
-      int lagCapL2 = 0;
-      int lagPosL2 = 0;
-      int lagCapL3 = 0;
-      int lagPosL3 = 0;
-      /* Pipeline the new bar through the sub-streams (batch tail order). */
-      cur_tempMP = sp.sub0.Update(inHigh, inLow);
-      cur_tempA = sp.sub1.Update(cur_tempMP);
-      lagIn0 = cur_tempA;
-      cur_tempB = sp.sub2.Update(cur_tempMP);
-      lagIn1 = cur_tempB;
-      /* Combine map (batch tail, per bar). */
-      lagTap0_0 = sp.lagBuf0[sp.lagPos0];
-      lagTap0_0 = (sp.lagCap0 == 0) ? lagIn0 : lagTap0_0;
-      lagTap1_0 = sp.lagBuf1[sp.lagPos1];
-      lagTap1_0 = (sp.lagCap1 == 0) ? lagIn1 : lagTap1_0;
-      cur_outUpper = Math.Abs(lagTap0_0 - lagTap1_0);
-      cur_tempA = sp.sub3.Update(cur_tempMP);
-      lagIn2 = cur_tempA;
-      cur_tempB = sp.sub4.Update(cur_tempMP);
-      lagIn3 = cur_tempB;
-      /* Combine map (batch tail, per bar). */
-      lagTap2_0 = sp.lagBuf2[sp.lagPos2];
-      lagTap2_0 = (sp.lagCap2 == 0) ? lagIn2 : lagTap2_0;
-      lagTap3_0 = sp.lagBuf3[sp.lagPos3];
-      lagTap3_0 = (sp.lagCap3 == 0) ? lagIn3 : lagTap3_0;
-      cur_outLower = (lagTap2_0 < lagTap3_0) ? lagTap2_0 - lagTap3_0 : lagTap3_0 - lagTap2_0;
-      lagCapL0 = sp.lagCap0;
-      lagPosL0 = sp.lagPos0;
-      sp.lagBuf0[lagPosL0] = lagIn0;
-      lagPosL0 = lagPosL0 + 1;
-      if( lagPosL0 >= lagCapL0 ) {
-         lagPosL0 = 0;
+      double medianPrice;
+      double spread;
+      double negSpread;
+      int ringPosL_lateLowerIdx;
+      int ringPosL_lateUpperIdx;
+      if( sp.ringCap_lateLowerIdx == 0 ) {
+         sp.ring_lateLowerIdx_derived[0] = (inHigh + inLow) / 2.0;
       }
-      sp.lagPos0 = lagPosL0;
-      lagCapL1 = sp.lagCap1;
-      lagPosL1 = sp.lagPos1;
-      sp.lagBuf1[lagPosL1] = lagIn1;
-      lagPosL1 = lagPosL1 + 1;
-      if( lagPosL1 >= lagCapL1 ) {
-         lagPosL1 = 0;
+      if( sp.ringCap_lateUpperIdx == 0 ) {
+         sp.ring_lateUpperIdx_derived[0] = (inHigh + inLow) / 2.0;
       }
-      sp.lagPos1 = lagPosL1;
-      lagCapL2 = sp.lagCap2;
-      lagPosL2 = sp.lagPos2;
-      sp.lagBuf2[lagPosL2] = lagIn2;
-      lagPosL2 = lagPosL2 + 1;
-      if( lagPosL2 >= lagCapL2 ) {
-         lagPosL2 = 0;
+      medianPrice = sp.ring_lateUpperIdx_derived[sp.ringPos_lateUpperIdx];
+      sp.lateUpper = Math.FusedMultiplyAdd(sp.lateUpperBeta, sp.lateUpper, sp.lateUpperAlpha * medianPrice);
+      medianPrice = sp.ring_lateLowerIdx_derived[sp.ringPos_lateLowerIdx];
+      sp.lateLower = Math.FusedMultiplyAdd(sp.lateLowerBeta, sp.lateLower, sp.lateLowerAlpha * medianPrice);
+      medianPrice = (inHigh + inLow) / 2.0;
+      sp.nowUpper = Math.FusedMultiplyAdd(sp.nowUpperBeta, sp.nowUpper, sp.nowUpperAlpha * medianPrice);
+      sp.nowLower = Math.FusedMultiplyAdd(sp.nowLowerBeta, sp.nowLower, sp.nowLowerAlpha * medianPrice);
+      sp.cur_outUpper = Math.Abs(sp.lateUpper - sp.nowUpper);
+      spread = sp.lateLower - sp.nowLower;
+      negSpread = sp.nowLower - sp.lateLower;
+      sp.cur_outLower = MinLt(spread, negSpread);
+      ringPosL_lateLowerIdx = sp.ringPos_lateLowerIdx;
+      sp.ring_lateLowerIdx_derived[ringPosL_lateLowerIdx] = medianPrice;
+      ringPosL_lateLowerIdx = ringPosL_lateLowerIdx + 1;
+      if( ringPosL_lateLowerIdx >= sp.ringCap_lateLowerIdx ) {
+         ringPosL_lateLowerIdx = 0;
       }
-      sp.lagPos2 = lagPosL2;
-      lagCapL3 = sp.lagCap3;
-      lagPosL3 = sp.lagPos3;
-      sp.lagBuf3[lagPosL3] = lagIn3;
-      lagPosL3 = lagPosL3 + 1;
-      if( lagPosL3 >= lagCapL3 ) {
-         lagPosL3 = 0;
+      sp.ringPos_lateLowerIdx = ringPosL_lateLowerIdx;
+      ringPosL_lateUpperIdx = sp.ringPos_lateUpperIdx;
+      sp.ring_lateUpperIdx_derived[ringPosL_lateUpperIdx] = medianPrice;
+      ringPosL_lateUpperIdx = ringPosL_lateUpperIdx + 1;
+      if( ringPosL_lateUpperIdx >= sp.ringCap_lateUpperIdx ) {
+         ringPosL_lateUpperIdx = 0;
       }
-      sp.lagPos3 = lagPosL3;
-      sp.cur_outUpper = cur_outUpper;
-      sp.cur_outLower = cur_outLower;
+      sp.ringPos_lateUpperIdx = ringPosL_lateUpperIdx;
    }
 
    private RetCode GatorOpenImpl( GatorStream sp, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, out int outBegIdx, out int outNBElement, Span<double> outUpper, Span<double> outLower, int outStride )
    {
       outBegIdx = 0;
       outNBElement = 0;
+      int today;
       int i;
-      int nbElement;
-      int maxBack;
+      int outIdx;
       int lookbackTotal;
-      int mpStartIdx;
-      int localStart;
-      int localEnd;
-      int backJaw;
-      int backTeethUpper;
-      int backTeethLower;
-      int backLips;
-      int tempBegIdx = 0;
-      int tempNbElement = 0;
-      Span<double> tempMP;
-      Span<double> tempA;
-      Span<double> tempB;
+      int backUpper;
+      int backLower;
+      int lateUpperIdx;
+      int lateLowerIdx;
+      int lateUpperPeriod;
+      int nowUpperPeriod;
+      int lateLowerPeriod;
+      int nowLowerPeriod;
+      double medianPrice = 0;
+      double periodTotal;
+      double lateUpper;
+      double lateUpperAlpha;
+      double lateUpperBeta;
+      double nowUpper;
+      double nowUpperAlpha;
+      double nowUpperBeta;
+      double lateLower;
+      double lateLowerAlpha;
+      double lateLowerBeta;
+      double nowLower;
+      double nowLowerAlpha;
+      double nowLowerBeta;
+      double spread;
+      double negSpread;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1129,169 +1186,157 @@ public partial class Core
          outNBElement = 0;
          return RetCode.InsufficientHistory;
       }
-      if( historyLen < GatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift) + 1 ) {
-         return RetCode.InsufficientHistory;
-      }
-      Span<double> sc_outUpper = outStride == 1 ? outUpper : new double[historyLen];
-      Span<double> sc_outLower = outStride == 1 ? outLower : new double[historyLen];
-      int lagPos0 = 0;
-      int lagCap0 = 0;
-      double[] lagBuf0 = [];
-      int lagPos1 = 0;
-      int lagCap1 = 0;
-      double[] lagBuf1 = [];
-      int lagPos2 = 0;
-      int lagCap2 = 0;
-      double[] lagBuf2 = [];
-      int lagPos3 = 0;
-      int lagCap3 = 0;
-      double[] lagBuf3 = [];
-      int lagD0_0 = 0;
-      int lagD1_0 = 0;
-      int lagD2_0 = 0;
-      int lagD3_0 = 0;
-      int lagNb0 = 0;
-      int lagNb1 = 0;
-      int lagNb2 = 0;
-      int lagNb3 = 0;
       lookbackTotal = GatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
+      if( startIdx < lookbackTotal ) {
+         startIdx = lookbackTotal;
+      }
       /* Return before touching anything, so that an input which stops short of
        * endIdx is never read past its end.
        */
-      if( lookbackTotal > endIdx ) {
+      if( startIdx > endIdx ) {
          outBegIdx = 0;
          outNBElement = 0;
          return RetCode.InsufficientHistory ;
       }
-      if( startIdx < lookbackTotal ) {
-         startIdx = lookbackTotal;
-      }
-      backJaw = 0;
-      backTeethUpper = 0;
+      /* In each histogram one line is read back (late) and the other is read at
+       * the output's own bar (now). Both outputs are symmetric in the two.
+       */
       if( optInJawShift > optInTeethShift ) {
-         backJaw = optInJawShift - optInTeethShift;
+         backUpper = optInJawShift - optInTeethShift;
+         lateUpperPeriod = optInJawPeriod;
+         nowUpperPeriod = optInTeethPeriod;
       } else {
-         backTeethUpper = optInTeethShift - optInJawShift;
+         backUpper = optInTeethShift - optInJawShift;
+         lateUpperPeriod = optInTeethPeriod;
+         nowUpperPeriod = optInJawPeriod;
       }
-      backTeethLower = 0;
-      backLips = 0;
       if( optInTeethShift > optInLipsShift ) {
-         backTeethLower = optInTeethShift - optInLipsShift;
+         backLower = optInTeethShift - optInLipsShift;
+         lateLowerPeriod = optInTeethPeriod;
+         nowLowerPeriod = optInLipsPeriod;
       } else {
-         backLips = optInLipsShift - optInTeethShift;
+         backLower = optInLipsShift - optInTeethShift;
+         lateLowerPeriod = optInLipsPeriod;
+         nowLowerPeriod = optInTeethPeriod;
       }
-      maxBack = backJaw + backTeethUpper;
-      if( backTeethLower + backLips > maxBack ) {
-         maxBack = backTeethLower + backLips;
-      }
-      mpStartIdx = startIdx - lookbackTotal;
-      localStart = lookbackTotal;
-      localEnd = endIdx - mpStartIdx;
-      nbElement = endIdx - startIdx + 1;
-      tempMP = new double[(int)((endIdx - mpStartIdx + 1) * 1)];
-      tempA = new double[(int)((nbElement + maxBack) * 1)];
-      tempB = new double[(int)((nbElement + maxBack) * 1)];
-      /* Every price is consumed here, before any output is written: an output
-       * may be aliased onto inHigh or inLow.
+      /* Each line is exactly TA_RMA over the median price, bit for bit: keep
+       * rma.c's weights, seed order and one-statement step. Each seeds at its own
+       * lookback before the first bar it is read at, so from a given first output
+       * bar neither histogram depends on the line it does not read; the teeth is
+       * therefore advanced once per histogram.
        */
-      /* Sub-stream 0: medprice over `inHigh, inLow`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      MedpriceStream sub0 = MedpriceOpenAndFillInternal(inHigh, inLow, mpStartIdx, out tempBegIdx, out tempNbElement, tempMP);
-      /* Each leg is its own rma call starting at its read-back bar and seeded at
-       * its own lookback before that, so from a given first output bar neither
-       * histogram depends on the line it does not read; the teeth is therefore
-       * computed once per histogram. A leg read back by `back` bars starts that
-       * many bars early, so element i of its buffer is the bar the output's
-       * element i pairs it with.
+      lateUpperBeta = (double)(lateUpperPeriod - 1) / (double)lateUpperPeriod;
+      lateUpperAlpha = 1.0 - lateUpperBeta;
+      nowUpperBeta = (double)(nowUpperPeriod - 1) / (double)nowUpperPeriod;
+      nowUpperAlpha = 1.0 - nowUpperBeta;
+      lateLowerBeta = (double)(lateLowerPeriod - 1) / (double)lateLowerPeriod;
+      lateLowerAlpha = 1.0 - lateLowerBeta;
+      nowLowerBeta = (double)(nowLowerPeriod - 1) / (double)nowLowerPeriod;
+      nowLowerAlpha = 1.0 - nowLowerBeta;
+      lateUpperIdx = startIdx - backUpper;
+      lateLowerIdx = startIdx - backLower;
+      today = RmaLookback(lateUpperPeriod);
+      today = lateUpperIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < lateUpperPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      lateUpper = periodTotal / lateUpperPeriod;
+      while( today <= lateUpperIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         lateUpper = Math.FusedMultiplyAdd(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+         today += 1;
+      }
+      today = RmaLookback(nowUpperPeriod);
+      today = startIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < nowUpperPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      nowUpper = periodTotal / nowUpperPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         nowUpper = Math.FusedMultiplyAdd(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+         today += 1;
+      }
+      today = RmaLookback(lateLowerPeriod);
+      today = lateLowerIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < lateLowerPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      lateLower = periodTotal / lateLowerPeriod;
+      while( today <= lateLowerIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         lateLower = Math.FusedMultiplyAdd(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+         today += 1;
+      }
+      today = RmaLookback(nowLowerPeriod);
+      today = startIdx - today;
+      periodTotal = 0.0;
+      for( i = 0; i < nowLowerPeriod; i += 1 ) {
+         periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+         today += 1;
+      }
+      nowLower = periodTotal / nowLowerPeriod;
+      while( today <= startIdx ) {
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         nowLower = Math.FusedMultiplyAdd(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+         today += 1;
+      }
+      /* An output may be aliased onto inHigh or inLow: no store lands on a bar
+       * still to be read. A zero spread must come out +0.0. Keep the select: gcc
+       * folds the literal 0.0 - fabs(x) into -fabs(x), which is -0.0 there. The
+       * smaller of the two differences is a single min; choosing which one to
+       * compute is a branch.
        */
-      /* Sub-stream 1: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      int subLen1 = (localEnd) + 1;
-      double[] subSrc1_0 = new double[subLen1];
-      tempMP.Slice(0, subLen1).CopyTo(subSrc1_0);
-      RmaStream sub1 = RmaOpenAndFillInternal(subSrc1_0, localStart - backJaw, optInJawPeriod, out tempBegIdx, out tempNbElement, tempA);
-      lagNb0 = tempNbElement;
-      /* Sub-stream 2: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      int subLen2 = (localEnd) + 1;
-      double[] subSrc2_0 = new double[subLen2];
-      tempMP.Slice(0, subLen2).CopyTo(subSrc2_0);
-      RmaStream sub2 = RmaOpenAndFillInternal(subSrc2_0, localStart - backTeethUpper, optInTeethPeriod, out tempBegIdx, out tempNbElement, tempB);
-      lagNb1 = tempNbElement;
-      if( nbElement < 1 ) {
-         return RetCode.InsufficientHistory;
-      }
-      lagD0_0 = lagNb0 - nbElement;
-      if( lagD0_0 < 0 || lagD0_0 > lagNb0 - 1 ) {
-         return RetCode.InternalError;
-      }
-      lagD1_0 = lagNb1 - nbElement;
-      if( lagD1_0 < 0 || lagD1_0 > lagNb1 - 1 ) {
-         return RetCode.InternalError;
-      }
-      lagCap0 = lagD0_0;
-      lagBuf0 = new double[Math.Max(lagCap0, 1)];
-      for( int lagI0 = 0; lagI0 < lagCap0; lagI0++ ) {
-         lagBuf0[lagI0] = tempA[lagNb0 - lagCap0 + lagI0];
-      }
-      lagPos0 = 0;
-      lagCap1 = lagD1_0;
-      lagBuf1 = new double[Math.Max(lagCap1, 1)];
-      for( int lagI1 = 0; lagI1 < lagCap1; lagI1++ ) {
-         lagBuf1[lagI1] = tempB[lagNb1 - lagCap1 + lagI1];
-      }
-      lagPos1 = 0;
-      for( i = 0; i < nbElement; i += 1 ) {
-         sc_outUpper[i] = Math.Abs(tempA[i] - tempB[i]);
-      }
-      /* Sub-stream 3: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      int subLen3 = (localEnd) + 1;
-      double[] subSrc3_0 = new double[subLen3];
-      tempMP.Slice(0, subLen3).CopyTo(subSrc3_0);
-      RmaStream sub3 = RmaOpenAndFillInternal(subSrc3_0, localStart - backTeethLower, optInTeethPeriod, out tempBegIdx, out tempNbElement, tempA);
-      lagNb2 = tempNbElement;
-      /* Sub-stream 4: rma over `tempMP`, warmed from bar 0 up to the
-       * sub-call's own startIdx (the seeding point). */
-      int subLen4 = (localEnd) + 1;
-      double[] subSrc4_0 = new double[subLen4];
-      tempMP.Slice(0, subLen4).CopyTo(subSrc4_0);
-      RmaStream sub4 = RmaOpenAndFillInternal(subSrc4_0, localStart - backLips, optInLipsPeriod, out tempBegIdx, out tempNbElement, tempB);
-      lagNb3 = tempNbElement;
-      /* A zero spread must come out +0.0. Keep the select: gcc folds the literal
-       * 0.0 - fabs(x) into -fabs(x), which is -0.0 there.
-       */
-      if( nbElement < 1 ) {
-         return RetCode.InsufficientHistory;
-      }
-      lagD2_0 = lagNb2 - nbElement;
-      if( lagD2_0 < 0 || lagD2_0 > lagNb2 - 1 ) {
-         return RetCode.InternalError;
-      }
-      lagD3_0 = lagNb3 - nbElement;
-      if( lagD3_0 < 0 || lagD3_0 > lagNb3 - 1 ) {
-         return RetCode.InternalError;
-      }
-      lagCap2 = lagD2_0;
-      lagBuf2 = new double[Math.Max(lagCap2, 1)];
-      for( int lagI2 = 0; lagI2 < lagCap2; lagI2++ ) {
-         lagBuf2[lagI2] = tempA[lagNb2 - lagCap2 + lagI2];
-      }
-      lagPos2 = 0;
-      lagCap3 = lagD3_0;
-      lagBuf3 = new double[Math.Max(lagCap3, 1)];
-      for( int lagI3 = 0; lagI3 < lagCap3; lagI3++ ) {
-         lagBuf3[lagI3] = tempB[lagNb3 - lagCap3 + lagI3];
-      }
-      lagPos3 = 0;
-      for( i = 0; i < nbElement; i += 1 ) {
-         sc_outLower[i] = (tempA[i] < tempB[i]) ? tempA[i] - tempB[i] : tempB[i] - tempA[i];
+      outUpper[0 * outStride] = Math.Abs(lateUpper - nowUpper);
+      spread = lateLower - nowLower;
+      negSpread = nowLower - lateLower;
+      outLower[0 * outStride] = MinLt(spread, negSpread);
+      outIdx = 1;
+      lateUpperIdx += 1;
+      lateLowerIdx += 1;
+      while( today <= endIdx ) {
+         medianPrice = (inHigh[lateUpperIdx] + inLow[lateUpperIdx]) / 2.0;
+         lateUpper = Math.FusedMultiplyAdd(lateUpperBeta, lateUpper, lateUpperAlpha * medianPrice);
+         lateUpperIdx += 1;
+         medianPrice = (inHigh[lateLowerIdx] + inLow[lateLowerIdx]) / 2.0;
+         lateLower = Math.FusedMultiplyAdd(lateLowerBeta, lateLower, lateLowerAlpha * medianPrice);
+         lateLowerIdx += 1;
+         medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+         nowUpper = Math.FusedMultiplyAdd(nowUpperBeta, nowUpper, nowUpperAlpha * medianPrice);
+         nowLower = Math.FusedMultiplyAdd(nowLowerBeta, nowLower, nowLowerAlpha * medianPrice);
+         today += 1;
+         outUpper[outIdx * outStride] = Math.Abs(lateUpper - nowUpper);
+         spread = lateLower - nowLower;
+         negSpread = nowLower - lateLower;
+         outLower[outIdx * outStride] = MinLt(spread, negSpread);
+         outIdx += 1;
       }
       outBegIdx = startIdx;
-      outNBElement = nbElement;
-      /* Capture the live producer state + sub handles. */
-      if( outNBElement < 1 ) {
-         return RetCode.InsufficientHistory;
+      outNBElement = outIdx;
+      /* Capture the live batch state into the handle. */
+      int cap_lateLowerIdx = today - lateLowerIdx;
+      if( cap_lateLowerIdx < 0 || cap_lateLowerIdx > historyLen ) {
+         return RetCode.InternalError;
+      }
+      int allocN_lateLowerIdx = (cap_lateLowerIdx > 0)? cap_lateLowerIdx : 1;
+      double[] capRing_lateLowerIdx_derived = new double[allocN_lateLowerIdx];
+      for( int fillJ = historyLen - cap_lateLowerIdx; fillJ < historyLen; fillJ++ ) {
+         capRing_lateLowerIdx_derived[fillJ - (historyLen - cap_lateLowerIdx)] = (inHigh[fillJ] + inLow[fillJ]) / 2.0;
+      }
+      int cap_lateUpperIdx = today - lateUpperIdx;
+      if( cap_lateUpperIdx < 0 || cap_lateUpperIdx > historyLen ) {
+         return RetCode.InternalError;
+      }
+      int allocN_lateUpperIdx = (cap_lateUpperIdx > 0)? cap_lateUpperIdx : 1;
+      double[] capRing_lateUpperIdx_derived = new double[allocN_lateUpperIdx];
+      for( int fillJ = historyLen - cap_lateUpperIdx; fillJ < historyLen; fillJ++ ) {
+         capRing_lateUpperIdx_derived[fillJ - (historyLen - cap_lateUpperIdx)] = (inHigh[fillJ] + inLow[fillJ]) / 2.0;
       }
       sp.optInJawPeriod = optInJawPeriod;
       sp.optInJawShift = optInJawShift;
@@ -1299,25 +1344,26 @@ public partial class Core
       sp.optInTeethShift = optInTeethShift;
       sp.optInLipsPeriod = optInLipsPeriod;
       sp.optInLipsShift = optInLipsShift;
-      sp.sub0 = sub0;
-      sp.sub1 = sub1;
-      sp.sub2 = sub2;
-      sp.sub3 = sub3;
-      sp.sub4 = sub4;
-      sp.lagPos0 = lagPos0;
-      sp.lagCap0 = lagCap0;
-      sp.lagBuf0 = lagBuf0;
-      sp.lagPos1 = lagPos1;
-      sp.lagCap1 = lagCap1;
-      sp.lagBuf1 = lagBuf1;
-      sp.lagPos2 = lagPos2;
-      sp.lagCap2 = lagCap2;
-      sp.lagBuf2 = lagBuf2;
-      sp.lagPos3 = lagPos3;
-      sp.lagCap3 = lagCap3;
-      sp.lagBuf3 = lagBuf3;
-      sp.cur_outUpper = sc_outUpper[outNBElement - 1];
-      sp.cur_outLower = sc_outLower[outNBElement - 1];
+      sp.lateUpper = lateUpper;
+      sp.lateUpperAlpha = lateUpperAlpha;
+      sp.lateUpperBeta = lateUpperBeta;
+      sp.nowUpper = nowUpper;
+      sp.nowUpperAlpha = nowUpperAlpha;
+      sp.nowUpperBeta = nowUpperBeta;
+      sp.lateLower = lateLower;
+      sp.lateLowerAlpha = lateLowerAlpha;
+      sp.lateLowerBeta = lateLowerBeta;
+      sp.nowLower = nowLower;
+      sp.nowLowerAlpha = nowLowerAlpha;
+      sp.nowLowerBeta = nowLowerBeta;
+      sp.ringPos_lateLowerIdx = 0;
+      sp.ringCap_lateLowerIdx = cap_lateLowerIdx;
+      sp.ring_lateLowerIdx_derived = capRing_lateLowerIdx_derived;
+      sp.ringPos_lateUpperIdx = 0;
+      sp.ringCap_lateUpperIdx = cap_lateUpperIdx;
+      sp.ring_lateUpperIdx_derived = capRing_lateUpperIdx_derived;
+      sp.cur_outUpper = outUpper[(outNBElement - 1) * outStride];
+      sp.cur_outLower = outLower[(outNBElement - 1) * outStride];
       return RetCode.Success;
    }
 

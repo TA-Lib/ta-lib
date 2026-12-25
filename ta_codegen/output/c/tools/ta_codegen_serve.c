@@ -1078,14 +1078,15 @@ static int sv_steq_TA_ALLIGATOR( const struct TA_ALLIGATOR_Stream *a, const stru
    if( a->optInTeethShift != b->optInTeethShift ) { *w = "optInTeethShift"; return 1; }
    if( a->optInLipsPeriod != b->optInLipsPeriod ) { *w = "optInLipsPeriod"; return 1; }
    if( a->optInLipsShift != b->optInLipsShift ) { *w = "optInLipsShift"; return 1; }
-   if( (a->sub0 == NULL) != (b->sub0 == NULL) ) { *w = "sub0"; return 1; }
-   if( a->sub0 && sv_steq_TA_MEDPRICE( a->sub0, b->sub0, w, z ) ) return 1;
-   if( (a->sub1 == NULL) != (b->sub1 == NULL) ) { *w = "sub1"; return 1; }
-   if( a->sub1 && sv_steq_TA_RMA( a->sub1, b->sub1, w, z ) ) return 1;
-   if( (a->sub2 == NULL) != (b->sub2 == NULL) ) { *w = "sub2"; return 1; }
-   if( a->sub2 && sv_steq_TA_RMA( a->sub2, b->sub2, w, z ) ) return 1;
-   if( (a->sub3 == NULL) != (b->sub3 == NULL) ) { *w = "sub3"; return 1; }
-   if( a->sub3 && sv_steq_TA_RMA( a->sub3, b->sub3, w, z ) ) return 1;
+   if( sv_xtier_ne(a->jaw, b->jaw, z) ) { *w = "jaw"; return 1; }
+   if( sv_xtier_ne(a->jawAlpha, b->jawAlpha, z) ) { *w = "jawAlpha"; return 1; }
+   if( sv_xtier_ne(a->jawBeta, b->jawBeta, z) ) { *w = "jawBeta"; return 1; }
+   if( sv_xtier_ne(a->teeth, b->teeth, z) ) { *w = "teeth"; return 1; }
+   if( sv_xtier_ne(a->teethAlpha, b->teethAlpha, z) ) { *w = "teethAlpha"; return 1; }
+   if( sv_xtier_ne(a->teethBeta, b->teethBeta, z) ) { *w = "teethBeta"; return 1; }
+   if( sv_xtier_ne(a->lips, b->lips, z) ) { *w = "lips"; return 1; }
+   if( sv_xtier_ne(a->lipsAlpha, b->lipsAlpha, z) ) { *w = "lipsAlpha"; return 1; }
+   if( sv_xtier_ne(a->lipsBeta, b->lipsBeta, z) ) { *w = "lipsBeta"; return 1; }
    return 0;
 }
 
@@ -4450,47 +4451,33 @@ static int sv_steq_TA_GATOR( const struct TA_GATOR_Stream *a, const struct TA_GA
    if( a->optInTeethShift != b->optInTeethShift ) { *w = "optInTeethShift"; return 1; }
    if( a->optInLipsPeriod != b->optInLipsPeriod ) { *w = "optInLipsPeriod"; return 1; }
    if( a->optInLipsShift != b->optInLipsShift ) { *w = "optInLipsShift"; return 1; }
-   if( (a->sub0 == NULL) != (b->sub0 == NULL) ) { *w = "sub0"; return 1; }
-   if( a->sub0 && sv_steq_TA_MEDPRICE( a->sub0, b->sub0, w, z ) ) return 1;
-   if( (a->sub1 == NULL) != (b->sub1 == NULL) ) { *w = "sub1"; return 1; }
-   if( a->sub1 && sv_steq_TA_RMA( a->sub1, b->sub1, w, z ) ) return 1;
-   if( (a->sub2 == NULL) != (b->sub2 == NULL) ) { *w = "sub2"; return 1; }
-   if( a->sub2 && sv_steq_TA_RMA( a->sub2, b->sub2, w, z ) ) return 1;
-   if( (a->sub3 == NULL) != (b->sub3 == NULL) ) { *w = "sub3"; return 1; }
-   if( a->sub3 && sv_steq_TA_RMA( a->sub3, b->sub3, w, z ) ) return 1;
-   if( (a->sub4 == NULL) != (b->sub4 == NULL) ) { *w = "sub4"; return 1; }
-   if( a->sub4 && sv_steq_TA_RMA( a->sub4, b->sub4, w, z ) ) return 1;
-   if( a->lagCap0 != b->lagCap0 ) { *w = "lagCap0"; return 1; }
-   if( (a->lagBuf0 == NULL) != (b->lagBuf0 == NULL) ) { *w = "lagBuf0"; return 1; }
-   if( a->lagBuf0 ) for( k = 0; k < a->lagCap0; k++ )
+   if( sv_xtier_ne(a->lateUpper, b->lateUpper, z) ) { *w = "lateUpper"; return 1; }
+   if( sv_xtier_ne(a->lateUpperAlpha, b->lateUpperAlpha, z) ) { *w = "lateUpperAlpha"; return 1; }
+   if( sv_xtier_ne(a->lateUpperBeta, b->lateUpperBeta, z) ) { *w = "lateUpperBeta"; return 1; }
+   if( sv_xtier_ne(a->nowUpper, b->nowUpper, z) ) { *w = "nowUpper"; return 1; }
+   if( sv_xtier_ne(a->nowUpperAlpha, b->nowUpperAlpha, z) ) { *w = "nowUpperAlpha"; return 1; }
+   if( sv_xtier_ne(a->nowUpperBeta, b->nowUpperBeta, z) ) { *w = "nowUpperBeta"; return 1; }
+   if( sv_xtier_ne(a->lateLower, b->lateLower, z) ) { *w = "lateLower"; return 1; }
+   if( sv_xtier_ne(a->lateLowerAlpha, b->lateLowerAlpha, z) ) { *w = "lateLowerAlpha"; return 1; }
+   if( sv_xtier_ne(a->lateLowerBeta, b->lateLowerBeta, z) ) { *w = "lateLowerBeta"; return 1; }
+   if( sv_xtier_ne(a->nowLower, b->nowLower, z) ) { *w = "nowLower"; return 1; }
+   if( sv_xtier_ne(a->nowLowerAlpha, b->nowLowerAlpha, z) ) { *w = "nowLowerAlpha"; return 1; }
+   if( sv_xtier_ne(a->nowLowerBeta, b->nowLowerBeta, z) ) { *w = "nowLowerBeta"; return 1; }
+   if( a->ringCap_lateLowerIdx != b->ringCap_lateLowerIdx ) { *w = "ringCap_lateLowerIdx"; return 1; }
+   if( (a->ring_lateLowerIdx_derived == NULL) != (b->ring_lateLowerIdx_derived == NULL) ) { *w = "ring_lateLowerIdx_derived"; return 1; }
+   if( a->ring_lateLowerIdx_derived ) for( k = 0; k < a->ringCap_lateLowerIdx; k++ )
    {
-      ia = (a->lagPos0 + k) % a->lagCap0;
-      ib = (b->lagPos0 + k) % b->lagCap0;
-      if( sv_xtier_ne(a->lagBuf0[ia], b->lagBuf0[ib], z) ) { *w = "lagBuf0"; return 1; }
+      ia = (a->ringPos_lateLowerIdx + k) % a->ringCap_lateLowerIdx;
+      ib = (b->ringPos_lateLowerIdx + k) % b->ringCap_lateLowerIdx;
+      if( sv_xtier_ne(a->ring_lateLowerIdx_derived[ia], b->ring_lateLowerIdx_derived[ib], z) ) { *w = "ring_lateLowerIdx_derived"; return 1; }
    }
-   if( a->lagCap1 != b->lagCap1 ) { *w = "lagCap1"; return 1; }
-   if( (a->lagBuf1 == NULL) != (b->lagBuf1 == NULL) ) { *w = "lagBuf1"; return 1; }
-   if( a->lagBuf1 ) for( k = 0; k < a->lagCap1; k++ )
+   if( a->ringCap_lateUpperIdx != b->ringCap_lateUpperIdx ) { *w = "ringCap_lateUpperIdx"; return 1; }
+   if( (a->ring_lateUpperIdx_derived == NULL) != (b->ring_lateUpperIdx_derived == NULL) ) { *w = "ring_lateUpperIdx_derived"; return 1; }
+   if( a->ring_lateUpperIdx_derived ) for( k = 0; k < a->ringCap_lateUpperIdx; k++ )
    {
-      ia = (a->lagPos1 + k) % a->lagCap1;
-      ib = (b->lagPos1 + k) % b->lagCap1;
-      if( sv_xtier_ne(a->lagBuf1[ia], b->lagBuf1[ib], z) ) { *w = "lagBuf1"; return 1; }
-   }
-   if( a->lagCap2 != b->lagCap2 ) { *w = "lagCap2"; return 1; }
-   if( (a->lagBuf2 == NULL) != (b->lagBuf2 == NULL) ) { *w = "lagBuf2"; return 1; }
-   if( a->lagBuf2 ) for( k = 0; k < a->lagCap2; k++ )
-   {
-      ia = (a->lagPos2 + k) % a->lagCap2;
-      ib = (b->lagPos2 + k) % b->lagCap2;
-      if( sv_xtier_ne(a->lagBuf2[ia], b->lagBuf2[ib], z) ) { *w = "lagBuf2"; return 1; }
-   }
-   if( a->lagCap3 != b->lagCap3 ) { *w = "lagCap3"; return 1; }
-   if( (a->lagBuf3 == NULL) != (b->lagBuf3 == NULL) ) { *w = "lagBuf3"; return 1; }
-   if( a->lagBuf3 ) for( k = 0; k < a->lagCap3; k++ )
-   {
-      ia = (a->lagPos3 + k) % a->lagCap3;
-      ib = (b->lagPos3 + k) % b->lagCap3;
-      if( sv_xtier_ne(a->lagBuf3[ia], b->lagBuf3[ib], z) ) { *w = "lagBuf3"; return 1; }
+      ia = (a->ringPos_lateUpperIdx + k) % a->ringCap_lateUpperIdx;
+      ib = (b->ringPos_lateUpperIdx + k) % b->ringCap_lateUpperIdx;
+      if( sv_xtier_ne(a->ring_lateUpperIdx_derived[ia], b->ring_lateUpperIdx_derived[ib], z) ) { *w = "ring_lateUpperIdx_derived"; return 1; }
    }
    return 0;
 }

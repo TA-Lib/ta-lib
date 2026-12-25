@@ -6,6 +6,12 @@
 
 package talib
 
+import "math"
+
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) alligatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift int32) int32 {
 	if optInJawPeriod == IntegerDefault {
 		optInJawPeriod = 13
@@ -61,11 +67,21 @@ func (c *Core) alligatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod
 }
 
 func (c *Core) alligatorImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift int32, outBegIdx, outNBElement *int32, outJaw, outTeeth, outLips []float64) RetCode {
-	var retCode RetCode
+	var today int32
+	var i int32
+	var outIdx int32
 	var lookbackTotal int32
-	var mpStartIdx int32
-	var tempNbElement int32
-	var tempMP []float64
+	var medianPrice float64
+	var periodTotal float64
+	var jaw float64
+	var jawAlpha float64
+	var jawBeta float64
+	var teeth float64
+	var teethAlpha float64
+	var teethBeta float64
+	var lips float64
+	var lipsAlpha float64
+	var lipsBeta float64
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -106,57 +122,104 @@ func (c *Core) alligatorImpl(startIdx, endIdx int32, inHigh, inLow []float64, op
 		return BadParam
 	}
 	lookbackTotal = c.alligatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift)
-	if lookbackTotal > endIdx {
+	if startIdx < lookbackTotal {
+		startIdx = lookbackTotal
+	}
+	if startIdx > endIdx {
 		*outBegIdx = 0
 		*outNBElement = 0
 		return Success
 	}
-	if startIdx < lookbackTotal {
-		startIdx = lookbackTotal
+	jawBeta = float64(optInJawPeriod-1) / float64(optInJawPeriod)
+	jawAlpha = 1.0 - jawBeta
+	teethBeta = float64(optInTeethPeriod-1) / float64(optInTeethPeriod)
+	teethAlpha = 1.0 - teethBeta
+	lipsBeta = float64(optInLipsPeriod-1) / float64(optInLipsPeriod)
+	lipsAlpha = 1.0 - lipsBeta
+	today = startIdx - c.rmaLookback(optInJawPeriod)
+	periodTotal = 0.0
+	i = 0
+	if _n0 := int(optInJawPeriod) - int(i); _n0 > 0 {
+		_r2 := inHigh[today:][:_n0]
+		_r3 := inLow[today:][:_n0]
+		for _k1 := range _r2 {
+			periodTotal += (_r2[_k1] + _r3[_k1]) / 2.0
+		}
+		today += int32(_n0)
 	}
-	mpStartIdx = startIdx - lookbackTotal
-	tempMP = make([]float64, endIdx-mpStartIdx+1)
-	_X0, _E0 := c.MEDPRICE(int(mpStartIdx), int(endIdx), inHigh, inLow, tempMP)
-	if _E0 != nil {
-		return _E0.(RetCode)
+	jaw = periodTotal / float64(optInJawPeriod)
+	if _n4 := int(startIdx) - int(today) + 1; _n4 > 0 {
+		_r6 := inHigh[today:][:_n4]
+		_r7 := inLow[today:][:_n4]
+		for _k5 := range _r6 {
+			medianPrice = (_r6[_k5] + _r7[_k5]) / 2.0
+			jaw = math.FMA(jawBeta, jaw, float64(jawAlpha*medianPrice))
+		}
 	}
-	tempNbElement = int32(_X0.NBElement)
-	retCode = Success
-	_X1, _E1 := c.RMA(int(lookbackTotal), int(endIdx-mpStartIdx), tempMP, int(optInJawPeriod), outJaw)
-	if _E1 != nil {
-		return _E1.(RetCode)
+	today = startIdx - c.rmaLookback(optInTeethPeriod)
+	periodTotal = 0.0
+	i = 0
+	if _n8 := int(optInTeethPeriod) - int(i); _n8 > 0 {
+		_r10 := inHigh[today:][:_n8]
+		_r11 := inLow[today:][:_n8]
+		for _k9 := range _r10 {
+			periodTotal += (_r10[_k9] + _r11[_k9]) / 2.0
+		}
+		today += int32(_n8)
 	}
-	tempNbElement = int32(_X1.NBElement)
-	retCode = Success
-	if tempNbElement == 0 {
-		*outBegIdx = 0
-		*outNBElement = 0
-		return retCode
+	teeth = periodTotal / float64(optInTeethPeriod)
+	if _n12 := int(startIdx) - int(today) + 1; _n12 > 0 {
+		_r14 := inHigh[today:][:_n12]
+		_r15 := inLow[today:][:_n12]
+		for _k13 := range _r14 {
+			medianPrice = (_r14[_k13] + _r15[_k13]) / 2.0
+			teeth = math.FMA(teethBeta, teeth, float64(teethAlpha*medianPrice))
+		}
 	}
-	_X2, _E2 := c.RMA(int(lookbackTotal), int(endIdx-mpStartIdx), tempMP, int(optInTeethPeriod), outTeeth)
-	if _E2 != nil {
-		return _E2.(RetCode)
+	today = startIdx - c.rmaLookback(optInLipsPeriod)
+	periodTotal = 0.0
+	i = 0
+	if _n16 := int(optInLipsPeriod) - int(i); _n16 > 0 {
+		_r18 := inHigh[today:][:_n16]
+		_r19 := inLow[today:][:_n16]
+		for _k17 := range _r18 {
+			periodTotal += (_r18[_k17] + _r19[_k17]) / 2.0
+		}
+		today += int32(_n16)
 	}
-	tempNbElement = int32(_X2.NBElement)
-	retCode = Success
-	if tempNbElement == 0 {
-		*outBegIdx = 0
-		*outNBElement = 0
-		return retCode
+	lips = periodTotal / float64(optInLipsPeriod)
+	if _n20 := int(startIdx) - int(today) + 1; _n20 > 0 {
+		_r22 := inHigh[today:][:_n20]
+		_r23 := inLow[today:][:_n20]
+		for _k21 := range _r22 {
+			medianPrice = (_r22[_k21] + _r23[_k21]) / 2.0
+			lips = math.FMA(lipsBeta, lips, float64(lipsAlpha*medianPrice))
+		}
+		today += int32(_n20)
 	}
-	_X3, _E3 := c.RMA(int(lookbackTotal), int(endIdx-mpStartIdx), tempMP, int(optInLipsPeriod), outLips)
-	if _E3 != nil {
-		return _E3.(RetCode)
-	}
-	tempNbElement = int32(_X3.NBElement)
-	retCode = Success
-	if tempNbElement == 0 {
-		*outBegIdx = 0
-		*outNBElement = 0
-		return retCode
+	outJaw[0] = jaw
+	outTeeth[0] = teeth
+	outLips[0] = lips
+	outIdx = 1
+	if _n24 := int(endIdx) - int(today) + 1; _n24 > 0 {
+		_r26 := inHigh[today:][:_n24]
+		_r27 := inLow[today:][:_n24]
+		_r28 := outJaw[outIdx:][:_n24]
+		_r29 := outTeeth[outIdx:][:_n24]
+		_r30 := outLips[outIdx:][:_n24]
+		for _k25 := range _r26 {
+			medianPrice = (_r26[_k25] + _r27[_k25]) / 2.0
+			jaw = math.FMA(jawBeta, jaw, float64(jawAlpha*medianPrice))
+			teeth = math.FMA(teethBeta, teeth, float64(teethAlpha*medianPrice))
+			lips = math.FMA(lipsBeta, lips, float64(lipsAlpha*medianPrice))
+			_r28[_k25] = jaw
+			_r29[_k25] = teeth
+			_r30[_k25] = lips
+		}
+		outIdx += int32(_n24)
 	}
 	*outBegIdx = startIdx
-	*outNBElement = tempNbElement
+	*outNBElement = outIdx
 	return Success
 }
 
@@ -367,13 +430,18 @@ type ALLIGATORStream struct {
 	optInTeethShift  int32
 	optInLipsPeriod  int32
 	optInLipsShift   int32
+	jaw              float64
+	jawAlpha         float64
+	jawBeta          float64
+	teeth            float64
+	teethAlpha       float64
+	teethBeta        float64
+	lips             float64
+	lipsAlpha        float64
+	lipsBeta         float64
 	cur_outJaw       float64
 	cur_outTeeth     float64
 	cur_outLips      float64
-	sub0             *MEDPRICEStream
-	sub1             *RMAStream
-	sub2             *RMAStream
-	sub3             *RMAStream
 	outRangeBegIdx   int
 	outRangeCount    int
 }
@@ -407,31 +475,15 @@ func (sp *ALLIGATORStream) Update(inHigh, inLow float64) (float64, float64, floa
 	if (inHigh-inHigh)+(inLow-inLow) != 0 {
 		return 0, 0, 0, BadParam
 	}
-	var cur_tempMP float64
-	var cur_outJaw float64
-	var cur_outTeeth float64
-	var cur_outLips float64
-	var subErr error
-	cur_tempMP, subErr = sp.sub0.Update(inHigh, inLow)
-	if subErr != nil {
-		return 0, 0, 0, subErr
-	}
-	cur_outJaw, subErr = sp.sub1.Update(cur_tempMP)
-	if subErr != nil {
-		return 0, 0, 0, subErr
-	}
-	cur_outTeeth, subErr = sp.sub2.Update(cur_tempMP)
-	if subErr != nil {
-		return 0, 0, 0, subErr
-	}
-	cur_outLips, subErr = sp.sub3.Update(cur_tempMP)
-	if subErr != nil {
-		return 0, 0, 0, subErr
-	}
-	sp.cur_outJaw = cur_outJaw
-	sp.cur_outTeeth = cur_outTeeth
-	sp.cur_outLips = cur_outLips
 	sp.outRangeCount++
+	var medianPrice float64
+	medianPrice = (inHigh + inLow) / 2.0
+	sp.jaw = math.FMA(sp.jawBeta, sp.jaw, float64(sp.jawAlpha*medianPrice))
+	sp.teeth = math.FMA(sp.teethBeta, sp.teeth, float64(sp.teethAlpha*medianPrice))
+	sp.lips = math.FMA(sp.lipsBeta, sp.lips, float64(sp.lipsAlpha*medianPrice))
+	sp.cur_outJaw = sp.jaw
+	sp.cur_outTeeth = sp.teeth
+	sp.cur_outLips = sp.lips
 	return sp.cur_outJaw, sp.cur_outTeeth, sp.cur_outLips, nil
 }
 
@@ -441,27 +493,20 @@ func (sp *ALLIGATORStream) Peek(inHigh, inLow float64) (float64, float64, float6
 	if (inHigh-inHigh)+(inLow-inLow) != 0 {
 		return 0, 0, 0, BadParam
 	}
-	var cur_tempMP float64
+	var medianPrice float64
 	var cur_outJaw float64
-	var cur_outTeeth float64
 	var cur_outLips float64
-	var subErr error
-	cur_tempMP, subErr = sp.sub0.Peek(inHigh, inLow)
-	if subErr != nil {
-		return 0, 0, 0, subErr
-	}
-	cur_outJaw, subErr = sp.sub1.Peek(cur_tempMP)
-	if subErr != nil {
-		return 0, 0, 0, subErr
-	}
-	cur_outTeeth, subErr = sp.sub2.Peek(cur_tempMP)
-	if subErr != nil {
-		return 0, 0, 0, subErr
-	}
-	cur_outLips, subErr = sp.sub3.Peek(cur_tempMP)
-	if subErr != nil {
-		return 0, 0, 0, subErr
-	}
+	var cur_outTeeth float64
+	jaw := sp.jaw
+	lips := sp.lips
+	teeth := sp.teeth
+	medianPrice = (inHigh + inLow) / 2.0
+	jaw = math.FMA(sp.jawBeta, jaw, float64(sp.jawAlpha*medianPrice))
+	teeth = math.FMA(sp.teethBeta, teeth, float64(sp.teethAlpha*medianPrice))
+	lips = math.FMA(sp.lipsBeta, lips, float64(sp.lipsAlpha*medianPrice))
+	cur_outJaw = jaw
+	cur_outTeeth = teeth
+	cur_outLips = lips
 	return cur_outJaw, cur_outTeeth, cur_outLips, nil
 }
 
@@ -475,19 +520,25 @@ func (sp *ALLIGATORStream) Value() (float64, float64, float64) {
 // evolve separately and share only the [Core].
 func (sp *ALLIGATORStream) Clone() *ALLIGATORStream {
 	cl := *sp
-	cl.sub0 = sp.sub0.Clone()
-	cl.sub1 = sp.sub1.Clone()
-	cl.sub2 = sp.sub2.Clone()
-	cl.sub3 = sp.sub3.Clone()
 	return &cl
 }
 
 func (c *Core) alligatorOpenImpl(sp *ALLIGATORStream, inHigh, inLow []float64, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift int32, outBegIdx, outNBElement *int32, outJaw, outTeeth, outLips []float64, outStride int32) RetCode {
+	var today int32
+	var i int32
+	var outIdx int32
 	var lookbackTotal int32
-	var mpStartIdx int32
-	var tempBegIdx int32
-	var tempNbElement int32
-	var tempMP []float64
+	var medianPrice float64
+	var periodTotal float64
+	var jaw float64
+	var jawAlpha float64
+	var jawBeta float64
+	var teeth float64
+	var teethAlpha float64
+	var teethBeta float64
+	var lips float64
+	var lipsAlpha float64
+	var lipsBeta float64
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -531,97 +582,92 @@ func (c *Core) alligatorOpenImpl(sp *ALLIGATORStream, inHigh, inLow []float64, s
 		*outNBElement = 0
 		return InsufficientHistory
 	}
-	if historyLen < c.alligatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift)+1 {
-		return InsufficientHistory
-	}
-	var sc_outJaw []float64
-	if outStride == 1 {
-		sc_outJaw = outJaw
-	} else {
-		sc_outJaw = make([]float64, historyLen)
-	}
-	var sc_outTeeth []float64
-	if outStride == 1 {
-		sc_outTeeth = outTeeth
-	} else {
-		sc_outTeeth = make([]float64, historyLen)
-	}
-	var sc_outLips []float64
-	if outStride == 1 {
-		sc_outLips = outLips
-	} else {
-		sc_outLips = make([]float64, historyLen)
-	}
-	lagNb0 := int32(0)
-	lagNb1 := int32(0)
 	lookbackTotal = c.alligatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift)
-	if lookbackTotal > endIdx {
-		*outBegIdx = 0
-		*outNBElement = 0
-		return InsufficientHistory
-	}
 	if startIdx < lookbackTotal {
 		startIdx = lookbackTotal
 	}
-	mpStartIdx = startIdx - lookbackTotal
-	tempMP = make([]float64, endIdx-mpStartIdx+1)
-	sub0, _E0 := c.medpriceOpenAndFillInternal(inHigh, inLow, mpStartIdx, &tempBegIdx, &tempNbElement, tempMP)
-	if _E0 != nil {
-		return _E0.(RetCode)
-	}
-	sub1, _E1 := c.rmaOpenAndFillInternal(tempMP[:endIdx-mpStartIdx+1], lookbackTotal, optInJawPeriod, &tempBegIdx, &tempNbElement, sc_outJaw)
-	if _E1 != nil {
-		return _E1.(RetCode)
-	}
-	if tempNbElement == 0 {
+	if startIdx > endIdx {
 		*outBegIdx = 0
 		*outNBElement = 0
 		return InsufficientHistory
 	}
-	lagNb0 = tempNbElement
-	sub2, _E2 := c.rmaOpenAndFillInternal(tempMP[:endIdx-mpStartIdx+1], lookbackTotal, optInTeethPeriod, &tempBegIdx, &tempNbElement, sc_outTeeth)
-	if _E2 != nil {
-		return _E2.(RetCode)
+	jawBeta = float64(optInJawPeriod-1) / float64(optInJawPeriod)
+	jawAlpha = 1.0 - jawBeta
+	teethBeta = float64(optInTeethPeriod-1) / float64(optInTeethPeriod)
+	teethAlpha = 1.0 - teethBeta
+	lipsBeta = float64(optInLipsPeriod-1) / float64(optInLipsPeriod)
+	lipsAlpha = 1.0 - lipsBeta
+	today = startIdx - c.rmaLookback(optInJawPeriod)
+	periodTotal = 0.0
+	for i = 0; i < optInJawPeriod; i += 1 {
+		periodTotal += (inHigh[today] + inLow[today]) / 2.0
+		today += 1
 	}
-	if tempNbElement == 0 {
-		*outBegIdx = 0
-		*outNBElement = 0
-		return InsufficientHistory
+	jaw = periodTotal / float64(optInJawPeriod)
+	for today <= startIdx {
+		medianPrice = (inHigh[today] + inLow[today]) / 2.0
+		jaw = math.FMA(jawBeta, jaw, float64(jawAlpha*medianPrice))
+		today += 1
 	}
-	lagNb1 = tempNbElement
-	sub3, _E3 := c.rmaOpenAndFillInternal(tempMP[:endIdx-mpStartIdx+1], lookbackTotal, optInLipsPeriod, &tempBegIdx, &tempNbElement, sc_outLips)
-	if _E3 != nil {
-		return _E3.(RetCode)
+	today = startIdx - c.rmaLookback(optInTeethPeriod)
+	periodTotal = 0.0
+	for i = 0; i < optInTeethPeriod; i += 1 {
+		periodTotal += (inHigh[today] + inLow[today]) / 2.0
+		today += 1
 	}
-	if tempNbElement == 0 {
-		*outBegIdx = 0
-		*outNBElement = 0
-		return InsufficientHistory
+	teeth = periodTotal / float64(optInTeethPeriod)
+	for today <= startIdx {
+		medianPrice = (inHigh[today] + inLow[today]) / 2.0
+		teeth = math.FMA(teethBeta, teeth, float64(teethAlpha*medianPrice))
+		today += 1
+	}
+	today = startIdx - c.rmaLookback(optInLipsPeriod)
+	periodTotal = 0.0
+	for i = 0; i < optInLipsPeriod; i += 1 {
+		periodTotal += (inHigh[today] + inLow[today]) / 2.0
+		today += 1
+	}
+	lips = periodTotal / float64(optInLipsPeriod)
+	for today <= startIdx {
+		medianPrice = (inHigh[today] + inLow[today]) / 2.0
+		lips = math.FMA(lipsBeta, lips, float64(lipsAlpha*medianPrice))
+		today += 1
+	}
+	outJaw[0*outStride] = jaw
+	outTeeth[0*outStride] = teeth
+	outLips[0*outStride] = lips
+	outIdx = 1
+	for today <= endIdx {
+		medianPrice = (inHigh[today] + inLow[today]) / 2.0
+		today += 1
+		jaw = math.FMA(jawBeta, jaw, float64(jawAlpha*medianPrice))
+		teeth = math.FMA(teethBeta, teeth, float64(teethAlpha*medianPrice))
+		lips = math.FMA(lipsBeta, lips, float64(lipsAlpha*medianPrice))
+		outJaw[outIdx*outStride] = jaw
+		outTeeth[outIdx*outStride] = teeth
+		outLips[outIdx*outStride] = lips
+		outIdx += 1
 	}
 	*outBegIdx = startIdx
-	*outNBElement = tempNbElement
-	if *outNBElement < 1 {
-		return InsufficientHistory
-	}
-	if lagNb0-*outNBElement != 0 {
-		return InternalError
-	}
-	if lagNb1-*outNBElement != 0 {
-		return InternalError
-	}
+	*outNBElement = outIdx
 	sp.optInJawPeriod = optInJawPeriod
 	sp.optInJawShift = optInJawShift
 	sp.optInTeethPeriod = optInTeethPeriod
 	sp.optInTeethShift = optInTeethShift
 	sp.optInLipsPeriod = optInLipsPeriod
 	sp.optInLipsShift = optInLipsShift
-	sp.sub0 = sub0
-	sp.sub1 = sub1
-	sp.sub2 = sub2
-	sp.sub3 = sub3
-	sp.cur_outJaw = sc_outJaw[*outNBElement-1]
-	sp.cur_outTeeth = sc_outTeeth[*outNBElement-1]
-	sp.cur_outLips = sc_outLips[*outNBElement-1]
+	sp.jaw = jaw
+	sp.jawAlpha = jawAlpha
+	sp.jawBeta = jawBeta
+	sp.teeth = teeth
+	sp.teethAlpha = teethAlpha
+	sp.teethBeta = teethBeta
+	sp.lips = lips
+	sp.lipsAlpha = lipsAlpha
+	sp.lipsBeta = lipsBeta
+	sp.cur_outJaw = outJaw[(*outNBElement-1)*outStride]
+	sp.cur_outTeeth = outTeeth[(*outNBElement-1)*outStride]
+	sp.cur_outLips = outLips[(*outNBElement-1)*outStride]
 	return Success
 }
 

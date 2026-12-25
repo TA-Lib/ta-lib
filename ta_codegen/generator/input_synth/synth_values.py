@@ -288,6 +288,15 @@ GOLDEN = {
               "outMaxLag": [-999985.0, -999985.0, -999985.0, -999999.9995, -25.1245, -149.9995,
                             -349.9995, -344.0, -306.0, 400.0, 756.0],
               "outSide": [1, 1, 1, 1, 2, 2, 1, 1, 1, 0, 0]}),
+
+    # The jaw leg is read 2 bars back and the lips leg 3; the teeth leg is read at the bar.
+    "TA_SYNTH29": dict(
+        params={"inHigh": HIGH, "inLow": LOW, "optInJawPeriod": 3, "optInJawShift": 4,
+                "optInTeethPeriod": 2, "optInTeethShift": 2, "optInLipsPeriod": 4,
+                "optInLipsShift": 5}, beg=6,
+        outs={"outUpper": [12.625, 33.5, 30.0, 21.75, 2.0, 13.125, 0.75, 24.0, 18.75],
+              "outLower": [-27.375, -33.5, -17.625, -1.625, -21.25, -13.125, -7.875,
+                           -10.875, -13.5]}),
 }
 
 

@@ -1904,11 +1904,11 @@ fn derived_taps(cp: &streaming::ComposedPlan<'_>) -> Vec<(String, String)> {
 }
 
 #[test]
-fn gator_start_form_derives_four_lagged_reads() {
+fn synth29_start_form_derives_four_lagged_reads() {
     // Equal shifts give a leg a read-back of zero, so no tap is provably >= 1.
-    let f = load("gator");
+    let f = crate::common::load_synth("synth29").0;
     let Ok(streaming::StreamPlan::Composed(cp)) = streaming::validate_streamable(&f, lookup()) else {
-        panic!("GATOR must derive a composed plan");
+        panic!("SYNTH29 must derive a composed plan");
     };
     let taps = derived_taps(&cp);
     let defs: std::collections::BTreeSet<&str> = taps.iter().map(|(d, _)| d.as_str()).collect();
@@ -1917,17 +1917,21 @@ fn gator_start_form_derives_four_lagged_reads() {
         ["tempA,1", "tempA,2", "tempB,1", "tempB,2"].into_iter().collect(),
         "every leg buffer definition is read through a tap: {taps:?}"
     );
-    assert!(taps.iter().all(|(_, c)| !c.ends_with(" ge1")), "no GATOR tap is ge1: {taps:?}");
+    assert!(taps.iter().all(|(_, c)| !c.ends_with(" ge1")), "no SYNTH29 tap is ge1: {taps:?}");
+    let (f, enums) = crate::common::load_synth("synth29");
+    let c = ta_codegen_lib::backends::c_stream::generate(&f, &enums, crate::common::make_registry(), crate::common::make_helpers());
+    assert!(c.contains("(sp->lagCap0 == 0) ? lagIn0 : lagTap0_0"), "a read-back of zero is this bar's value:\n{c}");
 }
 
 #[test]
-fn gator_end_form_taps_the_median_price_once_per_leg() {
-    // The form whose legs end early: each rma ends `back` bars before tempMP's
+fn synth29_end_form_taps_the_median_price_once_per_leg() {
+    // The form whose legs end early: each midpoint ends `back` bars before tempMP's
     // newest element, so it reads tempMP `back` bars behind, exact, and 0 for one
     // leg of each pair; four depths with no fixed difference share one line. Each
     // leg then holds nbElement elements, a 0 the prover sees only by presuming each
     // begin at its start argument.
-    let mut src = std::fs::read_to_string(input_dir().join("gator/gator.c")).expect("gator.c");
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("input_synth/synth29");
+    let mut src = std::fs::read_to_string(dir.join("synth29.c")).expect("synth29.c");
     let edits = [
         ("   int i, nbElement, maxBack;", "   int i, nbElement;"),
         (
@@ -1956,7 +1960,9 @@ fn gator_end_form_taps_the_median_price_once_per_leg() {
         "presumed lagzero.tempA.2.map1.r0 <- (tempA,2) map1 tempA[i]",
         "presumed lagzero.tempB.2.map1.r0 <- (tempB,2) map1 tempB[i]",
     ];
-    assert_classifier_verdict(&load_with_source("gator", &src), &format!("accepted {want:?}"), "the end form");
+    let mut f = crate::common::load_synth("synth29").0;
+    parser::c_source::wire_parsed_source(&mut f, &parser::c_source::parse_c_source_str(&src));
+    assert_classifier_verdict(&f, &format!("accepted {want:?}"), "the end form");
 }
 
 #[test]
@@ -2786,10 +2792,7 @@ fn composed_sub_call_destination_funcs() {
     // Membership alone would not tell the next author WHICH invariant to keep:
     // no two of these are safe for the same reason. The reason is recorded with
     // each entry and printed on failure. (Reasons proved by kevinlincg, #205.)
-    let expected: [(&str, &str); 20] = [
-        ("ALLIGATOR", "each rma writes one of the three lines and is entered at lookbackTotal \
-                 over a median buffer that begins lookbackTotal bars before startIdx, so it \
-                 clamps nothing: its count is endIdx-startIdx+1, the count ALLIGATOR returns"),
+    let expected: [(&str, &str); 19] = [
         ("APO", "sub-call uses optInSlowPeriod and the body swaps so slow == max(slow,fast); \
                  the swap is load-bearing -- see apo_family_period_swap_is_a_write_bound_precondition"),
         ("BBANDS", "stddev is entered at the MA's begIdx and the bands are combined over the \
@@ -3090,16 +3093,10 @@ fn classified_corpus() -> Vec<(String, ir::Lang, Result<Vec<String>, String>)> {
 /// hand derivation of that 0.
 #[test]
 fn composed_edge_classes_are_pinned() {
-    let expected: [(&str, &[&str], &str); 29] = [
+    let expected: [(&str, &[&str], &str); 28] = [
         ("ADXR", &["tap lagdepth.adx.1.t0 ge1 Oldest <- (adx,1) map0 adx[outIdx]"],
             "outReal[i] averages adx[i+(p-1)] with adx[i], a lag fixed by the period and \
              at least 1 for every accepted one"),
-        ("ALLIGATOR", &[
-            "presumed lagzero.outJaw.1.ret.outJaw <- (outJaw,1) ret outJaw",
-            "presumed lagzero.outTeeth.1.ret.outTeeth <- (outTeeth,1) ret outTeeth",
-        ], "every rma starts at lookbackTotal, the largest of the three rma lookbacks, so no leg \
-            clamps and each line holds the lips count the body returns; the prover only sees each \
-            begin as max(lookbackTotal, that leg's rma_lookback)"),
         ("APO", &[], ""),
         ("BBANDS", &["presumed lagzero.tempBuffer1.1.copy0 <- (tempBuffer1,1) copy0"],
             "stddev starts at the ma's begin, so it begins no earlier and shiftIdx is exactly the \
@@ -3107,14 +3104,6 @@ fn composed_edge_classes_are_pinned() {
              is an opaque join to the prover"),
         ("BBW", &[], ""),
         ("CRSI", &[], ""),
-        ("GATOR", &[
-            "tap lagdepth.tempA.1.t0 Oldest <- (tempA,1) map0 tempA[i]",
-            "tap lagdepth.tempB.1.t0 Oldest <- (tempB,1) map0 tempB[i]",
-            "tap lagdepth.tempA.2.t0 Oldest <- (tempA,2) map1 tempA[i]",
-            "tap lagdepth.tempB.2.t0 Oldest <- (tempB,2) map1 tempB[i]",
-        ], "each rma starts max(its shift - its partner's shift, 0) bars before lookbackTotal, so \
-            its cursor read is that many bars behind its newest element: 0 for one leg of every \
-            pair at any parameter set, so no tap is ge1"),
         ("ICHIMOKU", &[
             "presumed lagzero.tempT.1.sub3 <- (tempT,1) sub3.in0",
             "presumed lagzero.tempK.1.sub3 <- (tempK,1) sub3.in1",
@@ -3216,6 +3205,14 @@ fn composed_edge_classes_are_pinned() {
             lag: the second memmove takes it lag behind. The in-place period-2 midpoint holds \
             nA - 1, so the partial write's prior is lag - 1 behind. tempD holds nA, so tempD[i] \
             is lag behind"),
+        ("SYNTH29", &[
+            "tap lagdepth.tempA.1.t0 Oldest <- (tempA,1) map0 tempA[i]",
+            "tap lagdepth.tempB.1.t0 Oldest <- (tempB,1) map0 tempB[i]",
+            "tap lagdepth.tempA.2.t0 Oldest <- (tempA,2) map1 tempA[i]",
+            "tap lagdepth.tempB.2.t0 Oldest <- (tempB,2) map1 tempB[i]",
+        ], "each midpoint starts max(its shift - its partner's shift, 0) bars before lookbackTotal, so \
+            its cursor read is that many bars behind its newest element: 0 for one leg of every \
+            pair at any parameter set, so no tap is ge1"),
     ];
     let want: std::collections::BTreeMap<&str, Vec<String>> = expected
         .iter()
@@ -3234,7 +3231,7 @@ fn composed_edge_classes_are_pinned() {
     for (name, lang, got) in classified_corpus() {
         check(name, &format!("{lang:?}"), got);
     }
-    for synth in ["synth13", "synth14", "synth25", "synth26", "synth27", "synth28"] {
+    for synth in ["synth13", "synth14", "synth25", "synth26", "synth27", "synth28", "synth29"] {
         let f = crate::common::load_synth(synth).0;
         let got = streaming::analyze_composed(&f, lookup()).map(|cp| non_zero_edges(&cp));
         check(synth.to_uppercase(), "base", got.map_err(|e| e.to_string()));

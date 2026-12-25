@@ -18,7 +18,7 @@
 # Written by `ta_codegen generate`. Do not renumber by hand -- the number is
 # the only thing a bug report carries, and it has to mean the same guard in the
 # next release as it did in the last.
-next: 590
+next: 592
 sites:
   AC.cbsize.oscBuffer: 184
   AC.circbuf.oscBuffer: 181
@@ -31,8 +31,6 @@ sites:
   ADR.ringcap.trailingIdx: 407
   ADR.winring.j: 583
   ADXR.lagdepth.adx.1.t0: 518
-  ALLIGATOR.lagzero.outJaw.1.ret.outJaw: 519
-  ALLIGATOR.lagzero.outTeeth.1.ret.outTeeth: 520
   ALMA.cbsize.weights: 461
   ALMA.circbuf.weights: 459
   ALMA.wincap.j: 460
@@ -214,10 +212,8 @@ sites:
   FRACTAL.wincap.i: 427
   FRAMA.cbsize.slot: 439
   FRAMA.circbuf.slot: 438
-  GATOR.lagdepth.tempA.1.t0: 522
-  GATOR.lagdepth.tempA.2.t0: 524
-  GATOR.lagdepth.tempB.1.t0: 523
-  GATOR.lagdepth.tempB.2.t0: 525
+  GATOR.ringcap.lateLowerIdx: 590
+  GATOR.ringcap.lateUpperIdx: 591
   HMA.cbsize.dRing: 324
   HMA.circbuf.dRing: 319
   HMA.dualmode: 325

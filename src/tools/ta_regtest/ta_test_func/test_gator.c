@@ -29,8 +29,8 @@
  *        turn and shift triples covering every ordering of the shifts. Also
  *        the leg that drives server_verify.
  *     2. UNSTABLE PERIOD. The lookback is max(period - 1 + U + read-back) at
- *        each TA_FUNC_UNST_RMA setting, the call starts there, and leg 1's
- *        composition still holds.
+ *        each TA_FUNC_UNST_RMA setting, and from every startIdx the call
+ *        begins no earlier and leg 1's composition still holds.
  *     3. SIGNED ZERO. A zero spread is +0.0, by memcmp.
  *     4. EDGES. A range ending before the lookback returns nothing; a
  *        one-bar range at the lookback returns that bar of the full call; a
@@ -174,9 +174,9 @@ static const GtrGolden gtrTail[] =
 
 /* Leg 1: periods x shifts x 2 outputs, one memcmp each. */
 #define GTR_COMPOSE_CMP  (GTR_NB_PERIODS*GTR_NB_SHIFTS*2)
-/* Leg 2: per period triple and setting, _Lookback and the call's range, then
- * the two outputs. */
-#define GTR_UNST_CMP     (GTR_NB_PERIODS*GTR_NB_UNST*(2+2))
+/* Leg 2: per period and shift triple and setting, _Lookback, then at every
+ * startIdx the call's range and the two outputs. */
+#define GTR_UNST_CMP     (GTR_NB_PERIODS*GTR_NB_SHIFTS*GTR_NB_UNST*(1+GTR_NB_BAR*(1+2)))
 /* Leg 3: both outputs at all periods 1 and shifts 0, then upper with jaw equal
  * to teeth, then lower with teeth equal to lips. */
 #define GTR_ZERO_CMP     4
@@ -440,11 +440,10 @@ static ErrorNumber test_gtr_compose( const TA_History *history )
 static ErrorNumber test_gtr_unst( const TA_History *history )
 {
    static TA_Real outU[GTR_NB_BAR], outL[GTR_NB_BAR];
-   const GtrShifts *sh = &gtrShifts[1];
    TA_RetCode rc;
    TA_Integer begIdx, nbElement;
    ErrorNumber e;
-   int t, u, nb, want, got;
+   int c, u, nb, lookback, got, start, first;
 
    nb = (int)history->nbBars;
 
@@ -452,43 +451,49 @@ static ErrorNumber test_gtr_unst( const TA_History *history )
    {
       TA_SetUnstablePeriod( TA_FUNC_UNST_RMA, (unsigned int)gtrUnst[u] );
 
-      for( t = 0; t < GTR_NB_PERIODS; t++ )
+      for( c = 0; c < GTR_NB_PERIODS*GTR_NB_SHIFTS; c++ )
       {
-         const GtrPeriods *p = &gtrPeriods[t];
+         const GtrPeriods *p = &gtrPeriods[c / GTR_NB_SHIFTS];
+         const GtrShifts *sh = &gtrShifts[c % GTR_NB_SHIFTS];
 
-         want = gtrExpectedLookback( p, sh, gtrUnst[u] );
+         lookback = gtrExpectedLookback( p, sh, gtrUnst[u] );
          got = TA_GATOR_Lookback( p->jawP, sh->jawS, p->teethP, sh->teethS,
                                   p->lipsP, sh->lipsS );
-         if( got != want )
+         if( got != lookback )
          {
-            printf( "Fail: TA_GATOR_Lookback(%d,%d,%d) at unstable %d = %d, "
-                    "expected %d\n", p->jawP, p->teethP, p->lipsP, gtrUnst[u],
-                    got, want );
+            printf( "Fail: TA_GATOR_Lookback(%d,%d,%d,%d,%d,%d) at unstable %d "
+                    "= %d, expected %d\n", p->jawP, sh->jawS, p->teethP,
+                    sh->teethS, p->lipsP, sh->lipsS, gtrUnst[u], got, lookback );
             TA_SetUnstablePeriod( TA_FUNC_UNST_RMA, 0 );
             return TA_TESTUTIL_TFRR_BAD_CALCULATION;
          }
          g_gtrUnstCmp++;
 
-         rc = TA_GATOR( 0, nb-1, history->high, history->low,
-                        p->jawP, sh->jawS, p->teethP, sh->teethS,
-                        p->lipsP, sh->lipsS,
-                        &begIdx, &nbElement, outU, outL );
-         if( rc != TA_SUCCESS || begIdx != want || nbElement != nb - want )
+         for( start = 0; start < nb; start++ )
          {
-            printf( "Fail: TA_GATOR(%d,%d,%d) at unstable %d rc=%d range "
-                    "%d/%d, lookback %d\n", p->jawP, p->teethP, p->lipsP,
-                    gtrUnst[u], (int)rc, (int)begIdx, (int)nbElement, want );
-            TA_SetUnstablePeriod( TA_FUNC_UNST_RMA, 0 );
-            return TA_TESTUTIL_TFRR_BAD_RETCODE;
-         }
-         g_gtrUnstCmp++;
+            first = start > lookback ? start : lookback;
+            rc = TA_GATOR( start, nb-1, history->high, history->low,
+                           p->jawP, sh->jawS, p->teethP, sh->teethS,
+                           p->lipsP, sh->lipsS,
+                           &begIdx, &nbElement, outU, outL );
+            if( rc != TA_SUCCESS || begIdx != first || nbElement != nb - first )
+            {
+               printf( "Fail: TA_GATOR(%d,%d,%d) at unstable %d startIdx %d "
+                       "rc=%d range %d/%d, lookback %d\n", p->jawP, p->teethP,
+                       p->lipsP, gtrUnst[u], start, (int)rc, (int)begIdx,
+                       (int)nbElement, lookback );
+               TA_SetUnstablePeriod( TA_FUNC_UNST_RMA, 0 );
+               return TA_TESTUTIL_TFRR_BAD_RETCODE;
+            }
+            g_gtrUnstCmp++;
 
-         e = gtrCheckComposition( history, p, sh, begIdx, nbElement, outU, outL,
-                                  &g_gtrUnstCmp );
-         if( e != TA_TEST_PASS )
-         {
-            TA_SetUnstablePeriod( TA_FUNC_UNST_RMA, 0 );
-            return e;
+            e = gtrCheckComposition( history, p, sh, begIdx, nbElement, outU,
+                                     outL, &g_gtrUnstCmp );
+            if( e != TA_TEST_PASS )
+            {
+               TA_SetUnstablePeriod( TA_FUNC_UNST_RMA, 0 );
+               return e;
+            }
          }
       }
    }

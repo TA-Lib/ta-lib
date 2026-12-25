@@ -23,6 +23,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  110726 MF,CC  First version (issue #583).
+ *  122326 MF,CC  The four RMA advance in one pass, without scratch arrays.
  */
 
 // Import types from parent module
@@ -192,6 +193,50 @@ impl Core {
         endIdx: usize,
         inHigh: &[f64],
         inLow: &[f64],
+        optInJawPeriod: i32,
+        optInJawShift: i32,
+        optInTeethPeriod: i32,
+        optInTeethShift: i32,
+        optInLipsPeriod: i32,
+        optInLipsShift: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outUpper: &mut [f64],
+        outLower: &mut [f64],
+    ) -> RetCode {
+        #[cfg(target_arch = "x86_64")]
+        return ta_lib_dispatch::dispatch_fma!(self, gator_impl_fma, gator_impl_scalar, (startIdx, endIdx, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower));
+        #[cfg(not(target_arch = "x86_64"))]
+        self.gator_impl_scalar(startIdx, endIdx, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower)
+    }
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "fma")]
+    fn gator_impl_fma(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        optInJawPeriod: i32,
+        optInJawShift: i32,
+        optInTeethPeriod: i32,
+        optInTeethShift: i32,
+        optInLipsPeriod: i32,
+        optInLipsShift: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outUpper: &mut [f64],
+        outLower: &mut [f64],
+    ) -> RetCode {
+        self.gator_impl_scalar(startIdx, endIdx, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower)
+    }
+    #[inline(always)]
+    fn gator_impl_scalar(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
         mut optInJawPeriod: i32,
         mut optInJawShift: i32,
         mut optInTeethPeriod: i32,
@@ -249,93 +294,205 @@ impl Core {
             return RetCode::BadParam;
         }
         let mut startIdx = startIdx;
+        let mut today: usize = 0_usize;
         let mut i: usize = 0_usize;
-        let mut nbElement: usize = 0_usize;
-        let mut maxBack: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
-        let mut mpStartIdx: usize = 0_usize;
-        let mut localStart: usize = 0_usize;
-        let mut localEnd: usize = 0_usize;
-        let mut backJaw: usize = 0_usize;
-        let mut backTeethUpper: usize = 0_usize;
-        let mut backTeethLower: usize = 0_usize;
-        let mut backLips: usize = 0_usize;
-        let mut tempMP: Vec<f64> = Vec::new();
-        let mut tempA: Vec<f64> = Vec::new();
-        let mut tempB: Vec<f64> = Vec::new();
+        let mut backUpper: usize = 0_usize;
+        let mut backLower: usize = 0_usize;
+        let mut lateUpperIdx: usize = 0_usize;
+        let mut lateLowerIdx: usize = 0_usize;
+        let mut lateUpperPeriod: usize = 0_usize;
+        let mut nowUpperPeriod: usize = 0_usize;
+        let mut lateLowerPeriod: usize = 0_usize;
+        let mut nowLowerPeriod: usize = 0_usize;
+        let mut medianPrice: f64 = 0.0_f64;
+        let mut periodTotal: f64 = 0.0_f64;
+        let mut lateUpper: f64 = 0.0_f64;
+        let mut lateUpperAlpha: f64 = 0.0_f64;
+        let mut lateUpperBeta: f64 = 0.0_f64;
+        let mut nowUpper: f64 = 0.0_f64;
+        let mut nowUpperAlpha: f64 = 0.0_f64;
+        let mut nowUpperBeta: f64 = 0.0_f64;
+        let mut lateLower: f64 = 0.0_f64;
+        let mut lateLowerAlpha: f64 = 0.0_f64;
+        let mut lateLowerBeta: f64 = 0.0_f64;
+        let mut nowLower: f64 = 0.0_f64;
+        let mut nowLowerAlpha: f64 = 0.0_f64;
+        let mut nowLowerBeta: f64 = 0.0_f64;
+        let mut spread: f64 = 0.0_f64;
+        let mut negSpread: f64 = 0.0_f64;
         lookbackTotal = self.gator_lookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift).unwrap_or(usize::MAX);
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
         // Return before touching anything, so that an input which stops short of
         // endIdx is never read past its end.
-        if lookbackTotal > endIdx {
+        if startIdx > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
             return RetCode::Success;
         }
-        if startIdx < lookbackTotal {
-            startIdx = lookbackTotal;
-        }
-        backJaw = 0;
-        backTeethUpper = 0;
+        let inHigh = &inHigh[..=endIdx];
+        let inLow = &inLow[..=endIdx];
+        // In each histogram one line is read back (late) and the other is read at
+        // the output's own bar (now). Both outputs are symmetric in the two.
         if optInJawShift > optInTeethShift {
-            backJaw = (optInJawShift - optInTeethShift) as usize;
+            backUpper = (optInJawShift - optInTeethShift) as usize;
+            lateUpperPeriod = optInJawPeriod as usize;
+            nowUpperPeriod = optInTeethPeriod as usize;
         } else {
-            backTeethUpper = (optInTeethShift - optInJawShift) as usize;
+            backUpper = (optInTeethShift - optInJawShift) as usize;
+            lateUpperPeriod = optInTeethPeriod as usize;
+            nowUpperPeriod = optInJawPeriod as usize;
         }
-        backTeethLower = 0;
-        backLips = 0;
         if optInTeethShift > optInLipsShift {
-            backTeethLower = (optInTeethShift - optInLipsShift) as usize;
+            backLower = (optInTeethShift - optInLipsShift) as usize;
+            lateLowerPeriod = optInTeethPeriod as usize;
+            nowLowerPeriod = optInLipsPeriod as usize;
         } else {
-            backLips = (optInLipsShift - optInTeethShift) as usize;
+            backLower = (optInLipsShift - optInTeethShift) as usize;
+            lateLowerPeriod = optInLipsPeriod as usize;
+            nowLowerPeriod = optInTeethPeriod as usize;
         }
-        maxBack = backJaw + backTeethUpper;
-        if backTeethLower + backLips > maxBack {
-            maxBack = backTeethLower + backLips;
-        }
-        mpStartIdx = startIdx - lookbackTotal;
-        localStart = lookbackTotal;
-        localEnd = endIdx - mpStartIdx;
-        nbElement = endIdx - startIdx + 1;
-        tempMP = vec![0.0_f64; ((endIdx - mpStartIdx + 1) * 1) as usize];
-        tempA = vec![0.0_f64; ((nbElement + maxBack) * 1) as usize];
-        tempB = vec![0.0_f64; ((nbElement + maxBack) * 1) as usize];
-        // Every price is consumed here, before any output is written: an output
-        // may be aliased onto inHigh or inLow.
-        let _xr0 = match self.medprice(mpStartIdx, endIdx, inHigh, inLow, &mut tempMP[..]) { Ok(_r) => _r, Err(_e) => return _e };
-        // Each leg is its own rma call starting at its read-back bar and seeded at
-        // its own lookback before that, so from a given first output bar neither
-        // histogram depends on the line it does not read; the teeth is therefore
-        // computed once per histogram. A leg read back by `back` bars starts that
-        // many bars early, so element i of its buffer is the bar the output's
-        // element i pairs it with.
-        let _xr1 = match self.rma(localStart - backJaw, localEnd, &tempMP, optInJawPeriod, &mut tempA[..]) { Ok(_r) => _r, Err(_e) => return _e };
-        let _xr2 = match self.rma(localStart - backTeethUpper, localEnd, &tempMP, optInTeethPeriod, &mut tempB[..]) { Ok(_r) => _r, Err(_e) => return _e };
+        // Each line is exactly TA_RMA over the median price, bit for bit: keep
+        // rma.c's weights, seed order and one-statement step. Each seeds at its own
+        // lookback before the first bar it is read at, so from a given first output
+        // bar neither histogram depends on the line it does not read; the teeth is
+        // therefore advanced once per histogram.
+        lateUpperBeta = settled!(((lateUpperPeriod - 1) as f64) / (lateUpperPeriod as f64));
+        lateUpperAlpha = 1.0 - lateUpperBeta;
+        nowUpperBeta = settled!(((nowUpperPeriod - 1) as f64) / (nowUpperPeriod as f64));
+        nowUpperAlpha = 1.0 - nowUpperBeta;
+        lateLowerBeta = settled!(((lateLowerPeriod - 1) as f64) / (lateLowerPeriod as f64));
+        lateLowerAlpha = 1.0 - lateLowerBeta;
+        nowLowerBeta = settled!(((nowLowerPeriod - 1) as f64) / (nowLowerPeriod as f64));
+        nowLowerAlpha = 1.0 - nowLowerBeta;
+        lateUpperIdx = startIdx - backUpper;
+        lateLowerIdx = startIdx - backLower;
+        today = self.rma_lookback(lateUpperPeriod as i32).unwrap_or(usize::MAX);
+        today = lateUpperIdx - today;
+        periodTotal = 0.0;
         i = 0;
-        if i < nbElement {
-            let _wn: usize = nbElement - i;
-            let _w0 = &mut outUpper[i..][.._wn];
-            let _w1 = &tempA[i..][.._wn];
-            let _w2 = &tempB[i..][.._wn];
+        if i < lateUpperPeriod {
+            let _wn: usize = lateUpperPeriod - i;
+            let _w0 = &inHigh[today..][.._wn];
+            let _w1 = &inLow[today..][.._wn];
             for _wk in 0.._wn {
-                _w0[_wk] = ((_w1[_wk] - _w2[_wk]).abs()) as f64;
+                periodTotal += (_w0[_wk] + _w1[_wk]) / 2.0;
+                today += 1;
             }
         }
-        let _xr3 = match self.rma(localStart - backTeethLower, localEnd, &tempMP, optInTeethPeriod, &mut tempA[..]) { Ok(_r) => _r, Err(_e) => return _e };
-        let _xr4 = match self.rma(localStart - backLips, localEnd, &tempMP, optInLipsPeriod, &mut tempB[..]) { Ok(_r) => _r, Err(_e) => return _e };
-        // A zero spread must come out +0.0. Keep the select: gcc folds the literal
-        // 0.0 - fabs(x) into -fabs(x), which is -0.0 there.
+        lateUpper = periodTotal / (lateUpperPeriod as f64);
+        carry!(let lateUpper_c = lateUpper);
+        while today <= lateUpperIdx {
+            medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+            lateUpper = fmadd!(lateUpperBeta, lateUpper @ lateUpper_c, lateUpperAlpha * medianPrice);
+            today += 1;
+        }
+        today = self.rma_lookback(nowUpperPeriod as i32).unwrap_or(usize::MAX);
+        today = startIdx - today;
+        periodTotal = 0.0;
         i = 0;
-        if i < nbElement {
-            let _wn: usize = nbElement - i;
-            let _w0 = &mut outLower[i..][.._wn];
-            let _w1 = &tempA[i..][.._wn];
-            let _w2 = &tempB[i..][.._wn];
+        if i < nowUpperPeriod {
+            let _wn: usize = nowUpperPeriod - i;
+            let _w0 = &inHigh[today..][.._wn];
+            let _w1 = &inLow[today..][.._wn];
             for _wk in 0.._wn {
-                _w0[_wk] = (if _w1[_wk] < _w2[_wk] { _w1[_wk] - _w2[_wk] } else { _w2[_wk] - _w1[_wk] }) as f64;
+                periodTotal += (_w0[_wk] + _w1[_wk]) / 2.0;
+                today += 1;
+            }
+        }
+        nowUpper = periodTotal / (nowUpperPeriod as f64);
+        carry!(let nowUpper_c = nowUpper);
+        while today <= startIdx {
+            medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+            nowUpper = fmadd!(nowUpperBeta, nowUpper @ nowUpper_c, nowUpperAlpha * medianPrice);
+            today += 1;
+        }
+        today = self.rma_lookback(lateLowerPeriod as i32).unwrap_or(usize::MAX);
+        today = lateLowerIdx - today;
+        periodTotal = 0.0;
+        i = 0;
+        if i < lateLowerPeriod {
+            let _wn: usize = lateLowerPeriod - i;
+            let _w0 = &inHigh[today..][.._wn];
+            let _w1 = &inLow[today..][.._wn];
+            for _wk in 0.._wn {
+                periodTotal += (_w0[_wk] + _w1[_wk]) / 2.0;
+                today += 1;
+            }
+        }
+        lateLower = periodTotal / (lateLowerPeriod as f64);
+        carry!(let lateLower_c = lateLower);
+        while today <= lateLowerIdx {
+            medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+            lateLower = fmadd!(lateLowerBeta, lateLower @ lateLower_c, lateLowerAlpha * medianPrice);
+            today += 1;
+        }
+        today = self.rma_lookback(nowLowerPeriod as i32).unwrap_or(usize::MAX);
+        today = startIdx - today;
+        periodTotal = 0.0;
+        i = 0;
+        if i < nowLowerPeriod {
+            let _wn: usize = nowLowerPeriod - i;
+            let _w0 = &inHigh[today..][.._wn];
+            let _w1 = &inLow[today..][.._wn];
+            for _wk in 0.._wn {
+                periodTotal += (_w0[_wk] + _w1[_wk]) / 2.0;
+                today += 1;
+            }
+        }
+        nowLower = periodTotal / (nowLowerPeriod as f64);
+        carry!(let nowLower_c = nowLower);
+        while today <= startIdx {
+            medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+            nowLower = fmadd!(nowLowerBeta, nowLower @ nowLower_c, nowLowerAlpha * medianPrice);
+            today += 1;
+        }
+        // An output may be aliased onto inHigh or inLow: no store lands on a bar
+        // still to be read. A zero spread must come out +0.0. Keep the select: gcc
+        // folds the literal 0.0 - fabs(x) into -fabs(x), which is -0.0 there. The
+        // smaller of the two differences is a single min; choosing which one to
+        // compute is a branch.
+        outUpper[0] = (lateUpper - nowUpper).abs();
+        spread = lateLower - nowLower;
+        negSpread = nowLower - lateLower;
+        outLower[0] = if spread < negSpread { spread } else { negSpread };
+        outIdx = 1;
+        lateUpperIdx += 1;
+        lateLowerIdx += 1;
+        carry!(let lateUpper_c = lateUpper);
+        carry!(let lateLower_c = lateLower);
+        carry!(let nowUpper_c = nowUpper);
+        carry!(let nowLower_c = nowLower);
+        if today <= endIdx {
+            let _wn: usize = endIdx - today + 1;
+            let _w0 = &inHigh[lateLowerIdx..][.._wn];
+            let _w1 = &inHigh[lateUpperIdx..][.._wn];
+            let _w2 = &inHigh[today..][.._wn];
+            let _w3 = &inLow[lateLowerIdx..][.._wn];
+            let _w4 = &inLow[lateUpperIdx..][.._wn];
+            let _w5 = &inLow[today..][.._wn];
+            let _w6 = &mut outLower[outIdx..][.._wn];
+            let _w7 = &mut outUpper[outIdx..][.._wn];
+            for _wk in 0.._wn {
+                medianPrice = (_w1[_wk] + _w4[_wk]) / 2.0;
+                lateUpper = fmadd!(lateUpperBeta, lateUpper @ lateUpper_c, lateUpperAlpha * medianPrice);
+                medianPrice = (_w0[_wk] + _w3[_wk]) / 2.0;
+                lateLower = fmadd!(lateLowerBeta, lateLower @ lateLower_c, lateLowerAlpha * medianPrice);
+                medianPrice = (_w2[_wk] + _w5[_wk]) / 2.0;
+                nowUpper = fmadd!(nowUpperBeta, nowUpper @ nowUpper_c, nowUpperAlpha * medianPrice);
+                nowLower = fmadd!(nowLowerBeta, nowLower @ nowLower_c, nowLowerAlpha * medianPrice);
+                _w7[_wk] = (lateUpper - nowUpper).abs();
+                spread = lateLower - nowLower;
+                negSpread = nowLower - lateLower;
+                _w6[_wk] = if spread < negSpread { spread } else { negSpread };
+                outIdx += 1;
             }
         }
         *outBegIdx = startIdx;
-        *outNBElement = nbElement;
+        *outNBElement = outIdx;
         return RetCode::Success;
     }
     /// Bill Williams' Gator Oscillator: how far apart the three Alligator lines are, as two
@@ -504,120 +661,126 @@ pub struct GatorStream {
     out: OutRange,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
 #[derive(Debug, Clone)]
 struct GatorStreamState {
-    sub0: MedpriceStream,
-    sub1: RmaStream,
-    sub2: RmaStream,
-    sub3: RmaStream,
-    sub4: RmaStream,
-    lagPos0: usize,
-    lagCap0: usize,
-    lagBuf0: Vec<f64>,
-    lagPos1: usize,
-    lagCap1: usize,
-    lagBuf1: Vec<f64>,
-    lagPos2: usize,
-    lagCap2: usize,
-    lagBuf2: Vec<f64>,
-    lagPos3: usize,
-    lagCap3: usize,
-    lagBuf3: Vec<f64>,
+    lateUpperAlpha: f64,
+    lateUpperBeta: f64,
+    nowUpperAlpha: f64,
+    nowUpperBeta: f64,
+    lateLowerAlpha: f64,
+    lateLowerBeta: f64,
+    nowLowerAlpha: f64,
+    nowLowerBeta: f64,
+    ringPos_lateLowerIdx: usize,
+    lateUpper: f64,
+    ringCap_lateLowerIdx: usize,
+    nowUpper: f64,
+    ring_lateLowerIdx_derived: Vec<f64>,
+    lateLower: f64,
+    ringPos_lateUpperIdx: usize,
+    nowLower: f64,
+    ringCap_lateUpperIdx: usize,
+    cur_outUpper: f64,
+    cur_outLower: f64,
+    ring_lateUpperIdx_derived: Vec<f64>,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
+#[derive(Debug, Clone)]
+struct GatorStreamState {
+    lateUpper: f64,
+    lateUpperAlpha: f64,
+    lateUpperBeta: f64,
+    nowUpper: f64,
+    nowUpperAlpha: f64,
+    nowUpperBeta: f64,
+    lateLower: f64,
+    lateLowerAlpha: f64,
+    lateLowerBeta: f64,
+    nowLower: f64,
+    nowLowerAlpha: f64,
+    nowLowerBeta: f64,
+    ringPos_lateLowerIdx: usize,
+    ringCap_lateLowerIdx: usize,
+    ring_lateLowerIdx_derived: Vec<f64>,
+    ringPos_lateUpperIdx: usize,
+    ringCap_lateUpperIdx: usize,
+    ring_lateUpperIdx_derived: Vec<f64>,
     cur_outUpper: f64,
     cur_outLower: f64,
 }
 
 impl Core {
-    #[inline]
-    fn gator_step_impl(sp: &mut GatorStreamState, inHigh: f64, inLow: f64) -> Result<(f64, f64), RetCode> {
+    #[inline(always)]
+    fn gator_step_impl(sp: &mut GatorStreamState, inHigh: f64, inLow: f64) -> (f64, f64) {
         let mut outUpper: f64 = 0.0_f64;
         let outUpper = &mut outUpper;
         let mut outLower: f64 = 0.0_f64;
         let outLower = &mut outLower;
-        let mut cur_tempMP: f64 = 0.0_f64;
-        let mut cur_tempA: f64 = 0.0_f64;
-        let mut cur_tempB: f64 = 0.0_f64;
-        let mut cur_outUpper: f64 = 0.0_f64;
-        let mut cur_outLower: f64 = 0.0_f64;
-        let mut lagIn0: f64 = 0.0_f64;
-        let mut lagTap0_0: f64 = 0.0_f64;
-        let mut lagIn1: f64 = 0.0_f64;
-        let mut lagTap1_0: f64 = 0.0_f64;
-        let mut lagIn2: f64 = 0.0_f64;
-        let mut lagTap2_0: f64 = 0.0_f64;
-        let mut lagIn3: f64 = 0.0_f64;
-        let mut lagTap3_0: f64 = 0.0_f64;
-        let mut lagCapL0: usize = 0;
-        let mut lagPosL0: usize = 0;
-        let mut lagCapL1: usize = 0;
-        let mut lagPosL1: usize = 0;
-        let mut lagCapL2: usize = 0;
-        let mut lagPosL2: usize = 0;
-        let mut lagCapL3: usize = 0;
-        let mut lagPosL3: usize = 0;
-
-        // Pipeline the new bar through the sub-streams (batch tail order).
-        cur_tempMP = sp.sub0.update(inHigh, inLow)?;
-        cur_tempA = sp.sub1.update(cur_tempMP)?;
-        lagIn0 = cur_tempA;
-        cur_tempB = sp.sub2.update(cur_tempMP)?;
-        lagIn1 = cur_tempB;
-        // Combine map (batch tail, per bar).
-        lagTap0_0 = sp.lagBuf0[sp.lagPos0];
-        lagTap0_0 = if sp.lagCap0 == 0 { lagIn0 } else { lagTap0_0 };
-        lagTap1_0 = sp.lagBuf1[sp.lagPos1];
-        lagTap1_0 = if sp.lagCap1 == 0 { lagIn1 } else { lagTap1_0 };
-        cur_outUpper = (lagTap0_0 - lagTap1_0).abs();
-        cur_tempA = sp.sub3.update(cur_tempMP)?;
-        lagIn2 = cur_tempA;
-        cur_tempB = sp.sub4.update(cur_tempMP)?;
-        lagIn3 = cur_tempB;
-        // Combine map (batch tail, per bar).
-        lagTap2_0 = sp.lagBuf2[sp.lagPos2];
-        lagTap2_0 = if sp.lagCap2 == 0 { lagIn2 } else { lagTap2_0 };
-        lagTap3_0 = sp.lagBuf3[sp.lagPos3];
-        lagTap3_0 = if sp.lagCap3 == 0 { lagIn3 } else { lagTap3_0 };
-        cur_outLower = if lagTap2_0 < lagTap3_0 { lagTap2_0 - lagTap3_0 } else { lagTap3_0 - lagTap2_0 };
-        lagCapL0 = sp.lagCap0;
-        lagPosL0 = sp.lagPos0;
-        sp.lagBuf0[lagPosL0] = lagIn0;
-        lagPosL0 = lagPosL0 + 1;
-        if lagPosL0 >= lagCapL0 {
-            lagPosL0 = 0;
+        let mut medianPrice: f64 = 0.0_f64;
+        let mut spread: f64 = 0.0_f64;
+        let mut negSpread: f64 = 0.0_f64;
+        let mut ringPosL_lateLowerIdx: usize = 0_usize;
+        let mut ringPosL_lateUpperIdx: usize = 0_usize;
+        if sp.ringCap_lateLowerIdx == 0 {
+            sp.ring_lateLowerIdx_derived[0] = (inHigh + inLow) / 2.0;
         }
-        sp.lagPos0 = lagPosL0;
-        lagCapL1 = sp.lagCap1;
-        lagPosL1 = sp.lagPos1;
-        sp.lagBuf1[lagPosL1] = lagIn1;
-        lagPosL1 = lagPosL1 + 1;
-        if lagPosL1 >= lagCapL1 {
-            lagPosL1 = 0;
+        if sp.ringCap_lateUpperIdx == 0 {
+            sp.ring_lateUpperIdx_derived[0] = (inHigh + inLow) / 2.0;
         }
-        sp.lagPos1 = lagPosL1;
-        lagCapL2 = sp.lagCap2;
-        lagPosL2 = sp.lagPos2;
-        sp.lagBuf2[lagPosL2] = lagIn2;
-        lagPosL2 = lagPosL2 + 1;
-        if lagPosL2 >= lagCapL2 {
-            lagPosL2 = 0;
+        medianPrice = sp.ring_lateUpperIdx_derived[sp.ringPos_lateUpperIdx];
+        sp.lateUpper = fmadd!(sp.lateUpperBeta, sp.lateUpper, sp.lateUpperAlpha * medianPrice);
+        medianPrice = sp.ring_lateLowerIdx_derived[sp.ringPos_lateLowerIdx];
+        sp.lateLower = fmadd!(sp.lateLowerBeta, sp.lateLower, sp.lateLowerAlpha * medianPrice);
+        medianPrice = (inHigh + inLow) / 2.0;
+        sp.nowUpper = fmadd!(sp.nowUpperBeta, sp.nowUpper, sp.nowUpperAlpha * medianPrice);
+        sp.nowLower = fmadd!(sp.nowLowerBeta, sp.nowLower, sp.nowLowerAlpha * medianPrice);
+        *outUpper = (sp.lateUpper - sp.nowUpper).abs();
+        spread = sp.lateLower - sp.nowLower;
+        negSpread = sp.nowLower - sp.lateLower;
+        *outLower = if spread < negSpread { spread } else { negSpread };
+        sp.cur_outUpper = *outUpper;
+        sp.cur_outLower = *outLower;
+        ringPosL_lateLowerIdx = sp.ringPos_lateLowerIdx;
+        sp.ring_lateLowerIdx_derived[ringPosL_lateLowerIdx] = medianPrice;
+        ringPosL_lateLowerIdx = ringPosL_lateLowerIdx + 1;
+        if ringPosL_lateLowerIdx >= sp.ringCap_lateLowerIdx {
+            ringPosL_lateLowerIdx = 0;
         }
-        sp.lagPos2 = lagPosL2;
-        lagCapL3 = sp.lagCap3;
-        lagPosL3 = sp.lagPos3;
-        sp.lagBuf3[lagPosL3] = lagIn3;
-        lagPosL3 = lagPosL3 + 1;
-        if lagPosL3 >= lagCapL3 {
-            lagPosL3 = 0;
+        sp.ringPos_lateLowerIdx = ringPosL_lateLowerIdx;
+        ringPosL_lateUpperIdx = sp.ringPos_lateUpperIdx;
+        sp.ring_lateUpperIdx_derived[ringPosL_lateUpperIdx] = medianPrice;
+        ringPosL_lateUpperIdx = ringPosL_lateUpperIdx + 1;
+        if ringPosL_lateUpperIdx >= sp.ringCap_lateUpperIdx {
+            ringPosL_lateUpperIdx = 0;
         }
-        sp.lagPos3 = lagPosL3;
-        *outUpper = cur_outUpper;
-        *outLower = cur_outLower;
-        Ok((*outUpper, *outLower))
+        sp.ringPos_lateUpperIdx = ringPosL_lateUpperIdx;
+        (*outUpper, *outLower)
     }
 
     /// The single whole-history transcription behind [`Core::gator_open_internal`]
     /// (stride 0, scalar sink) and [`Core::gator_open_and_fill`] (stride 1, caller slices).
     pub(crate) fn gator_open_impl(
+        &self, inHigh: &[f64], inLow: &[f64], startIdx: usize, optInJawPeriod: i32, optInJawShift: i32, optInTeethPeriod: i32, optInTeethShift: i32, optInLipsPeriod: i32, optInLipsShift: i32, outBegIdx: &mut usize, outNBElement: &mut usize, outUpper: &mut [f64], outLower: &mut [f64], outStride: usize,
+    ) -> Result<GatorStream, RetCode> {
+        #[cfg(target_arch = "x86_64")]
+        return ta_lib_dispatch::dispatch_fma!(self, gator_open_impl_fma, gator_open_impl_scalar, (inHigh, inLow, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower, outStride));
+        #[cfg(not(target_arch = "x86_64"))]
+        self.gator_open_impl_scalar(inHigh, inLow, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower, outStride)
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "fma")]
+    fn gator_open_impl_fma(
+        &self, inHigh: &[f64], inLow: &[f64], startIdx: usize, optInJawPeriod: i32, optInJawShift: i32, optInTeethPeriod: i32, optInTeethShift: i32, optInLipsPeriod: i32, optInLipsShift: i32, outBegIdx: &mut usize, outNBElement: &mut usize, outUpper: &mut [f64], outLower: &mut [f64], outStride: usize,
+    ) -> Result<GatorStream, RetCode> {
+        self.gator_open_impl_scalar(inHigh, inLow, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower, outStride)
+    }
+
+    #[inline(always)]
+    fn gator_open_impl_scalar(
         &self, inHigh: &[f64], inLow: &[f64], startIdx: usize, mut optInJawPeriod: i32, mut optInJawShift: i32, mut optInTeethPeriod: i32, mut optInTeethShift: i32, mut optInLipsPeriod: i32, mut optInLipsShift: i32, outBegIdx: &mut usize, outNBElement: &mut usize, outUpper: &mut [f64], outLower: &mut [f64], outStride: usize,
     ) -> Result<GatorStream, RetCode> {
         if inHigh.len() > Self::INDEX_MAX + 1 {
@@ -664,227 +827,233 @@ impl Core {
         }
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
-        let mut owned_sc_outUpper: Vec<f64> =
-            if outStride == 1 { Vec::new() } else { vec![0.0_f64; historyLen] };
-        let sc_outUpper: &mut [f64] =
-            if outStride == 1 { &mut *outUpper } else { &mut owned_sc_outUpper };
-        let mut owned_sc_outLower: Vec<f64> =
-            if outStride == 1 { Vec::new() } else { vec![0.0_f64; historyLen] };
-        let sc_outLower: &mut [f64] =
-            if outStride == 1 { &mut *outLower } else { &mut owned_sc_outLower };
-        let mut lagPos0: usize = 0;
-        let mut lagCap0: usize = 0;
-        let mut lagBuf0: Vec<f64> = Vec::new();
-        let mut lagPos1: usize = 0;
-        let mut lagCap1: usize = 0;
-        let mut lagBuf1: Vec<f64> = Vec::new();
-        let mut lagPos2: usize = 0;
-        let mut lagCap2: usize = 0;
-        let mut lagBuf2: Vec<f64> = Vec::new();
-        let mut lagPos3: usize = 0;
-        let mut lagCap3: usize = 0;
-        let mut lagBuf3: Vec<f64> = Vec::new();
-        let mut lagD0_0: i64 = 0;
-        let mut lagD1_0: i64 = 0;
-        let mut lagD2_0: i64 = 0;
-        let mut lagD3_0: i64 = 0;
-        let mut lagNb0: i64 = 0;
-        let mut lagNb1: i64 = 0;
-        let mut lagNb2: i64 = 0;
-        let mut lagNb3: i64 = 0;
+        let mut today: usize = 0_usize;
         let mut i: usize = 0_usize;
-        let mut nbElement: usize = 0_usize;
-        let mut maxBack: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
-        let mut mpStartIdx: usize = 0_usize;
-        let mut localStart: usize = 0_usize;
-        let mut localEnd: usize = 0_usize;
-        let mut backJaw: usize = 0_usize;
-        let mut backTeethUpper: usize = 0_usize;
-        let mut backTeethLower: usize = 0_usize;
-        let mut backLips: usize = 0_usize;
-        let mut tempBegIdx: usize = 0_usize;
-        let mut tempNbElement: usize = 0_usize;
-        let mut tempMP: Vec<f64> = Vec::new();
-        let mut tempA: Vec<f64> = Vec::new();
-        let mut tempB: Vec<f64> = Vec::new();
+        let mut backUpper: usize = 0_usize;
+        let mut backLower: usize = 0_usize;
+        let mut lateUpperIdx: usize = 0_usize;
+        let mut lateLowerIdx: usize = 0_usize;
+        let mut lateUpperPeriod: usize = 0_usize;
+        let mut nowUpperPeriod: usize = 0_usize;
+        let mut lateLowerPeriod: usize = 0_usize;
+        let mut nowLowerPeriod: usize = 0_usize;
+        let mut medianPrice: f64 = 0.0_f64;
+        let mut periodTotal: f64 = 0.0_f64;
+        let mut lateUpper: f64 = 0.0_f64;
+        let mut lateUpperAlpha: f64 = 0.0_f64;
+        let mut lateUpperBeta: f64 = 0.0_f64;
+        let mut nowUpper: f64 = 0.0_f64;
+        let mut nowUpperAlpha: f64 = 0.0_f64;
+        let mut nowUpperBeta: f64 = 0.0_f64;
+        let mut lateLower: f64 = 0.0_f64;
+        let mut lateLowerAlpha: f64 = 0.0_f64;
+        let mut lateLowerBeta: f64 = 0.0_f64;
+        let mut nowLower: f64 = 0.0_f64;
+        let mut nowLowerAlpha: f64 = 0.0_f64;
+        let mut nowLowerBeta: f64 = 0.0_f64;
+        let mut spread: f64 = 0.0_f64;
+        let mut negSpread: f64 = 0.0_f64;
         lookbackTotal = self.gator_lookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift)?;
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
         // Return before touching anything, so that an input which stops short of
         // endIdx is never read past its end.
-        if lookbackTotal > endIdx {
+        if startIdx > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        if startIdx < lookbackTotal {
-            startIdx = lookbackTotal;
-        }
-        backJaw = 0;
-        backTeethUpper = 0;
+        // In each histogram one line is read back (late) and the other is read at
+        // the output's own bar (now). Both outputs are symmetric in the two.
         if optInJawShift > optInTeethShift {
-            backJaw = (optInJawShift - optInTeethShift) as usize;
+            backUpper = (optInJawShift - optInTeethShift) as usize;
+            lateUpperPeriod = optInJawPeriod as usize;
+            nowUpperPeriod = optInTeethPeriod as usize;
         } else {
-            backTeethUpper = (optInTeethShift - optInJawShift) as usize;
+            backUpper = (optInTeethShift - optInJawShift) as usize;
+            lateUpperPeriod = optInTeethPeriod as usize;
+            nowUpperPeriod = optInJawPeriod as usize;
         }
-        backTeethLower = 0;
-        backLips = 0;
         if optInTeethShift > optInLipsShift {
-            backTeethLower = (optInTeethShift - optInLipsShift) as usize;
+            backLower = (optInTeethShift - optInLipsShift) as usize;
+            lateLowerPeriod = optInTeethPeriod as usize;
+            nowLowerPeriod = optInLipsPeriod as usize;
         } else {
-            backLips = (optInLipsShift - optInTeethShift) as usize;
+            backLower = (optInLipsShift - optInTeethShift) as usize;
+            lateLowerPeriod = optInLipsPeriod as usize;
+            nowLowerPeriod = optInTeethPeriod as usize;
         }
-        maxBack = backJaw + backTeethUpper;
-        if backTeethLower + backLips > maxBack {
-            maxBack = backTeethLower + backLips;
-        }
-        mpStartIdx = startIdx - lookbackTotal;
-        localStart = lookbackTotal;
-        localEnd = endIdx - mpStartIdx;
-        nbElement = endIdx - startIdx + 1;
-        tempMP = vec![0.0_f64; ((endIdx - mpStartIdx + 1) * 1) as usize];
-        tempA = vec![0.0_f64; ((nbElement + maxBack) * 1) as usize];
-        tempB = vec![0.0_f64; ((nbElement + maxBack) * 1) as usize];
-        // Every price is consumed here, before any output is written: an output
-        // may be aliased onto inHigh or inLow.
-        // Sub-stream 0: medprice over `inHigh, inLow`, warmed from bar 0 up to the
-        // sub-call's own startIdx (the seeding point).
-        let sub0 = self.medprice_open_and_fill_internal(&inHigh[..(endIdx as usize) + 1], &inLow[..(endIdx as usize) + 1], mpStartIdx as usize, &mut tempBegIdx, &mut tempNbElement, &mut tempMP[..])?;
-        // Each leg is its own rma call starting at its read-back bar and seeded at
-        // its own lookback before that, so from a given first output bar neither
-        // histogram depends on the line it does not read; the teeth is therefore
-        // computed once per histogram. A leg read back by `back` bars starts that
-        // many bars early, so element i of its buffer is the bar the output's
-        // element i pairs it with.
-        // Sub-stream 1: rma over `tempMP`, warmed from bar 0 up to the
-        // sub-call's own startIdx (the seeding point).
-        let sub1 = self.rma_open_and_fill_internal(&tempMP[..(localEnd as usize) + 1], (localStart as usize).saturating_sub(backJaw as usize), optInJawPeriod, &mut tempBegIdx, &mut tempNbElement, &mut tempA[..])?;
-        lagNb0 = tempNbElement as i64;
-        // Sub-stream 2: rma over `tempMP`, warmed from bar 0 up to the
-        // sub-call's own startIdx (the seeding point).
-        let sub2 = self.rma_open_and_fill_internal(&tempMP[..(localEnd as usize) + 1], (localStart as usize).saturating_sub(backTeethUpper as usize), optInTeethPeriod, &mut tempBegIdx, &mut tempNbElement, &mut tempB[..])?;
-        lagNb1 = tempNbElement as i64;
-        if (nbElement as i64) < 1 {
-            return Err(RetCode::InsufficientHistory);
-        }
-        lagD0_0 = lagNb0 - (nbElement as i64);
-        if lagD0_0 < 0 || lagD0_0 > lagNb0 - 1 {
-            return Err(RetCode::InternalError);
-        }
-        lagD1_0 = lagNb1 - (nbElement as i64);
-        if lagD1_0 < 0 || lagD1_0 > lagNb1 - 1 {
-            return Err(RetCode::InternalError);
-        }
-        lagCap0 = lagD0_0 as usize;
-        lagBuf0 = vec![0.0_f64; lagCap0.max(1)];
-        {
-            let mut lagI0: usize = 0;
-            while lagI0 < lagCap0 {
-                lagBuf0[lagI0] = tempA[(lagNb0 as usize) - lagCap0 + lagI0];
-                lagI0 += 1;
-            }
-        }
-        lagPos0 = 0;
-        lagCap1 = lagD1_0 as usize;
-        lagBuf1 = vec![0.0_f64; lagCap1.max(1)];
-        {
-            let mut lagI1: usize = 0;
-            while lagI1 < lagCap1 {
-                lagBuf1[lagI1] = tempB[(lagNb1 as usize) - lagCap1 + lagI1];
-                lagI1 += 1;
-            }
-        }
-        lagPos1 = 0;
-        // for( i = 0; i < nbElement; i += 1 )
+        // Each line is exactly TA_RMA over the median price, bit for bit: keep
+        // rma.c's weights, seed order and one-statement step. Each seeds at its own
+        // lookback before the first bar it is read at, so from a given first output
+        // bar neither histogram depends on the line it does not read; the teeth is
+        // therefore advanced once per histogram.
+        lateUpperBeta = ((lateUpperPeriod - 1) as f64) / (lateUpperPeriod as f64);
+        lateUpperAlpha = 1.0 - lateUpperBeta;
+        nowUpperBeta = ((nowUpperPeriod - 1) as f64) / (nowUpperPeriod as f64);
+        nowUpperAlpha = 1.0 - nowUpperBeta;
+        lateLowerBeta = ((lateLowerPeriod - 1) as f64) / (lateLowerPeriod as f64);
+        lateLowerAlpha = 1.0 - lateLowerBeta;
+        nowLowerBeta = ((nowLowerPeriod - 1) as f64) / (nowLowerPeriod as f64);
+        nowLowerAlpha = 1.0 - nowLowerBeta;
+        lateUpperIdx = startIdx - backUpper;
+        lateLowerIdx = startIdx - backLower;
+        today = self.rma_lookback(lateUpperPeriod as i32)?;
+        today = lateUpperIdx - today;
+        periodTotal = 0.0;
+        // for( i = 0; i < lateUpperPeriod; i += 1 )
         i = 0;
-        while i < nbElement {
-            sc_outUpper[i] = (tempA[i] - tempB[i]).abs();
+        while i < lateUpperPeriod {
+            periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+            today += 1;
             i += 1;
         }
-        // Sub-stream 3: rma over `tempMP`, warmed from bar 0 up to the
-        // sub-call's own startIdx (the seeding point).
-        let sub3 = self.rma_open_and_fill_internal(&tempMP[..(localEnd as usize) + 1], (localStart as usize).saturating_sub(backTeethLower as usize), optInTeethPeriod, &mut tempBegIdx, &mut tempNbElement, &mut tempA[..])?;
-        lagNb2 = tempNbElement as i64;
-        // Sub-stream 4: rma over `tempMP`, warmed from bar 0 up to the
-        // sub-call's own startIdx (the seeding point).
-        let sub4 = self.rma_open_and_fill_internal(&tempMP[..(localEnd as usize) + 1], (localStart as usize).saturating_sub(backLips as usize), optInLipsPeriod, &mut tempBegIdx, &mut tempNbElement, &mut tempB[..])?;
-        lagNb3 = tempNbElement as i64;
-        // A zero spread must come out +0.0. Keep the select: gcc folds the literal
-        // 0.0 - fabs(x) into -fabs(x), which is -0.0 there.
-        if (nbElement as i64) < 1 {
-            return Err(RetCode::InsufficientHistory);
+        lateUpper = periodTotal / (lateUpperPeriod as f64);
+        carry!(let lateUpper_c = lateUpper);
+        while today <= lateUpperIdx {
+            medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+            lateUpper = fmadd!(lateUpperBeta, lateUpper @ lateUpper_c, lateUpperAlpha * medianPrice);
+            today += 1;
         }
-        lagD2_0 = lagNb2 - (nbElement as i64);
-        if lagD2_0 < 0 || lagD2_0 > lagNb2 - 1 {
-            return Err(RetCode::InternalError);
-        }
-        lagD3_0 = lagNb3 - (nbElement as i64);
-        if lagD3_0 < 0 || lagD3_0 > lagNb3 - 1 {
-            return Err(RetCode::InternalError);
-        }
-        lagCap2 = lagD2_0 as usize;
-        lagBuf2 = vec![0.0_f64; lagCap2.max(1)];
-        {
-            let mut lagI2: usize = 0;
-            while lagI2 < lagCap2 {
-                lagBuf2[lagI2] = tempA[(lagNb2 as usize) - lagCap2 + lagI2];
-                lagI2 += 1;
-            }
-        }
-        lagPos2 = 0;
-        lagCap3 = lagD3_0 as usize;
-        lagBuf3 = vec![0.0_f64; lagCap3.max(1)];
-        {
-            let mut lagI3: usize = 0;
-            while lagI3 < lagCap3 {
-                lagBuf3[lagI3] = tempB[(lagNb3 as usize) - lagCap3 + lagI3];
-                lagI3 += 1;
-            }
-        }
-        lagPos3 = 0;
-        // for( i = 0; i < nbElement; i += 1 )
+        today = self.rma_lookback(nowUpperPeriod as i32)?;
+        today = startIdx - today;
+        periodTotal = 0.0;
+        // for( i = 0; i < nowUpperPeriod; i += 1 )
         i = 0;
-        while i < nbElement {
-            sc_outLower[i] = if tempA[i] < tempB[i] { tempA[i] - tempB[i] } else { tempB[i] - tempA[i] };
+        while i < nowUpperPeriod {
+            periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+            today += 1;
             i += 1;
+        }
+        nowUpper = periodTotal / (nowUpperPeriod as f64);
+        carry!(let nowUpper_c = nowUpper);
+        while today <= startIdx {
+            medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+            nowUpper = fmadd!(nowUpperBeta, nowUpper @ nowUpper_c, nowUpperAlpha * medianPrice);
+            today += 1;
+        }
+        today = self.rma_lookback(lateLowerPeriod as i32)?;
+        today = lateLowerIdx - today;
+        periodTotal = 0.0;
+        // for( i = 0; i < lateLowerPeriod; i += 1 )
+        i = 0;
+        while i < lateLowerPeriod {
+            periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+            today += 1;
+            i += 1;
+        }
+        lateLower = periodTotal / (lateLowerPeriod as f64);
+        carry!(let lateLower_c = lateLower);
+        while today <= lateLowerIdx {
+            medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+            lateLower = fmadd!(lateLowerBeta, lateLower @ lateLower_c, lateLowerAlpha * medianPrice);
+            today += 1;
+        }
+        today = self.rma_lookback(nowLowerPeriod as i32)?;
+        today = startIdx - today;
+        periodTotal = 0.0;
+        // for( i = 0; i < nowLowerPeriod; i += 1 )
+        i = 0;
+        while i < nowLowerPeriod {
+            periodTotal += (inHigh[today] + inLow[today]) / 2.0;
+            today += 1;
+            i += 1;
+        }
+        nowLower = periodTotal / (nowLowerPeriod as f64);
+        carry!(let nowLower_c = nowLower);
+        while today <= startIdx {
+            medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+            nowLower = fmadd!(nowLowerBeta, nowLower @ nowLower_c, nowLowerAlpha * medianPrice);
+            today += 1;
+        }
+        // An output may be aliased onto inHigh or inLow: no store lands on a bar
+        // still to be read. A zero spread must come out +0.0. Keep the select: gcc
+        // folds the literal 0.0 - fabs(x) into -fabs(x), which is -0.0 there. The
+        // smaller of the two differences is a single min; choosing which one to
+        // compute is a branch.
+        outUpper[0] = (lateUpper - nowUpper).abs();
+        spread = lateLower - nowLower;
+        negSpread = nowLower - lateLower;
+        outLower[0] = if spread < negSpread { spread } else { negSpread };
+        outIdx = 1;
+        lateUpperIdx += 1;
+        lateLowerIdx += 1;
+        carry!(let lateUpper_c = lateUpper);
+        carry!(let lateLower_c = lateLower);
+        carry!(let nowUpper_c = nowUpper);
+        carry!(let nowLower_c = nowLower);
+        while today <= endIdx {
+            medianPrice = (inHigh[lateUpperIdx] + inLow[lateUpperIdx]) / 2.0;
+            lateUpper = fmadd!(lateUpperBeta, lateUpper @ lateUpper_c, lateUpperAlpha * medianPrice);
+            lateUpperIdx += 1;
+            medianPrice = (inHigh[lateLowerIdx] + inLow[lateLowerIdx]) / 2.0;
+            lateLower = fmadd!(lateLowerBeta, lateLower @ lateLower_c, lateLowerAlpha * medianPrice);
+            lateLowerIdx += 1;
+            medianPrice = (inHigh[today] + inLow[today]) / 2.0;
+            nowUpper = fmadd!(nowUpperBeta, nowUpper @ nowUpper_c, nowUpperAlpha * medianPrice);
+            nowLower = fmadd!(nowLowerBeta, nowLower @ nowLower_c, nowLowerAlpha * medianPrice);
+            today += 1;
+            outUpper[outIdx * outStride] = (lateUpper - nowUpper).abs();
+            spread = lateLower - nowLower;
+            negSpread = nowLower - lateLower;
+            outLower[outIdx * outStride] = if spread < negSpread { spread } else { negSpread };
+            outIdx += 1;
         }
         *outBegIdx = startIdx;
-        *outNBElement = nbElement;
+        *outNBElement = outIdx;
 
-        // Capture the live producer state + sub handles.
-        if *outNBElement < 1 {
-            return Err(RetCode::InsufficientHistory);
+        // Capture the live batch state into the handle.
+        let cap_lateLowerIdx: i64 = (today as i64) - (lateLowerIdx as i64);
+        if cap_lateLowerIdx < 0 || cap_lateLowerIdx > historyLen as i64 {
+            return Err(RetCode::InternalError);
         }
-        let mut state = GatorStreamState {
-            cur_outUpper: 0.0_f64,
-            cur_outLower: 0.0_f64,
-            sub0,
-            sub1,
-            sub2,
-            sub3,
-            sub4,
-            lagPos0,
-            lagCap0,
-            lagBuf0,
-            lagPos1,
-            lagCap1,
-            lagBuf1,
-            lagPos2,
-            lagCap2,
-            lagBuf2,
-            lagPos3,
-            lagCap3,
-            lagBuf3,
+        let allocN_lateLowerIdx: usize = if cap_lateLowerIdx > 0 { cap_lateLowerIdx as usize } else { 1 };
+        let mut ring_lateLowerIdx_derived: Vec<f64> = vec![0.0_f64; allocN_lateLowerIdx];
+        {
+            let mut fillJ: usize = historyLen - cap_lateLowerIdx as usize;
+            while fillJ < historyLen {
+                ring_lateLowerIdx_derived[fillJ - (historyLen - cap_lateLowerIdx as usize)] = (inHigh[fillJ] + inLow[fillJ]) / 2.0;
+                fillJ += 1;
+            }
+        }
+        let cap_lateUpperIdx: i64 = (today as i64) - (lateUpperIdx as i64);
+        if cap_lateUpperIdx < 0 || cap_lateUpperIdx > historyLen as i64 {
+            return Err(RetCode::InternalError);
+        }
+        let allocN_lateUpperIdx: usize = if cap_lateUpperIdx > 0 { cap_lateUpperIdx as usize } else { 1 };
+        let mut ring_lateUpperIdx_derived: Vec<f64> = vec![0.0_f64; allocN_lateUpperIdx];
+        {
+            let mut fillJ: usize = historyLen - cap_lateUpperIdx as usize;
+            while fillJ < historyLen {
+                ring_lateUpperIdx_derived[fillJ - (historyLen - cap_lateUpperIdx as usize)] = (inHigh[fillJ] + inLow[fillJ]) / 2.0;
+                fillJ += 1;
+            }
+        }
+        let state = GatorStreamState {
+            lateUpper,
+            lateUpperAlpha,
+            lateUpperBeta,
+            nowUpper,
+            nowUpperAlpha,
+            nowUpperBeta,
+            lateLower,
+            lateLowerAlpha,
+            lateLowerBeta,
+            nowLower,
+            nowLowerAlpha,
+            nowLowerBeta,
+            cur_outUpper: outUpper[(*outNBElement - 1) * outStride],
+            cur_outLower: outLower[(*outNBElement - 1) * outStride],
+            ringPos_lateLowerIdx: 0_usize,
+            ringCap_lateLowerIdx: cap_lateLowerIdx as usize,
+            ring_lateLowerIdx_derived,
+            ringPos_lateUpperIdx: 0_usize,
+            ringCap_lateUpperIdx: cap_lateUpperIdx as usize,
+            ring_lateUpperIdx_derived,
         };
-        state.cur_outUpper = sc_outUpper[*outNBElement - 1];
-        state.cur_outLower = sc_outLower[*outNBElement - 1];
-        if outStride != 1 && *outNBElement > 0 {
-            let last_sc_outUpper = sc_outUpper[*outNBElement - 1];
-            outUpper[0] = last_sc_outUpper;
-        }
-        if outStride != 1 && *outNBElement > 0 {
-            let last_sc_outLower = sc_outLower[*outNBElement - 1];
-            outLower[0] = last_sc_outLower;
-        }
         Ok(GatorStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
 
@@ -1029,15 +1198,27 @@ impl GatorStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_GATOR_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64) -> Result<(f64, f64), RetCode> {
+        #[cfg(target_arch = "x86_64")]
+        return ta_lib_dispatch::dispatch_fma!(self, update_fma, update_scalar, (inHigh, inLow));
+        #[cfg(not(target_arch = "x86_64"))]
+        self.update_scalar(inHigh, inLow)
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "fma")]
+    fn update_fma(&mut self, inHigh: f64, inLow: f64) -> Result<(f64, f64), RetCode> {
+        self.update_scalar(inHigh, inLow)
+    }
+
+    #[inline(always)]
+    fn update_scalar(&mut self, inHigh: f64, inLow: f64) -> Result<(f64, f64), RetCode> {
         if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let (outUpper, outLower) = Core::gator_step_impl(&mut self.state, inHigh, inLow)?;
-        self.state.cur_outUpper = outUpper;
-        self.state.cur_outLower = outLower;
+        let (outUpper, outLower) = Core::gator_step_impl(&mut self.state, inHigh, inLow);
         self.out.count += 1;
         Ok((outUpper, outLower))
     }
@@ -1065,44 +1246,36 @@ impl GatorStream {
             let sp = &self.state;
             let outUpper = &mut outUpper;
             let outLower = &mut outLower;
-            let mut cur_tempMP: f64 = 0.0_f64;
-            let mut cur_tempA: f64 = 0.0_f64;
-            let mut cur_tempB: f64 = 0.0_f64;
-            let mut cur_outUpper: f64 = 0.0_f64;
-            let mut cur_outLower: f64 = 0.0_f64;
-            let mut lagIn0: f64 = 0.0_f64;
-            let mut lagTap0_0: f64 = 0.0_f64;
-            let mut lagIn1: f64 = 0.0_f64;
-            let mut lagTap1_0: f64 = 0.0_f64;
-            let mut lagIn2: f64 = 0.0_f64;
-            let mut lagTap2_0: f64 = 0.0_f64;
-            let mut lagIn3: f64 = 0.0_f64;
-            let mut lagTap3_0: f64 = 0.0_f64;
-
-            // Pipeline the new bar through the sub-streams (batch tail order).
-            cur_tempMP = sp.sub0.peek(inHigh, inLow)?;
-            cur_tempA = sp.sub1.peek(cur_tempMP)?;
-            lagIn0 = cur_tempA;
-            cur_tempB = sp.sub2.peek(cur_tempMP)?;
-            lagIn1 = cur_tempB;
-            // Combine map (batch tail, per bar).
-            lagTap0_0 = sp.lagBuf0[sp.lagPos0];
-            lagTap0_0 = if sp.lagCap0 == 0 { lagIn0 } else { lagTap0_0 };
-            lagTap1_0 = sp.lagBuf1[sp.lagPos1];
-            lagTap1_0 = if sp.lagCap1 == 0 { lagIn1 } else { lagTap1_0 };
-            cur_outUpper = (lagTap0_0 - lagTap1_0).abs();
-            cur_tempA = sp.sub3.peek(cur_tempMP)?;
-            lagIn2 = cur_tempA;
-            cur_tempB = sp.sub4.peek(cur_tempMP)?;
-            lagIn3 = cur_tempB;
-            // Combine map (batch tail, per bar).
-            lagTap2_0 = sp.lagBuf2[sp.lagPos2];
-            lagTap2_0 = if sp.lagCap2 == 0 { lagIn2 } else { lagTap2_0 };
-            lagTap3_0 = sp.lagBuf3[sp.lagPos3];
-            lagTap3_0 = if sp.lagCap3 == 0 { lagIn3 } else { lagTap3_0 };
-            cur_outLower = if lagTap2_0 < lagTap3_0 { lagTap2_0 - lagTap3_0 } else { lagTap3_0 - lagTap2_0 };
-            *outUpper = cur_outUpper;
-            *outLower = cur_outLower;
+            let mut medianPrice: f64 = 0.0_f64;
+            let mut spread: f64 = 0.0_f64;
+            let mut negSpread: f64 = 0.0_f64;
+            let mut lateLower = sp.lateLower;
+            let mut lateUpper = sp.lateUpper;
+            let mut nowLower = sp.nowLower;
+            let mut nowUpper = sp.nowUpper;
+            let mut pkSlot0: usize = usize::MAX;
+            let mut pkVal0: f64 = 0.0_f64;
+            let mut pkSlot1: usize = usize::MAX;
+            let mut pkVal1: f64 = 0.0_f64;
+            if sp.ringCap_lateLowerIdx == 0 {
+                pkSlot0 = 0;
+                pkVal0 = (inHigh + inLow) / 2.0;
+            }
+            if sp.ringCap_lateUpperIdx == 0 {
+                pkSlot1 = 0;
+                pkVal1 = (inHigh + inLow) / 2.0;
+            }
+            medianPrice = if (sp.ringPos_lateUpperIdx as usize) != pkSlot1 { sp.ring_lateUpperIdx_derived[sp.ringPos_lateUpperIdx] } else { pkVal1 };
+            lateUpper = fmadd!(sp.lateUpperBeta, lateUpper, sp.lateUpperAlpha * medianPrice);
+            medianPrice = if (sp.ringPos_lateLowerIdx as usize) != pkSlot0 { sp.ring_lateLowerIdx_derived[sp.ringPos_lateLowerIdx] } else { pkVal0 };
+            lateLower = fmadd!(sp.lateLowerBeta, lateLower, sp.lateLowerAlpha * medianPrice);
+            medianPrice = (inHigh + inLow) / 2.0;
+            nowUpper = fmadd!(sp.nowUpperBeta, nowUpper, sp.nowUpperAlpha * medianPrice);
+            nowLower = fmadd!(sp.nowLowerBeta, nowLower, sp.nowLowerAlpha * medianPrice);
+            *outUpper = (lateUpper - nowUpper).abs();
+            spread = lateLower - nowLower;
+            negSpread = nowLower - lateLower;
+            *outLower = if spread < negSpread { spread } else { negSpread };
         }
         Ok((outUpper, outLower))
     }

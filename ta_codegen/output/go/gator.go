@@ -8,6 +8,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) gatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift int32) int32 {
 	if optInJawPeriod == IntegerDefault {
 		optInJawPeriod = 13
@@ -76,20 +80,34 @@ func (c *Core) gatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, op
 }
 
 func (c *Core) gatorImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift int32, outBegIdx, outNBElement *int32, outUpper, outLower []float64) RetCode {
+	var today int32
 	var i int32
-	var nbElement int32
-	var maxBack int32
+	var outIdx int32
 	var lookbackTotal int32
-	var mpStartIdx int32
-	var localStart int32
-	var localEnd int32
-	var backJaw int32
-	var backTeethUpper int32
-	var backTeethLower int32
-	var backLips int32
-	var tempMP []float64
-	var tempA []float64
-	var tempB []float64
+	var backUpper int32
+	var backLower int32
+	var lateUpperIdx int32
+	var lateLowerIdx int32
+	var lateUpperPeriod int32
+	var nowUpperPeriod int32
+	var lateLowerPeriod int32
+	var nowLowerPeriod int32
+	var medianPrice float64
+	var periodTotal float64
+	var lateUpper float64
+	var lateUpperAlpha float64
+	var lateUpperBeta float64
+	var nowUpper float64
+	var nowUpperAlpha float64
+	var nowUpperBeta float64
+	var lateLower float64
+	var lateLowerAlpha float64
+	var lateLowerBeta float64
+	var nowLower float64
+	var nowLowerAlpha float64
+	var nowLowerBeta float64
+	var spread float64
+	var negSpread float64
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -130,81 +148,166 @@ func (c *Core) gatorImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInJ
 		return BadParam
 	}
 	lookbackTotal = c.gatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift)
-	if lookbackTotal > endIdx {
+	if startIdx < lookbackTotal {
+		startIdx = lookbackTotal
+	}
+	if startIdx > endIdx {
 		*outBegIdx = 0
 		*outNBElement = 0
 		return Success
 	}
-	if startIdx < lookbackTotal {
-		startIdx = lookbackTotal
-	}
-	backJaw = 0
-	backTeethUpper = 0
 	if optInJawShift > optInTeethShift {
-		backJaw = optInJawShift - optInTeethShift
+		backUpper = optInJawShift - optInTeethShift
+		lateUpperPeriod = optInJawPeriod
+		nowUpperPeriod = optInTeethPeriod
 	} else {
-		backTeethUpper = optInTeethShift - optInJawShift
+		backUpper = optInTeethShift - optInJawShift
+		lateUpperPeriod = optInTeethPeriod
+		nowUpperPeriod = optInJawPeriod
 	}
-	backTeethLower = 0
-	backLips = 0
 	if optInTeethShift > optInLipsShift {
-		backTeethLower = optInTeethShift - optInLipsShift
+		backLower = optInTeethShift - optInLipsShift
+		lateLowerPeriod = optInTeethPeriod
+		nowLowerPeriod = optInLipsPeriod
 	} else {
-		backLips = optInLipsShift - optInTeethShift
+		backLower = optInLipsShift - optInTeethShift
+		lateLowerPeriod = optInLipsPeriod
+		nowLowerPeriod = optInTeethPeriod
 	}
-	maxBack = backJaw + backTeethUpper
-	if backTeethLower+backLips > maxBack {
-		maxBack = backTeethLower + backLips
-	}
-	mpStartIdx = startIdx - lookbackTotal
-	localStart = lookbackTotal
-	localEnd = endIdx - mpStartIdx
-	nbElement = endIdx - startIdx + 1
-	tempMP = make([]float64, endIdx-mpStartIdx+1)
-	tempA = make([]float64, nbElement+maxBack)
-	tempB = make([]float64, nbElement+maxBack)
-	_, _E0 := c.MEDPRICE(int(mpStartIdx), int(endIdx), inHigh, inLow, tempMP)
-	if _E0 != nil {
-		return _E0.(RetCode)
-	}
-	_, _E1 := c.RMA(int(localStart-backJaw), int(localEnd), tempMP, int(optInJawPeriod), tempA)
-	if _E1 != nil {
-		return _E1.(RetCode)
-	}
-	_, _E2 := c.RMA(int(localStart-backTeethUpper), int(localEnd), tempMP, int(optInTeethPeriod), tempB)
-	if _E2 != nil {
-		return _E2.(RetCode)
-	}
+	lateUpperBeta = float64(lateUpperPeriod-1) / float64(lateUpperPeriod)
+	lateUpperAlpha = 1.0 - lateUpperBeta
+	nowUpperBeta = float64(nowUpperPeriod-1) / float64(nowUpperPeriod)
+	nowUpperAlpha = 1.0 - nowUpperBeta
+	lateLowerBeta = float64(lateLowerPeriod-1) / float64(lateLowerPeriod)
+	lateLowerAlpha = 1.0 - lateLowerBeta
+	nowLowerBeta = float64(nowLowerPeriod-1) / float64(nowLowerPeriod)
+	nowLowerAlpha = 1.0 - nowLowerBeta
+	lateUpperIdx = startIdx - backUpper
+	lateLowerIdx = startIdx - backLower
+	today = c.rmaLookback(lateUpperPeriod)
+	today = lateUpperIdx - today
+	periodTotal = 0.0
 	i = 0
-	if _n3 := int(nbElement) - int(i); _n3 > 0 {
-		_r5 := outUpper[i:][:_n3]
-		for _k4 := range _r5 {
-			_r5[_k4] = math.Abs(tempA[i+int32(_k4)] - tempB[i+int32(_k4)])
+	if _n0 := int(lateUpperPeriod) - int(i); _n0 > 0 {
+		_r2 := inHigh[today:][:_n0]
+		_r3 := inLow[today:][:_n0]
+		for _k1 := range _r2 {
+			periodTotal += (_r2[_k1] + _r3[_k1]) / 2.0
+		}
+		today += int32(_n0)
+	}
+	lateUpper = periodTotal / float64(lateUpperPeriod)
+	if _n4 := int(lateUpperIdx) - int(today) + 1; _n4 > 0 {
+		_r6 := inHigh[today:][:_n4]
+		_r7 := inLow[today:][:_n4]
+		for _k5 := range _r6 {
+			medianPrice = (_r6[_k5] + _r7[_k5]) / 2.0
+			lateUpper = math.FMA(lateUpperBeta, lateUpper, float64(lateUpperAlpha*medianPrice))
 		}
 	}
-	_, _E6 := c.RMA(int(localStart-backTeethLower), int(localEnd), tempMP, int(optInTeethPeriod), tempA)
-	if _E6 != nil {
-		return _E6.(RetCode)
-	}
-	_, _E7 := c.RMA(int(localStart-backLips), int(localEnd), tempMP, int(optInLipsPeriod), tempB)
-	if _E7 != nil {
-		return _E7.(RetCode)
-	}
+	today = c.rmaLookback(nowUpperPeriod)
+	today = startIdx - today
+	periodTotal = 0.0
 	i = 0
-	if _n8 := int(nbElement) - int(i); _n8 > 0 {
-		_r10 := outLower[i:][:_n8]
+	if _n8 := int(nowUpperPeriod) - int(i); _n8 > 0 {
+		_r10 := inHigh[today:][:_n8]
+		_r11 := inLow[today:][:_n8]
 		for _k9 := range _r10 {
-			var _T11 float64
-			if tempA[i+int32(_k9)] < tempB[i+int32(_k9)] {
-				_T11 = tempA[i+int32(_k9)] - tempB[i+int32(_k9)]
-			} else {
-				_T11 = tempB[i+int32(_k9)] - tempA[i+int32(_k9)]
-			}
-			_r10[_k9] = _T11
+			periodTotal += (_r10[_k9] + _r11[_k9]) / 2.0
 		}
+		today += int32(_n8)
+	}
+	nowUpper = periodTotal / float64(nowUpperPeriod)
+	if _n12 := int(startIdx) - int(today) + 1; _n12 > 0 {
+		_r14 := inHigh[today:][:_n12]
+		_r15 := inLow[today:][:_n12]
+		for _k13 := range _r14 {
+			medianPrice = (_r14[_k13] + _r15[_k13]) / 2.0
+			nowUpper = math.FMA(nowUpperBeta, nowUpper, float64(nowUpperAlpha*medianPrice))
+		}
+	}
+	today = c.rmaLookback(lateLowerPeriod)
+	today = lateLowerIdx - today
+	periodTotal = 0.0
+	i = 0
+	if _n16 := int(lateLowerPeriod) - int(i); _n16 > 0 {
+		_r18 := inHigh[today:][:_n16]
+		_r19 := inLow[today:][:_n16]
+		for _k17 := range _r18 {
+			periodTotal += (_r18[_k17] + _r19[_k17]) / 2.0
+		}
+		today += int32(_n16)
+	}
+	lateLower = periodTotal / float64(lateLowerPeriod)
+	if _n20 := int(lateLowerIdx) - int(today) + 1; _n20 > 0 {
+		_r22 := inHigh[today:][:_n20]
+		_r23 := inLow[today:][:_n20]
+		for _k21 := range _r22 {
+			medianPrice = (_r22[_k21] + _r23[_k21]) / 2.0
+			lateLower = math.FMA(lateLowerBeta, lateLower, float64(lateLowerAlpha*medianPrice))
+		}
+	}
+	today = c.rmaLookback(nowLowerPeriod)
+	today = startIdx - today
+	periodTotal = 0.0
+	i = 0
+	if _n24 := int(nowLowerPeriod) - int(i); _n24 > 0 {
+		_r26 := inHigh[today:][:_n24]
+		_r27 := inLow[today:][:_n24]
+		for _k25 := range _r26 {
+			periodTotal += (_r26[_k25] + _r27[_k25]) / 2.0
+		}
+		today += int32(_n24)
+	}
+	nowLower = periodTotal / float64(nowLowerPeriod)
+	if _n28 := int(startIdx) - int(today) + 1; _n28 > 0 {
+		_r30 := inHigh[today:][:_n28]
+		_r31 := inLow[today:][:_n28]
+		for _k29 := range _r30 {
+			medianPrice = (_r30[_k29] + _r31[_k29]) / 2.0
+			nowLower = math.FMA(nowLowerBeta, nowLower, float64(nowLowerAlpha*medianPrice))
+		}
+		today += int32(_n28)
+	}
+	outUpper[0] = math.Abs(lateUpper - nowUpper)
+	spread = lateLower - nowLower
+	negSpread = nowLower - lateLower
+	var _T32 float64
+	if spread < negSpread {
+		_T32 = spread
+	} else {
+		_T32 = negSpread
+	}
+	outLower[0] = _T32
+	outIdx = 1
+	lateUpperIdx += 1
+	lateLowerIdx += 1
+	if _n33 := int(endIdx) - int(today) + 1; _n33 > 0 {
+		_r35 := inHigh[lateUpperIdx:][:_n33]
+		_r36 := inLow[lateUpperIdx:][:_n33]
+		_r37 := inHigh[lateLowerIdx:][:_n33]
+		_r38 := inLow[lateLowerIdx:][:_n33]
+		_r39 := inHigh[today:][:_n33]
+		_r40 := inLow[today:][:_n33]
+		_r41 := outUpper[outIdx:][:_n33]
+		_r42 := outLower[outIdx:][:_n33]
+		for _k34 := range _r35 {
+			medianPrice = (_r35[_k34] + _r36[_k34]) / 2.0
+			lateUpper = math.FMA(lateUpperBeta, lateUpper, float64(lateUpperAlpha*medianPrice))
+			medianPrice = (_r37[_k34] + _r38[_k34]) / 2.0
+			lateLower = math.FMA(lateLowerBeta, lateLower, float64(lateLowerAlpha*medianPrice))
+			medianPrice = (_r39[_k34] + _r40[_k34]) / 2.0
+			nowUpper = math.FMA(nowUpperBeta, nowUpper, float64(nowUpperAlpha*medianPrice))
+			nowLower = math.FMA(nowLowerBeta, nowLower, float64(nowLowerAlpha*medianPrice))
+			_r41[_k34] = math.Abs(lateUpper - nowUpper)
+			spread = lateLower - nowLower
+			negSpread = nowLower - lateLower
+			_r42[_k34] = selF(spread < negSpread, spread, negSpread)
+		}
+		outIdx += int32(_n33)
 	}
 	*outBegIdx = startIdx
-	*outNBElement = nbElement
+	*outNBElement = outIdx
 	return Success
 }
 
@@ -412,34 +515,35 @@ func (c *Core) GATOR(startIdx, endIdx int, inHigh, inLow []float64, optInJawPeri
 //
 // A stream belongs to one goroutine; [GATORStream.Clone] forks it.
 type GATORStream struct {
-	core             *Core
-	optInJawPeriod   int32
-	optInJawShift    int32
-	optInTeethPeriod int32
-	optInTeethShift  int32
-	optInLipsPeriod  int32
-	optInLipsShift   int32
-	cur_outUpper     float64
-	cur_outLower     float64
-	lagPos0          int32
-	lagCap0          int32
-	lagBuf0          []float64
-	lagPos1          int32
-	lagCap1          int32
-	lagBuf1          []float64
-	lagPos2          int32
-	lagCap2          int32
-	lagBuf2          []float64
-	lagPos3          int32
-	lagCap3          int32
-	lagBuf3          []float64
-	sub0             *MEDPRICEStream
-	sub1             *RMAStream
-	sub2             *RMAStream
-	sub3             *RMAStream
-	sub4             *RMAStream
-	outRangeBegIdx   int
-	outRangeCount    int
+	core                      *Core
+	optInJawPeriod            int32
+	optInJawShift             int32
+	optInTeethPeriod          int32
+	optInTeethShift           int32
+	optInLipsPeriod           int32
+	optInLipsShift            int32
+	lateUpper                 float64
+	lateUpperAlpha            float64
+	lateUpperBeta             float64
+	nowUpper                  float64
+	nowUpperAlpha             float64
+	nowUpperBeta              float64
+	lateLower                 float64
+	lateLowerAlpha            float64
+	lateLowerBeta             float64
+	nowLower                  float64
+	nowLowerAlpha             float64
+	nowLowerBeta              float64
+	ringPos_lateLowerIdx      int32
+	ringCap_lateLowerIdx      int32
+	ring_lateLowerIdx_derived []float64
+	ringPos_lateUpperIdx      int32
+	ringCap_lateUpperIdx      int32
+	ring_lateUpperIdx_derived []float64
+	cur_outUpper              float64
+	cur_outLower              float64
+	outRangeBegIdx            int
+	outRangeCount             int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.GATOR] reports
@@ -470,121 +574,43 @@ func (sp *GATORStream) Update(inHigh, inLow float64) (float64, float64, error) {
 	if (inHigh-inHigh)+(inLow-inLow) != 0 {
 		return 0, 0, BadParam
 	}
-	var cur_tempMP float64
-	var cur_tempA float64
-	var cur_tempB float64
-	var cur_outUpper float64
-	var cur_outLower float64
-	var lagIn0 float64
-	var lagTap0_0 float64
-	var lagIn1 float64
-	var lagTap1_0 float64
-	var lagIn2 float64
-	var lagTap2_0 float64
-	var lagIn3 float64
-	var lagTap3_0 float64
-	var lagCapL0 int32
-	var lagPosL0 int32
-	var lagCapL1 int32
-	var lagPosL1 int32
-	var lagCapL2 int32
-	var lagPosL2 int32
-	var lagCapL3 int32
-	var lagPosL3 int32
-	var subErr error
-	cur_tempMP, subErr = sp.sub0.Update(inHigh, inLow)
-	if subErr != nil {
-		return 0, 0, subErr
-	}
-	cur_tempA, subErr = sp.sub1.Update(cur_tempMP)
-	if subErr != nil {
-		return 0, 0, subErr
-	}
-	lagIn0 = cur_tempA
-	cur_tempB, subErr = sp.sub2.Update(cur_tempMP)
-	if subErr != nil {
-		return 0, 0, subErr
-	}
-	lagIn1 = cur_tempB
-	lagTap0_0 = sp.lagBuf0[sp.lagPos0]
-	var _T4 float64
-	if sp.lagCap0 == 0 {
-		_T4 = lagIn0
-	} else {
-		_T4 = lagTap0_0
-	}
-	lagTap0_0 = _T4
-	lagTap1_0 = sp.lagBuf1[sp.lagPos1]
-	var _T5 float64
-	if sp.lagCap1 == 0 {
-		_T5 = lagIn1
-	} else {
-		_T5 = lagTap1_0
-	}
-	lagTap1_0 = _T5
-	cur_outUpper = math.Abs(lagTap0_0 - lagTap1_0)
-	cur_tempA, subErr = sp.sub3.Update(cur_tempMP)
-	if subErr != nil {
-		return 0, 0, subErr
-	}
-	lagIn2 = cur_tempA
-	cur_tempB, subErr = sp.sub4.Update(cur_tempMP)
-	if subErr != nil {
-		return 0, 0, subErr
-	}
-	lagIn3 = cur_tempB
-	lagTap2_0 = sp.lagBuf2[sp.lagPos2]
-	var _T6 float64
-	if sp.lagCap2 == 0 {
-		_T6 = lagIn2
-	} else {
-		_T6 = lagTap2_0
-	}
-	lagTap2_0 = _T6
-	lagTap3_0 = sp.lagBuf3[sp.lagPos3]
-	var _T7 float64
-	if sp.lagCap3 == 0 {
-		_T7 = lagIn3
-	} else {
-		_T7 = lagTap3_0
-	}
-	lagTap3_0 = _T7
-	cur_outLower = selF(lagTap2_0 < lagTap3_0, lagTap2_0-lagTap3_0, lagTap3_0-lagTap2_0)
-	lagCapL0 = sp.lagCap0
-	lagPosL0 = sp.lagPos0
-	sp.lagBuf0[lagPosL0] = lagIn0
-	lagPosL0 = lagPosL0 + 1
-	if lagPosL0 >= lagCapL0 {
-		lagPosL0 = 0
-	}
-	sp.lagPos0 = lagPosL0
-	lagCapL1 = sp.lagCap1
-	lagPosL1 = sp.lagPos1
-	sp.lagBuf1[lagPosL1] = lagIn1
-	lagPosL1 = lagPosL1 + 1
-	if lagPosL1 >= lagCapL1 {
-		lagPosL1 = 0
-	}
-	sp.lagPos1 = lagPosL1
-	lagCapL2 = sp.lagCap2
-	lagPosL2 = sp.lagPos2
-	sp.lagBuf2[lagPosL2] = lagIn2
-	lagPosL2 = lagPosL2 + 1
-	if lagPosL2 >= lagCapL2 {
-		lagPosL2 = 0
-	}
-	sp.lagPos2 = lagPosL2
-	lagCapL3 = sp.lagCap3
-	lagPosL3 = sp.lagPos3
-	sp.lagBuf3[lagPosL3] = lagIn3
-	lagPosL3 = lagPosL3 + 1
-	if lagPosL3 >= lagCapL3 {
-		lagPosL3 = 0
-	}
-	sp.lagPos3 = lagPosL3
-	sp.cur_outUpper = cur_outUpper
-	sp.cur_outLower = cur_outLower
 	sp.outRangeCount++
+	var medianPrice float64
+	var spread float64
+	var negSpread float64
+	var ringPosL_lateLowerIdx int32
+	var ringPosL_lateUpperIdx int32
+	if sp.ringCap_lateLowerIdx == 0 {
+		sp.ring_lateLowerIdx_derived[0] = (inHigh + inLow) / 2.0
+	}
+	if sp.ringCap_lateUpperIdx == 0 {
+		sp.ring_lateUpperIdx_derived[0] = (inHigh + inLow) / 2.0
+	}
+	medianPrice = sp.ring_lateUpperIdx_derived[sp.ringPos_lateUpperIdx]
+	sp.lateUpper = math.FMA(sp.lateUpperBeta, sp.lateUpper, float64(sp.lateUpperAlpha*medianPrice))
+	medianPrice = sp.ring_lateLowerIdx_derived[sp.ringPos_lateLowerIdx]
+	sp.lateLower = math.FMA(sp.lateLowerBeta, sp.lateLower, float64(sp.lateLowerAlpha*medianPrice))
+	medianPrice = (inHigh + inLow) / 2.0
+	sp.nowUpper = math.FMA(sp.nowUpperBeta, sp.nowUpper, float64(sp.nowUpperAlpha*medianPrice))
+	sp.nowLower = math.FMA(sp.nowLowerBeta, sp.nowLower, float64(sp.nowLowerAlpha*medianPrice))
+	sp.cur_outUpper = math.Abs(sp.lateUpper - sp.nowUpper)
+	spread = sp.lateLower - sp.nowLower
+	negSpread = sp.nowLower - sp.lateLower
+	sp.cur_outLower = selF(spread < negSpread, spread, negSpread)
+	ringPosL_lateLowerIdx = sp.ringPos_lateLowerIdx
+	sp.ring_lateLowerIdx_derived[ringPosL_lateLowerIdx] = medianPrice
+	ringPosL_lateLowerIdx = ringPosL_lateLowerIdx + 1
+	if ringPosL_lateLowerIdx >= sp.ringCap_lateLowerIdx {
+		ringPosL_lateLowerIdx = 0
+	}
+	sp.ringPos_lateLowerIdx = ringPosL_lateLowerIdx
+	ringPosL_lateUpperIdx = sp.ringPos_lateUpperIdx
+	sp.ring_lateUpperIdx_derived[ringPosL_lateUpperIdx] = medianPrice
+	ringPosL_lateUpperIdx = ringPosL_lateUpperIdx + 1
+	if ringPosL_lateUpperIdx >= sp.ringCap_lateUpperIdx {
+		ringPosL_lateUpperIdx = 0
+	}
+	sp.ringPos_lateUpperIdx = ringPosL_lateUpperIdx
 	return sp.cur_outUpper, sp.cur_outLower, nil
 }
 
@@ -594,78 +620,50 @@ func (sp *GATORStream) Peek(inHigh, inLow float64) (float64, float64, error) {
 	if (inHigh-inHigh)+(inLow-inLow) != 0 {
 		return 0, 0, BadParam
 	}
-	var cur_tempMP float64
-	var cur_tempA float64
-	var cur_tempB float64
-	var cur_outUpper float64
+	var medianPrice float64
+	var spread float64
+	var negSpread float64
 	var cur_outLower float64
-	var lagIn0 float64
-	var lagTap0_0 float64
-	var lagIn1 float64
-	var lagTap1_0 float64
-	var lagIn2 float64
-	var lagTap2_0 float64
-	var lagIn3 float64
-	var lagTap3_0 float64
-	var subErr error
-	cur_tempMP, subErr = sp.sub0.Peek(inHigh, inLow)
-	if subErr != nil {
-		return 0, 0, subErr
+	var cur_outUpper float64
+	lateLower := sp.lateLower
+	lateUpper := sp.lateUpper
+	nowLower := sp.nowLower
+	nowUpper := sp.nowUpper
+	pkSlot0 := int32(-1)
+	var pkVal0 float64
+	pkSlot1 := int32(-1)
+	var pkVal1 float64
+	if sp.ringCap_lateLowerIdx == 0 {
+		pkSlot0 = 0
+		pkVal0 = (inHigh + inLow) / 2.0
 	}
-	cur_tempA, subErr = sp.sub1.Peek(cur_tempMP)
-	if subErr != nil {
-		return 0, 0, subErr
+	if sp.ringCap_lateUpperIdx == 0 {
+		pkSlot1 = 0
+		pkVal1 = (inHigh + inLow) / 2.0
 	}
-	lagIn0 = cur_tempA
-	cur_tempB, subErr = sp.sub2.Peek(cur_tempMP)
-	if subErr != nil {
-		return 0, 0, subErr
-	}
-	lagIn1 = cur_tempB
-	lagTap0_0 = sp.lagBuf0[sp.lagPos0]
 	var _T0 float64
-	if sp.lagCap0 == 0 {
-		_T0 = lagIn0
+	if sp.ringPos_lateUpperIdx != pkSlot1 {
+		_T0 = sp.ring_lateUpperIdx_derived[sp.ringPos_lateUpperIdx]
 	} else {
-		_T0 = lagTap0_0
+		_T0 = pkVal1
 	}
-	lagTap0_0 = _T0
-	lagTap1_0 = sp.lagBuf1[sp.lagPos1]
+	medianPrice = _T0
+	lateUpper = math.FMA(sp.lateUpperBeta, lateUpper, float64(sp.lateUpperAlpha*medianPrice))
 	var _T1 float64
-	if sp.lagCap1 == 0 {
-		_T1 = lagIn1
+	if sp.ringPos_lateLowerIdx != pkSlot0 {
+		_T1 = sp.ring_lateLowerIdx_derived[sp.ringPos_lateLowerIdx]
 	} else {
-		_T1 = lagTap1_0
+		_T1 = pkVal0
 	}
-	lagTap1_0 = _T1
-	cur_outUpper = math.Abs(lagTap0_0 - lagTap1_0)
-	cur_tempA, subErr = sp.sub3.Peek(cur_tempMP)
-	if subErr != nil {
-		return 0, 0, subErr
-	}
-	lagIn2 = cur_tempA
-	cur_tempB, subErr = sp.sub4.Peek(cur_tempMP)
-	if subErr != nil {
-		return 0, 0, subErr
-	}
-	lagIn3 = cur_tempB
-	lagTap2_0 = sp.lagBuf2[sp.lagPos2]
-	var _T2 float64
-	if sp.lagCap2 == 0 {
-		_T2 = lagIn2
-	} else {
-		_T2 = lagTap2_0
-	}
-	lagTap2_0 = _T2
-	lagTap3_0 = sp.lagBuf3[sp.lagPos3]
-	var _T3 float64
-	if sp.lagCap3 == 0 {
-		_T3 = lagIn3
-	} else {
-		_T3 = lagTap3_0
-	}
-	lagTap3_0 = _T3
-	cur_outLower = selF(lagTap2_0 < lagTap3_0, lagTap2_0-lagTap3_0, lagTap3_0-lagTap2_0)
+	medianPrice = _T1
+	lateLower = math.FMA(sp.lateLowerBeta, lateLower, float64(sp.lateLowerAlpha*medianPrice))
+	medianPrice = (inHigh + inLow) / 2.0
+	nowUpper = math.FMA(sp.nowUpperBeta, nowUpper, float64(sp.nowUpperAlpha*medianPrice))
+	nowLower = math.FMA(sp.nowLowerBeta, nowLower, float64(sp.nowLowerAlpha*medianPrice))
+	cur_outUpper = math.Abs(lateUpper - nowUpper)
+	spread = lateLower - nowLower
+	negSpread = nowLower - lateLower
+	cur_outLower = selF(spread < negSpread, spread, negSpread)
 	return cur_outUpper, cur_outLower, nil
 }
 
@@ -679,35 +677,40 @@ func (sp *GATORStream) Value() (float64, float64) {
 // evolve separately and share only the [Core].
 func (sp *GATORStream) Clone() *GATORStream {
 	cl := *sp
-	cl.lagBuf0 = append(sp.lagBuf0[:0:0], sp.lagBuf0...)
-	cl.lagBuf1 = append(sp.lagBuf1[:0:0], sp.lagBuf1...)
-	cl.lagBuf2 = append(sp.lagBuf2[:0:0], sp.lagBuf2...)
-	cl.lagBuf3 = append(sp.lagBuf3[:0:0], sp.lagBuf3...)
-	cl.sub0 = sp.sub0.Clone()
-	cl.sub1 = sp.sub1.Clone()
-	cl.sub2 = sp.sub2.Clone()
-	cl.sub3 = sp.sub3.Clone()
-	cl.sub4 = sp.sub4.Clone()
+	cl.ring_lateLowerIdx_derived = append(sp.ring_lateLowerIdx_derived[:0:0], sp.ring_lateLowerIdx_derived...)
+	cl.ring_lateUpperIdx_derived = append(sp.ring_lateUpperIdx_derived[:0:0], sp.ring_lateUpperIdx_derived...)
 	return &cl
 }
 
 func (c *Core) gatorOpenImpl(sp *GATORStream, inHigh, inLow []float64, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift int32, outBegIdx, outNBElement *int32, outUpper, outLower []float64, outStride int32) RetCode {
+	var today int32
 	var i int32
-	var nbElement int32
-	var maxBack int32
+	var outIdx int32
 	var lookbackTotal int32
-	var mpStartIdx int32
-	var localStart int32
-	var localEnd int32
-	var backJaw int32
-	var backTeethUpper int32
-	var backTeethLower int32
-	var backLips int32
-	var tempBegIdx int32
-	var tempNbElement int32
-	var tempMP []float64
-	var tempA []float64
-	var tempB []float64
+	var backUpper int32
+	var backLower int32
+	var lateUpperIdx int32
+	var lateLowerIdx int32
+	var lateUpperPeriod int32
+	var nowUpperPeriod int32
+	var lateLowerPeriod int32
+	var nowLowerPeriod int32
+	var medianPrice float64
+	var periodTotal float64
+	var lateUpper float64
+	var lateUpperAlpha float64
+	var lateUpperBeta float64
+	var nowUpper float64
+	var nowUpperAlpha float64
+	var nowUpperBeta float64
+	var lateLower float64
+	var lateLowerAlpha float64
+	var lateLowerBeta float64
+	var nowLower float64
+	var nowLowerAlpha float64
+	var nowLowerBeta float64
+	var spread float64
+	var negSpread float64
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -751,153 +754,142 @@ func (c *Core) gatorOpenImpl(sp *GATORStream, inHigh, inLow []float64, startIdx,
 		*outNBElement = 0
 		return InsufficientHistory
 	}
-	if historyLen < c.gatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift)+1 {
-		return InsufficientHistory
-	}
-	var sc_outUpper []float64
-	if outStride == 1 {
-		sc_outUpper = outUpper
-	} else {
-		sc_outUpper = make([]float64, historyLen)
-	}
-	var sc_outLower []float64
-	if outStride == 1 {
-		sc_outLower = outLower
-	} else {
-		sc_outLower = make([]float64, historyLen)
-	}
-	lagPos0 := int32(0)
-	lagCap0 := int32(0)
-	var lagBuf0 []float64
-	lagPos1 := int32(0)
-	lagCap1 := int32(0)
-	var lagBuf1 []float64
-	lagPos2 := int32(0)
-	lagCap2 := int32(0)
-	var lagBuf2 []float64
-	lagPos3 := int32(0)
-	lagCap3 := int32(0)
-	var lagBuf3 []float64
-	lagD0_0 := int32(0)
-	lagD1_0 := int32(0)
-	lagD2_0 := int32(0)
-	lagD3_0 := int32(0)
-	lagNb0 := int32(0)
-	lagNb1 := int32(0)
-	lagNb2 := int32(0)
-	lagNb3 := int32(0)
 	lookbackTotal = c.gatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift)
-	if lookbackTotal > endIdx {
+	if startIdx < lookbackTotal {
+		startIdx = lookbackTotal
+	}
+	if startIdx > endIdx {
 		*outBegIdx = 0
 		*outNBElement = 0
 		return InsufficientHistory
 	}
-	if startIdx < lookbackTotal {
-		startIdx = lookbackTotal
-	}
-	backJaw = 0
-	backTeethUpper = 0
 	if optInJawShift > optInTeethShift {
-		backJaw = optInJawShift - optInTeethShift
+		backUpper = optInJawShift - optInTeethShift
+		lateUpperPeriod = optInJawPeriod
+		nowUpperPeriod = optInTeethPeriod
 	} else {
-		backTeethUpper = optInTeethShift - optInJawShift
+		backUpper = optInTeethShift - optInJawShift
+		lateUpperPeriod = optInTeethPeriod
+		nowUpperPeriod = optInJawPeriod
 	}
-	backTeethLower = 0
-	backLips = 0
 	if optInTeethShift > optInLipsShift {
-		backTeethLower = optInTeethShift - optInLipsShift
+		backLower = optInTeethShift - optInLipsShift
+		lateLowerPeriod = optInTeethPeriod
+		nowLowerPeriod = optInLipsPeriod
 	} else {
-		backLips = optInLipsShift - optInTeethShift
+		backLower = optInLipsShift - optInTeethShift
+		lateLowerPeriod = optInLipsPeriod
+		nowLowerPeriod = optInTeethPeriod
 	}
-	maxBack = backJaw + backTeethUpper
-	if backTeethLower+backLips > maxBack {
-		maxBack = backTeethLower + backLips
+	lateUpperBeta = float64(lateUpperPeriod-1) / float64(lateUpperPeriod)
+	lateUpperAlpha = 1.0 - lateUpperBeta
+	nowUpperBeta = float64(nowUpperPeriod-1) / float64(nowUpperPeriod)
+	nowUpperAlpha = 1.0 - nowUpperBeta
+	lateLowerBeta = float64(lateLowerPeriod-1) / float64(lateLowerPeriod)
+	lateLowerAlpha = 1.0 - lateLowerBeta
+	nowLowerBeta = float64(nowLowerPeriod-1) / float64(nowLowerPeriod)
+	nowLowerAlpha = 1.0 - nowLowerBeta
+	lateUpperIdx = startIdx - backUpper
+	lateLowerIdx = startIdx - backLower
+	today = c.rmaLookback(lateUpperPeriod)
+	today = lateUpperIdx - today
+	periodTotal = 0.0
+	for i = 0; i < lateUpperPeriod; i += 1 {
+		periodTotal += (inHigh[today] + inLow[today]) / 2.0
+		today += 1
 	}
-	mpStartIdx = startIdx - lookbackTotal
-	localStart = lookbackTotal
-	localEnd = endIdx - mpStartIdx
-	nbElement = endIdx - startIdx + 1
-	tempMP = make([]float64, endIdx-mpStartIdx+1)
-	tempA = make([]float64, nbElement+maxBack)
-	tempB = make([]float64, nbElement+maxBack)
-	sub0, _E8 := c.medpriceOpenAndFillInternal(inHigh, inLow, mpStartIdx, &tempBegIdx, &tempNbElement, tempMP)
-	if _E8 != nil {
-		return _E8.(RetCode)
+	lateUpper = periodTotal / float64(lateUpperPeriod)
+	for today <= lateUpperIdx {
+		medianPrice = (inHigh[today] + inLow[today]) / 2.0
+		lateUpper = math.FMA(lateUpperBeta, lateUpper, float64(lateUpperAlpha*medianPrice))
+		today += 1
 	}
-	sub1, _E9 := c.rmaOpenAndFillInternal(tempMP[:localEnd+1], localStart-backJaw, optInJawPeriod, &tempBegIdx, &tempNbElement, tempA)
-	if _E9 != nil {
-		return _E9.(RetCode)
+	today = c.rmaLookback(nowUpperPeriod)
+	today = startIdx - today
+	periodTotal = 0.0
+	for i = 0; i < nowUpperPeriod; i += 1 {
+		periodTotal += (inHigh[today] + inLow[today]) / 2.0
+		today += 1
 	}
-	lagNb0 = tempNbElement
-	sub2, _E10 := c.rmaOpenAndFillInternal(tempMP[:localEnd+1], localStart-backTeethUpper, optInTeethPeriod, &tempBegIdx, &tempNbElement, tempB)
-	if _E10 != nil {
-		return _E10.(RetCode)
+	nowUpper = periodTotal / float64(nowUpperPeriod)
+	for today <= startIdx {
+		medianPrice = (inHigh[today] + inLow[today]) / 2.0
+		nowUpper = math.FMA(nowUpperBeta, nowUpper, float64(nowUpperAlpha*medianPrice))
+		today += 1
 	}
-	lagNb1 = tempNbElement
-	if nbElement < 1 {
-		return InsufficientHistory
+	today = c.rmaLookback(lateLowerPeriod)
+	today = lateLowerIdx - today
+	periodTotal = 0.0
+	for i = 0; i < lateLowerPeriod; i += 1 {
+		periodTotal += (inHigh[today] + inLow[today]) / 2.0
+		today += 1
 	}
-	lagD0_0 = lagNb0 - nbElement
-	if lagD0_0 < 0 || lagD0_0 > lagNb0-1 {
-		return InternalError
+	lateLower = periodTotal / float64(lateLowerPeriod)
+	for today <= lateLowerIdx {
+		medianPrice = (inHigh[today] + inLow[today]) / 2.0
+		lateLower = math.FMA(lateLowerBeta, lateLower, float64(lateLowerAlpha*medianPrice))
+		today += 1
 	}
-	lagD1_0 = lagNb1 - nbElement
-	if lagD1_0 < 0 || lagD1_0 > lagNb1-1 {
-		return InternalError
+	today = c.rmaLookback(nowLowerPeriod)
+	today = startIdx - today
+	periodTotal = 0.0
+	for i = 0; i < nowLowerPeriod; i += 1 {
+		periodTotal += (inHigh[today] + inLow[today]) / 2.0
+		today += 1
 	}
-	lagCap0 = lagD0_0
-	lagBuf0 = make([]float64, max(lagCap0, 1))
-	copy(lagBuf0, tempA[lagNb0-lagCap0:lagNb0])
-	lagPos0 = 0
-	lagCap1 = lagD1_0
-	lagBuf1 = make([]float64, max(lagCap1, 1))
-	copy(lagBuf1, tempB[lagNb1-lagCap1:lagNb1])
-	lagPos1 = 0
-	for i = 0; i < nbElement; i += 1 {
-		sc_outUpper[i] = math.Abs(tempA[i] - tempB[i])
+	nowLower = periodTotal / float64(nowLowerPeriod)
+	for today <= startIdx {
+		medianPrice = (inHigh[today] + inLow[today]) / 2.0
+		nowLower = math.FMA(nowLowerBeta, nowLower, float64(nowLowerAlpha*medianPrice))
+		today += 1
 	}
-	sub3, _E11 := c.rmaOpenAndFillInternal(tempMP[:localEnd+1], localStart-backTeethLower, optInTeethPeriod, &tempBegIdx, &tempNbElement, tempA)
-	if _E11 != nil {
-		return _E11.(RetCode)
+	outUpper[0*outStride] = math.Abs(lateUpper - nowUpper)
+	spread = lateLower - nowLower
+	negSpread = nowLower - lateLower
+	var _T2 float64
+	if spread < negSpread {
+		_T2 = spread
+	} else {
+		_T2 = negSpread
 	}
-	lagNb2 = tempNbElement
-	sub4, _E12 := c.rmaOpenAndFillInternal(tempMP[:localEnd+1], localStart-backLips, optInLipsPeriod, &tempBegIdx, &tempNbElement, tempB)
-	if _E12 != nil {
-		return _E12.(RetCode)
-	}
-	lagNb3 = tempNbElement
-	if nbElement < 1 {
-		return InsufficientHistory
-	}
-	lagD2_0 = lagNb2 - nbElement
-	if lagD2_0 < 0 || lagD2_0 > lagNb2-1 {
-		return InternalError
-	}
-	lagD3_0 = lagNb3 - nbElement
-	if lagD3_0 < 0 || lagD3_0 > lagNb3-1 {
-		return InternalError
-	}
-	lagCap2 = lagD2_0
-	lagBuf2 = make([]float64, max(lagCap2, 1))
-	copy(lagBuf2, tempA[lagNb2-lagCap2:lagNb2])
-	lagPos2 = 0
-	lagCap3 = lagD3_0
-	lagBuf3 = make([]float64, max(lagCap3, 1))
-	copy(lagBuf3, tempB[lagNb3-lagCap3:lagNb3])
-	lagPos3 = 0
-	for i = 0; i < nbElement; i += 1 {
-		var _T13 float64
-		if tempA[i] < tempB[i] {
-			_T13 = tempA[i] - tempB[i]
-		} else {
-			_T13 = tempB[i] - tempA[i]
-		}
-		sc_outLower[i] = _T13
+	outLower[0*outStride] = _T2
+	outIdx = 1
+	lateUpperIdx += 1
+	lateLowerIdx += 1
+	for today <= endIdx {
+		medianPrice = (inHigh[lateUpperIdx] + inLow[lateUpperIdx]) / 2.0
+		lateUpper = math.FMA(lateUpperBeta, lateUpper, float64(lateUpperAlpha*medianPrice))
+		lateUpperIdx += 1
+		medianPrice = (inHigh[lateLowerIdx] + inLow[lateLowerIdx]) / 2.0
+		lateLower = math.FMA(lateLowerBeta, lateLower, float64(lateLowerAlpha*medianPrice))
+		lateLowerIdx += 1
+		medianPrice = (inHigh[today] + inLow[today]) / 2.0
+		nowUpper = math.FMA(nowUpperBeta, nowUpper, float64(nowUpperAlpha*medianPrice))
+		nowLower = math.FMA(nowLowerBeta, nowLower, float64(nowLowerAlpha*medianPrice))
+		today += 1
+		outUpper[outIdx*outStride] = math.Abs(lateUpper - nowUpper)
+		spread = lateLower - nowLower
+		negSpread = nowLower - lateLower
+		outLower[outIdx*outStride] = selF(spread < negSpread, spread, negSpread)
+		outIdx += 1
 	}
 	*outBegIdx = startIdx
-	*outNBElement = nbElement
-	if *outNBElement < 1 {
-		return InsufficientHistory
+	*outNBElement = outIdx
+	cap_lateLowerIdx := today - lateLowerIdx
+	if cap_lateLowerIdx < 0 || cap_lateLowerIdx > historyLen {
+		return InternalError
+	}
+	capRing_lateLowerIdx_derived := make([]float64, max(cap_lateLowerIdx, 1))
+	for fillJ := historyLen - cap_lateLowerIdx; fillJ < historyLen; fillJ++ {
+		capRing_lateLowerIdx_derived[fillJ-(historyLen-cap_lateLowerIdx)] = (inHigh[fillJ] + inLow[fillJ]) / 2.0
+	}
+	cap_lateUpperIdx := today - lateUpperIdx
+	if cap_lateUpperIdx < 0 || cap_lateUpperIdx > historyLen {
+		return InternalError
+	}
+	capRing_lateUpperIdx_derived := make([]float64, max(cap_lateUpperIdx, 1))
+	for fillJ := historyLen - cap_lateUpperIdx; fillJ < historyLen; fillJ++ {
+		capRing_lateUpperIdx_derived[fillJ-(historyLen-cap_lateUpperIdx)] = (inHigh[fillJ] + inLow[fillJ]) / 2.0
 	}
 	sp.optInJawPeriod = optInJawPeriod
 	sp.optInJawShift = optInJawShift
@@ -905,25 +897,26 @@ func (c *Core) gatorOpenImpl(sp *GATORStream, inHigh, inLow []float64, startIdx,
 	sp.optInTeethShift = optInTeethShift
 	sp.optInLipsPeriod = optInLipsPeriod
 	sp.optInLipsShift = optInLipsShift
-	sp.sub0 = sub0
-	sp.sub1 = sub1
-	sp.sub2 = sub2
-	sp.sub3 = sub3
-	sp.sub4 = sub4
-	sp.lagPos0 = lagPos0
-	sp.lagCap0 = lagCap0
-	sp.lagBuf0 = lagBuf0
-	sp.lagPos1 = lagPos1
-	sp.lagCap1 = lagCap1
-	sp.lagBuf1 = lagBuf1
-	sp.lagPos2 = lagPos2
-	sp.lagCap2 = lagCap2
-	sp.lagBuf2 = lagBuf2
-	sp.lagPos3 = lagPos3
-	sp.lagCap3 = lagCap3
-	sp.lagBuf3 = lagBuf3
-	sp.cur_outUpper = sc_outUpper[*outNBElement-1]
-	sp.cur_outLower = sc_outLower[*outNBElement-1]
+	sp.lateUpper = lateUpper
+	sp.lateUpperAlpha = lateUpperAlpha
+	sp.lateUpperBeta = lateUpperBeta
+	sp.nowUpper = nowUpper
+	sp.nowUpperAlpha = nowUpperAlpha
+	sp.nowUpperBeta = nowUpperBeta
+	sp.lateLower = lateLower
+	sp.lateLowerAlpha = lateLowerAlpha
+	sp.lateLowerBeta = lateLowerBeta
+	sp.nowLower = nowLower
+	sp.nowLowerAlpha = nowLowerAlpha
+	sp.nowLowerBeta = nowLowerBeta
+	sp.ringPos_lateLowerIdx = 0
+	sp.ringCap_lateLowerIdx = cap_lateLowerIdx
+	sp.ring_lateLowerIdx_derived = capRing_lateLowerIdx_derived
+	sp.ringPos_lateUpperIdx = 0
+	sp.ringCap_lateUpperIdx = cap_lateUpperIdx
+	sp.ring_lateUpperIdx_derived = capRing_lateUpperIdx_derived
+	sp.cur_outUpper = outUpper[(*outNBElement-1)*outStride]
+	sp.cur_outLower = outLower[(*outNBElement-1)*outStride]
 	return Success
 }
 
