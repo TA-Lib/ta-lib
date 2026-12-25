@@ -31,6 +31,7 @@
 
 use std::collections::HashSet;
 
+use ta_codegen_lib::backends::builtins::strip_unlikely;
 use ta_codegen_lib::ir::{BinOp, Expr, FuncDef, Statement, VarType};
 
 fn load() -> Vec<FuncDef> {
@@ -702,7 +703,7 @@ fn scan_stmts(
                     scan_expr(condition, accum, guards, aliases, derived, func, out);
                 }
                 let mut inner = guards.to_vec();
-                inner.push(condition.clone());
+                inner.push(strip_unlikely(condition).0.clone());
                 scan_stmts(then_body, accum, &inner, aliases, derived, in_loop, func, out);
                 // The else arm is guarded by the negation, which `tests_var` treats
                 // the same way: it names the variable either way.
