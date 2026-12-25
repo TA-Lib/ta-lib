@@ -545,3 +545,17 @@ fn c_stream_keeps_a_local_read_only_by_a_circbuf_size() {
          must keep the one it reads: {stream_c}"
     );
 }
+
+/// A ring sized by a sum allocates the whole sum: unparenthesised, `sizeof(T)*P+1`
+/// is one byte more than P elements, and nothing downstream sees the overrun.
+#[test]
+fn c_a_compound_ring_size_is_scaled_whole() {
+    let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../input/cci/cci.c")).unwrap();
+    let plain = "CIRCBUF_INIT( circBuffer, double, optInTimePeriod );";
+    assert!(source.contains(plain), "CCI no longer sizes its ring with a plain period");
+    let patched = source.replace(plain, "CIRCBUF_INIT( circBuffer, double, optInTimePeriod+1 );");
+    let (func, enums) = common::load_indicator_with_source("cci", &patched);
+    let c: String = backends::c::generate(&func, &enums, make_registry(), make_helpers()).split_whitespace().collect();
+    assert!(c.contains("TA_Malloc(sizeof(double)*(optInTimePeriod+1));"), "the size is not scaled whole:\n{c}");
+    assert!(c.contains("(int)(optInTimePeriod+1)>(int)(sizeof(local_circBuffer)"), "the crossover test casts one term:\n{c}");
+}

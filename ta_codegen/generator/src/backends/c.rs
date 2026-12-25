@@ -1621,6 +1621,7 @@ impl StatementEmitter for CStmt<'_> {
             CircBuf::Init { id, layout, size } => {
                 let fields = circbuf_fields(id, layout);
                 let sz = render_expr(size, self.ctx, self.registry, self.helpers);
+                let sz = if matches!(size, Expr::Var(_)) { sz } else { format!("({sz})") };
                 let (first, first_t) = &fields[0];
                 let et0 = c_type_name(first_t);
                 let mut s = String::new();
