@@ -129964,15 +129964,19 @@ public final class Core {
  *  Initial  Name/description
  *  -------------------------------------------------------------------
  *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  *
  * Change history:
  *
- *  MMDDYY BY   Description
+ *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
- *  120802 MF   Template creation.
- *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  120802 MF     Template creation.
+ *  052603 MF     Adapt code to compile with .NET Managed C++
+ *  122326 MF,CC  Reuse the sines and cosines of a cycle period.
  */
+
+/* Using ht_dcphase_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
    /**
     * Number of leading input bars {@link Core#htDcphase} consumes before it can
@@ -130091,6 +130095,14 @@ public final class Core {
       double DCPeriod;
       double imagPart;
       double realPart;
+      double[] sinCos;
+      int sinCos_Idx = 0;
+      int maxIdx_sinCos;
+      int[] rowPeriod = new int[51];
+      int row;
+      int lastRow;
+      int rowStart;
+      int k;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -130107,6 +130119,11 @@ public final class Core {
        */
       smoothPrice = new double[maxIdx_smoothPrice+1];
       /* Variable used to calculate the dominant cycle phase */
+      /* The sine and cosine of the i-th of N angles, at sinCos[row*(row-1) + 2*i],
+       * filled when a bar first needs them. A long call gives each N a row of its
+       * own. A short one holds a single row: a buffer for all of them would cost it
+       * more than it saves.
+       */
       /* circular buffer already declared */
       /* Constant */
       tempReal = Math.atan(1);
@@ -130128,6 +130145,17 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
+      if( endIdx - startIdx < 20 ) {
+         lastRow = 0;
+         i = 100;
+      } else {
+         lastRow = 50;
+         i = 2550;
+      }
+      if( i < 1 ) return RetCode.INTERNAL_ERROR;
+      sinCos = new double[i];
+      maxIdx_sinCos = (i)-1;
+      sinCos_Idx = 0;
       outBegIdx.value = startIdx;
       /* Initialize the price smoother, which is simply a weighted
        * moving average of the price.
@@ -130228,6 +130256,9 @@ public final class Core {
       smoothPeriod = 0.0;
       for( i = 0; i < 50; i += 1 ) {
          smoothPrice[i] = 0.0;
+      }
+      for( i = 0; i <= 50; i += 1 ) {
+         rowPeriod[i] = 0;
       }
       /* The code is speed optimized and is most likely very
        * hard to follow if you do not already know well the
@@ -130384,15 +130415,31 @@ public final class Core {
          }
          realPart = 0.0;
          imagPart = 0.0;
+         row = DCPeriodInt;
+         if( row > lastRow ) {
+            row = lastRow;
+         }
+         rowStart = row * (row - 1);
+         if( rowPeriod[row] != DCPeriodInt ) {
+            rowPeriod[row] = DCPeriodInt;
+            k = rowStart;
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+               sinCos[k + 1] = Math.cos(tempReal);
+               sinCos[k] = Math.sin(tempReal);
+               k += 2;
+            }
+         }
          /* idx is used to iterate for up to 50 of the last
           * value of smoothPrice.
           */
          idx = smoothPrice_Idx;
+         k = rowStart;
          for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
             tempReal2 = smoothPrice[idx];
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
+            realPart += sinCos[k] * tempReal2;
+            imagPart += sinCos[k + 1] * tempReal2;
+            k += 2;
             if( idx == 0 ) {
                idx = 50 - 1;
             } else {
@@ -130504,6 +130551,14 @@ public final class Core {
       double DCPeriod;
       double imagPart;
       double realPart;
+      double[] sinCos;
+      int sinCos_Idx = 0;
+      int maxIdx_sinCos;
+      int[] rowPeriod = new int[51];
+      int row;
+      int lastRow;
+      int rowStart;
+      int k;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -130525,6 +130580,17 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
+      if( endIdx - startIdx < 20 ) {
+         lastRow = 0;
+         i = 100;
+      } else {
+         lastRow = 50;
+         i = 2550;
+      }
+      if( i < 1 ) return RetCode.INTERNAL_ERROR;
+      sinCos = new double[i];
+      maxIdx_sinCos = (i)-1;
+      sinCos_Idx = 0;
       outBegIdx.value = startIdx;
       trailingWMAIdx = startIdx - lookbackTotal;
       today = trailingWMAIdx;
@@ -130606,6 +130672,9 @@ public final class Core {
       smoothPeriod = 0.0;
       for( i = 0; i < 50; i += 1 ) {
          smoothPrice[i] = 0.0;
+      }
+      for( i = 0; i <= 50; i += 1 ) {
+         rowPeriod[i] = 0;
       }
       DCPhase = 0.0;
       while( today <= endIdx ) {
@@ -130735,12 +130804,28 @@ public final class Core {
          }
          realPart = 0.0;
          imagPart = 0.0;
+         row = DCPeriodInt;
+         if( row > lastRow ) {
+            row = lastRow;
+         }
+         rowStart = row * (row - 1);
+         if( rowPeriod[row] != DCPeriodInt ) {
+            rowPeriod[row] = DCPeriodInt;
+            k = rowStart;
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+               sinCos[k + 1] = Math.cos(tempReal);
+               sinCos[k] = Math.sin(tempReal);
+               k += 2;
+            }
+         }
          idx = smoothPrice_Idx;
+         k = rowStart;
          for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
             tempReal2 = smoothPrice[idx];
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
+            realPart += sinCos[k] * tempReal2;
+            imagPart += sinCos[k + 1] * tempReal2;
+            k += 2;
             if( idx == 0 ) {
                idx = 50 - 1;
             } else {
@@ -130959,6 +131044,9 @@ public final class Core {
       private double constDeg2RadBy360;
       private double smoothPeriod;
       private double DCPhase;
+      private int rowPeriod;
+      private double[] rowSin;
+      private double[] rowCos;
       private int smoothPrice_Idx;
       private int maxIdx_smoothPrice;
       private int streamParity;
@@ -131051,6 +131139,9 @@ public final class Core {
          this.constDeg2RadBy360 = other.constDeg2RadBy360;
          this.smoothPeriod = other.smoothPeriod;
          this.DCPhase = other.DCPhase;
+         this.rowPeriod = other.rowPeriod;
+         this.rowSin = other.rowSin.clone();
+         this.rowCos = other.rowCos.clone();
          this.smoothPrice_Idx = other.smoothPrice_Idx;
          this.maxIdx_smoothPrice = other.maxIdx_smoothPrice;
          this.streamParity = other.streamParity;
@@ -131121,6 +131212,8 @@ public final class Core {
          double DCPeriod;
          double imagPart;
          double realPart;
+         double sinAngle;
+         double cosAngle;
          double DCPhase = sp.DCPhase;
          double I1ForEvenPrev3 = sp.I1ForEvenPrev3;
          double I1ForOddPrev3 = sp.I1ForOddPrev3;
@@ -131149,6 +131242,7 @@ public final class Core {
          double prev_jQ_Odd = sp.prev_jQ_Odd;
          double prev_jQ_input_Even = sp.prev_jQ_input_Even;
          double prev_jQ_input_Odd = sp.prev_jQ_input_Odd;
+         int rowPeriod = sp.rowPeriod;
          double smoothPeriod = sp.smoothPeriod;
          double trailingWMAValue = sp.trailingWMAValue;
          int pkSlot0;
@@ -131278,15 +131372,30 @@ public final class Core {
           * value of smoothPrice.
           */
          idx = sp.smoothPrice_Idx;
-         for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
-            tempReal2 = (idx != pkSlot0) ? sp.cb_smoothPrice[idx] : pkVal0;
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
-            if( idx == 0 ) {
-               idx = 50 - 1;
-            } else {
-               idx -= 1;
+         if( DCPeriodInt == rowPeriod ) {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal2 = (idx != pkSlot0) ? sp.cb_smoothPrice[idx] : pkVal0;
+               realPart += sp.rowSin[i] * tempReal2;
+               imagPart += sp.rowCos[i] * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
+            }
+         } else {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
+               sinAngle = Math.sin(tempReal);
+               cosAngle = Math.cos(tempReal);
+               tempReal2 = (idx != pkSlot0) ? sp.cb_smoothPrice[idx] : pkVal0;
+               realPart += sinAngle * tempReal2;
+               imagPart += cosAngle * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
             }
          }
          tempReal = Math.abs(imagPart);
@@ -131358,6 +131467,8 @@ public final class Core {
       double DCPeriod;
       double imagPart;
       double realPart;
+      double sinAngle;
+      double cosAngle;
       int ringPosL_trailingWMAIdx;
       int ringCapL_trailingWMAIdx;
       adjustedPrevPeriod = Math.fma(0.075, sp.period, 0.54);
@@ -131510,16 +131621,34 @@ public final class Core {
        * value of smoothPrice.
        */
       idx = sp.smoothPrice_Idx;
-      for( i = 0; i < DCPeriodInt; i += 1 ) {
-         tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
-         tempReal2 = sp.cb_smoothPrice[idx];
-         realPart += Math.sin(tempReal) * tempReal2;
-         imagPart += Math.cos(tempReal) * tempReal2;
-         if( idx == 0 ) {
-            idx = 50 - 1;
-         } else {
-            idx -= 1;
+      if( DCPeriodInt == sp.rowPeriod ) {
+         for( i = 0; i < DCPeriodInt; i += 1 ) {
+            tempReal2 = sp.cb_smoothPrice[idx];
+            realPart += sp.rowSin[i] * tempReal2;
+            imagPart += sp.rowCos[i] * tempReal2;
+            if( idx == 0 ) {
+               idx = 50 - 1;
+            } else {
+               idx -= 1;
+            }
          }
+      } else {
+         for( i = 0; i < DCPeriodInt; i += 1 ) {
+            tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
+            sinAngle = Math.sin(tempReal);
+            cosAngle = Math.cos(tempReal);
+            sp.rowSin[i] = sinAngle;
+            sp.rowCos[i] = cosAngle;
+            tempReal2 = sp.cb_smoothPrice[idx];
+            realPart += sinAngle * tempReal2;
+            imagPart += cosAngle * tempReal2;
+            if( idx == 0 ) {
+               idx = 50 - 1;
+            } else {
+               idx -= 1;
+            }
+         }
+         sp.rowPeriod = DCPeriodInt;
       }
       tempReal = Math.abs(imagPart);
       if( tempReal > 0.0 ) {
@@ -131624,6 +131753,11 @@ public final class Core {
       double DCPeriod = 0;
       double imagPart = 0;
       double realPart = 0;
+      int rowPeriod;
+      double[] rowSin = new double[50];
+      double[] rowCos = new double[50];
+      double sinAngle = 0;
+      double cosAngle = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -131644,6 +131778,7 @@ public final class Core {
        */
       smoothPrice = new double[maxIdx_smoothPrice+1];
       /* Variable used to calculate the dominant cycle phase */
+      /* The angles of the last DCPeriodInt, which often repeats from bar to bar. */
       /* circular buffer already declared */
       /* Constant */
       tempReal = Math.atan(1);
@@ -131763,6 +131898,7 @@ public final class Core {
       I1ForEvenPrev2 = 0.0;
       I1ForOddPrev2 = I1ForEvenPrev2;
       smoothPeriod = 0.0;
+      rowPeriod = 0;
       for( i = 0; i < 50; i += 1 ) {
          smoothPrice[i] = 0.0;
       }
@@ -131925,16 +132061,34 @@ public final class Core {
           * value of smoothPrice.
           */
          idx = smoothPrice_Idx;
-         for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
-            tempReal2 = smoothPrice[idx];
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
-            if( idx == 0 ) {
-               idx = 50 - 1;
-            } else {
-               idx -= 1;
+         if( DCPeriodInt == rowPeriod ) {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal2 = smoothPrice[idx];
+               realPart += rowSin[i] * tempReal2;
+               imagPart += rowCos[i] * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
             }
+         } else {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+               sinAngle = Math.sin(tempReal);
+               cosAngle = Math.cos(tempReal);
+               rowSin[i] = sinAngle;
+               rowCos[i] = cosAngle;
+               tempReal2 = smoothPrice[idx];
+               realPart += sinAngle * tempReal2;
+               imagPart += cosAngle * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
+            }
+            rowPeriod = DCPeriodInt;
          }
          tempReal = Math.abs(imagPart);
          if( tempReal > 0.0 ) {
@@ -132019,6 +132173,9 @@ public final class Core {
       sp.constDeg2RadBy360 = constDeg2RadBy360;
       sp.smoothPeriod = smoothPeriod;
       sp.DCPhase = DCPhase;
+      sp.rowPeriod = rowPeriod;
+      sp.rowSin = rowSin;
+      sp.rowCos = rowCos;
       sp.smoothPrice_Idx = smoothPrice_Idx;
       sp.maxIdx_smoothPrice = maxIdx_smoothPrice;
       sp.streamParity = historyLen % 2;
@@ -133892,15 +134049,19 @@ public final class Core {
  *  Initial  Name/description
  *  -------------------------------------------------------------------
  *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  *
  * Change history:
  *
- *  MMDDYY BY   Description
+ *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
- *  120802 MF   Template creation.
- *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  120802 MF     Template creation.
+ *  052603 MF     Adapt code to compile with .NET Managed C++
+ *  122326 MF,CC  Reuse the sines and cosines of a cycle period.
  */
+
+/* Using ht_sine_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
    /**
     * Number of leading input bars {@link Core#htSine} consumes before it can
@@ -134021,6 +134182,14 @@ public final class Core {
       double DCPeriod;
       double imagPart;
       double realPart;
+      double[] sinCos;
+      int sinCos_Idx = 0;
+      int maxIdx_sinCos;
+      int[] rowPeriod = new int[51];
+      int row;
+      int lastRow;
+      int rowStart;
+      int k;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -134040,6 +134209,11 @@ public final class Core {
        */
       smoothPrice = new double[maxIdx_smoothPrice+1];
       /* Variable used to calculate the dominant cycle phase */
+      /* The sine and cosine of the i-th of N angles, at sinCos[row*(row-1) + 2*i],
+       * filled when a bar first needs them. A long call gives each N a row of its
+       * own. A short one holds a single row: a buffer for all of them would cost it
+       * more than it saves.
+       */
       /* circular buffer already declared */
       /* The following could be replaced by constant eventually. */
       tempReal = Math.atan(1);
@@ -134062,6 +134236,17 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
+      if( endIdx - startIdx < 20 ) {
+         lastRow = 0;
+         i = 100;
+      } else {
+         lastRow = 50;
+         i = 2550;
+      }
+      if( i < 1 ) return RetCode.INTERNAL_ERROR;
+      sinCos = new double[i];
+      maxIdx_sinCos = (i)-1;
+      sinCos_Idx = 0;
       outBegIdx.value = startIdx;
       /* Initialize the price smoother, which is simply a weighted
        * moving average of the price.
@@ -134162,6 +134347,9 @@ public final class Core {
       smoothPeriod = 0.0;
       for( i = 0; i < 50; i += 1 ) {
          smoothPrice[i] = 0.0;
+      }
+      for( i = 0; i <= 50; i += 1 ) {
+         rowPeriod[i] = 0;
       }
       /* The code is speed optimized and is most likely very
        * hard to follow if you do not already know well the
@@ -134318,15 +134506,31 @@ public final class Core {
          }
          realPart = 0.0;
          imagPart = 0.0;
+         row = DCPeriodInt;
+         if( row > lastRow ) {
+            row = lastRow;
+         }
+         rowStart = row * (row - 1);
+         if( rowPeriod[row] != DCPeriodInt ) {
+            rowPeriod[row] = DCPeriodInt;
+            k = rowStart;
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+               sinCos[k + 1] = Math.cos(tempReal);
+               sinCos[k] = Math.sin(tempReal);
+               k += 2;
+            }
+         }
          /* idx is used to iterate for up to 50 of the last
           * value of smoothPrice.
           */
          idx = smoothPrice_Idx;
+         k = rowStart;
          for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
             tempReal2 = smoothPrice[idx];
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
+            realPart += sinCos[k] * tempReal2;
+            imagPart += sinCos[k + 1] * tempReal2;
+            k += 2;
             if( idx == 0 ) {
                idx = 50 - 1;
             } else {
@@ -134441,6 +134645,14 @@ public final class Core {
       double DCPeriod;
       double imagPart;
       double realPart;
+      double[] sinCos;
+      int sinCos_Idx = 0;
+      int maxIdx_sinCos;
+      int[] rowPeriod = new int[51];
+      int row;
+      int lastRow;
+      int rowStart;
+      int k;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -134466,6 +134678,17 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
+      if( endIdx - startIdx < 20 ) {
+         lastRow = 0;
+         i = 100;
+      } else {
+         lastRow = 50;
+         i = 2550;
+      }
+      if( i < 1 ) return RetCode.INTERNAL_ERROR;
+      sinCos = new double[i];
+      maxIdx_sinCos = (i)-1;
+      sinCos_Idx = 0;
       outBegIdx.value = startIdx;
       trailingWMAIdx = startIdx - lookbackTotal;
       today = trailingWMAIdx;
@@ -134547,6 +134770,9 @@ public final class Core {
       smoothPeriod = 0.0;
       for( i = 0; i < 50; i += 1 ) {
          smoothPrice[i] = 0.0;
+      }
+      for( i = 0; i <= 50; i += 1 ) {
+         rowPeriod[i] = 0;
       }
       DCPhase = 0.0;
       while( today <= endIdx ) {
@@ -134676,12 +134902,28 @@ public final class Core {
          }
          realPart = 0.0;
          imagPart = 0.0;
+         row = DCPeriodInt;
+         if( row > lastRow ) {
+            row = lastRow;
+         }
+         rowStart = row * (row - 1);
+         if( rowPeriod[row] != DCPeriodInt ) {
+            rowPeriod[row] = DCPeriodInt;
+            k = rowStart;
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+               sinCos[k + 1] = Math.cos(tempReal);
+               sinCos[k] = Math.sin(tempReal);
+               k += 2;
+            }
+         }
          idx = smoothPrice_Idx;
+         k = rowStart;
          for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
             tempReal2 = smoothPrice[idx];
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
+            realPart += sinCos[k] * tempReal2;
+            imagPart += sinCos[k + 1] * tempReal2;
+            k += 2;
             if( idx == 0 ) {
                idx = 50 - 1;
             } else {
@@ -134906,6 +135148,9 @@ public final class Core {
       private double constDeg2RadBy360;
       private double smoothPeriod;
       private double DCPhase;
+      private int rowPeriod;
+      private double[] rowSin;
+      private double[] rowCos;
       private int smoothPrice_Idx;
       private int maxIdx_smoothPrice;
       private int streamParity;
@@ -135000,6 +135245,9 @@ public final class Core {
          this.constDeg2RadBy360 = other.constDeg2RadBy360;
          this.smoothPeriod = other.smoothPeriod;
          this.DCPhase = other.DCPhase;
+         this.rowPeriod = other.rowPeriod;
+         this.rowSin = other.rowSin.clone();
+         this.rowCos = other.rowCos.clone();
          this.smoothPrice_Idx = other.smoothPrice_Idx;
          this.maxIdx_smoothPrice = other.maxIdx_smoothPrice;
          this.streamParity = other.streamParity;
@@ -135074,6 +135322,8 @@ public final class Core {
          double DCPeriod;
          double imagPart;
          double realPart;
+         double sinAngle;
+         double cosAngle;
          double DCPhase = sp.DCPhase;
          double I1ForEvenPrev3 = sp.I1ForEvenPrev3;
          double I1ForOddPrev3 = sp.I1ForOddPrev3;
@@ -135103,6 +135353,7 @@ public final class Core {
          double prev_jQ_Odd = sp.prev_jQ_Odd;
          double prev_jQ_input_Even = sp.prev_jQ_input_Even;
          double prev_jQ_input_Odd = sp.prev_jQ_input_Odd;
+         int rowPeriod = sp.rowPeriod;
          double smoothPeriod = sp.smoothPeriod;
          double trailingWMAValue = sp.trailingWMAValue;
          int pkSlot0;
@@ -135232,15 +135483,30 @@ public final class Core {
           * value of smoothPrice.
           */
          idx = sp.smoothPrice_Idx;
-         for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
-            tempReal2 = (idx != pkSlot0) ? sp.cb_smoothPrice[idx] : pkVal0;
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
-            if( idx == 0 ) {
-               idx = 50 - 1;
-            } else {
-               idx -= 1;
+         if( DCPeriodInt == rowPeriod ) {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal2 = (idx != pkSlot0) ? sp.cb_smoothPrice[idx] : pkVal0;
+               realPart += sp.rowSin[i] * tempReal2;
+               imagPart += sp.rowCos[i] * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
+            }
+         } else {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
+               sinAngle = Math.sin(tempReal);
+               cosAngle = Math.cos(tempReal);
+               tempReal2 = (idx != pkSlot0) ? sp.cb_smoothPrice[idx] : pkVal0;
+               realPart += sinAngle * tempReal2;
+               imagPart += cosAngle * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
             }
          }
          tempReal = Math.abs(imagPart);
@@ -135338,6 +135604,8 @@ public final class Core {
       double DCPeriod;
       double imagPart;
       double realPart;
+      double sinAngle;
+      double cosAngle;
       int ringPosL_trailingWMAIdx;
       int ringCapL_trailingWMAIdx;
       adjustedPrevPeriod = Math.fma(0.075, sp.period, 0.54);
@@ -135490,16 +135758,34 @@ public final class Core {
        * value of smoothPrice.
        */
       idx = sp.smoothPrice_Idx;
-      for( i = 0; i < DCPeriodInt; i += 1 ) {
-         tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
-         tempReal2 = sp.cb_smoothPrice[idx];
-         realPart += Math.sin(tempReal) * tempReal2;
-         imagPart += Math.cos(tempReal) * tempReal2;
-         if( idx == 0 ) {
-            idx = 50 - 1;
-         } else {
-            idx -= 1;
+      if( DCPeriodInt == sp.rowPeriod ) {
+         for( i = 0; i < DCPeriodInt; i += 1 ) {
+            tempReal2 = sp.cb_smoothPrice[idx];
+            realPart += sp.rowSin[i] * tempReal2;
+            imagPart += sp.rowCos[i] * tempReal2;
+            if( idx == 0 ) {
+               idx = 50 - 1;
+            } else {
+               idx -= 1;
+            }
          }
+      } else {
+         for( i = 0; i < DCPeriodInt; i += 1 ) {
+            tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
+            sinAngle = Math.sin(tempReal);
+            cosAngle = Math.cos(tempReal);
+            sp.rowSin[i] = sinAngle;
+            sp.rowCos[i] = cosAngle;
+            tempReal2 = sp.cb_smoothPrice[idx];
+            realPart += sinAngle * tempReal2;
+            imagPart += cosAngle * tempReal2;
+            if( idx == 0 ) {
+               idx = 50 - 1;
+            } else {
+               idx -= 1;
+            }
+         }
+         sp.rowPeriod = DCPeriodInt;
       }
       tempReal = Math.abs(imagPart);
       if( tempReal > 0.0 ) {
@@ -135606,6 +135892,11 @@ public final class Core {
       double DCPeriod = 0;
       double imagPart = 0;
       double realPart = 0;
+      int rowPeriod;
+      double[] rowSin = new double[50];
+      double[] rowCos = new double[50];
+      double sinAngle = 0;
+      double cosAngle = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -135626,6 +135917,7 @@ public final class Core {
        */
       smoothPrice = new double[maxIdx_smoothPrice+1];
       /* Variable used to calculate the dominant cycle phase */
+      /* The angles of the last DCPeriodInt, which often repeats from bar to bar. */
       /* circular buffer already declared */
       /* The following could be replaced by constant eventually. */
       tempReal = Math.atan(1);
@@ -135746,6 +136038,7 @@ public final class Core {
       I1ForEvenPrev2 = 0.0;
       I1ForOddPrev2 = I1ForEvenPrev2;
       smoothPeriod = 0.0;
+      rowPeriod = 0;
       for( i = 0; i < 50; i += 1 ) {
          smoothPrice[i] = 0.0;
       }
@@ -135908,16 +136201,34 @@ public final class Core {
           * value of smoothPrice.
           */
          idx = smoothPrice_Idx;
-         for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
-            tempReal2 = smoothPrice[idx];
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
-            if( idx == 0 ) {
-               idx = 50 - 1;
-            } else {
-               idx -= 1;
+         if( DCPeriodInt == rowPeriod ) {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal2 = smoothPrice[idx];
+               realPart += rowSin[i] * tempReal2;
+               imagPart += rowCos[i] * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
             }
+         } else {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+               sinAngle = Math.sin(tempReal);
+               cosAngle = Math.cos(tempReal);
+               rowSin[i] = sinAngle;
+               rowCos[i] = cosAngle;
+               tempReal2 = smoothPrice[idx];
+               realPart += sinAngle * tempReal2;
+               imagPart += cosAngle * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
+            }
+            rowPeriod = DCPeriodInt;
          }
          tempReal = Math.abs(imagPart);
          if( tempReal > 0.0 ) {
@@ -136004,6 +136315,9 @@ public final class Core {
       sp.constDeg2RadBy360 = constDeg2RadBy360;
       sp.smoothPeriod = smoothPeriod;
       sp.DCPhase = DCPhase;
+      sp.rowPeriod = rowPeriod;
+      sp.rowSin = rowSin;
+      sp.rowCos = rowCos;
       sp.smoothPrice_Idx = smoothPrice_Idx;
       sp.maxIdx_smoothPrice = maxIdx_smoothPrice;
       sp.streamParity = historyLen % 2;
@@ -136115,6 +136429,7 @@ public final class Core {
  *                literal cap lets the streaming rescan-window machinery bound it.
  *  100726 MF,CC  #492. The Auto rule sized on when the integer cycle period
  *                of two starts stops disagreeing.
+ *  122326 MF,CC  The price sum stops at the cycle period.
  */
 
    /**
@@ -136519,18 +136834,10 @@ public final class Core {
           * Trendline sums Price — not SmoothPrice, which only feeds
           * the Hilbert detrender above). See issue #88.
           */
-         /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-          * loop with an inner guard is a streaming-friendly rewrite of the
-          * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-          * (idx starting at today): identical terms in identical order, so
-          * bit-for-bit unchanged, but the constant cap lets the rescan-window
-          * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-          */
+         /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
          tempReal = 0.0;
-         for( i = 0; i < 50; i += 1 ) {
-            if( i < DCPeriodInt ) {
-               tempReal += inReal[today - i];
-            }
+         for( i = 0; i < 50 && i < DCPeriodInt; i += 1 ) {
+            tempReal += inReal[today - i];
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -136844,10 +137151,8 @@ public final class Core {
             DCPeriodInt = 0;
          }
          tempReal = 0.0;
-         for( i = 0; i < 50; i += 1 ) {
-            if( i < DCPeriodInt ) {
-               tempReal += (double)inReal[today - i];
-            }
+         for( i = 0; i < 50 && i < DCPeriodInt; i += 1 ) {
+            tempReal += (double)inReal[today - i];
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -137355,19 +137660,11 @@ public final class Core {
           * Trendline sums Price — not SmoothPrice, which only feeds
           * the Hilbert detrender above). See issue #88.
           */
-         /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-          * loop with an inner guard is a streaming-friendly rewrite of the
-          * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-          * (idx starting at today): identical terms in identical order, so
-          * bit-for-bit unchanged, but the constant cap lets the rescan-window
-          * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-          */
+         /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
          tempReal = 0.0;
-         for( i = 0; i < 50; i += 1 ) {
-            if( i < DCPeriodInt ) {
-               pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-               tempReal += (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
-            }
+         for( i = 0; i < 50 && i < DCPeriodInt; i += 1 ) {
+            pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+            tempReal += (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -137568,18 +137865,10 @@ public final class Core {
        * Trendline sums Price — not SmoothPrice, which only feeds
        * the Hilbert detrender above). See issue #88.
        */
-      /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-       * loop with an inner guard is a streaming-friendly rewrite of the
-       * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-       * (idx starting at today): identical terms in identical order, so
-       * bit-for-bit unchanged, but the constant cap lets the rescan-window
-       * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-       */
+      /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
       tempReal = 0.0;
-      for( i = 0; i < 50; i += 1 ) {
-         if( i < DCPeriodInt ) {
-            tempReal += sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
-         }
+      for( i = 0; i < 50 && i < DCPeriodInt; i += 1 ) {
+         tempReal += sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
       }
       if( DCPeriodInt > 0 ) {
          tempReal = tempReal / (double)DCPeriodInt;
@@ -137957,18 +138246,10 @@ public final class Core {
           * Trendline sums Price — not SmoothPrice, which only feeds
           * the Hilbert detrender above). See issue #88.
           */
-         /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-          * loop with an inner guard is a streaming-friendly rewrite of the
-          * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-          * (idx starting at today): identical terms in identical order, so
-          * bit-for-bit unchanged, but the constant cap lets the rescan-window
-          * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-          */
+         /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
          tempReal = 0.0;
-         for( i = 0; i < 50; i += 1 ) {
-            if( i < DCPeriodInt ) {
-               tempReal += inReal[today - i];
-            }
+         for( i = 0; i < 50 && i < DCPeriodInt; i += 1 ) {
+            tempReal += inReal[today - i];
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -138147,7 +138428,10 @@ public final class Core {
  *                circular-buffer loop (which still uses i).
  *  100726 MF,CC  #492. The Auto rule sized on when the flags of two starts
  *                stop disagreeing.
+ *  122326 MF,CC  Reuse the sines and cosines of a cycle period.
  */
+
+/* Using ht_trendmode_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
    /**
     * Number of leading input bars {@link Core#htTrendmode} consumes before it
@@ -138274,6 +138558,14 @@ public final class Core {
       double DCPeriod;
       double imagPart;
       double realPart;
+      double[] sinCos;
+      int sinCos_Idx = 0;
+      int maxIdx_sinCos;
+      int[] rowPeriod = new int[51];
+      int row;
+      int lastRow;
+      int rowStart;
+      int k;
       int daysInTrend;
       int trend;
       double prevDCPhase;
@@ -138299,6 +138591,11 @@ public final class Core {
        */
       smoothPrice = new double[maxIdx_smoothPrice+1];
       /* Variable used to calculate the dominant cycle phase */
+      /* The sine and cosine of the i-th of N angles, at sinCos[row*(row-1) + 2*i],
+       * filled when a bar first needs them. A long call gives each N a row of its
+       * own. A short one holds a single row: a buffer for all of them would cost it
+       * more than it saves.
+       */
       /* Variable used to calculate the trend mode */
       /* circular buffer already declared */
       iTrend3 = 0.0;
@@ -138332,6 +138629,17 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
+      if( endIdx - startIdx < 20 ) {
+         lastRow = 0;
+         i = 100;
+      } else {
+         lastRow = 50;
+         i = 2550;
+      }
+      if( i < 1 ) return RetCode.INTERNAL_ERROR;
+      sinCos = new double[i];
+      maxIdx_sinCos = (i)-1;
+      sinCos_Idx = 0;
       outBegIdx.value = startIdx;
       /* Initialize the price smoother, which is simply a weighted
        * moving average of the price.
@@ -138432,6 +138740,9 @@ public final class Core {
       smoothPeriod = 0.0;
       for( i = 0; i < 50; i += 1 ) {
          smoothPrice[i] = 0.0;
+      }
+      for( i = 0; i <= 50; i += 1 ) {
+         rowPeriod[i] = 0;
       }
       /* The code is speed optimized and is most likely very
        * hard to follow if you do not already know well the
@@ -138589,15 +138900,31 @@ public final class Core {
          }
          realPart = 0.0;
          imagPart = 0.0;
+         row = DCPeriodInt;
+         if( row > lastRow ) {
+            row = lastRow;
+         }
+         rowStart = row * (row - 1);
+         if( rowPeriod[row] != DCPeriodInt ) {
+            rowPeriod[row] = DCPeriodInt;
+            k = rowStart;
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+               sinCos[k + 1] = Math.cos(tempReal);
+               sinCos[k] = Math.sin(tempReal);
+               k += 2;
+            }
+         }
          /* idx is used to iterate for up to 50 of the last
           * value of smoothPrice.
           */
          idx = smoothPrice_Idx;
+         k = rowStart;
          for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
             tempReal2 = smoothPrice[idx];
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
+            realPart += sinCos[k] * tempReal2;
+            imagPart += sinCos[k + 1] * tempReal2;
+            k += 2;
             if( idx == 0 ) {
                idx = 50 - 1;
             } else {
@@ -138641,18 +138968,10 @@ public final class Core {
           * exactly as published (Ehlers, "Rocket Science for Traders":
           * ITrend sums Price, not SmoothPrice). See issue #88.
           */
-         /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-          * loop with an inner guard is a streaming-friendly rewrite of the
-          * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-          * (idx starting at today): identical terms in identical order, so
-          * bit-for-bit unchanged, but the constant cap lets the rescan-window
-          * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-          */
+         /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
          tempReal = 0.0;
-         for( j = 0; j < 50; j += 1 ) {
-            if( j < DCPeriodInt ) {
-               tempReal += inReal[today - j];
-            }
+         for( j = 0; j < 50 && j < DCPeriodInt; j += 1 ) {
+            tempReal += inReal[today - j];
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -138771,6 +139090,14 @@ public final class Core {
       double DCPeriod;
       double imagPart;
       double realPart;
+      double[] sinCos;
+      int sinCos_Idx = 0;
+      int maxIdx_sinCos;
+      int[] rowPeriod = new int[51];
+      int row;
+      int lastRow;
+      int rowStart;
+      int k;
       int daysInTrend;
       int trend;
       double prevDCPhase;
@@ -138811,6 +139138,17 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
+      if( endIdx - startIdx < 20 ) {
+         lastRow = 0;
+         i = 100;
+      } else {
+         lastRow = 50;
+         i = 2550;
+      }
+      if( i < 1 ) return RetCode.INTERNAL_ERROR;
+      sinCos = new double[i];
+      maxIdx_sinCos = (i)-1;
+      sinCos_Idx = 0;
       outBegIdx.value = startIdx;
       trailingWMAIdx = startIdx - lookbackTotal;
       today = trailingWMAIdx;
@@ -138892,6 +139230,9 @@ public final class Core {
       smoothPeriod = 0.0;
       for( i = 0; i < 50; i += 1 ) {
          smoothPrice[i] = 0.0;
+      }
+      for( i = 0; i <= 50; i += 1 ) {
+         rowPeriod[i] = 0;
       }
       DCPhase = 0.0;
       while( today <= endIdx ) {
@@ -139022,12 +139363,28 @@ public final class Core {
          }
          realPart = 0.0;
          imagPart = 0.0;
+         row = DCPeriodInt;
+         if( row > lastRow ) {
+            row = lastRow;
+         }
+         rowStart = row * (row - 1);
+         if( rowPeriod[row] != DCPeriodInt ) {
+            rowPeriod[row] = DCPeriodInt;
+            k = rowStart;
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+               sinCos[k + 1] = Math.cos(tempReal);
+               sinCos[k] = Math.sin(tempReal);
+               k += 2;
+            }
+         }
          idx = smoothPrice_Idx;
+         k = rowStart;
          for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
             tempReal2 = smoothPrice[idx];
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
+            realPart += sinCos[k] * tempReal2;
+            imagPart += sinCos[k + 1] * tempReal2;
+            k += 2;
             if( idx == 0 ) {
                idx = 50 - 1;
             } else {
@@ -139063,10 +139420,8 @@ public final class Core {
             DCPeriodInt = 0;
          }
          tempReal = 0.0;
-         for( j = 0; j < 50; j += 1 ) {
-            if( j < DCPeriodInt ) {
-               tempReal += (double)inReal[today - j];
-            }
+         for( j = 0; j < 50 && j < DCPeriodInt; j += 1 ) {
+            tempReal += (double)inReal[today - j];
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -139284,6 +139639,9 @@ public final class Core {
       private double constDeg2RadBy360;
       private double smoothPeriod;
       private double DCPhase;
+      private int rowPeriod;
+      private double[] rowSin;
+      private double[] rowCos;
       private int daysInTrend;
       private double sine;
       private double leadSine;
@@ -139386,6 +139744,9 @@ public final class Core {
          this.constDeg2RadBy360 = other.constDeg2RadBy360;
          this.smoothPeriod = other.smoothPeriod;
          this.DCPhase = other.DCPhase;
+         this.rowPeriod = other.rowPeriod;
+         this.rowSin = other.rowSin.clone();
+         this.rowCos = other.rowCos.clone();
          this.daysInTrend = other.daysInTrend;
          this.sine = other.sine;
          this.leadSine = other.leadSine;
@@ -139463,6 +139824,8 @@ public final class Core {
          double DCPeriod;
          double imagPart;
          double realPart;
+         double sinAngle;
+         double cosAngle;
          int trend;
          double prevDCPhase;
          double trendline;
@@ -139501,6 +139864,7 @@ public final class Core {
          double prev_jQ_Odd = sp.prev_jQ_Odd;
          double prev_jQ_input_Even = sp.prev_jQ_input_Even;
          double prev_jQ_input_Odd = sp.prev_jQ_input_Odd;
+         int rowPeriod = sp.rowPeriod;
          double sine = sp.sine;
          double smoothPeriod = sp.smoothPeriod;
          double trailingWMAValue = sp.trailingWMAValue;
@@ -139637,15 +140001,30 @@ public final class Core {
           * value of smoothPrice.
           */
          idx = sp.smoothPrice_Idx;
-         for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
-            tempReal2 = (idx != pkSlot1) ? sp.cb_smoothPrice[idx] : pkVal1;
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
-            if( idx == 0 ) {
-               idx = 50 - 1;
-            } else {
-               idx -= 1;
+         if( DCPeriodInt == rowPeriod ) {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal2 = (idx != pkSlot1) ? sp.cb_smoothPrice[idx] : pkVal1;
+               realPart += sp.rowSin[i] * tempReal2;
+               imagPart += sp.rowCos[i] * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
+            }
+         } else {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
+               sinAngle = Math.sin(tempReal);
+               cosAngle = Math.cos(tempReal);
+               tempReal2 = (idx != pkSlot1) ? sp.cb_smoothPrice[idx] : pkVal1;
+               realPart += sinAngle * tempReal2;
+               imagPart += cosAngle * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
             }
          }
          tempReal = Math.abs(imagPart);
@@ -139685,19 +140064,11 @@ public final class Core {
           * exactly as published (Ehlers, "Rocket Science for Traders":
           * ITrend sums Price, not SmoothPrice). See issue #88.
           */
-         /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-          * loop with an inner guard is a streaming-friendly rewrite of the
-          * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-          * (idx starting at today): identical terms in identical order, so
-          * bit-for-bit unchanged, but the constant cap lets the rescan-window
-          * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-          */
+         /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
          tempReal = 0.0;
-         for( j = 0; j < 50; j += 1 ) {
-            if( j < DCPeriodInt ) {
-               pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
-               tempReal += (pkIdx0 != pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0;
-            }
+         for( j = 0; j < 50 && j < DCPeriodInt; j += 1 ) {
+            pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+            tempReal += (pkIdx0 != pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0;
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -139773,6 +140144,8 @@ public final class Core {
       double DCPeriod;
       double imagPart;
       double realPart;
+      double sinAngle;
+      double cosAngle;
       int trend;
       double prevDCPhase;
       double trendline;
@@ -139932,16 +140305,34 @@ public final class Core {
        * value of smoothPrice.
        */
       idx = sp.smoothPrice_Idx;
-      for( i = 0; i < DCPeriodInt; i += 1 ) {
-         tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
-         tempReal2 = sp.cb_smoothPrice[idx];
-         realPart += Math.sin(tempReal) * tempReal2;
-         imagPart += Math.cos(tempReal) * tempReal2;
-         if( idx == 0 ) {
-            idx = 50 - 1;
-         } else {
-            idx -= 1;
+      if( DCPeriodInt == sp.rowPeriod ) {
+         for( i = 0; i < DCPeriodInt; i += 1 ) {
+            tempReal2 = sp.cb_smoothPrice[idx];
+            realPart += sp.rowSin[i] * tempReal2;
+            imagPart += sp.rowCos[i] * tempReal2;
+            if( idx == 0 ) {
+               idx = 50 - 1;
+            } else {
+               idx -= 1;
+            }
          }
+      } else {
+         for( i = 0; i < DCPeriodInt; i += 1 ) {
+            tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
+            sinAngle = Math.sin(tempReal);
+            cosAngle = Math.cos(tempReal);
+            sp.rowSin[i] = sinAngle;
+            sp.rowCos[i] = cosAngle;
+            tempReal2 = sp.cb_smoothPrice[idx];
+            realPart += sinAngle * tempReal2;
+            imagPart += cosAngle * tempReal2;
+            if( idx == 0 ) {
+               idx = 50 - 1;
+            } else {
+               idx -= 1;
+            }
+         }
+         sp.rowPeriod = DCPeriodInt;
       }
       tempReal = Math.abs(imagPart);
       if( tempReal > 0.0 ) {
@@ -139980,18 +140371,10 @@ public final class Core {
        * exactly as published (Ehlers, "Rocket Science for Traders":
        * ITrend sums Price, not SmoothPrice). See issue #88.
        */
-      /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-       * loop with an inner guard is a streaming-friendly rewrite of the
-       * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-       * (idx starting at today): identical terms in identical order, so
-       * bit-for-bit unchanged, but the constant cap lets the rescan-window
-       * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-       */
+      /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
       tempReal = 0.0;
-      for( j = 0; j < 50; j += 1 ) {
-         if( j < DCPeriodInt ) {
-            tempReal += sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
-         }
+      for( j = 0; j < 50 && j < DCPeriodInt; j += 1 ) {
+         tempReal += sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
       }
       if( DCPeriodInt > 0 ) {
          tempReal = tempReal / (double)DCPeriodInt;
@@ -140112,6 +140495,11 @@ public final class Core {
       double DCPeriod = 0;
       double imagPart = 0;
       double realPart = 0;
+      int rowPeriod;
+      double[] rowSin = new double[50];
+      double[] rowCos = new double[50];
+      double sinAngle = 0;
+      double cosAngle = 0;
       int daysInTrend;
       int trend = 0;
       double prevDCPhase;
@@ -140141,6 +140529,7 @@ public final class Core {
        */
       smoothPrice = new double[maxIdx_smoothPrice+1];
       /* Variable used to calculate the dominant cycle phase */
+      /* The angles of the last DCPeriodInt, which often repeats from bar to bar. */
       /* Variable used to calculate the trend mode */
       /* circular buffer already declared */
       iTrend3 = 0.0;
@@ -140272,6 +140661,7 @@ public final class Core {
       I1ForEvenPrev2 = 0.0;
       I1ForOddPrev2 = I1ForEvenPrev2;
       smoothPeriod = 0.0;
+      rowPeriod = 0;
       for( i = 0; i < 50; i += 1 ) {
          smoothPrice[i] = 0.0;
       }
@@ -140435,16 +140825,34 @@ public final class Core {
           * value of smoothPrice.
           */
          idx = smoothPrice_Idx;
-         for( i = 0; i < DCPeriodInt; i += 1 ) {
-            tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
-            tempReal2 = smoothPrice[idx];
-            realPart += Math.sin(tempReal) * tempReal2;
-            imagPart += Math.cos(tempReal) * tempReal2;
-            if( idx == 0 ) {
-               idx = 50 - 1;
-            } else {
-               idx -= 1;
+         if( DCPeriodInt == rowPeriod ) {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal2 = smoothPrice[idx];
+               realPart += rowSin[i] * tempReal2;
+               imagPart += rowCos[i] * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
             }
+         } else {
+            for( i = 0; i < DCPeriodInt; i += 1 ) {
+               tempReal = (double)i * constDeg2RadBy360 / (double)DCPeriodInt;
+               sinAngle = Math.sin(tempReal);
+               cosAngle = Math.cos(tempReal);
+               rowSin[i] = sinAngle;
+               rowCos[i] = cosAngle;
+               tempReal2 = smoothPrice[idx];
+               realPart += sinAngle * tempReal2;
+               imagPart += cosAngle * tempReal2;
+               if( idx == 0 ) {
+                  idx = 50 - 1;
+               } else {
+                  idx -= 1;
+               }
+            }
+            rowPeriod = DCPeriodInt;
          }
          tempReal = Math.abs(imagPart);
          if( tempReal > 0.0 ) {
@@ -140483,18 +140891,10 @@ public final class Core {
           * exactly as published (Ehlers, "Rocket Science for Traders":
           * ITrend sums Price, not SmoothPrice). See issue #88.
           */
-         /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-          * loop with an inner guard is a streaming-friendly rewrite of the
-          * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-          * (idx starting at today): identical terms in identical order, so
-          * bit-for-bit unchanged, but the constant cap lets the rescan-window
-          * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-          */
+         /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
          tempReal = 0.0;
-         for( j = 0; j < 50; j += 1 ) {
-            if( j < DCPeriodInt ) {
-               tempReal += inReal[today - j];
-            }
+         for( j = 0; j < 50 && j < DCPeriodInt; j += 1 ) {
+            tempReal += inReal[today - j];
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -140596,6 +140996,9 @@ public final class Core {
       sp.constDeg2RadBy360 = constDeg2RadBy360;
       sp.smoothPeriod = smoothPeriod;
       sp.DCPhase = DCPhase;
+      sp.rowPeriod = rowPeriod;
+      sp.rowSin = rowSin;
+      sp.rowCos = rowCos;
       sp.daysInTrend = daysInTrend;
       sp.sine = sine;
       sp.leadSine = leadSine;

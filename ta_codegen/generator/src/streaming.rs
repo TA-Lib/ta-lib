@@ -6387,7 +6387,7 @@ fn merge_window_bounds(steady_stmts: &[Statement]) -> Result<WindowBounds, Strea
 
 /// Collect inner-loop counter bounds usable as rescan windows: For-countdown
 /// (`for(i=E; i--!=0;)` — body sees i in [0, E-1]) and ForC ascending from 0
-/// (`for(i=0; i<E; i++)`). Returns var -> bound expr; a var bound twice with
+/// (`for(i=0; i<E; i++)`, or `i<E && ..`). Returns var -> bound expr; a var bound twice with
 /// a different expr is rejected by the caller via the Debug-format compare.
 fn collect_window_bounds(stmts: &[Statement], out: &mut Vec<(String, Expr, i64)>) {
     for st in stmts {
@@ -6405,7 +6405,12 @@ fn collect_window_bounds(stmts: &[Statement], out: &mut Vec<(String, Expr, i64)>
                 body,
                 ..
             } => {
-                // Ascending: for (v = 0; v < E; v++) — offsets 0..E-1.
+                // Ascending: for (v = 0; v < E; v++) — offsets 0..E-1. A
+                // further conjunct only ends the loop sooner.
+                let first = match condition {
+                    Expr::BinOp(first, BinOp::And, _) => first.as_ref(),
+                    whole => whole,
+                };
                 if let (
                     Statement::Assign {
                         target: Expr::Var(v),
@@ -6413,7 +6418,7 @@ fn collect_window_bounds(stmts: &[Statement], out: &mut Vec<(String, Expr, i64)>
                         ..
                     },
                     Expr::BinOp(l, BinOp::Less, r),
-                ) = (init.as_ref(), condition)
+                ) = (init.as_ref(), first)
                 {
                     if matches!(l.as_ref(), Expr::Var(lv) if lv == v) {
                         out.push((v.clone(), (**r).clone(), 0));

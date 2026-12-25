@@ -113,6 +113,12 @@ export class HtSineStream {
   /** @internal */
   DCPhase: number = 0;
   /** @internal */
+  rowPeriod: number = 0;
+  /** @internal */
+  rowSin: Float64Array = new Float64Array(50);
+  /** @internal */
+  rowCos: Float64Array = new Float64Array(50);
+  /** @internal */
   smoothPrice_Idx: number = 0;
   /** @internal */
   maxIdx_smoothPrice: number = 0;
@@ -236,6 +242,8 @@ export class HtSineStream {
     let DCPeriod = 0;
     let imagPart = 0;
     let realPart = 0;
+    let sinAngle = 0;
+    let cosAngle = 0;
     let DCPhase = sp.DCPhase;
     let I1ForEvenPrev3 = sp.I1ForEvenPrev3;
     let I1ForOddPrev3 = sp.I1ForOddPrev3;
@@ -265,6 +273,7 @@ export class HtSineStream {
     let prev_jQ_Odd = sp.prev_jQ_Odd;
     let prev_jQ_input_Even = sp.prev_jQ_input_Even;
     let prev_jQ_input_Odd = sp.prev_jQ_input_Odd;
+    let rowPeriod = sp.rowPeriod;
     let smoothPeriod = sp.smoothPeriod;
     let trailingWMAValue = sp.trailingWMAValue;
     let pkSlot0 = -1;
@@ -536,15 +545,30 @@ export class HtSineStream {
      * value of smoothPrice.
      */
     idx = sp.smoothPrice_Idx;
-    for (i = 0; i < DCPeriodInt; i += 1) {
-      tempReal = i * sp.constDeg2RadBy360 / DCPeriodInt;
-      tempReal2 = (idx !== pkSlot0) ? sp.cb_smoothPrice[idx] : pkVal0;
-      realPart += Math.sin(tempReal) * tempReal2;
-      imagPart += Math.cos(tempReal) * tempReal2;
-      if (idx === 0) {
-        idx = 50 - 1;
-      } else {
-        idx -= 1;
+    if (DCPeriodInt === rowPeriod) {
+      for (i = 0; i < DCPeriodInt; i += 1) {
+        tempReal2 = (idx !== pkSlot0) ? sp.cb_smoothPrice[idx] : pkVal0;
+        realPart += sp.rowSin[i] * tempReal2;
+        imagPart += sp.rowCos[i] * tempReal2;
+        if (idx === 0) {
+          idx = 50 - 1;
+        } else {
+          idx -= 1;
+        }
+      }
+    } else {
+      for (i = 0; i < DCPeriodInt; i += 1) {
+        tempReal = i * sp.constDeg2RadBy360 / DCPeriodInt;
+        sinAngle = Math.sin(tempReal);
+        cosAngle = Math.cos(tempReal);
+        tempReal2 = (idx !== pkSlot0) ? sp.cb_smoothPrice[idx] : pkVal0;
+        realPart += sinAngle * tempReal2;
+        imagPart += cosAngle * tempReal2;
+        if (idx === 0) {
+          idx = 50 - 1;
+        } else {
+          idx -= 1;
+        }
       }
     }
     tempReal = Math.abs(imagPart);
@@ -649,6 +673,9 @@ export class HtSineStream {
     c.constDeg2RadBy360 = this.constDeg2RadBy360;
     c.smoothPeriod = this.smoothPeriod;
     c.DCPhase = this.DCPhase;
+    c.rowPeriod = this.rowPeriod;
+    c.rowSin = this.rowSin.slice();
+    c.rowCos = this.rowCos.slice();
     c.smoothPrice_Idx = this.smoothPrice_Idx;
     c.maxIdx_smoothPrice = this.maxIdx_smoothPrice;
     c.streamParity = this.streamParity;
@@ -696,6 +723,8 @@ function htSineStepImpl(sp: HtSineStream, inReal: number): void {
   let DCPeriod = 0;
   let imagPart = 0;
   let realPart = 0;
+  let sinAngle = 0;
+  let cosAngle = 0;
   let ringPosL_trailingWMAIdx = 0;
   let ringCapL_trailingWMAIdx = 0;
   {
@@ -990,16 +1019,34 @@ function htSineStepImpl(sp: HtSineStream, inReal: number): void {
    * value of smoothPrice.
    */
   idx = sp.smoothPrice_Idx;
-  for (i = 0; i < DCPeriodInt; i += 1) {
-    tempReal = i * sp.constDeg2RadBy360 / DCPeriodInt;
-    tempReal2 = sp.cb_smoothPrice[idx];
-    realPart += Math.sin(tempReal) * tempReal2;
-    imagPart += Math.cos(tempReal) * tempReal2;
-    if (idx === 0) {
-      idx = 50 - 1;
-    } else {
-      idx -= 1;
+  if (DCPeriodInt === sp.rowPeriod) {
+    for (i = 0; i < DCPeriodInt; i += 1) {
+      tempReal2 = sp.cb_smoothPrice[idx];
+      realPart += sp.rowSin[i] * tempReal2;
+      imagPart += sp.rowCos[i] * tempReal2;
+      if (idx === 0) {
+        idx = 50 - 1;
+      } else {
+        idx -= 1;
+      }
     }
+  } else {
+    for (i = 0; i < DCPeriodInt; i += 1) {
+      tempReal = i * sp.constDeg2RadBy360 / DCPeriodInt;
+      sinAngle = Math.sin(tempReal);
+      cosAngle = Math.cos(tempReal);
+      sp.rowSin[i] = sinAngle;
+      sp.rowCos[i] = cosAngle;
+      tempReal2 = sp.cb_smoothPrice[idx];
+      realPart += sinAngle * tempReal2;
+      imagPart += cosAngle * tempReal2;
+      if (idx === 0) {
+        idx = 50 - 1;
+      } else {
+        idx -= 1;
+      }
+    }
+    sp.rowPeriod = DCPeriodInt;
   }
   tempReal = Math.abs(imagPart);
   if (tempReal > 0.0) {
@@ -1116,6 +1163,11 @@ function htSineOpenImpl(
   let DCPeriod = 0;
   let imagPart = 0;
   let realPart = 0;
+  let rowPeriod = 0;
+  const rowSin = new Float64Array(50);
+  const rowCos = new Float64Array(50);
+  let sinAngle = 0;
+  let cosAngle = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -1136,6 +1188,7 @@ function htSineOpenImpl(
    */
   smoothPrice = new Float64Array(maxIdx_smoothPrice + 1);
   /* Variable used to calculate the dominant cycle phase */
+  /* The angles of the last DCPeriodInt, which often repeats from bar to bar. */
   /* circular buffer already declared */
   /* The following could be replaced by constant eventually. */
   tempReal = Math.atan(1);
@@ -1256,6 +1309,7 @@ function htSineOpenImpl(
   I1ForEvenPrev2 = 0.0;
   I1ForOddPrev2 = I1ForEvenPrev2;
   smoothPeriod = 0.0;
+  rowPeriod = 0;
   for (i = 0; i < 50; i += 1) {
     smoothPrice[i] = 0.0;
   }
@@ -1560,16 +1614,34 @@ function htSineOpenImpl(
      * value of smoothPrice.
      */
     idx = smoothPrice_Idx;
-    for (i = 0; i < DCPeriodInt; i += 1) {
-      tempReal = i * constDeg2RadBy360 / DCPeriodInt;
-      tempReal2 = smoothPrice[idx];
-      realPart += Math.sin(tempReal) * tempReal2;
-      imagPart += Math.cos(tempReal) * tempReal2;
-      if (idx === 0) {
-        idx = 50 - 1;
-      } else {
-        idx -= 1;
+    if (DCPeriodInt === rowPeriod) {
+      for (i = 0; i < DCPeriodInt; i += 1) {
+        tempReal2 = smoothPrice[idx];
+        realPart += rowSin[i] * tempReal2;
+        imagPart += rowCos[i] * tempReal2;
+        if (idx === 0) {
+          idx = 50 - 1;
+        } else {
+          idx -= 1;
+        }
       }
+    } else {
+      for (i = 0; i < DCPeriodInt; i += 1) {
+        tempReal = i * constDeg2RadBy360 / DCPeriodInt;
+        sinAngle = Math.sin(tempReal);
+        cosAngle = Math.cos(tempReal);
+        rowSin[i] = sinAngle;
+        rowCos[i] = cosAngle;
+        tempReal2 = smoothPrice[idx];
+        realPart += sinAngle * tempReal2;
+        imagPart += cosAngle * tempReal2;
+        if (idx === 0) {
+          idx = 50 - 1;
+        } else {
+          idx -= 1;
+        }
+      }
+      rowPeriod = DCPeriodInt;
     }
     tempReal = Math.abs(imagPart);
     if (tempReal > 0.0) {
@@ -1657,6 +1729,9 @@ function htSineOpenImpl(
   sp.constDeg2RadBy360 = constDeg2RadBy360;
   sp.smoothPeriod = smoothPeriod;
   sp.DCPhase = DCPhase;
+  sp.rowPeriod = rowPeriod;
+  sp.rowSin = rowSin;
+  sp.rowCos = rowCos;
   sp.smoothPrice_Idx = smoothPrice_Idx;
   sp.maxIdx_smoothPrice = maxIdx_smoothPrice;
   sp.streamParity = historyLen % 2;

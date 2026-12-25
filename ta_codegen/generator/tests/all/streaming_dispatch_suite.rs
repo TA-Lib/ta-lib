@@ -1553,7 +1553,7 @@ fn test_c_ht_trendline_raw_price_window() {
     let step = s.split("TA_HT_TRENDLINE_StepImpl").nth(1).unwrap();
     let step = &step[..step.find("TA_HT_TRENDLINE_OpenImpl").unwrap_or(step.len())];
     assert!(step.contains("sp->win_i_inReal[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ?"), "de-modulo window read of bar today-i");
-    assert!(step.contains("if( i < DCPeriodInt )"), "guarded to the first DCPeriodInt bars");
+    assert!(step.contains("i < min(50,DCPeriodInt)"), "stops after the first DCPeriodInt bars");
     assert!(step.contains("*outReal= tempReal2;"), "unconditional trendline output");
 }
 

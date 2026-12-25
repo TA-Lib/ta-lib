@@ -676,7 +676,6 @@ func (sp *HT_TRENDLINEStream) Update(inReal float64) (float64, error) {
 		}
 		tempReal += win_i_inReal[_T3]
 	}
-	i = 50
 	if DCPeriodInt > 0 {
 		tempReal = tempReal / float64(DCPeriodInt)
 	}
@@ -883,7 +882,6 @@ func (sp *HT_TRENDLINEStream) Peek(inReal float64) (float64, error) {
 		}
 		tempReal += _T2
 	}
-	i = 50
 	if DCPeriodInt > 0 {
 		tempReal = tempReal / float64(DCPeriodInt)
 	}
@@ -1214,7 +1212,6 @@ func (c *Core) htTrendlineOpenImpl(sp *HT_TRENDLINEStream, inReal []float64, sta
 		for i = 0; i < min(50, DCPeriodInt); i += 1 {
 			tempReal += inReal[today-i]
 		}
-		i = 50
 		if DCPeriodInt > 0 {
 			tempReal = tempReal / float64(DCPeriodInt)
 		}

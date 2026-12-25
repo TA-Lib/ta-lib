@@ -357,8 +357,8 @@ fn go_lockstep_loops_range_over_re_slices() {
     assert!(common::sweep_filtered() || functions >= 158, "only {functions} batch bodies re-slice a loop");
 }
 
-/// `for( i = 0; i < 50; i++ ) if( i < DCPeriodInt ) S` runs `min(50,
-/// DCPeriodInt)` passes in every tier, batch and stream alike; over the
+/// `for( i = 0; i < 50 && i < DCPeriodInt; i++ ) S` tests `min(50,
+/// DCPeriodInt)` in every tier, batch and stream alike; over the
 /// corpus no loop of a literal cap whose whole body is one guard on its
 /// variable is left in the emitted Go.
 #[test]

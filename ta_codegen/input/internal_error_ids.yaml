@@ -18,7 +18,7 @@
 # Written by `ta_codegen generate`. Do not renumber by hand -- the number is
 # the only thing a bug report carries, and it has to mean the same guard in the
 # next release as it did in the last.
-next: 594
+next: 597
 sites:
   AC.cbsize.oscBuffer: 184
   AC.circbuf.oscBuffer: 181
@@ -223,13 +223,16 @@ sites:
   HMA.wincap.jHalf: 323
   HT_DCPERIOD.ringcap.trailingWMAIdx: 326
   HT_DCPHASE.cbsize.smoothPrice: 328
+  HT_DCPHASE.circbuf.sinCos: 594
   HT_DCPHASE.ringcap.trailingWMAIdx: 327
   HT_PHASOR.ringcap.trailingWMAIdx: 329
   HT_SINE.cbsize.smoothPrice: 331
+  HT_SINE.circbuf.sinCos: 595
   HT_SINE.ringcap.trailingWMAIdx: 330
   HT_TRENDLINE.ringcap.trailingWMAIdx: 332
   HT_TRENDLINE.wincap.i: 333
   HT_TRENDMODE.cbsize.smoothPrice: 336
+  HT_TRENDMODE.circbuf.sinCos: 596
   HT_TRENDMODE.ringcap.trailingWMAIdx: 334
   HT_TRENDMODE.wincap.j: 335
   HV.cbsize.retRing: 593

@@ -119,6 +119,12 @@ export class HtTrendmodeStream {
   /** @internal */
   DCPhase: number = 0;
   /** @internal */
+  rowPeriod: number = 0;
+  /** @internal */
+  rowSin: Float64Array = new Float64Array(50);
+  /** @internal */
+  rowCos: Float64Array = new Float64Array(50);
+  /** @internal */
   daysInTrend: number = 0;
   /** @internal */
   sine: number = 0;
@@ -237,6 +243,8 @@ export class HtTrendmodeStream {
     let DCPeriod = 0;
     let imagPart = 0;
     let realPart = 0;
+    let sinAngle = 0;
+    let cosAngle = 0;
     let trend = 0;
     let prevDCPhase = 0;
     let trendline = 0;
@@ -275,6 +283,7 @@ export class HtTrendmodeStream {
     let prev_jQ_Odd = sp.prev_jQ_Odd;
     let prev_jQ_input_Even = sp.prev_jQ_input_Even;
     let prev_jQ_input_Odd = sp.prev_jQ_input_Odd;
+    let rowPeriod = sp.rowPeriod;
     let sine = sp.sine;
     let smoothPeriod = sp.smoothPeriod;
     let trailingWMAValue = sp.trailingWMAValue;
@@ -553,15 +562,30 @@ export class HtTrendmodeStream {
      * value of smoothPrice.
      */
     idx = sp.smoothPrice_Idx;
-    for (i = 0; i < DCPeriodInt; i += 1) {
-      tempReal = i * sp.constDeg2RadBy360 / DCPeriodInt;
-      tempReal2 = (idx !== pkSlot1) ? sp.cb_smoothPrice[idx] : pkVal1;
-      realPart += Math.sin(tempReal) * tempReal2;
-      imagPart += Math.cos(tempReal) * tempReal2;
-      if (idx === 0) {
-        idx = 50 - 1;
-      } else {
-        idx -= 1;
+    if (DCPeriodInt === rowPeriod) {
+      for (i = 0; i < DCPeriodInt; i += 1) {
+        tempReal2 = (idx !== pkSlot1) ? sp.cb_smoothPrice[idx] : pkVal1;
+        realPart += sp.rowSin[i] * tempReal2;
+        imagPart += sp.rowCos[i] * tempReal2;
+        if (idx === 0) {
+          idx = 50 - 1;
+        } else {
+          idx -= 1;
+        }
+      }
+    } else {
+      for (i = 0; i < DCPeriodInt; i += 1) {
+        tempReal = i * sp.constDeg2RadBy360 / DCPeriodInt;
+        sinAngle = Math.sin(tempReal);
+        cosAngle = Math.cos(tempReal);
+        tempReal2 = (idx !== pkSlot1) ? sp.cb_smoothPrice[idx] : pkVal1;
+        realPart += sinAngle * tempReal2;
+        imagPart += cosAngle * tempReal2;
+        if (idx === 0) {
+          idx = 50 - 1;
+        } else {
+          idx -= 1;
+        }
       }
     }
     tempReal = Math.abs(imagPart);
@@ -601,19 +625,11 @@ export class HtTrendmodeStream {
      * exactly as published (Ehlers, "Rocket Science for Traders":
      * ITrend sums Price, not SmoothPrice). See issue #88.
      */
-    /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-     * loop with an inner guard is a streaming-friendly rewrite of the
-     * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-     * (idx starting at today): identical terms in identical order, so
-     * bit-for-bit unchanged, but the constant cap lets the rescan-window
-     * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-     */
+    /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
     tempReal = 0.0;
-    for (j = 0; j < 50; j += 1) {
-      if (j < DCPeriodInt) {
-        pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
-        tempReal += (pkIdx0 !== pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0;
-      }
+    for (j = 0; j < 50 && j < DCPeriodInt; j += 1) {
+      pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+      tempReal += (pkIdx0 !== pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0;
     }
     if (DCPeriodInt > 0) {
       tempReal = tempReal / DCPeriodInt;
@@ -702,6 +718,9 @@ export class HtTrendmodeStream {
     c.constDeg2RadBy360 = this.constDeg2RadBy360;
     c.smoothPeriod = this.smoothPeriod;
     c.DCPhase = this.DCPhase;
+    c.rowPeriod = this.rowPeriod;
+    c.rowSin = this.rowSin.slice();
+    c.rowCos = this.rowCos.slice();
     c.daysInTrend = this.daysInTrend;
     c.sine = this.sine;
     c.leadSine = this.leadSine;
@@ -742,6 +761,8 @@ function htTrendmodeStepImpl(sp: HtTrendmodeStream, inReal: number): void {
   let DCPeriod = 0;
   let imagPart = 0;
   let realPart = 0;
+  let sinAngle = 0;
+  let cosAngle = 0;
   let trend = 0;
   let prevDCPhase = 0;
   let trendline = 0;
@@ -1043,16 +1064,34 @@ function htTrendmodeStepImpl(sp: HtTrendmodeStream, inReal: number): void {
    * value of smoothPrice.
    */
   idx = sp.smoothPrice_Idx;
-  for (i = 0; i < DCPeriodInt; i += 1) {
-    tempReal = i * sp.constDeg2RadBy360 / DCPeriodInt;
-    tempReal2 = sp.cb_smoothPrice[idx];
-    realPart += Math.sin(tempReal) * tempReal2;
-    imagPart += Math.cos(tempReal) * tempReal2;
-    if (idx === 0) {
-      idx = 50 - 1;
-    } else {
-      idx -= 1;
+  if (DCPeriodInt === sp.rowPeriod) {
+    for (i = 0; i < DCPeriodInt; i += 1) {
+      tempReal2 = sp.cb_smoothPrice[idx];
+      realPart += sp.rowSin[i] * tempReal2;
+      imagPart += sp.rowCos[i] * tempReal2;
+      if (idx === 0) {
+        idx = 50 - 1;
+      } else {
+        idx -= 1;
+      }
     }
+  } else {
+    for (i = 0; i < DCPeriodInt; i += 1) {
+      tempReal = i * sp.constDeg2RadBy360 / DCPeriodInt;
+      sinAngle = Math.sin(tempReal);
+      cosAngle = Math.cos(tempReal);
+      sp.rowSin[i] = sinAngle;
+      sp.rowCos[i] = cosAngle;
+      tempReal2 = sp.cb_smoothPrice[idx];
+      realPart += sinAngle * tempReal2;
+      imagPart += cosAngle * tempReal2;
+      if (idx === 0) {
+        idx = 50 - 1;
+      } else {
+        idx -= 1;
+      }
+    }
+    sp.rowPeriod = DCPeriodInt;
   }
   tempReal = Math.abs(imagPart);
   if (tempReal > 0.0) {
@@ -1091,18 +1130,10 @@ function htTrendmodeStepImpl(sp: HtTrendmodeStream, inReal: number): void {
    * exactly as published (Ehlers, "Rocket Science for Traders":
    * ITrend sums Price, not SmoothPrice). See issue #88.
    */
-  /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-   * loop with an inner guard is a streaming-friendly rewrite of the
-   * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-   * (idx starting at today): identical terms in identical order, so
-   * bit-for-bit unchanged, but the constant cap lets the rescan-window
-   * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-   */
+  /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
   tempReal = 0.0;
-  for (j = 0; j < 50; j += 1) {
-    if (j < DCPeriodInt) {
-      tempReal += sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
-    }
+  for (j = 0; j < 50 && j < DCPeriodInt; j += 1) {
+    tempReal += sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
   }
   if (DCPeriodInt > 0) {
     tempReal = tempReal / DCPeriodInt;
@@ -1232,6 +1263,11 @@ function htTrendmodeOpenImpl(
   let DCPeriod = 0;
   let imagPart = 0;
   let realPart = 0;
+  let rowPeriod = 0;
+  const rowSin = new Float64Array(50);
+  const rowCos = new Float64Array(50);
+  let sinAngle = 0;
+  let cosAngle = 0;
   let daysInTrend = 0;
   let trend = 0;
   let prevDCPhase = 0;
@@ -1261,6 +1297,7 @@ function htTrendmodeOpenImpl(
    */
   smoothPrice = new Float64Array(maxIdx_smoothPrice + 1);
   /* Variable used to calculate the dominant cycle phase */
+  /* The angles of the last DCPeriodInt, which often repeats from bar to bar. */
   /* Variable used to calculate the trend mode */
   /* circular buffer already declared */
   iTrend3 = 0.0;
@@ -1392,6 +1429,7 @@ function htTrendmodeOpenImpl(
   I1ForEvenPrev2 = 0.0;
   I1ForOddPrev2 = I1ForEvenPrev2;
   smoothPeriod = 0.0;
+  rowPeriod = 0;
   for (i = 0; i < 50; i += 1) {
     smoothPrice[i] = 0.0;
   }
@@ -1697,16 +1735,34 @@ function htTrendmodeOpenImpl(
      * value of smoothPrice.
      */
     idx = smoothPrice_Idx;
-    for (i = 0; i < DCPeriodInt; i += 1) {
-      tempReal = i * constDeg2RadBy360 / DCPeriodInt;
-      tempReal2 = smoothPrice[idx];
-      realPart += Math.sin(tempReal) * tempReal2;
-      imagPart += Math.cos(tempReal) * tempReal2;
-      if (idx === 0) {
-        idx = 50 - 1;
-      } else {
-        idx -= 1;
+    if (DCPeriodInt === rowPeriod) {
+      for (i = 0; i < DCPeriodInt; i += 1) {
+        tempReal2 = smoothPrice[idx];
+        realPart += rowSin[i] * tempReal2;
+        imagPart += rowCos[i] * tempReal2;
+        if (idx === 0) {
+          idx = 50 - 1;
+        } else {
+          idx -= 1;
+        }
       }
+    } else {
+      for (i = 0; i < DCPeriodInt; i += 1) {
+        tempReal = i * constDeg2RadBy360 / DCPeriodInt;
+        sinAngle = Math.sin(tempReal);
+        cosAngle = Math.cos(tempReal);
+        rowSin[i] = sinAngle;
+        rowCos[i] = cosAngle;
+        tempReal2 = smoothPrice[idx];
+        realPart += sinAngle * tempReal2;
+        imagPart += cosAngle * tempReal2;
+        if (idx === 0) {
+          idx = 50 - 1;
+        } else {
+          idx -= 1;
+        }
+      }
+      rowPeriod = DCPeriodInt;
     }
     tempReal = Math.abs(imagPart);
     if (tempReal > 0.0) {
@@ -1745,18 +1801,10 @@ function htTrendmodeOpenImpl(
      * exactly as published (Ehlers, "Rocket Science for Traders":
      * ITrend sums Price, not SmoothPrice). See issue #88.
      */
-    /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-     * loop with an inner guard is a streaming-friendly rewrite of the
-     * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-     * (idx starting at today): identical terms in identical order, so
-     * bit-for-bit unchanged, but the constant cap lets the rescan-window
-     * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-     */
+    /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
     tempReal = 0.0;
-    for (j = 0; j < 50; j += 1) {
-      if (j < DCPeriodInt) {
-        tempReal += inReal[today - j];
-      }
+    for (j = 0; j < 50 && j < DCPeriodInt; j += 1) {
+      tempReal += inReal[today - j];
     }
     if (DCPeriodInt > 0) {
       tempReal = tempReal / DCPeriodInt;
@@ -1858,6 +1906,9 @@ function htTrendmodeOpenImpl(
   sp.constDeg2RadBy360 = constDeg2RadBy360;
   sp.smoothPeriod = smoothPeriod;
   sp.DCPhase = DCPhase;
+  sp.rowPeriod = rowPeriod;
+  sp.rowSin = rowSin;
+  sp.rowCos = rowCos;
   sp.daysInTrend = daysInTrend;
   sp.sine = sine;
   sp.leadSine = leadSine;

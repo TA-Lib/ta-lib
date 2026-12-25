@@ -4673,6 +4673,9 @@ static int sv_steq_TA_HT_DCPHASE( const struct TA_HT_DCPHASE_Stream *a, const st
    if( sv_xtier_ne(a->constDeg2RadBy360, b->constDeg2RadBy360, z) ) { *w = "constDeg2RadBy360"; return 1; }
    if( sv_xtier_ne(a->smoothPeriod, b->smoothPeriod, z) ) { *w = "smoothPeriod"; return 1; }
    if( sv_xtier_ne(a->DCPhase, b->DCPhase, z) ) { *w = "DCPhase"; return 1; }
+   if( a->rowPeriod != b->rowPeriod ) { *w = "rowPeriod"; return 1; }
+   for( k = 0; k < 50; k++ ) if( sv_xtier_ne(a->rowSin[k], b->rowSin[k], z) ) { *w = "rowSin"; return 1; }
+   for( k = 0; k < 50; k++ ) if( sv_xtier_ne(a->rowCos[k], b->rowCos[k], z) ) { *w = "rowCos"; return 1; }
    if( a->smoothPrice_Idx != b->smoothPrice_Idx ) { *w = "smoothPrice_Idx"; return 1; }
    if( a->maxIdx_smoothPrice != b->maxIdx_smoothPrice ) { *w = "maxIdx_smoothPrice"; return 1; }
    if( a->streamParity != b->streamParity ) { *w = "streamParity"; return 1; }
@@ -4802,6 +4805,9 @@ static int sv_steq_TA_HT_SINE( const struct TA_HT_SINE_Stream *a, const struct T
    if( sv_xtier_ne(a->constDeg2RadBy360, b->constDeg2RadBy360, z) ) { *w = "constDeg2RadBy360"; return 1; }
    if( sv_xtier_ne(a->smoothPeriod, b->smoothPeriod, z) ) { *w = "smoothPeriod"; return 1; }
    if( sv_xtier_ne(a->DCPhase, b->DCPhase, z) ) { *w = "DCPhase"; return 1; }
+   if( a->rowPeriod != b->rowPeriod ) { *w = "rowPeriod"; return 1; }
+   for( k = 0; k < 50; k++ ) if( sv_xtier_ne(a->rowSin[k], b->rowSin[k], z) ) { *w = "rowSin"; return 1; }
+   for( k = 0; k < 50; k++ ) if( sv_xtier_ne(a->rowCos[k], b->rowCos[k], z) ) { *w = "rowCos"; return 1; }
    if( a->smoothPrice_Idx != b->smoothPrice_Idx ) { *w = "smoothPrice_Idx"; return 1; }
    if( a->maxIdx_smoothPrice != b->maxIdx_smoothPrice ) { *w = "maxIdx_smoothPrice"; return 1; }
    if( a->streamParity != b->streamParity ) { *w = "streamParity"; return 1; }
@@ -4944,6 +4950,9 @@ static int sv_steq_TA_HT_TRENDMODE( const struct TA_HT_TRENDMODE_Stream *a, cons
    if( sv_xtier_ne(a->constDeg2RadBy360, b->constDeg2RadBy360, z) ) { *w = "constDeg2RadBy360"; return 1; }
    if( sv_xtier_ne(a->smoothPeriod, b->smoothPeriod, z) ) { *w = "smoothPeriod"; return 1; }
    if( sv_xtier_ne(a->DCPhase, b->DCPhase, z) ) { *w = "DCPhase"; return 1; }
+   if( a->rowPeriod != b->rowPeriod ) { *w = "rowPeriod"; return 1; }
+   for( k = 0; k < 50; k++ ) if( sv_xtier_ne(a->rowSin[k], b->rowSin[k], z) ) { *w = "rowSin"; return 1; }
+   for( k = 0; k < 50; k++ ) if( sv_xtier_ne(a->rowCos[k], b->rowCos[k], z) ) { *w = "rowCos"; return 1; }
    if( a->daysInTrend != b->daysInTrend ) { *w = "daysInTrend"; return 1; }
    if( sv_xtier_ne(a->sine, b->sine, z) ) { *w = "sine"; return 1; }
    if( sv_xtier_ne(a->leadSine, b->leadSine, z) ) { *w = "leadSine"; return 1; }

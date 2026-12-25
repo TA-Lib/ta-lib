@@ -24,6 +24,7 @@
  *                literal cap lets the streaming rescan-window machinery bound it.
  *  100726 MF,CC  #492. The Auto rule sized on when the integer cycle period
  *                of two starts stops disagreeing.
+ *  122326 MF,CC  The price sum stops at the cycle period.
  */
 
 int ht_trendline_lookback(void)
@@ -379,16 +380,9 @@ TA_RetCode ht_trendline(int startIdx, int endIdx,
        * Trendline sums Price — not SmoothPrice, which only feeds
        * the Hilbert detrender above). See issue #88.
        */
-      /* Sum the last DCPeriodInt (<= 50) raw prices. The fixed 50-iteration
-       * loop with an inner guard is a streaming-friendly rewrite of the
-       * data-dependent backward scan `for(i<DCPeriodInt) sum += inReal[idx--]`
-       * (idx starting at today): identical terms in identical order, so
-       * bit-for-bit unchanged, but the constant cap lets the rescan-window
-       * machinery bound the window (DCPeriod is clamped to [6.5, 50.5]).
-       */
+      /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
       tempReal = 0.0;
-      for( i=0; i < 50; i++ )
-         if( i < DCPeriodInt )
+      for( i=0; i < 50 && i < DCPeriodInt; i++ )
          tempReal += inReal[today-i];
 
       if( DCPeriodInt > 0 )

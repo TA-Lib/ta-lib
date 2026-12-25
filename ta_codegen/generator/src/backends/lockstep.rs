@@ -778,3 +778,44 @@ fn scan(list: &[Statement], v: &str, cond: &Expr, mut defined: bool) -> bool {
     false
 }
 
+/// `v < K && v < B` as a loop's test, `K` a literal and `B` an integer. A
+/// compiler that does not split the loop on it tests both bounds every pass,
+/// where `v < min(K, B)` is one test of a loop-invariant bound.
+pub(crate) struct Capped<'s> {
+    pub var: &'s str,
+    pub cap: i64,
+    pub bound: &'s Expr,
+}
+
+pub(crate) fn capped<'s>(cond: &'s Expr, int_expr: &dyn Fn(&Expr) -> bool) -> Option<Capped<'s>> {
+    fn below(e: &Expr) -> Option<(&str, &Expr)> {
+        let Expr::BinOp(v, BinOp::Less, limit) = e else { return None };
+        let Expr::Var(v) = v.as_ref() else { return None };
+        Some((v, limit))
+    }
+    let Expr::BinOp(l, BinOp::And, r) = cond else { return None };
+    let ((var, Expr::IntLiteral(cap)), (tested, bound)) = (below(l)?, below(r)?) else { return None };
+    (var == tested && int_expr(bound)).then_some(Capped { var, cap: *cap, bound })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::capped;
+    use crate::ir::{BinOp, Expr};
+
+    #[test]
+    fn a_loop_of_two_bounds_and_its_near_misses() {
+        let bin = |l: Expr, op: BinOp, r: Expr| Expr::BinOp(Box::new(l), op, Box::new(r));
+        let below = |v: &str, b: Expr| bin(Expr::Var(v.into()), BinOp::Less, b);
+        let p = || Expr::Var("p".into());
+        let int_expr = |e: &Expr| !matches!(e, Expr::Var(n) if n == "r");
+        let c50 = || Expr::IntLiteral(50);
+        let two = bin(below("i", c50()), BinOp::And, below("i", p()));
+        let c = capped(&two, &int_expr).expect("capped");
+        assert_eq!((c.var, c.cap), ("i", 50));
+        assert!(capped(&below("i", c50()), &int_expr).is_none());
+        assert!(capped(&bin(below("i", c50()), BinOp::And, below("j", p())), &int_expr).is_none());
+        assert!(capped(&bin(below("i", p()), BinOp::And, below("i", c50())), &int_expr).is_none());
+        assert!(capped(&bin(below("i", c50()), BinOp::And, below("i", Expr::Var("r".into()))), &int_expr).is_none(), "a real bound");
+    }
+}
