@@ -17,6 +17,7 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
   - ROOFING: Ehlers' Roofing Filter, the band between a high-pass and a SuperSmoother (#750)
   - UNIOSC: Ehlers' Universal Oscillator, the smoothed two-bar change over its recent peak (#751)
   - USF: Ehlers' Ultimate Smoother, the price minus a two-pole high-pass (#752)
+  - SINWMA: Sine Weighted Moving Average, a symmetric window with a half-sine weight profile (#743)
 
 - New MAType (for MA, BBANDS, STOCH etc...):
   - TA_MAType_USF Ultimate Smoother (#752)

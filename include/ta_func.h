@@ -18838,6 +18838,93 @@ TA_LIB_API TA_RetCode TA_SINH_Advance( TA_SINH_Stream *stream );
 TA_LIB_API TA_RetCode TA_SINH_Clone( const TA_SINH_Stream *stream, TA_SINH_Stream **clone );
 
 /*
+ * TA_SINWMA - Sine Weighted Moving Average
+ * 
+ * Input  = double
+ * Output = double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInTimePeriod:(From 1 to 100000)
+ *    Time period
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_SINWMA( int    startIdx,
+                                 int    endIdx,
+                                            const double inReal[],
+                                            int           optInTimePeriod, /* From 1 to 100000 */
+                                            int          *outBegIdx,
+                                            int          *outNBElement,
+                                            double        outReal[] );
+
+TA_LIB_API TA_RetCode TA_S_SINWMA( int    startIdx,
+                                   int    endIdx,
+                                              const float  inReal[],
+                                              int           optInTimePeriod, /* From 1 to 100000 */
+                                              int          *outBegIdx,
+                                              int          *outNBElement,
+                                              double        outReal[] );
+
+TA_LIB_API int TA_SINWMA_Lookback( int           optInTimePeriod );  /* From 1 to 100000 */
+TA_LIB_API int TA_SINWMA_DisplayShift( int optInTimePeriod, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_SINWMA: incremental per-bar evaluation.
+ */
+typedef struct TA_SINWMA_Stream TA_SINWMA_Stream;
+
+TA_LIB_API TA_RetCode TA_SINWMA_Open( TA_SINWMA_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
+
+TA_LIB_API TA_RetCode TA_SINWMA_Update( TA_SINWMA_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_SINWMA_Peek( const TA_SINWMA_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_SINWMA_Close( TA_SINWMA_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_SINWMA( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_SINWMA_OpenAndFill( TA_SINWMA_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_SINWMA_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_SINWMA_Value( const TA_SINWMA_Stream *stream, double *outReal );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_SINWMA reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_SINWMA_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_SINWMA_OutRange( const TA_SINWMA_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_SINWMA_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_SINWMA_Advance( TA_SINWMA_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_SINWMA_Clone( const TA_SINWMA_Stream *stream, TA_SINWMA_Stream **clone );
+
+/*
  * TA_SKEW - Rolling Skewness
  * 
  * Input  = double

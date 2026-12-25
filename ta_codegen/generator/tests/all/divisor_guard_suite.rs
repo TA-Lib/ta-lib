@@ -106,6 +106,10 @@ const ANNOTATED: &[(&str, &str, &str, &str)] = &[
     // TA_REAL_MAX keeps it above 1e-75, and it only underflows past sigma ~1e162.
     ("ALMA", "norm", "the j == m term is exp(-0.0) == 1.0 and every other term is >= 0", ""),
 
+    // At N <= 100000 even the endpoint angles stay at least pi/100001
+    // away from 0 and pi. Rounding cannot change the sign of a weight.
+    ("SINWMA", "norm", "each sin(k*pi/(N+1)) is positive for k in 1..=N", ""),
+
 
     // Unguarded BY DECISION, not by oversight. `vwma.c` divides by the rolling
     // volume sum with no test, and `vwma.yaml` declares `nan_inf_output` to say so --

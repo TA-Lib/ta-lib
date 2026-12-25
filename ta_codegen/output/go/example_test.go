@@ -4761,6 +4761,21 @@ func ExampleCore_SINH() {
 	// Output: 252 values from bar 0: [-74.2032, ..., 74.2032]
 }
 
+func ExampleCore_SINWMA() {
+	series := make([]float64, 252) // your data, oldest first
+	for i := range series {
+		series[i] = 90 + float64((i%40-20)*(i%40-20))/20
+	}
+	out := make([]float64, 252)
+
+	core := talib.NewCore()
+	r, err := core.SINWMA(0, len(series)-1, series, 14, out)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
+}
+
 func ExampleCore_SKEW() {
 	series := make([]float64, 252) // your data, oldest first
 	for i := range series {

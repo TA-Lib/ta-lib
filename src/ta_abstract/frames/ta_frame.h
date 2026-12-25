@@ -2317,6 +2317,17 @@ unsigned int TA_SINH_FramePPLB( const TA_ParamHolderPriv *params )
 int TA_SINH_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 ;
 
+TA_RetCode TA_SINWMA_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+;
+unsigned int TA_SINWMA_FramePPLB( const TA_ParamHolderPriv *params )
+;
+int TA_SINWMA_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+;
+
 TA_RetCode TA_SKEW_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,
