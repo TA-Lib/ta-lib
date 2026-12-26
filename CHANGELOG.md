@@ -44,6 +44,7 @@ of 0: 50, -50 for WILLR, and 0.5 for each period of ULTOSC. (#763)
 ### Fixed
 - (#735) PLUS_DI and MINUS_DI at a period of 1 return a percentage, as every other period does, instead of a ratio.
 - (#738) NATR at a period of 1 returns a percentage, as every other period does, instead of the raw true range.
+- (#765, #766) Abstract API: SQZMOM, ULCER, ULCER_ROLL and HT_TRENDMODE declare the signs of their output. Values are unchanged. Thanks @henrivalle and @KangW1201 !
 
 ## [0.8.4] 2026-12-04
 ### Added
