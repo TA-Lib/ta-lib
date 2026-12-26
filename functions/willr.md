@@ -34,7 +34,11 @@ Williams' %R momentum oscillator over a rolling period, bounded in \[-100, 0]. M
 
 ## Formula
 
-%R = ((highestHigh - close) / (highestHigh - lowestLow)) \* -100 over the trailing optInTimePeriod bars, clamped to \[-100, 0]; if highestHigh == lowestLow, output 0.
+%R = ((highestHigh - close) / (highestHigh - lowestLow)) \* -100 over the trailing optInTimePeriod bars, clamped to \[-100, 0].
+
+## Notes
+
+* When the high-low range over the window is zero, %R is 0/0 and takes the neutral -50. Up to 0.8.4 it was 0, which was wrongly read as overbought.
 
 ## Inputs
 

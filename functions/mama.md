@@ -40,6 +40,10 @@ alpha = max(fastLimit/deltaPhase, slowLimit) if deltaPhase>1 else fastLimit
 MAMA = alpha\*price + (1-alpha)\*MAMA_prev
 FAMA = (alpha/2)\*MAMA + (1-alpha/2)\*FAMA_prev
 
+## Notes
+
+* Both lines start from 0, as in Ehlers' listing, so the first values can lie far below the price, more so with low limits. `TA_SetUnstablePeriod(TA_FUNC_UNST_MAMA, ...)` discards them.
+
 ## Inputs
 
 * `inReal` — Price series to smooth

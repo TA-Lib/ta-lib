@@ -42,7 +42,7 @@ FastD = MA(FastK, FastD_Period, FastD_MAType)
 
 ## Notes
 
-* When the high-low range over the window is zero, %K is set to 0 instead of being undefined.
+* When the high-low range over the window is zero, %K is 0/0 and takes the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold.
 
 ## Inputs
 

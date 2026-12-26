@@ -36,7 +36,7 @@ outReal\[i] = exp(inReal\[i]) = e^{inReal\[i]}
 
 ## Notes
 
-* An input above about 709.78 has a result too large for a double, so those elements come out positive infinity.
+* An input above about 709 can overflow a double and come out positive infinity.
 
 ## Inputs
 

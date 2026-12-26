@@ -36,7 +36,7 @@ outReal\[i] = sinh(inReal\[i])
 
 ## Notes
 
-* An input beyond about 710.48 in magnitude has a result too large for a double, so those elements come out positive or negative infinity.
+* An input beyond about 709 in magnitude can overflow a double and come out positive or negative infinity.
 
 ## Inputs
 

@@ -43,7 +43,7 @@ SlowD = MA(SlowK, SlowD_Period, SlowD_MAType)
 
 ## Notes
 
-* When the high-low range over the window is zero, the raw stochastic is set to 0 instead of being undefined.
+* When the high-low range over the window is zero, the raw stochastic is 0/0 and takes the neutral 50. Up to 0.8.4 it was 0, which was wrongly read as oversold.
 
 ## Inputs
 
