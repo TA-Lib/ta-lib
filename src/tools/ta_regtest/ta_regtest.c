@@ -1151,6 +1151,7 @@ static ErrorNumber testTAFunction_ALL( void )
    DO_TEST( test_func_massi,     "MASSI" );
    DO_TEST( test_func_rvol,      "RVOL" );
    DO_TEST( test_func_swma,      "SWMA" );
+   DO_TEST( test_func_sinwma,    "SINWMA" );
    DO_TEST( test_func_ulcer_roll, "ULCER_ROLL" );
    DO_TEST( test_func_ulcer,      "ULCER" );
    DO_TEST( test_func_maxdd,      "MAXDD" );

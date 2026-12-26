@@ -234,6 +234,7 @@
 #include "ta_SI.c"
 #include "ta_SIN.c"
 #include "ta_SINH.c"
+#include "ta_SINWMA.c"
 #include "ta_SKEW.c"
 #include "ta_SMA.c"
 #include "ta_SMI.c"
@@ -3773,6 +3774,22 @@ static void bench_all(const char *filter, int iters) {
             g_sink += g_outBuf0[0];
         }
         printf("SINH %lld\n", best / iters);
+        fflush(stdout);
+    }
+    if( func_matches(filter, "SINWMA") ) {
+        long long best = 0;
+        for( int pass = 0; pass < 3; pass++ ) {
+            int outBegIdx, outNBElement;
+            long long t0 = get_nanotime();
+            for( int it = 0; it < iters; it++ ) {
+                TA_SINWMA(0, g_nPoints - 1, g_close, 14, &outBegIdx, &outNBElement, g_outBuf0);
+            }
+            long long elapsed = get_nanotime() - t0;
+            if( !best || elapsed < best ) best = elapsed;
+            g_sink += outNBElement;
+            g_sink += g_outBuf0[0];
+        }
+        printf("SINWMA %lld\n", best / iters);
         fflush(stdout);
     }
     if( func_matches(filter, "SKEW") ) {

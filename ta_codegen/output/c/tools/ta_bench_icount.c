@@ -11000,6 +11000,57 @@ static void icount_SINH(int iters) {
     g_sink += acc + outNBElement;
 }
 
+static void icount_SINWMA(int iters) {
+    const char *nm = "SINWMA";
+    int outBegIdx = 0, outNBElement = 0;
+    double acc = 0.0;
+    TA_RetCode rc;
+    TA_SINWMA_Stream *st = NULL;
+    TA_SINWMA_Stream *stf = NULL;
+    double v0 = 0.0;
+
+    ICOUNT_ZERO();
+    rc = TA_SINWMA(0, g_nPoints - 1, g_close, 14, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("SINWMA/batch");
+    icount_row(nm, "batch", 1, rc);
+    acc += g_outBuf0[0];
+
+    ICOUNT_ZERO();
+    rc = TA_SINWMA_OpenAndFill(&stf, g_close, g_nPoints, 14, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("SINWMA/openfill");
+    icount_row(nm, "openfill", 1, rc);
+    acc += g_outBuf0[0];
+    if( stf ) TA_SINWMA_Close(stf);
+
+    ICOUNT_ZERO();
+    rc = TA_SINWMA_Open(&st, g_close, g_nPoints, 14, &v0);
+    ICOUNT_DUMP("SINWMA/open");
+    icount_row(nm, "open", 1, rc);
+
+    if( rc == TA_SUCCESS && st ) {
+        TA_RetCode src = TA_SUCCESS;
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_SINWMA_Update(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("SINWMA/update");
+        icount_row(nm, "update", 1, src);
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_SINWMA_Peek(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("SINWMA/peek");
+        icount_row(nm, "peek", 1, src);
+    } else {
+        icount_row(nm, "update", 0, rc);
+        icount_row(nm, "peek", 0, rc);
+    }
+    if( st ) TA_SINWMA_Close(st);
+    g_sink += acc + outNBElement;
+}
+
 static void icount_SKEW(int iters) {
     const char *nm = "SKEW";
     int outBegIdx = 0, outNBElement = 0;
@@ -13810,6 +13861,7 @@ static void icount_all(const char *filter, int iters) {
     if( func_matches(filter, "SI") ) { icount_SI(iters); fflush(stdout); }
     if( func_matches(filter, "SIN") ) { icount_SIN(iters); fflush(stdout); }
     if( func_matches(filter, "SINH") ) { icount_SINH(iters); fflush(stdout); }
+    if( func_matches(filter, "SINWMA") ) { icount_SINWMA(iters); fflush(stdout); }
     if( func_matches(filter, "SKEW") ) { icount_SKEW(iters); fflush(stdout); }
     if( func_matches(filter, "SMA") ) { icount_SMA(iters); fflush(stdout); }
     if( func_matches(filter, "SMI") ) { icount_SMI(iters); fflush(stdout); }

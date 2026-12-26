@@ -850,7 +850,7 @@ func evalPredicate(p params) string {
 	return string(append(b, "]}"...))
 }
 
-const functionList = `{"functions":["TA_AC","TA_ACCBANDS","TA_ACOS","TA_AD","TA_ADD","TA_ADOSC","TA_ADR","TA_ADX","TA_ADXR","TA_ALLIGATOR","TA_ALMA","TA_AO","TA_APO","TA_AROON","TA_AROONOSC","TA_ASI","TA_ASIN","TA_ATAN","TA_ATR","TA_AVGDEV","TA_AVGPRICE","TA_BBANDS","TA_BBW","TA_BETA","TA_BOP","TA_CCI","TA_CDL2CROWS","TA_CDL3BLACKCROWS","TA_CDL3INSIDE","TA_CDL3LINESTRIKE","TA_CDL3OUTSIDE","TA_CDL3STARSINSOUTH","TA_CDL3WHITESOLDIERS","TA_CDLABANDONEDBABY","TA_CDLADVANCEBLOCK","TA_CDLBELTHOLD","TA_CDLBREAKAWAY","TA_CDLCLOSINGMARUBOZU","TA_CDLCONCEALBABYSWALL","TA_CDLCOUNTERATTACK","TA_CDLDARKCLOUDCOVER","TA_CDLDOJI","TA_CDLDOJISTAR","TA_CDLDRAGONFLYDOJI","TA_CDLENGULFING","TA_CDLEVENINGDOJISTAR","TA_CDLEVENINGSTAR","TA_CDLGAPSIDESIDEWHITE","TA_CDLGRAVESTONEDOJI","TA_CDLHAMMER","TA_CDLHANGINGMAN","TA_CDLHARAMI","TA_CDLHARAMICROSS","TA_CDLHIGHWAVE","TA_CDLHIKKAKE","TA_CDLHIKKAKEMOD","TA_CDLHOMINGPIGEON","TA_CDLIDENTICAL3CROWS","TA_CDLINNECK","TA_CDLINVERTEDHAMMER","TA_CDLKICKING","TA_CDLKICKINGBYLENGTH","TA_CDLLADDERBOTTOM","TA_CDLLONGLEGGEDDOJI","TA_CDLLONGLINE","TA_CDLMARUBOZU","TA_CDLMATCHINGLOW","TA_CDLMATHOLD","TA_CDLMORNINGDOJISTAR","TA_CDLMORNINGSTAR","TA_CDLONNECK","TA_CDLPIERCING","TA_CDLRICKSHAWMAN","TA_CDLRISEFALL3METHODS","TA_CDLSEPARATINGLINES","TA_CDLSHOOTINGSTAR","TA_CDLSHORTLINE","TA_CDLSPINNINGTOP","TA_CDLSTALLEDPATTERN","TA_CDLSTICKSANDWICH","TA_CDLTAKURI","TA_CDLTASUKIGAP","TA_CDLTHRUSTING","TA_CDLTRISTAR","TA_CDLUNIQUE3RIVER","TA_CDLUPSIDEGAP2CROWS","TA_CDLXSIDEGAP3METHODS","TA_CE","TA_CEIL","TA_CG","TA_CHOP","TA_CHOPTR","TA_CKSP","TA_CMF","TA_CMO","TA_CMOU","TA_COPPOCK","TA_CORREL","TA_COS","TA_COSH","TA_CPR","TA_CRSI","TA_CTI","TA_CUMSUM","TA_CVI","TA_DEMA","TA_DISPARITY","TA_DIV","TA_DONCHIAN","TA_DOSC","TA_DPO","TA_DX","TA_EFI","TA_EMA","TA_EMV","TA_ER","TA_ERI","TA_EXP","TA_FISHER","TA_FLOOR","TA_FOSC","TA_FRACTAL","TA_FRAMA","TA_GATOR","TA_HA","TA_HMA","TA_HT_DCPERIOD","TA_HT_DCPHASE","TA_HT_PHASOR","TA_HT_SINE","TA_HT_TRENDLINE","TA_HT_TRENDMODE","TA_HV","TA_IBS","TA_ICHIMOKU","TA_IMI","TA_KAMA","TA_KC","TA_KDJ","TA_KST","TA_KSTEXT","TA_KURTOSIS","TA_KVO","TA_LINEARREG","TA_LINEARREG_ANGLE","TA_LINEARREG_INTERCEPT","TA_LINEARREG_SLOPE","TA_LN","TA_LOG10","TA_LRSI","TA_MA","TA_MACD","TA_MACDEXT","TA_MACDFIX","TA_MACDV","TA_MAENV","TA_MAMA","TA_MARKETFI","TA_MASSI","TA_MAVP","TA_MAX","TA_MAXDD","TA_MAXINDEX","TA_MCGD","TA_MEDIAN","TA_MEDPRICE","TA_MFI","TA_MIDPOINT","TA_MIDPRICE","TA_MIN","TA_MININDEX","TA_MINMAX","TA_MINMAXINDEX","TA_MINUS_DI","TA_MINUS_DM","TA_MOM","TA_MULT","TA_NATR","TA_NVI","TA_OBV","TA_PERCENTB","TA_PERCENTILE","TA_PERCENTRANK","TA_PLUS_DI","TA_PLUS_DM","TA_PPO","TA_PSO","TA_PSY","TA_PVI","TA_PVO","TA_PVT","TA_QSTICK","TA_RMA","TA_ROC","TA_ROCP","TA_ROCR","TA_ROCR100","TA_ROGERSSATCHELL","TA_ROOFING","TA_RSI","TA_RVI","TA_RVIR","TA_RVOL","TA_SAR","TA_SAREXT","TA_SHARPE","TA_SI","TA_SIN","TA_SINH","TA_SKEW","TA_SMA","TA_SMI","TA_SORTINO","TA_SQRT","TA_SQZMOM","TA_SSF","TA_STC","TA_STDDEV","TA_STOCH","TA_STOCHF","TA_STOCHRSI","TA_SUB","TA_SUM","TA_SUPERTREND","TA_SWAK_2PHP","TA_SWAK_BP","TA_SWAK_BUTTER","TA_SWAK_GAUSS","TA_SWAK_HP","TA_SWMA","TA_T3","TA_TAN","TA_TANH","TA_TEMA","TA_TRANGE","TA_TRIMA","TA_TRIX","TA_TSF","TA_TSI","TA_TYPPRICE","TA_ULCER","TA_ULCER_ROLL","TA_ULTOSC","TA_UNIOSC","TA_USF","TA_VAR","TA_VHF","TA_VIDYA","TA_VORTEX","TA_VWAP","TA_VWMA","TA_WAD","TA_WAVETREND","TA_WCLPRICE","TA_WILLR","TA_WMA","TA_ZIGZAG","TA_ZLEMA","TA_ZSCORE"]}`
+const functionList = `{"functions":["TA_AC","TA_ACCBANDS","TA_ACOS","TA_AD","TA_ADD","TA_ADOSC","TA_ADR","TA_ADX","TA_ADXR","TA_ALLIGATOR","TA_ALMA","TA_AO","TA_APO","TA_AROON","TA_AROONOSC","TA_ASI","TA_ASIN","TA_ATAN","TA_ATR","TA_AVGDEV","TA_AVGPRICE","TA_BBANDS","TA_BBW","TA_BETA","TA_BOP","TA_CCI","TA_CDL2CROWS","TA_CDL3BLACKCROWS","TA_CDL3INSIDE","TA_CDL3LINESTRIKE","TA_CDL3OUTSIDE","TA_CDL3STARSINSOUTH","TA_CDL3WHITESOLDIERS","TA_CDLABANDONEDBABY","TA_CDLADVANCEBLOCK","TA_CDLBELTHOLD","TA_CDLBREAKAWAY","TA_CDLCLOSINGMARUBOZU","TA_CDLCONCEALBABYSWALL","TA_CDLCOUNTERATTACK","TA_CDLDARKCLOUDCOVER","TA_CDLDOJI","TA_CDLDOJISTAR","TA_CDLDRAGONFLYDOJI","TA_CDLENGULFING","TA_CDLEVENINGDOJISTAR","TA_CDLEVENINGSTAR","TA_CDLGAPSIDESIDEWHITE","TA_CDLGRAVESTONEDOJI","TA_CDLHAMMER","TA_CDLHANGINGMAN","TA_CDLHARAMI","TA_CDLHARAMICROSS","TA_CDLHIGHWAVE","TA_CDLHIKKAKE","TA_CDLHIKKAKEMOD","TA_CDLHOMINGPIGEON","TA_CDLIDENTICAL3CROWS","TA_CDLINNECK","TA_CDLINVERTEDHAMMER","TA_CDLKICKING","TA_CDLKICKINGBYLENGTH","TA_CDLLADDERBOTTOM","TA_CDLLONGLEGGEDDOJI","TA_CDLLONGLINE","TA_CDLMARUBOZU","TA_CDLMATCHINGLOW","TA_CDLMATHOLD","TA_CDLMORNINGDOJISTAR","TA_CDLMORNINGSTAR","TA_CDLONNECK","TA_CDLPIERCING","TA_CDLRICKSHAWMAN","TA_CDLRISEFALL3METHODS","TA_CDLSEPARATINGLINES","TA_CDLSHOOTINGSTAR","TA_CDLSHORTLINE","TA_CDLSPINNINGTOP","TA_CDLSTALLEDPATTERN","TA_CDLSTICKSANDWICH","TA_CDLTAKURI","TA_CDLTASUKIGAP","TA_CDLTHRUSTING","TA_CDLTRISTAR","TA_CDLUNIQUE3RIVER","TA_CDLUPSIDEGAP2CROWS","TA_CDLXSIDEGAP3METHODS","TA_CE","TA_CEIL","TA_CG","TA_CHOP","TA_CHOPTR","TA_CKSP","TA_CMF","TA_CMO","TA_CMOU","TA_COPPOCK","TA_CORREL","TA_COS","TA_COSH","TA_CPR","TA_CRSI","TA_CTI","TA_CUMSUM","TA_CVI","TA_DEMA","TA_DISPARITY","TA_DIV","TA_DONCHIAN","TA_DOSC","TA_DPO","TA_DX","TA_EFI","TA_EMA","TA_EMV","TA_ER","TA_ERI","TA_EXP","TA_FISHER","TA_FLOOR","TA_FOSC","TA_FRACTAL","TA_FRAMA","TA_GATOR","TA_HA","TA_HMA","TA_HT_DCPERIOD","TA_HT_DCPHASE","TA_HT_PHASOR","TA_HT_SINE","TA_HT_TRENDLINE","TA_HT_TRENDMODE","TA_HV","TA_IBS","TA_ICHIMOKU","TA_IMI","TA_KAMA","TA_KC","TA_KDJ","TA_KST","TA_KSTEXT","TA_KURTOSIS","TA_KVO","TA_LINEARREG","TA_LINEARREG_ANGLE","TA_LINEARREG_INTERCEPT","TA_LINEARREG_SLOPE","TA_LN","TA_LOG10","TA_LRSI","TA_MA","TA_MACD","TA_MACDEXT","TA_MACDFIX","TA_MACDV","TA_MAENV","TA_MAMA","TA_MARKETFI","TA_MASSI","TA_MAVP","TA_MAX","TA_MAXDD","TA_MAXINDEX","TA_MCGD","TA_MEDIAN","TA_MEDPRICE","TA_MFI","TA_MIDPOINT","TA_MIDPRICE","TA_MIN","TA_MININDEX","TA_MINMAX","TA_MINMAXINDEX","TA_MINUS_DI","TA_MINUS_DM","TA_MOM","TA_MULT","TA_NATR","TA_NVI","TA_OBV","TA_PERCENTB","TA_PERCENTILE","TA_PERCENTRANK","TA_PLUS_DI","TA_PLUS_DM","TA_PPO","TA_PSO","TA_PSY","TA_PVI","TA_PVO","TA_PVT","TA_QSTICK","TA_RMA","TA_ROC","TA_ROCP","TA_ROCR","TA_ROCR100","TA_ROGERSSATCHELL","TA_ROOFING","TA_RSI","TA_RVI","TA_RVIR","TA_RVOL","TA_SAR","TA_SAREXT","TA_SHARPE","TA_SI","TA_SIN","TA_SINH","TA_SINWMA","TA_SKEW","TA_SMA","TA_SMI","TA_SORTINO","TA_SQRT","TA_SQZMOM","TA_SSF","TA_STC","TA_STDDEV","TA_STOCH","TA_STOCHF","TA_STOCHRSI","TA_SUB","TA_SUM","TA_SUPERTREND","TA_SWAK_2PHP","TA_SWAK_BP","TA_SWAK_BUTTER","TA_SWAK_GAUSS","TA_SWAK_HP","TA_SWMA","TA_T3","TA_TAN","TA_TANH","TA_TEMA","TA_TRANGE","TA_TRIMA","TA_TRIX","TA_TSF","TA_TSI","TA_TYPPRICE","TA_ULCER","TA_ULCER_ROLL","TA_ULTOSC","TA_UNIOSC","TA_USF","TA_VAR","TA_VHF","TA_VIDYA","TA_VORTEX","TA_VWAP","TA_VWMA","TA_WAD","TA_WAVETREND","TA_WCLPRICE","TA_WILLR","TA_WMA","TA_ZIGZAG","TA_ZLEMA","TA_ZSCORE"]}`
 
 func (s *server) dispatch(method string, p params) string {
 	switch method {
@@ -1322,6 +1322,8 @@ func function(method string) func(*server, params) string {
 		return rpcSIN
 	case "TA_SINH":
 		return rpcSINH
+	case "TA_SINWMA":
+		return rpcSINWMA
 	case "TA_SKEW":
 		return rpcSKEW
 	case "TA_SMA":
@@ -5025,6 +5027,23 @@ func rpcSINH(s *server, p params) string {
 	})
 }
 
+func rpcSINWMA(s *server, p params) string {
+	optInTimePeriod := p.integer("optInTimePeriod")
+	return s.batch(p, []inSlot{{"inReal", 3, 3}}, []outSlot{{"outReal", false}}, func() (int, error) {
+		return s.core.SINWMALookback(optInTimePeriod)
+	}, func(c *call) (talib.OutRange, error) {
+		return s.core.SINWMA(c.start, c.end, c.in[0], optInTimePeriod, c.r[0])
+	}, func(in [][]float64) error {
+		_, _, err := s.core.SINWMAOpen(in[0], optInTimePeriod)
+		return err
+	}, func(in [][]float64, c *call) (talib.OutRange, error) {
+		_, r, err := s.core.SINWMAOpenAndFill(in[0], optInTimePeriod, c.r[0])
+		return r, err
+	}, func(c *call) string {
+		return rideSINWMA(s.core, p, c.end, c.in[0], optInTimePeriod)
+	})
+}
+
 func rpcSKEW(s *server, p params) string {
 	optInTimePeriod := p.integer("optInTimePeriod")
 	return s.batch(p, []inSlot{{"inReal", 3, 3}}, []outSlot{{"outReal", false}}, func() (int, error) {
@@ -6406,6 +6425,8 @@ func (s *server) streamVerify(p params) string {
 		return svSIN(s, p)
 	case "TA_SINH":
 		return svSINH(s, p)
+	case "TA_SINWMA":
+		return svSINWMA(s, p)
 	case "TA_SKEW":
 		return svSKEW(s, p)
 	case "TA_SMA":
@@ -83143,6 +83164,351 @@ func svSINH(s *server, p params) string {
 	return fmt.Sprintf(`{"retCode":0,"beg":%d,"nb":%d,"legs":%d,"fill_checked":%d,"fill_ok":%d,"range_checked":%d,"range_legs":%d,"range_sites":%d,"range_sites_all":27,"range_ok":%d,"value_checked":%d,"value_legs":%d,"value_ok":%d,"clone_checked":%d,"clone_legs":%d,"clone_ok":%d,"step_ok":%d,"ok":%d,"peek_ok":%d,"peek_reps":%d,"peek_rep_ok":%d,"peek_rejects":%d,"benign":%d,"round_mask":%d%s%s}`, beg, nb, legs, fillChecked, b2i(fillOk), rangeChecked, rangeLegs, rangeSites, b2i(rangeOk), valueChecked, valueLegs, b2i(valueOk), cloneChecked, cloneLegs, b2i(cloneOk), b2i(allOk), b2i(allOk && fillOk && rangeOk && valueOk && cloneOk), b2i(peekAll), peekReps, b2i(peekRepAll), peekRejects, zsign, roundMask, diag, svDigest(svEv, beg, nb, svHash))
 }
 
+func svSINWMA(s *server, p params) string {
+	svShape := p.i32("gen_shape", 0)
+	svSeed := p.i32("gen_seed", 0)
+	svN := min(max(int(p.i32("gen_n", 0)), 2), 256)
+	optInTimePeriod := int(p.i32("optInTimePeriod", 14))
+	fzO, fzH, fzL, fzC, fzV, fzOI := make([]float64, svN), make([]float64, svN), make([]float64, svN), make([]float64, svN), make([]float64, svN), make([]float64, svN)
+	fuzzGen(svShape, svSeed, svN, fzO, fzH, fzL, fzC, fzV, fzOI)
+	b0 := make([]float64, svN)
+	legs := 0
+	roundMask := 0
+	allOk := true
+	peekAll := true
+	peekReps := 0
+	peekRejects := 0
+	peekRepAll := true
+	fillChecked := 0
+	fillOk := true
+	beg, nb := 0, 0
+	diag := ""
+	rangeChecked := 0
+	rangeOk := true
+	rangeLegs := 0
+	rangeSites := 0
+	valueChecked := 0
+	valueOk := true
+	valueLegs := 0
+	cloneChecked := 0
+	cloneOk := true
+	cloneLegs := 0
+	zsign := int64(0)
+	rounds := 1
+	svEv, svHash := -1, uint64(0)
+	for rd := 0; rd < rounds; rd++ {
+		core := *s.core
+		c2 := &core
+		rc := 0
+		br, err := c2.SINWMA(0, svN-1, fzC, optInTimePeriod, b0)
+		if err != nil {
+			rc = retCodeOf(err)
+			beg, nb = 0, 0
+		} else {
+			beg, nb = br.BegIdx, br.NBElement
+		}
+		lb, lbErr := c2.SINWMALookback(optInTimePeriod)
+		if lbErr != nil {
+			lb = 1 << 30
+		}
+		if rc != 0 || nb == 0 {
+			_, _, oErr := c2.SINWMAOpen(fzC, optInTimePeriod)
+			openRejects := oErr != nil
+			return fmt.Sprintf(`{"retCode":%d,"legs":0,"nb":%d,"openRejects":%d,"ok":%d,"peek_ok":1}`, rc, nb, b2i(openRejects), b2i(openRejects))
+		}
+		svEv = int(c2.EMAVariation())
+		svHash = fuzzHashInit()
+		svHash = fuzzHashF64(svHash, b0[:nb])
+		svHash = fuzzHashFin(svHash)
+		fillChecked = 1
+		{
+			f0 := svCanaryF(svN)
+			fh, fr, err := c2.SINWMAOpenAndFill(fzC, optInTimePeriod, f0)
+			if err != nil {
+				fillOk = false
+			} else {
+				rangeChecked = 1
+				rangeLegs++
+				rangeSites |= 1
+				if fh.OutRange() != br {
+					rangeOk = false
+				}
+				if fr.BegIdx != beg || fr.NBElement != nb {
+					fillOk = false
+				} else {
+					for i := 0; i < nb; i++ {
+						if svXtierNe(f0[i], b0[i], &zsign) {
+							fillOk = false
+						}
+					}
+					for i := nb; i < svN; i++ {
+						if svBne(f0[i], svCanary) {
+							fillOk = false
+						}
+					}
+				}
+			}
+			if _, _, err := c2.SINWMAOpenAndFill(fzC, optInTimePeriod, fzC); !errors.Is(err, talib.BadParam) {
+				fillOk = false
+			}
+		}
+		pcs := []int{lb + 1, lb + 13, svN / 2, svN - 1}
+		sort.Ints(pcs)
+		first := -1
+		prevP := -1
+		for _, P := range pcs {
+			if P < lb+1 || P > svN-1 || P == prevP {
+				continue
+			}
+			prevP = P
+			if first < 0 {
+				first = P
+			}
+			st, v0, err := c2.SINWMAOpen(fzC[:P], optInTimePeriod)
+			if err != nil {
+				allOk = false
+				if diag == "" {
+					diag = fmt.Sprintf(`,"openRejectP":%d`, P)
+				}
+				continue
+			}
+			legs++
+			roundMask |= 1 << rd
+			if svXtierNe(v0, b0[P-1-beg], &zsign) {
+				allOk = false
+				if diag == "" {
+					diag = fmt.Sprintf(`,"badBar":%d,"badOut":0,"where":"open"`, P-1)
+				}
+			}
+			va0 := st.Value()
+			valueChecked = 1
+			valueLegs++
+			if svBne(va0, v0) {
+				valueOk = false
+				if diag == "" {
+					diag = `,"valueAfterOpen":1`
+				}
+			}
+			for t := P; t < svN; t++ {
+				pk0, pkErr := st.Peek(fzC[t])
+				if pkErr != nil {
+					peekRejects++
+				}
+				if t%7 == 0 {
+					if _, err := st.Peek(fzC[t-1]); err != nil {
+						peekRejects++
+					}
+					rp0, rpErr := st.Peek(fzC[t])
+					if pkErr == nil && rpErr == nil {
+						peekReps++
+						if svBne(rp0, pk0) {
+							peekRepAll = false
+						}
+					} else {
+						peekRejects++
+					}
+				}
+				up0, err := st.Update(fzC[t])
+				if err != nil {
+					allOk = false
+					if diag == "" {
+						diag = fmt.Sprintf(`,"updateRejected":%d`, t)
+					}
+					break
+				}
+				if pkErr == nil {
+					if svBne(pk0, up0) {
+						peekAll = false
+					}
+				}
+				if _, err := st.Peek(fzC[t-1]); err != nil {
+					peekRejects++
+				}
+				vu0 := st.Value()
+				valueLegs++
+				if svBne(vu0, up0) {
+					valueOk = false
+					if diag == "" {
+						diag = `,"valueAfterUpdate":1`
+					}
+				}
+				if svXtierNe(up0, b0[t-beg], &zsign) {
+					allOk = false
+					if diag == "" {
+						diag = fmt.Sprintf(`,"badBar":%d,"badOut":0,"batchv":"%016x","streamv":"%016x"`, t, math.Float64bits(b0[t-beg]), math.Float64bits(up0))
+					}
+				}
+			}
+			if allOk {
+				rangeChecked = 1
+				rangeLegs++
+				rangeSites |= 2
+				if st.OutRange() != br {
+					rangeOk = false
+				}
+				rangeLegs++
+				rangeSites |= 16
+				if st.Advance() != nil {
+					rangeOk = false
+				}
+				if r := st.OutRange(); r.BegIdx != beg || r.NBElement != nb+1 {
+					rangeOk = false
+				}
+			}
+		}
+		if first > 0 {
+			p0 := first
+			f0 := svCanaryF(svN)
+			sa, _, err := c2.SINWMAOpenAndFill(fzC[:p0], optInTimePeriod, f0)
+			if err != nil {
+				cloneOk = false
+				if diag == "" {
+					diag = `,"copyOpenReject":1`
+				}
+			} else {
+				va0 := sa.Value()
+				valueLegs++
+				if svBne(va0, f0[0]) {
+					valueOk = false
+					if diag == "" {
+						diag = `,"valueAfterFill":1`
+					}
+				}
+				mid := (p0 + svN) / 2
+				forked := true
+				for t := p0; t < mid; t++ {
+					ua0, err := sa.Update(fzC[t])
+					if err != nil {
+						forked = false
+						cloneOk = false
+						if diag == "" {
+							diag = fmt.Sprintf(`,"copyPreRejected":%d`, t)
+						}
+						break
+					}
+					if svXtierNe(ua0, b0[t-beg], &zsign) {
+						cloneOk = false
+						if diag == "" {
+							diag = fmt.Sprintf(`,"copyPreDiverged":%d`, t)
+						}
+					}
+				}
+				sb := sa.Clone()
+				if sb.Advance() != nil || sb.Advance() != nil || sb.Advance() != nil {
+					forked = false
+					cloneOk = false
+					if diag == "" {
+						diag = `,"copyAdvanceRejected":1`
+					}
+				}
+				fk0 := make([]float64, svN)
+				if forked {
+					for t := mid; t < svN; t++ {
+						ub0, err := sb.Update(fzC[t])
+						if err != nil {
+							forked = false
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyRejected":%d`, t)
+							}
+							break
+						}
+						if svXtierNe(ub0, b0[t-beg], &zsign) {
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyDiverged":%d`, t)
+							}
+						}
+						fk0[t] = ub0
+						vu0 := sb.Value()
+						valueLegs++
+						if svBne(vu0, ub0) {
+							valueOk = false
+							if diag == "" {
+								diag = `,"valueAfterUpdate":1`
+							}
+						}
+					}
+				}
+				if forked {
+					for t := mid; t < svN; t++ {
+						ua0, err := sa.Update(fzC[t])
+						if err != nil {
+							forked = false
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyRejected":%d`, t)
+							}
+							break
+						}
+						if svBne(ua0, fk0[t]) || svXtierNe(ua0, b0[t-beg], &zsign) {
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyDiverged":%d`, t)
+							}
+						}
+						vu0 := sa.Value()
+						valueLegs++
+						if svBne(vu0, ua0) {
+							valueOk = false
+							if diag == "" {
+								diag = `,"valueAfterUpdate":1`
+							}
+						}
+					}
+				}
+				if cloneOk && forked {
+					cloneChecked = 1
+					cloneLegs++
+					rangeChecked = 1
+					rangeLegs++
+					rangeSites |= 8
+					if sa.OutRange() != br {
+						rangeOk = false
+						if diag == "" {
+							diag = `,"copyRangeSrc":1`
+						}
+					}
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+3 {
+						rangeOk = false
+						if diag == "" {
+							diag = `,"copyRange":1`
+						}
+					}
+				}
+			}
+		}
+		if lb >= 1 && lb < svN {
+			_, _, err := c2.SINWMAOpen(fzC[:lb], optInTimePeriod)
+			if err == nil {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryAccepted":1`
+				}
+			} else if !errors.Is(err, talib.InsufficientHistory) {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryWrongType":1`
+				}
+			}
+			f0 := svCanaryF(svN)
+			_, _, err = c2.SINWMAOpenAndFill(fzC[:lb], optInTimePeriod, f0)
+			if err == nil {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryFillAccepted":1`
+				}
+			} else if !errors.Is(err, talib.InsufficientHistory) {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryFillWrongType":1`
+				}
+			}
+		}
+	}
+	return fmt.Sprintf(`{"retCode":0,"beg":%d,"nb":%d,"legs":%d,"fill_checked":%d,"fill_ok":%d,"range_checked":%d,"range_legs":%d,"range_sites":%d,"range_sites_all":27,"range_ok":%d,"value_checked":%d,"value_legs":%d,"value_ok":%d,"clone_checked":%d,"clone_legs":%d,"clone_ok":%d,"step_ok":%d,"ok":%d,"peek_ok":%d,"peek_reps":%d,"peek_rep_ok":%d,"peek_rejects":%d,"benign":%d,"round_mask":%d%s%s}`, beg, nb, legs, fillChecked, b2i(fillOk), rangeChecked, rangeLegs, rangeSites, b2i(rangeOk), valueChecked, valueLegs, b2i(valueOk), cloneChecked, cloneLegs, b2i(cloneOk), b2i(allOk), b2i(allOk && fillOk && rangeOk && valueOk && cloneOk), b2i(peekAll), peekReps, b2i(peekRepAll), peekRejects, zsign, roundMask, diag, svDigest(svEv, beg, nb, svHash))
+}
+
 func svSKEW(s *server, p params) string {
 	svShape := p.i32("gen_shape", 0)
 	svSeed := p.i32("gen_seed", 0)
@@ -101553,7 +101919,7 @@ func rideAC(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []fl
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -101563,7 +101929,7 @@ func rideAC(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []fl
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -101848,7 +102214,7 @@ func rideACCBANDS(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -101858,7 +102224,7 @@ func rideACCBANDS(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -102218,7 +102584,7 @@ func rideACOS(core *talib.Core, p params, endIdx int, inReal []float64) string {
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -102228,7 +102594,7 @@ func rideACOS(core *talib.Core, p params, endIdx int, inReal []float64) string {
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -102512,7 +102878,7 @@ func rideAD(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []fl
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -102522,7 +102888,7 @@ func rideAD(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []fl
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -102803,7 +103169,7 @@ func rideADD(core *talib.Core, p params, endIdx int, inReal0 []float64, inReal1 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -102813,7 +103179,7 @@ func rideADD(core *talib.Core, p params, endIdx int, inReal0 []float64, inReal1 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -103098,7 +103464,7 @@ func rideADOSC(core *talib.Core, p params, endIdx int, inHigh []float64, inLow [
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -103108,7 +103474,7 @@ func rideADOSC(core *talib.Core, p params, endIdx int, inHigh []float64, inLow [
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -103391,7 +103757,7 @@ func rideADR(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -103401,7 +103767,7 @@ func rideADR(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -103684,7 +104050,7 @@ func rideADX(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -103694,7 +104060,7 @@ func rideADX(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -103978,7 +104344,7 @@ func rideADXR(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -103988,7 +104354,7 @@ func rideADXR(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -104269,7 +104635,7 @@ func rideALLIGATOR(core *talib.Core, p params, endIdx int, inHigh []float64, inL
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -104279,7 +104645,7 @@ func rideALLIGATOR(core *talib.Core, p params, endIdx int, inHigh []float64, inL
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -104643,7 +105009,7 @@ func rideALMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -104653,7 +105019,7 @@ func rideALMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -104934,7 +105300,7 @@ func rideAO(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []fl
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -104944,7 +105310,7 @@ func rideAO(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []fl
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -105222,7 +105588,7 @@ func rideAPO(core *talib.Core, p params, endIdx int, inReal []float64, optInFast
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -105232,7 +105598,7 @@ func rideAPO(core *talib.Core, p params, endIdx int, inReal []float64, optInFast
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -105513,7 +105879,7 @@ func rideAROON(core *talib.Core, p params, endIdx int, inHigh []float64, inLow [
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -105523,7 +105889,7 @@ func rideAROON(core *talib.Core, p params, endIdx int, inHigh []float64, inLow [
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -105844,7 +106210,7 @@ func rideAROONOSC(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -105854,7 +106220,7 @@ func rideAROONOSC(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -106140,7 +106506,7 @@ func rideASI(core *talib.Core, p params, endIdx int, inOpen []float64, inHigh []
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -106150,7 +106516,7 @@ func rideASI(core *talib.Core, p params, endIdx int, inOpen []float64, inHigh []
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -106429,7 +106795,7 @@ func rideASIN(core *talib.Core, p params, endIdx int, inReal []float64) string {
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -106439,7 +106805,7 @@ func rideASIN(core *talib.Core, p params, endIdx int, inReal []float64) string {
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -106714,7 +107080,7 @@ func rideATAN(core *talib.Core, p params, endIdx int, inReal []float64) string {
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -106724,7 +107090,7 @@ func rideATAN(core *talib.Core, p params, endIdx int, inReal []float64) string {
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -107005,7 +107371,7 @@ func rideATR(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -107015,7 +107381,7 @@ func rideATR(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -107293,7 +107659,7 @@ func rideAVGDEV(core *talib.Core, p params, endIdx int, inReal []float64, optInT
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -107303,7 +107669,7 @@ func rideAVGDEV(core *talib.Core, p params, endIdx int, inReal []float64, optInT
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -107588,7 +107954,7 @@ func rideAVGPRICE(core *talib.Core, p params, endIdx int, inOpen []float64, inHi
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -107598,7 +107964,7 @@ func rideAVGPRICE(core *talib.Core, p params, endIdx int, inOpen []float64, inHi
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -107876,7 +108242,7 @@ func rideBBANDS(core *talib.Core, p params, endIdx int, inReal []float64, optInT
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -107886,7 +108252,7 @@ func rideBBANDS(core *talib.Core, p params, endIdx int, inReal []float64, optInT
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -108247,7 +108613,7 @@ func rideBBW(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -108257,7 +108623,7 @@ func rideBBW(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -108539,7 +108905,7 @@ func rideBETA(core *talib.Core, p params, endIdx int, inReal0 []float64, inReal1
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -108549,7 +108915,7 @@ func rideBETA(core *talib.Core, p params, endIdx int, inReal0 []float64, inReal1
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -108835,7 +109201,7 @@ func rideBOP(core *talib.Core, p params, endIdx int, inOpen []float64, inHigh []
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -108845,7 +109211,7 @@ func rideBOP(core *talib.Core, p params, endIdx int, inOpen []float64, inHigh []
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -109129,7 +109495,7 @@ func rideCCI(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -109139,7 +109505,7 @@ func rideCCI(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -109426,7 +109792,7 @@ func rideCDL2CROWS(core *talib.Core, p params, endIdx int, inOpen []float64, inH
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -109436,7 +109802,7 @@ func rideCDL2CROWS(core *talib.Core, p params, endIdx int, inOpen []float64, inH
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -109723,7 +110089,7 @@ func rideCDL3BLACKCROWS(core *talib.Core, p params, endIdx int, inOpen []float64
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -109733,7 +110099,7 @@ func rideCDL3BLACKCROWS(core *talib.Core, p params, endIdx int, inOpen []float64
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -110020,7 +110386,7 @@ func rideCDL3INSIDE(core *talib.Core, p params, endIdx int, inOpen []float64, in
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -110030,7 +110396,7 @@ func rideCDL3INSIDE(core *talib.Core, p params, endIdx int, inOpen []float64, in
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -110317,7 +110683,7 @@ func rideCDL3LINESTRIKE(core *talib.Core, p params, endIdx int, inOpen []float64
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -110327,7 +110693,7 @@ func rideCDL3LINESTRIKE(core *talib.Core, p params, endIdx int, inOpen []float64
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -110614,7 +110980,7 @@ func rideCDL3OUTSIDE(core *talib.Core, p params, endIdx int, inOpen []float64, i
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -110624,7 +110990,7 @@ func rideCDL3OUTSIDE(core *talib.Core, p params, endIdx int, inOpen []float64, i
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -110911,7 +111277,7 @@ func rideCDL3STARSINSOUTH(core *talib.Core, p params, endIdx int, inOpen []float
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -110921,7 +111287,7 @@ func rideCDL3STARSINSOUTH(core *talib.Core, p params, endIdx int, inOpen []float
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -111208,7 +111574,7 @@ func rideCDL3WHITESOLDIERS(core *talib.Core, p params, endIdx int, inOpen []floa
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -111218,7 +111584,7 @@ func rideCDL3WHITESOLDIERS(core *talib.Core, p params, endIdx int, inOpen []floa
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -111505,7 +111871,7 @@ func rideCDLABANDONEDBABY(core *talib.Core, p params, endIdx int, inOpen []float
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -111515,7 +111881,7 @@ func rideCDLABANDONEDBABY(core *talib.Core, p params, endIdx int, inOpen []float
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -111803,7 +112169,7 @@ func rideCDLADVANCEBLOCK(core *talib.Core, p params, endIdx int, inOpen []float6
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -111813,7 +112179,7 @@ func rideCDLADVANCEBLOCK(core *talib.Core, p params, endIdx int, inOpen []float6
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -112100,7 +112466,7 @@ func rideCDLBELTHOLD(core *talib.Core, p params, endIdx int, inOpen []float64, i
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -112110,7 +112476,7 @@ func rideCDLBELTHOLD(core *talib.Core, p params, endIdx int, inOpen []float64, i
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -112397,7 +112763,7 @@ func rideCDLBREAKAWAY(core *talib.Core, p params, endIdx int, inOpen []float64, 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -112407,7 +112773,7 @@ func rideCDLBREAKAWAY(core *talib.Core, p params, endIdx int, inOpen []float64, 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -112694,7 +113060,7 @@ func rideCDLCLOSINGMARUBOZU(core *talib.Core, p params, endIdx int, inOpen []flo
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -112704,7 +113070,7 @@ func rideCDLCLOSINGMARUBOZU(core *talib.Core, p params, endIdx int, inOpen []flo
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -112991,7 +113357,7 @@ func rideCDLCONCEALBABYSWALL(core *talib.Core, p params, endIdx int, inOpen []fl
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -113001,7 +113367,7 @@ func rideCDLCONCEALBABYSWALL(core *talib.Core, p params, endIdx int, inOpen []fl
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -113288,7 +113654,7 @@ func rideCDLCOUNTERATTACK(core *talib.Core, p params, endIdx int, inOpen []float
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -113298,7 +113664,7 @@ func rideCDLCOUNTERATTACK(core *talib.Core, p params, endIdx int, inOpen []float
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -113585,7 +113951,7 @@ func rideCDLDARKCLOUDCOVER(core *talib.Core, p params, endIdx int, inOpen []floa
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -113595,7 +113961,7 @@ func rideCDLDARKCLOUDCOVER(core *talib.Core, p params, endIdx int, inOpen []floa
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -113883,7 +114249,7 @@ func rideCDLDOJI(core *talib.Core, p params, endIdx int, inOpen []float64, inHig
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -113893,7 +114259,7 @@ func rideCDLDOJI(core *talib.Core, p params, endIdx int, inOpen []float64, inHig
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -114180,7 +114546,7 @@ func rideCDLDOJISTAR(core *talib.Core, p params, endIdx int, inOpen []float64, i
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -114190,7 +114556,7 @@ func rideCDLDOJISTAR(core *talib.Core, p params, endIdx int, inOpen []float64, i
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -114477,7 +114843,7 @@ func rideCDLDRAGONFLYDOJI(core *talib.Core, p params, endIdx int, inOpen []float
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -114487,7 +114853,7 @@ func rideCDLDRAGONFLYDOJI(core *talib.Core, p params, endIdx int, inOpen []float
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -114774,7 +115140,7 @@ func rideCDLENGULFING(core *talib.Core, p params, endIdx int, inOpen []float64, 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -114784,7 +115150,7 @@ func rideCDLENGULFING(core *talib.Core, p params, endIdx int, inOpen []float64, 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -115071,7 +115437,7 @@ func rideCDLEVENINGDOJISTAR(core *talib.Core, p params, endIdx int, inOpen []flo
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -115081,7 +115447,7 @@ func rideCDLEVENINGDOJISTAR(core *talib.Core, p params, endIdx int, inOpen []flo
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -115369,7 +115735,7 @@ func rideCDLEVENINGSTAR(core *talib.Core, p params, endIdx int, inOpen []float64
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -115379,7 +115745,7 @@ func rideCDLEVENINGSTAR(core *talib.Core, p params, endIdx int, inOpen []float64
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -115667,7 +116033,7 @@ func rideCDLGAPSIDESIDEWHITE(core *talib.Core, p params, endIdx int, inOpen []fl
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -115677,7 +116043,7 @@ func rideCDLGAPSIDESIDEWHITE(core *talib.Core, p params, endIdx int, inOpen []fl
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -115964,7 +116330,7 @@ func rideCDLGRAVESTONEDOJI(core *talib.Core, p params, endIdx int, inOpen []floa
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -115974,7 +116340,7 @@ func rideCDLGRAVESTONEDOJI(core *talib.Core, p params, endIdx int, inOpen []floa
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -116261,7 +116627,7 @@ func rideCDLHAMMER(core *talib.Core, p params, endIdx int, inOpen []float64, inH
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -116271,7 +116637,7 @@ func rideCDLHAMMER(core *talib.Core, p params, endIdx int, inOpen []float64, inH
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -116558,7 +116924,7 @@ func rideCDLHANGINGMAN(core *talib.Core, p params, endIdx int, inOpen []float64,
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -116568,7 +116934,7 @@ func rideCDLHANGINGMAN(core *talib.Core, p params, endIdx int, inOpen []float64,
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -116855,7 +117221,7 @@ func rideCDLHARAMI(core *talib.Core, p params, endIdx int, inOpen []float64, inH
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -116865,7 +117231,7 @@ func rideCDLHARAMI(core *talib.Core, p params, endIdx int, inOpen []float64, inH
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -117152,7 +117518,7 @@ func rideCDLHARAMICROSS(core *talib.Core, p params, endIdx int, inOpen []float64
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -117162,7 +117528,7 @@ func rideCDLHARAMICROSS(core *talib.Core, p params, endIdx int, inOpen []float64
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -117449,7 +117815,7 @@ func rideCDLHIGHWAVE(core *talib.Core, p params, endIdx int, inOpen []float64, i
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -117459,7 +117825,7 @@ func rideCDLHIGHWAVE(core *talib.Core, p params, endIdx int, inOpen []float64, i
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -117746,7 +118112,7 @@ func rideCDLHIKKAKE(core *talib.Core, p params, endIdx int, inOpen []float64, in
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -117756,7 +118122,7 @@ func rideCDLHIKKAKE(core *talib.Core, p params, endIdx int, inOpen []float64, in
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -118043,7 +118409,7 @@ func rideCDLHIKKAKEMOD(core *talib.Core, p params, endIdx int, inOpen []float64,
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -118053,7 +118419,7 @@ func rideCDLHIKKAKEMOD(core *talib.Core, p params, endIdx int, inOpen []float64,
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -118340,7 +118706,7 @@ func rideCDLHOMINGPIGEON(core *talib.Core, p params, endIdx int, inOpen []float6
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -118350,7 +118716,7 @@ func rideCDLHOMINGPIGEON(core *talib.Core, p params, endIdx int, inOpen []float6
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -118637,7 +119003,7 @@ func rideCDLIDENTICAL3CROWS(core *talib.Core, p params, endIdx int, inOpen []flo
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -118647,7 +119013,7 @@ func rideCDLIDENTICAL3CROWS(core *talib.Core, p params, endIdx int, inOpen []flo
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -118934,7 +119300,7 @@ func rideCDLINNECK(core *talib.Core, p params, endIdx int, inOpen []float64, inH
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -118944,7 +119310,7 @@ func rideCDLINNECK(core *talib.Core, p params, endIdx int, inOpen []float64, inH
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -119231,7 +119597,7 @@ func rideCDLINVERTEDHAMMER(core *talib.Core, p params, endIdx int, inOpen []floa
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -119241,7 +119607,7 @@ func rideCDLINVERTEDHAMMER(core *talib.Core, p params, endIdx int, inOpen []floa
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -119528,7 +119894,7 @@ func rideCDLKICKING(core *talib.Core, p params, endIdx int, inOpen []float64, in
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -119538,7 +119904,7 @@ func rideCDLKICKING(core *talib.Core, p params, endIdx int, inOpen []float64, in
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -119825,7 +120191,7 @@ func rideCDLKICKINGBYLENGTH(core *talib.Core, p params, endIdx int, inOpen []flo
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -119835,7 +120201,7 @@ func rideCDLKICKINGBYLENGTH(core *talib.Core, p params, endIdx int, inOpen []flo
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -120122,7 +120488,7 @@ func rideCDLLADDERBOTTOM(core *talib.Core, p params, endIdx int, inOpen []float6
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -120132,7 +120498,7 @@ func rideCDLLADDERBOTTOM(core *talib.Core, p params, endIdx int, inOpen []float6
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -120419,7 +120785,7 @@ func rideCDLLONGLEGGEDDOJI(core *talib.Core, p params, endIdx int, inOpen []floa
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -120429,7 +120795,7 @@ func rideCDLLONGLEGGEDDOJI(core *talib.Core, p params, endIdx int, inOpen []floa
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -120716,7 +121082,7 @@ func rideCDLLONGLINE(core *talib.Core, p params, endIdx int, inOpen []float64, i
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -120726,7 +121092,7 @@ func rideCDLLONGLINE(core *talib.Core, p params, endIdx int, inOpen []float64, i
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -121013,7 +121379,7 @@ func rideCDLMARUBOZU(core *talib.Core, p params, endIdx int, inOpen []float64, i
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -121023,7 +121389,7 @@ func rideCDLMARUBOZU(core *talib.Core, p params, endIdx int, inOpen []float64, i
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -121310,7 +121676,7 @@ func rideCDLMATCHINGLOW(core *talib.Core, p params, endIdx int, inOpen []float64
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -121320,7 +121686,7 @@ func rideCDLMATCHINGLOW(core *talib.Core, p params, endIdx int, inOpen []float64
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -121607,7 +121973,7 @@ func rideCDLMATHOLD(core *talib.Core, p params, endIdx int, inOpen []float64, in
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -121617,7 +121983,7 @@ func rideCDLMATHOLD(core *talib.Core, p params, endIdx int, inOpen []float64, in
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -121905,7 +122271,7 @@ func rideCDLMORNINGDOJISTAR(core *talib.Core, p params, endIdx int, inOpen []flo
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -121915,7 +122281,7 @@ func rideCDLMORNINGDOJISTAR(core *talib.Core, p params, endIdx int, inOpen []flo
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -122203,7 +122569,7 @@ func rideCDLMORNINGSTAR(core *talib.Core, p params, endIdx int, inOpen []float64
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -122213,7 +122579,7 @@ func rideCDLMORNINGSTAR(core *talib.Core, p params, endIdx int, inOpen []float64
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -122501,7 +122867,7 @@ func rideCDLONNECK(core *talib.Core, p params, endIdx int, inOpen []float64, inH
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -122511,7 +122877,7 @@ func rideCDLONNECK(core *talib.Core, p params, endIdx int, inOpen []float64, inH
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -122798,7 +123164,7 @@ func rideCDLPIERCING(core *talib.Core, p params, endIdx int, inOpen []float64, i
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -122808,7 +123174,7 @@ func rideCDLPIERCING(core *talib.Core, p params, endIdx int, inOpen []float64, i
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -123095,7 +123461,7 @@ func rideCDLRICKSHAWMAN(core *talib.Core, p params, endIdx int, inOpen []float64
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -123105,7 +123471,7 @@ func rideCDLRICKSHAWMAN(core *talib.Core, p params, endIdx int, inOpen []float64
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -123392,7 +123758,7 @@ func rideCDLRISEFALL3METHODS(core *talib.Core, p params, endIdx int, inOpen []fl
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -123402,7 +123768,7 @@ func rideCDLRISEFALL3METHODS(core *talib.Core, p params, endIdx int, inOpen []fl
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -123689,7 +124055,7 @@ func rideCDLSEPARATINGLINES(core *talib.Core, p params, endIdx int, inOpen []flo
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -123699,7 +124065,7 @@ func rideCDLSEPARATINGLINES(core *talib.Core, p params, endIdx int, inOpen []flo
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -123986,7 +124352,7 @@ func rideCDLSHOOTINGSTAR(core *talib.Core, p params, endIdx int, inOpen []float6
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -123996,7 +124362,7 @@ func rideCDLSHOOTINGSTAR(core *talib.Core, p params, endIdx int, inOpen []float6
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -124283,7 +124649,7 @@ func rideCDLSHORTLINE(core *talib.Core, p params, endIdx int, inOpen []float64, 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -124293,7 +124659,7 @@ func rideCDLSHORTLINE(core *talib.Core, p params, endIdx int, inOpen []float64, 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -124580,7 +124946,7 @@ func rideCDLSPINNINGTOP(core *talib.Core, p params, endIdx int, inOpen []float64
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -124590,7 +124956,7 @@ func rideCDLSPINNINGTOP(core *talib.Core, p params, endIdx int, inOpen []float64
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -124877,7 +125243,7 @@ func rideCDLSTALLEDPATTERN(core *talib.Core, p params, endIdx int, inOpen []floa
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -124887,7 +125253,7 @@ func rideCDLSTALLEDPATTERN(core *talib.Core, p params, endIdx int, inOpen []floa
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -125174,7 +125540,7 @@ func rideCDLSTICKSANDWICH(core *talib.Core, p params, endIdx int, inOpen []float
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -125184,7 +125550,7 @@ func rideCDLSTICKSANDWICH(core *talib.Core, p params, endIdx int, inOpen []float
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -125471,7 +125837,7 @@ func rideCDLTAKURI(core *talib.Core, p params, endIdx int, inOpen []float64, inH
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -125481,7 +125847,7 @@ func rideCDLTAKURI(core *talib.Core, p params, endIdx int, inOpen []float64, inH
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -125768,7 +126134,7 @@ func rideCDLTASUKIGAP(core *talib.Core, p params, endIdx int, inOpen []float64, 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -125778,7 +126144,7 @@ func rideCDLTASUKIGAP(core *talib.Core, p params, endIdx int, inOpen []float64, 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -126065,7 +126431,7 @@ func rideCDLTHRUSTING(core *talib.Core, p params, endIdx int, inOpen []float64, 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -126075,7 +126441,7 @@ func rideCDLTHRUSTING(core *talib.Core, p params, endIdx int, inOpen []float64, 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -126362,7 +126728,7 @@ func rideCDLTRISTAR(core *talib.Core, p params, endIdx int, inOpen []float64, in
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -126372,7 +126738,7 @@ func rideCDLTRISTAR(core *talib.Core, p params, endIdx int, inOpen []float64, in
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -126659,7 +127025,7 @@ func rideCDLUNIQUE3RIVER(core *talib.Core, p params, endIdx int, inOpen []float6
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -126669,7 +127035,7 @@ func rideCDLUNIQUE3RIVER(core *talib.Core, p params, endIdx int, inOpen []float6
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -126956,7 +127322,7 @@ func rideCDLUPSIDEGAP2CROWS(core *talib.Core, p params, endIdx int, inOpen []flo
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -126966,7 +127332,7 @@ func rideCDLUPSIDEGAP2CROWS(core *talib.Core, p params, endIdx int, inOpen []flo
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -127253,7 +127619,7 @@ func rideCDLXSIDEGAP3METHODS(core *talib.Core, p params, endIdx int, inOpen []fl
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -127263,7 +127629,7 @@ func rideCDLXSIDEGAP3METHODS(core *talib.Core, p params, endIdx int, inOpen []fl
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -127547,7 +127913,7 @@ func rideCE(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []fl
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -127557,7 +127923,7 @@ func rideCE(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []fl
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -127877,7 +128243,7 @@ func rideCEIL(core *talib.Core, p params, endIdx int, inReal []float64) string {
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -127887,7 +128253,7 @@ func rideCEIL(core *talib.Core, p params, endIdx int, inReal []float64) string {
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -128162,7 +128528,7 @@ func rideCG(core *talib.Core, p params, endIdx int, inReal []float64, optInTimeP
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -128172,7 +128538,7 @@ func rideCG(core *talib.Core, p params, endIdx int, inReal []float64, optInTimeP
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -128454,7 +128820,7 @@ func rideCHOP(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -128464,7 +128830,7 @@ func rideCHOP(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -128748,7 +129114,7 @@ func rideCHOPTR(core *talib.Core, p params, endIdx int, inHigh []float64, inLow 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -128758,7 +129124,7 @@ func rideCHOPTR(core *talib.Core, p params, endIdx int, inHigh []float64, inLow 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -129042,7 +129408,7 @@ func rideCKSP(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -129052,7 +129418,7 @@ func rideCKSP(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -129382,7 +129748,7 @@ func rideCMF(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -129392,7 +129758,7 @@ func rideCMF(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -129671,7 +130037,7 @@ func rideCMO(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -129681,7 +130047,7 @@ func rideCMO(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -129957,7 +130323,7 @@ func rideCMOU(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -129967,7 +130333,7 @@ func rideCMOU(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -130243,7 +130609,7 @@ func rideCOPPOCK(core *talib.Core, p params, endIdx int, inReal []float64, optIn
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -130253,7 +130619,7 @@ func rideCOPPOCK(core *talib.Core, p params, endIdx int, inReal []float64, optIn
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -130534,7 +130900,7 @@ func rideCORREL(core *talib.Core, p params, endIdx int, inReal0 []float64, inRea
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -130544,7 +130910,7 @@ func rideCORREL(core *talib.Core, p params, endIdx int, inReal0 []float64, inRea
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -130821,7 +131187,7 @@ func rideCOS(core *talib.Core, p params, endIdx int, inReal []float64) string {
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -130831,7 +131197,7 @@ func rideCOS(core *talib.Core, p params, endIdx int, inReal []float64) string {
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -131106,7 +131472,7 @@ func rideCOSH(core *talib.Core, p params, endIdx int, inReal []float64) string {
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -131116,7 +131482,7 @@ func rideCOSH(core *talib.Core, p params, endIdx int, inReal []float64) string {
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -131397,7 +131763,7 @@ func rideCPR(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -131407,7 +131773,7 @@ func rideCPR(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -131766,7 +132132,7 @@ func rideCRSI(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -131776,7 +132142,7 @@ func rideCRSI(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -132054,7 +132420,7 @@ func rideCTI(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -132064,7 +132430,7 @@ func rideCTI(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -132340,7 +132706,7 @@ func rideCUMSUM(core *talib.Core, p params, endIdx int, inReal []float64) string
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -132350,7 +132716,7 @@ func rideCUMSUM(core *talib.Core, p params, endIdx int, inReal []float64) string
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -132628,7 +132994,7 @@ func rideCVI(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -132638,7 +133004,7 @@ func rideCVI(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -132916,7 +133282,7 @@ func rideDEMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -132926,7 +133292,7 @@ func rideDEMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -133202,7 +133568,7 @@ func rideDISPARITY(core *talib.Core, p params, endIdx int, inReal []float64, opt
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -133212,7 +133578,7 @@ func rideDISPARITY(core *talib.Core, p params, endIdx int, inReal []float64, opt
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -133492,7 +133858,7 @@ func rideDIV(core *talib.Core, p params, endIdx int, inReal0 []float64, inReal1 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -133502,7 +133868,7 @@ func rideDIV(core *talib.Core, p params, endIdx int, inReal0 []float64, inReal1 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -133781,7 +134147,7 @@ func rideDONCHIAN(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -133791,7 +134157,7 @@ func rideDONCHIAN(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -134150,7 +134516,7 @@ func rideDOSC(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -134160,7 +134526,7 @@ func rideDOSC(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -134439,7 +134805,7 @@ func rideDPO(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -134449,7 +134815,7 @@ func rideDPO(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -134731,7 +135097,7 @@ func rideDX(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []fl
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -134741,7 +135107,7 @@ func rideDX(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []fl
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -135022,7 +135388,7 @@ func rideEFI(core *talib.Core, p params, endIdx int, inClose []float64, inVolume
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -135032,7 +135398,7 @@ func rideEFI(core *talib.Core, p params, endIdx int, inClose []float64, inVolume
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -135309,7 +135675,7 @@ func rideEMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -135319,7 +135685,7 @@ func rideEMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -135601,7 +135967,7 @@ func rideEMV(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -135611,7 +135977,7 @@ func rideEMV(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -135890,7 +136256,7 @@ func rideER(core *talib.Core, p params, endIdx int, inReal []float64, optInTimeP
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -135900,7 +136266,7 @@ func rideER(core *talib.Core, p params, endIdx int, inReal []float64, optInTimeP
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -136182,7 +136548,7 @@ func rideERI(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -136192,7 +136558,7 @@ func rideERI(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -136511,7 +136877,7 @@ func rideEXP(core *talib.Core, p params, endIdx int, inReal []float64) string {
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -136521,7 +136887,7 @@ func rideEXP(core *talib.Core, p params, endIdx int, inReal []float64) string {
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -136799,7 +137165,7 @@ func rideFISHER(core *talib.Core, p params, endIdx int, inHigh []float64, inLow 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -136809,7 +137175,7 @@ func rideFISHER(core *talib.Core, p params, endIdx int, inHigh []float64, inLow 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -137127,7 +137493,7 @@ func rideFLOOR(core *talib.Core, p params, endIdx int, inReal []float64) string 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -137137,7 +137503,7 @@ func rideFLOOR(core *talib.Core, p params, endIdx int, inReal []float64) string 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -137412,7 +137778,7 @@ func rideFOSC(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -137422,7 +137788,7 @@ func rideFOSC(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -137701,7 +138067,7 @@ func rideFRACTAL(core *talib.Core, p params, endIdx int, inHigh []float64, inLow
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -137711,7 +138077,7 @@ func rideFRACTAL(core *talib.Core, p params, endIdx int, inHigh []float64, inLow
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -138033,7 +138399,7 @@ func rideFRAMA(core *talib.Core, p params, endIdx int, inHigh []float64, inLow [
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -138043,7 +138409,7 @@ func rideFRAMA(core *talib.Core, p params, endIdx int, inHigh []float64, inLow [
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -138323,7 +138689,7 @@ func rideGATOR(core *talib.Core, p params, endIdx int, inHigh []float64, inLow [
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -138333,7 +138699,7 @@ func rideGATOR(core *talib.Core, p params, endIdx int, inHigh []float64, inLow [
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -138665,7 +139031,7 @@ func rideHA(core *talib.Core, p params, endIdx int, inOpen []float64, inHigh []f
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -138675,7 +139041,7 @@ func rideHA(core *talib.Core, p params, endIdx int, inOpen []float64, inHigh []f
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -139076,7 +139442,7 @@ func rideHMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -139086,7 +139452,7 @@ func rideHMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -139362,7 +139728,7 @@ func rideHT_DCPERIOD(core *talib.Core, p params, endIdx int, inReal []float64) s
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -139372,7 +139738,7 @@ func rideHT_DCPERIOD(core *talib.Core, p params, endIdx int, inReal []float64) s
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -139647,7 +140013,7 @@ func rideHT_DCPHASE(core *talib.Core, p params, endIdx int, inReal []float64) st
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -139657,7 +140023,7 @@ func rideHT_DCPHASE(core *talib.Core, p params, endIdx int, inReal []float64) st
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -139932,7 +140298,7 @@ func rideHT_PHASOR(core *talib.Core, p params, endIdx int, inReal []float64) str
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -139942,7 +140308,7 @@ func rideHT_PHASOR(core *talib.Core, p params, endIdx int, inReal []float64) str
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -140258,7 +140624,7 @@ func rideHT_SINE(core *talib.Core, p params, endIdx int, inReal []float64) strin
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -140268,7 +140634,7 @@ func rideHT_SINE(core *talib.Core, p params, endIdx int, inReal []float64) strin
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -140584,7 +140950,7 @@ func rideHT_TRENDLINE(core *talib.Core, p params, endIdx int, inReal []float64) 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -140594,7 +140960,7 @@ func rideHT_TRENDLINE(core *talib.Core, p params, endIdx int, inReal []float64) 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -140869,7 +141235,7 @@ func rideHT_TRENDMODE(core *talib.Core, p params, endIdx int, inReal []float64) 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -140879,7 +141245,7 @@ func rideHT_TRENDMODE(core *talib.Core, p params, endIdx int, inReal []float64) 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -141154,7 +141520,7 @@ func rideHV(core *talib.Core, p params, endIdx int, inReal []float64, optInTimeP
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -141164,7 +141530,7 @@ func rideHV(core *talib.Core, p params, endIdx int, inReal []float64, optInTimeP
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -141447,7 +141813,7 @@ func rideIBS(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -141457,7 +141823,7 @@ func rideIBS(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -141737,7 +142103,7 @@ func rideICHIMOKU(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -141747,7 +142113,7 @@ func rideICHIMOKU(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -142152,7 +142518,7 @@ func rideIMI(core *talib.Core, p params, endIdx int, inOpen []float64, inClose [
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -142162,7 +142528,7 @@ func rideIMI(core *talib.Core, p params, endIdx int, inOpen []float64, inClose [
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -142439,7 +142805,7 @@ func rideKAMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -142449,7 +142815,7 @@ func rideKAMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -142731,7 +143097,7 @@ func rideKC(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []fl
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -142741,7 +143107,7 @@ func rideKC(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []fl
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -143109,7 +143475,7 @@ func rideKDJ(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -143119,7 +143485,7 @@ func rideKDJ(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -143483,7 +143849,7 @@ func rideKST(core *talib.Core, p params, endIdx int, inReal []float64, optInROC1
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -143493,7 +143859,7 @@ func rideKST(core *talib.Core, p params, endIdx int, inReal []float64, optInROC1
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -143818,7 +144184,7 @@ func rideKSTEXT(core *talib.Core, p params, endIdx int, inReal []float64, optInR
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -143828,7 +144194,7 @@ func rideKSTEXT(core *talib.Core, p params, endIdx int, inReal []float64, optInR
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -144155,7 +144521,7 @@ func rideKURTOSIS(core *talib.Core, p params, endIdx int, inReal []float64, optI
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -144165,7 +144531,7 @@ func rideKURTOSIS(core *talib.Core, p params, endIdx int, inReal []float64, optI
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -144450,7 +144816,7 @@ func rideKVO(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -144460,7 +144826,7 @@ func rideKVO(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -144782,7 +145148,7 @@ func rideLINEARREG(core *talib.Core, p params, endIdx int, inReal []float64, opt
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -144792,7 +145158,7 @@ func rideLINEARREG(core *talib.Core, p params, endIdx int, inReal []float64, opt
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -145068,7 +145434,7 @@ func rideLINEARREG_ANGLE(core *talib.Core, p params, endIdx int, inReal []float6
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -145078,7 +145444,7 @@ func rideLINEARREG_ANGLE(core *talib.Core, p params, endIdx int, inReal []float6
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -145354,7 +145720,7 @@ func rideLINEARREG_INTERCEPT(core *talib.Core, p params, endIdx int, inReal []fl
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -145364,7 +145730,7 @@ func rideLINEARREG_INTERCEPT(core *talib.Core, p params, endIdx int, inReal []fl
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -145640,7 +146006,7 @@ func rideLINEARREG_SLOPE(core *talib.Core, p params, endIdx int, inReal []float6
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -145650,7 +146016,7 @@ func rideLINEARREG_SLOPE(core *talib.Core, p params, endIdx int, inReal []float6
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -145926,7 +146292,7 @@ func rideLN(core *talib.Core, p params, endIdx int, inReal []float64) string {
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -145936,7 +146302,7 @@ func rideLN(core *talib.Core, p params, endIdx int, inReal []float64) string {
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -146211,7 +146577,7 @@ func rideLOG10(core *talib.Core, p params, endIdx int, inReal []float64) string 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -146221,7 +146587,7 @@ func rideLOG10(core *talib.Core, p params, endIdx int, inReal []float64) string 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -146496,7 +146862,7 @@ func rideLRSI(core *talib.Core, p params, endIdx int, inReal []float64, optInGam
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -146506,7 +146872,7 @@ func rideLRSI(core *talib.Core, p params, endIdx int, inReal []float64, optInGam
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -146782,7 +147148,7 @@ func rideMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTimeP
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -146792,7 +147158,7 @@ func rideMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTimeP
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -147069,7 +147435,7 @@ func rideMACD(core *talib.Core, p params, endIdx int, inReal []float64, optInFas
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -147079,7 +147445,7 @@ func rideMACD(core *talib.Core, p params, endIdx int, inReal []float64, optInFas
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -147439,7 +147805,7 @@ func rideMACDEXT(core *talib.Core, p params, endIdx int, inReal []float64, optIn
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -147449,7 +147815,7 @@ func rideMACDEXT(core *talib.Core, p params, endIdx int, inReal []float64, optIn
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -147812,7 +148178,7 @@ func rideMACDFIX(core *talib.Core, p params, endIdx int, inReal []float64, optIn
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -147822,7 +148188,7 @@ func rideMACDFIX(core *talib.Core, p params, endIdx int, inReal []float64, optIn
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -148186,7 +148552,7 @@ func rideMACDV(core *talib.Core, p params, endIdx int, inHigh []float64, inLow [
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -148196,7 +148562,7 @@ func rideMACDV(core *talib.Core, p params, endIdx int, inHigh []float64, inLow [
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -148558,7 +148924,7 @@ func rideMAENV(core *talib.Core, p params, endIdx int, inReal []float64, optInTi
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -148568,7 +148934,7 @@ func rideMAENV(core *talib.Core, p params, endIdx int, inReal []float64, optInTi
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -148929,7 +149295,7 @@ func rideMAMA(core *talib.Core, p params, endIdx int, inReal []float64, optInFas
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -148939,7 +149305,7 @@ func rideMAMA(core *talib.Core, p params, endIdx int, inReal []float64, optInFas
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -149263,7 +149629,7 @@ func rideMARKETFI(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -149273,7 +149639,7 @@ func rideMARKETFI(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -149553,7 +149919,7 @@ func rideMASSI(core *talib.Core, p params, endIdx int, inHigh []float64, inLow [
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -149563,7 +149929,7 @@ func rideMASSI(core *talib.Core, p params, endIdx int, inHigh []float64, inLow [
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -149844,7 +150210,7 @@ func rideMAVP(core *talib.Core, p params, endIdx int, inReal0 []float64, inReal1
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -149854,7 +150220,7 @@ func rideMAVP(core *talib.Core, p params, endIdx int, inReal0 []float64, inReal1
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -150133,7 +150499,7 @@ func rideMAX(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -150143,7 +150509,7 @@ func rideMAX(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -150419,7 +150785,7 @@ func rideMAXDD(core *talib.Core, p params, endIdx int, inReal []float64, optInTi
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -150429,7 +150795,7 @@ func rideMAXDD(core *talib.Core, p params, endIdx int, inReal []float64, optInTi
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -150705,7 +151071,7 @@ func rideMAXINDEX(core *talib.Core, p params, endIdx int, inReal []float64, optI
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -150715,7 +151081,7 @@ func rideMAXINDEX(core *talib.Core, p params, endIdx int, inReal []float64, optI
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -150991,7 +151357,7 @@ func rideMCGD(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -151001,7 +151367,7 @@ func rideMCGD(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -151277,7 +151643,7 @@ func rideMEDIAN(core *talib.Core, p params, endIdx int, inReal []float64, optInT
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -151287,7 +151653,7 @@ func rideMEDIAN(core *talib.Core, p params, endIdx int, inReal []float64, optInT
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -151566,7 +151932,7 @@ func rideMEDPRICE(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -151576,7 +151942,7 @@ func rideMEDPRICE(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -151861,7 +152227,7 @@ func rideMFI(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -151871,7 +152237,7 @@ func rideMFI(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -152150,7 +152516,7 @@ func rideMIDPOINT(core *talib.Core, p params, endIdx int, inReal []float64, optI
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -152160,7 +152526,7 @@ func rideMIDPOINT(core *talib.Core, p params, endIdx int, inReal []float64, optI
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -152439,7 +152805,7 @@ func rideMIDPRICE(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -152449,7 +152815,7 @@ func rideMIDPRICE(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -152726,7 +153092,7 @@ func rideMIN(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -152736,7 +153102,7 @@ func rideMIN(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -153012,7 +153378,7 @@ func rideMININDEX(core *talib.Core, p params, endIdx int, inReal []float64, optI
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -153022,7 +153388,7 @@ func rideMININDEX(core *talib.Core, p params, endIdx int, inReal []float64, optI
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -153298,7 +153664,7 @@ func rideMINMAX(core *talib.Core, p params, endIdx int, inReal []float64, optInT
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -153308,7 +153674,7 @@ func rideMINMAX(core *talib.Core, p params, endIdx int, inReal []float64, optInT
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -153625,7 +153991,7 @@ func rideMINMAXINDEX(core *talib.Core, p params, endIdx int, inReal []float64, o
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -153635,7 +154001,7 @@ func rideMINMAXINDEX(core *talib.Core, p params, endIdx int, inReal []float64, o
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -153958,7 +154324,7 @@ func rideMINUS_DI(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -153968,7 +154334,7 @@ func rideMINUS_DI(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -154249,7 +154615,7 @@ func rideMINUS_DM(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -154259,7 +154625,7 @@ func rideMINUS_DM(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -154536,7 +154902,7 @@ func rideMOM(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -154546,7 +154912,7 @@ func rideMOM(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -154825,7 +155191,7 @@ func rideMULT(core *talib.Core, p params, endIdx int, inReal0 []float64, inReal1
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -154835,7 +155201,7 @@ func rideMULT(core *talib.Core, p params, endIdx int, inReal0 []float64, inReal1
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -155117,7 +155483,7 @@ func rideNATR(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -155127,7 +155493,7 @@ func rideNATR(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -155408,7 +155774,7 @@ func rideNVI(core *talib.Core, p params, endIdx int, inClose []float64, inVolume
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -155418,7 +155784,7 @@ func rideNVI(core *talib.Core, p params, endIdx int, inClose []float64, inVolume
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -155697,7 +156063,7 @@ func rideOBV(core *talib.Core, p params, endIdx int, inReal []float64, inVolume 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -155707,7 +156073,7 @@ func rideOBV(core *talib.Core, p params, endIdx int, inReal []float64, inVolume 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -155983,7 +156349,7 @@ func ridePERCENTB(core *talib.Core, p params, endIdx int, inReal []float64, optI
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -155993,7 +156359,7 @@ func ridePERCENTB(core *talib.Core, p params, endIdx int, inReal []float64, optI
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -156272,7 +156638,7 @@ func ridePERCENTILE(core *talib.Core, p params, endIdx int, inReal []float64, op
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -156282,7 +156648,7 @@ func ridePERCENTILE(core *talib.Core, p params, endIdx int, inReal []float64, op
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -156559,7 +156925,7 @@ func ridePERCENTRANK(core *talib.Core, p params, endIdx int, inReal []float64, o
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -156569,7 +156935,7 @@ func ridePERCENTRANK(core *talib.Core, p params, endIdx int, inReal []float64, o
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -156851,7 +157217,7 @@ func ridePLUS_DI(core *talib.Core, p params, endIdx int, inHigh []float64, inLow
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -156861,7 +157227,7 @@ func ridePLUS_DI(core *talib.Core, p params, endIdx int, inHigh []float64, inLow
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -157142,7 +157508,7 @@ func ridePLUS_DM(core *talib.Core, p params, endIdx int, inHigh []float64, inLow
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -157152,7 +157518,7 @@ func ridePLUS_DM(core *talib.Core, p params, endIdx int, inHigh []float64, inLow
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -157429,7 +157795,7 @@ func ridePPO(core *talib.Core, p params, endIdx int, inReal []float64, optInFast
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -157439,7 +157805,7 @@ func ridePPO(core *talib.Core, p params, endIdx int, inReal []float64, optInFast
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -157723,7 +158089,7 @@ func ridePSO(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -157733,7 +158099,7 @@ func ridePSO(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -158012,7 +158378,7 @@ func ridePSY(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -158022,7 +158388,7 @@ func ridePSY(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -158301,7 +158667,7 @@ func ridePVI(core *talib.Core, p params, endIdx int, inClose []float64, inVolume
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -158311,7 +158677,7 @@ func ridePVI(core *talib.Core, p params, endIdx int, inClose []float64, inVolume
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -158587,7 +158953,7 @@ func ridePVO(core *talib.Core, p params, endIdx int, inVolume []float64, optInFa
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -158597,7 +158963,7 @@ func ridePVO(core *talib.Core, p params, endIdx int, inVolume []float64, optInFa
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -158878,7 +159244,7 @@ func ridePVT(core *talib.Core, p params, endIdx int, inClose []float64, inVolume
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -158888,7 +159254,7 @@ func ridePVT(core *talib.Core, p params, endIdx int, inClose []float64, inVolume
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -159167,7 +159533,7 @@ func rideQSTICK(core *talib.Core, p params, endIdx int, inOpen []float64, inClos
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -159177,7 +159543,7 @@ func rideQSTICK(core *talib.Core, p params, endIdx int, inOpen []float64, inClos
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -159454,7 +159820,7 @@ func rideRMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -159464,7 +159830,7 @@ func rideRMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -159740,7 +160106,7 @@ func rideROC(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -159750,7 +160116,7 @@ func rideROC(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -160026,7 +160392,7 @@ func rideROCP(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -160036,7 +160402,7 @@ func rideROCP(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -160312,7 +160678,7 @@ func rideROCR(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -160322,7 +160688,7 @@ func rideROCR(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -160598,7 +160964,7 @@ func rideROCR100(core *talib.Core, p params, endIdx int, inReal []float64, optIn
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -160608,7 +160974,7 @@ func rideROCR100(core *talib.Core, p params, endIdx int, inReal []float64, optIn
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -160893,7 +161259,7 @@ func rideROGERSSATCHELL(core *talib.Core, p params, endIdx int, inOpen []float64
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -160903,7 +161269,7 @@ func rideROGERSSATCHELL(core *talib.Core, p params, endIdx int, inOpen []float64
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -161183,7 +161549,7 @@ func rideROOFING(core *talib.Core, p params, endIdx int, inReal []float64, optIn
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -161193,7 +161559,7 @@ func rideROOFING(core *talib.Core, p params, endIdx int, inReal []float64, optIn
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -161470,7 +161836,7 @@ func rideRSI(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -161480,7 +161846,7 @@ func rideRSI(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -161756,7 +162122,7 @@ func rideRVI(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -161766,7 +162132,7 @@ func rideRVI(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -162046,7 +162412,7 @@ func rideRVIR(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -162056,7 +162422,7 @@ func rideRVIR(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -162334,7 +162700,7 @@ func rideRVOL(core *talib.Core, p params, endIdx int, inVolume []float64, optInT
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -162344,7 +162710,7 @@ func rideRVOL(core *talib.Core, p params, endIdx int, inVolume []float64, optInT
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -162623,7 +162989,7 @@ func rideSAR(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -162633,7 +162999,7 @@ func rideSAR(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -162914,7 +163280,7 @@ func rideSAREXT(core *talib.Core, p params, endIdx int, inHigh []float64, inLow 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -162924,7 +163290,7 @@ func rideSAREXT(core *talib.Core, p params, endIdx int, inHigh []float64, inLow 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -163208,7 +163574,7 @@ func rideSHARPE(core *talib.Core, p params, endIdx int, inReal []float64, optInT
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -163218,7 +163584,7 @@ func rideSHARPE(core *talib.Core, p params, endIdx int, inReal []float64, optInT
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -163505,7 +163871,7 @@ func rideSI(core *talib.Core, p params, endIdx int, inOpen []float64, inHigh []f
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -163515,7 +163881,7 @@ func rideSI(core *talib.Core, p params, endIdx int, inOpen []float64, inHigh []f
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -163794,7 +164160,7 @@ func rideSIN(core *talib.Core, p params, endIdx int, inReal []float64) string {
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -163804,7 +164170,7 @@ func rideSIN(core *talib.Core, p params, endIdx int, inReal []float64) string {
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -164079,7 +164445,7 @@ func rideSINH(core *talib.Core, p params, endIdx int, inReal []float64) string {
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -164089,7 +164455,7 @@ func rideSINH(core *talib.Core, p params, endIdx int, inReal []float64) string {
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -164327,6 +164693,292 @@ func rideSINH(core *talib.Core, p params, endIdx int, inReal []float64) string {
 	return r.emit()
 }
 
+func rideSINWMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTimePeriod int) string {
+	if !rideGate(p) {
+		return ""
+	}
+	r := newRide()
+	lb, lbErr := core.SINWMALookback(optInTimePeriod)
+	if lbErr == nil {
+		r.lb = lb
+	}
+	navail := endIdx + 1
+	if len(inReal) < navail {
+		navail = len(inReal)
+	}
+	m := navail
+	if lbErr == nil && p.i64("ride_whole", 0) == 0 {
+		m = 2*lb + 10
+	}
+	if m > navail {
+		m = navail
+	}
+	r.m = m
+	if m > rideMaxBars {
+		r.skip = 1
+		return r.emit()
+	}
+	if m < 1 {
+		r.skip = 2
+		return r.emit()
+	}
+	if lbErr == nil && m < lb+2 {
+		r.skip = 3
+		return r.emit()
+	}
+	if !rideFinite(inReal[:m]) {
+		r.skip = 4
+		return r.emit()
+	}
+	at := int(p.i32("ride_open_at", 0))
+	if lbErr != nil || at < lb+1 || at > m {
+		at = 0
+	}
+	if lbErr == nil {
+		r.at = lb + 1
+	}
+	if at > 0 {
+		r.at = at
+	}
+	adv := int(p.i32("ride_advance_at", 0))
+	if r.at <= 0 || adv < r.at || adv >= m {
+		adv = 0
+	}
+	peek := p.i64("ride_peek", 0) != 0
+	key := fuzzHashInit()
+	key = rideMixStr(key, "TA_SINWMA")
+	key = rideMixU64(key, uint64(m))
+	key = rideMixU64(key, uint64(at))
+	key = rideMixU64(key, uint64(adv))
+	key = rideMixU64(key, rideGen)
+	key = rideMixU64(key, uint64(p.i64("unstablePeriod", 0)))
+	key = rideMixU64(key, uint64(optInTimePeriod))
+	key = rideMixF64s(key, inReal[:m])
+	key = fuzzHashFin(key)
+	slot := key % rideSeenN
+	if e := rideSeen[slot]; !peek && e.key == key {
+		r.dedup = 1
+		r.openBars = e.open
+		r.fillBars = e.fill
+		r.adv = adv
+		return r.emit()
+	}
+	rb0 := make([]float64, m)
+	br, err := core.SINWMA(0, m-1, inReal[:m], optInTimePeriod, rb0)
+	if err != nil {
+		r.rcBatch = retCodeOf(err)
+		r.rcOpen = rideCode(core.SINWMAOpen(inReal[:m], optInTimePeriod))
+		fb0 := make([]float64, m)
+		r.rcFill = rideCode(core.SINWMAOpenAndFill(inReal[:m], optInTimePeriod, fb0))
+		cmp := r.rcOpen == r.rcBatch
+		if cmp {
+			r.rej++
+		}
+		if !cmp {
+			r.ok = false
+			r.leg = 3
+		}
+		cmp = r.rcFill == r.rcBatch
+		if cmp {
+			r.rej++
+		}
+		if !cmp {
+			r.ok = false
+			r.leg = 3
+		}
+		return r.emit()
+	}
+	if lbErr != nil {
+		r.skip = 7
+		return r.emit()
+	}
+	beg, nb := br.BegIdx, br.NBElement
+	if nb == 0 {
+		r.skip = 5
+		return r.emit()
+	}
+	if beg != lb {
+		r.skip = 6
+		return r.emit()
+	}
+	oh, fh := lb+1, m
+	if at > 0 {
+		oh, fh = at, at
+	}
+	st, u0, err := core.SINWMAOpen(inReal[:oh], optInTimePeriod)
+	if err != nil {
+		r.ok = false
+		r.leg = 1
+		r.bar = oh - 1
+	} else {
+		cmp := true
+		if cmp && svXtierNe(rb0[oh-1-beg], u0, &r.benign) {
+			cmp = false
+			r.out = 0
+			r.batch = math.Float64bits(rb0[oh-1-beg])
+			r.stream = math.Float64bits(u0)
+		}
+		if cmp {
+			r.openBars++
+		}
+		if !cmp {
+			r.ok = false
+			r.leg = 1
+			r.bar = oh - 1
+		}
+		var pk0 float64
+		for t := oh; t < m; t++ {
+			if t == adv && (st.Advance() != nil || st.Advance() != nil) {
+				r.ok = false
+				r.leg = 1
+				r.bar = t
+				break
+			}
+			if t == adv {
+				r.adv = t
+			}
+			if peek {
+				var perr error
+				pk0, perr = st.Peek(inReal[t])
+				if perr != nil {
+					r.ok = false
+					r.leg = 5
+					r.bar = t
+					break
+				}
+			}
+			u0, err := st.Update(inReal[t])
+			if err != nil {
+				r.ok = false
+				r.leg = 1
+				r.bar = t
+				break
+			}
+			cmp := true
+			if cmp && svXtierNe(rb0[t-beg], u0, &r.benign) {
+				cmp = false
+				r.out = 0
+				r.batch = math.Float64bits(rb0[t-beg])
+				r.stream = math.Float64bits(u0)
+			}
+			if cmp {
+				r.openBars++
+			}
+			if !cmp {
+				r.ok = false
+				r.leg = 1
+				r.bar = t
+			}
+			if r.ok && peek {
+				cmp := true
+				if cmp && math.Float64bits(pk0) != math.Float64bits(u0) {
+					cmp = false
+					r.out = 0
+					r.batch = math.Float64bits(u0)
+					r.stream = math.Float64bits(pk0)
+				}
+				if cmp {
+					r.peekBars++
+				}
+				if !cmp {
+					r.ok = false
+					r.leg = 5
+					r.bar = t
+				}
+			}
+			if !r.ok {
+				break
+			}
+		}
+	}
+	if r.ok {
+		fb0 := make([]float64, m)
+		st2, rng, err := core.SINWMAOpenAndFill(inReal[:fh], optInTimePeriod, fb0)
+		if err != nil {
+			r.ok = false
+			r.leg = 2
+		} else if rng.BegIdx != beg || rng.NBElement != fh-lb {
+			r.ok = false
+			r.leg = 2
+		} else {
+			for k := 0; k < fh-lb; k++ {
+				cmp := true
+				if cmp && svXtierNe(rb0[k], fb0[k], &r.benign) {
+					cmp = false
+					r.out = 0
+					r.batch = math.Float64bits(rb0[k])
+					r.stream = math.Float64bits(fb0[k])
+				}
+				if cmp {
+					r.fillBars++
+				}
+				if !cmp {
+					r.ok = false
+					r.leg = 2
+					r.bar = beg + k
+					break
+				}
+			}
+			var pk0 float64
+			for t := fh; r.ok && t < m; t++ {
+				if peek {
+					var perr error
+					pk0, perr = st2.Peek(inReal[t])
+					if perr != nil {
+						r.ok = false
+						r.leg = 6
+						r.bar = t
+						break
+					}
+				}
+				u0, err := st2.Update(inReal[t])
+				if err != nil {
+					r.ok = false
+					r.leg = 2
+					r.bar = t
+					break
+				}
+				cmp := true
+				if cmp && svXtierNe(rb0[t-beg], u0, &r.benign) {
+					cmp = false
+					r.out = 0
+					r.batch = math.Float64bits(rb0[t-beg])
+					r.stream = math.Float64bits(u0)
+				}
+				if cmp {
+					r.fillBars++
+				}
+				if !cmp {
+					r.ok = false
+					r.leg = 2
+					r.bar = t
+				}
+				if r.ok && peek {
+					cmp := true
+					if cmp && math.Float64bits(pk0) != math.Float64bits(u0) {
+						cmp = false
+						r.out = 0
+						r.batch = math.Float64bits(u0)
+						r.stream = math.Float64bits(pk0)
+					}
+					if cmp {
+						r.peekBars++
+					}
+					if !cmp {
+						r.ok = false
+						r.leg = 6
+						r.bar = t
+					}
+				}
+			}
+		}
+	}
+	if r.ok && !peek {
+		rideSeen[slot] = rideEntry{key, r.openBars, r.fillBars}
+	}
+	return r.emit()
+}
+
 func rideSKEW(core *talib.Core, p params, endIdx int, inReal []float64, optInTimePeriod int) string {
 	if !rideGate(p) {
 		return ""
@@ -164364,7 +165016,7 @@ func rideSKEW(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -164374,7 +165026,7 @@ func rideSKEW(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -164650,7 +165302,7 @@ func rideSMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -164660,7 +165312,7 @@ func rideSMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -164942,7 +165594,7 @@ func rideSMI(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -164952,7 +165604,7 @@ func rideSMI(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -165274,7 +165926,7 @@ func rideSORTINO(core *talib.Core, p params, endIdx int, inReal []float64, optIn
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -165284,7 +165936,7 @@ func rideSORTINO(core *talib.Core, p params, endIdx int, inReal []float64, optIn
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -165562,7 +166214,7 @@ func rideSQRT(core *talib.Core, p params, endIdx int, inReal []float64) string {
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -165572,7 +166224,7 @@ func rideSQRT(core *talib.Core, p params, endIdx int, inReal []float64) string {
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -165853,7 +166505,7 @@ func rideSQZMOM(core *talib.Core, p params, endIdx int, inHigh []float64, inLow 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -165863,7 +166515,7 @@ func rideSQZMOM(core *talib.Core, p params, endIdx int, inHigh []float64, inLow 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -166187,7 +166839,7 @@ func rideSSF(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -166197,7 +166849,7 @@ func rideSSF(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -166473,7 +167125,7 @@ func rideSTC(core *talib.Core, p params, endIdx int, inReal []float64, optInFast
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -166483,7 +167135,7 @@ func rideSTC(core *talib.Core, p params, endIdx int, inReal []float64, optInFast
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -166761,7 +167413,7 @@ func rideSTDDEV(core *talib.Core, p params, endIdx int, inReal []float64, optInT
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -166771,7 +167423,7 @@ func rideSTDDEV(core *talib.Core, p params, endIdx int, inReal []float64, optInT
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -167054,7 +167706,7 @@ func rideSTOCH(core *talib.Core, p params, endIdx int, inHigh []float64, inLow [
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -167064,7 +167716,7 @@ func rideSTOCH(core *talib.Core, p params, endIdx int, inHigh []float64, inLow [
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -167393,7 +168045,7 @@ func rideSTOCHF(core *talib.Core, p params, endIdx int, inHigh []float64, inLow 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -167403,7 +168055,7 @@ func rideSTOCHF(core *talib.Core, p params, endIdx int, inHigh []float64, inLow 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -167724,7 +168376,7 @@ func rideSTOCHRSI(core *talib.Core, p params, endIdx int, inReal []float64, optI
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -167734,7 +168386,7 @@ func rideSTOCHRSI(core *talib.Core, p params, endIdx int, inReal []float64, optI
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -168057,7 +168709,7 @@ func rideSUB(core *talib.Core, p params, endIdx int, inReal0 []float64, inReal1 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -168067,7 +168719,7 @@ func rideSUB(core *talib.Core, p params, endIdx int, inReal0 []float64, inReal1 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -168343,7 +168995,7 @@ func rideSUM(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -168353,7 +169005,7 @@ func rideSUM(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -168635,7 +169287,7 @@ func rideSUPERTREND(core *talib.Core, p params, endIdx int, inHigh []float64, in
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -168645,7 +169297,7 @@ func rideSUPERTREND(core *talib.Core, p params, endIdx int, inHigh []float64, in
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -168965,7 +169617,7 @@ func rideSWAK_2PHP(core *talib.Core, p params, endIdx int, inReal []float64, opt
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -168975,7 +169627,7 @@ func rideSWAK_2PHP(core *talib.Core, p params, endIdx int, inReal []float64, opt
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -169251,7 +169903,7 @@ func rideSWAK_BP(core *talib.Core, p params, endIdx int, inReal []float64, optIn
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -169261,7 +169913,7 @@ func rideSWAK_BP(core *talib.Core, p params, endIdx int, inReal []float64, optIn
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -169538,7 +170190,7 @@ func rideSWAK_BUTTER(core *talib.Core, p params, endIdx int, inReal []float64, o
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -169548,7 +170200,7 @@ func rideSWAK_BUTTER(core *talib.Core, p params, endIdx int, inReal []float64, o
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -169824,7 +170476,7 @@ func rideSWAK_GAUSS(core *talib.Core, p params, endIdx int, inReal []float64, op
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -169834,7 +170486,7 @@ func rideSWAK_GAUSS(core *talib.Core, p params, endIdx int, inReal []float64, op
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -170110,7 +170762,7 @@ func rideSWAK_HP(core *talib.Core, p params, endIdx int, inReal []float64, optIn
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -170120,7 +170772,7 @@ func rideSWAK_HP(core *talib.Core, p params, endIdx int, inReal []float64, optIn
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -170396,7 +171048,7 @@ func rideSWMA(core *talib.Core, p params, endIdx int, inReal []float64) string {
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -170406,7 +171058,7 @@ func rideSWMA(core *talib.Core, p params, endIdx int, inReal []float64) string {
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -170681,7 +171333,7 @@ func rideT3(core *talib.Core, p params, endIdx int, inReal []float64, optInTimeP
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -170691,7 +171343,7 @@ func rideT3(core *talib.Core, p params, endIdx int, inReal []float64, optInTimeP
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -170968,7 +171620,7 @@ func rideTAN(core *talib.Core, p params, endIdx int, inReal []float64) string {
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -170978,7 +171630,7 @@ func rideTAN(core *talib.Core, p params, endIdx int, inReal []float64) string {
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -171253,7 +171905,7 @@ func rideTANH(core *talib.Core, p params, endIdx int, inReal []float64) string {
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -171263,7 +171915,7 @@ func rideTANH(core *talib.Core, p params, endIdx int, inReal []float64) string {
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -171538,7 +172190,7 @@ func rideTEMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -171548,7 +172200,7 @@ func rideTEMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -171830,7 +172482,7 @@ func rideTRANGE(core *talib.Core, p params, endIdx int, inHigh []float64, inLow 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -171840,7 +172492,7 @@ func rideTRANGE(core *talib.Core, p params, endIdx int, inHigh []float64, inLow 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -172117,7 +172769,7 @@ func rideTRIMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTi
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -172127,7 +172779,7 @@ func rideTRIMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTi
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -172403,7 +173055,7 @@ func rideTRIX(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -172413,7 +173065,7 @@ func rideTRIX(core *talib.Core, p params, endIdx int, inReal []float64, optInTim
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -172689,7 +173341,7 @@ func rideTSF(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -172699,7 +173351,7 @@ func rideTSF(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -172975,7 +173627,7 @@ func rideTSI(core *talib.Core, p params, endIdx int, inReal []float64, optInFirs
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -172985,7 +173637,7 @@ func rideTSI(core *talib.Core, p params, endIdx int, inReal []float64, optInFirs
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -173268,7 +173920,7 @@ func rideTYPPRICE(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -173278,7 +173930,7 @@ func rideTYPPRICE(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -173555,7 +174207,7 @@ func rideULCER(core *talib.Core, p params, endIdx int, inReal []float64, optInTi
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -173565,7 +174217,7 @@ func rideULCER(core *talib.Core, p params, endIdx int, inReal []float64, optInTi
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -173841,7 +174493,7 @@ func rideULCER_ROLL(core *talib.Core, p params, endIdx int, inReal []float64, op
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -173851,7 +174503,7 @@ func rideULCER_ROLL(core *talib.Core, p params, endIdx int, inReal []float64, op
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -174133,7 +174785,7 @@ func rideULTOSC(core *talib.Core, p params, endIdx int, inHigh []float64, inLow 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -174143,7 +174795,7 @@ func rideULTOSC(core *talib.Core, p params, endIdx int, inHigh []float64, inLow 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -174423,7 +175075,7 @@ func rideUNIOSC(core *talib.Core, p params, endIdx int, inReal []float64, optInT
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -174433,7 +175085,7 @@ func rideUNIOSC(core *talib.Core, p params, endIdx int, inReal []float64, optInT
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -174709,7 +175361,7 @@ func rideUSF(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -174719,7 +175371,7 @@ func rideUSF(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -174995,7 +175647,7 @@ func rideVAR(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -175005,7 +175657,7 @@ func rideVAR(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -175282,7 +175934,7 @@ func rideVHF(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -175292,7 +175944,7 @@ func rideVHF(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -175568,7 +176220,7 @@ func rideVIDYA(core *talib.Core, p params, endIdx int, inReal []float64, optInTi
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -175578,7 +176230,7 @@ func rideVIDYA(core *talib.Core, p params, endIdx int, inReal []float64, optInTi
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -175861,7 +176513,7 @@ func rideVORTEX(core *talib.Core, p params, endIdx int, inHigh []float64, inLow 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -175871,7 +176523,7 @@ func rideVORTEX(core *talib.Core, p params, endIdx int, inHigh []float64, inLow 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -176199,7 +176851,7 @@ func rideVWAP(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -176209,7 +176861,7 @@ func rideVWAP(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -176490,7 +177142,7 @@ func rideVWMA(core *talib.Core, p params, endIdx int, inReal []float64, inVolume
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -176500,7 +177152,7 @@ func rideVWMA(core *talib.Core, p params, endIdx int, inReal []float64, inVolume
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -176783,7 +177435,7 @@ func rideWAD(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -176793,7 +177445,7 @@ func rideWAD(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []f
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -177076,7 +177728,7 @@ func rideWAVETREND(core *talib.Core, p params, endIdx int, inHigh []float64, inL
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -177086,7 +177738,7 @@ func rideWAVETREND(core *talib.Core, p params, endIdx int, inHigh []float64, inL
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -177413,7 +178065,7 @@ func rideWCLPRICE(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -177423,7 +178075,7 @@ func rideWCLPRICE(core *talib.Core, p params, endIdx int, inHigh []float64, inLo
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -177706,7 +178358,7 @@ func rideWILLR(core *talib.Core, p params, endIdx int, inHigh []float64, inLow [
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -177716,7 +178368,7 @@ func rideWILLR(core *talib.Core, p params, endIdx int, inHigh []float64, inLow [
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -177994,7 +178646,7 @@ func rideWMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -178004,7 +178656,7 @@ func rideWMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -178283,7 +178935,7 @@ func rideZIGZAG(core *talib.Core, p params, endIdx int, inHigh []float64, inLow 
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -178293,7 +178945,7 @@ func rideZIGZAG(core *talib.Core, p params, endIdx int, inHigh []float64, inLow 
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -178653,7 +179305,7 @@ func rideZLEMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTi
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -178663,7 +179315,7 @@ func rideZLEMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTi
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -178939,7 +179591,7 @@ func rideZSCORE(core *talib.Core, p params, endIdx int, inReal []float64, optInT
 		r.skip = 4
 		return r.emit()
 	}
-	at := int(p.i64("ride_open_at", 0))
+	at := int(p.i32("ride_open_at", 0))
 	if lbErr != nil || at < lb+1 || at > m {
 		at = 0
 	}
@@ -178949,7 +179601,7 @@ func rideZSCORE(core *talib.Core, p params, endIdx int, inReal []float64, optInT
 	if at > 0 {
 		r.at = at
 	}
-	adv := int(p.i64("ride_advance_at", 0))
+	adv := int(p.i32("ride_advance_at", 0))
 	if r.at <= 0 || adv < r.at || adv >= m {
 		adv = 0
 	}
@@ -192283,6 +192935,63 @@ func bsSINH(r *benchRun) {
 	r.row("SINH", nil, lb, hb, acc+float64(nb))
 }
 
+func bsSINWMA(r *benchRun) {
+	optInTimePeriod := benchInt(r.periodOr(14))
+	lb, err := r.core.SINWMALookback(optInTimePeriod)
+	if err != nil {
+		lb = -1
+	}
+	iters, mask := r.iters, r.mask&(benchFeedMax-1)
+	r.reserve(lb + iters)
+	rt0, f0 := r.rt[3], &r.feed[3]
+	acc, nb := 0.0, 0
+	for pass := range r.tb {
+		t := max(lb, 0)
+		t0 := time.Now()
+		for it := 0; it < iters; it++ {
+			rt0[t] = f0[it&mask]
+			o, _ := r.core.SINWMA(t, t, rt0, optInTimePeriod, r.outR[0])
+			nb = o.NBElement
+			acc += r.outR[0][0]
+			t++
+		}
+		r.tb[pass] = time.Since(t0)
+	}
+	r.trackStart()
+	st, _, err := r.core.SINWMAOpen(r.in[3], optInTimePeriod)
+	hb := r.trackEnd()
+	if err != nil {
+		r.row("SINWMA", err, lb, 0, acc+float64(nb))
+		return
+	}
+	for pass := range r.tu {
+		t0 := time.Now()
+		for it := 0; it < iters; it++ {
+			v0, _ := st.Update(f0[it&mask])
+			acc += v0
+		}
+		r.tu[pass] = time.Since(t0)
+	}
+	blk := r.blk
+	for pass := range r.tp {
+		var tp time.Duration
+		for b := 0; b < r.nblk; b++ {
+			t0 := time.Now()
+			for it := b * blk; it < (b+1)*blk; it++ {
+				v0, _ := st.Peek(f0[it&mask])
+				acc += v0
+			}
+			tp += time.Since(t0)
+			for it := b * blk; it < (b+1)*blk; it++ {
+				v0, _ := st.Update(f0[it&mask])
+				acc += v0
+			}
+		}
+		r.tp[pass] = tp
+	}
+	r.row("SINWMA", nil, lb, hb, acc+float64(nb))
+}
+
 func bsSKEW(r *benchRun) {
 	optInTimePeriod := benchInt(r.periodOr(30))
 	lb, err := r.core.SKEWLookback(optInTimePeriod)
@@ -195887,6 +196596,9 @@ func benchStreamAll(r *benchRun, filter string) {
 	}
 	if benchMatches(filter, "SINH") {
 		bsSINH(r)
+	}
+	if benchMatches(filter, "SINWMA") {
+		bsSINWMA(r)
 	}
 	if benchMatches(filter, "SKEW") {
 		bsSKEW(r)

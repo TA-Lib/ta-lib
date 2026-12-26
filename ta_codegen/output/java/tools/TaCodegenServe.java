@@ -224297,6 +224297,791 @@ class Core {
           MInteger outNBElement = new MInteger();
           return sinhOpenAndFillInternal(inReal, 0, outBegIdx, outNBElement, outReal);
        }
+    /* Sine Weighted Moving Average. The kernel and summation order follow
+     * pandas-ta-classic 0.9.0. Window traversal adapted from TA_ALMA.
+     *
+     * List of contributors:
+     *
+     *  Initial  Name/description
+     *  -------------------------------------------------------------------
+     *  TJ       Tejaa11
+     *  CX       OpenAI Codex (AI assistant)
+     *
+     * Change history:
+     *
+     *  MMDDYY BY     Description
+     *  -------------------------------------------------------------------
+     *  122526 TJ,CX  First version (issue #743).
+     */
+
+    /* Using sinwma_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
+
+       /**
+        * Number of leading input bars {@link Core#sinwma} consumes before it can
+        * produce its first value.
+        * <p>Equivalently, the index of the first bar with a value when the whole
+        * series is requested. Feed at least {@code lookback + 1} bars to get any
+        * output.
+        *
+        * @param optInTimePeriod Number of bars in the window (default 14; range
+        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        * @return The lookback, or {@code -1} if a parameter is out of range.
+        */
+       public int sinwmaLookback( int optInTimePeriod )
+       {
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 14;
+          } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+             return -1;
+          }
+          return optInTimePeriod - 1 ;
+
+       }
+       /**
+        * How many bars ahead (positive) or behind (negative) of the bar that
+        * computed it a chart draws one output of {@link Core#sinwma}.
+        * <p>Every output of this function is drawn at its own bar, so the answer is
+        * 0.
+        *
+        * @param optInTimePeriod Number of bars in the window (default 14; range
+        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        * @param outputIdx Position of the output in the batch signature, from 0.
+        * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+        *        out of range or the index names no output.
+        */
+       public int sinwmaDisplayShift( int optInTimePeriod, int outputIdx )
+       {
+          if( sinwmaLookback( optInTimePeriod ) < 0 ) {
+             return Integer.MIN_VALUE;
+          }
+          if( outputIdx < 0 || outputIdx >= 1 ) {
+             return Integer.MIN_VALUE;
+          }
+          return 0;
+       }
+       RetCode sinwmaImpl( int startIdx,
+                           int endIdx,
+                           double inReal[],
+                           int optInTimePeriod,
+                           MInteger outBegIdx,
+                           MInteger outNBElement,
+                           double outReal[] )
+       {
+          double sum;
+          double norm;
+          double wj;
+          double s0;
+          double s1;
+          double s2;
+          double s3;
+          int lookbackTotal;
+          int outIdx;
+          int i;
+          int j;
+          int w;
+          int b;
+          double[] weights;
+          int weights_Idx = 0;
+          int maxIdx_weights;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 14;
+          } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          /* Filled once and read as a plain array. */
+          lookbackTotal = optInTimePeriod - 1;
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          /* A dot product seeded with 0.0 would turn a -0.0 input into +0.0. */
+          if( optInTimePeriod == 1 ) {
+             outBegIdx.value = startIdx;
+             outNBElement.value = endIdx - startIdx + 1;
+             i = startIdx;
+             for( outIdx = 0; outIdx < outNBElement.value; outIdx += 1 ) {
+                outReal[outIdx] = inReal[i++];
+             }
+             return RetCode.SUCCESS ;
+          }
+          if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
+          weights = new double[optInTimePeriod];
+          maxIdx_weights = (optInTimePeriod)-1;
+          weights_Idx = 0;
+          /* Evaluate both halves independently before normalization. */
+          norm = 0.0;
+          for( j = 0; j < optInTimePeriod; j += 1 ) {
+             weights[j] = Math.sin((double)(j + 1) * 3.141592653589793 / (double)(optInTimePeriod + 1));
+             norm += weights[j];
+          }
+          for( j = 0; j < optInTimePeriod; j += 1 ) {
+             weights[j] = weights[j] / norm;
+          }
+          /* 4 bars per pass, each with its own accumulator summed in the same
+           * order as the base: the same bits, with 4 independent add chains in
+           * flight instead of one. Every window of a pass is read before any of its
+           * outputs is written, and the next pass reads past them, so outReal may
+           * alias inReal.
+           */
+          outIdx = 0;
+          i = startIdx;
+          while( i + 3 <= endIdx ) {
+             s0 = 0.0;
+             s1 = 0.0;
+             s2 = 0.0;
+             s3 = 0.0;
+             b = i - lookbackTotal;
+             for( j = 0; j < optInTimePeriod; j += 1 ) {
+                wj = weights[j];
+                s0 += wj * inReal[b];
+                s1 += wj * inReal[b + 1];
+                s2 += wj * inReal[b + 2];
+                s3 += wj * inReal[b + 3];
+                b += 1;
+             }
+             outReal[outIdx] = s0;
+             outReal[outIdx + 1] = s1;
+             outReal[outIdx + 2] = s2;
+             outReal[outIdx + 3] = s3;
+             outIdx += 4;
+             i += 4;
+          }
+          while( i <= endIdx ) {
+             sum = 0.0;
+             w = 0;
+             for( j = i - lookbackTotal; j <= i; j += 1 ) {
+                sum += weights[w] * inReal[j];
+                w += 1;
+             }
+             outReal[outIdx] = sum;
+             outIdx += 1;
+             i += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       RetCode sinwmaImpl( int startIdx,
+                           int endIdx,
+                           float inReal[],
+                           int optInTimePeriod,
+                           MInteger outBegIdx,
+                           MInteger outNBElement,
+                           double outReal[] )
+       {
+          double sum;
+          double norm;
+          double wj;
+          double s0;
+          double s1;
+          double s2;
+          double s3;
+          int lookbackTotal;
+          int outIdx;
+          int i;
+          int j;
+          int w;
+          int b;
+          double[] weights;
+          int weights_Idx = 0;
+          int maxIdx_weights;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 14;
+          } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          lookbackTotal = optInTimePeriod - 1;
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          if( optInTimePeriod == 1 ) {
+             outBegIdx.value = startIdx;
+             outNBElement.value = endIdx - startIdx + 1;
+             i = startIdx;
+             for( outIdx = 0; outIdx < outNBElement.value; outIdx += 1 ) {
+                outReal[outIdx] = (double)inReal[i++];
+             }
+             return RetCode.SUCCESS ;
+          }
+          if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
+          weights = new double[optInTimePeriod];
+          maxIdx_weights = (optInTimePeriod)-1;
+          weights_Idx = 0;
+          norm = 0.0;
+          for( j = 0; j < optInTimePeriod; j += 1 ) {
+             weights[j] = Math.sin((double)(j + 1) * 3.141592653589793 / (double)(optInTimePeriod + 1));
+             norm += weights[j];
+          }
+          for( j = 0; j < optInTimePeriod; j += 1 ) {
+             weights[j] = weights[j] / norm;
+          }
+          outIdx = 0;
+          i = startIdx;
+          while( i + 3 <= endIdx ) {
+             s0 = 0.0;
+             s1 = 0.0;
+             s2 = 0.0;
+             s3 = 0.0;
+             b = i - lookbackTotal;
+             for( j = 0; j < optInTimePeriod; j += 1 ) {
+                wj = weights[j];
+                s0 += wj * (double)inReal[b];
+                s1 += wj * (double)inReal[b + 1];
+                s2 += wj * (double)inReal[b + 2];
+                s3 += wj * (double)inReal[b + 3];
+                b += 1;
+             }
+             outReal[outIdx] = s0;
+             outReal[outIdx + 1] = s1;
+             outReal[outIdx + 2] = s2;
+             outReal[outIdx + 3] = s3;
+             outIdx += 4;
+             i += 4;
+          }
+          while( i <= endIdx ) {
+             sum = 0.0;
+             w = 0;
+             for( j = i - lookbackTotal; j <= i; j += 1 ) {
+                sum += weights[w] * (double)inReal[j];
+                w += 1;
+             }
+             outReal[outIdx] = sum;
+             outIdx += 1;
+             i += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       /**
+        * Sine Weighted Moving Average gives the middle of the last N bars more
+        * weight than either end. The weights follow half a sine wave. Both
+        * endpoints have positive weight, and the centre of the window lags the
+        * newest bar by (N-1)/2 bars.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/sinwma">ta-lib.org/functions/sinwma</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li>At period 1 the output copies the input. At period 2 it agrees with the two-bar simple moving average up to rounding.</li>
+        * <li>Some charting tools call this average SWMA. In TA-Lib, SWMA uses the fixed four-bar weights 1, 2, 2, 1.</li>
+        * </ul>
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#sinwmaLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal Data on which to compute the average.
+        * @param optInTimePeriod Number of bars in the window (default 14; range
+        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        * @param outReal Sine Weighted Moving Average line. Must hold at least
+        *        {@code endIdx - max(startIdx, sinwmaLookback(...)) + 1} values, and never
+        *        be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#swma
+        * @see Core#sma
+        * @see Core#trima
+        * @see Core#alma
+        */
+       public OutRange sinwma( int startIdx,
+                               int endIdx,
+                               double inReal[],
+                               int optInTimePeriod,
+                               double outReal[] )
+       {
+          requireIndexRange("SINWMA", startIdx, endIdx);
+          int guardStart = clampedStart("SINWMA", startIdx, sinwmaLookback(optInTimePeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("SINWMA", "inReal", inReal, guardInLen);
+          requireLength("SINWMA", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = sinwmaImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("SINWMA", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+       /**
+        * Sine Weighted Moving Average gives the middle of the last N bars more
+        * weight than either end. The weights follow half a sine wave. Both
+        * endpoints have positive weight, and the centre of the window lags the
+        * newest bar by (N-1)/2 bars.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/sinwma">ta-lib.org/functions/sinwma</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li>At period 1 the output copies the input. At period 2 it agrees with the two-bar simple moving average up to rounding.</li>
+        * <li>Some charting tools call this average SWMA. In TA-Lib, SWMA uses the fixed four-bar weights 1, 2, 2, 1.</li>
+        * </ul>
+        * <p>This is the {@code float[]} overload. The arithmetic is performed in
+        * {@code double} before being written to the {@code double[]} output, so a
+        * result beyond {@code float} range is still representable.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#sinwmaLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal Data on which to compute the average.
+        * @param optInTimePeriod Number of bars in the window (default 14; range
+        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        * @param outReal Sine Weighted Moving Average line. Must hold at least
+        *        {@code endIdx - max(startIdx, sinwmaLookback(...)) + 1} values, and never
+        *        be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#swma
+        * @see Core#sma
+        * @see Core#trima
+        * @see Core#alma
+        */
+       public OutRange sinwma( int startIdx,
+                               int endIdx,
+                               float inReal[],
+                               int optInTimePeriod,
+                               double outReal[] )
+       {
+          requireIndexRange("SINWMA", startIdx, endIdx);
+          int guardStart = clampedStart("SINWMA", startIdx, sinwmaLookback(optInTimePeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("SINWMA", "inReal", inReal, guardInLen);
+          requireLength("SINWMA", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = sinwmaImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("SINWMA", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+    /**** Streaming API *****/
+
+       /**
+        * A live SINWMA stream (unrelated to {@code java.util.stream}): one value per
+        * closed bar, bit-identical to {@link Core#sinwma} over the same series.
+        * Open with {@link Core#sinwmaOpen}; there is no close — the handle is
+        * ordinary heap state, unreferenced handles are simply garbage-collected.
+        * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+        * {@code value} and {@code clone} must not race with an {@code update} on
+        * the same handle. With no concurrent {@code update}, {@code peek}/
+        * {@code value}/{@code clone} never write the stream and may be called
+        * concurrently after safe publication. Independent streams (a
+        * {@code clone()} result included) are fully independent.
+        * <p>Not serializable by design: to checkpoint, retain the history and
+        * re-open — the result is bit-identical by contract.
+        */
+       public static final class SinwmaStream {
+          private double cur_outReal;
+          private int lookbackTotal;
+          private int winPos_j;
+          private int winCap_j;
+          private double[] win_j_inReal;
+          private double[] cb_weights;
+          /* The bars before the range ends at the last index in the low 31 bits, below 0 at a
+             period of 1: update's fast path tests this alone. */
+          private int left;
+          private int outRangeBegIdx;
+
+          private SinwmaStream() { }
+
+          /**
+           * The bars this stream has an output for, in the input series'
+           * coordinates: {@code [begIdx, begIdx + count)}.
+           * <p>It is what {@link Core#sinwma} reports over the same bars: the
+           * opener sets it to {@code (lookback, historyLen - lookback)}, every
+           * accepted {@code update} adds one to the count — a rejected one
+           * changes nothing, and neither does {@code peek} — and
+           * {@code clone()} carries it verbatim. A plain
+           * {@code open} hands back only the last value, a subset of this range,
+           * because the caller chose not to take the fill.
+           * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+           * {@code update} and {@code advance} throw
+           * {@link IndexOutOfBoundsException}.
+           */
+          public OutRange outRange() { return new OutRange(outRangeBegIdx, INDEX_MAX + 1 - outRangeBegIdx - (left & 0x7FFFFFFF)); }
+
+          /**
+           * Count one bar this stream was not fed: {@link #outRange()} advances
+           * by one and nothing else moves — {@link #value()} keeps answering the previous
+           * output, which is this bar's output too.
+           * <p>For a bar the caller leaves out: one an {@code update} rejected
+           * and that will not be re-fed, or a session with no print. Without it
+           * two handles on one feed drift a bar apart when only one of them skips.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+           * can address and the last this handle will count. {@code update}
+           * throws the same there.
+           */
+          public void advance() {
+             if( (this.left & 0x7FFFFFFF) == 0 )
+                throw failure("SINWMA advance", RetCode.OUT_OF_RANGE_END_INDEX);
+             this.left--;
+          }
+
+          private SinwmaStream( SinwmaStream other ) {
+             this.left = other.left;
+             this.outRangeBegIdx = other.outRangeBegIdx;
+             this.lookbackTotal = other.lookbackTotal;
+             this.winPos_j = other.winPos_j;
+             this.winCap_j = other.winCap_j;
+             this.win_j_inReal = other.win_j_inReal.clone();
+             this.cb_weights = other.cb_weights.clone();
+             this.cur_outReal = other.cur_outReal;
+          }
+
+          /**
+           * Commit one closed bar, returning the new current value.
+           * <p>Throws {@link IllegalArgumentException} if any bar value is not
+           * finite (NaN or an infinity). That check runs before anything is
+           * written, so nothing moves — {@link #outRange()} included — and
+           * {@link #value()} still answers the previous value. Re-feed the bar when a
+           * corrected value arrives, or call {@link #advance()} to count it and
+           * carry on; two handles on one feed drift a bar apart if neither
+           * happens.
+           * This is the one place the streaming tier is stricter than
+           * the batch API, which computes on whatever it is given: a handle
+           * retains its state, so a single non-finite bar would poison every
+           * later value it produces.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+           * handle has run out of index domain and only a shorter history can
+           * start a new one.
+           */
+          public double update( double inReal ) {
+             int left = this.left;
+             if( left <= 0 ) {
+                if( (left & 0x7FFFFFFF) == 0 )
+                   throw failure("SINWMA update", RetCode.OUT_OF_RANGE_END_INDEX);
+                if( !Double.isFinite(inReal) )
+                   throw nonFiniteBar("SINWMA update", "inReal");
+                Core.sinwmaRareStepImpl(this, inReal);
+                this.left = left - 1;
+                return this.cur_outReal;
+             }
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("SINWMA update", "inReal");
+             Core.sinwmaStepImpl(this, inReal);
+             this.left = left - 1;
+             return this.cur_outReal;
+          }
+
+          /**
+           * Evaluate a forming bar without committing — bit-identical to what the
+           * next {@code update} with the same bar would return — the same
+           * transition, with every store it would make carried in a local instead.
+           * Never writes this handle, so peeks may run concurrently with each other.
+           * <p>It counts no bar, so it keeps answering past the
+           * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+           */
+          public double peek( double inReal ) {
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("SINWMA peek", "inReal");
+             SinwmaStream sp = this;
+             double sum;
+             int j;
+             int w;
+             double cur_outReal;
+             int pkSlot0;
+             double pkVal0;
+             int pkIdx0;
+             if( sp.left < 0 ) {
+                cur_outReal = inReal;
+                return cur_outReal ;
+             }
+             pkSlot0 = sp.winPos_j;
+             pkVal0 = inReal;
+             sum = 0.0;
+             w = 0;
+             for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
+                pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+                sum += sp.cb_weights[w] * ((pkIdx0 != pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0);
+                w += 1;
+             }
+             cur_outReal = sum;
+             return cur_outReal;
+          }
+
+          /**
+           * The value at the last bar this stream counted — the bar
+           * {@link #outRange()} ends on. The last history bar right after open,
+           * then whatever the latest accepted {@code update} returned.
+           * A pure field read; {@code peek} does not change it.
+           */
+          public double value() {
+             return this.cur_outReal;
+          }
+
+          /**
+           * An independent fork of this stream: both evolve separately from here
+           * on. Buffers are copied and sub-streams cloned recursively.
+           *
+           * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+           * never {@code super.clone()}, so it throws nothing.
+           *
+           * @return an independent stream at the same bar
+           */
+          @Override
+          public SinwmaStream clone() {
+             return new SinwmaStream(this);
+          }
+       }
+       private static void sinwmaStepImpl( SinwmaStream sp, double inReal )
+       {
+          double sum;
+          int j;
+          int w;
+          sp.win_j_inReal[sp.winPos_j] = inReal;
+          sum = 0.0;
+          w = 0;
+          for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
+             sum += sp.cb_weights[w] * sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
+             w += 1;
+          }
+          sp.cur_outReal = sum;
+          sp.winPos_j = sp.winPos_j + 1;
+          if( sp.winPos_j >= sp.winCap_j ) {
+             sp.winPos_j = 0;
+          }
+       }
+       private static void sinwmaRareStepImpl( SinwmaStream sp, double inReal )
+       {
+          sp.cur_outReal = inReal;
+       }
+       private RetCode sinwmaOpenImpl( SinwmaStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
+       {
+          double sum = 0;
+          double norm;
+          int lookbackTotal;
+          int outIdx;
+          int i;
+          int j;
+          int w = 0;
+          double[] weights;
+          int weights_Idx = 0;
+          int maxIdx_weights = 0;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 14;
+          } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          if( optInTimePeriod == 1 ) {
+             int fillLb = sinwmaLookback(optInTimePeriod);
+             if( startIdx > fillLb ) fillLb = startIdx;
+             if( historyLen < fillLb + 1 ) {
+                return RetCode.INSUFFICIENT_HISTORY;
+             }
+             sp.lookbackTotal = 0;
+             sp.winPos_j = 0;
+             sp.winCap_j = 1;
+             sp.win_j_inReal = new double[1];
+             sp.cb_weights = new double[1];
+             outBegIdx.value = fillLb;
+             outNBElement.value = historyLen - fillLb;
+             if( outStride == 0 ) {
+                outReal[0] = inReal[historyLen - 1];
+             } else {
+                for( int fillIdx = 0; fillIdx < historyLen - fillLb; fillIdx++ ) {
+                   outReal[fillIdx] = inReal[fillLb + fillIdx];
+                }
+             }
+             sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+             return RetCode.SUCCESS;
+          }
+          /* Filled once and read as a plain array. */
+          lookbackTotal = optInTimePeriod - 1;
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
+          weights = new double[optInTimePeriod];
+          maxIdx_weights = (optInTimePeriod)-1;
+          weights_Idx = 0;
+          /* Evaluate both halves independently before normalization. */
+          norm = 0.0;
+          for( j = 0; j < optInTimePeriod; j += 1 ) {
+             weights[j] = Math.sin((double)(j + 1) * 3.141592653589793 / (double)(optInTimePeriod + 1));
+             norm += weights[j];
+          }
+          for( j = 0; j < optInTimePeriod; j += 1 ) {
+             weights[j] = weights[j] / norm;
+          }
+          /* Weight 0 is the oldest bar. Each output is written after its window is
+           * read, and the next window starts past it, so outReal may alias inReal.
+           */
+          outIdx = 0;
+          i = startIdx;
+          while( i <= endIdx ) {
+             sum = 0.0;
+             w = 0;
+             for( j = i - lookbackTotal; j <= i; j += 1 ) {
+                sum += weights[w] * inReal[j];
+                w += 1;
+             }
+             outReal[outIdx * outStride] = sum;
+             outIdx += 1;
+             i += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          /* Capture the live batch state into the handle. */
+          int cap_j = (int)(lookbackTotal + 1);
+          if( cap_j < 1 || cap_j > historyLen ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          double[] capWin_j_inReal = new double[cap_j];
+          System.arraycopy(inReal, historyLen - cap_j, capWin_j_inReal, 0, cap_j);
+          int capCb_weights = maxIdx_weights + 1;
+          if( capCb_weights > historyLen + 1 ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          sp.lookbackTotal = lookbackTotal;
+          sp.winPos_j = 0;
+          sp.winCap_j = cap_j;
+          sp.win_j_inReal = capWin_j_inReal;
+          sp.cb_weights = weights;
+          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+          return RetCode.SUCCESS;
+       }
+       /* sinwmaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+       SinwmaStream sinwmaOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          SinwmaStream sp = new SinwmaStream();
+          RetCode retCode = sinwmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("SINWMA openAndFill", inReal.length, startIdx, sinwmaLookback(optInTimePeriod));
+          }
+          throw streamFailure("SINWMA openAndFill", retCode);
+       }
+       /* Internal startIdx-anchored open behind sinwmaOpen (composition seam). */
+       SinwmaStream sinwmaOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
+       {
+          SinwmaStream sp = new SinwmaStream();
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          double[] sink_outReal = new double[1];
+          RetCode retCode = sinwmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.left = (optInTimePeriod == 1 ? Integer.MIN_VALUE : 0) + INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("SINWMA open", inReal.length, startIdx, sinwmaLookback(optInTimePeriod));
+          }
+          throw streamFailure("SINWMA open", retCode);
+       }
+       /**
+        * Open a live SINWMA stream over the warm-up history; the handle's
+        * {@code value()} starts at the last history bar's value — bit-identical
+        * to {@link Core#sinwma} at that bar.
+        * <p>The history must hold at least {@code sinwmaLookback(...) + 1} bars
+        * (unstable-period aware), or {@link InsufficientHistoryException} is
+        * thrown, an empty history included. Out-of-range parameters throw {@link IllegalArgumentException}
+        * ({@link Integer#MIN_VALUE} selects a parameter's documented default,
+        * as in the batch API). A null argument throws
+        * {@link IllegalArgumentException}, ahead of everything above.
+        */
+       public SinwmaStream sinwmaOpen( double inReal[], int optInTimePeriod )
+       {
+          requireArgument("SINWMA open", "inReal", inReal);
+          requireHistory("SINWMA open", inReal.length);
+          return sinwmaOpenInternal(inReal, 0, optInTimePeriod);
+       }
+       /**
+        * {@link Core#sinwmaOpen} that also fills the output array(s) bit-identically
+        * to {@link Core#sinwma} over the whole history in the same single pass
+        * (no separate batch call needed for the warm-up plot). Output arrays must
+        * not alias the inputs or each other, and must hold
+        * {@code historyLen - lookback} values — both checked before anything is
+        * written, so an undersized array is an {@link IllegalArgumentException}
+        * naming it rather than a fault from inside the fill.
+        * <p>The range written is on the returned handle:
+        * {@link SinwmaStream#outRange()}.
+        */
+       public SinwmaStream sinwmaOpenAndFill( double inReal[], int optInTimePeriod, double outReal[] )
+       {
+          requireArgument("SINWMA openAndFill", "inReal", inReal);
+          requireHistory("SINWMA openAndFill", inReal.length);
+          int guardOutLen = openFillCount("SINWMA openAndFill", inReal.length, sinwmaLookback(optInTimePeriod));
+          requireLength("SINWMA openAndFill", "outReal", outReal, guardOutLen);
+          if( outReal == inReal ) {
+             throw streamFailure("SINWMA openAndFill", RetCode.BAD_PARAM);
+          }
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          return sinwmaOpenAndFillInternal(inReal, 0, optInTimePeriod, outBegIdx, outNBElement, outReal);
+       }
     /* List of contributors:
      *
      *  Initial  Name/description
@@ -275554,7 +276339,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "7915ae60d95ccfcf";
+    static final String SPLICED_GENCODE_DIGEST = "c746c850e028b771";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");
@@ -276042,6 +276827,7 @@ public class TaCodegenServe {
         "TA_SI",
         "TA_SIN",
         "TA_SINH",
+        "TA_SINWMA",
         "TA_SKEW",
         "TA_SMA",
         "TA_SMI",
@@ -276307,56 +277093,57 @@ public class TaCodegenServe {
             case 206: return handle_SI(json);
             case 207: return handle_SIN(json);
             case 208: return handle_SINH(json);
-            case 209: return handle_SKEW(json);
-            case 210: return handle_SMA(json);
-            case 211: return handle_SMI(json);
-            case 212: return handle_SORTINO(json);
-            case 213: return handle_SQRT(json);
-            case 214: return handle_SQZMOM(json);
-            case 215: return handle_SSF(json);
-            case 216: return handle_STC(json);
-            case 217: return handle_STDDEV(json);
-            case 218: return handle_STOCH(json);
-            case 219: return handle_STOCHF(json);
-            case 220: return handle_STOCHRSI(json);
-            case 221: return handle_SUB(json);
-            case 222: return handle_SUM(json);
-            case 223: return handle_SUPERTREND(json);
-            case 224: return handle_SWAK_2PHP(json);
-            case 225: return handle_SWAK_BP(json);
-            case 226: return handle_SWAK_BUTTER(json);
-            case 227: return handle_SWAK_GAUSS(json);
-            case 228: return handle_SWAK_HP(json);
-            case 229: return handle_SWMA(json);
-            case 230: return handle_T3(json);
-            case 231: return handle_TAN(json);
-            case 232: return handle_TANH(json);
-            case 233: return handle_TEMA(json);
-            case 234: return handle_TRANGE(json);
-            case 235: return handle_TRIMA(json);
-            case 236: return handle_TRIX(json);
-            case 237: return handle_TSF(json);
-            case 238: return handle_TSI(json);
-            case 239: return handle_TYPPRICE(json);
-            case 240: return handle_ULCER(json);
-            case 241: return handle_ULCER_ROLL(json);
-            case 242: return handle_ULTOSC(json);
-            case 243: return handle_UNIOSC(json);
-            case 244: return handle_USF(json);
-            case 245: return handle_VAR(json);
-            case 246: return handle_VHF(json);
-            case 247: return handle_VIDYA(json);
-            case 248: return handle_VORTEX(json);
-            case 249: return handle_VWAP(json);
-            case 250: return handle_VWMA(json);
-            case 251: return handle_WAD(json);
-            case 252: return handle_WAVETREND(json);
-            case 253: return handle_WCLPRICE(json);
-            case 254: return handle_WILLR(json);
-            case 255: return handle_WMA(json);
-            case 256: return handle_ZIGZAG(json);
-            case 257: return handle_ZLEMA(json);
-            case 258: return handle_ZSCORE(json);
+            case 209: return handle_SINWMA(json);
+            case 210: return handle_SKEW(json);
+            case 211: return handle_SMA(json);
+            case 212: return handle_SMI(json);
+            case 213: return handle_SORTINO(json);
+            case 214: return handle_SQRT(json);
+            case 215: return handle_SQZMOM(json);
+            case 216: return handle_SSF(json);
+            case 217: return handle_STC(json);
+            case 218: return handle_STDDEV(json);
+            case 219: return handle_STOCH(json);
+            case 220: return handle_STOCHF(json);
+            case 221: return handle_STOCHRSI(json);
+            case 222: return handle_SUB(json);
+            case 223: return handle_SUM(json);
+            case 224: return handle_SUPERTREND(json);
+            case 225: return handle_SWAK_2PHP(json);
+            case 226: return handle_SWAK_BP(json);
+            case 227: return handle_SWAK_BUTTER(json);
+            case 228: return handle_SWAK_GAUSS(json);
+            case 229: return handle_SWAK_HP(json);
+            case 230: return handle_SWMA(json);
+            case 231: return handle_T3(json);
+            case 232: return handle_TAN(json);
+            case 233: return handle_TANH(json);
+            case 234: return handle_TEMA(json);
+            case 235: return handle_TRANGE(json);
+            case 236: return handle_TRIMA(json);
+            case 237: return handle_TRIX(json);
+            case 238: return handle_TSF(json);
+            case 239: return handle_TSI(json);
+            case 240: return handle_TYPPRICE(json);
+            case 241: return handle_ULCER(json);
+            case 242: return handle_ULCER_ROLL(json);
+            case 243: return handle_ULTOSC(json);
+            case 244: return handle_UNIOSC(json);
+            case 245: return handle_USF(json);
+            case 246: return handle_VAR(json);
+            case 247: return handle_VHF(json);
+            case 248: return handle_VIDYA(json);
+            case 249: return handle_VORTEX(json);
+            case 250: return handle_VWAP(json);
+            case 251: return handle_VWMA(json);
+            case 252: return handle_WAD(json);
+            case 253: return handle_WAVETREND(json);
+            case 254: return handle_WCLPRICE(json);
+            case 255: return handle_WILLR(json);
+            case 256: return handle_WMA(json);
+            case 257: return handle_ZIGZAG(json);
+            case 258: return handle_ZLEMA(json);
+            case 259: return handle_ZSCORE(json);
             default: return null;
         }
     }
@@ -305769,6 +306556,135 @@ public class TaCodegenServe {
         sb.append(",\"used_float\":").append(usedFloat);
         sb.append(",\"timing_ns\":").append(elapsedNs);
         rideSinh(core, json, endIdx, inReal, sb);
+        sb.append("}");
+        return sb.toString();
+    }
+
+    static String handle_SINWMA(String json) {
+        int startIdx = jsonInt(json, "startIdx");
+        int endIdx = jsonInt(json, "endIdx");
+        int use_preloaded = jsonInt(json, "use_preloaded");
+        int bench_iters = jsonInt(json, "iters");
+        if (bench_iters < 1) bench_iters = 1;
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[MAX_ARRAY_SIZE];
+            System.arraycopy(refClose, 0, inReal, 0, refN);
+        } else {
+            inReal = jsonDoubleArray(json, "inReal");
+        }
+        boolean _optRejected = false;
+        int optInTimePeriod = jsonInt(json, "optInTimePeriod");
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.sinwmaLookback(optInTimePeriod);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + jsonInt(json, "out_pad");
+        double[] outArr0 = new double[_outLen];
+        java.util.Arrays.fill(outArr0, Double.longBitsToDouble(TAIL_F64_BITS));
+        MInteger outBegIdx = new MInteger();
+        MInteger outNBElement = new MInteger();
+        RetCode rc = RetCode.SUCCESS;
+        int bench_mode = jsonInt(json, "bench_mode");
+        double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
+        long startNs = 0;
+        for (int _bi = 0; _bi <= bench_iters; _bi++) {
+        if (_bi == 1) startNs = System.nanoTime();
+        if (bench_mode == 0) {
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _pr = core.sinwma(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx.value = _pr.begIdx();
+                outNBElement.value = _pr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+        }
+        else if (_optRejected) { rc = RetCode.BAD_PARAM; }
+        else { try {
+            if (bench_mode == 1) {
+                core.sinwmaOpen(_warm_inReal, optInTimePeriod);
+            } else {
+                Core.SinwmaStream _wh = core.sinwmaOpenAndFill(_warm_inReal, optInTimePeriod, outArr0);
+                outBegIdx.value = _wh.outRange().begIdx();
+                outNBElement.value = _wh.outRange().count();
+            }
+            rc = RetCode.SUCCESS;
+        } catch (RuntimeException _e) { rc = _e instanceof TALibFailure ? ((TALibFailure)_e).retCode() : RetCode.BAD_PARAM; } }
+        }
+        long elapsedNs = (System.nanoTime() - startNs) / bench_iters;
+        int usedFloat = 0;
+        if (jsonInt(json, "use_float") != 0) {
+            float[] f_inReal = new float[inReal.length];
+            for (int _fi = 0; _fi < inReal.length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _fr = core.sinwma(startIdx, endIdx, f_inReal, optInTimePeriod, outArr0);
+                outBegIdx.value = _fr.begIdx();
+                outNBElement.value = _fr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+            usedFloat = 1;
+        }
+        String tailField = rc == RetCode.SUCCESS ? ",\"out_tail_dirty\":" + (tailDirty(outArr0, outNBElement.value)) : "";
+        if (jsonInt(json, "want_hash") != 0 && jsonInt(json, "full_output") == 0) {
+            long _h = svHashInit();
+            if (rc == RetCode.SUCCESS && outNBElement.value > 0) {
+                _h = svHashF64(_h, outArr0, outNBElement.value);
+            }
+            _h = svHashFin(_h);
+            StringBuilder hb = new StringBuilder();
+            hb.append("{\"retCode\":").append(rc.toInt()).append(",\"outBegIdx\":").append(outBegIdx.value).append(",\"outNBElement\":").append(outNBElement.value).append(",\"out_hash\":\"").append(String.format("%016x", _h)).append("\"");
+            hb.append(tailField);
+            rideSinwma(core, json, endIdx, inReal, optInTimePeriod, hb);
+            hb.append("}");
+            return hb.toString();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"retCode\":").append(rc.toInt());
+        sb.append(",\"outBegIdx\":").append(outBegIdx.value);
+        sb.append(",\"outNBElement\":").append(outNBElement.value);
+        sb.append(",\"out_len\":").append(_outLen);
+        sb.append(tailField);
+        sb.append(",\"outReal\":").append(doubleArrayToJson(outArr0, outNBElement.value));
+        sb.append(",\"used_float\":").append(usedFloat);
+        sb.append(",\"timing_ns\":").append(elapsedNs);
+        rideSinwma(core, json, endIdx, inReal, optInTimePeriod, sb);
         sb.append("}");
         return sb.toString();
     }
@@ -350699,6 +351615,184 @@ public class TaCodegenServe {
         return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
     }
 
+    static String sv_SINWMA(String json) {
+        int svShape = jsonInt(json, "gen_shape");
+        int svSeed = jsonInt(json, "gen_seed");
+        int svN = jsonInt(json, "gen_n");
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = jsonInt(json, "unstablePeriod");
+        int optInTimePeriod = json.contains("\"optInTimePeriod\"") ? jsonInt(json, "optInTimePeriod") : 14;
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        boolean allOk = true;
+        boolean peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        boolean peekRepAll = true;
+        int fillChecked = 0;
+        boolean fillOk = true;
+        MInteger beg = new MInteger();
+        MInteger nb = new MInteger();
+        String diag = "";
+        int rangeChecked = 0;
+        boolean rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long[] zsign = { 0 };
+        int rounds = 1;
+        int svEv = -1;
+        long svHash = 0L;
+        for (int rd = 0; rd < rounds; rd++) {
+            Core c2 = new Core();
+            c2.emaVariation = core.emaVariation;
+            RetCode rc;
+            try { OutRange _svr = c2.sinwma(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
+            catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
+            int lb = c2.sinwmaLookback(optInTimePeriod);
+            if (rc != RetCode.SUCCESS || nb.value == 0) {
+                boolean openRejects;
+                try { c2.sinwmaOpen(fz_c, optInTimePeriod); openRejects = false; } catch (IllegalArgumentException _e) { openRejects = true; }
+                return "{\"retCode\":" + rc.toInt() + ",\"legs\":0,\"nb\":" + nb.value + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = c2.emaVariation.ordinal();
+            svHash = svHashInit();
+            svHash = svHashF64(svHash, b0, nb.value);
+            svHash = svHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                Core.SinwmaStream _fh = c2.sinwmaOpenAndFill(fz_c, optInTimePeriod, f0);
+                OutRange _fr = _fh.outRange();
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) rangeOk = false;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) fillOk = false;
+                else {
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f0[i] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                try { c2.sinwmaOpenAndFill(fz_c, optInTimePeriod, fz_c); fillOk = false; } catch (IllegalArgumentException _e) { /* expected: output aliases input */ }
+            } catch (IllegalArgumentException _e) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            java.util.Arrays.sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.SinwmaStream st;
+                try { st = c2.sinwmaOpen(java.util.Arrays.copyOf(fz_c, p), optInTimePeriod); }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                if (svXtierNe(st.value(), b0[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    boolean pkTook = true;
+                    double pk = 0;
+                    try { pk = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        boolean rpTook = pkTook;
+                        try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                        double rp = 0;
+                        try { rp = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (svBne(rp, pk)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    double up = st.update(fz_c[t]);
+                    if (pkTook && svBne(pk, up)) peekAll = false;
+                    try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                    if (svBne(st.value(), up)) allOk = false;
+                    if (svXtierNe(up, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b0[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up)) + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.advance();
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                        Core.SinwmaStream sA = c2.sinwmaOpenAndFill(java.util.Arrays.copyOf(fz_c, p0), optInTimePeriod, f0);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        Core.SinwmaStream sB = sA.clone();
+                        sB.advance();
+                        sB.advance();
+                        double[] fk0 = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            double uB = sB.update(fz_c[t]);
+                            fk0[t] = uB;
+                            if (svXtierNe(uB, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svBne(uA, fk0[t]) || svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.outRange().begIdx() != beg.value || sA.outRange().count() != nb.value) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.outRange().begIdx() != beg.value || sB.outRange().count() != nb.value + 2) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { c2.sinwmaOpen(java.util.Arrays.copyOf(fz_c, lb), optInTimePeriod); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                    try { c2.sinwmaOpenAndFill(java.util.Arrays.copyOf(fz_c, lb), optInTimePeriod, f0); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                    catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            try {
+                Core.SinwmaStream sD = c2.sinwmaOpen(fz_c, Integer.MIN_VALUE);
+                Core.SinwmaStream sE = c2.sinwmaOpen(fz_c, 14);
+                if (svBne(sD.value(), sE.value())) { allOk = false; if (diag.isEmpty()) diag = ",\"minValueDefault\":1"; }
+            } catch (IllegalArgumentException _e) { /* defaults need more history than svN — skip */ }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    MInteger begS = new MInteger();
+                    MInteger nbS = new MInteger();
+                    RetCode rcS;
+                    try { OutRange _svr = c2.sinwma(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
+                    catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
+                    if (rcS == RetCode.SUCCESS && nbS.value > 0) {
+                        try {
+                            Core.SinwmaStream stA = c2.sinwmaOpenInternal(java.util.Arrays.copyOf(fz_c, svN), Sidx, optInTimePeriod);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.outRange().begIdx() != begS.value || stA.outRange().count() != nbS.value) rangeOk = false;
+                        } catch (IllegalArgumentException _e) { rangeOk = false; if (diag.isEmpty()) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
+    }
+
     static String sv_SKEW(String json) {
         int svShape = jsonInt(json, "gen_shape");
         int svSeed = jsonInt(json, "gen_seed");
@@ -360160,6 +361254,7 @@ public class TaCodegenServe {
         case "TA_SI": return sv_SI(json);
         case "TA_SIN": return sv_SIN(json);
         case "TA_SINH": return sv_SINH(json);
+        case "TA_SINWMA": return sv_SINWMA(json);
         case "TA_SKEW": return sv_SKEW(json);
         case "TA_SMA": return sv_SMA(json);
         case "TA_SMI": return sv_SMI(json);
@@ -388868,6 +389963,138 @@ public class TaCodegenServe {
             double[] fb0 = new double[m];
             try {
                 Core.SinhStream st2 = core.sinhOpenAndFill(java.util.Arrays.copyOf(inReal, fh), fb0);
+                if (st2.outRange().begIdx() != beg || st2.outRange().count() != fh - lb) { r.ok = false; r.leg = 2; }
+                if (r.ok) {
+                    for (int k = 0; k < fh - lb; k++) {
+                        boolean cmp = true;
+                        if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[k]); r.stream = Double.doubleToRawLongBits(fb0[k]); }
+                        if (cmp) r.fillBars++;
+                        if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+                    }
+                }
+                double pv = 0.0;
+                for (int t = fh; r.ok && t < m; t++) {
+                    boolean cmp;
+                    if (peek) { try { pv = st2.peek(inReal[t]); } catch (RuntimeException _e) { r.ok = false; r.leg = 6; r.bar = t; break; } }
+                    double uv = st2.update(inReal[t]);
+                    cmp = true;
+                    if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+                    if (cmp) r.fillBars++;
+                    if (!cmp) { r.ok = false; r.leg = 2; r.bar = t; }
+                    if (r.ok && peek) {
+                        boolean pc = true;
+                        if (pc && Double.doubleToRawLongBits(pv) != Double.doubleToRawLongBits(uv)) { pc = false; r.out = 0; r.batch = Double.doubleToRawLongBits(uv); r.stream = Double.doubleToRawLongBits(pv); }
+                        if (pc) r.peekBars++;
+                        if (!pc) { r.ok = false; r.leg = 6; r.bar = t; }
+                    }
+                }
+            } catch (RuntimeException _e) { r.ok = false; r.leg = 2; }
+        }
+
+        if (r.ok && !peek) {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+        }
+    }
+
+    static void rideSinwma(Core core, String json, int endIdx, double[] inReal, int optInTimePeriod, StringBuilder sb) {
+        if (!rideGate(json)) return;
+        RideResult r = new RideResult();
+        rideBodySinwma(core, json, endIdx, inReal, optInTimePeriod, r);
+        r.emit(sb);
+    }
+
+    @SuppressWarnings("unused")
+    static void rideBodySinwma(Core core, String json, int endIdx, double[] inReal, int optInTimePeriod, RideResult r) {
+        try { r.lb = core.sinwmaLookback(optInTimePeriod); } catch (RuntimeException _e) { r.lb = -1; }
+        int lb = r.lb;
+        int navail = endIdx + 1;
+        if (inReal.length < navail) navail = inReal.length;
+        int m = lb >= 0 && jsonInt(json, "ride_whole") == 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.m = m;
+        if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+        if (m < 1) { r.skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+        if (!rideFinite(inReal, m) || false) { r.skip = 4; return; }
+        int at = jsonInt(json, "ride_open_at");
+        if (lb < 0 || at < lb + 1 || at > m) at = 0;
+        r.at = at > 0 ? at : lb + 1;
+        int adv = jsonInt(json, "ride_advance_at");
+        if (lb < 0 || adv < r.at || adv >= m) adv = 0;
+        boolean peek = jsonInt(json, "ride_peek") != 0;
+
+        long hash = 0xcbf29ce484222325L;
+        hash = rideMixStr(hash, "TA_SINWMA");
+        hash = rideMix(hash, m);
+        hash = rideMix(hash, at);
+        hash = rideMix(hash, adv);
+        hash = rideMix(hash, rideGen);
+        hash = rideMix(hash, jsonInt(json, "unstablePeriod"));
+        hash = rideMix(hash, optInTimePeriod);
+        hash = rideMixArr(hash, inReal, m);
+        int slot = (int) Math.floorMod(hash, (long) RIDE_SEEN_N);
+        if (!peek && rideSeenUsed[slot] && rideSeenHash[slot] == hash) {
+            r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; r.adv = adv; return;
+        }
+
+        double[] rb0 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        String clsB = "";
+        boolean rejected = false;
+        try { OutRange _rr = core.sinwma(0, m - 1, java.util.Arrays.copyOf(inReal, m), optInTimePeriod, rb0); beg = _rr.begIdx(); nb = _rr.count(); }
+        catch (RuntimeException _e) { r.rcBatch = rideCode(_e); clsB = _e.getClass().getName(); rejected = true; }
+        if (rejected) {
+            String clsO = "", clsF = "";
+            try { core.sinwmaOpen(java.util.Arrays.copyOf(inReal, m), optInTimePeriod); } catch (RuntimeException _e) { r.rcOpen = rideCode(_e); clsO = _e.getClass().getName(); }
+            double[] fb0 = new double[m];
+            try { core.sinwmaOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInTimePeriod, fb0); } catch (RuntimeException _e) { r.rcFill = rideCode(_e); clsF = _e.getClass().getName(); }
+            boolean cmpO = r.rcOpen == r.rcBatch && clsO.equals(clsB);
+            if (cmpO) r.rej++;
+            if (!cmpO) { r.ok = false; r.leg = r.rcOpen == r.rcBatch ? 4 : 3; }
+            boolean cmpF = r.rcFill == r.rcBatch && clsF.equals(clsB);
+            if (cmpF) r.rej++;
+            if (!cmpF) { r.ok = false; r.leg = r.rcFill == r.rcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.skip = 7; return; }
+        if (nb == 0) { r.skip = 5; return; }
+        if (beg != lb) { r.skip = 6; return; }
+        int oh = at > 0 ? at : lb + 1;
+        int fh = at > 0 ? at : m;
+
+        try {
+            boolean cmp;
+            Core.SinwmaStream st = core.sinwmaOpen(java.util.Arrays.copyOf(inReal, oh), optInTimePeriod);
+            double uv = st.value();
+            cmp = true;
+            if (cmp && svXtierNe(rb0[oh - 1 - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[oh - 1 - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+            if (cmp) r.openBars++;
+            if (!cmp) { r.ok = false; r.leg = 1; r.bar = oh - 1; }
+            double pv = 0.0;
+            for (int t = oh; r.ok && t < m; t++) {
+                if (t == adv) { st.advance(); st.advance(); r.adv = t; }
+                if (peek) { try { pv = st.peek(inReal[t]); } catch (RuntimeException _e) { r.ok = false; r.leg = 5; r.bar = t; break; } }
+                double uv2 = st.update(inReal[t]);
+                uv = uv2;
+                cmp = true;
+                if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+                if (cmp) r.openBars++;
+                if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+                if (r.ok && peek) {
+                    boolean pc = true;
+                    if (pc && Double.doubleToRawLongBits(pv) != Double.doubleToRawLongBits(uv)) { pc = false; r.out = 0; r.batch = Double.doubleToRawLongBits(uv); r.stream = Double.doubleToRawLongBits(pv); }
+                    if (pc) r.peekBars++;
+                    if (!pc) { r.ok = false; r.leg = 5; r.bar = t; }
+                }
+            }
+        } catch (RuntimeException _e) { r.ok = false; r.leg = 1; }
+
+        if (r.ok) {
+            double[] fb0 = new double[m];
+            try {
+                Core.SinwmaStream st2 = core.sinwmaOpenAndFill(java.util.Arrays.copyOf(inReal, fh), optInTimePeriod, fb0);
                 if (st2.outRange().begIdx() != beg || st2.outRange().count() != fh - lb) { r.ok = false; r.leg = 2; }
                 if (r.ok) {
                     for (int k = 0; k < fh - lb; k++) {

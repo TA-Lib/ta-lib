@@ -150,6 +150,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 - [RMA](/functions/rma.md) — Wilder's Smoothed Moving Average
 - [SAR](/functions/sar.md) — Parabolic SAR
 - [SAREXT](/functions/sarext.md) — Parabolic SAR - Extended
+- [SINWMA](/functions/sinwma.md) — Sine Weighted Moving Average
 - [SMA](/functions/sma.md) — Simple Moving Average
 - [SSF](/functions/ssf.md) — Ehlers SuperSmoother Filter
 - [SUPERTREND](/functions/supertrend.md) — SuperTrend

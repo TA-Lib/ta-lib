@@ -512,6 +512,31 @@ DEF_FUNCTION( SINH,
              );
 /* SINH END */
 
+/* SINWMA BEGIN */
+static const TA_InputParameterInfo    *TA_SINWMA_Inputs[]    =
+{
+  &TA_DEF_UI_Input_Real,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_SINWMA_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_SINWMA_OptInputs[] =
+{ &TA_DEF_UI_TimePeriod_14,
+  NULL
+};
+
+DEF_FUNCTION( SINWMA,
+              TA_GroupId_OverlapStudies,
+              "Sine Weighted Moving Average",
+              TA_FUNC_FLG_OVERLAP | TA_FUNC_FLG_STREAM | TA_FUNC_FLG_PERIOD1_IDENTITY | TA_FUNC_FLG_USES_TRANSCENDENTAL
+             );
+/* SINWMA END */
+
 /* SKEW BEGIN */
 static const TA_IntegerRange TA_DEF_SKEW_TimePeriod =
 {
@@ -1875,6 +1900,7 @@ const TA_FuncDef *TA_DEF_TableS[] =
    ADD_TO_TABLE(SI),
    ADD_TO_TABLE(SIN),
    ADD_TO_TABLE(SINH),
+   ADD_TO_TABLE(SINWMA),
    ADD_TO_TABLE(SKEW),
    ADD_TO_TABLE(SMA),
    ADD_TO_TABLE(SMI),
