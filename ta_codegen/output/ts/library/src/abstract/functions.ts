@@ -1391,7 +1391,7 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
       ],
       [],
       [
-        { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000001 },
+        { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000501 },
       ],
       '{}', FuncUnstId.HT_TRENDMODE, dispatch),
     FuncInfo.of('HV', 'Volatility Indicators', 'Historical Volatility', 0x0200000C,
@@ -1781,7 +1781,7 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OptInputType.INTEGER_RANGE, paramName: 'optInTimePeriod', key: 'timePeriod', flags: 0x00000000, displayName: 'Time Period', hint: 'Time period', defaultValue: 14.0, min: 2, max: 10000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
       ],
       [
-        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
+        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
       '{}', undefined, dispatch),
     FuncInfo.of('MAXINDEX', 'Math Operators', 'Index of highest value over a specified period', 0x02000000,
@@ -2680,7 +2680,7 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OptInputType.INTEGER_RANGE, paramName: 'optInTimePeriod', key: 'timePeriod', flags: 0x00000000, displayName: 'Time Period', hint: 'Time period', defaultValue: 14.0, min: 2, max: 10000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
       ],
       [
-        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
+        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
       '{}', undefined, dispatch),
     FuncInfo.of('ULCER_ROLL', 'Volatility Indicators', 'Ulcer Index, rolling high', 0x02000008,
@@ -2691,7 +2691,7 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OptInputType.INTEGER_RANGE, paramName: 'optInTimePeriod', key: 'timePeriod', flags: 0x00000000, displayName: 'Time Period', hint: 'Time period', defaultValue: 14.0, min: 2, max: 10000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
       ],
       [
-        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
+        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
       '{}', undefined, dispatch),
     FuncInfo.of('ULTOSC', 'Momentum Indicators', 'Ultimate Oscillator', 0x02000000,

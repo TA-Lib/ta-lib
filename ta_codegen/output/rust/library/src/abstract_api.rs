@@ -2342,7 +2342,7 @@ static FUNC_TABLE: [FuncInfo; 259] = [
         flags: FuncFlags(0x0a000004),
         inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000700) }, ],
         opt_inputs: &[],
-        outputs: &[OutputInfo { param_name: "outInteger", kind: OutputType::Integer, flags: OutputFlags(0x00000001) }, ],
+        outputs: &[OutputInfo { param_name: "outInteger", kind: OutputType::Integer, flags: OutputFlags(0x00000501) }, ],
         unst_id: Some(FuncUnstId::HT_TRENDMODE),
     },
     FuncInfo {
@@ -3673,7 +3673,7 @@ static FUNC_TABLE: [FuncInfo; 259] = [
         flags: FuncFlags(0x02000008),
         inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000100) }, ],
         opt_inputs: &[OptInputInfo { param_name: "optInTimePeriod", display_name: "Time Period", hint: "Time period", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 10000, default: 14, suggested: (4, 200, 1) } }, ],
-        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000001) }, ],
+        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000501) }, ],
         unst_id: None,
     },
     FuncInfo {
@@ -3684,7 +3684,7 @@ static FUNC_TABLE: [FuncInfo; 259] = [
         flags: FuncFlags(0x02000008),
         inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000100) }, ],
         opt_inputs: &[OptInputInfo { param_name: "optInTimePeriod", display_name: "Time Period", hint: "Time period", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 10000, default: 14, suggested: (4, 200, 1) } }, ],
-        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000001) }, ],
+        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000501) }, ],
         unst_id: None,
     },
     FuncInfo {
@@ -3706,7 +3706,7 @@ static FUNC_TABLE: [FuncInfo; 259] = [
         flags: FuncFlags(0x02000008),
         inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000100) }, ],
         opt_inputs: &[OptInputInfo { param_name: "optInTimePeriod", display_name: "Time Period", hint: "Time period", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 10000, default: 14, suggested: (4, 200, 1) } }, ],
-        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000001) }, ],
+        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000501) }, ],
         unst_id: None,
     },
     FuncInfo {

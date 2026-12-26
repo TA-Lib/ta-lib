@@ -8236,6 +8236,8 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 				<Name>outInteger</Name>
 				<Flags>
 					<Flag>Line</Flag>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
 				</Flags>
 			</OutputArgument>
 		</OutputArguments>
@@ -10510,6 +10512,8 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 				<Name>outReal</Name>
 				<Flags>
 					<Flag>Line</Flag>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
 				</Flags>
 			</OutputArgument>
 		</OutputArguments>
@@ -15199,6 +15203,8 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 				<Name>outReal</Name>
 				<Flags>
 					<Flag>Line</Flag>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
 				</Flags>
 			</OutputArgument>
 		</OutputArguments>
@@ -15244,6 +15250,8 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 				<Name>outReal</Name>
 				<Flags>
 					<Flag>Line</Flag>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
 				</Flags>
 			</OutputArgument>
 		</OutputArguments>
