@@ -30,7 +30,7 @@ John Carter's TTM Squeeze, in the form LazyBear published on TradingView in 2014
 **Outputs**
 
 - `outMomentum`: `histogram` · `zero` · `positive` · `negative`
-- `outSqueeze`: `line`
+- `outSqueeze`: `line` · `zero` · `positive` · `negative`
 
 :::
 

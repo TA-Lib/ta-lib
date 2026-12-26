@@ -5659,7 +5659,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         outputs:
         [
             new OutputInfo(OutputKind.Real, "outMomentum", OutputFlags.Histogram | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
-            new OutputInfo(OutputKind.Integer, "outSqueeze", OutputFlags.Line),
+            new OutputInfo(OutputKind.Integer, "outSqueeze", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
         ],
         attributes: "{}",
         lookback: static (core, c) => core.SqzmomLookback(c.IntOpt(0), c.RealOpt(1), c.IntOpt(2), c.RealOpt(3), c.RealOpt(4), c.RealOpt(5)),

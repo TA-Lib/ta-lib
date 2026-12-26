@@ -960,7 +960,7 @@ const TA_OutputParameterInfo TA_DEF_UI_Output_Real_SQZMOM_outMomentum =
                                { TA_Output_Real, "outMomentum", TA_OUT_HISTO | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
 const TA_OutputParameterInfo TA_DEF_UI_Output_Integer_SQZMOM_outSqueeze =
-                               { TA_Output_Integer, "outSqueeze", TA_OUT_LINE };
+                               { TA_Output_Integer, "outSqueeze", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
 static const TA_InputParameterInfo    *TA_SQZMOM_Inputs[]    =
 {

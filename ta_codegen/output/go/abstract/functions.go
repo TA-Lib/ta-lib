@@ -2401,7 +2401,7 @@ var registry = [...]FuncInfo{
 		},
 		[]OutputInfo{
 			{OutputReal, "outMomentum", 0x00000710},
-			{OutputInteger, "outSqueeze", 0x00000001},
+			{OutputInteger, "outSqueeze", 0x00000701},
 		},
 		"{}", lookbackSQZMOM, displayShiftSQZMOM, callSQZMOM},
 	{"SSF", GroupOverlapStudies, "Ehlers SuperSmoother Filter", 0x0B000005, talib.FuncUnstIdSSF,

@@ -2385,7 +2385,7 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
       ],
       [
         { type: OutputType.REAL, paramName: 'outMomentum', key: 'outMomentum', flags: 0x00000710 },
-        { type: OutputType.INTEGER, paramName: 'outSqueeze', key: 'outSqueeze', flags: 0x00000001 },
+        { type: OutputType.INTEGER, paramName: 'outSqueeze', key: 'outSqueeze', flags: 0x00000701 },
       ],
       '{}', undefined, dispatch),
     FuncInfo.of('SSF', 'Overlap Studies', 'Ehlers SuperSmoother Filter', 0x0B000005,
