@@ -32,7 +32,6 @@
    #include "windows.h"
 #endif
 
-#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -265,19 +264,19 @@ static ErrorNumber regtest_main( int argc, char **argv )
          }
          else if( strncmp(argv[i], "--seed=", 7) == 0 )
          {
-            const char *value = argv[i] + 7;
-            char *end;
-            unsigned long seed;
-
-            errno = 0;
-            seed = strtoul( value, &end, 10 );
-            if( *value < '0' || *value > '9' || *end != '\0' ||
-                errno == ERANGE || seed == 0 || seed > 4294967295UL )
+            /* Digits only: strtoul alone would take "abc" or "-5" and quietly
+             * run with another seed than the one asked for. */
+            const char *seedStr = argv[i] + 7;
+            char *seedEnd = NULL;
+            unsigned long long seedVal = 0;
+            if( seedStr[0] >= '0' && seedStr[0] <= '9' )
+               seedVal = strtoull( seedStr, &seedEnd, 10 );
+            if( seedEnd == NULL || *seedEnd != '\0' || seedVal < 1 || seedVal > 4294967295ULL )
             {
-               printf( "Error: --seed requires an integer from 1 to 4294967295.\n" );
+               printf( "Error: --seed must be a whole number from 1 to 4294967295.\n" );
                return TA_REGTEST_BAD_USER_PARAM;
             }
-            randSeed = (unsigned int)seed;
+            randSeed = (unsigned int)seedVal;
          }
          else if( strcmp(argv[i], "--no-guarded") == 0 )
          {
