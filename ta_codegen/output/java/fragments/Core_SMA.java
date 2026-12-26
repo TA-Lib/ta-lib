@@ -495,8 +495,8 @@
     */
    public static final class SmaStream {
       private int optInTimePeriod;
+      private double optInTimePeriodReal;
       private double periodTotal;
-      private int lookbackTotal;
       private int resumIntervalMask;
       private int advancedCount;
       private int ringPos_trailingIdx;
@@ -550,8 +550,8 @@
 
       private SmaStream( SmaStream other ) {
          this.optInTimePeriod = other.optInTimePeriod;
+         this.optInTimePeriodReal = other.optInTimePeriodReal;
          this.periodTotal = other.periodTotal;
-         this.lookbackTotal = other.lookbackTotal;
          this.resumIntervalMask = other.resumIntervalMask;
          this.advancedCount = other.advancedCount;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
@@ -673,7 +673,7 @@
       t1 = 0.0;
       t2 = 0.0;
       t3 = (double)sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-      for( j = sp.lookbackTotal; j >= 1; j -= 1 ) {
+      for( j = (int)(sp.optInTimePeriod - 1); j >= 1; j -= 1 ) {
          tempReal = t0 + (double)sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
          t0 = t1;
          t1 = t2;
@@ -694,7 +694,7 @@
       }
       sum = sp.periodTotal + ((double)inReal - (double)sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]);
       sp.periodTotal = sum;
-      sp.cur_outReal = sum / (double)sp.optInTimePeriod;
+      sp.cur_outReal = sum / sp.optInTimePeriodReal;
       ringCapL_trailingIdx = sp.ringCap_trailingIdx;
       ringPosL_trailingIdx = sp.ringPos_trailingIdx;
       sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
@@ -740,8 +740,8 @@
             return RetCode.INSUFFICIENT_HISTORY;
          }
          sp.optInTimePeriod = optInTimePeriod;
+         sp.optInTimePeriodReal = optInTimePeriod;
          sp.periodTotal = 0.0;
-         sp.lookbackTotal = 0;
          sp.resumIntervalMask = 0;
          sp.advancedCount = 0;
          sp.ringPos_trailingIdx = 0;
@@ -795,7 +795,7 @@
             t1 = 0.0;
             t2 = 0.0;
             t3 = (double)inReal[trailingIdx];
-            for( j = i - lookbackTotal; j < i; j += 1 ) {
+            for( j = i - (int)(optInTimePeriod - 1); j < i; j += 1 ) {
                tempReal = t0 + (double)inReal[j];
                t0 = t1;
                t1 = t2;
@@ -818,15 +818,15 @@
       if( cap_trailingIdx < 1 || cap_trailingIdx > historyLen ) {
          return RetCode.INTERNAL_ERROR;
       }
-      if( cap_trailingIdx < (int)(lookbackTotal) ) {
+      if( cap_trailingIdx < (int)((int)(optInTimePeriod - 1)) ) {
          return RetCode.INTERNAL_ERROR;
       }
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
       double[] capRing_trailingIdx_inReal = new double[allocN_trailingIdx];
       System.arraycopy(inReal, historyLen - cap_trailingIdx, capRing_trailingIdx_inReal, 0, cap_trailingIdx);
       sp.optInTimePeriod = optInTimePeriod;
+      sp.optInTimePeriodReal = optInTimePeriod;
       sp.periodTotal = periodTotal;
-      sp.lookbackTotal = lookbackTotal;
       sp.resumIntervalMask = resumInterval - 1;
       sp.advancedCount = 0;
       sp.ringPos_trailingIdx = 0;
@@ -916,7 +916,7 @@
       double sum;
       sum = sp.periodTotal + ((double)inReal - (double)tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask]);
       sp.periodTotal = sum;
-      sp.cur_outReal = sum / (double)sp.optInTimePeriod;
+      sp.cur_outReal = sum / sp.optInTimePeriodReal;
       sp.outRangeCount++;
       return sp.cur_outReal;
    }
@@ -933,7 +933,7 @@
          t1 = 0.0;
          t2 = 0.0;
          t3 = (double)tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
-         for( j = sp.lookbackTotal; j >= 1; j -= 1 ) {
+         for( j = (int)(sp.optInTimePeriod - 1); j >= 1; j -= 1 ) {
             tempReal = t0 + (double)tape[(tapeBase - j) & tapeMask];
             t0 = t1;
             t1 = t2;
@@ -951,7 +951,7 @@
       double cur_outReal;
       double periodTotal = sp.periodTotal;
       sum = periodTotal + ((double)inReal - (double)tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask]);
-      cur_outReal = sum / (double)sp.optInTimePeriod;
+      cur_outReal = sum / sp.optInTimePeriodReal;
       return cur_outReal;
    }
    private int smaTapeDetach( SmaStream sp )

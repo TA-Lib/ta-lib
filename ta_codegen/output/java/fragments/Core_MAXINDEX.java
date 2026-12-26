@@ -458,23 +458,13 @@
          int cur_outInteger;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i;
          int pkSlot0;
          double pkVal0;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inReal;
-         tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0;
+         tmp = pkVal0;
          if( highestIdx < sp.trailingIdx ) {
-            highestIdx = sp.trailingIdx;
-            highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[highestIdx & sp.xMask] : pkVal0;
-            i = highestIdx;
-            while( ++i <= sp.today ) {
-               tmp = ((i & sp.xMask) != pkSlot0) ? sp.x_inReal[i & sp.xMask] : pkVal0;
-               if( tmp >= highest ) {
-                  highestIdx = i;
-                  highest = tmp;
-               }
-            }
+            highestIdx = Core.maxindexPeekArmHighestIdx(sp, inReal);
          } else if( tmp >= highest ) {
             highestIdx = sp.today;
          }
@@ -505,6 +495,36 @@
       public MaxindexStream clone() {
          return new MaxindexStream(this);
       }
+   }
+   /* Apart from peek for C2: a rescan inside it takes registers from every call. */
+   private static int maxindexPeekArmHighestIdx( MaxindexStream sp, double inReal )
+   {
+      double tmp;
+      double highest;
+      int highestIdx;
+      int i;
+      int pkSlot0;
+      double pkVal0;
+      pkSlot0 = sp.today & sp.xMask;
+      pkVal0 = inReal;
+      tmp = pkVal0;
+      highestIdx = sp.trailingIdx;
+      highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[highestIdx & sp.xMask] : pkVal0;
+      i = highestIdx;
+      while( ++i < sp.today ) {
+         tmp = sp.x_inReal[i & sp.xMask];
+         if( tmp >= highest ) {
+            highestIdx = i;
+            highest = tmp;
+         }
+      }
+      if( i <= sp.today ) {
+         tmp = pkVal0;
+         if( tmp >= highest ) {
+            highestIdx = i;
+         }
+      }
+      return highestIdx;
    }
    private static void maxindexStepImpl( MaxindexStream sp, double inReal )
    {

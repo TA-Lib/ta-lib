@@ -622,6 +622,7 @@
     */
    public static final class CoppockStream {
       private int optInWMAPeriod;
+      private double optInWMAPeriodReal;
       private int ringSize;
       private int barsUntilAnchor;
       private double periodSum;
@@ -679,6 +680,7 @@
 
       private CoppockStream( CoppockStream other ) {
          this.optInWMAPeriod = other.optInWMAPeriod;
+         this.optInWMAPeriodReal = other.optInWMAPeriodReal;
          this.ringSize = other.ringSize;
          this.barsUntilAnchor = other.barsUntilAnchor;
          this.periodSum = other.periodSum;
@@ -864,9 +866,9 @@
             }
          }
          sp.periodSub += tempReal;
-         sp.periodSum += tempReal * sp.optInWMAPeriod;
+         sp.periodSum += tempReal * sp.optInWMAPeriodReal;
       } else {
-         sp.periodSum += tempReal * sp.optInWMAPeriod - sp.periodSub;
+         sp.periodSum += tempReal * sp.optInWMAPeriodReal - sp.periodSub;
          sp.periodSub += tempReal - sp.trailingValue;
       }
       /* Read the expiring S value BEFORE overwriting its slot with the
@@ -1082,6 +1084,7 @@
          return RetCode.INTERNAL_ERROR;
       }
       sp.optInWMAPeriod = optInWMAPeriod;
+      sp.optInWMAPeriodReal = optInWMAPeriod;
       sp.ringSize = ringSize;
       sp.barsUntilAnchor = barsUntilAnchor;
       sp.periodSum = periodSum;

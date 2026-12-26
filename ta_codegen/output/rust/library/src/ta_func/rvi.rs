@@ -1309,7 +1309,7 @@ impl RviStream {
             let mut pkVal0: f64 = 0.0_f64;
             pkSlot0 = (sp.today & sp.xMask) as usize;
             pkVal0 = inReal;
-            tempReal = (if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(sp.today & sp.xMask) as usize] } else { pkVal0 }) - shift;
+            tempReal = pkVal0 - shift;
             periodTotal1 += tempReal;
             tempReal *= tempReal;
             periodTotal2 += tempReal;
@@ -1345,7 +1345,7 @@ impl RviStream {
                 meanValue1 = periodTotal1 * sp.invPeriod;
                 variance = periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
                 if variance < 0.000001 * (periodTotal2 * sp.invPeriod) {
-                    shift = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(sp.today & sp.xMask) as usize] } else { pkVal0 };
+                    shift = pkVal0;
                     periodTotal1 = 0.0;
                     periodTotal2 = 0.0;
                     // for( j = windowStart; j <= sp.today; j += 1 )
@@ -1365,7 +1365,7 @@ impl RviStream {
                 }
             }
             sigma = variance.sqrt();
-            delta = (if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(sp.today & sp.xMask) as usize] } else { pkVal0 }) - (if ((sp.today - 1 & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(sp.today - 1 & sp.xMask) as usize] } else { pkVal0 });
+            delta = pkVal0 - (if ((sp.today - 1 & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(sp.today - 1 & sp.xMask) as usize] } else { pkVal0 });
             upValue = 0.0;
             dnValue = 0.0;
             if delta > 0.0 {

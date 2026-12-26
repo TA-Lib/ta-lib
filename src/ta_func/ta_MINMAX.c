@@ -880,7 +880,7 @@ TA_LIB_API TA_RetCode TA_MINMAX_Peek( const TA_MINMAX_Stream *stream, double inR
    x_inReal = sp->x_inReal;
    pkSlot0 = sp->today & sp->xMask;
    pkVal0 = inReal;
-   tmpHigh = ((sp->today & sp->xMask) != pkSlot0) ? x_inReal[sp->today & sp->xMask] : pkVal0;
+   tmpHigh = pkVal0;
    tmpLow = tmpHigh;
    if( highestIdx < sp->trailingIdx )
    {
@@ -888,9 +888,18 @@ TA_LIB_API TA_RetCode TA_MINMAX_Peek( const TA_MINMAX_Stream *stream, double inR
       highest = ((highestIdx & sp->xMask) != pkSlot0) ? x_inReal[highestIdx & sp->xMask] : pkVal0;
       i = highestIdx;
       TA_UNROLL(4)
-      while( ++i <= sp->today )
+      while( ++i < sp->today )
       {
-         tmpHigh = ((i & sp->xMask) != pkSlot0) ? x_inReal[i & sp->xMask] : pkVal0;
+         tmpHigh = x_inReal[i & sp->xMask];
+         if( tmpHigh > highest )
+         {
+            highestIdx = i;
+            highest = tmpHigh;
+         }
+      }
+      if( i <= sp->today )
+      {
+         tmpHigh = pkVal0;
          if( tmpHigh > highest )
          {
             highestIdx = i;
@@ -908,9 +917,18 @@ TA_LIB_API TA_RetCode TA_MINMAX_Peek( const TA_MINMAX_Stream *stream, double inR
       lowest = ((lowestIdx & sp->xMask) != pkSlot0) ? x_inReal[lowestIdx & sp->xMask] : pkVal0;
       i = lowestIdx;
       TA_UNROLL(4)
-      while( ++i <= sp->today )
+      while( ++i < sp->today )
       {
-         tmpLow = ((i & sp->xMask) != pkSlot0) ? x_inReal[i & sp->xMask] : pkVal0;
+         tmpLow = x_inReal[i & sp->xMask];
+         if( tmpLow < lowest )
+         {
+            lowestIdx = i;
+            lowest = tmpLow;
+         }
+      }
+      if( i <= sp->today )
+      {
+         tmpLow = pkVal0;
          if( tmpLow < lowest )
          {
             lowestIdx = i;

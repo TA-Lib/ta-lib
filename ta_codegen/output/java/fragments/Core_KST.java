@@ -2822,10 +2822,15 @@
     */
    public static final class KstStream {
       private int optInSMA1Period;
+      private double optInSMA1PeriodReal;
       private int optInSMA2Period;
+      private double optInSMA2PeriodReal;
       private int optInSMA3Period;
+      private double optInSMA3PeriodReal;
       private int optInSMA4Period;
+      private double optInSMA4PeriodReal;
       private int optInSignalPeriod;
+      private double optInSignalPeriodReal;
       private double total1;
       private double total2;
       private double total3;
@@ -2917,10 +2922,15 @@
 
       private KstStream( KstStream other ) {
          this.optInSMA1Period = other.optInSMA1Period;
+         this.optInSMA1PeriodReal = other.optInSMA1PeriodReal;
          this.optInSMA2Period = other.optInSMA2Period;
+         this.optInSMA2PeriodReal = other.optInSMA2PeriodReal;
          this.optInSMA3Period = other.optInSMA3Period;
+         this.optInSMA3PeriodReal = other.optInSMA3PeriodReal;
          this.optInSMA4Period = other.optInSMA4Period;
+         this.optInSMA4PeriodReal = other.optInSMA4PeriodReal;
          this.optInSignalPeriod = other.optInSignalPeriod;
+         this.optInSignalPeriodReal = other.optInSignalPeriodReal;
          this.total1 = other.total1;
          this.total2 = other.total2;
          this.total3 = other.total3;
@@ -3518,7 +3528,7 @@
       roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
       sum = sp.total1 + (roc - sp.cb_ring1[sp.ring1_Idx]);
       sp.total1 = sum;
-      rcma1 = (sp.optInSMA1Period == 1) ? roc : sum / (double)sp.optInSMA1Period;
+      rcma1 = (sp.optInSMA1Period == 1) ? roc : sum / sp.optInSMA1PeriodReal;
       sp.cb_ring1[sp.ring1_Idx] = roc;
       sp.ring1_Idx = sp.ring1_Idx + 1;
       if( sp.ring1_Idx > sp.maxIdx_ring1 ) {
@@ -3528,7 +3538,7 @@
       roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
       sum = sp.total2 + (roc - sp.cb_ring2[sp.ring2_Idx]);
       sp.total2 = sum;
-      rcma2 = (sp.optInSMA2Period == 1) ? roc : sum / (double)sp.optInSMA2Period;
+      rcma2 = (sp.optInSMA2Period == 1) ? roc : sum / sp.optInSMA2PeriodReal;
       sp.cb_ring2[sp.ring2_Idx] = roc;
       sp.ring2_Idx = sp.ring2_Idx + 1;
       if( sp.ring2_Idx > sp.maxIdx_ring2 ) {
@@ -3538,7 +3548,7 @@
       roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
       sum = sp.total3 + (roc - sp.cb_ring3[sp.ring3_Idx]);
       sp.total3 = sum;
-      rcma3 = (sp.optInSMA3Period == 1) ? roc : sum / (double)sp.optInSMA3Period;
+      rcma3 = (sp.optInSMA3Period == 1) ? roc : sum / sp.optInSMA3PeriodReal;
       sp.cb_ring3[sp.ring3_Idx] = roc;
       sp.ring3_Idx = sp.ring3_Idx + 1;
       if( sp.ring3_Idx > sp.maxIdx_ring3 ) {
@@ -3548,7 +3558,7 @@
       roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
       sum = sp.total4 + (roc - sp.cb_ring4[sp.ring4_Idx]);
       sp.total4 = sum;
-      rcma4 = (sp.optInSMA4Period == 1) ? roc : sum / (double)sp.optInSMA4Period;
+      rcma4 = (sp.optInSMA4Period == 1) ? roc : sum / sp.optInSMA4PeriodReal;
       sp.cb_ring4[sp.ring4_Idx] = roc;
       sp.ring4_Idx = sp.ring4_Idx + 1;
       if( sp.ring4_Idx > sp.maxIdx_ring4 ) {
@@ -3557,7 +3567,7 @@
       kst = Math.fma(4.0, rcma4, Math.fma(3.0, rcma3, Math.fma(2.0, rcma2, rcma1)));
       sum = sp.sigTotal + (kst - sp.cb_sigRing[sp.sigRing_Idx]);
       sp.sigTotal = sum;
-      sig = (sp.optInSignalPeriod == 1) ? kst : sum / (double)sp.optInSignalPeriod;
+      sig = (sp.optInSignalPeriod == 1) ? kst : sum / sp.optInSignalPeriodReal;
       sp.cb_sigRing[sp.sigRing_Idx] = kst;
       sp.sigRing_Idx = sp.sigRing_Idx + 1;
       if( sp.sigRing_Idx > sp.maxIdx_sigRing ) {
@@ -4481,10 +4491,15 @@
          return RetCode.INTERNAL_ERROR;
       }
       sp.optInSMA1Period = optInSMA1Period;
+      sp.optInSMA1PeriodReal = optInSMA1Period;
       sp.optInSMA2Period = optInSMA2Period;
+      sp.optInSMA2PeriodReal = optInSMA2Period;
       sp.optInSMA3Period = optInSMA3Period;
+      sp.optInSMA3PeriodReal = optInSMA3Period;
       sp.optInSMA4Period = optInSMA4Period;
+      sp.optInSMA4PeriodReal = optInSMA4Period;
       sp.optInSignalPeriod = optInSignalPeriod;
+      sp.optInSignalPeriodReal = optInSignalPeriod;
       sp.total1 = total1;
       sp.total2 = total2;
       sp.total3 = total3;

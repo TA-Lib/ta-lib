@@ -728,7 +728,7 @@ TA_LIB_API TA_RetCode TA_FOSC_Peek( const TA_FOSC_Stream *stream, double inReal,
    b = (SumY - m * sp->SumX) / (double)sp->optInTimePeriod;
    trailingValue = ((trailingIdx & sp->xMask) != pkSlot0) ? x_inReal[trailingIdx & sp->xMask] : pkVal0;
    trailingIdx += 1;
-   closeValue = ((sp->today & sp->xMask) != pkSlot0) ? x_inReal[sp->today & sp->xMask] : pkVal0;
+   closeValue = pkVal0;
    if( closeValue != 0.0 )
    {
       *outReal= 100.0 * (closeValue - (fma(m, (double)sp->optInTimePeriod, b))) / closeValue;

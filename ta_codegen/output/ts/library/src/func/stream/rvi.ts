@@ -163,7 +163,7 @@ export class RviStream {
     let pkVal0 = 0;
     pkSlot0 = sp.today & sp.xMask;
     pkVal0 = inReal;
-    tempReal = (((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0) - shift;
+    tempReal = pkVal0 - shift;
     periodTotal1 += tempReal;
     tempReal *= tempReal;
     periodTotal2 += tempReal;
@@ -194,7 +194,7 @@ export class RviStream {
       meanValue1 = periodTotal1 * sp.invPeriod;
       variance = periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
       if (variance < 1e-6 * (periodTotal2 * sp.invPeriod)) {
-        shift = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0;
+        shift = pkVal0;
         periodTotal1 = 0.0;
         periodTotal2 = 0.0;
         for (j = windowStart; j <= sp.today; j += 1) {
@@ -215,7 +215,7 @@ export class RviStream {
       periodTotal2 -= tempReal;
     }
     sigma = Math.sqrt(variance);
-    delta = (((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0) - ((((sp.today - 1) & sp.xMask) !== pkSlot0) ? sp.x_inReal[(sp.today - 1) & sp.xMask] : pkVal0);
+    delta = pkVal0 - ((((sp.today - 1) & sp.xMask) !== pkSlot0) ? sp.x_inReal[(sp.today - 1) & sp.xMask] : pkVal0);
     upValue = 0.0;
     dnValue = 0.0;
     if (delta > 0.0) {

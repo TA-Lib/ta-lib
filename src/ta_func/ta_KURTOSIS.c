@@ -987,7 +987,7 @@ TA_LIB_API TA_RetCode TA_KURTOSIS_Peek( const TA_KURTOSIS_Stream *stream, double
    x_inReal = sp->x_inReal;
    pkSlot0 = sp->i & sp->xMask;
    pkVal0 = inReal;
-   dev = (((sp->i & sp->xMask) != pkSlot0) ? x_inReal[sp->i & sp->xMask] : pkVal0) - shift;
+   dev = pkVal0 - shift;
    dev2 = dev * dev;
    total1 += dev;
    total2 += dev2;

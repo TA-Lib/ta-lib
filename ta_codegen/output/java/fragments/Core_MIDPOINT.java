@@ -874,40 +874,21 @@
          double cur_outReal;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
          int pkSlot0;
          double pkVal0;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inReal;
-         tmpHigh = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0;
+         tmpHigh = pkVal0;
          tmpLow = tmpHigh;
          if( highestIdx < sp.trailingIdx ) {
-            highestIdx = sp.trailingIdx;
-            highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[highestIdx & sp.xMask] : pkVal0;
-            i = highestIdx;
-            while( ++i <= sp.today ) {
-               tmpHigh = ((i & sp.xMask) != pkSlot0) ? sp.x_inReal[i & sp.xMask] : pkVal0;
-               if( tmpHigh > highest ) {
-                  highestIdx = i;
-                  highest = tmpHigh;
-               }
-            }
+            highest = Core.midpointPeekArmHighest(sp, inReal);
          } else if( tmpHigh >= highest ) {
             highest = tmpHigh;
          }
          if( lowestIdx < sp.trailingIdx ) {
-            lowestIdx = sp.trailingIdx;
-            lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[lowestIdx & sp.xMask] : pkVal0;
-            i = lowestIdx;
-            while( ++i <= sp.today ) {
-               tmpLow = ((i & sp.xMask) != pkSlot0) ? sp.x_inReal[i & sp.xMask] : pkVal0;
-               if( tmpLow < lowest ) {
-                  lowestIdx = i;
-                  lowest = tmpLow;
-               }
-            }
+            lowest = Core.midpointPeekArmLowest(sp, inReal);
          } else if( tmpLow <= lowest ) {
             lowest = tmpLow;
          }
@@ -938,6 +919,68 @@
       public MidpointStream clone() {
          return new MidpointStream(this);
       }
+   }
+   /* Apart from peek for C2: a rescan inside it takes registers from every call. */
+   private static double midpointPeekArmHighest( MidpointStream sp, double inReal )
+   {
+      double tmpHigh;
+      double highest;
+      int highestIdx;
+      int i;
+      int pkSlot0;
+      double pkVal0;
+      pkSlot0 = sp.today & sp.xMask;
+      pkVal0 = inReal;
+      tmpHigh = pkVal0;
+      highestIdx = sp.trailingIdx;
+      highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[highestIdx & sp.xMask] : pkVal0;
+      i = highestIdx;
+      while( ++i < sp.today ) {
+         tmpHigh = sp.x_inReal[i & sp.xMask];
+         if( tmpHigh > highest ) {
+            highestIdx = i;
+            highest = tmpHigh;
+         }
+      }
+      if( i <= sp.today ) {
+         tmpHigh = pkVal0;
+         if( tmpHigh > highest ) {
+            highest = tmpHigh;
+         }
+      }
+      return highest;
+   }
+   /* Apart from peek for C2: a rescan inside it takes registers from every call. */
+   private static double midpointPeekArmLowest( MidpointStream sp, double inReal )
+   {
+      double tmpLow;
+      double tmpHigh;
+      int i;
+      double lowest;
+      int lowestIdx;
+      int pkSlot0;
+      double pkVal0;
+      pkSlot0 = sp.today & sp.xMask;
+      pkVal0 = inReal;
+      tmpHigh = pkVal0;
+      tmpLow = tmpHigh;
+      lowestIdx = sp.trailingIdx;
+      lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[lowestIdx & sp.xMask] : pkVal0;
+      i = lowestIdx;
+      while( ++i < sp.today ) {
+         tmpLow = sp.x_inReal[i & sp.xMask];
+         if( tmpLow < lowest ) {
+            lowestIdx = i;
+            lowest = tmpLow;
+         }
+      }
+      if( i <= sp.today ) {
+         tmpLow = pkVal0;
+         if( tmpLow < lowest ) {
+            lowest = tmpLow;
+         }
+      }
+      return lowest;
    }
    private static void midpointStepImpl( MidpointStream sp, double inReal )
    {

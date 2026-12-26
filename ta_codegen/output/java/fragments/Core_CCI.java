@@ -752,7 +752,6 @@
          periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
          if( flatRun >= sp.optInTimePeriod - 1 ) {
             periodTotal = prevValue * sp.periodReal;
-            periodPeak = Math.abs(periodTotal);
             theAverage = periodTotal / sp.periodReal;
          } else if( sp.circBuffer_Idx == sp.optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) ) {
             tempReal = 0;
@@ -763,7 +762,6 @@
             for( j = sp.circBuffer_Idx + 1; j < sp.optInTimePeriod; j += 1 ) {
                tempReal += sp.cb_circBuffer[j];
             }
-            periodPeak = Math.abs(tempReal);
             theAverage = tempReal / sp.periodReal;
          } else {
             theAverage = periodTotal / sp.periodReal;

@@ -739,3 +739,32 @@ fn no_handle_keeps_a_field_no_line_reads() {
         assert!(common::sweep_filtered() || seen >= 1500, "{lang}: only {seen} fields");
     }
 }
+
+/// What a dead store leaves behind passes every value gate and costs its loads.
+#[test]
+fn no_peek_decides_between_two_empty_arms() {
+    let comment = regex::Regex::new(r"(?s)/\*.*?\*/|//[^\n]*").expect("a pattern");
+    let nothing = regex::Regex::new(r"\{\s*\}\s*else\s*\{\s*\}").expect("a pattern");
+    for lang in ["java", "csharp", "ts", "go", "rust", "c"] {
+        for name in streaming_funcs() {
+            let text = section(&name, lang);
+            let text = comment.replace_all(&text, "");
+            assert!(!nothing.is_match(&text), "{lang} {name}: {}", nothing.find(&text).expect("a match").as_str());
+        }
+    }
+}
+
+/// A rescan up to the forming bar: its last pass alone reads that bar. LINEARREG's
+/// rebuild, a counted loop, shows the pattern still finds a test.
+#[test]
+fn no_peek_rescan_asks_every_pass_for_the_bar_just_stored() {
+    let select = regex::Regex::new(r"\b([ij]) ?& ?(?:sp(?:\.|->))?xMask\)*(?: as usize)?\)* !==? pkSlot").expect("a pattern");
+    for lang in ["java", "csharp", "ts", "go", "rust", "c"] {
+        for name in streaming_funcs() {
+            let text = section(&name, lang);
+            let found: std::collections::BTreeSet<_> = select.captures_iter(&text).map(|c| c[1].to_string()).collect();
+            assert!(!found.contains("i"), "{lang} {name}");
+            assert!(!name.eq_ignore_ascii_case("LINEARREG") || found.contains("j"), "{lang} {name}");
+        }
+    }
+}

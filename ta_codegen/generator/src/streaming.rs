@@ -5584,13 +5584,15 @@ pub fn tape_set_of(funcs: &[FuncDef]) -> TapeSet {
 }
 
 /// Every function, by dir-name, with two or more outputs that a composed stream
-/// holds as a sub-stream, each composed stream resolved for `lang`.
+/// (or, with `dispatched`, a dispatcher too) holds as a sub-stream, each holder
+/// resolved for `lang`.
 #[must_use]
-pub fn composed_tuple_subs(
+pub fn tuple_subs(
     base_dir: &std::path::Path,
     dirs: &[String],
     lookup: &dyn CalleeLookup,
     lang: crate::ir::Lang,
+    dispatched: bool,
 ) -> BTreeSet<String> {
     let tuple = |c: &String| lookup.callee(c).is_some_and(|s| s.streaming && s.n_outputs >= 2);
     let mut set = BTreeSet::new();
@@ -5603,8 +5605,14 @@ pub fn composed_tuple_subs(
         if !find_indicator_calls(func.stream_source(), lookup).iter().any(tuple) {
             continue;
         }
-        if let Ok(StreamPlan::Composed(cp)) = validate_streamable(&func, lookup) {
-            set.extend(cp.subs.iter().filter(|s| s.dsts.len() >= 2).map(|s| s.callee.clone()));
+        match validate_streamable(&func, lookup) {
+            Ok(StreamPlan::Composed(cp)) => {
+                set.extend(cp.subs.iter().filter(|s| s.dsts.len() >= 2).map(|s| s.callee.clone()));
+            }
+            Ok(StreamPlan::Dispatch(dp)) if dispatched => {
+                set.extend(dp.arms.iter().filter(|a| a.supported && a.out_map.len() >= 2).map(|a| a.callee.to_lowercase()));
+            }
+            _ => {}
         }
     }
     set
@@ -7027,7 +7035,7 @@ pub(crate) fn assigned_in(stmts: &[Statement]) -> BTreeSet<String> {
     out
 }
 
-fn walk_stmt_targets(s: &Statement, out: &mut BTreeSet<String>) {
+pub(crate) fn walk_stmt_targets(s: &Statement, out: &mut BTreeSet<String>) {
     if let Statement::Assign { target, .. } = s {
         expr_var_names(target, out);
     }
@@ -7116,6 +7124,10 @@ fn pure_helper_names() -> BTreeSet<String> {
     .iter()
     .map(|s| (*s).to_string())
     .collect()
+}
+
+pub(crate) fn is_pure_helper(n: &str) -> bool {
+    pure_helper_names().contains(n)
 }
 
 /// Two derived reads through the same trailing index differ only by the offset
@@ -9982,8 +9994,9 @@ pub fn rewrite_expr(e: &Expr, f: &dyn Fn(Expr) -> Expr) -> Expr {
 pub struct PeekShadow {
     /// The buffer, as the backend's [`NameMap`] spells it.
     pub buf: String,
-    /// Local holding the targeted slot. The backend seeds it with an index no
-    /// read can produce, so a store that did not run never matches a read.
+    /// Local holding the targeted slot, empty where no read compares with it. The
+    /// backend seeds it with an index no read can produce, so a store that did
+    /// not run never matches a read.
     pub slot_var: String,
     /// Local holding the value the store would have written.
     pub val_var: String,
@@ -9991,11 +10004,15 @@ pub struct PeekShadow {
     pub int_elem: bool,
 }
 
+/// What the name of a [`PeekShadow::val_var`] starts with.
+pub(crate) const PEEK_VALUE: &str = "pkVal";
+
 /// Whether shadow `k` declares its slot local: two shadows may share one, and
 /// the first that names it declares it.
 #[must_use]
 pub fn declares_slot(shadows: &[PeekShadow], k: usize) -> bool {
-    !shadows[..k].iter().any(|sh| sh.slot_var == shadows[k].slot_var)
+    let slot = &shadows[k].slot_var;
+    !slot.is_empty() && !shadows[..k].iter().any(|sh| sh.slot_var == *slot)
 }
 
 /// A transition rewritten to commit nothing, with the locals it needs.
@@ -10741,8 +10758,8 @@ pub fn purge_dead_temp_stores(
 /// any handle buffer — see [`PeekShadow`].
 ///
 /// A store a later load could reach becomes a shadow, and that load a select,
-/// unless the load provably misses the store's slot; a shadow whose store did
-/// not run holds a slot no load matches. A missing proof costs speed; a wrong
+/// or the value itself where it provably reads that slot; a shadow whose store
+/// did not run holds a slot no load matches. A missing proof costs speed; a wrong
 /// one peeks a stale value silently.
 ///
 /// # Errors
@@ -10803,6 +10820,7 @@ fn peek_with(
         .map(|(n, _)| n.clone())
         .filter(|n| buffer_is_read(transition, n))
         .collect();
+    let transition = &peel_last_bar(transition, &shadowed, &|_| false)[..];
     let mut rw = PeekRewrite {
         bufs: &bufs,
         shadowed: &shadowed,
@@ -10815,6 +10833,7 @@ fn peek_with(
         slot_owners: Vec::new(),
         cond_depth: 0,
         slot_exprs: Vec::new(),
+        ran: Vec::new(),
         ranges: Vec::new(),
         out: PeekTransition::default(),
     };
@@ -10846,6 +10865,16 @@ fn prune_dead_shadows(out: &mut PeekTransition) {
         .into_iter()
         .partition(|sh| uses.get(&sh.val_var).copied().unwrap_or(0) > 1);
     out.shadows = live;
+    let compared = |slot: &String| {
+        let stores = count_stores(&out.body, slot);
+        uses.get(slot).copied().unwrap_or(0) > stores
+    };
+    let unread: BTreeSet<String> = out.shadows.iter().map(|sh| sh.slot_var.clone()).filter(|s| !compared(s)).collect();
+    for sh in &mut out.shadows {
+        if unread.contains(&sh.slot_var) {
+            sh.slot_var.clear();
+        }
+    }
     let live_slots: BTreeSet<&String> = out.shadows.iter().map(|sh| &sh.slot_var).collect();
     let dead: BTreeSet<String> = dead
         .iter()
@@ -10853,6 +10882,7 @@ fn prune_dead_shadows(out: &mut PeekTransition) {
             let slot = (!live_slots.contains(&sh.slot_var)).then(|| sh.slot_var.clone());
             std::iter::once(sh.val_var.clone()).chain(slot)
         })
+        .chain(unread)
         .collect();
     if !dead.is_empty() {
         out.body = drop_assignments_to(&out.body, &dead);
@@ -10862,16 +10892,20 @@ fn prune_dead_shadows(out: &mut PeekTransition) {
     let mut rename: BTreeMap<String, String> = BTreeMap::new();
     let mut slots = 0;
     for (k, sh) in out.shadows.iter_mut().enumerate() {
-        let slot = rename
-            .entry(sh.slot_var.clone())
-            .or_insert_with(|| {
-                slots += 1;
-                format!("pkSlot{}", slots - 1)
-            })
-            .clone();
-        rename.insert(sh.val_var.clone(), format!("pkVal{k}"));
+        let slot = if sh.slot_var.is_empty() {
+            String::new()
+        } else {
+            rename
+                .entry(sh.slot_var.clone())
+                .or_insert_with(|| {
+                    slots += 1;
+                    format!("pkSlot{}", slots - 1)
+                })
+                .clone()
+        };
+        rename.insert(sh.val_var.clone(), format!("{PEEK_VALUE}{k}"));
         sh.slot_var = slot;
-        sh.val_var = format!("pkVal{k}");
+        sh.val_var = format!("{PEEK_VALUE}{k}");
     }
     out.body = rewrite_stmts(
         &out.body,
@@ -10881,6 +10915,16 @@ fn prune_dead_shadows(out: &mut PeekTransition) {
         },
         &|s| Some(s),
     );
+}
+
+fn count_stores(stmts: &[Statement], name: &str) -> usize {
+    stmts
+        .iter()
+        .map(|s| {
+            let own = usize::from(matches!(s, Statement::Assign { target: Expr::Var(v), .. } if v == name));
+            own + nested_bodies(s).0.iter().map(|b| count_stores(b, name)).sum::<usize>()
+        })
+        .sum()
 }
 
 /// Every statement except an assignment whose target is one of `names`, with
@@ -11024,6 +11068,109 @@ fn names_written(stmts: &[Statement]) -> BTreeSet<String> {
     out
 }
 
+/// `list` with each rescan up to the bar just stored split before that bar: only
+/// the last pass can load its slot, so the others need no test for it. Not for a
+/// counted loop, a rare rebuild whose second body slows the path that skips it.
+/// `read_later`: whether what runs after `list` reads a name `list` left there.
+fn peel_last_bar(list: &[Statement], shadowed: &BTreeSet<String>, read_later: &dyn Fn(&str) -> bool) -> Vec<Statement> {
+    list.iter()
+        .enumerate()
+        .map(|(k, s)| {
+            let rest = &list[k + 1..];
+            let after = |v: &str| read_next(rest, v).unwrap_or_else(|| read_later(v));
+            let inner = |b: &[Statement]| peel_last_bar(b, shadowed, &after);
+            match s {
+                Statement::Block { body } => Statement::Block { body: inner(body) },
+                Statement::If { condition, then_body, else_body, cond_comments } => Statement::If {
+                    condition: condition.clone(),
+                    then_body: inner(then_body),
+                    else_body: inner(else_body),
+                    cond_comments: cond_comments.clone(),
+                },
+                _ => peeled(s, shadowed, &after).unwrap_or_else(|| s.clone()),
+            }
+        })
+        .collect()
+}
+
+/// Whether `list` reads `v` before it writes it, over every path; `None` where
+/// some path does neither.
+fn read_next(list: &[Statement], v: &str) -> Option<bool> {
+    let named = |e: &Expr| {
+        let mut names = BTreeSet::new();
+        expr_var_names(e, &mut names);
+        names.contains(v)
+    };
+    list.iter().find_map(|s| match s {
+        Statement::Assign { target: Expr::Var(t), value, compound: false } => (named(value) || t == v).then(|| named(value)),
+        Statement::Block { body } => read_next(body, v),
+        Statement::If { condition, .. } if named(condition) => Some(true),
+        Statement::If { then_body, else_body, .. } => match (read_next(then_body, v), read_next(else_body, v)) {
+            (Some(true), _) | (_, Some(true)) => Some(true),
+            (Some(false), Some(false)) => Some(false),
+            _ => None,
+        },
+        _ => {
+            let mut mentioned = BTreeSet::new();
+            stmt_var_names(s, &mut mentioned);
+            mentioned.contains(v).then_some(true)
+        }
+    })
+}
+
+/// `s` with its last pass apart, where `s` is `while (++j <= T)` and loads
+/// `shadowed` buffers at `j & M` alone.
+fn peeled(s: &Statement, shadowed: &BTreeSet<String>, read_after: &dyn Fn(&str) -> bool) -> Option<Statement> {
+    let Statement::While { condition: Expr::BinOp(step, BinOp::LessEq, last), body } = s else { return None };
+    let Expr::PreIncrement(j) = step.as_ref() else { return None };
+    let short = Statement::While { condition: Expr::BinOp(step.clone(), BinOp::Less, last.clone()), body: body.clone() };
+    let Expr::Var(name) = j.as_ref() else { return None };
+    let leaves = |s: &Statement| matches!(s, Statement::Break | Statement::Continue | Statement::Return { .. });
+    let mut whole = true;
+    for_each_stmt(body, &mut |s| whole &= !leaves(s));
+    let mut masks = BTreeSet::new();
+    let mut fixed = BTreeSet::from([name.clone()]);
+    expr_var_names(last, &mut fixed);
+    for st in body {
+        walk_stmt_exprs(st, &mut |top| {
+            walk_expr(top, &mut |e| {
+                if let Expr::ArrayAccess(b, idx) = e {
+                    if shadowed.contains(b) {
+                        match idx.as_ref() {
+                            Expr::BinOp(l, BinOp::BitwiseAnd, m) if l == j && is_scalar_arith(m) => {
+                                expr_var_names(m, &mut fixed);
+                                masks.insert(format!("{m:?}"));
+                            }
+                            _ => whole = false,
+                        }
+                    }
+                }
+            });
+        });
+    }
+    if !whole || masks.is_empty() || !is_scalar_arith(last) || !names_written(body).is_disjoint(&fixed) || read_after(name) {
+        return None;
+    }
+    let at_last = rewrite_stmts(
+        body,
+        &|e| match e {
+            Expr::ArrayAccess(b, idx) if shadowed.contains(&b) => match *idx {
+                Expr::BinOp(_, op, m) => Expr::ArrayAccess(b, Box::new(Expr::BinOp(last.clone(), op, m))),
+                other => Expr::ArrayAccess(b, Box::new(other)),
+            },
+            other => other,
+        },
+        &Some,
+    );
+    let last_pass = Statement::If {
+        condition: Expr::BinOp(j.clone(), BinOp::LessEq, last.clone()),
+        then_body: at_last,
+        else_body: Vec::new(),
+        cond_comments: Vec::new(),
+    };
+    Some(Statement::Block { body: vec![short, last_pass] })
+}
+
 /// `(j, L, U)` for `for (j = L; j < U; j += 1)` whose body never writes `j`.
 /// `U` may still move: a slot equal to it is trusted only because entering the
 /// loop forgot every slot naming something the loop writes. The IR spells
@@ -11078,8 +11225,10 @@ struct PeekRewrite<'a> {
     /// Per shadow, the index expression its store used, while it is a pure
     /// function of scalars nothing has reassigned since; `None` once it is not.
     slot_exprs: Vec<Option<Expr>>,
+    /// Per shadow, whether its store has run wherever the walk now stands.
+    ran: Vec<bool>,
     /// The enclosing [`counted_range`]s, innermost last.
-    ranges: Vec<(String, Expr, Expr)>,
+    ranges: Vec<(String, Option<Expr>, Expr)>,
     out: PeekTransition,
 }
 
@@ -11118,6 +11267,14 @@ impl PeekRewrite<'_> {
         out
     }
 
+    /// Statements that may not run: past them, no store of theirs is sure to have.
+    fn maybe(&mut self, list: &[Statement]) -> Vec<Statement> {
+        let known = self.ran.len();
+        let out = self.stmts(list);
+        self.ran[known..].fill(false);
+        out
+    }
+
     fn forget_idx_temps(&mut self, written: &BTreeSet<String>) {
         forget_reading(&mut self.idx_temps, written);
     }
@@ -11130,7 +11287,7 @@ impl PeekRewrite<'_> {
         let mut out = Vec::with_capacity(arms.len());
         for arm in arms {
             self.armed.clone_from(&entry);
-            out.push(self.stmts(arm));
+            out.push(self.maybe(arm));
             self.end_scope(arm);
             for (k, v) in std::mem::take(&mut self.armed) {
                 let e = merged.entry(k).or_default();
@@ -11180,16 +11337,33 @@ impl PeekRewrite<'_> {
             Statement::Expr(e) => Statement::Expr(self.expr(e)),
             Statement::While { condition, body } => {
                 self.forget_written(s);
-                Statement::While { condition: self.conditional_expr(condition), body: self.stmts(body) }
+                let range = match condition {
+                    Expr::BinOp(l, BinOp::Less, below) if is_scalar_arith(below) => match l.as_ref() {
+                        Expr::PreIncrement(j) => match j.as_ref() {
+                            Expr::Var(j) if !names_written(body).contains(j) => Some((j.clone(), None, (**below).clone())),
+                            _ => None,
+                        },
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                let condition = self.conditional_expr(condition);
+                let pushed = range.is_some();
+                self.ranges.extend(range);
+                let body = self.maybe(body);
+                if pushed {
+                    self.ranges.pop();
+                }
+                Statement::While { condition, body }
             }
             Statement::DoWhile { condition, body } => {
                 self.forget_written(s);
-                Statement::DoWhile { condition: self.conditional_expr(condition), body: self.stmts(body) }
+                Statement::DoWhile { condition: self.conditional_expr(condition), body: self.maybe(body) }
             }
             Statement::For { var, count, body } => {
                 self.reassigned(var);
                 self.forget_written(s);
-                Statement::For { var: var.clone(), count: self.expr(count), body: self.stmts(body) }
+                Statement::For { var: var.clone(), count: self.expr(count), body: self.maybe(body) }
             }
             Statement::ForC { init, condition, update, body } => {
                 self.forget_written(s);
@@ -11240,7 +11414,7 @@ impl PeekRewrite<'_> {
         let sh = PeekShadow {
             buf: buf.to_string(),
             slot_var: owner.map_or_else(|| format!("pkSlot{k}"), |j| self.out.shadows[j].slot_var.clone()),
-            val_var: format!("pkVal{k}"),
+            val_var: format!("{PEEK_VALUE}{k}"),
             int_elem: self.bufs[buf],
         };
         let mut stmts = Vec::with_capacity(2);
@@ -11257,6 +11431,7 @@ impl PeekRewrite<'_> {
         stmts.push(Statement::Assign { target: Expr::Var(sh.val_var.clone()), value, compound: false });
         self.out.shadows.push(sh);
         self.slot_exprs.push(slot_expr);
+        self.ran.push(true);
         self.armed.entry(buf.to_string()).or_default().push(k);
         Statement::Block { body: stmts }
     }
@@ -11285,8 +11460,8 @@ impl PeekRewrite<'_> {
         let update = Box::new(self.stmt(update));
         self.cond_depth -= 1;
         let pushed = range.is_some();
-        self.ranges.extend(range);
-        let body = self.stmts(body);
+        self.ranges.extend(range.map(|(j, from, below)| (j, Some(from), below)));
+        let body = self.maybe(body);
         if pushed {
             self.ranges.pop();
         }
@@ -11316,16 +11491,25 @@ impl PeekRewrite<'_> {
 
     /// A load that cannot land on shadow `k`'s slot, so its select would never
     /// pick the shadow though a compiler keeps it: `buf[j]` inside
-    /// `for (j = L; j < U; ...)` with `U` being the slot or `L` one past it.
+    /// `for (j = L; j < U; ...)` with `U` being the slot or `L` one past it, or
+    /// `buf[j & M]` in `while (++j < U)` with the slot `U & M`. A bar before `U` masks to that
+    /// slot only once the store took its place, and the update, which stores
+    /// first too, would then load the wrong bar.
     fn slot_excluded(&self, idx: &Expr, k: usize) -> bool {
-        let (Expr::Var(j), Some(Some(slot))) = (idx, self.slot_exprs.get(k)) else {
+        let Some(Some(slot)) = self.slot_exprs.get(k) else {
             return false;
         };
-        let Some((_, from, below)) = self.ranges.iter().rev().find(|(v, _, _)| v == j) else {
-            return false;
-        };
-        let after = Expr::BinOp(Box::new(slot.clone()), BinOp::Add, Box::new(Expr::IntLiteral(1)));
-        below == slot || *from == after
+        let range = |j: &str| self.ranges.iter().rev().find(|(v, _, _)| v == j);
+        match (idx, slot) {
+            (Expr::Var(j), _) => range(j).is_some_and(|(_, from, below)| {
+                let after = Expr::BinOp(Box::new(slot.clone()), BinOp::Add, Box::new(Expr::IntLiteral(1)));
+                below == slot || *from == Some(after)
+            }),
+            (Expr::BinOp(j, BinOp::BitwiseAnd, m), Expr::BinOp(at, BinOp::BitwiseAnd, slot_mask)) if m == slot_mask => {
+                matches!(j.as_ref(), Expr::Var(j) if range(j).is_some_and(|(_, from, below)| from.is_none() && below == at.as_ref()))
+            }
+            _ => false,
+        }
     }
 
     fn never_lands(&self, load: &Expr, k: usize) -> bool {
@@ -11333,6 +11517,15 @@ impl PeekRewrite<'_> {
             return false;
         };
         self.unshadowed.iter().any(|(l, s)| l == load && s == slot)
+    }
+
+    /// The last of `armed` whose store ran at the slot `idx` loads: the load is
+    /// that store's value unless a later one hits, so it and those before it go.
+    fn take_landed(&self, armed: &mut Vec<usize>, idx: &Expr) -> Option<usize> {
+        let at = armed
+            .iter()
+            .rposition(|&k| self.ran[k] && !self.out.shadows[k].int_elem && self.slot_exprs[k].as_ref() == Some(idx))?;
+        armed.drain(..=at).next_back()
     }
 
     /// An index as the SLOT type — what the subscript would coerce it to.
@@ -11353,15 +11546,19 @@ impl PeekRewrite<'_> {
         out
     }
 
-    /// Replace every load a store could reach with a select on that store's
-    /// shadow. The array access stays the `then` arm so the operand keeps the
-    /// type every classifier gives it today — an FMA site decided on the
-    /// original expression is decided the same way here.
+    /// Replace every load a store could reach with that store's shadow. A
+    /// select's `then` arm stays the array access, so that an FMA site is decided
+    /// as it is on the original expression.
+    #[allow(clippy::too_many_lines)]
     fn expr(&mut self, e: &Expr) -> Expr {
         match e {
             Expr::ArrayAccess(name, idx) => {
                 let mut armed = self.armed.get(name).cloned().unwrap_or_default();
                 armed.retain(|&k| !self.slot_excluded(idx, k) && !self.never_lands(e, k));
+                let landed = self.take_landed(&mut armed, idx);
+                if let (Some(k), true) = (landed, armed.is_empty()) {
+                    return Expr::Var(self.out.shadows[k].val_var.clone());
+                }
                 let idx = self.expr(idx);
                 if armed.is_empty() {
                     return Expr::ArrayAccess(name.clone(), Box::new(idx));
@@ -11402,7 +11599,10 @@ impl PeekRewrite<'_> {
                 } else {
                     idx
                 };
-                let mut out = Expr::ArrayAccess(name.clone(), Box::new(idx.clone()));
+                let mut out = match landed {
+                    Some(k) => Expr::Var(self.out.shadows[k].val_var.clone()),
+                    None => Expr::ArrayAccess(name.clone(), Box::new(idx.clone())),
+                };
                 for k in armed {
                     let sh = &self.out.shadows[k];
                     out = Expr::Ternary(
@@ -11989,7 +12189,80 @@ mod tests {
             buf_store("buf", Expr::Var("pos2".into()), Expr::Var("bar2".into())),
         ]);
         assert_eq!(out.shadows.len(), 1, "only the carried store keeps a shadow: {:?}", out.shadows);
-        assert_eq!(out.shadows[0].slot_var, "pkSlot0");
+        assert_eq!(out.shadows[0].slot_var, "", "its one load lands on it: nothing compares a slot");
+        assert!(!declares_slot(&out.shadows, 0));
+    }
+
+    #[test]
+    fn a_load_of_the_slot_just_stored_is_the_value_only_where_the_store_ran_there() {
+        let v = |n: &str| Expr::Var(n.into());
+        let set = |n: &str, e: Expr| Statement::Assign { target: Expr::Var(n.into()), value: e, compound: false };
+        let read = || set("x", Expr::ArrayAccess("buf".into(), Box::new(Expr::Var("pos".into()))));
+        let store = |at: &str| buf_store("buf", Expr::Var(at.into()), Expr::Var("bar".into()));
+        let iff = |body: Vec<Statement>| Statement::If { condition: Expr::Var("go".into()), then_body: body, else_body: Vec::new(), cond_comments: Vec::new() };
+        let selects = |list: &[Statement]| {
+            let mut n = 0;
+            for st in &pk(list).body {
+                walk_stmt_exprs(st, &mut |top| walk_expr(top, &mut |e| n += usize::from(matches!(e, Expr::Ternary(..)))));
+            }
+            n
+        };
+        assert_eq!(selects(&[store("pos"), read()]), 0);
+        assert_eq!(selects(&[store("pos"), iff(vec![read()])]), 0);
+        assert_eq!(selects(&[iff(vec![store("pos"), read()])]), 0);
+        assert_eq!(selects(&[iff(vec![store("pos")]), read()]), 1, "the store may not have run");
+        assert_eq!(selects(&[store("pos"), set("pos", v("q")), read()]), 1, "the slot moved");
+        assert_eq!(selects(&[store("pos"), store("other"), read()]), 1, "the later store may hit it");
+        assert_eq!(selects(&[store("other"), store("pos"), read()]), 0, "the later store hits it");
+        let ints = peek_transition(&[store("pos"), read()], &[("buf".to_string(), true)], &[], None).expect("peekable");
+        assert_eq!(ints.shadows[0].slot_var, "pkSlot0", "an integer value would lose its type");
+    }
+
+    #[test]
+    fn a_loop_up_to_the_stored_bar_tests_for_it_in_no_pass() {
+        let v = |n: &str| Expr::Var(n.into());
+        let bin = |a: Expr, op: BinOp, b: Expr| Expr::BinOp(Box::new(a), op, Box::new(b));
+        let set = |n: &str, e: Expr| Statement::Assign { target: Expr::Var(n.into()), value: e, compound: false };
+        let at = |i: Expr| Expr::ArrayAccess("buf".into(), Box::new(bin(i, BinOp::BitwiseAnd, v("mask"))));
+        let store = || buf_store("buf", bin(v("today"), BinOp::BitwiseAnd, v("mask")), v("bar"));
+        let up_to = |last: &str, body: Vec<Statement>| Statement::While {
+            condition: bin(Expr::PreIncrement(Box::new(v("i"))), BinOp::LessEq, v(last)),
+            body,
+        };
+        let counted = |body: Vec<Statement>| Statement::ForC {
+            init: Box::new(set("i", v("start"))),
+            condition: bin(v("i"), BinOp::LessEq, v("today")),
+            update: Box::new(set("i", bin(v("i"), BinOp::Add, Expr::IntLiteral(1)))),
+            body,
+        };
+        // How many loops the peek holds, and how many selects.
+        let shape = |list: &[Statement]| {
+            let (mut loops, mut selects) = (0, 0);
+            for_each_stmt(&pk(list).body, &mut |st| {
+                loops += usize::from(matches!(st, Statement::While { condition: Expr::BinOp(_, BinOp::Less, _), .. }));
+            });
+            for st in &pk(list).body {
+                walk_stmt_exprs(st, &mut |top| walk_expr(top, &mut |e| selects += usize::from(matches!(e, Expr::Ternary(..)))));
+            }
+            (loops, selects)
+        };
+        let scan = || vec![set("x", bin(v("x"), BinOp::Add, at(v("i"))))];
+        let iff = |body: Vec<Statement>| Statement::If { condition: v("go"), then_body: body, else_body: Vec::new(), cond_comments: Vec::new() };
+        assert_eq!(shape(&[store(), up_to("today", scan())]), (1, 0));
+        assert_eq!(shape(&[store(), counted(scan())]), (0, 1), "a rebuild stays whole");
+        assert_eq!(shape(&[store(), iff(vec![up_to("today", scan())]), iff(vec![set("i", v("start")), up_to("today", scan())])]), (2, 0));
+
+        assert_eq!(shape(&[store(), up_to("today", scan()), set("y", v("i"))]), (0, 1), "the counter is read later");
+        assert_eq!(shape(&[store(), iff(vec![up_to("today", scan())]), up_to("today", scan())]), (1, 1), "by the next loop");
+        assert_eq!(shape(&[store(), up_to("today", vec![scan().remove(0), iff(vec![Statement::Break])])]), (0, 1));
+        assert_eq!(shape(&[store(), up_to("today", vec![scan().remove(0), set("i", v("j"))])]), (0, 1));
+        assert_eq!(shape(&[store(), up_to("today", vec![set("x", bin(at(v("i")), BinOp::Add, at(v("j"))))])]), (0, 2), "another index");
+        assert_eq!(shape(&[store(), up_to("other", scan())]), (1, 2), "not the bar the store wrote");
+        let below = |body: Vec<Statement>| Statement::While { condition: bin(Expr::PreIncrement(Box::new(v("i"))), BinOp::Less, v("today")), body };
+        assert_eq!(shape(&[store(), below(scan())]), (1, 0));
+        assert_eq!(shape(&[store(), below(vec![set("i", v("today")), scan().remove(0)])]), (1, 1), "the body moves the counter");
+        let other_mask = Expr::ArrayAccess("buf".into(), Box::new(bin(v("i"), BinOp::BitwiseAnd, v("mask2"))));
+        assert_eq!(shape(&[store(), below(vec![set("x", other_mask)])]), (1, 1), "another mask");
     }
 
     /// A `for` the deletion empties but cannot drop — something else reads the

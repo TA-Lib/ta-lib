@@ -471,7 +471,7 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class DpoStream {
-      private int optInTimePeriod;
+      private double optInTimePeriodReal;
       private double periodTotal;
       private int smaLookback;
       private int resumIntervalMask;
@@ -529,7 +529,7 @@
       }
 
       private DpoStream( DpoStream other ) {
-         this.optInTimePeriod = other.optInTimePeriod;
+         this.optInTimePeriodReal = other.optInTimePeriodReal;
          this.periodTotal = other.periodTotal;
          this.smaLookback = other.smaLookback;
          this.resumIntervalMask = other.resumIntervalMask;
@@ -610,7 +610,7 @@
          double cur_outReal;
          double periodTotal = sp.periodTotal;
          sum = periodTotal + (inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]);
-         cur_outReal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx] - sum / (double)sp.optInTimePeriod;
+         cur_outReal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx] - sum / sp.optInTimePeriodReal;
          return cur_outReal;
       }
 
@@ -669,7 +669,7 @@
       int ringCapL_trailingIdx;
       sum = sp.periodTotal + (inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]);
       sp.periodTotal = sum;
-      sp.cur_outReal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx] - sum / (double)sp.optInTimePeriod;
+      sp.cur_outReal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx] - sum / sp.optInTimePeriodReal;
       ringCapL_dispIdx = sp.ringCap_dispIdx;
       ringPosL_dispIdx = sp.ringPos_dispIdx;
       sp.ring_dispIdx_inReal[ringPosL_dispIdx] = inReal;
@@ -791,7 +791,7 @@
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
       double[] capRing_trailingIdx_inReal = new double[allocN_trailingIdx];
       System.arraycopy(inReal, historyLen - cap_trailingIdx, capRing_trailingIdx_inReal, 0, cap_trailingIdx);
-      sp.optInTimePeriod = optInTimePeriod;
+      sp.optInTimePeriodReal = optInTimePeriod;
       sp.periodTotal = periodTotal;
       sp.smaLookback = smaLookback;
       sp.resumIntervalMask = resumInterval - 1;

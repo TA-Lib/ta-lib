@@ -32,8 +32,6 @@ export class VwmaStream {
   /** @internal */
   sumV: number = 0;
   /** @internal */
-  lookbackTotal: number = 0;
-  /** @internal */
   zeroCount: number = 0;
   /** @internal */
   resumIntervalMask: number = 0;
@@ -178,7 +176,6 @@ export class VwmaStream {
     c.optInTimePeriod = this.optInTimePeriod;
     c.sumPV = this.sumPV;
     c.sumV = this.sumV;
-    c.lookbackTotal = this.lookbackTotal;
     c.zeroCount = this.zeroCount;
     c.resumIntervalMask = this.resumIntervalMask;
     c.advancedCount = this.advancedCount;
@@ -242,7 +239,7 @@ function vwmaRefresh(sp: VwmaStream): number {
   u1 = 0.0;
   u2 = 0.0;
   u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
-  for (j = sp.lookbackTotal; j >= 1; j -= 1) {
+  for (j = sp.optInTimePeriod - 1; j >= 1; j -= 1) {
     pv = sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
     tempReal = t0 + pv;
     t0 = t1;
@@ -278,7 +275,7 @@ function vwmaRefresh2(sp: VwmaStream): number {
   u1 = 0.0;
   u2 = 0.0;
   u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
-  for (j = sp.lookbackTotal; j >= 1; j -= 1) {
+  for (j = sp.optInTimePeriod - 1; j >= 1; j -= 1) {
     pv = sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
     tempReal = t0 + pv;
     t0 = t1;
@@ -398,7 +395,6 @@ function vwmaOpenImpl(
     sp.optInTimePeriod = optInTimePeriod;
     sp.sumPV = 0;
     sp.sumV = 0;
-    sp.lookbackTotal = 0;
     sp.zeroCount = 0;
     sp.resumIntervalMask = 0;
     sp.advancedCount = 0;
@@ -466,7 +462,7 @@ function vwmaOpenImpl(
       u1 = 0.0;
       u2 = 0.0;
       u3 = inVolume[trailingIdx];
-      for (j = i - lookbackTotal; j < i; j += 1) {
+      for (j = i - (optInTimePeriod - 1); j < i; j += 1) {
         pv = inReal[j] * inVolume[j];
         tempReal = t0 + pv;
         t0 = t1;
@@ -507,7 +503,7 @@ function vwmaOpenImpl(
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
   const cap_trailingIdx = i - trailingIdx;
-  if (cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < lookbackTotal) {
+  if (cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < optInTimePeriod - 1) {
     return RetCode.INTERNAL_ERROR;
   }
   const allocN_trailingIdx = cap_trailingIdx > 0 ? cap_trailingIdx : 1;
@@ -518,7 +514,6 @@ function vwmaOpenImpl(
   sp.optInTimePeriod = optInTimePeriod;
   sp.sumPV = sumPV;
   sp.sumV = sumV;
-  sp.lookbackTotal = lookbackTotal;
   sp.zeroCount = zeroCount;
   sp.resumIntervalMask = (resumInterval - 1) | 0;
   sp.advancedCount = 0;

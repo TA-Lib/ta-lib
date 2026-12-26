@@ -531,7 +531,6 @@ struct TA_VWMA_Stream {
    int optInTimePeriod;
    double sumPV;
    double sumV;
-   int lookbackTotal;
    int zeroCount;
    int resumIntervalMask;
    int advancedCount;
@@ -576,7 +575,7 @@ static TA_COLD double TA_VWMA_Refresh( const struct TA_VWMA_Stream *sp )
    u1 = 0.0;
    u2 = 0.0;
    u3 = sp->ring_trailingIdx_inVolume[sp->ringPos_trailingIdx];
-   for( j = sp->lookbackTotal; j >= 1; j -= 1 )
+   for( j = sp->optInTimePeriod - 1; j >= 1; j -= 1 )
    {
       pv = sp->ring_trailingIdx_inReal[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j >= sp->ringCap_trailingIdx) ? sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j - sp->ringCap_trailingIdx : sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j] * sp->ring_trailingIdx_inVolume[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j >= sp->ringCap_trailingIdx) ? sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j - sp->ringCap_trailingIdx : sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j];
       tempReal = t0 + pv;
@@ -616,7 +615,7 @@ static TA_COLD double TA_VWMA_Refresh2( const struct TA_VWMA_Stream *sp )
    u1 = 0.0;
    u2 = 0.0;
    u3 = sp->ring_trailingIdx_inVolume[sp->ringPos_trailingIdx];
-   for( j = sp->lookbackTotal; j >= 1; j -= 1 )
+   for( j = sp->optInTimePeriod - 1; j >= 1; j -= 1 )
    {
       pv = sp->ring_trailingIdx_inReal[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j >= sp->ringCap_trailingIdx) ? sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j - sp->ringCap_trailingIdx : sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j] * sp->ring_trailingIdx_inVolume[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j >= sp->ringCap_trailingIdx) ? sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j - sp->ringCap_trailingIdx : sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j];
       tempReal = t0 + pv;
@@ -779,7 +778,7 @@ static TA_OPEN_INLINE TA_RetCode TA_VWMA_OpenBody( struct TA_VWMA_Stream **strea
       int j;
       int outIdx;
       int trailingIdx;
-      int lookbackTotal = 0;
+      int lookbackTotal;
       int zeroCount = 0;
       int resumInterval;
       int barsUntilResum;
@@ -838,7 +837,7 @@ static TA_OPEN_INLINE TA_RetCode TA_VWMA_OpenBody( struct TA_VWMA_Stream **strea
             u1 = 0.0;
             u2 = 0.0;
             u3 = inVolume[trailingIdx];
-            for( j = i - lookbackTotal; j < i; j += 1 )
+            for( j = i - (optInTimePeriod - 1); j < i; j += 1 )
             {
                pv = inReal[j] * inVolume[j];
                tempReal = t0 + pv;
@@ -889,13 +888,12 @@ static TA_OPEN_INLINE TA_RetCode TA_VWMA_OpenBody( struct TA_VWMA_Stream **strea
       sp->optInTimePeriod = optInTimePeriod;
       sp->sumPV = sumPV;
       sp->sumV = sumV;
-      sp->lookbackTotal = lookbackTotal;
       sp->zeroCount = zeroCount;
       sp->resumIntervalMask = resumInterval - 1;
       sp->advancedCount = 0;
       sp->ringCap_trailingIdx = (int)(i - trailingIdx);
       if( sp->ringCap_trailingIdx < 1 || sp->ringCap_trailingIdx > historyLen ) { TA_VWMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(395); }
-      if( sp->ringCap_trailingIdx < (int)(lookbackTotal) ) { TA_VWMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(581); }
+      if( sp->ringCap_trailingIdx < (int)(optInTimePeriod - 1) ) { TA_VWMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(581); }
       { size_t allocN = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
         sp->ring_trailingIdx_inReal = (double *)TA_Malloc( sizeof(double) * allocN );
         if( !sp->ring_trailingIdx_inReal ) { TA_VWMA_ReleaseImpl( sp ); return TA_ALLOC_ERR; }

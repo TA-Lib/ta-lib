@@ -647,13 +647,13 @@ func (sp *RVIStream) Update(inReal float64) (float64, error) {
 	sp.prevUp = math.FMA(sp.wBeta, sp.prevUp, float64(sp.wAlpha*upValue))
 	sp.prevDn = math.FMA(sp.wBeta, sp.prevDn, float64(sp.wAlpha*dnValue))
 	total = sp.prevUp + sp.prevDn
-	var _T10 float64
+	var _T7 float64
 	if total == 0.0 {
-		_T10 = 50.0
+		_T7 = 50.0
 	} else {
-		_T10 = float64(100.0 * (sp.prevUp / total))
+		_T7 = float64(100.0 * (sp.prevUp / total))
 	}
-	sp.cur_outReal = _T10
+	sp.cur_outReal = _T7
 	sp.today += 1
 	return sp.cur_outReal, nil
 }
@@ -690,26 +690,20 @@ func (sp *RVIStream) Peek(inReal float64) (float64, error) {
 	var pkVal0 float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inReal
-	var _T0 float64
-	if sp.today&sp.xMask != pkSlot0 {
-		_T0 = sp.x_inReal[sp.today&sp.xMask]
-	} else {
-		_T0 = pkVal0
-	}
-	tempReal = _T0 - shift
+	tempReal = pkVal0 - shift
 	periodTotal1 += tempReal
 	tempReal = float64(tempReal * tempReal)
 	periodTotal2 += tempReal
 	peakTotal2 = selF(periodTotal2 > peakTotal2, periodTotal2, peakTotal2)
 	meanValue1 = float64(periodTotal1 * sp.invPeriod)
 	variance = float64(periodTotal2*sp.invPeriod) - float64(meanValue1*meanValue1)
-	var _T1 float64
+	var _T0 float64
 	if trailingIdx&sp.xMask != pkSlot0 {
-		_T1 = sp.x_inReal[trailingIdx&sp.xMask]
+		_T0 = sp.x_inReal[trailingIdx&sp.xMask]
 	} else {
-		_T1 = pkVal0
+		_T0 = pkVal0
 	}
-	tempReal = _T1 - shift
+	tempReal = _T0 - shift
 	periodTotal1 -= tempReal
 	tempReal = float64(tempReal * tempReal)
 	periodTotal2 -= tempReal
@@ -722,13 +716,13 @@ func (sp *RVIStream) Peek(inReal float64) (float64, error) {
 		xMask = sp.xMask
 		x_inReal = sp.x_inReal
 		for j = windowStart; j <= today; j += 1 {
-			var _T2 float64
+			var _T1 float64
 			if j&xMask != pkSlot0 {
-				_T2 = x_inReal[j&xMask]
+				_T1 = x_inReal[j&xMask]
 			} else {
-				_T2 = pkVal0
+				_T1 = pkVal0
 			}
-			tempReal += _T2
+			tempReal += _T1
 		}
 		shift = float64(tempReal * sp.invPeriod)
 		periodTotal1 = 0.0
@@ -737,13 +731,13 @@ func (sp *RVIStream) Peek(inReal float64) (float64, error) {
 		xMask = sp.xMask
 		x_inReal = sp.x_inReal
 		for j = windowStart; j <= today; j += 1 {
-			var _T3 float64
+			var _T2 float64
 			if j&xMask != pkSlot0 {
-				_T3 = x_inReal[j&xMask]
+				_T2 = x_inReal[j&xMask]
 			} else {
-				_T3 = pkVal0
+				_T2 = pkVal0
 			}
-			tempReal = _T3 - shift
+			tempReal = _T2 - shift
 			periodTotal1 += tempReal
 			tempReal = float64(tempReal * tempReal)
 			periodTotal2 += tempReal
@@ -751,26 +745,20 @@ func (sp *RVIStream) Peek(inReal float64) (float64, error) {
 		meanValue1 = float64(periodTotal1 * sp.invPeriod)
 		variance = float64(periodTotal2*sp.invPeriod) - float64(meanValue1*meanValue1)
 		if variance < float64(1e-6*float64(periodTotal2*sp.invPeriod)) {
-			var _T4 float64
-			if sp.today&sp.xMask != pkSlot0 {
-				_T4 = sp.x_inReal[sp.today&sp.xMask]
-			} else {
-				_T4 = pkVal0
-			}
-			shift = _T4
+			shift = pkVal0
 			periodTotal1 = 0.0
 			periodTotal2 = 0.0
 			today = sp.today
 			xMask = sp.xMask
 			x_inReal = sp.x_inReal
 			for j = windowStart; j <= today; j += 1 {
-				var _T5 float64
+				var _T3 float64
 				if j&xMask != pkSlot0 {
-					_T5 = x_inReal[j&xMask]
+					_T3 = x_inReal[j&xMask]
 				} else {
-					_T5 = pkVal0
+					_T3 = pkVal0
 				}
-				tempReal = _T5 - shift
+				tempReal = _T3 - shift
 				periodTotal1 += tempReal
 				tempReal = float64(tempReal * tempReal)
 				periodTotal2 += tempReal
@@ -781,31 +769,25 @@ func (sp *RVIStream) Peek(inReal float64) (float64, error) {
 		if variance < float64(1e-12*float64(periodTotal2*sp.invPeriod)) {
 			variance = 0.0
 		}
-		var _T6 float64
+		var _T4 float64
 		if windowStart&sp.xMask != pkSlot0 {
-			_T6 = sp.x_inReal[windowStart&sp.xMask]
+			_T4 = sp.x_inReal[windowStart&sp.xMask]
 		} else {
-			_T6 = pkVal0
+			_T4 = pkVal0
 		}
-		tempReal = _T6 - shift
+		tempReal = _T4 - shift
 		periodTotal1 -= tempReal
 		tempReal = float64(tempReal * tempReal)
 		periodTotal2 -= tempReal
 	}
 	sigma = math.Sqrt(variance)
-	var _T7 float64
-	if sp.today&sp.xMask != pkSlot0 {
-		_T7 = sp.x_inReal[sp.today&sp.xMask]
-	} else {
-		_T7 = pkVal0
-	}
-	var _T8 float64
+	var _T5 float64
 	if (sp.today-1)&sp.xMask != pkSlot0 {
-		_T8 = sp.x_inReal[(sp.today-1)&sp.xMask]
+		_T5 = sp.x_inReal[(sp.today-1)&sp.xMask]
 	} else {
-		_T8 = pkVal0
+		_T5 = pkVal0
 	}
-	delta = _T7 - _T8
+	delta = pkVal0 - _T5
 	upValue = 0.0
 	dnValue = 0.0
 	if delta > 0.0 {
@@ -816,13 +798,13 @@ func (sp *RVIStream) Peek(inReal float64) (float64, error) {
 	prevUp = math.FMA(sp.wBeta, prevUp, float64(sp.wAlpha*upValue))
 	prevDn = math.FMA(sp.wBeta, prevDn, float64(sp.wAlpha*dnValue))
 	total = prevUp + prevDn
-	var _T9 float64
+	var _T6 float64
 	if total == 0.0 {
-		_T9 = 50.0
+		_T6 = 50.0
 	} else {
-		_T9 = float64(100.0 * (prevUp / total))
+		_T6 = float64(100.0 * (prevUp / total))
 	}
-	cur_outReal = _T9
+	cur_outReal = _T6
 	return cur_outReal, nil
 }
 
@@ -923,13 +905,13 @@ func (c *Core) rviOpenImpl(sp *RVIStream, inReal []float64, startIdx, optInTimeP
 		periodTotal1 += tempReal
 		tempReal = float64(tempReal * tempReal)
 		periodTotal2 += tempReal
-		var _T11 float64
+		var _T8 float64
 		if periodTotal2 > peakTotal2 {
-			_T11 = periodTotal2
+			_T8 = periodTotal2
 		} else {
-			_T11 = peakTotal2
+			_T8 = peakTotal2
 		}
-		peakTotal2 = _T11
+		peakTotal2 = _T8
 		meanValue1 = float64(periodTotal1 * invPeriod)
 		variance = float64(periodTotal2*invPeriod) - float64(meanValue1*meanValue1)
 		tempReal = inReal[trailingIdx] - shift
@@ -995,13 +977,13 @@ func (c *Core) rviOpenImpl(sp *RVIStream, inReal []float64, startIdx, optInTimeP
 		periodTotal1 += tempReal
 		tempReal = float64(tempReal * tempReal)
 		periodTotal2 += tempReal
-		var _T12 float64
+		var _T9 float64
 		if periodTotal2 > peakTotal2 {
-			_T12 = periodTotal2
+			_T9 = periodTotal2
 		} else {
-			_T12 = peakTotal2
+			_T9 = peakTotal2
 		}
-		peakTotal2 = _T12
+		peakTotal2 = _T9
 		meanValue1 = float64(periodTotal1 * invPeriod)
 		variance = float64(periodTotal2*invPeriod) - float64(meanValue1*meanValue1)
 		tempReal = inReal[trailingIdx] - shift
@@ -1065,13 +1047,13 @@ func (c *Core) rviOpenImpl(sp *RVIStream, inReal []float64, startIdx, optInTimeP
 		i -= 1
 	}
 	total = prevUp + prevDn
-	var _T13 float64
+	var _T10 float64
 	if total == 0.0 {
-		_T13 = 50.0
+		_T10 = 50.0
 	} else {
-		_T13 = float64(100.0 * (prevUp / total))
+		_T10 = float64(100.0 * (prevUp / total))
 	}
-	outReal[0*outStride] = _T13
+	outReal[0*outStride] = _T10
 	outIdx = 1
 	for today <= endIdx {
 		tempReal = inReal[today] - shift
@@ -1139,13 +1121,13 @@ func (c *Core) rviOpenImpl(sp *RVIStream, inReal []float64, startIdx, optInTimeP
 		prevUp = math.FMA(wBeta, prevUp, float64(wAlpha*upValue))
 		prevDn = math.FMA(wBeta, prevDn, float64(wAlpha*dnValue))
 		total = prevUp + prevDn
-		var _T14 float64
+		var _T11 float64
 		if total == 0.0 {
-			_T14 = 50.0
+			_T11 = 50.0
 		} else {
-			_T14 = float64(100.0 * (prevUp / total))
+			_T11 = float64(100.0 * (prevUp / total))
 		}
-		outReal[outIdx*outStride] = _T14
+		outReal[outIdx*outStride] = _T11
 		outIdx++
 		today += 1
 	}

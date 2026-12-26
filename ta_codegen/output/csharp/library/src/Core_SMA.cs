@@ -594,7 +594,6 @@ public partial class Core
    {
       internal int optInTimePeriod;
       internal double periodTotal;
-      internal int lookbackTotal;
       internal int resumIntervalMask;
       internal int advancedCount;
       internal int ringPos_trailingIdx;
@@ -649,7 +648,6 @@ public partial class Core
       {
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
-         this.lookbackTotal = other.lookbackTotal;
          this.resumIntervalMask = other.resumIntervalMask;
          this.advancedCount = other.advancedCount;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
@@ -774,7 +772,7 @@ public partial class Core
       t1 = 0.0;
       t2 = 0.0;
       t3 = (double)sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-      for( j = sp.lookbackTotal; j >= 1; j -= 1 ) {
+      for( j = (int)(sp.optInTimePeriod - 1); j >= 1; j -= 1 ) {
          tempReal = t0 + (double)sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
          t0 = t1;
          t1 = t2;
@@ -847,7 +845,6 @@ public partial class Core
          }
          sp.optInTimePeriod = optInTimePeriod;
          sp.periodTotal = 0.0;
-         sp.lookbackTotal = 0;
          sp.resumIntervalMask = 0;
          sp.advancedCount = 0;
          sp.ringPos_trailingIdx = 0;
@@ -901,7 +898,7 @@ public partial class Core
             t1 = 0.0;
             t2 = 0.0;
             t3 = (double)inReal[trailingIdx];
-            for( j = i - lookbackTotal; j < i; j += 1 ) {
+            for( j = i - (int)(optInTimePeriod - 1); j < i; j += 1 ) {
                tempReal = t0 + (double)inReal[j];
                t0 = t1;
                t1 = t2;
@@ -924,7 +921,7 @@ public partial class Core
       if( cap_trailingIdx < 1 || cap_trailingIdx > historyLen ) {
          return RetCode.InternalError;
       }
-      if( cap_trailingIdx < (int)(lookbackTotal) ) {
+      if( cap_trailingIdx < (int)((int)(optInTimePeriod - 1)) ) {
          return RetCode.InternalError;
       }
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
@@ -932,7 +929,6 @@ public partial class Core
       inReal.Slice(historyLen - cap_trailingIdx, cap_trailingIdx).CopyTo(capRing_trailingIdx_inReal);
       sp.optInTimePeriod = optInTimePeriod;
       sp.periodTotal = periodTotal;
-      sp.lookbackTotal = lookbackTotal;
       sp.resumIntervalMask = resumInterval - 1;
       sp.advancedCount = 0;
       sp.ringPos_trailingIdx = 0;
@@ -1066,7 +1062,7 @@ public partial class Core
          t1 = 0.0;
          t2 = 0.0;
          t3 = (double)tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
-         for( j = sp.lookbackTotal; j >= 1; j -= 1 ) {
+         for( j = (int)(sp.optInTimePeriod - 1); j >= 1; j -= 1 ) {
             tempReal = t0 + (double)tape[(tapeBase - j) & tapeMask];
             t0 = t1;
             t1 = t2;

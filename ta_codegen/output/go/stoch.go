@@ -527,36 +527,24 @@ func (sp *STOCHStream) Peek(inHigh, inLow, inClose float64) (float64, float64, e
 	pkVal0 = inHigh
 	pkVal1 = inLow
 	pkVal2 = inClose
-	var _T0 float64
-	if sp.today&sp.xMask != pkSlot0 {
-		_T0 = sp.x_inLow[sp.today&sp.xMask]
-	} else {
-		_T0 = pkVal1
-	}
-	tmp = _T0
+	tmp = pkVal1
 	if lowestIdx < sp.trailingIdx {
 		lowestIdx = sp.trailingIdx
-		var _T1 float64
+		var _T0 float64
 		if lowestIdx&sp.xMask != pkSlot0 {
-			_T1 = sp.x_inLow[lowestIdx&sp.xMask]
+			_T0 = sp.x_inLow[lowestIdx&sp.xMask]
 		} else {
-			_T1 = pkVal1
+			_T0 = pkVal1
 		}
-		lowest = _T1
+		lowest = _T0
 		i = lowestIdx
 		today = sp.today
 		xMask = sp.xMask
 		x_inLow = sp.x_inLow
 		i++
 	scan0:
-		if i <= today {
-			var _T2 float64
-			if i&xMask != pkSlot0 {
-				_T2 = x_inLow[i&xMask]
-			} else {
-				_T2 = pkVal1
-			}
-			tmp = _T2
+		if i < today {
+			tmp = x_inLow[i&xMask]
 			if tmp < lowest {
 				lowestIdx = i
 				lowest = tmp
@@ -566,39 +554,33 @@ func (sp *STOCHStream) Peek(inHigh, inLow, inClose float64) (float64, float64, e
 			i++
 			goto scan0
 		}
+		if i <= sp.today {
+			tmp = pkVal1
+			if tmp < lowest {
+				lowest = tmp
+			}
+		}
 	} else if tmp <= lowest {
 		lowest = tmp
 	}
-	var _T3 float64
-	if sp.today&sp.xMask != pkSlot0 {
-		_T3 = sp.x_inHigh[sp.today&sp.xMask]
-	} else {
-		_T3 = pkVal0
-	}
-	tmp = _T3
+	tmp = pkVal0
 	if highestIdx < sp.trailingIdx {
 		highestIdx = sp.trailingIdx
-		var _T4 float64
+		var _T1 float64
 		if highestIdx&sp.xMask != pkSlot0 {
-			_T4 = sp.x_inHigh[highestIdx&sp.xMask]
+			_T1 = sp.x_inHigh[highestIdx&sp.xMask]
 		} else {
-			_T4 = pkVal0
+			_T1 = pkVal0
 		}
-		highest = _T4
+		highest = _T1
 		i = highestIdx
 		today = sp.today
 		xMask = sp.xMask
 		x_inHigh = sp.x_inHigh
 		i++
 	scan1:
-		if i <= today {
-			var _T5 float64
-			if i&xMask != pkSlot0 {
-				_T5 = x_inHigh[i&xMask]
-			} else {
-				_T5 = pkVal0
-			}
-			tmp = _T5
+		if i < today {
+			tmp = x_inHigh[i&xMask]
 			if tmp > highest {
 				highestIdx = i
 				highest = tmp
@@ -608,17 +590,17 @@ func (sp *STOCHStream) Peek(inHigh, inLow, inClose float64) (float64, float64, e
 			i++
 			goto scan1
 		}
+		if i <= sp.today {
+			tmp = pkVal0
+			if tmp > highest {
+				highest = tmp
+			}
+		}
 	} else if tmp >= highest {
 		highest = tmp
 	}
 	if !isZeroScaled(highest-lowest, math.Abs(highest)+math.Abs(lowest)) {
-		var _T6 float64
-		if sp.today&sp.xMask != pkSlot0 {
-			_T6 = sp.x_inClose[sp.today&sp.xMask]
-		} else {
-			_T6 = pkVal2
-		}
-		cur_tempBuffer = float64((_T6 - lowest) / (highest - lowest) * 100.0)
+		cur_tempBuffer = float64((pkVal2 - lowest) / (highest - lowest) * 100.0)
 	} else {
 		cur_tempBuffer = 50.0
 	}
@@ -807,24 +789,24 @@ func (c *Core) stochOpenImpl(sp *STOCHStream, inHigh, inLow, inClose []float64, 
 		trailingIdx += 1
 		today += 1
 	}
-	sub0, _E7 := c.maOpenInternal(tempBuffer[:outIdx-1+1], slowKIdx, optInSlowK_Period, optInSlowK_MAType)
-	if _E7 != nil {
-		return _E7.(RetCode)
+	sub0, _E2 := c.maOpenInternal(tempBuffer[:outIdx-1+1], slowKIdx, optInSlowK_Period, optInSlowK_MAType)
+	if _E2 != nil {
+		return _E2.(RetCode)
 	}
-	_X9, _E9 := c.MA(int(slowKIdx), int(outIdx-1), tempBuffer, int(optInSlowK_Period), MAType(optInSlowK_MAType), tempBuffer)
-	if _E9 != nil {
-		return _E9.(RetCode)
+	_X4, _E4 := c.MA(int(slowKIdx), int(outIdx-1), tempBuffer, int(optInSlowK_Period), MAType(optInSlowK_MAType), tempBuffer)
+	if _E4 != nil {
+		return _E4.(RetCode)
 	}
-	*outBegIdx = int32(_X9.BegIdx)
-	*outNBElement = int32(_X9.NBElement)
+	*outBegIdx = int32(_X4.BegIdx)
+	*outNBElement = int32(_X4.NBElement)
 	if *outNBElement == 0 {
 		*outBegIdx = 0
 		*outNBElement = 0
 		return InsufficientHistory
 	}
-	sub1, _E8 := c.maOpenAndFillInternal(tempBuffer[:*outNBElement-1+1], 0, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, sc_outSlowD)
-	if _E8 != nil {
-		return _E8.(RetCode)
+	sub1, _E3 := c.maOpenAndFillInternal(tempBuffer[:*outNBElement-1+1], 0, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, sc_outSlowD)
+	if _E3 != nil {
+		return _E3.(RetCode)
 	}
 	copy(sc_outSlowK, tempBuffer[lookbackDSlow:lookbackDSlow+*outNBElement])
 	*outBegIdx = startIdx

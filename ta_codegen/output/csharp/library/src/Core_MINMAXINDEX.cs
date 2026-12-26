@@ -623,17 +623,23 @@ public partial class Core
          double pkVal0;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inReal;
-         tmpHigh = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0;
+         tmpHigh = pkVal0;
          tmpLow = tmpHigh;
          if( highestIdx < sp.trailingIdx ) {
             highestIdx = sp.trailingIdx;
             highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[highestIdx & sp.xMask] : pkVal0;
             i = highestIdx;
-            while( ++i <= sp.today ) {
-               tmpHigh = ((i & sp.xMask) != pkSlot0) ? sp.x_inReal[i & sp.xMask] : pkVal0;
+            while( ++i < sp.today ) {
+               tmpHigh = sp.x_inReal[i & sp.xMask];
                if( tmpHigh >= highest ) {
                   highestIdx = i;
                   highest = tmpHigh;
+               }
+            }
+            if( i <= sp.today ) {
+               tmpHigh = pkVal0;
+               if( tmpHigh >= highest ) {
+                  highestIdx = i;
                }
             }
          } else if( tmpHigh >= highest ) {
@@ -643,11 +649,17 @@ public partial class Core
             lowestIdx = sp.trailingIdx;
             lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[lowestIdx & sp.xMask] : pkVal0;
             i = lowestIdx;
-            while( ++i <= sp.today ) {
-               tmpLow = ((i & sp.xMask) != pkSlot0) ? sp.x_inReal[i & sp.xMask] : pkVal0;
+            while( ++i < sp.today ) {
+               tmpLow = sp.x_inReal[i & sp.xMask];
                if( tmpLow <= lowest ) {
                   lowestIdx = i;
                   lowest = tmpLow;
+               }
+            }
+            if( i <= sp.today ) {
+               tmpLow = pkVal0;
+               if( tmpLow <= lowest ) {
+                  lowestIdx = i;
                }
             }
          } else if( tmpLow <= lowest ) {

@@ -605,13 +605,7 @@ func (sp *BETAStream) Peek(inReal0, inReal1 float64) (float64, error) {
 	pkSlot0 = i & sp.xMask
 	pkVal0 = inReal0
 	pkVal1 = inReal1
-	var _T0 float64
-	if i&sp.xMask != pkSlot0 {
-		_T0 = sp.x_inReal0[i&sp.xMask]
-	} else {
-		_T0 = pkVal0
-	}
-	tmp_real = _T0
+	tmp_real = pkVal0
 	if last_price_x != 0.0 {
 		x = (tmp_real-last_price_x)/last_price_x - shift_x
 	} else {
@@ -619,13 +613,13 @@ func (sp *BETAStream) Peek(inReal0, inReal1 float64) (float64, error) {
 	}
 	pkIdx0 = i & sp.xMask
 	i++
-	var _T1 float64
+	var _T0 float64
 	if pkIdx0 != pkSlot0 {
-		_T1 = sp.x_inReal1[pkIdx0]
+		_T0 = sp.x_inReal1[pkIdx0]
 	} else {
-		_T1 = pkVal1
+		_T0 = pkVal1
 	}
-	tmp_real = _T1
+	tmp_real = _T0
 	if last_price_y != 0.0 {
 		y = (tmp_real-last_price_y)/last_price_y - shift_y
 	} else {
@@ -650,37 +644,37 @@ func (sp *BETAStream) Peek(inReal0, inReal1 float64) (float64, error) {
 		x_inReal1 = sp.x_inReal1
 		for j = windowStart; j < i; j += 1 {
 			if prev_x != 0.0 {
-				var _T2 float64
+				var _T1 float64
 				if j&xMask != pkSlot0 {
-					_T2 = x_inReal0[j&xMask]
+					_T1 = x_inReal0[j&xMask]
 				} else {
-					_T2 = pkVal0
+					_T1 = pkVal0
 				}
-				tmp_real += (_T2 - prev_x) / prev_x
+				tmp_real += (_T1 - prev_x) / prev_x
 			}
-			var _T3 float64
+			var _T2 float64
 			if j&xMask != pkSlot0 {
-				_T3 = x_inReal0[j&xMask]
+				_T2 = x_inReal0[j&xMask]
 			} else {
-				_T3 = pkVal0
+				_T2 = pkVal0
 			}
-			prev_x = _T3
+			prev_x = _T2
 			if prev_y != 0.0 {
-				var _T4 float64
+				var _T3 float64
 				if j&xMask != pkSlot0 {
-					_T4 = x_inReal1[j&xMask]
+					_T3 = x_inReal1[j&xMask]
 				} else {
-					_T4 = pkVal1
+					_T3 = pkVal1
 				}
-				shift_y += (_T4 - prev_y) / prev_y
+				shift_y += (_T3 - prev_y) / prev_y
 			}
-			var _T5 float64
+			var _T4 float64
 			if j&xMask != pkSlot0 {
-				_T5 = x_inReal1[j&xMask]
+				_T4 = x_inReal1[j&xMask]
 			} else {
-				_T5 = pkVal1
+				_T4 = pkVal1
 			}
-			prev_y = _T5
+			prev_y = _T4
 		}
 		shift_x = tmp_real / sp.n
 		shift_y = shift_y / sp.n
@@ -696,41 +690,41 @@ func (sp *BETAStream) Peek(inReal0, inReal1 float64) (float64, error) {
 		x_inReal1 = sp.x_inReal1
 		for j = windowStart; j < i; j += 1 {
 			if prev_x != 0.0 {
-				var _T6 float64
+				var _T5 float64
 				if j&xMask != pkSlot0 {
-					_T6 = x_inReal0[j&xMask]
+					_T5 = x_inReal0[j&xMask]
 				} else {
-					_T6 = pkVal0
+					_T5 = pkVal0
 				}
-				x = (_T6-prev_x)/prev_x - shift_x
+				x = (_T5-prev_x)/prev_x - shift_x
 			} else {
 				x = -shift_x
 			}
-			var _T7 float64
+			var _T6 float64
 			if j&xMask != pkSlot0 {
-				_T7 = x_inReal0[j&xMask]
+				_T6 = x_inReal0[j&xMask]
 			} else {
-				_T7 = pkVal0
+				_T6 = pkVal0
 			}
-			prev_x = _T7
+			prev_x = _T6
 			if prev_y != 0.0 {
-				var _T8 float64
+				var _T7 float64
 				if j&xMask != pkSlot0 {
-					_T8 = x_inReal1[j&xMask]
+					_T7 = x_inReal1[j&xMask]
 				} else {
-					_T8 = pkVal1
+					_T7 = pkVal1
 				}
-				y = (_T8-prev_y)/prev_y - shift_y
+				y = (_T7-prev_y)/prev_y - shift_y
 			} else {
 				y = -shift_y
 			}
-			var _T9 float64
+			var _T8 float64
 			if j&xMask != pkSlot0 {
-				_T9 = x_inReal1[j&xMask]
+				_T8 = x_inReal1[j&xMask]
 			} else {
-				_T9 = pkVal1
+				_T8 = pkVal1
 			}
-			prev_y = _T9
+			prev_y = _T8
 			S_xx += float64(x * x)
 			S_yy += float64(y * y)
 			S_xy += float64(x * y)

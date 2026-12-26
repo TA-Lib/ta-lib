@@ -164,10 +164,10 @@ export class CorrelStream {
     pkVal0 = inReal0;
     pkVal1 = inReal1;
     /* Add the incoming value, measured against the shift. */
-    x = (((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal0[sp.today & sp.xMask] : pkVal0) - shiftX;
+    x = pkVal0 - shiftX;
     sumX += x;
     sumX2 += x * x;
-    y = (((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal1[sp.today & sp.xMask] : pkVal1) - shiftY;
+    y = pkVal1 - shiftY;
     sumXY += x * y;
     sumY += y;
     sumY2 += y * y;
@@ -236,10 +236,10 @@ export class CorrelStream {
        */
       if (ssX < 1e-6 * sumX2 || ssY < 1e-6 * sumY2) {
         if (ssX < 1e-6 * sumX2) {
-          shiftX = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal0[sp.today & sp.xMask] : pkVal0;
+          shiftX = pkVal0;
         }
         if (ssY < 1e-6 * sumY2) {
-          shiftY = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal1[sp.today & sp.xMask] : pkVal1;
+          shiftY = pkVal1;
         }
         sumY2 = 0.0;
         sumX2 = sumY2;

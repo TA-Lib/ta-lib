@@ -599,15 +599,21 @@ public partial class Core
          double pkVal0;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inReal;
-         tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0;
+         tmp = pkVal0;
          if( highestIdx < sp.trailingIdx ) {
             highestIdx = sp.trailingIdx;
             highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[highestIdx & sp.xMask] : pkVal0;
             i = highestIdx;
-            while( ++i <= sp.today ) {
-               tmp = ((i & sp.xMask) != pkSlot0) ? sp.x_inReal[i & sp.xMask] : pkVal0;
+            while( ++i < sp.today ) {
+               tmp = sp.x_inReal[i & sp.xMask];
                if( tmp > highest ) {
                   highestIdx = i;
+                  highest = tmp;
+               }
+            }
+            if( i <= sp.today ) {
+               tmp = pkVal0;
+               if( tmp > highest ) {
                   highest = tmp;
                }
             }

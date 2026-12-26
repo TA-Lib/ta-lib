@@ -1343,7 +1343,6 @@
          double tmp;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
          int pkSlot0;
@@ -1355,34 +1354,16 @@
          pkVal1 = inLow;
          pkVal2 = inClose;
          /* Set the lowest low */
-         tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
+         tmp = pkVal1;
          if( lowestIdx < sp.trailingIdx ) {
-            lowestIdx = sp.trailingIdx;
-            lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
-            i = lowestIdx;
-            while( ++i <= sp.today ) {
-               tmp = ((i & sp.xMask) != pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
-               if( tmp < lowest ) {
-                  lowestIdx = i;
-                  lowest = tmp;
-               }
-            }
+            lowest = Core.stochPeekArmLowest(sp, inHigh, inLow, inClose);
          } else if( tmp <= lowest ) {
             lowest = tmp;
          }
          /* Set the highest high */
-         tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0;
+         tmp = pkVal0;
          if( highestIdx < sp.trailingIdx ) {
-            highestIdx = sp.trailingIdx;
-            highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
-            i = highestIdx;
-            while( ++i <= sp.today ) {
-               tmp = ((i & sp.xMask) != pkSlot0) ? sp.x_inHigh[i & sp.xMask] : pkVal0;
-               if( tmp > highest ) {
-                  highestIdx = i;
-                  highest = tmp;
-               }
-            }
+            highest = Core.stochPeekArmHighest(sp, inHigh, inLow, inClose);
          } else if( tmp >= highest ) {
             highest = tmp;
          }
@@ -1397,7 +1378,7 @@
           * [0,100] noise (issue #107 / STOCHRSI).
           */
          if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
-            cur_tempBuffer = ((((sp.today & sp.xMask) != pkSlot0) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
+            cur_tempBuffer = (pkVal2 - lowest) / (highest - lowest) * 100.0;
          } else {
             cur_tempBuffer = 50.0;
          }
@@ -1456,6 +1437,68 @@
       public double slowK;
       /** Signal line: SlowK smoothed by SlowD_Period MA. */
       public double slowD;
+   }
+   /* Apart from peek so that C2 inlines the rest of it where it is hot,
+      and drops the `out` of a stream that holds this one. */
+   private static double stochPeekArmLowest( StochStream sp, double inHigh, double inLow, double inClose )
+   {
+      double tmp;
+      int i;
+      double lowest;
+      int lowestIdx;
+      int pkSlot0;
+      double pkVal1;
+      pkSlot0 = sp.today & sp.xMask;
+      pkVal1 = inLow;
+      tmp = pkVal1;
+      lowestIdx = sp.trailingIdx;
+      lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
+      i = lowestIdx;
+      while( ++i < sp.today ) {
+         tmp = sp.x_inLow[i & sp.xMask];
+         if( tmp < lowest ) {
+            lowestIdx = i;
+            lowest = tmp;
+         }
+      }
+      if( i <= sp.today ) {
+         tmp = pkVal1;
+         if( tmp < lowest ) {
+            lowest = tmp;
+         }
+      }
+      return lowest;
+   }
+   /* Apart from peek so that C2 inlines the rest of it where it is hot,
+      and drops the `out` of a stream that holds this one. */
+   private static double stochPeekArmHighest( StochStream sp, double inHigh, double inLow, double inClose )
+   {
+      double tmp;
+      double highest;
+      int highestIdx;
+      int i;
+      int pkSlot0;
+      double pkVal0;
+      pkSlot0 = sp.today & sp.xMask;
+      pkVal0 = inHigh;
+      tmp = pkVal0;
+      highestIdx = sp.trailingIdx;
+      highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
+      i = highestIdx;
+      while( ++i < sp.today ) {
+         tmp = sp.x_inHigh[i & sp.xMask];
+         if( tmp > highest ) {
+            highestIdx = i;
+            highest = tmp;
+         }
+      }
+      if( i <= sp.today ) {
+         tmp = pkVal0;
+         if( tmp > highest ) {
+            highest = tmp;
+         }
+      }
+      return highest;
    }
    private static void stochStepImpl( StochStream sp, double inHigh, double inLow, double inClose )
    {

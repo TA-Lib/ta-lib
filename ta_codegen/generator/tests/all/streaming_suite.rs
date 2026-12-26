@@ -86,7 +86,7 @@ fn sma_stream(edit: Option<(&str, &str)>) -> FuncDef {
     func.resolved_for(ir::Lang::C).into_owned()
 }
 
-const SMA_RESUM_LOOP: &str = "for( j = i - lookbackTotal; j < i; j++ )";
+const SMA_RESUM_LOOP: &str = "for( j = i - (size_t)(optInTimePeriod-1); j < i; j++ )";
 
 #[test]
 fn sma_is_t3_ring() {
@@ -99,7 +99,7 @@ fn sma_is_t3_ring() {
 
 #[test]
 fn sma_resum_window_is_served_by_its_plain_ring() {
-    // The re-sum reads offsets lookbackTotal..1, all bars the leaving-value
+    // The re-sum reads offsets period-1..1, all bars the leaving-value
     // ring already holds: one buffer, and the tape frame still accepts it.
     let f = sma_stream(None);
     let m = streaming::analyze_with(&f, lookup()).expect("SMA analyzes");
@@ -130,7 +130,7 @@ fn a_plain_ring_refuses_a_window_deeper_than_its_lag() {
 #[test]
 fn a_plain_ring_refuses_a_window_reading_the_current_bar() {
     // A `back == 0` ring stores the bar after the body, so offset 0 is not in it.
-    let f = sma_stream(Some((SMA_RESUM_LOOP, "for( j = i - lookbackTotal; j <= i; j++ )")));
+    let f = sma_stream(Some((SMA_RESUM_LOOP, "for( j = i - (size_t)(optInTimePeriod-1); j <= i; j++ )")));
     let m = streaming::analyze_with(&f, lookup()).expect("offset-0 SMA analyzes");
     assert_eq!(m.windows().iter().map(|w| (w.var.as_str(), w.min_off)).collect::<Vec<_>>(), [("j", 0)]);
     assert!(m.rings().iter().all(|r| r.served.is_empty()));

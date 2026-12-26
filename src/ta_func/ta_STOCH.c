@@ -1408,7 +1408,6 @@ TA_LIB_API TA_RetCode TA_STOCH_Peek( const TA_STOCH_Stream *stream, double inHig
    int i;
    double lowest;
    int lowestIdx;
-   double *x_inClose;
    double *x_inHigh;
    double *x_inLow;
    int pkSlot0 = -1;
@@ -1423,7 +1422,6 @@ TA_LIB_API TA_RetCode TA_STOCH_Peek( const TA_STOCH_Stream *stream, double inHig
    i = sp->i;
    lowest = sp->lowest;
    lowestIdx = sp->lowestIdx;
-   x_inClose = sp->x_inClose;
    x_inHigh = sp->x_inHigh;
    x_inLow = sp->x_inLow;
    pkSlot0 = sp->today & sp->xMask;
@@ -1431,15 +1429,24 @@ TA_LIB_API TA_RetCode TA_STOCH_Peek( const TA_STOCH_Stream *stream, double inHig
    pkVal1 = inLow;
    pkVal2 = inClose;
    /* Set the lowest low */
-   tmp = ((sp->today & sp->xMask) != pkSlot0) ? x_inLow[sp->today & sp->xMask] : pkVal1;
+   tmp = pkVal1;
    if( lowestIdx < sp->trailingIdx )
    {
       lowestIdx = sp->trailingIdx;
       lowest = ((lowestIdx & sp->xMask) != pkSlot0) ? x_inLow[lowestIdx & sp->xMask] : pkVal1;
       i = lowestIdx;
-      while( ++i <= sp->today )
+      while( ++i < sp->today )
       {
-         tmp = ((i & sp->xMask) != pkSlot0) ? x_inLow[i & sp->xMask] : pkVal1;
+         tmp = x_inLow[i & sp->xMask];
+         if( tmp < lowest )
+         {
+            lowestIdx = i;
+            lowest = tmp;
+         }
+      }
+      if( i <= sp->today )
+      {
+         tmp = pkVal1;
          if( tmp < lowest )
          {
             lowestIdx = i;
@@ -1452,15 +1459,24 @@ TA_LIB_API TA_RetCode TA_STOCH_Peek( const TA_STOCH_Stream *stream, double inHig
       lowest = tmp;
    }
    /* Set the highest high */
-   tmp = ((sp->today & sp->xMask) != pkSlot0) ? x_inHigh[sp->today & sp->xMask] : pkVal0;
+   tmp = pkVal0;
    if( highestIdx < sp->trailingIdx )
    {
       highestIdx = sp->trailingIdx;
       highest = ((highestIdx & sp->xMask) != pkSlot0) ? x_inHigh[highestIdx & sp->xMask] : pkVal0;
       i = highestIdx;
-      while( ++i <= sp->today )
+      while( ++i < sp->today )
       {
-         tmp = ((i & sp->xMask) != pkSlot0) ? x_inHigh[i & sp->xMask] : pkVal0;
+         tmp = x_inHigh[i & sp->xMask];
+         if( tmp > highest )
+         {
+            highestIdx = i;
+            highest = tmp;
+         }
+      }
+      if( i <= sp->today )
+      {
+         tmp = pkVal0;
          if( tmp > highest )
          {
             highestIdx = i;
@@ -1484,7 +1500,7 @@ TA_LIB_API TA_RetCode TA_STOCH_Peek( const TA_STOCH_Stream *stream, double inHig
     */
    if( !TA_IS_ZERO_SCALED(highest - lowest, fabs(highest) + fabs(lowest)) )
    {
-      cur_tempBuffer = ((((sp->today & sp->xMask) != pkSlot0) ? x_inClose[sp->today & sp->xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
+      cur_tempBuffer = (pkVal2 - lowest) / (highest - lowest) * 100.0;
    } else 
    {
       cur_tempBuffer = 50.0;

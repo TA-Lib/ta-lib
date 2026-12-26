@@ -291,36 +291,24 @@ func (sp *MAXINDEXStream) Peek(inReal float64) (int32, error) {
 	var pkVal0 float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inReal
-	var _T0 float64
-	if sp.today&sp.xMask != pkSlot0 {
-		_T0 = sp.x_inReal[sp.today&sp.xMask]
-	} else {
-		_T0 = pkVal0
-	}
-	tmp = _T0
+	tmp = pkVal0
 	if highestIdx < sp.trailingIdx {
 		highestIdx = sp.trailingIdx
-		var _T1 float64
+		var _T0 float64
 		if highestIdx&sp.xMask != pkSlot0 {
-			_T1 = sp.x_inReal[highestIdx&sp.xMask]
+			_T0 = sp.x_inReal[highestIdx&sp.xMask]
 		} else {
-			_T1 = pkVal0
+			_T0 = pkVal0
 		}
-		highest = _T1
+		highest = _T0
 		i = highestIdx
 		today = sp.today
 		xMask = sp.xMask
 		x_inReal = sp.x_inReal
 		i++
 	scan0:
-		if i <= today {
-			var _T2 float64
-			if i&xMask != pkSlot0 {
-				_T2 = x_inReal[i&xMask]
-			} else {
-				_T2 = pkVal0
-			}
-			tmp = _T2
+		if i < today {
+			tmp = x_inReal[i&xMask]
 			if tmp >= highest {
 				highestIdx = i
 				highest = tmp
@@ -329,6 +317,12 @@ func (sp *MAXINDEXStream) Peek(inReal float64) (int32, error) {
 			}
 			i++
 			goto scan0
+		}
+		if i <= sp.today {
+			tmp = pkVal0
+			if tmp >= highest {
+				highestIdx = i
+			}
 		}
 	} else if tmp >= highest {
 		highestIdx = sp.today

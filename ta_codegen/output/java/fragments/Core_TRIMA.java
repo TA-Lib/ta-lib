@@ -729,8 +729,6 @@
             double tempReal = sp.tempReal;
             int pkSlot0 = -1;
             double pkVal0 = 0.0;
-            int pkSlot1;
-            double pkVal1;
             if( sp.ringCap_middleIdx == 0 ) {
                pkSlot0 = 0;
                pkVal0 = inReal;

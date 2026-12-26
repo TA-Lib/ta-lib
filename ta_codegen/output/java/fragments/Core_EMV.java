@@ -505,7 +505,7 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class EmvStream {
-      private int optInTimePeriod;
+      private double optInTimePeriodReal;
       private double optInVolumeDivisor;
       private double periodTotal;
       private double periodError;
@@ -554,7 +554,7 @@
       }
 
       private EmvStream( EmvStream other ) {
-         this.optInTimePeriod = other.optInTimePeriod;
+         this.optInTimePeriodReal = other.optInTimePeriodReal;
          this.optInVolumeDivisor = other.optInVolumeDivisor;
          this.periodTotal = other.periodTotal;
          this.periodError = other.periodError;
@@ -630,7 +630,7 @@
          virtualTerm = tempReal - periodTotal;
          periodError += periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
          periodTotal = tempReal;
-         cur_outReal = (periodTotal + periodError) / (double)sp.optInTimePeriod;
+         cur_outReal = (periodTotal + periodError) / sp.optInTimePeriodReal;
          return cur_outReal;
       }
 
@@ -682,7 +682,7 @@
       virtualTerm = tempReal - sp.periodTotal;
       sp.periodError += sp.periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
       sp.periodTotal = tempReal;
-      sp.cur_outReal = (sp.periodTotal + sp.periodError) / (double)sp.optInTimePeriod;
+      sp.cur_outReal = (sp.periodTotal + sp.periodError) / sp.optInTimePeriodReal;
       sp.rawBuffer_Idx = sp.rawBuffer_Idx + 1;
       if( sp.rawBuffer_Idx > sp.maxIdx_rawBuffer ) {
          sp.rawBuffer_Idx = 0;
@@ -825,7 +825,7 @@
       if( capCb_rawBuffer > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInTimePeriod = optInTimePeriod;
+      sp.optInTimePeriodReal = optInTimePeriod;
       sp.optInVolumeDivisor = optInVolumeDivisor;
       sp.periodTotal = periodTotal;
       sp.periodError = periodError;

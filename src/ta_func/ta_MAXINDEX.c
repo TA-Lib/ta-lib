@@ -492,16 +492,25 @@ TA_LIB_API TA_RetCode TA_MAXINDEX_Peek( const TA_MAXINDEX_Stream *stream, double
    x_inReal = sp->x_inReal;
    pkSlot0 = sp->today & sp->xMask;
    pkVal0 = inReal;
-   tmp = ((sp->today & sp->xMask) != pkSlot0) ? x_inReal[sp->today & sp->xMask] : pkVal0;
+   tmp = pkVal0;
    if( highestIdx < sp->trailingIdx )
    {
       highestIdx = sp->trailingIdx;
       highest = ((highestIdx & sp->xMask) != pkSlot0) ? x_inReal[highestIdx & sp->xMask] : pkVal0;
       i = highestIdx;
       TA_UNROLL(4)
-      while( ++i <= sp->today )
+      while( ++i < sp->today )
       {
-         tmp = ((i & sp->xMask) != pkSlot0) ? x_inReal[i & sp->xMask] : pkVal0;
+         tmp = x_inReal[i & sp->xMask];
+         if( tmp >= highest )
+         {
+            highestIdx = i;
+            highest = tmp;
+         }
+      }
+      if( i <= sp->today )
+      {
+         tmp = pkVal0;
          if( tmp >= highest )
          {
             highestIdx = i;

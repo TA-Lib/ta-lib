@@ -889,17 +889,26 @@ TA_LIB_API TA_RetCode TA_MIDPRICE_Peek( const TA_MIDPRICE_Stream *stream, double
    pkSlot0 = sp->today & sp->xMask;
    pkVal0 = inHigh;
    pkVal1 = inLow;
-   tmpHigh = ((sp->today & sp->xMask) != pkSlot0) ? x_inHigh[sp->today & sp->xMask] : pkVal0;
-   tmpLow = ((sp->today & sp->xMask) != pkSlot0) ? x_inLow[sp->today & sp->xMask] : pkVal1;
+   tmpHigh = pkVal0;
+   tmpLow = pkVal1;
    if( highestIdx < sp->trailingIdx )
    {
       highestIdx = sp->trailingIdx;
       highest = ((highestIdx & sp->xMask) != pkSlot0) ? x_inHigh[highestIdx & sp->xMask] : pkVal0;
       i = highestIdx;
       TA_UNROLL(4)
-      while( ++i <= sp->today )
+      while( ++i < sp->today )
       {
-         tmpHigh = ((i & sp->xMask) != pkSlot0) ? x_inHigh[i & sp->xMask] : pkVal0;
+         tmpHigh = x_inHigh[i & sp->xMask];
+         if( tmpHigh > highest )
+         {
+            highestIdx = i;
+            highest = tmpHigh;
+         }
+      }
+      if( i <= sp->today )
+      {
+         tmpHigh = pkVal0;
          if( tmpHigh > highest )
          {
             highestIdx = i;
@@ -917,9 +926,18 @@ TA_LIB_API TA_RetCode TA_MIDPRICE_Peek( const TA_MIDPRICE_Stream *stream, double
       lowest = ((lowestIdx & sp->xMask) != pkSlot0) ? x_inLow[lowestIdx & sp->xMask] : pkVal1;
       i = lowestIdx;
       TA_UNROLL(4)
-      while( ++i <= sp->today )
+      while( ++i < sp->today )
       {
-         tmpLow = ((i & sp->xMask) != pkSlot0) ? x_inLow[i & sp->xMask] : pkVal1;
+         tmpLow = x_inLow[i & sp->xMask];
+         if( tmpLow < lowest )
+         {
+            lowestIdx = i;
+            lowest = tmpLow;
+         }
+      }
+      if( i <= sp->today )
+      {
+         tmpLow = pkVal1;
          if( tmpLow < lowest )
          {
             lowestIdx = i;

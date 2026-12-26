@@ -559,6 +559,7 @@
     */
    public static final class RogerssatchellStream {
       private int optInTimePeriod;
+      private double optInTimePeriodReal;
       private double periodTotal;
       private double peakTotal;
       private double sqrtA;
@@ -608,6 +609,7 @@
 
       private RogerssatchellStream( RogerssatchellStream other ) {
          this.optInTimePeriod = other.optInTimePeriod;
+         this.optInTimePeriodReal = other.optInTimePeriodReal;
          this.periodTotal = other.periodTotal;
          this.peakTotal = other.peakTotal;
          this.sqrtA = other.sqrtA;
@@ -726,7 +728,6 @@
             for( j = 0; j < termRing_Idx; j += 1 ) {
                windowTotal += (j != pkSlot0) ? sp.cb_termRing[j] : pkVal0;
             }
-            peakTotal = Math.abs(windowTotal);
             periodTotal = windowTotal;
             periodTotal -= (termRing_Idx != pkSlot0) ? sp.cb_termRing[termRing_Idx] : pkVal0;
          }
@@ -736,7 +737,7 @@
           * and the estimator is not defined on such a bar.
           */
          if( windowTotal > 0.0 ) {
-            cur_outReal = sp.sqrtA * Math.sqrt(windowTotal / (double)sp.optInTimePeriod);
+            cur_outReal = sp.sqrtA * Math.sqrt(windowTotal / sp.optInTimePeriodReal);
          } else {
             cur_outReal = 0.0;
          }
@@ -838,7 +839,7 @@
        * and the estimator is not defined on such a bar.
        */
       if( windowTotal > 0.0 ) {
-         sp.cur_outReal = sp.sqrtA * Math.sqrt(windowTotal / (double)sp.optInTimePeriod);
+         sp.cur_outReal = sp.sqrtA * Math.sqrt(windowTotal / sp.optInTimePeriodReal);
       } else {
          sp.cur_outReal = 0.0;
       }
@@ -1021,6 +1022,7 @@
          return RetCode.INTERNAL_ERROR;
       }
       sp.optInTimePeriod = optInTimePeriod;
+      sp.optInTimePeriodReal = optInTimePeriod;
       sp.periodTotal = periodTotal;
       sp.peakTotal = peakTotal;
       sp.sqrtA = sqrtA;
@@ -1262,6 +1264,7 @@
          return RetCode.INTERNAL_ERROR;
       }
       sp.optInTimePeriod = optInTimePeriod;
+      sp.optInTimePeriodReal = optInTimePeriod;
       sp.periodTotal = periodTotal;
       sp.peakTotal = peakTotal;
       sp.sqrtA = sqrtA;

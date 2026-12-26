@@ -550,13 +550,7 @@ func (sp *SHARPEStream) Peek(inReal float64) (float64, error) {
 	var pkVal0 float64
 	pkSlot0 = sp.i & sp.xMask
 	pkVal0 = inReal
-	var _T0 float64
-	if sp.i&sp.xMask != pkSlot0 {
-		_T0 = sp.x_inReal[sp.i&sp.xMask]
-	} else {
-		_T0 = pkVal0
-	}
-	price = _T0
+	price = pkVal0
 	ret = 0.0
 	if prevPrice != 0.0 {
 		ret = (price - prevPrice) / prevPrice
@@ -567,21 +561,21 @@ func (sp *SHARPEStream) Peek(inReal float64) (float64, error) {
 	peakTotal2 = selF(periodTotal2 > peakTotal2, periodTotal2, peakTotal2)
 	meanDev = float64(periodTotal1 * sp.invPeriod)
 	moment2 = periodTotal2 - float64(meanDev*periodTotal1)
+	var _T0 float64
+	if trailingIdx&sp.xMask != pkSlot0 {
+		_T0 = sp.x_inReal[trailingIdx&sp.xMask]
+	} else {
+		_T0 = pkVal0
+	}
+	trailingPrevPrice = _T0
+	trailingIdx += 1
 	var _T1 float64
 	if trailingIdx&sp.xMask != pkSlot0 {
 		_T1 = sp.x_inReal[trailingIdx&sp.xMask]
 	} else {
 		_T1 = pkVal0
 	}
-	trailingPrevPrice = _T1
-	trailingIdx += 1
-	var _T2 float64
-	if trailingIdx&sp.xMask != pkSlot0 {
-		_T2 = sp.x_inReal[trailingIdx&sp.xMask]
-	} else {
-		_T2 = pkVal0
-	}
-	price = _T2
+	price = _T1
 	ret = 0.0
 	if trailingPrevPrice != 0.0 {
 		ret = (price - trailingPrevPrice) / trailingPrevPrice
@@ -592,25 +586,25 @@ func (sp *SHARPEStream) Peek(inReal float64) (float64, error) {
 	barsSinceReseed -= 1
 	if moment2 < float64(0.01*peakTotal2) || barsSinceReseed <= 0 {
 		windowStart = sp.i - sp.optInTimePeriod + 1
-		var _T3 float64
+		var _T2 float64
 		if (windowStart-1)&sp.xMask != pkSlot0 {
-			_T3 = sp.x_inReal[(windowStart-1)&sp.xMask]
+			_T2 = sp.x_inReal[(windowStart-1)&sp.xMask]
 		} else {
-			_T3 = pkVal0
+			_T2 = pkVal0
 		}
-		windowPrevPrice = _T3
+		windowPrevPrice = _T2
 		dev = 0.0
 		i = sp.i
 		xMask = sp.xMask
 		x_inReal = sp.x_inReal
 		for j = windowStart; j <= i; j += 1 {
-			var _T4 float64
+			var _T3 float64
 			if j&xMask != pkSlot0 {
-				_T4 = x_inReal[j&xMask]
+				_T3 = x_inReal[j&xMask]
 			} else {
-				_T4 = pkVal0
+				_T3 = pkVal0
 			}
-			price = _T4
+			price = _T3
 			ret = 0.0
 			if windowPrevPrice != 0.0 {
 				ret = (price - windowPrevPrice) / windowPrevPrice
@@ -619,26 +613,26 @@ func (sp *SHARPEStream) Peek(inReal float64) (float64, error) {
 			dev += ret
 		}
 		shift = float64(dev * sp.invPeriod)
-		var _T5 float64
+		var _T4 float64
 		if (windowStart-1)&sp.xMask != pkSlot0 {
-			_T5 = sp.x_inReal[(windowStart-1)&sp.xMask]
+			_T4 = sp.x_inReal[(windowStart-1)&sp.xMask]
 		} else {
-			_T5 = pkVal0
+			_T4 = pkVal0
 		}
-		windowPrevPrice = _T5
+		windowPrevPrice = _T4
 		periodTotal1 = 0.0
 		periodTotal2 = 0.0
 		i = sp.i
 		xMask = sp.xMask
 		x_inReal = sp.x_inReal
 		for j = windowStart; j <= i; j += 1 {
-			var _T6 float64
+			var _T5 float64
 			if j&xMask != pkSlot0 {
-				_T6 = x_inReal[j&xMask]
+				_T5 = x_inReal[j&xMask]
 			} else {
-				_T6 = pkVal0
+				_T5 = pkVal0
 			}
-			price = _T6
+			price = _T5
 			ret = 0.0
 			if windowPrevPrice != 0.0 {
 				ret = (price - windowPrevPrice) / windowPrevPrice
@@ -652,26 +646,26 @@ func (sp *SHARPEStream) Peek(inReal float64) (float64, error) {
 		moment2 = periodTotal2 - float64(meanDev*periodTotal1)
 		if moment2 < float64(1e-6*periodTotal2) {
 			shift = ret
-			var _T7 float64
+			var _T6 float64
 			if (windowStart-1)&sp.xMask != pkSlot0 {
-				_T7 = sp.x_inReal[(windowStart-1)&sp.xMask]
+				_T6 = sp.x_inReal[(windowStart-1)&sp.xMask]
 			} else {
-				_T7 = pkVal0
+				_T6 = pkVal0
 			}
-			windowPrevPrice = _T7
+			windowPrevPrice = _T6
 			periodTotal1 = 0.0
 			periodTotal2 = 0.0
 			i = sp.i
 			xMask = sp.xMask
 			x_inReal = sp.x_inReal
 			for j = windowStart; j <= i; j += 1 {
-				var _T8 float64
+				var _T7 float64
 				if j&xMask != pkSlot0 {
-					_T8 = x_inReal[j&xMask]
+					_T7 = x_inReal[j&xMask]
 				} else {
-					_T8 = pkVal0
+					_T7 = pkVal0
 				}
-				price = _T8
+				price = _T7
 				ret = 0.0
 				if windowPrevPrice != 0.0 {
 					ret = (price - windowPrevPrice) / windowPrevPrice
@@ -684,34 +678,34 @@ func (sp *SHARPEStream) Peek(inReal float64) (float64, error) {
 			meanDev = float64(periodTotal1 * sp.invPeriod)
 			moment2 = periodTotal2 - float64(meanDev*periodTotal1)
 		}
-		var _T9 float64
+		var _T8 float64
 		if windowStart&sp.xMask != pkSlot0 {
-			_T9 = sp.x_inReal[windowStart&sp.xMask]
+			_T8 = sp.x_inReal[windowStart&sp.xMask]
+		} else {
+			_T8 = pkVal0
+		}
+		price = _T8
+		ret = 0.0
+		var _T9 float64
+		if (windowStart-1)&sp.xMask != pkSlot0 {
+			_T9 = sp.x_inReal[(windowStart-1)&sp.xMask]
 		} else {
 			_T9 = pkVal0
 		}
-		price = _T9
-		ret = 0.0
-		var _T10 float64
-		if (windowStart-1)&sp.xMask != pkSlot0 {
-			_T10 = sp.x_inReal[(windowStart-1)&sp.xMask]
-		} else {
-			_T10 = pkVal0
-		}
-		if _T10 != 0.0 {
+		if _T9 != 0.0 {
+			var _T10 float64
+			if (windowStart-1)&sp.xMask != pkSlot0 {
+				_T10 = sp.x_inReal[(windowStart-1)&sp.xMask]
+			} else {
+				_T10 = pkVal0
+			}
 			var _T11 float64
 			if (windowStart-1)&sp.xMask != pkSlot0 {
 				_T11 = sp.x_inReal[(windowStart-1)&sp.xMask]
 			} else {
 				_T11 = pkVal0
 			}
-			var _T12 float64
-			if (windowStart-1)&sp.xMask != pkSlot0 {
-				_T12 = sp.x_inReal[(windowStart-1)&sp.xMask]
-			} else {
-				_T12 = pkVal0
-			}
-			ret = (price - _T11) / _T12
+			ret = (price - _T10) / _T11
 		}
 		dev = ret - shift
 		periodTotal1 -= dev
@@ -1044,13 +1038,13 @@ func (c *Core) sharpeOpenSinkFrame(sp *SHARPEStream, inReal []float64, startIdx,
 		dev = ret - shift
 		periodTotal1 += dev
 		periodTotal2 += float64(dev * dev)
-		var _T13 float64
+		var _T12 float64
 		if periodTotal2 > peakTotal2 {
-			_T13 = periodTotal2
+			_T12 = periodTotal2
 		} else {
-			_T13 = peakTotal2
+			_T12 = peakTotal2
 		}
-		peakTotal2 = _T13
+		peakTotal2 = _T12
 		meanDev = float64(periodTotal1 * invPeriod)
 		moment2 = periodTotal2 - float64(meanDev*periodTotal1)
 		trailingPrevPrice = inReal[trailingIdx]
@@ -1138,13 +1132,13 @@ func (c *Core) sharpeOpenSinkFrame(sp *SHARPEStream, inReal []float64, startIdx,
 	dev = ret - shift
 	periodTotal1 += dev
 	periodTotal2 += float64(dev * dev)
-	var _T14 float64
+	var _T13 float64
 	if periodTotal2 > peakTotal2 {
-		_T14 = periodTotal2
+		_T13 = periodTotal2
 	} else {
-		_T14 = peakTotal2
+		_T13 = peakTotal2
 	}
-	peakTotal2 = _T14
+	peakTotal2 = _T13
 	meanDev = float64(periodTotal1 * invPeriod)
 	moment2 = periodTotal2 - float64(meanDev*periodTotal1)
 	trailingPrevPrice = inReal[trailingIdx]

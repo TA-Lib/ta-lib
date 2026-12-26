@@ -1265,13 +1265,19 @@ impl PsoStream {
             pkVal1 = inLow;
             pkVal2 = inClose;
             // Set the lowest low
-            tmp = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(sp.today & sp.xMask) as usize] } else { pkVal1 };
+            tmp = pkVal1;
             if lowestIdx < sp.trailingIdx {
                 lowestIdx = sp.trailingIdx;
                 lowest = if ((lowestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(lowestIdx & sp.xMask) as usize] } else { pkVal1 };
                 i = lowestIdx;
-                while (({ i += 1; i }) as i32) <= sp.today {
-                    tmp = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(i & sp.xMask) as usize] } else { pkVal1 };
+                while (({ i += 1; i }) as i32) < sp.today {
+                    tmp = sp.x_inLow[(i & sp.xMask) as usize];
+                    if tmp < lowest {
+                        lowest = tmp;
+                    }
+                }
+                if i <= sp.today {
+                    tmp = pkVal1;
                     if tmp < lowest {
                         lowest = tmp;
                     }
@@ -1280,13 +1286,19 @@ impl PsoStream {
                 lowest = tmp;
             }
             // Set the highest high
-            tmp = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(sp.today & sp.xMask) as usize] } else { pkVal0 };
+            tmp = pkVal0;
             if highestIdx < sp.trailingIdx {
                 highestIdx = sp.trailingIdx;
                 highest = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(highestIdx & sp.xMask) as usize] } else { pkVal0 };
                 i = highestIdx;
-                while (({ i += 1; i }) as i32) <= sp.today {
-                    tmp = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(i & sp.xMask) as usize] } else { pkVal0 };
+                while (({ i += 1; i }) as i32) < sp.today {
+                    tmp = sp.x_inHigh[(i & sp.xMask) as usize];
+                    if tmp > highest {
+                        highest = tmp;
+                    }
+                }
+                if i <= sp.today {
+                    tmp = pkVal0;
                     if tmp > highest {
                         highest = tmp;
                     }
@@ -1295,7 +1307,7 @@ impl PsoStream {
                 highest = tmp;
             }
             if !((highest - lowest).abs() <= 1e-14 * (highest.abs() + lowest.abs())) {
-                fastK = ((if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inClose[(sp.today & sp.xMask) as usize] } else { pkVal2 }) - lowest) / (highest - lowest) * 100.0;
+                fastK = (pkVal2 - lowest) / (highest - lowest) * 100.0;
             } else {
                 fastK = 50.0;
             }

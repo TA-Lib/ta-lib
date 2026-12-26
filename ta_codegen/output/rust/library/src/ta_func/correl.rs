@@ -1270,10 +1270,10 @@ impl CorrelStream {
             pkVal0 = inReal0;
             pkVal1 = inReal1;
             // Add the incoming value, measured against the shift.
-            x = (if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal0[(sp.today & sp.xMask) as usize] } else { pkVal0 }) - shiftX;
+            x = pkVal0 - shiftX;
             sumX += x;
             sumX2 += x * x;
-            y = (if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal1[(sp.today & sp.xMask) as usize] } else { pkVal1 }) - shiftY;
+            y = pkVal1 - shiftY;
             sumXY += x * y;
             sumY += y;
             sumY2 += y * y;
@@ -1345,10 +1345,10 @@ impl CorrelStream {
                 // redone.
                 if ssX < 0.000001 * sumX2 || ssY < 0.000001 * sumY2 {
                     if ssX < 0.000001 * sumX2 {
-                        shiftX = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal0[(sp.today & sp.xMask) as usize] } else { pkVal0 };
+                        shiftX = pkVal0;
                     }
                     if ssY < 0.000001 * sumY2 {
-                        shiftY = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal1[(sp.today & sp.xMask) as usize] } else { pkVal1 };
+                        shiftY = pkVal1;
                     }
                     sumY2 = 0.0;
                     sumX2 = sumY2;

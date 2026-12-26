@@ -1007,8 +1007,9 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class DoscStream {
-      private int optInTimePeriod;
+      private double optInTimePeriodLess1Real;
       private int optInSignalPeriod;
+      private double optInSignalPeriodReal;
       private double k1;
       private double beta1;
       private double k2;
@@ -1073,8 +1074,9 @@
       }
 
       private DoscStream( DoscStream other ) {
-         this.optInTimePeriod = other.optInTimePeriod;
+         this.optInTimePeriodLess1Real = other.optInTimePeriodLess1Real;
          this.optInSignalPeriod = other.optInSignalPeriod;
+         this.optInSignalPeriodReal = other.optInSignalPeriodReal;
          this.k1 = other.k1;
          this.beta1 = other.beta1;
          this.k2 = other.k2;
@@ -1172,8 +1174,8 @@
          double sumSignal = sp.sumSignal;
          tempValue1 = inReal;
          tempValue2 = tempValue1 - prevValue;
-         prevLoss *= (double)(sp.optInTimePeriod - 1);
-         prevGain *= (double)(sp.optInTimePeriod - 1);
+         prevLoss *= sp.optInTimePeriodLess1Real;
+         prevGain *= sp.optInTimePeriodLess1Real;
          gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
          prevGain += gainDelta;
          prevLoss += gainDelta - tempValue2;
@@ -1188,7 +1190,7 @@
          ema1 = Math.fma(sp.beta1, ema1, sp.k1 * rsiValue);
          ema2 = Math.fma(sp.beta2, ema2, sp.k2 * ema1);
          signalSum = sumSignal + (ema2 - sp.trailingDS);
-         cur_outReal = ema2 - signalSum / (double)sp.optInSignalPeriod;
+         cur_outReal = ema2 - signalSum / sp.optInSignalPeriodReal;
          return cur_outReal;
       }
 
@@ -1289,8 +1291,8 @@
       tempValue1 = inReal;
       tempValue2 = tempValue1 - sp.prevValue;
       sp.prevValue = tempValue1;
-      sp.prevLoss *= (double)(sp.optInTimePeriod - 1);
-      sp.prevGain *= (double)(sp.optInTimePeriod - 1);
+      sp.prevLoss *= sp.optInTimePeriodLess1Real;
+      sp.prevGain *= sp.optInTimePeriodLess1Real;
       gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
       sp.prevGain += gainDelta;
       sp.prevLoss += gainDelta - tempValue2;
@@ -1307,7 +1309,7 @@
       sp.cb_dsBuffer[sp.dsBuffer_Idx] = sp.ema2;
       signalSum = sp.sumSignal + (sp.ema2 - sp.trailingDS);
       sp.sumSignal = signalSum;
-      sp.cur_outReal = sp.ema2 - signalSum / (double)sp.optInSignalPeriod;
+      sp.cur_outReal = sp.ema2 - signalSum / sp.optInSignalPeriodReal;
       sp.dsBuffer_Idx = sp.dsBuffer_Idx + 1;
       if( sp.dsBuffer_Idx > sp.maxIdx_dsBuffer ) {
          sp.dsBuffer_Idx = 0;
@@ -1645,8 +1647,9 @@
       if( capCb_dsBuffer > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInTimePeriod = optInTimePeriod;
+      sp.optInTimePeriodLess1Real = optInTimePeriod - 1;
       sp.optInSignalPeriod = optInSignalPeriod;
+      sp.optInSignalPeriodReal = optInSignalPeriod;
       sp.k1 = k1;
       sp.beta1 = beta1;
       sp.k2 = k2;

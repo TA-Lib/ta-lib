@@ -829,14 +829,20 @@ impl MinmaxStream {
             let mut pkVal0: f64 = 0.0_f64;
             pkSlot0 = (sp.today & sp.xMask) as usize;
             pkVal0 = inReal;
-            tmpHigh = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(sp.today & sp.xMask) as usize] } else { pkVal0 };
+            tmpHigh = pkVal0;
             tmpLow = tmpHigh;
             if highestIdx < sp.trailingIdx {
                 highestIdx = sp.trailingIdx;
                 highest = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(highestIdx & sp.xMask) as usize] } else { pkVal0 };
                 i = highestIdx;
-                while (({ i += 1; i }) as i32) <= sp.today {
-                    tmpHigh = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(i & sp.xMask) as usize] } else { pkVal0 };
+                while (({ i += 1; i }) as i32) < sp.today {
+                    tmpHigh = sp.x_inReal[(i & sp.xMask) as usize];
+                    if tmpHigh > highest {
+                        highest = tmpHigh;
+                    }
+                }
+                if i <= sp.today {
+                    tmpHigh = pkVal0;
                     if tmpHigh > highest {
                         highest = tmpHigh;
                     }
@@ -848,8 +854,14 @@ impl MinmaxStream {
                 lowestIdx = sp.trailingIdx;
                 lowest = if ((lowestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(lowestIdx & sp.xMask) as usize] } else { pkVal0 };
                 i = lowestIdx;
-                while (({ i += 1; i }) as i32) <= sp.today {
-                    tmpLow = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(i & sp.xMask) as usize] } else { pkVal0 };
+                while (({ i += 1; i }) as i32) < sp.today {
+                    tmpLow = sp.x_inReal[(i & sp.xMask) as usize];
+                    if tmpLow < lowest {
+                        lowest = tmpLow;
+                    }
+                }
+                if i <= sp.today {
+                    tmpLow = pkVal0;
                     if tmpLow < lowest {
                         lowest = tmpLow;
                     }

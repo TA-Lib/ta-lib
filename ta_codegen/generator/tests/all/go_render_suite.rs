@@ -784,7 +784,8 @@ fn go_stream_update_scans_take_their_own_back_edge() {
         assert_eq!(scans.len(), compares.len(), "{decl}: one label per rescan:\n{body}");
         assert!(!body.lines().any(|l| l.trim() == "for {"), "{decl}: a rescan kept its `for`:\n{body}");
         for ((step, label, block), cmp) in scans.iter().zip(compares) {
-            assert_eq!((step.as_str(), block[0].trim()), ("i++", "if i <= today {"), "{decl}: {label} is not stepped then tested:\n{body}");
+            let test = if decl.contains("Peek") { "if i < today {" } else { "if i <= today {" };
+            assert_eq!((step.as_str(), block[0].trim()), ("i++", test), "{decl}: {label} is not stepped then tested:\n{body}");
             let goto = format!("goto {label}");
             let at: Vec<usize> = block.iter().enumerate().filter(|(_, l)| l.trim() == goto).map(|(i, _)| i).collect();
             assert_eq!(at.len(), 2, "{decl}: {label} has not two back edges:\n{body}");

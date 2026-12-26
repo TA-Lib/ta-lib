@@ -647,7 +647,9 @@
     */
    public static final class AoStream {
       private int optInFastPeriod;
+      private double optInFastPeriodReal;
       private int optInSlowPeriod;
+      private double optInSlowPeriodReal;
       private double sumFast;
       private double sumSlow;
       private int fastIntervalMask;
@@ -707,7 +709,9 @@
 
       private AoStream( AoStream other ) {
          this.optInFastPeriod = other.optInFastPeriod;
+         this.optInFastPeriodReal = other.optInFastPeriodReal;
          this.optInSlowPeriod = other.optInSlowPeriod;
+         this.optInSlowPeriodReal = other.optInSlowPeriodReal;
          this.sumFast = other.sumFast;
          this.sumSlow = other.sumSlow;
          this.fastIntervalMask = other.fastIntervalMask;
@@ -799,7 +803,7 @@
          medianPrice = (inHigh + inLow) / 2.0;
          fast = sumFast + (medianPrice - sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx]);
          slow = sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx]);
-         cur_outReal = fast / (double)sp.optInFastPeriod - slow / (double)sp.optInSlowPeriod;
+         cur_outReal = fast / sp.optInFastPeriodReal - slow / sp.optInSlowPeriodReal;
          return cur_outReal;
       }
 
@@ -885,7 +889,7 @@
       slow = sp.sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx]);
       sp.sumFast = fast;
       sp.sumSlow = slow;
-      sp.cur_outReal = fast / (double)sp.optInFastPeriod - slow / (double)sp.optInSlowPeriod;
+      sp.cur_outReal = fast / sp.optInFastPeriodReal - slow / sp.optInSlowPeriodReal;
       ringCapL_trailingFastIdx = sp.ringCap_trailingFastIdx;
       ringPosL_trailingFastIdx = sp.ringPos_trailingFastIdx;
       sp.ring_trailingFastIdx_derived[ringPosL_trailingFastIdx] = medianPrice;
@@ -1057,7 +1061,9 @@
          capRing_trailingSlowIdx_derived[fillJ - (historyLen - cap_trailingSlowIdx)] = (inHigh[fillJ] + inLow[fillJ]) / 2.0;
       }
       sp.optInFastPeriod = optInFastPeriod;
+      sp.optInFastPeriodReal = optInFastPeriod;
       sp.optInSlowPeriod = optInSlowPeriod;
+      sp.optInSlowPeriodReal = optInSlowPeriod;
       sp.sumFast = sumFast;
       sp.sumSlow = sumSlow;
       sp.fastIntervalMask = fastInterval - 1;

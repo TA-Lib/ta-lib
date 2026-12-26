@@ -2374,7 +2374,7 @@ impl HtTrendmodeStream {
             if smoothPeriod != 0.0 && (tempReal > 0.67 * 360.0 / smoothPeriod && tempReal < 1.5 * 360.0 / smoothPeriod) {
                 trend = 0;
             }
-            tempReal = if (sp.smoothPrice_Idx as usize) != pkSlot1 { sp.cb_smoothPrice[sp.smoothPrice_Idx] } else { pkVal1 };
+            tempReal = pkVal1;
             if trendline != 0.0 && ((tempReal - trendline) / trendline).abs() >= 0.015 {
                 trend = 1;
             }

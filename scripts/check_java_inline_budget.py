@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MA's dispatch frames must stay inside HotSpot C2's inlining budget.
+"""MA's dispatch frames and held peeks must stay inside HotSpot C2's inlining budget.
 
 `MaStream.peek` and `Core.maStepImpl` switch over the arm MA's open picked,
 and they sit under every handle that holds an MA sub-handle -- APO, BBANDS,
@@ -14,6 +14,10 @@ The step and tape frames route the MATypes the enum opens with and hand the
 rest to a `...Rest` frame, which C2 must inline too. New MATypes append to the
 enum, so each adds 14 bytes to peek and 18 to 22 to every Rest frame: these
 are the frames that expire, and the enum is live.
+
+The peeks in HELD answer through an `out` object that the stream holding them
+makes on every call. C2 drops that object only where it inlines the peek; over
+the budget each call allocates 32 bytes.
 
 325 is C2's DEFAULT, not a law. It moves between JDK versions and any
 deployment can override it. This gate says the frames left the budget the
@@ -39,6 +43,16 @@ FRAMES = [
     ("Core", "maStepTapeRest", re.compile(r"^\s+private double maStepTapeRest" + TAPE_SIG)),
     ("Core", "maPeekTapeRest", re.compile(r"^\s+private double maPeekTapeRest" + TAPE_SIG)),
 ]
+# A peek another stream holds and reads through a result object: over the budget,
+# C2 allocates that object on every call.
+HELD = {
+    "Core$MamaStream": 1,
+    "Core$StochStream": 3,
+    "Core$StochfStream": 3,
+    "Core$MacdStream": 1,
+}
+FRAMES += [(c, "peek", re.compile(r"^\s+public void peek\(%sio\.github\.talib\.Core\$\w+Out\);" % ("double, " * n)))
+           for c, n in HELD.items()]
 
 # A method's last instruction is always a 1-byte return or throw, so the final
 # offset plus one is the Code attribute's length -- the number C2 compares.
@@ -123,14 +137,19 @@ def main():
     classes = sys.argv[1]
 
     sections = disassemble(classes)
-    over = []
+    over, held = [], []
     for cls, method, sig in FRAMES:
         n = code_length(sections, cls, sig)
         name = "%s.%s" % (cls, method)
         print("%-24s %3d bytes (budget %d, %+d)" % (name, n, BUDGET, n - BUDGET))
         if n > BUDGET:
-            over.append((name, n))
+            (held if cls in HELD else over).append((name, n))
 
+    if held:
+        die("Over C2's %d-byte FreqInlineSize: %s. The streams that hold it now "
+            "allocate its result object on every peek. Emitter: `outlined` of "
+            "peek_frame_arm_named in ta_codegen/generator/src/backends/java_stream.rs."
+            % (BUDGET, ", ".join("%s at %d" % h for h in held)))
     if over:
         die("%s over C2's %d-byte FreqInlineSize: %s. Every caller holding an MA "
             "sub-handle just lost inlining on that frame, worth ~a third of its "
@@ -142,7 +161,7 @@ def main():
             "ta_codegen/generator/src/backends/java_stream.rs."
             % ("Frame" if len(over) == 1 else "Frames", BUDGET,
                ", ".join("%s at %d" % (n, b) for n, b in over)))
-    print("Every MA dispatch frame is inside the %d-byte budget." % BUDGET)
+    print("Every MA dispatch frame and held peek is inside the %d-byte budget." % BUDGET)
 
 
 if __name__ == "__main__":

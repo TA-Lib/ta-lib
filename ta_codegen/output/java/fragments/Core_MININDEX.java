@@ -456,25 +456,15 @@
          MinindexStream sp = this;
          double tmp;
          int cur_outInteger;
-         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
          int pkSlot0;
          double pkVal0;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inReal;
-         tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0;
+         tmp = pkVal0;
          if( lowestIdx < sp.trailingIdx ) {
-            lowestIdx = sp.trailingIdx;
-            lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[lowestIdx & sp.xMask] : pkVal0;
-            i = lowestIdx;
-            while( ++i <= sp.today ) {
-               tmp = ((i & sp.xMask) != pkSlot0) ? sp.x_inReal[i & sp.xMask] : pkVal0;
-               if( tmp <= lowest ) {
-                  lowestIdx = i;
-                  lowest = tmp;
-               }
-            }
+            lowestIdx = Core.minindexPeekArmLowestIdx(sp, inReal);
          } else if( tmp <= lowest ) {
             lowestIdx = sp.today;
          }
@@ -505,6 +495,36 @@
       public MinindexStream clone() {
          return new MinindexStream(this);
       }
+   }
+   /* Apart from peek for C2: a rescan inside it takes registers from every call. */
+   private static int minindexPeekArmLowestIdx( MinindexStream sp, double inReal )
+   {
+      double tmp;
+      int i;
+      double lowest;
+      int lowestIdx;
+      int pkSlot0;
+      double pkVal0;
+      pkSlot0 = sp.today & sp.xMask;
+      pkVal0 = inReal;
+      tmp = pkVal0;
+      lowestIdx = sp.trailingIdx;
+      lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[lowestIdx & sp.xMask] : pkVal0;
+      i = lowestIdx;
+      while( ++i < sp.today ) {
+         tmp = sp.x_inReal[i & sp.xMask];
+         if( tmp <= lowest ) {
+            lowestIdx = i;
+            lowest = tmp;
+         }
+      }
+      if( i <= sp.today ) {
+         tmp = pkVal0;
+         if( tmp <= lowest ) {
+            lowestIdx = i;
+         }
+      }
+      return lowestIdx;
    }
    private static void minindexStepImpl( MinindexStream sp, double inReal )
    {

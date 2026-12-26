@@ -421,26 +421,20 @@ func (sp *VARStream) Peek(inReal float64) (float64, error) {
 	var pkVal0 float64
 	pkSlot0 = sp.i & sp.xMask
 	pkVal0 = inReal
-	var _T0 float64
-	if sp.i&sp.xMask != pkSlot0 {
-		_T0 = sp.x_inReal[sp.i&sp.xMask]
-	} else {
-		_T0 = pkVal0
-	}
-	tempReal = _T0 - shift
+	tempReal = pkVal0 - shift
 	periodTotal1 += tempReal
 	tempReal = float64(tempReal * tempReal)
 	periodTotal2 += tempReal
 	peakTotal2 = selF(periodTotal2 > peakTotal2, periodTotal2, peakTotal2)
 	meanValue1 = float64(periodTotal1 * sp.invPeriod)
 	variance = float64(periodTotal2*sp.invPeriod) - float64(meanValue1*meanValue1)
-	var _T1 float64
+	var _T0 float64
 	if trailingIdx&sp.xMask != pkSlot0 {
-		_T1 = sp.x_inReal[trailingIdx&sp.xMask]
+		_T0 = sp.x_inReal[trailingIdx&sp.xMask]
 	} else {
-		_T1 = pkVal0
+		_T0 = pkVal0
 	}
-	tempReal = _T1 - shift
+	tempReal = _T0 - shift
 	periodTotal1 -= tempReal
 	tempReal = float64(tempReal * tempReal)
 	periodTotal2 -= tempReal
@@ -453,13 +447,13 @@ func (sp *VARStream) Peek(inReal float64) (float64, error) {
 		xMask = sp.xMask
 		x_inReal = sp.x_inReal
 		for j = windowStart; j <= i; j += 1 {
-			var _T2 float64
+			var _T1 float64
 			if j&xMask != pkSlot0 {
-				_T2 = x_inReal[j&xMask]
+				_T1 = x_inReal[j&xMask]
 			} else {
-				_T2 = pkVal0
+				_T1 = pkVal0
 			}
-			tempReal += _T2
+			tempReal += _T1
 		}
 		shift = float64(tempReal * sp.invPeriod)
 		periodTotal1 = 0.0
@@ -468,13 +462,13 @@ func (sp *VARStream) Peek(inReal float64) (float64, error) {
 		xMask = sp.xMask
 		x_inReal = sp.x_inReal
 		for j = windowStart; j <= i; j += 1 {
-			var _T3 float64
+			var _T2 float64
 			if j&xMask != pkSlot0 {
-				_T3 = x_inReal[j&xMask]
+				_T2 = x_inReal[j&xMask]
 			} else {
-				_T3 = pkVal0
+				_T2 = pkVal0
 			}
-			tempReal = _T3 - shift
+			tempReal = _T2 - shift
 			periodTotal1 += tempReal
 			tempReal = float64(tempReal * tempReal)
 			periodTotal2 += tempReal
@@ -482,26 +476,20 @@ func (sp *VARStream) Peek(inReal float64) (float64, error) {
 		meanValue1 = float64(periodTotal1 * sp.invPeriod)
 		variance = float64(periodTotal2*sp.invPeriod) - float64(meanValue1*meanValue1)
 		if variance < float64(1e-6*float64(periodTotal2*sp.invPeriod)) {
-			var _T4 float64
-			if sp.i&sp.xMask != pkSlot0 {
-				_T4 = sp.x_inReal[sp.i&sp.xMask]
-			} else {
-				_T4 = pkVal0
-			}
-			shift = _T4
+			shift = pkVal0
 			periodTotal1 = 0.0
 			periodTotal2 = 0.0
 			i = sp.i
 			xMask = sp.xMask
 			x_inReal = sp.x_inReal
 			for j = windowStart; j <= i; j += 1 {
-				var _T5 float64
+				var _T3 float64
 				if j&xMask != pkSlot0 {
-					_T5 = x_inReal[j&xMask]
+					_T3 = x_inReal[j&xMask]
 				} else {
-					_T5 = pkVal0
+					_T3 = pkVal0
 				}
-				tempReal = _T5 - shift
+				tempReal = _T3 - shift
 				periodTotal1 += tempReal
 				tempReal = float64(tempReal * tempReal)
 				periodTotal2 += tempReal
@@ -510,13 +498,13 @@ func (sp *VARStream) Peek(inReal float64) (float64, error) {
 			variance = float64(periodTotal2*sp.invPeriod) - float64(meanValue1*meanValue1)
 		}
 		variance = selF(variance < float64(1e-12*float64(periodTotal2*sp.invPeriod)), 0.0, variance)
-		var _T6 float64
+		var _T4 float64
 		if windowStart&sp.xMask != pkSlot0 {
-			_T6 = sp.x_inReal[windowStart&sp.xMask]
+			_T4 = sp.x_inReal[windowStart&sp.xMask]
 		} else {
-			_T6 = pkVal0
+			_T4 = pkVal0
 		}
-		tempReal = _T6 - shift
+		tempReal = _T4 - shift
 		periodTotal1 -= tempReal
 		tempReal = float64(tempReal * tempReal)
 		periodTotal2 -= tempReal
@@ -754,13 +742,13 @@ func (c *Core) varOpenSinkFrame(sp *VARStream, inReal []float64, startIdx, optIn
 		periodTotal1 += tempReal
 		tempReal = float64(tempReal * tempReal)
 		periodTotal2 += tempReal
-		var _T7 float64
+		var _T5 float64
 		if periodTotal2 > peakTotal2 {
-			_T7 = periodTotal2
+			_T5 = periodTotal2
 		} else {
-			_T7 = peakTotal2
+			_T5 = peakTotal2
 		}
-		peakTotal2 = _T7
+		peakTotal2 = _T5
 		meanValue1 = float64(periodTotal1 * invPeriod)
 		variance = float64(periodTotal2*invPeriod) - float64(meanValue1*meanValue1)
 		tempReal = inReal[trailingIdx] - shift
@@ -814,13 +802,13 @@ func (c *Core) varOpenSinkFrame(sp *VARStream, inReal []float64, startIdx, optIn
 	periodTotal1 += tempReal
 	tempReal = float64(tempReal * tempReal)
 	periodTotal2 += tempReal
-	var _T8 float64
+	var _T6 float64
 	if periodTotal2 > peakTotal2 {
-		_T8 = periodTotal2
+		_T6 = periodTotal2
 	} else {
-		_T8 = peakTotal2
+		_T6 = peakTotal2
 	}
-	peakTotal2 = _T8
+	peakTotal2 = _T6
 	meanValue1 = float64(periodTotal1 * invPeriod)
 	variance = float64(periodTotal2*invPeriod) - float64(meanValue1*meanValue1)
 	tempReal = inReal[trailingIdx] - shift

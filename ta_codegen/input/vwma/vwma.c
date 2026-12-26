@@ -345,7 +345,7 @@ TA_RetCode vwma_ALT1(int startIdx, int endIdx,
          u1 = 0.0;
          u2 = 0.0;
          u3 = inVolume[trailingIdx];
-         for( j = i - lookbackTotal; j < i; j++ ) {
+         for( j = i - (optInTimePeriod - 1); j < i; j++ ) {
             pv = inReal[j] * inVolume[j];
             tempReal = t0 + pv;
             t0 = t1;

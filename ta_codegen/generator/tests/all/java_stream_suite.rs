@@ -67,7 +67,7 @@ fn test_java_sma_ring_stream_section() {
         "sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? \
          sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j]"
     ));
-    assert!(s.contains("if( cap_trailingIdx < (int)(lookbackTotal) ) {"), "Open re-checks the window fits");
+    assert!(s.contains("if( cap_trailingIdx < (int)((int)(optInTimePeriod - 1)) ) {"), "Open re-checks the window fits");
     assert!(!s.contains("public SmaStream("), "handle ctors stay non-public");
     // Deep-copy constructor clones the ring array.
     assert!(s.contains("this.ring_trailingIdx_inReal = other.ring_trailingIdx_inReal.clone();"));
@@ -159,6 +159,79 @@ fn test_java_ema_derived_state() {
     for weight in ["emaBeta2", "emaK"] {
         assert!(s.contains(&format!("double {weight};")) && s.contains(&format!("sp.{weight} = {weight};")), "{weight}");
     }
+}
+
+#[test]
+fn a_java_peek_keeps_its_rescans_apart() {
+    let mut apart = BTreeSet::new();
+    for name in streaming_indicators() {
+        let s = java_stream_section(&name);
+        let base = common::make_registry();
+        let held = base.is_tuple_sub(&name, ir::Lang::Java);
+        let peek = body_of(&s, " peek( ");
+        assert!(!held || !peek.contains("while("), "{name}: a scan is a method of its own");
+        for (at, _) in s.match_indices(&format!("{}Peek", name.split('_').next().expect("a name"))) {
+            let Some(method) = s[at..].split("( ").next().filter(|m| m.ends_with("PeekHead") || m.contains("PeekArm")) else { continue };
+            if method.contains(['(', '.', ' ']) {
+                continue;
+            }
+            assert!(held || method.contains("PeekArm"), "{name}: nothing holds it");
+            let own = body_of(&s[at..], "( ");
+            assert!(own.contains(if method.ends_with("Head") { "if( " } else { "while(" }), "{method}: {own}");
+            assert!(method.ends_with("Head") || own.contains("\n      pkSlot0 = ") && own.contains("\n      pkVal"), "{method} sets the bar it reads: {own}");
+            assert_eq!(peek.matches(&format!("Core.{method}(sp, ")).count(), 1, "peek calls {method} once");
+            apart.insert(method.to_string());
+        }
+    }
+    // FISHER, PSO and SMI carry averages past the call.
+    let price = ["donchian", "midpoint", "midprice", "minmax", "stoch", "stochf", "willr"];
+    let index = ["aroon", "aroonosc", "minmaxindex"];
+    let expected: BTreeSet<String> = ["mamaPeekHead", "maxPeekArmHighest", "minPeekArmLowest", "maxindexPeekArmHighestIdx", "minindexPeekArmLowestIdx"]
+        .iter()
+        .map(|m| (*m).to_string())
+        .chain(price.iter().flat_map(|f| ["Lowest", "Highest"].map(|r| format!("{f}PeekArm{r}"))))
+        .chain(index.iter().flat_map(|f| ["LowestIdx", "HighestIdx"].map(|r| format!("{f}PeekArm{r}"))))
+        .filter(|m| common::swept(m.split("Peek").next().expect("a name")))
+        .collect();
+    assert_eq!(apart, expected);
+}
+
+/// C2's conversion waits for the old value of its target register.
+#[test]
+fn no_java_step_or_peek_converts_an_integer_the_open_fixed() {
+    let fixed = regex::Regex::new(r"\(double\)\(?(?:sp|this)\.(\w+)|\w [*/] (?:sp|this)\.(\w+)").expect("a pattern");
+    let (mut seen, mut held, mut in_peek) = (0, 0, 0);
+    let mut walks = std::collections::BTreeSet::new();
+    for name in streaming_indicators() {
+        let s = java_stream_section(&name);
+        held += s.matches("Real;\n").count();
+        for c in fixed.captures_iter(&s) {
+            let f = c.get(1).or(c.get(2)).expect("a field").as_str();
+            // A peek that tests the integer divides by it too.
+            let at = c.get(0).expect("a match").start();
+            let body = s[..at].rfind("\n      public ").map(|m| &s[m..at]);
+            if body.is_some_and(|b| b.contains(" peek( ") && !b.contains("\n      }\n") && b.contains(&format!("sp.{f} == "))) {
+                in_peek += 1;
+                continue;
+            }
+            if !s.contains(&format!("private int {f};")) {
+                continue;
+            }
+            seen += 1;
+            let whole = c.get(0).expect("a match").as_str();
+            let moves = regex::Regex::new(&format!(r"\bsp\.{f}(?:\+\+|--| [-+]= )|\bStepImpl[^\x00]*?\bsp\.{f} = ")).expect("a pattern");
+            let walk = regex::Regex::new(&format!(r"(?s)StepImpl\( .*?\n      for\([^\n]*\bsp\.{f}\b")).expect("a pattern");
+            if walk.is_match(&s) {
+                walks.insert(name.clone());
+                continue;
+            }
+            // An integer product, or a count that moves.
+            assert!(!whole.starts_with("(double)") || moves.is_match(&s), "{name}: {whole}");
+        }
+    }
+    assert!(common::sweep_filtered() || (held >= 25 && seen >= 5), "{held} fields, {seen} reads");
+    assert!(common::sweep_filtered() || in_peek >= 6, "{in_peek}");
+    assert!(common::sweep_filtered() || walks.iter().map(String::as_str).eq(["avgdev", "percentrank", "ulcer", "ulcer_roll"]), "{walks:?}");
 }
 
 #[test]
@@ -321,9 +394,7 @@ fn test_java_ma_dispatch() {
     // MAMA arm routes OutSlot Forward(0) and discards FAMA, through the same
     // caller-owned sink the composed peek uses: Java has no out-params, so a
     // multi-output sub-handle's N values leave the call in an object whichever
-    // verb asks for them (#310, residue tracked by #325). Reading the
-    // sub-handle's own committed `cur_*` would be free on this path, but that
-    // needs a sink-less `update` the API does not have.
+    // verb asks for them (#310).
     assert!(s.contains("MamaOut subOut = new MamaOut();"));
     assert!(s.contains("((MamaStream) sub).update(inReal, subOut);"));
     assert!(s.contains("return subOut.mama;"));
@@ -1139,7 +1210,8 @@ fn no_java_peek_copies_the_handle() {
         let Some(at) = s.find(" peek( ") else { continue };
         let start = s[..at].rfind("      public ").expect("a peek signature");
         let end = s[start..].find("\n      }").map_or(s.len(), |k| start + k);
-        let peek = &s[start..end];
+        let head = s.find("PeekHead( ").map(|at| body_of(&s[at..], "PeekHead( ")).unwrap_or_default();
+        let peek = &[&s[start..end], &head].concat()[..];
         swept += 1;
         if peek.contains(" sp = this;") {
             frames += 1;
@@ -1266,13 +1338,10 @@ fn no_java_peek_copies_the_handle() {
         );
     }
 
-    // EXACTLY these, not "at most". C2 inlines macdext's MACD arm and drops its
-    // sink. Each of the others is a composed peek whose callee is far over C2's
-    // inline budget, so the sink is allocated whatever shape it
-    // takes — it allocated as a returned `Value` before #310 too. #325 records
-    // the analysis and the only fix (inlining the sub-frame). Another site
-    // means a new composed multi-output peek nobody costed; losing one means
-    // #325 landed and this bound should tighten with it.
+    // EXACTLY these, not "at most": another site means a composed multi-output
+    // peek whose callee may be over C2's inline budget, where the sink is
+    // allocated on every call. `scripts/check_java_inline_budget.py` measures the
+    // callees of these.
     let expected: BTreeSet<String> = ["kdj", "ma", "macdext", "stochrsi"]
         .iter()
         .filter(|s| common::swept(s))
@@ -1288,8 +1357,7 @@ fn no_java_peek_copies_the_handle() {
 /// see: a composed `update` reaches its multi-output sub-handle through the same
 /// caller-owned sink, because Java has no out-params and the API has no
 /// sink-less `update`. Pinned as an exact per-function COUNT, not a set — the
-/// functions each carry one site per verb, and losing or gaining one on
-/// either verb is the thing #325 changes. MA carries a third, in the MAMA arm of
+/// functions each carry one site per verb. MA carries a third, in the MAMA arm of
 /// its tape peek.
 ///
 /// Non-vacuity: the map is asserted non-empty and every counted line is required
@@ -1327,7 +1395,7 @@ fn the_composed_sub_handle_sinks_are_exactly_the_costed_sites() {
     assert_eq!(
         sites, expected,
         "the composed sub-handle sink sites moved (one per verb on each composed \
-         multi-output callee, #325, plus MA's tape peek)"
+         multi-output callee, plus MA's tape peek)"
     );
 }
 

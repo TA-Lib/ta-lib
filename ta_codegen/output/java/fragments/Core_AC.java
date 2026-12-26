@@ -928,8 +928,11 @@
     */
    public static final class AcStream {
       private int optInFastPeriod;
+      private double optInFastPeriodReal;
       private int optInSlowPeriod;
+      private double optInSlowPeriodReal;
       private int optInSignalPeriod;
+      private double optInSignalPeriodReal;
       private double sumFast;
       private double sumSlow;
       private double sumSignal;
@@ -996,8 +999,11 @@
 
       private AcStream( AcStream other ) {
          this.optInFastPeriod = other.optInFastPeriod;
+         this.optInFastPeriodReal = other.optInFastPeriodReal;
          this.optInSlowPeriod = other.optInSlowPeriod;
+         this.optInSlowPeriodReal = other.optInSlowPeriodReal;
          this.optInSignalPeriod = other.optInSignalPeriod;
+         this.optInSignalPeriodReal = other.optInSignalPeriodReal;
          this.sumFast = other.sumFast;
          this.sumSlow = other.sumSlow;
          this.sumSignal = other.sumSignal;
@@ -1106,10 +1112,10 @@
          medianPrice = (inHigh + inLow) / 2.0;
          fast = sumFast + (medianPrice - sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx]);
          slow = sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx]);
-         osc = fast / (double)sp.optInFastPeriod - slow / (double)sp.optInSlowPeriod;
+         osc = fast / sp.optInFastPeriodReal - slow / sp.optInSlowPeriodReal;
          trailingOsc = sp.cb_oscBuffer[sp.oscBuffer_Idx];
          signalSum = sumSignal + (osc - trailingOsc);
-         tempReal = osc - signalSum / (double)sp.optInSignalPeriod;
+         tempReal = osc - signalSum / sp.optInSignalPeriodReal;
          cur_outReal = tempReal;
          return cur_outReal;
       }
@@ -1263,12 +1269,12 @@
       slow = sp.sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx]);
       sp.sumFast = fast;
       sp.sumSlow = slow;
-      osc = fast / (double)sp.optInFastPeriod - slow / (double)sp.optInSlowPeriod;
+      osc = fast / sp.optInFastPeriodReal - slow / sp.optInSlowPeriodReal;
       trailingOsc = sp.cb_oscBuffer[sp.oscBuffer_Idx];
       sp.cb_oscBuffer[sp.oscBuffer_Idx] = osc;
       signalSum = sp.sumSignal + (osc - trailingOsc);
       sp.sumSignal = signalSum;
-      tempReal = osc - signalSum / (double)sp.optInSignalPeriod;
+      tempReal = osc - signalSum / sp.optInSignalPeriodReal;
       sp.cur_outReal = tempReal;
       sp.oscBuffer_Idx = sp.oscBuffer_Idx + 1;
       if( sp.oscBuffer_Idx > sp.maxIdx_oscBuffer ) {
@@ -1593,8 +1599,11 @@
          return RetCode.INTERNAL_ERROR;
       }
       sp.optInFastPeriod = optInFastPeriod;
+      sp.optInFastPeriodReal = optInFastPeriod;
       sp.optInSlowPeriod = optInSlowPeriod;
+      sp.optInSlowPeriodReal = optInSlowPeriod;
       sp.optInSignalPeriod = optInSignalPeriod;
+      sp.optInSignalPeriodReal = optInSignalPeriod;
       sp.sumFast = sumFast;
       sp.sumSlow = sumSlow;
       sp.sumSignal = sumSignal;

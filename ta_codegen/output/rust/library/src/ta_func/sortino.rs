@@ -1469,7 +1469,7 @@ impl SortinoStream {
             let mut pkVal0: f64 = 0.0_f64;
             pkSlot0 = (sp.i & sp.xMask) as usize;
             pkVal0 = inReal;
-            price = if ((sp.i & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(sp.i & sp.xMask) as usize] } else { pkVal0 };
+            price = pkVal0;
             ret = 0.0;
             if prevPrice != 0.0 {
                 ret = (price - prevPrice) / prevPrice;

@@ -1755,7 +1755,7 @@ public partial class Core
          if( smoothPeriod != 0.0 && (tempReal > 0.67 * 360.0 / smoothPeriod && tempReal < 1.5 * 360.0 / smoothPeriod) ) {
             trend = 0;
          }
-         tempReal = (sp.smoothPrice_Idx != pkSlot1) ? sp.cb_smoothPrice[sp.smoothPrice_Idx] : pkVal1;
+         tempReal = pkVal1;
          if( trendline != 0.0 && Math.Abs((tempReal - trendline) / trendline) >= 0.015 ) {
             trend = 1;
          }

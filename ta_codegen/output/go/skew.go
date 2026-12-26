@@ -473,13 +473,7 @@ func (sp *SKEWStream) Peek(inReal float64) (float64, error) {
 	var pkVal0 float64
 	pkSlot0 = sp.i & sp.xMask
 	pkVal0 = inReal
-	var _T0 float64
-	if sp.i&sp.xMask != pkSlot0 {
-		_T0 = sp.x_inReal[sp.i&sp.xMask]
-	} else {
-		_T0 = pkVal0
-	}
-	dev = _T0 - shift
+	dev = pkVal0 - shift
 	dev2 = float64(dev * dev)
 	total1 += dev
 	total2 += dev2
@@ -497,13 +491,13 @@ func (sp *SKEWStream) Peek(inReal float64) (float64, error) {
 		xMask = sp.xMask
 		x_inReal = sp.x_inReal
 		for j = windowStart; j <= i; j += 1 {
-			var _T1 float64
+			var _T0 float64
 			if j&xMask != pkSlot0 {
-				_T1 = x_inReal[j&xMask]
+				_T0 = x_inReal[j&xMask]
 			} else {
-				_T1 = pkVal0
+				_T0 = pkVal0
 			}
-			tempReal += _T1
+			tempReal += _T0
 		}
 		shift = float64(tempReal * sp.invPeriod)
 		total1 = 0.0
@@ -513,13 +507,13 @@ func (sp *SKEWStream) Peek(inReal float64) (float64, error) {
 		xMask = sp.xMask
 		x_inReal = sp.x_inReal
 		for j = windowStart; j <= i; j += 1 {
-			var _T2 float64
+			var _T1 float64
 			if j&xMask != pkSlot0 {
-				_T2 = x_inReal[j&xMask]
+				_T1 = x_inReal[j&xMask]
 			} else {
-				_T2 = pkVal0
+				_T1 = pkVal0
 			}
-			dev = _T2 - shift
+			dev = _T1 - shift
 			dev2 = float64(dev * dev)
 			total1 += dev
 			total2 += dev2
@@ -538,13 +532,13 @@ func (sp *SKEWStream) Peek(inReal float64) (float64, error) {
 			xMask = sp.xMask
 			x_inReal = sp.x_inReal
 			for j = windowStart; j <= i; j += 1 {
-				var _T3 float64
+				var _T2 float64
 				if j&xMask != pkSlot0 {
-					_T3 = x_inReal[j&xMask]
+					_T2 = x_inReal[j&xMask]
 				} else {
-					_T3 = pkVal0
+					_T2 = pkVal0
 				}
-				dev = _T3 - shift
+				dev = _T2 - shift
 				dev2 = float64(dev * dev)
 				total1 += dev
 				total2 += dev2
@@ -562,13 +556,13 @@ func (sp *SKEWStream) Peek(inReal float64) (float64, error) {
 	} else {
 		skewness = float64(sp.coef*moment3) / denominator
 	}
-	var _T4 float64
+	var _T3 float64
 	if trailingIdx&sp.xMask != pkSlot0 {
-		_T4 = sp.x_inReal[trailingIdx&sp.xMask]
+		_T3 = sp.x_inReal[trailingIdx&sp.xMask]
 	} else {
-		_T4 = pkVal0
+		_T3 = pkVal0
 	}
-	dev = _T4 - shift
+	dev = _T3 - shift
 	dev2 = float64(dev * dev)
 	total1 -= dev
 	total2 -= dev2

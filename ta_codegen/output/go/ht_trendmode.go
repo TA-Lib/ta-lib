@@ -878,13 +878,13 @@ func (sp *HT_TRENDMODEStream) Update(inReal float64) (int32, error) {
 	winPos_j = sp.winPos_j
 	win_j_inReal = sp.win_j_inReal
 	for j = 0; j < min(50, DCPeriodInt); j += 1 {
-		var _T6 int32
+		var _T5 int32
 		if winPos_j+winCap_j-j >= winCap_j {
-			_T6 = winPos_j + winCap_j - j - winCap_j
+			_T5 = winPos_j + winCap_j - j - winCap_j
 		} else {
-			_T6 = winPos_j + winCap_j - j
+			_T5 = winPos_j + winCap_j - j
 		}
-		tempReal += win_j_inReal[_T6]
+		tempReal += win_j_inReal[_T5]
 	}
 	if DCPeriodInt > 0 {
 		tempReal = tempReal / float64(DCPeriodInt)
@@ -1219,13 +1219,7 @@ func (sp *HT_TRENDMODEStream) Peek(inReal float64) (int32, error) {
 	if smoothPeriod != 0.0 && tempReal > float64(float64(0.67)*float64(360.0))/smoothPeriod && tempReal < float64(float64(1.5)*float64(360.0))/smoothPeriod {
 		trend = 0
 	}
-	var _T5 float64
-	if sp.smoothPrice_Idx != pkSlot1 {
-		_T5 = sp.cb_smoothPrice[sp.smoothPrice_Idx]
-	} else {
-		_T5 = pkVal1
-	}
-	tempReal = _T5
+	tempReal = pkVal1
 	if trendline != 0.0 && math.Abs((tempReal-trendline)/trendline) >= 0.015 {
 		trend = 1
 	}

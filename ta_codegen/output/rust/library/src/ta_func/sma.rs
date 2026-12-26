@@ -420,9 +420,8 @@ pub struct SmaStream {
 #[derive(Debug, Clone)]
 struct SmaStreamState {
     periodTotal: f64,
-    lookbackTotal: usize,
-    cur_outReal: f64,
     resumIntervalMask: usize,
+    cur_outReal: f64,
     advancedCount: usize,
     ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
@@ -435,7 +434,6 @@ struct SmaStreamState {
 struct SmaStreamState {
     optInTimePeriod: i32,
     periodTotal: f64,
-    lookbackTotal: usize,
     resumIntervalMask: usize,
     advancedCount: usize,
     ringPos_trailingIdx: usize,
@@ -458,8 +456,8 @@ impl Core {
         t1 = 0.0;
         t2 = 0.0;
         t3 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] as f64;
-        // for( j = sp.lookbackTotal; j >= 1; j -= 1 )
-        j = sp.lookbackTotal;
+        // for( j = (sp.optInTimePeriod - 1) as usize; j >= 1; j -= 1 )
+        j = (sp.optInTimePeriod - 1) as usize;
         if j >= 1 {
             loop {
                 tempReal = t0 + (sp.ring_trailingIdx_inReal[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] as f64);
@@ -523,8 +521,8 @@ impl Core {
             t1 = 0.0;
             t2 = 0.0;
             t3 = tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize] as f64;
-            // for( j = sp.lookbackTotal; j >= 1; j -= 1 )
-            j = sp.lookbackTotal;
+            // for( j = (sp.optInTimePeriod - 1) as usize; j >= 1; j -= 1 )
+            j = (sp.optInTimePeriod - 1) as usize;
             if j >= 1 {
                 loop {
                     tempReal = t0 + (tape[(tapeBase - j & tapeMask) as usize] as f64);
@@ -573,7 +571,6 @@ impl Core {
                 cur_outReal: inReal[historyLen - 1],
                 optInTimePeriod: optInTimePeriod,
                 periodTotal: 0.0_f64,
-                lookbackTotal: 0_usize,
                 resumIntervalMask: 0_usize,
                 advancedCount: 0_usize,
                 ringPos_trailingIdx: 0_usize,
@@ -643,8 +640,8 @@ impl Core {
                 t1 = 0.0;
                 t2 = 0.0;
                 t3 = inReal[trailingIdx] as f64;
-                // for( j = i - lookbackTotal; j < i; j += 1 )
-                j = i - lookbackTotal;
+                // for( j = i - ((optInTimePeriod - 1) as usize); j < i; j += 1 )
+                j = i - ((optInTimePeriod - 1) as usize);
                 while j < i {
                     tempReal = t0 + (inReal[j] as f64);
                     t0 = t1;
@@ -670,7 +667,7 @@ impl Core {
         if cap_trailingIdx < 1 || cap_trailingIdx > historyLen as i64 {
             return Err(RetCode::InternalError);
         }
-        if cap_trailingIdx < lookbackTotal as i64 {
+        if cap_trailingIdx < ((optInTimePeriod - 1) as usize) as i64 {
             return Err(RetCode::InternalError);
         }
         let allocN_trailingIdx: usize = if cap_trailingIdx > 0 { cap_trailingIdx as usize } else { 1 };
@@ -680,7 +677,6 @@ impl Core {
         let state = SmaStreamState {
             optInTimePeriod,
             periodTotal,
-            lookbackTotal,
             resumIntervalMask: resumInterval - 1,
             advancedCount: 0,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],

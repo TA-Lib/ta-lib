@@ -851,7 +851,7 @@ TA_LIB_API TA_RetCode TA_ZSCORE_Peek( const TA_ZSCORE_Stream *stream, double inR
    pkSlot0 = sp->i & sp->xMask;
    pkVal0 = inReal;
    /* Add the incoming value, measured against the shift. */
-   x = ((sp->i & sp->xMask) != pkSlot0) ? x_inReal[sp->i & sp->xMask] : pkVal0;
+   x = pkVal0;
    tempReal = x - shift;
    periodTotal1 += tempReal;
    tempReal *= tempReal;
@@ -908,7 +908,7 @@ TA_LIB_API TA_RetCode TA_ZSCORE_Peek( const TA_ZSCORE_Stream *stream, double inR
        */
       if( variance < 0.000001 * (periodTotal2 * sp->invPeriod) )
       {
-         shift = ((sp->i & sp->xMask) != pkSlot0) ? x_inReal[sp->i & sp->xMask] : pkVal0;
+         shift = pkVal0;
          periodTotal1 = 0.0;
          periodTotal2 = 0.0;
          for( j = windowStart; j <= sp->i; j += 1 )

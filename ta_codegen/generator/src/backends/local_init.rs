@@ -7,6 +7,7 @@
 //! compiles undeclared-valued in all four. The IR has no `goto`, which is what
 //! keeps a walk over nested statement lists sound.
 
+use super::builtins::{MathFn, SpecialBuiltin};
 use crate::ir::{CircBuf, Expr, Statement};
 use crate::streaming::{walk_expr, walk_stmt_exprs};
 use std::collections::BTreeSet;
@@ -141,6 +142,137 @@ pub(crate) fn drop_dead_stores(body: &[Statement], locals: &BTreeSet<String>, re
     live.list(body, Reads::Some(read_at_end.clone())).0
 }
 
+/// A frame cut in two: `head` ends holding one local `rest` reads.
+pub(crate) struct Cut {
+    pub head: Vec<Statement>,
+    pub result: String,
+    /// Begins with the copies of `head` it reads.
+    pub rest: Vec<Statement>,
+}
+
+/// `body` cut as late as one name carries everything `head` computes. A
+/// top-level copy of a name `is_bar` accepts does not count: both halves make it.
+/// `None` where no cut leaves a branch in `head`.
+#[must_use]
+pub(crate) fn single_result_cut(
+    body: &[Statement],
+    locals: &BTreeSet<String>,
+    read_at_end: &BTreeSet<String>,
+    is_bar: &dyn Fn(&str) -> bool,
+) -> Option<Cut> {
+    let live = Live { locals, at_return: read_at_end };
+    let copy = |s: &Statement| match s {
+        Statement::Assign { target: Expr::Var(x), value: Expr::Var(v), compound: false } if locals.contains(x) && is_bar(v) => Some(x.clone()),
+        _ => None,
+    };
+    (1..=body.len()).rev().find_map(|at| {
+        let (head, rest) = body.split_at(at);
+        if head.iter().any(returns) || !head.iter().any(|s| matches!(s, Statement::If { .. })) {
+            return None;
+        }
+        let Reads::Some(reads) = live.list(rest, Reads::Some(read_at_end.clone())).1 else { return None };
+        let once = |x: &String| {
+            let others: Vec<Statement> = body.iter().filter(|s| copy(s).as_ref() != Some(x)).cloned().collect();
+            body.iter().filter(|s| copy(s).as_ref() == Some(x)).count() == 1 && !written(&others).contains(x)
+        };
+        let again: Vec<Statement> =
+            head.iter().filter(|s| copy(s).is_some_and(|x| reads.contains(&x) && once(&x))).cloned().collect();
+        let copied: BTreeSet<String> = again.iter().filter_map(copy).collect();
+        let carried: Vec<String> = written(head).into_iter().filter(|x| reads.contains(x) && !copied.contains(x)).collect();
+        let [result] = &carried[..] else { return None };
+        let own = head.iter().rposition(|s| !matches!(s, Statement::Comment(_))).map_or(0, |k| k + 1);
+        Some(Cut { head: head[..own].to_vec(), result: result.clone(), rest: [&again[..], &body[own..]].concat() })
+    })
+}
+
+/// A top-level `if` arm that loops and leaves one local behind.
+pub(crate) struct LoopArm {
+    pub result: String,
+    /// The arm, after the frame's plain stores that it reads.
+    pub body: Vec<Statement>,
+}
+
+/// `body` with every top-level `if` arm holding a loop replaced by a store of
+/// `call`, where the arm leaves behind one local, and only plain stores come
+/// between the frame's start and what it reads.
+#[must_use]
+pub(crate) fn outline_loop_arms(
+    body: &[Statement],
+    locals: &BTreeSet<String>,
+    read_at_end: &BTreeSet<String>,
+    call: &dyn Fn(&str) -> Expr,
+) -> (Vec<Statement>, Vec<LoopArm>) {
+    let live = Live { locals, at_return: read_at_end };
+    let (mut out, mut arms) = (body.to_vec(), Vec::<LoopArm>::new());
+    for (k, s) in body.iter().enumerate() {
+        let Statement::If { condition, then_body, else_body, cond_comments } = s else { continue };
+        let Reads::Some(after) = live.list(&body[k + 1..], Reads::Some(read_at_end.clone())).1 else { continue };
+        let mut cut = |arm: &Vec<Statement>| {
+            let moved = arm_method(&live, &body[..k], arm, &after).filter(|m| arms.iter().all(|a| a.result != m.result));
+            let Some(m) = moved else { return arm.clone() };
+            let store = Statement::Assign { target: Expr::Var(m.result.clone()), value: call(&m.result), compound: false };
+            arms.push(m);
+            vec![store]
+        };
+        out[k] = Statement::If {
+            condition: condition.clone(),
+            then_body: cut(then_body),
+            else_body: cut(else_body),
+            cond_comments: cond_comments.clone(),
+        };
+    }
+    (out, arms)
+}
+
+fn arm_method(live: &Live, before: &[Statement], arm: &[Statement], after: &BTreeSet<String>) -> Option<LoopArm> {
+    if !arm.iter().any(loops) || arm.iter().any(returns) {
+        return None;
+    }
+    let stores = written(arm);
+    let mut left = stores.intersection(after);
+    let (Some(result), None) = (left.next(), left.next()) else { return None };
+    let Reads::Some(mut needs) = live.list(arm, Reads::Some(BTreeSet::from([result.clone()]))).1 else { return None };
+    let mut own = Vec::new();
+    for s in flat(before).into_iter().rev() {
+        match s {
+            Statement::Assign { target: Expr::Var(x), value, compound: false } if live.locals.contains(x) && is_pure(value) => {
+                if needs.remove(x) {
+                    crate::streaming::expr_var_names(value, &mut needs);
+                    own.push(s.clone());
+                }
+            }
+            _ if written(std::slice::from_ref(s)).is_disjoint(&needs) => {}
+            _ => return None,
+        }
+    }
+    own.reverse();
+    own.extend_from_slice(arm);
+    Some(LoopArm { result: result.clone(), body: own })
+}
+
+/// `list` with its plain blocks opened up.
+fn flat(list: &[Statement]) -> Vec<&Statement> {
+    list.iter()
+        .flat_map(|s| match s {
+            Statement::Block { body } => flat(body),
+            _ => vec![s],
+        })
+        .collect()
+}
+
+fn loops(s: &Statement) -> bool {
+    matches!(s, Statement::While { .. } | Statement::DoWhile { .. } | Statement::For { .. } | Statement::ForC { .. })
+        || crate::streaming::nested_bodies(s).0.iter().any(|b| b.iter().any(loops))
+}
+
+fn written(list: &[Statement]) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    for s in list {
+        crate::streaming::walk_stmt_targets(s, &mut out);
+    }
+    out
+}
+
 /// The locals some path may still read: `All` past a `break` or `continue`,
 /// whose target this walk does not track.
 #[derive(Clone)]
@@ -178,15 +310,16 @@ struct Live<'a> {
 }
 
 impl Live<'_> {
-    /// Whether evaluating `e` changes nothing a later read can see: no call or
-    /// address-taking, and an increment only of a local `after` never reads.
+    /// Whether evaluating `e` changes nothing a later read can see: no call that
+    /// may act, no address-taking, and an increment only of a local `after` never reads.
     fn effects_unread(&self, e: &Expr, after: &Reads) -> bool {
         let mut unread = true;
         walk_expr(e, &mut |x| match x {
             Expr::PostIncrement(t) | Expr::PostDecrement(t) | Expr::PreIncrement(t) | Expr::PreDecrement(t) => {
                 unread &= matches!(t.as_ref(), Expr::Var(n) if self.locals.contains(n) && !after.has(n));
             }
-            Expr::FuncCall(..) | Expr::AddressOf(_) => unread = false,
+            Expr::AddressOf(_) => unread = false,
+            Expr::FuncCall(n, _) => unread &= is_pure_call(n),
             _ => {}
         });
         unread
@@ -294,22 +427,41 @@ pub(crate) fn names_in(body: &[Statement]) -> BTreeSet<String> {
     out
 }
 
-/// Free of calls, increments and address-taking: evaluating it has no effect
+/// Free of increments, address-taking and calls that may act: evaluating it has no effect
 /// to keep.
 fn is_pure(e: &Expr) -> bool {
     let mut pure = true;
     walk_expr(e, &mut |x| {
-        pure &= !matches!(
-            x,
-            Expr::FuncCall(..)
-                | Expr::AddressOf(_)
-                | Expr::PostIncrement(_)
-                | Expr::PostDecrement(_)
-                | Expr::PreIncrement(_)
-                | Expr::PreDecrement(_)
-        );
+        pure &= match x {
+            Expr::FuncCall(n, _) => is_pure_call(n),
+            _ => !matches!(
+                x,
+                Expr::AddressOf(_)
+                    | Expr::PostIncrement(_)
+                    | Expr::PostDecrement(_)
+                    | Expr::PreIncrement(_)
+                    | Expr::PreDecrement(_)
+            ),
+        };
     });
     pure
+}
+
+/// A call that only computes a value from its arguments.
+fn is_pure_call(n: &str) -> bool {
+    MathFn::from_name(n).is_some()
+        || matches!(
+            SpecialBuiltin::from_name(n),
+            Some(
+                SpecialBuiltin::IsZero
+                    | SpecialBuiltin::IsZeroScaled
+                    | SpecialBuiltin::IsZeroOrNeg
+                    | SpecialBuiltin::IsFinite
+                    | SpecialBuiltin::PerToK
+                    | SpecialBuiltin::Unlikely
+            )
+        )
+        || crate::streaming::is_pure_helper(n)
 }
 
 #[cfg(test)]
@@ -401,6 +553,65 @@ mod tests {
         assert_eq!(drop_dead_stores(&[set("x", n(1)), set("x", n(2))], &BTreeSet::from(["x".to_owned()]), &BTreeSet::new()).len(), 2);
     }
 
+    fn iff_of(condition: Expr, then_body: Vec<Statement>) -> Statement {
+        Statement::If { condition, then_body, else_body: Vec::new(), cond_comments: Vec::new() }
+    }
+
+    #[test]
+    fn a_dead_store_goes_with_the_call_that_only_fed_it_or_guarded_it() {
+        let call = |f: &str| Expr::FuncCall(f.into(), vec![v("y")]);
+        for f in ["fabs", "sqrt", "IS_ZERO_SCALED", "IS_ZERO", "ta_true_range"] {
+            assert!(dropped(&[set("x", call(f)), set("x", n(2)), use_("x")], 0), "{f}");
+        }
+        let guarded = [set("y", v("ring")), iff_of(Expr::Not(Box::new(call("IS_ZERO_SCALED"))), vec![set("x", n(1))])];
+        assert!(dropped(&guarded, 0) && dropped(&guarded, 1));
+    }
+
+    #[test]
+    fn a_frame_is_cut_where_one_name_carries_what_came_before() {
+        let names = |l: &[&str]| l.iter().map(|n| (*n).to_owned()).collect::<BTreeSet<String>>();
+        let cut = |body: &[Statement]| single_result_cut(body, &names(&["x", "y", "bar"]), &names(&["p", "q"]), &|v| v == "in");
+        let add = |a: &str, b: &str| Expr::BinOp(Box::new(v(a)), BinOp::Add, Box::new(v(b)));
+        let body = [
+            set("bar", v("in")),
+            set("y", v("bar")),
+            iff(vec![set("x", v("y"))], vec![set("x", n(0))]),
+            Statement::Comment(vec!["of p".into()]),
+            set("p", add("x", "bar")),
+            set("q", add("p", "x")),
+        ];
+        let got = cut(&body).expect("x alone crosses");
+        assert_eq!((got.head.len(), got.result.as_str()), (3, "x"));
+        assert_eq!(format!("{:?}", got.rest), format!("{:?}", [&body[..1], &body[3..]].concat()));
+
+        // `bar` moves on, so a copy made again would be the wrong value.
+        let mut moved = body.to_vec();
+        moved.insert(2, set("bar", n(7)));
+        assert!(cut(&moved).is_none());
+        let mut two = body.to_vec();
+        two[5] = set("q", add("y", "x"));
+        assert!(cut(&two).is_none(), "y crosses too");
+        let mut leaves = body.to_vec();
+        leaves.insert(1, iff(vec![Statement::Return { value: None }], vec![]));
+        assert!(cut(&leaves).is_none(), "a return leaves peek, not its head");
+        assert!(cut(&[set("x", v("in")), set("p", v("x"))]).is_none(), "no branch to move");
+    }
+
+    #[test]
+    fn a_loop_arm_moves_only_with_every_value_it_reads() {
+        let names = |l: &[&str]| l.iter().map(|n| (*n).to_owned()).collect::<BTreeSet<String>>();
+        let arms = |before: Statement| {
+            let scan = wloop(vec![set("x", v("base"))]);
+            let body = [set("x", n(0)), before, iff(vec![scan], vec![]), set("p", v("x"))];
+            outline_loop_arms(&body, &names(&["x", "base"]), &names(&["p"]), &v).1
+        };
+        let moved = arms(set("base", v("in")));
+        assert_eq!(moved.len(), 1);
+        let scan = moved[0].body.iter().position(loops).expect("the scan");
+        assert_eq!(written(&moved[0].body[..scan]), names(&["x", "base"]), "the arm sets what its scan reads");
+        assert_eq!(arms(iff(vec![set("base", v("in"))], vec![])).len(), 0, "the arm would read an unset `base`");
+    }
+
     #[test]
     fn a_store_some_path_can_read_stays() {
         assert!(!dropped(&[set("x", n(1)), use_("x"), set("x", n(2))], 0));
@@ -409,6 +620,7 @@ mod tests {
         assert!(!dropped(&[set("x", n(1)), iff(vec![Statement::Break], vec![]), set("x", n(2))], 0));
         assert!(!dropped(&[wloop(vec![use_("x"), set("x", n(1))])], 0));
         assert!(!dropped(&[set("x", Expr::FuncCall("f".into(), vec![])), set("x", n(2))], 0));
+        assert!(!dropped(&[iff_of(Expr::FuncCall("f".into(), vec![v("y")]), vec![set("x", n(1))])], 0));
         assert!(!dropped(&[set("x", n(1)), Statement::Expr(Expr::FuncCall("M".into(), vec![v("x")]))], 0));
         assert!(!dropped(&[set("out", n(1))], 0));
         assert!(!dropped_with(&[set("x", n(1))], 0, &["x"]));

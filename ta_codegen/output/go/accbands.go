@@ -520,10 +520,6 @@ func (sp *ACCBANDSStream) Peek(inHigh, inLow, inClose float64) (float64, float64
 	sumUpper = periodTotalUpper + (tempUpper - trailingUpper)
 	sumMiddle = periodTotalMiddle + (inClose - trailingMiddle)
 	sumLower = periodTotalLower + (tempLower - trailingLower)
-	tempReal = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] + sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]
-	if !isZeroScaled(tempReal, math.Abs(sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx])+math.Abs(sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx])) {
-	} else {
-	}
 	cur_outRealUpperBand = sumUpper / float64(sp.optInTimePeriod)
 	cur_outRealMiddleBand = sumMiddle / float64(sp.optInTimePeriod)
 	cur_outRealLowerBand = sumLower / float64(sp.optInTimePeriod)

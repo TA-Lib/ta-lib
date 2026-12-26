@@ -478,11 +478,10 @@ pub struct VwmaStream {
 #[derive(Debug, Clone)]
 struct VwmaStreamState {
     sumPV: f64,
-    lookbackTotal: usize,
-    sumV: f64,
     zeroCount: usize,
-    cur_outReal: f64,
+    sumV: f64,
     resumIntervalMask: usize,
+    cur_outReal: f64,
     advancedCount: usize,
     ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
@@ -497,7 +496,6 @@ struct VwmaStreamState {
     optInTimePeriod: i32,
     sumPV: f64,
     sumV: f64,
-    lookbackTotal: usize,
     zeroCount: usize,
     resumIntervalMask: usize,
     advancedCount: usize,
@@ -531,8 +529,8 @@ impl Core {
         u1 = 0.0;
         u2 = 0.0;
         u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
-        // for( j = sp.lookbackTotal; j >= 1; j -= 1 )
-        j = sp.lookbackTotal;
+        // for( j = sp.optInTimePeriod - 1; j >= 1; j -= 1 )
+        j = (sp.optInTimePeriod - 1) as usize;
         if j >= 1 {
             loop {
                 pv = sp.ring_trailingIdx_inReal[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] * sp.ring_trailingIdx_inVolume[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
@@ -575,8 +573,8 @@ impl Core {
         u1 = 0.0;
         u2 = 0.0;
         u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
-        // for( j = sp.lookbackTotal; j >= 1; j -= 1 )
-        j = sp.lookbackTotal;
+        // for( j = sp.optInTimePeriod - 1; j >= 1; j -= 1 )
+        j = (sp.optInTimePeriod - 1) as usize;
         if j >= 1 {
             loop {
                 pv = sp.ring_trailingIdx_inReal[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] * sp.ring_trailingIdx_inVolume[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
@@ -679,7 +677,6 @@ impl Core {
                 optInTimePeriod: optInTimePeriod,
                 sumPV: 0.0_f64,
                 sumV: 0.0_f64,
-                lookbackTotal: 0_usize,
                 zeroCount: 0_usize,
                 resumIntervalMask: 0_usize,
                 advancedCount: 0_usize,
@@ -773,8 +770,8 @@ impl Core {
                 u1 = 0.0;
                 u2 = 0.0;
                 u3 = inVolume[trailingIdx];
-                // for( j = i - lookbackTotal; j < i; j += 1 )
-                j = i - lookbackTotal;
+                // for( j = i - (((optInTimePeriod - 1)) as usize); j < i; j += 1 )
+                j = i - ((optInTimePeriod - 1) as usize);
                 while j < i {
                     pv = inReal[j] * inVolume[j];
                     tempReal = t0 + pv;
@@ -823,7 +820,7 @@ impl Core {
         if cap_trailingIdx < 1 || cap_trailingIdx > historyLen as i64 {
             return Err(RetCode::InternalError);
         }
-        if cap_trailingIdx < lookbackTotal as i64 {
+        if cap_trailingIdx < (optInTimePeriod - 1) as i64 {
             return Err(RetCode::InternalError);
         }
         let allocN_trailingIdx: usize = if cap_trailingIdx > 0 { cap_trailingIdx as usize } else { 1 };
@@ -837,7 +834,6 @@ impl Core {
             optInTimePeriod,
             sumPV,
             sumV,
-            lookbackTotal,
             zeroCount,
             resumIntervalMask: resumInterval - 1,
             advancedCount: 0,

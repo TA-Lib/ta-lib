@@ -1069,7 +1069,7 @@ TA_LIB_API TA_RetCode TA_SHARPE_Peek( const TA_SHARPE_Stream *stream, double inR
    x_inReal = sp->x_inReal;
    pkSlot0 = sp->i & sp->xMask;
    pkVal0 = inReal;
-   price = ((sp->i & sp->xMask) != pkSlot0) ? x_inReal[sp->i & sp->xMask] : pkVal0;
+   price = pkVal0;
    ret = 0.0;
    if( prevPrice != 0.0 )
    {

@@ -937,15 +937,21 @@ public partial class Core
          pkVal1 = inLow;
          pkVal2 = inClose;
          /* Set the lowest low */
-         tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
+         tmp = pkVal1;
          if( lowestIdx < sp.trailingIdx ) {
             lowestIdx = sp.trailingIdx;
             lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
             i = lowestIdx;
-            while( ++i <= sp.today ) {
-               tmp = ((i & sp.xMask) != pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+            while( ++i < sp.today ) {
+               tmp = sp.x_inLow[i & sp.xMask];
                if( tmp < lowest ) {
                   lowestIdx = i;
+                  lowest = tmp;
+               }
+            }
+            if( i <= sp.today ) {
+               tmp = pkVal1;
+               if( tmp < lowest ) {
                   lowest = tmp;
                }
             }
@@ -953,15 +959,21 @@ public partial class Core
             lowest = tmp;
          }
          /* Set the highest high */
-         tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0;
+         tmp = pkVal0;
          if( highestIdx < sp.trailingIdx ) {
             highestIdx = sp.trailingIdx;
             highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
             i = highestIdx;
-            while( ++i <= sp.today ) {
-               tmp = ((i & sp.xMask) != pkSlot0) ? sp.x_inHigh[i & sp.xMask] : pkVal0;
+            while( ++i < sp.today ) {
+               tmp = sp.x_inHigh[i & sp.xMask];
                if( tmp > highest ) {
                   highestIdx = i;
+                  highest = tmp;
+               }
+            }
+            if( i <= sp.today ) {
+               tmp = pkVal0;
+               if( tmp > highest ) {
                   highest = tmp;
                }
             }
@@ -969,7 +981,7 @@ public partial class Core
             highest = tmp;
          }
          if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
-            fastK = ((((sp.today & sp.xMask) != pkSlot0) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - lowest) / (highest - lowest) * 100.0;
+            fastK = (pkVal2 - lowest) / (highest - lowest) * 100.0;
          } else {
             fastK = 50.0;
          }

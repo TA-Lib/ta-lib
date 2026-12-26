@@ -396,7 +396,6 @@ struct TA_SMA_Stream {
    double cur_outReal;
    int optInTimePeriod;
    double periodTotal;
-   int lookbackTotal;
    int resumIntervalMask;
    int advancedCount;
    int ringPos_trailingIdx;
@@ -429,7 +428,7 @@ static TA_COLD double TA_SMA_Refresh( const struct TA_SMA_Stream *sp )
    t1 = 0.0;
    t2 = 0.0;
    t3 = (double)sp->ring_trailingIdx_inReal[sp->ringPos_trailingIdx];
-   for( j = sp->lookbackTotal; j >= 1; j -= 1 )
+   for( j = (int)(sp->optInTimePeriod - 1); j >= 1; j -= 1 )
    {
       tempReal = t0 + (double)sp->ring_trailingIdx_inReal[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j >= sp->ringCap_trailingIdx) ? sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j - sp->ringCap_trailingIdx : sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j];
       t0 = t1;
@@ -551,7 +550,7 @@ static TA_OPEN_INLINE TA_RetCode TA_SMA_OpenBody( struct TA_SMA_Stream **stream,
       int barsUntilResum;
       int outIdx;
       int trailingIdx;
-      int lookbackTotal = 0;
+      int lookbackTotal;
       lookbackTotal = (int)(optInTimePeriod - 1);
       if( startIdx < lookbackTotal )
       {
@@ -594,7 +593,7 @@ static TA_OPEN_INLINE TA_RetCode TA_SMA_OpenBody( struct TA_SMA_Stream **stream,
             t1 = 0.0;
             t2 = 0.0;
             t3 = (double)inReal[trailingIdx];
-            for( j = i - lookbackTotal; j < i; j += 1 )
+            for( j = i - (int)(optInTimePeriod - 1); j < i; j += 1 )
             {
                tempReal = t0 + (double)inReal[j];
                t0 = t1;
@@ -620,12 +619,11 @@ static TA_OPEN_INLINE TA_RetCode TA_SMA_OpenBody( struct TA_SMA_Stream **stream,
       memset( sp, 0, sizeof(*sp) );
       sp->optInTimePeriod = optInTimePeriod;
       sp->periodTotal = periodTotal;
-      sp->lookbackTotal = lookbackTotal;
       sp->resumIntervalMask = resumInterval - 1;
       sp->advancedCount = 0;
       sp->ringCap_trailingIdx = (int)(i - trailingIdx);
       if( sp->ringCap_trailingIdx < 1 || sp->ringCap_trailingIdx > historyLen ) { TA_SMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(383); }
-      if( sp->ringCap_trailingIdx < (int)(lookbackTotal) ) { TA_SMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(578); }
+      if( sp->ringCap_trailingIdx < (int)((int)(optInTimePeriod - 1)) ) { TA_SMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(578); }
       { size_t allocN = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
         sp->ring_trailingIdx_inReal = (double *)TA_Malloc( sizeof(double) * allocN );
         if( !sp->ring_trailingIdx_inReal ) { TA_SMA_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
@@ -787,7 +785,7 @@ TA_COLD int TA_SMA_TapeEvent( struct TA_SMA_Stream *sp, const double tape[], int
       t1 = 0.0;
       t2 = 0.0;
       t3 = (double)tape[(tapeBase - sp->ringCap_trailingIdx) & tapeMask];
-      for( j = sp->lookbackTotal; j >= 1; j -= 1 )
+      for( j = (int)(sp->optInTimePeriod - 1); j >= 1; j -= 1 )
       {
          tempReal = t0 + (double)tape[(tapeBase - j) & tapeMask];
          t0 = t1;

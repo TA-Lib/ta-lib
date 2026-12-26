@@ -1296,7 +1296,7 @@ impl SkewStream {
             let mut pkVal0: f64 = 0.0_f64;
             pkSlot0 = (sp.i & sp.xMask) as usize;
             pkVal0 = inReal;
-            dev = (if ((sp.i & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(sp.i & sp.xMask) as usize] } else { pkVal0 }) - shift;
+            dev = pkVal0 - shift;
             dev2 = dev * dev;
             total1 += dev;
             total2 += dev2;

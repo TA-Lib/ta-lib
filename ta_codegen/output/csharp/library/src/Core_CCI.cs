@@ -822,7 +822,6 @@ public partial class Core
          periodPeak = MaxGt(tempReal, periodPeak);
          if( flatRun >= sp.optInTimePeriod - 1 ) {
             periodTotal = prevValue * sp.periodReal;
-            periodPeak = Math.Abs(periodTotal);
             theAverage = periodTotal / sp.periodReal;
          } else if( sp.circBuffer_Idx == sp.optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) ) {
             tempReal = 0;
@@ -833,7 +832,6 @@ public partial class Core
             for( j = sp.circBuffer_Idx + 1; j < sp.optInTimePeriod; j += 1 ) {
                tempReal += sp.cb_circBuffer[j];
             }
-            periodPeak = Math.Abs(tempReal);
             theAverage = tempReal / sp.periodReal;
          } else {
             theAverage = periodTotal / sp.periodReal;

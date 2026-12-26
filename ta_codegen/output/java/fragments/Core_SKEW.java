@@ -673,7 +673,7 @@
          double pkVal0;
          pkSlot0 = sp.i & sp.xMask;
          pkVal0 = inReal;
-         dev = (((sp.i & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.i & sp.xMask] : pkVal0) - shift;
+         dev = pkVal0 - shift;
          dev2 = dev * dev;
          total1 += dev;
          total2 += dev2;

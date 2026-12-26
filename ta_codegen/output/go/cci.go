@@ -481,7 +481,6 @@ func (sp *CCIStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	periodPeak = selF(tempReal > periodPeak, tempReal, periodPeak)
 	if flatRun >= sp.optInTimePeriod-1 {
 		periodTotal = float64(prevValue * sp.periodReal)
-		periodPeak = math.Abs(periodTotal)
 		theAverage = periodTotal / sp.periodReal
 	} else if sp.circBuffer_Idx == sp.optInTimePeriod-1 || !(periodPeak <= float64(1.5*tempReal)) {
 		tempReal = 0.0
@@ -497,7 +496,6 @@ func (sp *CCIStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 		for j = circBuffer_Idx + 1; j < optInTimePeriod; j += 1 {
 			tempReal += cb_circBuffer[j]
 		}
-		periodPeak = math.Abs(tempReal)
 		theAverage = tempReal / sp.periodReal
 	} else {
 		theAverage = periodTotal / sp.periodReal

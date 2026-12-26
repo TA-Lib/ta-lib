@@ -901,7 +901,6 @@
          double cur_outReal;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
          int pkSlot0;
@@ -910,33 +909,15 @@
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
          pkVal1 = inLow;
-         tmpHigh = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0;
-         tmpLow = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
+         tmpHigh = pkVal0;
+         tmpLow = pkVal1;
          if( highestIdx < sp.trailingIdx ) {
-            highestIdx = sp.trailingIdx;
-            highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
-            i = highestIdx;
-            while( ++i <= sp.today ) {
-               tmpHigh = ((i & sp.xMask) != pkSlot0) ? sp.x_inHigh[i & sp.xMask] : pkVal0;
-               if( tmpHigh > highest ) {
-                  highestIdx = i;
-                  highest = tmpHigh;
-               }
-            }
+            highest = Core.midpricePeekArmHighest(sp, inHigh, inLow);
          } else if( tmpHigh >= highest ) {
             highest = tmpHigh;
          }
          if( lowestIdx < sp.trailingIdx ) {
-            lowestIdx = sp.trailingIdx;
-            lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
-            i = lowestIdx;
-            while( ++i <= sp.today ) {
-               tmpLow = ((i & sp.xMask) != pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
-               if( tmpLow < lowest ) {
-                  lowestIdx = i;
-                  lowest = tmpLow;
-               }
-            }
+            lowest = Core.midpricePeekArmLowest(sp, inHigh, inLow);
          } else if( tmpLow <= lowest ) {
             lowest = tmpLow;
          }
@@ -967,6 +948,66 @@
       public MidpriceStream clone() {
          return new MidpriceStream(this);
       }
+   }
+   /* Apart from peek for C2: a rescan inside it takes registers from every call. */
+   private static double midpricePeekArmHighest( MidpriceStream sp, double inHigh, double inLow )
+   {
+      double tmpHigh;
+      double highest;
+      int highestIdx;
+      int i;
+      int pkSlot0;
+      double pkVal0;
+      pkSlot0 = sp.today & sp.xMask;
+      pkVal0 = inHigh;
+      tmpHigh = pkVal0;
+      highestIdx = sp.trailingIdx;
+      highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
+      i = highestIdx;
+      while( ++i < sp.today ) {
+         tmpHigh = sp.x_inHigh[i & sp.xMask];
+         if( tmpHigh > highest ) {
+            highestIdx = i;
+            highest = tmpHigh;
+         }
+      }
+      if( i <= sp.today ) {
+         tmpHigh = pkVal0;
+         if( tmpHigh > highest ) {
+            highest = tmpHigh;
+         }
+      }
+      return highest;
+   }
+   /* Apart from peek for C2: a rescan inside it takes registers from every call. */
+   private static double midpricePeekArmLowest( MidpriceStream sp, double inHigh, double inLow )
+   {
+      double tmpLow;
+      int i;
+      double lowest;
+      int lowestIdx;
+      int pkSlot0;
+      double pkVal1;
+      pkSlot0 = sp.today & sp.xMask;
+      pkVal1 = inLow;
+      tmpLow = pkVal1;
+      lowestIdx = sp.trailingIdx;
+      lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
+      i = lowestIdx;
+      while( ++i < sp.today ) {
+         tmpLow = sp.x_inLow[i & sp.xMask];
+         if( tmpLow < lowest ) {
+            lowestIdx = i;
+            lowest = tmpLow;
+         }
+      }
+      if( i <= sp.today ) {
+         tmpLow = pkVal1;
+         if( tmpLow < lowest ) {
+            lowest = tmpLow;
+         }
+      }
+      return lowest;
    }
    private static void midpriceStepImpl( MidpriceStream sp, double inHigh, double inLow )
    {

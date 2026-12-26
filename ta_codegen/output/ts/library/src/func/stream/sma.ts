@@ -30,8 +30,6 @@ export class SmaStream {
   /** @internal */
   periodTotal: number = 0;
   /** @internal */
-  lookbackTotal: number = 0;
-  /** @internal */
   resumIntervalMask: number = 0;
   /** @internal */
   advancedCount: number = 0;
@@ -150,7 +148,6 @@ export class SmaStream {
     const c = new SmaStream(this.core);
     c.optInTimePeriod = this.optInTimePeriod;
     c.periodTotal = this.periodTotal;
-    c.lookbackTotal = this.lookbackTotal;
     c.resumIntervalMask = this.resumIntervalMask;
     c.advancedCount = this.advancedCount;
     c.ringPos_trailingIdx = this.ringPos_trailingIdx;
@@ -202,7 +199,7 @@ function smaRefresh(sp: SmaStream): number {
   t1 = 0.0;
   t2 = 0.0;
   t3 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-  for (j = sp.lookbackTotal; j >= 1; j -= 1) {
+  for (j = (sp.optInTimePeriod - 1); j >= 1; j -= 1) {
     tempReal = t0 + sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
     t0 = t1;
     t1 = t2;
@@ -281,7 +278,6 @@ function smaOpenImpl(
     }
     sp.optInTimePeriod = optInTimePeriod;
     sp.periodTotal = 0;
-    sp.lookbackTotal = 0;
     sp.resumIntervalMask = 0;
     sp.advancedCount = 0;
     sp.ringPos_trailingIdx = 0;
@@ -335,7 +331,7 @@ function smaOpenImpl(
       t1 = 0.0;
       t2 = 0.0;
       t3 = inReal[trailingIdx];
-      for (j = i - lookbackTotal; j < i; j += 1) {
+      for (j = i - (optInTimePeriod - 1); j < i; j += 1) {
         tempReal = t0 + inReal[j];
         t0 = t1;
         t1 = t2;
@@ -354,7 +350,7 @@ function smaOpenImpl(
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
   const cap_trailingIdx = i - trailingIdx;
-  if (cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < lookbackTotal) {
+  if (cap_trailingIdx < 1 || cap_trailingIdx > historyLen || cap_trailingIdx < (optInTimePeriod - 1)) {
     return RetCode.INTERNAL_ERROR;
   }
   const allocN_trailingIdx = cap_trailingIdx > 0 ? cap_trailingIdx : 1;
@@ -362,7 +358,6 @@ function smaOpenImpl(
   capRing_trailingIdx_inReal.set(inReal.subarray(historyLen - cap_trailingIdx, historyLen), 0);
   sp.optInTimePeriod = optInTimePeriod;
   sp.periodTotal = periodTotal;
-  sp.lookbackTotal = lookbackTotal;
   sp.resumIntervalMask = (resumInterval - 1) | 0;
   sp.advancedCount = 0;
   sp.ringPos_trailingIdx = 0;
@@ -559,7 +554,7 @@ export function smaTapeEvent(sp: SmaStream, tape: Float64Array, tapeBase: number
     t1 = 0.0;
     t2 = 0.0;
     t3 = tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
-    for (j = sp.lookbackTotal; j >= 1; j -= 1) {
+    for (j = (sp.optInTimePeriod - 1); j >= 1; j -= 1) {
       tempReal = t0 + tape[(tapeBase - j) & tapeMask];
       t0 = t1;
       t1 = t2;

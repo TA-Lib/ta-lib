@@ -1057,6 +1057,7 @@
     */
    public static final class WavetrendStream {
       private int optInSignalPeriod;
+      private double optInSignalPeriodReal;
       private double k1;
       private double beta1;
       private double k2;
@@ -1122,6 +1123,7 @@
 
       private WavetrendStream( WavetrendStream other ) {
          this.optInSignalPeriod = other.optInSignalPeriod;
+         this.optInSignalPeriodReal = other.optInSignalPeriodReal;
          this.k1 = other.k1;
          this.beta1 = other.beta1;
          this.k2 = other.k2;
@@ -1385,7 +1387,7 @@
       sp.sumSignal = sum;
       sp.cb_wtBuffer[sp.wtBuffer_Idx] = wt1;
       sp.cur_outWT1 = wt1;
-      sp.cur_outWT2 = (sp.optInSignalPeriod == 1) ? wt1 : sum / (double)sp.optInSignalPeriod;
+      sp.cur_outWT2 = (sp.optInSignalPeriod == 1) ? wt1 : sum / sp.optInSignalPeriodReal;
       sp.wtBuffer_Idx = sp.wtBuffer_Idx + 1;
       if( sp.wtBuffer_Idx > sp.maxIdx_wtBuffer ) {
          sp.wtBuffer_Idx = 0;
@@ -1713,6 +1715,7 @@
          return RetCode.INTERNAL_ERROR;
       }
       sp.optInSignalPeriod = optInSignalPeriod;
+      sp.optInSignalPeriodReal = optInSignalPeriod;
       sp.k1 = k1;
       sp.beta1 = beta1;
       sp.k2 = k2;

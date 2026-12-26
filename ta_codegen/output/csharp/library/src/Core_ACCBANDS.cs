@@ -961,10 +961,6 @@ public partial class Core
          sumUpper = periodTotalUpper + (tempUpper - trailingUpper);
          sumMiddle = periodTotalMiddle + (inClose - trailingMiddle);
          sumLower = periodTotalLower + (tempLower - trailingLower);
-         tempReal = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] + sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
-         if( !(Math.Abs(tempReal) <= 0.00000000000001 * (Math.Abs(sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx]) + Math.Abs(sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]))) ) {
-         } else {
-         }
          cur_outRealUpperBand = sumUpper / (double)sp.optInTimePeriod;
          cur_outRealMiddleBand = sumMiddle / (double)sp.optInTimePeriod;
          cur_outRealLowerBand = sumLower / (double)sp.optInTimePeriod;

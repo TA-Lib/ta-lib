@@ -1039,7 +1039,7 @@ impl CtiStream {
             pkVal0 = inReal;
             // The incoming bar is zero bars ago, so it moves sumX and sumX2 and
             // leaves sumXY alone.
-            x = (if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(sp.today & sp.xMask) as usize] } else { pkVal0 }) - shift;
+            x = pkVal0 - shift;
             sumX += x;
             sumX2 += x * x;
             peakX2 = if sumX2 > peakX2 { sumX2 } else { peakX2 };
@@ -1088,7 +1088,7 @@ impl CtiStream {
                 // squared range and sumX2 at most n times it, so it cannot, short of
                 // squares that underflow.
                 if sumX2 - sumX * sumX * sp.invPeriod < 0.000001 * sumX2 {
-                    shift = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(sp.today & sp.xMask) as usize] } else { pkVal0 };
+                    shift = pkVal0;
                     sumXY = 0.0;
                     sumX2 = sumXY;
                     sumX = sumX2;

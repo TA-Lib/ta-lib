@@ -191,7 +191,6 @@ export class RogerssatchellStream {
       for (j = 0; j < termRing_Idx; j += 1) {
         windowTotal += (j !== pkSlot0) ? sp.cb_termRing[j] : pkVal0;
       }
-      peakTotal = Math.abs(windowTotal);
       periodTotal = windowTotal;
       periodTotal -= (termRing_Idx !== pkSlot0) ? sp.cb_termRing[termRing_Idx] : pkVal0;
     }

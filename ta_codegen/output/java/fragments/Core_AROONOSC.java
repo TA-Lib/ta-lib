@@ -533,7 +533,6 @@
          double cur_outReal;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
          int pkSlot0;
@@ -543,34 +542,16 @@
          pkVal0 = inHigh;
          pkVal1 = inLow;
          /* Keep track of the lowestIdx */
-         tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
+         tmp = pkVal1;
          if( lowestIdx < sp.trailingIdx ) {
-            lowestIdx = sp.trailingIdx;
-            lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
-            i = lowestIdx;
-            while( ++i <= sp.today ) {
-               tmp = ((i & sp.xMask) != pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
-               if( tmp <= lowest ) {
-                  lowestIdx = i;
-                  lowest = tmp;
-               }
-            }
+            lowestIdx = Core.aroonoscPeekArmLowestIdx(sp, inHigh, inLow);
          } else if( tmp <= lowest ) {
             lowestIdx = sp.today;
          }
          /* Keep track of the highestIdx */
-         tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0;
+         tmp = pkVal0;
          if( highestIdx < sp.trailingIdx ) {
-            highestIdx = sp.trailingIdx;
-            highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
-            i = highestIdx;
-            while( ++i <= sp.today ) {
-               tmp = ((i & sp.xMask) != pkSlot0) ? sp.x_inHigh[i & sp.xMask] : pkVal0;
-               if( tmp >= highest ) {
-                  highestIdx = i;
-                  highest = tmp;
-               }
-            }
+            highestIdx = Core.aroonoscPeekArmHighestIdx(sp, inHigh, inLow);
          } else if( tmp >= highest ) {
             highestIdx = sp.today;
          }
@@ -613,6 +594,66 @@
       public AroonoscStream clone() {
          return new AroonoscStream(this);
       }
+   }
+   /* Apart from peek for C2: a rescan inside it takes registers from every call. */
+   private static int aroonoscPeekArmLowestIdx( AroonoscStream sp, double inHigh, double inLow )
+   {
+      double tmp;
+      int i;
+      double lowest;
+      int lowestIdx;
+      int pkSlot0;
+      double pkVal1;
+      pkSlot0 = sp.today & sp.xMask;
+      pkVal1 = inLow;
+      tmp = pkVal1;
+      lowestIdx = sp.trailingIdx;
+      lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
+      i = lowestIdx;
+      while( ++i < sp.today ) {
+         tmp = sp.x_inLow[i & sp.xMask];
+         if( tmp <= lowest ) {
+            lowestIdx = i;
+            lowest = tmp;
+         }
+      }
+      if( i <= sp.today ) {
+         tmp = pkVal1;
+         if( tmp <= lowest ) {
+            lowestIdx = i;
+         }
+      }
+      return lowestIdx;
+   }
+   /* Apart from peek for C2: a rescan inside it takes registers from every call. */
+   private static int aroonoscPeekArmHighestIdx( AroonoscStream sp, double inHigh, double inLow )
+   {
+      double tmp;
+      double highest;
+      int highestIdx;
+      int i;
+      int pkSlot0;
+      double pkVal0;
+      pkSlot0 = sp.today & sp.xMask;
+      pkVal0 = inHigh;
+      tmp = pkVal0;
+      highestIdx = sp.trailingIdx;
+      highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
+      i = highestIdx;
+      while( ++i < sp.today ) {
+         tmp = sp.x_inHigh[i & sp.xMask];
+         if( tmp >= highest ) {
+            highestIdx = i;
+            highest = tmp;
+         }
+      }
+      if( i <= sp.today ) {
+         tmp = pkVal0;
+         if( tmp >= highest ) {
+            highestIdx = i;
+         }
+      }
+      return highestIdx;
    }
    private static void aroonoscStepImpl( AroonoscStream sp, double inHigh, double inLow )
    {

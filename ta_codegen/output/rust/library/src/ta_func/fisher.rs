@@ -1055,16 +1055,24 @@ impl FisherStream {
             // (H+L)/2, so both extremes come from that same series. STOCH's shape,
             // with the midpoint recomputed on the rare rescan rather than held in a
             // buffer the caller would have to own.
-            price = ((if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(sp.today & sp.xMask) as usize] } else { pkVal0 }) + (if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(sp.today & sp.xMask) as usize] } else { pkVal1 })) / 2.0;
+            price = (pkVal0 + pkVal1) / 2.0;
             if highestIdx < sp.trailingIdx {
                 highestIdx = sp.trailingIdx;
                 tempHigh = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(highestIdx & sp.xMask) as usize] } else { pkVal0 };
                 tempLow = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(highestIdx & sp.xMask) as usize] } else { pkVal1 };
                 highest = (tempHigh + tempLow) / 2.0;
                 i = highestIdx;
-                while (({ i += 1; i }) as i32) <= sp.today {
-                    tempHigh = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(i & sp.xMask) as usize] } else { pkVal0 };
-                    tempLow = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(i & sp.xMask) as usize] } else { pkVal1 };
+                while (({ i += 1; i }) as i32) < sp.today {
+                    tempHigh = sp.x_inHigh[(i & sp.xMask) as usize];
+                    tempLow = sp.x_inLow[(i & sp.xMask) as usize];
+                    tempReal = (tempHigh + tempLow) / 2.0;
+                    if tempReal > highest {
+                        highest = tempReal;
+                    }
+                }
+                if i <= sp.today {
+                    tempHigh = pkVal0;
+                    tempLow = pkVal1;
                     tempReal = (tempHigh + tempLow) / 2.0;
                     if tempReal > highest {
                         highest = tempReal;
@@ -1079,9 +1087,17 @@ impl FisherStream {
                 tempLow = if ((lowestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(lowestIdx & sp.xMask) as usize] } else { pkVal1 };
                 lowest = (tempHigh + tempLow) / 2.0;
                 i = lowestIdx;
-                while (({ i += 1; i }) as i32) <= sp.today {
-                    tempHigh = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(i & sp.xMask) as usize] } else { pkVal0 };
-                    tempLow = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(i & sp.xMask) as usize] } else { pkVal1 };
+                while (({ i += 1; i }) as i32) < sp.today {
+                    tempHigh = sp.x_inHigh[(i & sp.xMask) as usize];
+                    tempLow = sp.x_inLow[(i & sp.xMask) as usize];
+                    tempReal = (tempHigh + tempLow) / 2.0;
+                    if tempReal < lowest {
+                        lowest = tempReal;
+                    }
+                }
+                if i <= sp.today {
+                    tempHigh = pkVal0;
+                    tempLow = pkVal1;
                     tempReal = (tempHigh + tempLow) / 2.0;
                     if tempReal < lowest {
                         lowest = tempReal;

@@ -464,7 +464,6 @@ func (sp *ROGERSSATCHELLStream) Peek(inOpen, inHigh, inLow, inClose float64) (fl
 			}
 			windowTotal += _T2
 		}
-		peakTotal = math.Abs(windowTotal)
 		periodTotal = windowTotal
 		var _T3 float64
 		if termRing_Idx != pkSlot0 {

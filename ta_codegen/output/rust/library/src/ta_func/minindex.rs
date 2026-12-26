@@ -597,16 +597,22 @@ impl MinindexStream {
             let mut pkVal0: f64 = 0.0_f64;
             pkSlot0 = (sp.today & sp.xMask) as usize;
             pkVal0 = inReal;
-            tmp = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(sp.today & sp.xMask) as usize] } else { pkVal0 };
+            tmp = pkVal0;
             if lowestIdx < sp.trailingIdx {
                 lowestIdx = sp.trailingIdx;
                 lowest = if ((lowestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(lowestIdx & sp.xMask) as usize] } else { pkVal0 };
                 i = lowestIdx;
-                while (({ i += 1; i }) as i32) <= sp.today {
-                    tmp = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(i & sp.xMask) as usize] } else { pkVal0 };
+                while (({ i += 1; i }) as i32) < sp.today {
+                    tmp = sp.x_inReal[(i & sp.xMask) as usize];
                     if tmp <= lowest {
                         lowestIdx = i;
                         lowest = tmp;
+                    }
+                }
+                if i <= sp.today {
+                    tmp = pkVal0;
+                    if tmp <= lowest {
+                        lowestIdx = i;
                     }
                 }
             } else if tmp <= lowest {

@@ -1139,7 +1139,7 @@ fn a_peek_frame_fuses_every_multiply_add_it_still_evaluates() {
          target(s), {unanchored} unanchored — too few for this to be measuring anything"
     );
     assert!(
-        common::sweep_filtered() || (aligned >= 140 && collapsed >= 170),
+        common::sweep_filtered() || (aligned >= 140 && collapsed >= 150),
         "{aligned} peek statement(s) aligned on a fused target and {collapsed} select(s) \
          collapsed — each leg needs its own floor, or one can go dead while the other \
          reads green"

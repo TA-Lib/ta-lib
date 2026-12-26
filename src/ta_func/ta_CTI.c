@@ -970,7 +970,7 @@ TA_LIB_API TA_RetCode TA_CTI_Peek( const TA_CTI_Stream *stream, double inReal, d
    /* The incoming bar is zero bars ago, so it moves sumX and sumX2 and
     * leaves sumXY alone.
     */
-   x = (((sp->today & sp->xMask) != pkSlot0) ? x_inReal[sp->today & sp->xMask] : pkVal0) - shift;
+   x = pkVal0 - shift;
    sumX += x;
    sumX2 += x * x;
    peakX2 = (sumX2 > peakX2) ? sumX2 : peakX2;
@@ -1017,7 +1017,7 @@ TA_LIB_API TA_RetCode TA_CTI_Peek( const TA_CTI_Stream *stream, double inReal, d
        */
       if( sumX2 - sumX * sumX * sp->invPeriod < 0.000001 * sumX2 )
       {
-         shift = ((sp->today & sp->xMask) != pkSlot0) ? x_inReal[sp->today & sp->xMask] : pkVal0;
+         shift = pkVal0;
          sumXY = 0.0;
          sumX2 = sumXY;
          sumX = sumX2;

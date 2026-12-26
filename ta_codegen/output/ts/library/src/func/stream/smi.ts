@@ -202,15 +202,21 @@ export class SmiStream {
     pkVal1 = inLow;
     pkVal2 = inClose;
     /* Set the lowest low */
-    tmp = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
+    tmp = pkVal1;
     if (lowestIdx < sp.trailingIdx) {
       lowestIdx = sp.trailingIdx;
       lowest = ((lowestIdx & sp.xMask) !== pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
       i = lowestIdx;
-      while (++i <= sp.today) {
-        tmp = ((i & sp.xMask) !== pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+      while (++i < sp.today) {
+        tmp = sp.x_inLow[i & sp.xMask];
         if (tmp < lowest) {
           lowestIdx = i;
+          lowest = tmp;
+        }
+      }
+      if (i <= sp.today) {
+        tmp = pkVal1;
+        if (tmp < lowest) {
           lowest = tmp;
         }
       }
@@ -218,15 +224,21 @@ export class SmiStream {
       lowest = tmp;
     }
     /* Set the highest high */
-    tmp = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0;
+    tmp = pkVal0;
     if (highestIdx < sp.trailingIdx) {
       highestIdx = sp.trailingIdx;
       highest = ((highestIdx & sp.xMask) !== pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
       i = highestIdx;
-      while (++i <= sp.today) {
-        tmp = ((i & sp.xMask) !== pkSlot0) ? sp.x_inHigh[i & sp.xMask] : pkVal0;
+      while (++i < sp.today) {
+        tmp = sp.x_inHigh[i & sp.xMask];
         if (tmp > highest) {
           highestIdx = i;
+          highest = tmp;
+        }
+      }
+      if (i <= sp.today) {
+        tmp = pkVal0;
+        if (tmp > highest) {
           highest = tmp;
         }
       }
@@ -234,7 +246,7 @@ export class SmiStream {
       highest = tmp;
     }
     den = highest - lowest;
-    num = (((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - (highest + lowest) * 0.5;
+    num = pkVal2 - (highest + lowest) * 0.5;
     {
       const _a: number = sp.betaSlow, _b: number = emaSlowNum, _c: number = sp.kSlow * num;
       const _p = _a * _b;

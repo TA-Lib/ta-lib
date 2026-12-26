@@ -1179,111 +1179,13 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MAMA peek", "inReal");
          MamaStream sp = this;
-         double tempReal;
-         double tempReal2;
-         double adjustedPrevPeriod;
-         double smoothedValue;
-         double hilbertTempReal;
-         double detrender;
-         double Q1;
+         double tempReal = Core.mamaPeekHead(sp, inReal);
          double todayValue;
-         double I1ForEvenPrev3 = sp.I1ForEvenPrev3;
-         double I1ForOddPrev3 = sp.I1ForOddPrev3;
          double cur_outFAMA;
          double cur_outMAMA;
          double fama = sp.fama;
-         int hilbertIdx = sp.hilbertIdx;
          double mama = sp.mama;
-         double periodWMASub = sp.periodWMASub;
-         double periodWMASum = sp.periodWMASum;
-         double prevPhase = sp.prevPhase;
-         double prev_Q1_Even = sp.prev_Q1_Even;
-         double prev_Q1_Odd = sp.prev_Q1_Odd;
-         double prev_Q1_input_Even = sp.prev_Q1_input_Even;
-         double prev_Q1_input_Odd = sp.prev_Q1_input_Odd;
-         double prev_detrender_Even = sp.prev_detrender_Even;
-         double prev_detrender_Odd = sp.prev_detrender_Odd;
-         double prev_detrender_input_Even = sp.prev_detrender_input_Even;
-         double prev_detrender_input_Odd = sp.prev_detrender_input_Odd;
-         double trailingWMAValue = sp.trailingWMAValue;
-         adjustedPrevPeriod = Math.fma(0.075, sp.period, 0.54);
          todayValue = inReal;
-         periodWMASub += todayValue;
-         periodWMASub -= trailingWMAValue;
-         periodWMASum += todayValue * 4.0;
-         smoothedValue = periodWMASum * 0.1;
-         periodWMASum -= periodWMASub;
-         if( sp.streamParity == 0 ) {
-            /* Do the Hilbert Transforms for even price bar */
-            hilbertTempReal = sp.a * smoothedValue;
-            detrender = -sp.detrender_Even[hilbertIdx];
-            detrender += hilbertTempReal;
-            detrender -= prev_detrender_Even;
-            prev_detrender_Even = sp.b * prev_detrender_input_Even;
-            detrender += prev_detrender_Even;
-            detrender *= adjustedPrevPeriod;
-            hilbertTempReal = sp.a * detrender;
-            Q1 = -sp.Q1_Even[hilbertIdx];
-            Q1 += hilbertTempReal;
-            Q1 -= prev_Q1_Even;
-            prev_Q1_Even = sp.b * prev_Q1_input_Even;
-            Q1 += prev_Q1_Even;
-            Q1 *= adjustedPrevPeriod;
-            /* The variable I1 is the detrender delayed for
-             * 3 price bars.
-             *
-             * Save the current detrender value for being
-             * used by the "odd" logic later.
-             */
-            /* Put Alpha in tempReal2 */
-            if( I1ForEvenPrev3 != 0.0 ) {
-               tempReal2 = Math.atan(Q1 / I1ForEvenPrev3) * sp.rad2Deg;
-            } else {
-               tempReal2 = 0.0;
-            }
-         } else {
-            /* Do the Hilbert Transforms for odd price bar */
-            hilbertTempReal = sp.a * smoothedValue;
-            detrender = -sp.detrender_Odd[hilbertIdx];
-            detrender += hilbertTempReal;
-            detrender -= prev_detrender_Odd;
-            prev_detrender_Odd = sp.b * prev_detrender_input_Odd;
-            detrender += prev_detrender_Odd;
-            detrender *= adjustedPrevPeriod;
-            hilbertTempReal = sp.a * detrender;
-            Q1 = -sp.Q1_Odd[hilbertIdx];
-            Q1 += hilbertTempReal;
-            Q1 -= prev_Q1_Odd;
-            prev_Q1_Odd = sp.b * prev_Q1_input_Odd;
-            Q1 += prev_Q1_Odd;
-            Q1 *= adjustedPrevPeriod;
-            /* The varaiable I1 is the detrender delayed for
-             * 3 price bars.
-             *
-             * Save the current detrender value for being
-             * used by the "odd" logic later.
-             */
-            /* Put Alpha in tempReal2 */
-            if( I1ForOddPrev3 != 0.0 ) {
-               tempReal2 = Math.atan(Q1 / I1ForOddPrev3) * sp.rad2Deg;
-            } else {
-               tempReal2 = 0.0;
-            }
-         }
-         /* Put Delta Phase into tempReal */
-         tempReal = prevPhase - tempReal2;
-         if( tempReal < 1.0 ) {
-            tempReal = 1.0;
-         }
-         /* Put Alpha into tempReal */
-         if( tempReal > 1.0 ) {
-            tempReal = sp.optInFastLimit / tempReal;
-            if( tempReal < sp.optInSlowLimit ) {
-               tempReal = sp.optInSlowLimit;
-            }
-         } else {
-            tempReal = sp.optInFastLimit;
-         }
          /* Calculate MAMA, FAMA */
          mama = Math.fma(1 - tempReal, mama, tempReal * todayValue);
          tempReal *= 0.5;
@@ -1341,6 +1243,113 @@
       public double mama;
       /** Following adaptive moving average, using half the alpha (slow line) */
       public double fama;
+   }
+   /* Apart from peek so that C2 inlines the rest of it where it is hot,
+      and drops the `out` of a stream that holds this one. */
+   private static double mamaPeekHead( MamaStream sp, double inReal )
+   {
+      double tempReal;
+      double tempReal2;
+      double adjustedPrevPeriod;
+      double smoothedValue;
+      double hilbertTempReal;
+      double detrender;
+      double Q1;
+      double todayValue;
+      double I1ForEvenPrev3 = sp.I1ForEvenPrev3;
+      double I1ForOddPrev3 = sp.I1ForOddPrev3;
+      int hilbertIdx = sp.hilbertIdx;
+      double periodWMASub = sp.periodWMASub;
+      double periodWMASum = sp.periodWMASum;
+      double prevPhase = sp.prevPhase;
+      double prev_Q1_Even = sp.prev_Q1_Even;
+      double prev_Q1_Odd = sp.prev_Q1_Odd;
+      double prev_Q1_input_Even = sp.prev_Q1_input_Even;
+      double prev_Q1_input_Odd = sp.prev_Q1_input_Odd;
+      double prev_detrender_Even = sp.prev_detrender_Even;
+      double prev_detrender_Odd = sp.prev_detrender_Odd;
+      double prev_detrender_input_Even = sp.prev_detrender_input_Even;
+      double prev_detrender_input_Odd = sp.prev_detrender_input_Odd;
+      double trailingWMAValue = sp.trailingWMAValue;
+      adjustedPrevPeriod = Math.fma(0.075, sp.period, 0.54);
+      todayValue = inReal;
+      periodWMASub += todayValue;
+      periodWMASub -= trailingWMAValue;
+      periodWMASum += todayValue * 4.0;
+      smoothedValue = periodWMASum * 0.1;
+      periodWMASum -= periodWMASub;
+      if( sp.streamParity == 0 ) {
+         /* Do the Hilbert Transforms for even price bar */
+         hilbertTempReal = sp.a * smoothedValue;
+         detrender = -sp.detrender_Even[hilbertIdx];
+         detrender += hilbertTempReal;
+         detrender -= prev_detrender_Even;
+         prev_detrender_Even = sp.b * prev_detrender_input_Even;
+         detrender += prev_detrender_Even;
+         detrender *= adjustedPrevPeriod;
+         hilbertTempReal = sp.a * detrender;
+         Q1 = -sp.Q1_Even[hilbertIdx];
+         Q1 += hilbertTempReal;
+         Q1 -= prev_Q1_Even;
+         prev_Q1_Even = sp.b * prev_Q1_input_Even;
+         Q1 += prev_Q1_Even;
+         Q1 *= adjustedPrevPeriod;
+         /* The variable I1 is the detrender delayed for
+          * 3 price bars.
+          *
+          * Save the current detrender value for being
+          * used by the "odd" logic later.
+          */
+         /* Put Alpha in tempReal2 */
+         if( I1ForEvenPrev3 != 0.0 ) {
+            tempReal2 = Math.atan(Q1 / I1ForEvenPrev3) * sp.rad2Deg;
+         } else {
+            tempReal2 = 0.0;
+         }
+      } else {
+         /* Do the Hilbert Transforms for odd price bar */
+         hilbertTempReal = sp.a * smoothedValue;
+         detrender = -sp.detrender_Odd[hilbertIdx];
+         detrender += hilbertTempReal;
+         detrender -= prev_detrender_Odd;
+         prev_detrender_Odd = sp.b * prev_detrender_input_Odd;
+         detrender += prev_detrender_Odd;
+         detrender *= adjustedPrevPeriod;
+         hilbertTempReal = sp.a * detrender;
+         Q1 = -sp.Q1_Odd[hilbertIdx];
+         Q1 += hilbertTempReal;
+         Q1 -= prev_Q1_Odd;
+         prev_Q1_Odd = sp.b * prev_Q1_input_Odd;
+         Q1 += prev_Q1_Odd;
+         Q1 *= adjustedPrevPeriod;
+         /* The varaiable I1 is the detrender delayed for
+          * 3 price bars.
+          *
+          * Save the current detrender value for being
+          * used by the "odd" logic later.
+          */
+         /* Put Alpha in tempReal2 */
+         if( I1ForOddPrev3 != 0.0 ) {
+            tempReal2 = Math.atan(Q1 / I1ForOddPrev3) * sp.rad2Deg;
+         } else {
+            tempReal2 = 0.0;
+         }
+      }
+      /* Put Delta Phase into tempReal */
+      tempReal = prevPhase - tempReal2;
+      if( tempReal < 1.0 ) {
+         tempReal = 1.0;
+      }
+      /* Put Alpha into tempReal */
+      if( tempReal > 1.0 ) {
+         tempReal = sp.optInFastLimit / tempReal;
+         if( tempReal < sp.optInSlowLimit ) {
+            tempReal = sp.optInSlowLimit;
+         }
+      } else {
+         tempReal = sp.optInFastLimit;
+      }
+      return tempReal;
    }
    private static void mamaStepImpl( MamaStream sp, double inReal )
    {

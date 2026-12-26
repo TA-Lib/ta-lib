@@ -916,14 +916,20 @@ impl DonchianStream {
             pkSlot0 = (sp.today & sp.xMask) as usize;
             pkVal0 = inHigh;
             pkVal1 = inLow;
-            tmpHigh = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(sp.today & sp.xMask) as usize] } else { pkVal0 };
-            tmpLow = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(sp.today & sp.xMask) as usize] } else { pkVal1 };
+            tmpHigh = pkVal0;
+            tmpLow = pkVal1;
             if highestIdx < sp.trailingIdx {
                 highestIdx = sp.trailingIdx;
                 highest = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(highestIdx & sp.xMask) as usize] } else { pkVal0 };
                 i = highestIdx;
-                while (({ i += 1; i }) as i32) <= sp.today {
-                    tmpHigh = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(i & sp.xMask) as usize] } else { pkVal0 };
+                while (({ i += 1; i }) as i32) < sp.today {
+                    tmpHigh = sp.x_inHigh[(i & sp.xMask) as usize];
+                    if tmpHigh > highest {
+                        highest = tmpHigh;
+                    }
+                }
+                if i <= sp.today {
+                    tmpHigh = pkVal0;
                     if tmpHigh > highest {
                         highest = tmpHigh;
                     }
@@ -935,8 +941,14 @@ impl DonchianStream {
                 lowestIdx = sp.trailingIdx;
                 lowest = if ((lowestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(lowestIdx & sp.xMask) as usize] } else { pkVal1 };
                 i = lowestIdx;
-                while (({ i += 1; i }) as i32) <= sp.today {
-                    tmpLow = if ((i & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(i & sp.xMask) as usize] } else { pkVal1 };
+                while (({ i += 1; i }) as i32) < sp.today {
+                    tmpLow = sp.x_inLow[(i & sp.xMask) as usize];
+                    if tmpLow < lowest {
+                        lowest = tmpLow;
+                    }
+                }
+                if i <= sp.today {
+                    tmpLow = pkVal1;
                     if tmpLow < lowest {
                         lowest = tmpLow;
                     }

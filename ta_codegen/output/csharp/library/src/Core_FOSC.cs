@@ -672,7 +672,7 @@ public partial class Core
          m = (sp.optInTimePeriod * SumXY - sp.SumX * SumY) / sp.Divisor;
          b = (SumY - m * sp.SumX) / (double)sp.optInTimePeriod;
          trailingIdx += 1;
-         closeValue = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0;
+         closeValue = pkVal0;
          if( closeValue != 0.0 ) {
             cur_outReal = 100.0 * (closeValue - (Math.FusedMultiplyAdd(m, (double)sp.optInTimePeriod, b))) / closeValue;
          } else {

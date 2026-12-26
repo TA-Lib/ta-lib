@@ -420,13 +420,7 @@ func (sp *FOSCStream) Peek(inReal float64) (float64, error) {
 	}
 	m = (float64(float64(sp.optInTimePeriod)*SumXY) - float64(sp.SumX*SumY)) / sp.Divisor
 	b = (SumY - float64(m*sp.SumX)) / float64(sp.optInTimePeriod)
-	var _T3 float64
-	if sp.today&sp.xMask != pkSlot0 {
-		_T3 = sp.x_inReal[sp.today&sp.xMask]
-	} else {
-		_T3 = pkVal0
-	}
-	closeValue = _T3
+	closeValue = pkVal0
 	if closeValue != 0.0 {
 		cur_outReal = float64(100.0*(closeValue-math.FMA(m, float64(sp.optInTimePeriod), b))) / closeValue
 	} else {
@@ -504,9 +498,9 @@ func (c *Core) foscOpenImpl(sp *FOSCStream, inReal []float64, startIdx, optInTim
 	SumY = 0.0
 	sumAbs = 0.0
 	for i = optInTimePeriod; ; {
-		_C4 := i != 0
+		_C3 := i != 0
 		i--
-		if !_C4 {
+		if !_C3 {
 			break
 		}
 		tempValue1 = inReal[today-1-i]

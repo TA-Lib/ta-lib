@@ -6903,7 +6903,6 @@ static int sv_steq_TA_SMA( const struct TA_SMA_Stream *a, const struct TA_SMA_St
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
    if( sv_xtier_ne(a->periodTotal, b->periodTotal, z) ) { *w = "periodTotal"; return 1; }
-   if( a->lookbackTotal != b->lookbackTotal ) { *w = "lookbackTotal"; return 1; }
    if( a->resumIntervalMask != b->resumIntervalMask ) { *w = "resumIntervalMask"; return 1; }
    if( a->advancedCount != b->advancedCount ) { *w = "advancedCount"; return 1; }
    if( a->ringCap_trailingIdx != b->ringCap_trailingIdx ) { *w = "ringCap_trailingIdx"; return 1; }
@@ -7841,7 +7840,6 @@ static int sv_steq_TA_VWMA( const struct TA_VWMA_Stream *a, const struct TA_VWMA
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
    if( sv_xtier_ne(a->sumPV, b->sumPV, z) ) { *w = "sumPV"; return 1; }
    if( sv_xtier_ne(a->sumV, b->sumV, z) ) { *w = "sumV"; return 1; }
-   if( a->lookbackTotal != b->lookbackTotal ) { *w = "lookbackTotal"; return 1; }
    if( a->zeroCount != b->zeroCount ) { *w = "zeroCount"; return 1; }
    if( a->resumIntervalMask != b->resumIntervalMask ) { *w = "resumIntervalMask"; return 1; }
    if( a->advancedCount != b->advancedCount ) { *w = "advancedCount"; return 1; }

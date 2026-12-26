@@ -830,8 +830,8 @@ TA_LIB_API TA_RetCode TA_LINEARREG_SLOPE_Peek( const TA_LINEARREG_SLOPE_Stream *
    pkVal0 = inReal;
    weightedTrailing = (double)sp->optInTimePeriod * trailingValue;
    SumXY = SumXY + SumY - weightedTrailing;
-   SumY = SumY - trailingValue + (((sp->today & sp->xMask) != pkSlot0) ? x_inReal[sp->today & sp->xMask] : pkVal0);
-   sumAbs = sumAbs - fabs(trailingValue) + fabs(((sp->today & sp->xMask) != pkSlot0) ? x_inReal[sp->today & sp->xMask] : pkVal0);
+   SumY = SumY - trailingValue + pkVal0;
+   sumAbs = sumAbs - fabs(trailingValue) + fabs(pkVal0);
    /* Re-anchor: rebuild both sums from the window itself. #103 left them as
     * running totals that are never rebuilt, so each bar's rounding joins a
     * residue no later bar can subtract -- unbounded in the length of the

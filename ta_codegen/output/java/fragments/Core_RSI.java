@@ -472,7 +472,7 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class RsiStream {
-      private int optInTimePeriod;
+      private int optInTimePeriodLess1High;
       private double invPeriod;
       private double prevGain;
       private double prevLoss;
@@ -518,7 +518,7 @@
       }
 
       private RsiStream( RsiStream other ) {
-         this.optInTimePeriod = other.optInTimePeriod;
+         this.optInTimePeriodLess1High = other.optInTimePeriodLess1High;
          this.invPeriod = other.invPeriod;
          this.prevGain = other.prevGain;
          this.prevLoss = other.prevLoss;
@@ -578,8 +578,8 @@
          tempValue1 = (double)inReal;
          tempValue2 = tempValue1 - prevValue;
          gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevLoss *= (double)(sp.optInTimePeriod - 1);
-         prevGain *= (double)(sp.optInTimePeriod - 1);
+         prevLoss *= Double.longBitsToDouble((long)sp.optInTimePeriodLess1High << 32);
+         prevGain *= Double.longBitsToDouble((long)sp.optInTimePeriodLess1High << 32);
          prevGain += gainDelta;
          prevLoss += gainDelta - tempValue2;
          prevLoss *= sp.invPeriod;
@@ -626,8 +626,8 @@
       tempValue2 = tempValue1 - sp.prevValue;
       gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
       sp.prevValue = tempValue1;
-      sp.prevLoss *= (double)(sp.optInTimePeriod - 1);
-      sp.prevGain *= (double)(sp.optInTimePeriod - 1);
+      sp.prevLoss *= Double.longBitsToDouble((long)sp.optInTimePeriodLess1High << 32);
+      sp.prevGain *= Double.longBitsToDouble((long)sp.optInTimePeriodLess1High << 32);
       sp.prevGain += gainDelta;
       sp.prevLoss += gainDelta - tempValue2;
       sp.prevLoss *= sp.invPeriod;
@@ -787,7 +787,7 @@
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
+      sp.optInTimePeriodLess1High = (int)(Double.doubleToRawLongBits(optInTimePeriod - 1) >>> 32);
       sp.invPeriod = invPeriod;
       sp.prevGain = prevGain;
       sp.prevLoss = prevLoss;

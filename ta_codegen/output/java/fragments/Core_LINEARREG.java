@@ -492,8 +492,10 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class LinearregStream {
-      private int optInTimePeriod;
+      private double optInTimePeriodLess1Real;
+      private double optInTimePeriodReal;
       private int lookbackTotal;
+      private double lookbackTotalReal;
       private int trailingIdx;
       private double SumX;
       private double SumXY;
@@ -547,8 +549,10 @@
       }
 
       private LinearregStream( LinearregStream other ) {
-         this.optInTimePeriod = other.optInTimePeriod;
+         this.optInTimePeriodLess1Real = other.optInTimePeriodLess1Real;
+         this.optInTimePeriodReal = other.optInTimePeriodReal;
          this.lookbackTotal = other.lookbackTotal;
+         this.lookbackTotalReal = other.lookbackTotalReal;
          this.trailingIdx = other.trailingIdx;
          this.SumX = other.SumX;
          this.SumXY = other.SumXY;
@@ -624,10 +628,10 @@
          double pkVal0;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inReal;
-         weightedTrailing = (double)sp.optInTimePeriod * trailingValue;
+         weightedTrailing = sp.optInTimePeriodReal * trailingValue;
          SumXY = SumXY + SumY - weightedTrailing;
-         SumY = SumY - trailingValue + (((sp.today & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0);
-         sumAbs = sumAbs - Math.abs(trailingValue) + Math.abs(((sp.today & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0);
+         SumY = SumY - trailingValue + pkVal0;
+         sumAbs = sumAbs - Math.abs(trailingValue) + Math.abs(pkVal0);
          /* Re-anchor: rebuild both sums from the window itself. #103 left them as
           * running totals that are never rebuilt, so each bar's rounding joins a
           * residue no later bar can subtract -- unbounded in the length of the
@@ -692,7 +696,7 @@
             SumY = 0;
             SumXY = 0;
             sumAbs = 0;
-            tempValue2 = (double)sp.lookbackTotal;
+            tempValue2 = sp.lookbackTotalReal;
             for( j = windowStart; j <= sp.today; j += 1 ) {
                tempValue1 = ((j & sp.xMask) != pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0;
                SumY += tempValue1;
@@ -701,10 +705,10 @@
                tempValue2 -= 1.0;
             }
          }
-         m = (sp.optInTimePeriod * SumXY - sp.SumX * SumY) / sp.Divisor;
-         b = (SumY - m * sp.SumX) / (double)sp.optInTimePeriod;
+         m = (sp.optInTimePeriodReal * SumXY - sp.SumX * SumY) / sp.Divisor;
+         b = (SumY - m * sp.SumX) / sp.optInTimePeriodReal;
          trailingIdx += 1;
-         cur_outReal = Math.fma(m, (double)(sp.optInTimePeriod - 1), b);
+         cur_outReal = Math.fma(m, sp.optInTimePeriodLess1Real, b);
          return cur_outReal;
       }
 
@@ -741,7 +745,7 @@
       double tempValue2;
       double weightedTrailing;
       sp.x_inReal[sp.today & sp.xMask] = inReal;
-      weightedTrailing = (double)sp.optInTimePeriod * sp.trailingValue;
+      weightedTrailing = sp.optInTimePeriodReal * sp.trailingValue;
       sp.SumXY = sp.SumXY + sp.SumY - weightedTrailing;
       sp.SumY = sp.SumY - sp.trailingValue + sp.x_inReal[sp.today & sp.xMask];
       sp.sumAbs = sp.sumAbs - Math.abs(sp.trailingValue) + Math.abs(sp.x_inReal[sp.today & sp.xMask]);
@@ -805,12 +809,12 @@
        */
       sp.barsSinceReseed -= 1;
       if( sp.barsSinceReseed <= 0 || Math.abs(weightedTrailing) > 100.0 * sp.sumAbs ) {
-         sp.barsSinceReseed = 32 * sp.optInTimePeriod;
+         sp.barsSinceReseed = 32 * (int)sp.optInTimePeriodReal;
          windowStart = sp.today - sp.lookbackTotal;
          sp.SumY = 0;
          sp.SumXY = 0;
          sp.sumAbs = 0;
-         tempValue2 = (double)sp.lookbackTotal;
+         tempValue2 = sp.lookbackTotalReal;
          for( sp.j = windowStart; sp.j <= sp.today; sp.j += 1 ) {
             tempValue1 = sp.x_inReal[sp.j & sp.xMask];
             sp.SumY += tempValue1;
@@ -819,11 +823,11 @@
             tempValue2 -= 1.0;
          }
       }
-      m = (sp.optInTimePeriod * sp.SumXY - sp.SumX * sp.SumY) / sp.Divisor;
-      b = (sp.SumY - m * sp.SumX) / (double)sp.optInTimePeriod;
+      m = (sp.optInTimePeriodReal * sp.SumXY - sp.SumX * sp.SumY) / sp.Divisor;
+      b = (sp.SumY - m * sp.SumX) / sp.optInTimePeriodReal;
       sp.trailingValue = sp.x_inReal[sp.trailingIdx & sp.xMask];
       sp.trailingIdx += 1;
-      sp.cur_outReal = Math.fma(m, (double)(sp.optInTimePeriod - 1), b);
+      sp.cur_outReal = Math.fma(m, sp.optInTimePeriodLess1Real, b);
       sp.today += 1;
    }
    private RetCode linearregOpenImpl( LinearregStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
@@ -1028,8 +1032,10 @@
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
+      sp.optInTimePeriodLess1Real = optInTimePeriod - 1;
+      sp.optInTimePeriodReal = optInTimePeriod;
       sp.lookbackTotal = lookbackTotal;
+      sp.lookbackTotalReal = lookbackTotal;
       sp.trailingIdx = trailingIdx;
       sp.SumX = SumX;
       sp.SumXY = SumXY;

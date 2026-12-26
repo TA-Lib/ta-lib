@@ -406,13 +406,13 @@ func (sp *ZSCOREStream) Update(inReal float64) (float64, error) {
 		tempReal = float64(tempReal * tempReal)
 		sp.periodTotal2 -= tempReal
 	}
-	var _T8 float64
+	var _T6 float64
 	if variance == 0.0 {
-		_T8 = 0.0
+		_T6 = 0.0
 	} else {
-		_T8 = numer / math.Sqrt(variance)
+		_T6 = numer / math.Sqrt(variance)
 	}
-	sp.cur_outReal = _T8
+	sp.cur_outReal = _T6
 	sp.i += 1
 	return sp.cur_outReal, nil
 }
@@ -444,13 +444,7 @@ func (sp *ZSCOREStream) Peek(inReal float64) (float64, error) {
 	var pkVal0 float64
 	pkSlot0 = sp.i & sp.xMask
 	pkVal0 = inReal
-	var _T0 float64
-	if sp.i&sp.xMask != pkSlot0 {
-		_T0 = sp.x_inReal[sp.i&sp.xMask]
-	} else {
-		_T0 = pkVal0
-	}
-	x = _T0
+	x = pkVal0
 	tempReal = x - shift
 	periodTotal1 += tempReal
 	tempReal = float64(tempReal * tempReal)
@@ -459,13 +453,13 @@ func (sp *ZSCOREStream) Peek(inReal float64) (float64, error) {
 	meanValue1 = float64(periodTotal1 * sp.invPeriod)
 	variance = float64(periodTotal2*sp.invPeriod) - float64(meanValue1*meanValue1)
 	numer = x - shift - meanValue1
-	var _T1 float64
+	var _T0 float64
 	if trailingIdx&sp.xMask != pkSlot0 {
-		_T1 = sp.x_inReal[trailingIdx&sp.xMask]
+		_T0 = sp.x_inReal[trailingIdx&sp.xMask]
 	} else {
-		_T1 = pkVal0
+		_T0 = pkVal0
 	}
-	tempReal = _T1 - shift
+	tempReal = _T0 - shift
 	periodTotal1 -= tempReal
 	tempReal = float64(tempReal * tempReal)
 	periodTotal2 -= tempReal
@@ -478,13 +472,13 @@ func (sp *ZSCOREStream) Peek(inReal float64) (float64, error) {
 		xMask = sp.xMask
 		x_inReal = sp.x_inReal
 		for j = windowStart; j <= i; j += 1 {
-			var _T2 float64
+			var _T1 float64
 			if j&xMask != pkSlot0 {
-				_T2 = x_inReal[j&xMask]
+				_T1 = x_inReal[j&xMask]
 			} else {
-				_T2 = pkVal0
+				_T1 = pkVal0
 			}
-			tempReal += _T2
+			tempReal += _T1
 		}
 		shift = float64(tempReal * sp.invPeriod)
 		periodTotal1 = 0.0
@@ -493,13 +487,13 @@ func (sp *ZSCOREStream) Peek(inReal float64) (float64, error) {
 		xMask = sp.xMask
 		x_inReal = sp.x_inReal
 		for j = windowStart; j <= i; j += 1 {
-			var _T3 float64
+			var _T2 float64
 			if j&xMask != pkSlot0 {
-				_T3 = x_inReal[j&xMask]
+				_T2 = x_inReal[j&xMask]
 			} else {
-				_T3 = pkVal0
+				_T2 = pkVal0
 			}
-			tempReal = _T3 - shift
+			tempReal = _T2 - shift
 			periodTotal1 += tempReal
 			tempReal = float64(tempReal * tempReal)
 			periodTotal2 += tempReal
@@ -507,26 +501,20 @@ func (sp *ZSCOREStream) Peek(inReal float64) (float64, error) {
 		meanValue1 = float64(periodTotal1 * sp.invPeriod)
 		variance = float64(periodTotal2*sp.invPeriod) - float64(meanValue1*meanValue1)
 		if variance < float64(1e-6*float64(periodTotal2*sp.invPeriod)) {
-			var _T4 float64
-			if sp.i&sp.xMask != pkSlot0 {
-				_T4 = sp.x_inReal[sp.i&sp.xMask]
-			} else {
-				_T4 = pkVal0
-			}
-			shift = _T4
+			shift = pkVal0
 			periodTotal1 = 0.0
 			periodTotal2 = 0.0
 			i = sp.i
 			xMask = sp.xMask
 			x_inReal = sp.x_inReal
 			for j = windowStart; j <= i; j += 1 {
-				var _T5 float64
+				var _T3 float64
 				if j&xMask != pkSlot0 {
-					_T5 = x_inReal[j&xMask]
+					_T3 = x_inReal[j&xMask]
 				} else {
-					_T5 = pkVal0
+					_T3 = pkVal0
 				}
-				tempReal = _T5 - shift
+				tempReal = _T3 - shift
 				periodTotal1 += tempReal
 				tempReal = float64(tempReal * tempReal)
 				periodTotal2 += tempReal
@@ -538,24 +526,24 @@ func (sp *ZSCOREStream) Peek(inReal float64) (float64, error) {
 			variance = 0.0
 		}
 		numer = x - shift - meanValue1
-		var _T6 float64
+		var _T4 float64
 		if windowStart&sp.xMask != pkSlot0 {
-			_T6 = sp.x_inReal[windowStart&sp.xMask]
+			_T4 = sp.x_inReal[windowStart&sp.xMask]
 		} else {
-			_T6 = pkVal0
+			_T4 = pkVal0
 		}
-		tempReal = _T6 - shift
+		tempReal = _T4 - shift
 		periodTotal1 -= tempReal
 		tempReal = float64(tempReal * tempReal)
 		periodTotal2 -= tempReal
 	}
-	var _T7 float64
+	var _T5 float64
 	if variance == 0.0 {
-		_T7 = 0.0
+		_T5 = 0.0
 	} else {
-		_T7 = numer / math.Sqrt(variance)
+		_T5 = numer / math.Sqrt(variance)
 	}
-	cur_outReal = _T7
+	cur_outReal = _T5
 	return cur_outReal, nil
 }
 
@@ -686,13 +674,13 @@ func (c *Core) zscoreOpenImpl(sp *ZSCOREStream, inReal []float64, startIdx, optI
 			tempReal = float64(tempReal * tempReal)
 			periodTotal2 -= tempReal
 		}
-		var _T9 float64
+		var _T7 float64
 		if variance == 0.0 {
-			_T9 = 0.0
+			_T7 = 0.0
 		} else {
-			_T9 = numer / math.Sqrt(variance)
+			_T7 = numer / math.Sqrt(variance)
 		}
-		outReal[outIdx*outStride] = _T9
+		outReal[outIdx*outStride] = _T7
 		outIdx++
 		i += 1
 		if !(i <= endIdx) {
@@ -794,13 +782,13 @@ func (c *Core) zscoreOpenSinkFrame(sp *ZSCOREStream, inReal []float64, startIdx,
 		periodTotal1 += tempReal
 		tempReal = float64(tempReal * tempReal)
 		periodTotal2 += tempReal
-		var _T10 float64
+		var _T8 float64
 		if periodTotal2 > peakTotal2 {
-			_T10 = periodTotal2
+			_T8 = periodTotal2
 		} else {
-			_T10 = peakTotal2
+			_T8 = peakTotal2
 		}
-		peakTotal2 = _T10
+		peakTotal2 = _T8
 		meanValue1 = float64(periodTotal1 * invPeriod)
 		variance = float64(periodTotal2*invPeriod) - float64(meanValue1*meanValue1)
 		numer = x - shift - meanValue1
@@ -857,13 +845,13 @@ func (c *Core) zscoreOpenSinkFrame(sp *ZSCOREStream, inReal []float64, startIdx,
 	periodTotal1 += tempReal
 	tempReal = float64(tempReal * tempReal)
 	periodTotal2 += tempReal
-	var _T11 float64
+	var _T9 float64
 	if periodTotal2 > peakTotal2 {
-		_T11 = periodTotal2
+		_T9 = periodTotal2
 	} else {
-		_T11 = peakTotal2
+		_T9 = peakTotal2
 	}
-	peakTotal2 = _T11
+	peakTotal2 = _T9
 	meanValue1 = float64(periodTotal1 * invPeriod)
 	variance = float64(periodTotal2*invPeriod) - float64(meanValue1*meanValue1)
 	numer = x - shift - meanValue1
@@ -914,13 +902,13 @@ func (c *Core) zscoreOpenSinkFrame(sp *ZSCOREStream, inReal []float64, startIdx,
 		tempReal = float64(tempReal * tempReal)
 		periodTotal2 -= tempReal
 	}
-	var _T12 float64
+	var _T10 float64
 	if variance == 0.0 {
-		_T12 = 0.0
+		_T10 = 0.0
 	} else {
-		_T12 = numer / math.Sqrt(variance)
+		_T10 = numer / math.Sqrt(variance)
 	}
-	outReal[0] = _T12
+	outReal[0] = _T10
 	outIdx += 1
 	i += 1
 	*outNBElement = outIdx

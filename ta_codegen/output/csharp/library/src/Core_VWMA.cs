@@ -699,7 +699,6 @@ public partial class Core
       internal int optInTimePeriod;
       internal double sumPV;
       internal double sumV;
-      internal int lookbackTotal;
       internal int zeroCount;
       internal int resumIntervalMask;
       internal int advancedCount;
@@ -757,7 +756,6 @@ public partial class Core
          this.optInTimePeriod = other.optInTimePeriod;
          this.sumPV = other.sumPV;
          this.sumV = other.sumV;
-         this.lookbackTotal = other.lookbackTotal;
          this.zeroCount = other.zeroCount;
          this.resumIntervalMask = other.resumIntervalMask;
          this.advancedCount = other.advancedCount;
@@ -917,7 +915,7 @@ public partial class Core
       u1 = 0.0;
       u2 = 0.0;
       u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
-      for( j = sp.lookbackTotal; j >= 1; j -= 1 ) {
+      for( j = sp.optInTimePeriod - 1; j >= 1; j -= 1 ) {
          pv = sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
          tempReal = t0 + pv;
          t0 = t1;
@@ -955,7 +953,7 @@ public partial class Core
       u1 = 0.0;
       u2 = 0.0;
       u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
-      for( j = sp.lookbackTotal; j >= 1; j -= 1 ) {
+      for( j = sp.optInTimePeriod - 1; j >= 1; j -= 1 ) {
          pv = sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
          tempReal = t0 + pv;
          t0 = t1;
@@ -1068,7 +1066,6 @@ public partial class Core
          sp.optInTimePeriod = optInTimePeriod;
          sp.sumPV = 0.0;
          sp.sumV = 0.0;
-         sp.lookbackTotal = 0;
          sp.zeroCount = 0;
          sp.resumIntervalMask = 0;
          sp.advancedCount = 0;
@@ -1136,7 +1133,7 @@ public partial class Core
             u1 = 0.0;
             u2 = 0.0;
             u3 = inVolume[trailingIdx];
-            for( j = i - lookbackTotal; j < i; j += 1 ) {
+            for( j = i - (optInTimePeriod - 1); j < i; j += 1 ) {
                pv = inReal[j] * inVolume[j];
                tempReal = t0 + pv;
                t0 = t1;
@@ -1181,7 +1178,7 @@ public partial class Core
       if( cap_trailingIdx < 1 || cap_trailingIdx > historyLen ) {
          return RetCode.InternalError;
       }
-      if( cap_trailingIdx < (int)(lookbackTotal) ) {
+      if( cap_trailingIdx < (int)(optInTimePeriod - 1) ) {
          return RetCode.InternalError;
       }
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
@@ -1192,7 +1189,6 @@ public partial class Core
       sp.optInTimePeriod = optInTimePeriod;
       sp.sumPV = sumPV;
       sp.sumV = sumV;
-      sp.lookbackTotal = lookbackTotal;
       sp.zeroCount = zeroCount;
       sp.resumIntervalMask = resumInterval - 1;
       sp.advancedCount = 0;

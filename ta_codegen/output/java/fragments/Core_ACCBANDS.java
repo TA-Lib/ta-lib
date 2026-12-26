@@ -689,7 +689,7 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class AccbandsStream {
-      private int optInTimePeriod;
+      private double optInTimePeriodReal;
       private double periodTotalUpper;
       private double periodTotalMiddle;
       private double periodTotalLower;
@@ -750,7 +750,7 @@
       }
 
       private AccbandsStream( AccbandsStream other ) {
-         this.optInTimePeriod = other.optInTimePeriod;
+         this.optInTimePeriodReal = other.optInTimePeriodReal;
          this.periodTotalUpper = other.periodTotalUpper;
          this.periodTotalMiddle = other.periodTotalMiddle;
          this.periodTotalLower = other.periodTotalLower;
@@ -874,11 +874,11 @@
          sumUpper = periodTotalUpper + (tempUpper - trailingUpper);
          sumMiddle = periodTotalMiddle + (inClose - sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx]);
          sumLower = periodTotalLower + (tempLower - trailingLower);
-         cur_outRealUpperBand = sumUpper / (double)sp.optInTimePeriod;
-         cur_outRealMiddleBand = sumMiddle / (double)sp.optInTimePeriod;
-         cur_outRealLowerBand = sumLower / (double)sp.optInTimePeriod;
+         cur_outRealUpperBand = sumUpper / sp.optInTimePeriodReal;
+         cur_outRealMiddleBand = sumMiddle / sp.optInTimePeriodReal;
+         cur_outRealLowerBand = sumLower / sp.optInTimePeriodReal;
          if( tempUpper <= tempLower ) {
-            flatTotal = tempUpper * (double)sp.optInTimePeriod;
+            flatTotal = tempUpper * sp.optInTimePeriodReal;
             if( Math.abs(sumUpper - flatTotal) + Math.abs(sumMiddle - flatTotal) + Math.abs(sumLower - flatTotal) <= 0.000000000004 * Math.abs(flatTotal) ) {
                cur_outRealUpperBand = tempUpper;
                cur_outRealMiddleBand = tempUpper;
@@ -1176,11 +1176,11 @@
       sp.periodTotalUpper = sumUpper;
       sp.periodTotalMiddle = sumMiddle;
       sp.periodTotalLower = sumLower;
-      sp.cur_outRealUpperBand = sumUpper / (double)sp.optInTimePeriod;
-      sp.cur_outRealMiddleBand = sumMiddle / (double)sp.optInTimePeriod;
-      sp.cur_outRealLowerBand = sumLower / (double)sp.optInTimePeriod;
+      sp.cur_outRealUpperBand = sumUpper / sp.optInTimePeriodReal;
+      sp.cur_outRealMiddleBand = sumMiddle / sp.optInTimePeriodReal;
+      sp.cur_outRealLowerBand = sumLower / sp.optInTimePeriodReal;
       if( tempUpper <= tempLower ) {
-         flatTotal = tempUpper * (double)sp.optInTimePeriod;
+         flatTotal = tempUpper * sp.optInTimePeriodReal;
          if( Math.abs(sumUpper - flatTotal) + Math.abs(sumMiddle - flatTotal) + Math.abs(sumLower - flatTotal) <= 0.000000000004 * Math.abs(flatTotal) ) {
             sp.cur_outRealUpperBand = tempUpper;
             sp.cur_outRealMiddleBand = tempUpper;
@@ -1405,7 +1405,7 @@
       System.arraycopy(inLow, historyLen - cap_trailingIdx, capRing_trailingIdx_inLow, 0, cap_trailingIdx);
       double[] capRing_trailingIdx_inClose = new double[allocN_trailingIdx];
       System.arraycopy(inClose, historyLen - cap_trailingIdx, capRing_trailingIdx_inClose, 0, cap_trailingIdx);
-      sp.optInTimePeriod = optInTimePeriod;
+      sp.optInTimePeriodReal = optInTimePeriod;
       sp.periodTotalUpper = periodTotalUpper;
       sp.periodTotalMiddle = periodTotalMiddle;
       sp.periodTotalLower = periodTotalLower;

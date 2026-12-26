@@ -956,8 +956,8 @@ impl LinearregInterceptStream {
             pkVal0 = inReal;
             weightedTrailing = (sp.optInTimePeriod as f64) * trailingValue;
             SumXY = SumXY + SumY - weightedTrailing;
-            SumY = SumY - trailingValue + (if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(sp.today & sp.xMask) as usize] } else { pkVal0 });
-            sumAbs = sumAbs - trailingValue.abs() + (if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(sp.today & sp.xMask) as usize] } else { pkVal0 }).abs();
+            SumY = SumY - trailingValue + pkVal0;
+            sumAbs = sumAbs - trailingValue.abs() + pkVal0.abs();
             // Re-anchor: rebuild both sums from the window itself. #103 left them as
             // running totals that are never rebuilt, so each bar's rounding joins a
             // residue no later bar can subtract -- unbounded in the length of the

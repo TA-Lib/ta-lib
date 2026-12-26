@@ -43,7 +43,7 @@ use std::fmt::Write;
 
 use crate::candle_settings::detect_candle_settings;
 use crate::helper_registry::HelperRegistry;
-use crate::ir::{CircBuf, EnumDef, Expr, FuncDef, ParamType, Statement, VarType};
+use crate::ir::{BinOp, CircBuf, EnumDef, Expr, FuncDef, ParamType, Statement, VarType};
 use crate::registry::Registry;
 use crate::streaming::periodic::{self, EventFrame};
 use crate::streaming::{self, ArmBody, StreamModel, StreamPlan, StreamedArm};
@@ -495,7 +495,7 @@ pub fn generate(
     }
 
     if leaves {
-        return countdown::managed(&o, &stream_class_name(func), &countdown::JAVA, countdown::lag_pair_of(&plan).is_some());
+        return handle_trim::java_doubles(&countdown::managed(&o, &stream_class_name(func), &countdown::JAVA, countdown::lag_pair_of(&plan).is_some()));
     }
     let o = match &plan {
         StreamPlan::Dispatch(_) => countdown::java_dispatch(&o, &stream_class_name(func)),
@@ -503,7 +503,7 @@ pub fn generate(
         StreamPlan::PeriodBank(_) => return handle_trim::unread(&o, &handle_trim::JAVA),
         _ => o,
     };
-    handle_trim::unread(&handle_trim::without_core(&o), &handle_trim::JAVA)
+    handle_trim::java_doubles(&handle_trim::without_core(&o))
 }
 
 /// The arm a period of 1 takes, where `update` leaves its step for it.
@@ -698,9 +698,10 @@ fn emit_loop_shape(
     let fields = state_fields(func, model, &step_settings);
     let event = java_event_cut(model);
     let ev_frame = if event.is_some() { EventFrame::Hot } else { EventFrame::Whole };
+    let mut peek_head = String::new();
     let frame = peek_frame_arm_named(
         func, model, &JavaStreamNames, &fields, &step_settings, stream_fma, enums, registry, helpers,
-        counter, 9, &BTreeSet::new(), ev_frame,
+        counter, 9, &BTreeSet::new(), ev_frame, Some(&mut peek_head),
     );
     let frame = frame.map(PeekFrame::falls_through);
     let rare = periodic::rare_exit(model, &JavaStreamNames);
@@ -728,6 +729,7 @@ fn emit_loop_shape(
         let class = o.split_off(class_at);
         o.push_str(&java_event_methods(func, model, ev, &class, stream_fma, enums, registry, helpers, counter));
     }
+    o.push_str(&peek_head);
     let step_frame = if rare.is_some() { EventFrame::Hot } else { ev_frame };
     emit_step(o, func, "", model, &step_settings, stream_fma, enums, registry, helpers, counter, step_frame);
     match rare.as_ref().map(|r| &r.body) {
@@ -1344,7 +1346,6 @@ fn emit_peek_method(o: &mut String, func: &FuncDef, frame: Option<&PeekFrame>) {
     let (sig_bars, _) = bar_params(func);
     let verb = if multi { "write" } else { "return" };
 
-    // What still allocates per call is the sink a COMPOSED frame hands its
     let _ = writeln!(
         o,
         "\n      /**\n\
@@ -1674,6 +1675,35 @@ fn build_dispatch_peek_frame(
     PeekFrame { body: f, terminal }
 }
 
+fn call_text(call: &Expr) -> &str {
+    let Expr::Var(text) = call else { unreachable!("a call is spelled as a name") };
+    text
+}
+
+/// Whether a peek is cheaper with its rescans in methods of their own: a rescan
+/// left inside takes registers from every call. Not where the peek also carries
+/// averages, which C2 then keeps on the stack across the call
+/// (SMI: 9% slower).
+fn rescans_apart(body: &[Statement], state: &BTreeSet<String>) -> bool {
+    let averages = body.iter().any(|s| {
+        let Statement::Assign { target: Expr::Var(v), value, .. } = s else { return false };
+        state.contains(v) && super::local_init::names_in(&[Statement::Return { value: Some(value.clone()) }]).contains(v)
+    });
+    !averages && body.iter().any(rescans)
+}
+
+/// A loop that looks for a new extreme where the old one left the window.
+fn rescans(s: &Statement) -> bool {
+    matches!(s, Statement::While { condition: Expr::BinOp(l, BinOp::Less, _), .. } if matches!(l.as_ref(), Expr::PreIncrement(_)))
+        || streaming::nested_bodies(s).0.iter().any(|b| b.iter().any(rescans))
+}
+
+/// Whether another function's stream holds `func`'s and reads two or more outputs
+/// of its peek through a result object.
+fn is_held_tuple(func: &FuncDef, registry: &Registry) -> bool {
+    func.outputs.len() >= 2 && registry.is_tuple_sub(&func.name.to_lowercase(), crate::ir::Lang::Java)
+}
+
 /// [`peek_frame_arm_named`] for the tiers whose transition uses the ordinary
 /// stream names.
 #[allow(clippy::too_many_arguments)]
@@ -1692,14 +1722,17 @@ fn peek_frame_arm(
 ) -> Option<String> {
     peek_frame_arm_named(
         func, model, &JavaStreamNames, fields, step_settings, stream_fma, enums, registry, helpers,
-        counter, indent, predeclared, EventFrame::Whole,
+        counter, indent, predeclared, EventFrame::Whole, None,
     )
 }
 
 /// One model's peek frame: the transition rewritten to commit nothing, run
 /// against the live handle at `indent`. `None` where it cannot be built, which
-/// the caller turns into a panic — every tier emits a frame.
-#[allow(clippy::too_many_arguments)]
+/// the caller turns into a panic — every tier emits a frame. `outlined` takes the
+/// methods the frame's long parts move to: an arm holding a loop or, in a peek
+/// held for its tuple, the start of the frame where one double is all it leaves
+/// behind.
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 fn peek_frame_arm_named(
     func: &FuncDef,
     model: &StreamModel,
@@ -1714,8 +1747,8 @@ fn peek_frame_arm_named(
     indent: usize,
     predeclared: &BTreeSet<String>,
     ev: EventFrame,
+    outlined: Option<&mut String>,
 ) -> Option<String> {
-    let pad = " ".repeat(indent);
     let transition = streaming::build_transition(model, names).ok()?;
     let transition = periodic::frame_transition(model, transition, names, ev);
     let pt = if names.tape().is_some() {
@@ -1738,7 +1771,6 @@ fn peek_frame_arm_named(
     let types: HashMap<&str, &str> =
         fields.iter().map(|(n, t, _)| (n.as_str(), t.as_str())).collect();
 
-    let mut out = String::new();
     // A peek commits nothing, so the previous bar's output is never an input
     // to the transition (issue #343): only what the frame may read before
     // writing it takes a value here.
@@ -1748,46 +1780,110 @@ fn peek_frame_arm_named(
         .chain(pt.shadows.iter().flat_map(|sh| [sh.slot_var.clone(), sh.val_var.clone()]))
         .chain(pt.slot_temps.iter().cloned())
         .collect();
-    let body_ir = super::local_init::drop_dead_stores(&body_ir, &frame_locals, &outputs.union(predeclared).cloned().collect());
-    let mentioned = super::local_init::names_in(&body_ir);
-    let unassigned = super::local_init::read_unassigned(&body_ir, &outputs, &outputs);
-    let value = |name: &str, v: &str| if unassigned.contains(name) { format!(" = {v}") } else { String::new() };
-    for (name, ty) in &streaming::temps_used(&model.temps, &body_ir) {
-        let (jty, default) = field_type_and_default(ty);
-        let _ = writeln!(out, "{pad}{jty} {name}{};", value(name, &default));
-    }
-    for name in &locals {
-        if predeclared.contains(name) || !(mentioned.contains(name) || outputs.contains(name)) {
-            continue;
+    let read_at_end: BTreeSet<String> = outputs.union(predeclared).cloned().collect();
+    let body_ir = super::local_init::drop_dead_stores(&body_ir, &frame_locals, &read_at_end);
+    let text = |body_ir: &[Statement], outputs: &BTreeSet<String>, indent: usize, counter: &Cell<usize>| -> Option<String> {
+        let pad = " ".repeat(indent);
+        let mut out = String::new();
+        let mentioned = super::local_init::names_in(body_ir);
+        let unassigned = super::local_init::read_unassigned(body_ir, outputs, outputs);
+        let value = |name: &str, v: &str| if unassigned.contains(name) { format!(" = {v}") } else { String::new() };
+        for (name, ty) in &streaming::temps_used(&model.temps, body_ir) {
+            let (jty, default) = field_type_and_default(ty);
+            let _ = writeln!(out, "{pad}{jty} {name}{};", value(name, &default));
         }
-        let jty = types.get(name.as_str()).copied()?;
-        // A Java array field is a reference: taking it plain would write the
-        // handle through it.
-        let init = if jty.ends_with("[]") { format!("sp.{name}.clone()") } else { format!("sp.{name}") };
-        let _ = writeln!(out, "{pad}{jty} {name}{};", value(name, &init));
-    }
-    for (k, sh) in pt.shadows.iter().enumerate() {
-        let (t, z) = if sh.int_elem { ("int", "0") } else { ("double", "0.0") };
-        if streaming::declares_slot(&pt.shadows, k) {
-            let _ = writeln!(out, "{pad}int {}{};", sh.slot_var, value(&sh.slot_var, "-1"));
+        for name in &locals {
+            if predeclared.contains(name) || !(mentioned.contains(name) || outputs.contains(name)) {
+                continue;
+            }
+            let jty = types.get(name.as_str()).copied()?;
+            // A Java array field is a reference: taking it plain would write the
+            // handle through it.
+            let init = if jty.ends_with("[]") { format!("sp.{name}.clone()") } else { format!("sp.{name}") };
+            let _ = writeln!(out, "{pad}{jty} {name}{};", value(name, &init));
         }
-        let _ = writeln!(out, "{pad}{t} {}{};", sh.val_var, value(&sh.val_var, z));
+        for (k, sh) in pt.shadows.iter().enumerate() {
+            let (t, z) = if sh.int_elem { ("int", "0") } else { ("double", "0.0") };
+            if streaming::declares_slot(&pt.shadows, k) && mentioned.contains(&sh.slot_var) {
+                let _ = writeln!(out, "{pad}int {}{};", sh.slot_var, value(&sh.slot_var, "-1"));
+            }
+            if mentioned.contains(&sh.val_var) {
+                let _ = writeln!(out, "{pad}{t} {}{};", sh.val_var, value(&sh.val_var, z));
+            }
+        }
+        for t in pt.slot_temps.iter().filter(|t| mentioned.contains(*t)) {
+            let _ = writeln!(out, "{pad}int {t}{};", value(t, "0"));
+        }
+        for s in step_settings {
+            let _ = writeln!(out, "{pad}int {s}_rangeType = sp.cs_{s}_rangeType;");
+            let _ = writeln!(out, "{pad}int {s}_avgPeriod = sp.cs_{s}_avgPeriod;");
+            let _ = writeln!(out, "{pad}double {s}_factor = sp.cs_{s}_factor;");
+        }
+        let empty = HashSet::new();
+        let peek_fma = stream_fma.for_peek();
+        let ctx = stream_ctx(&empty, counter, &peek_fma, enums);
+        for s in body_ir {
+            out.push_str(&render_statement_ctx(s, indent, &ctx, enums, registry, helpers));
+        }
+        Some(out)
+    };
+    let held = is_held_tuple(func, registry);
+    let state = locals.iter().cloned().collect();
+    if let Some(o) = outlined.filter(|_| held || rescans_apart(&body_ir, &state)) {
+        let (base, class, (sig_bars, fwd_bars)) = (method_base(func), stream_class_name(func), bar_params(func));
+        let call = |method: &str| Expr::Var(format!("core.{base}Peek{method}(sp, {fwd_bars})"));
+        let mut method = |name: &str, body: &[Statement], result: &str| -> Option<()> {
+            let result = BTreeSet::from([result.to_string()]);
+            let body = super::local_init::drop_dead_stores(body, &frame_locals, &result);
+            let returned = result.first()?;
+            let declared = if predeclared.contains(returned) {
+                assert_eq!(out_java_type(func, returned), "double", "{}: peek is cut at a double", func.name);
+                let kept = super::local_init::read_unassigned(&body, &result, &result).contains(returned);
+                format!("      double {returned}{};\n", if kept { " = 0.0" } else { "" })
+            } else {
+                String::new()
+            };
+            let kind = types.get(returned.as_str()).copied().unwrap_or("double");
+            let why = if held {
+                "so that C2 inlines the rest of it where it is hot,\n      and drops the `out` of a stream that holds this one"
+            } else {
+                "for C2: a rescan inside it takes registers from every call"
+            };
+            let _ = write!(
+                o,
+                "   /* Apart from peek {why}. */\n   \
+                 private {kind} {base}Peek{name}( {class} sp, {sig_bars} )\n   {{\n{declared}{}      return {returned};\n   }}\n",
+                text(&body, &result, 6, counter)?,
+            );
+            Some(())
+        };
+        let arm_name = |result: &str| format!("Arm{}{}", result[..1].to_uppercase(), &result[1..]);
+        let (rest, arms) = super::local_init::outline_loop_arms(&body_ir, &frame_locals, &read_at_end, &|r| call(&arm_name(r)));
+        if !arms.is_empty() {
+            for arm in &arms {
+                method(&arm_name(&arm.result), &arm.body, &arm.result)?;
+            }
+            return text(&rest, &outputs, indent, counter);
+        }
+        if !held {
+            return text(&body_ir, &outputs, indent, counter);
+        }
+        let bars = streaming::input_array_names(func);
+        if let Some(cut) = super::local_init::single_result_cut(&body_ir, &frame_locals, &read_at_end, &|v| bars.iter().any(|b| b == v)) {
+            method("Head", &cut.head, &cut.result)?;
+            // Ahead of the frame's own loads, which a call after them would spill.
+            let store = Statement::Assign { target: Expr::Var(cut.result.clone()), value: call("Head"), compound: false };
+            let rest = text(&[&[store][..], &cut.rest].concat(), &outputs, indent, counter)?;
+            let pad = " ".repeat(indent);
+            let (declared, stored) = (format!("{pad}double {};\n", cut.result), format!("{pad}{} = {};\n", cut.result, call_text(&call("Head"))));
+            if !rest.contains(&declared) {
+                return Some(rest);
+            }
+            let rest = rest.replacen(&declared, "", 1).replacen(&stored, "", 1);
+            return Some(format!("{pad}double {}{rest}", stored.trim_start()));
+        }
     }
-    for t in &pt.slot_temps {
-        let _ = writeln!(out, "{pad}int {t}{};", value(t, "0"));
-    }
-    for s in step_settings {
-        let _ = writeln!(out, "{pad}int {s}_rangeType = sp.cs_{s}_rangeType;");
-        let _ = writeln!(out, "{pad}int {s}_avgPeriod = sp.cs_{s}_avgPeriod;");
-        let _ = writeln!(out, "{pad}double {s}_factor = sp.cs_{s}_factor;");
-    }
-    let empty = HashSet::new();
-    let peek_fma = stream_fma.for_peek();
-    let ctx = stream_ctx(&empty, counter, &peek_fma, enums);
-    for s in &body_ir {
-        out.push_str(&render_statement_ctx(s, indent, &ctx, enums, registry, helpers));
-    }
-    Some(out)
+    text(&body_ir, &outputs, indent, counter)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2041,7 +2137,7 @@ fn emit_tape_entries(
         let frame = |model: &StreamModel, indent: usize, predeclared: &BTreeSet<String>| {
             peek_frame_arm_named(
                 func, model, &names, tier.fields, tier.step_settings, stream_fma, enums, registry,
-                helpers, counter, indent, predeclared, ev,
+                helpers, counter, indent, predeclared, ev, None,
             )
             .unwrap_or_else(|| panic!("{}: no tape peek frame", func.name))
         };
@@ -3801,11 +3897,8 @@ fn emit_dispatch(
             assert!(k == 0, "a dispatcher's step has one output");
             let _ = writeln!(o, "         return (({cls}) sub).update({bar_args});");
         } else {
-            // Java has no out-params, so N outputs leave a call in an object --
-            // the same per-call local the peek frame carries, and the residue
-            // #325 removes from both at once. Reading the sub-handle's own
-            // `cur_*` instead would be free here, since `update` commits, but
-            // it needs a sink-less `update` that the API does not have.
+            // C2 drops the object where the call is hot: it inlines `update`, whose
+            // step is a method of its own.
             let ocls = callee_out_class(registry, &arm.callee);
             let _ = writeln!(o, "         {ocls} subOut = new {ocls}();");
             let _ = writeln!(o, "         (({cls}) sub).update({bar_args}, subOut);");
@@ -4695,6 +4788,7 @@ fn emit_composed_step(
     counter: &Cell<usize>,
     fields: &[Field],
     frame: bool,
+    peek_head: &mut String,
 ) -> Option<String> {
     // In a frame the body is the peek method's, three columns deeper.
     let indent = if frame { 9 } else { 6 };
@@ -4740,7 +4834,7 @@ fn emit_composed_step(
                 .collect();
             o.push_str(&peek_frame_arm_named(
                 func, model, &names, fields, step_settings, stream_fma, enums, registry, helpers,
-                counter, indent, &declared, EventFrame::Whole,
+                counter, indent, &declared, EventFrame::Whole, Some(peek_head),
             )?);
         } else {
         for s in step_settings {
@@ -4780,14 +4874,9 @@ fn emit_composed_step(
                     let d = &sub.dsts[0];
                     let _ = writeln!(o, "{pad}cur_{d} = sp.sub{sub_idx}.{verb}({arg_str});");
                 } else {
-                    // A multi-output sub-handle writes a caller-owned sink. `update`
-                    // commits, so its outputs could be read off the sub's own
-                    // `cur_*` fields -- but `peek` does not commit, and both verbs
-                    // share this emitter, so one shape serves both. The local is
-                    // the per-call allocation #310 settled on and #325 records:
-                    // this callee is far over the inline budget, so escape
-                    // analysis never fired here even when the sink was the
-                    // returned Value.
+                    // Java has no out-params, so N outputs leave a call in an
+                    // object. C2 allocates it unless it inlines the callee's verb,
+                    // which `peek_frame_arm_named`'s `outlined` keeps short.
                     let ocls = callee_out_class(registry, &callee_key);
                     let _ = writeln!(o, "{pad}{{");
                     let _ = writeln!(o, "{pad}   {ocls} subOut{sub_idx} = new {ocls}();");
@@ -5317,7 +5406,7 @@ fn emit_arm_stream(
     let fields = state_fields(own, &model, &step_settings);
     let frame = peek_frame_arm_named(
         own, &model, &JavaStreamNames, &fields, &step_settings, &stream_fma, enums, registry, helpers,
-        counter, 9, &BTreeSet::new(), EventFrame::Whole,
+        counter, 9, &BTreeSet::new(), EventFrame::Whole, None,
     )
     .unwrap_or_else(|| panic!("{}: no peek frame", own.name));
     let class = stream_class_name(own);
@@ -5485,11 +5574,12 @@ fn emit_composed(
         copy: copy_extra,
         arm_update: cp.arm.as_ref().map(|arm| arm_bar(func, arm, registry, false)),
     };
+    let mut peek_head = String::new();
     let frame = {
         let mut sink = String::new();
         emit_composed_step(
             &mut sink, func, cp, &step_settings, stream_fma, registry, &outputs, enums,
-            helpers, counter, &fields, true,
+            helpers, counter, &fields, true, &mut peek_head,
         )
     };
     let frame = frame.map(|body| match &cp.arm {
@@ -5499,9 +5589,10 @@ fn emit_composed(
     let frame = frame.map(PeekFrame::falls_through);
     emit_handle_class_with_members(o, func, &fields, &subs, &extra_members, frame.as_ref());
 
+    o.push_str(&peek_head);
     emit_composed_step(
         o, func, cp, &step_settings, stream_fma, registry, &outputs, enums, helpers,
-        counter, &fields, false,
+        counter, &fields, false, &mut peek_head,
     );
     emit_composed_open(
         o, func, cp, &step_settings, stream_fma, &outputs, enums, registry, helpers, counter,

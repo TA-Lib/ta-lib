@@ -158,7 +158,7 @@ export class SharpeStream {
     let pkVal0 = 0;
     pkSlot0 = sp.i & sp.xMask;
     pkVal0 = inReal;
-    price = ((sp.i & sp.xMask) !== pkSlot0) ? sp.x_inReal[sp.i & sp.xMask] : pkVal0;
+    price = pkVal0;
     ret = 0.0;
     if (prevPrice !== 0.0) {
       ret = (price - prevPrice) / prevPrice;

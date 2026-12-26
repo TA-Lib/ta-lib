@@ -804,16 +804,25 @@ TA_LIB_API TA_RetCode TA_AROON_Peek( const TA_AROON_Stream *stream, double inHig
    pkVal0 = inHigh;
    pkVal1 = inLow;
    /* Keep track of the lowestIdx */
-   tmp = ((sp->today & sp->xMask) != pkSlot0) ? x_inLow[sp->today & sp->xMask] : pkVal1;
+   tmp = pkVal1;
    if( lowestIdx < sp->trailingIdx )
    {
       lowestIdx = sp->trailingIdx;
       lowest = ((lowestIdx & sp->xMask) != pkSlot0) ? x_inLow[lowestIdx & sp->xMask] : pkVal1;
       i = lowestIdx;
       TA_UNROLL(4)
-      while( ++i <= sp->today )
+      while( ++i < sp->today )
       {
-         tmp = ((i & sp->xMask) != pkSlot0) ? x_inLow[i & sp->xMask] : pkVal1;
+         tmp = x_inLow[i & sp->xMask];
+         if( tmp <= lowest )
+         {
+            lowestIdx = i;
+            lowest = tmp;
+         }
+      }
+      if( i <= sp->today )
+      {
+         tmp = pkVal1;
          if( tmp <= lowest )
          {
             lowestIdx = i;
@@ -826,16 +835,25 @@ TA_LIB_API TA_RetCode TA_AROON_Peek( const TA_AROON_Stream *stream, double inHig
       lowest = tmp;
    }
    /* Keep track of the highestIdx */
-   tmp = ((sp->today & sp->xMask) != pkSlot0) ? x_inHigh[sp->today & sp->xMask] : pkVal0;
+   tmp = pkVal0;
    if( highestIdx < sp->trailingIdx )
    {
       highestIdx = sp->trailingIdx;
       highest = ((highestIdx & sp->xMask) != pkSlot0) ? x_inHigh[highestIdx & sp->xMask] : pkVal0;
       i = highestIdx;
       TA_UNROLL(4)
-      while( ++i <= sp->today )
+      while( ++i < sp->today )
       {
-         tmp = ((i & sp->xMask) != pkSlot0) ? x_inHigh[i & sp->xMask] : pkVal0;
+         tmp = x_inHigh[i & sp->xMask];
+         if( tmp >= highest )
+         {
+            highestIdx = i;
+            highest = tmp;
+         }
+      }
+      if( i <= sp->today )
+      {
+         tmp = pkVal0;
          if( tmp >= highest )
          {
             highestIdx = i;

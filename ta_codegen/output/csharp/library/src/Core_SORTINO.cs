@@ -869,7 +869,7 @@ public partial class Core
          double pkVal0;
          pkSlot0 = sp.i & sp.xMask;
          pkVal0 = inReal;
-         price = ((sp.i & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.i & sp.xMask] : pkVal0;
+         price = pkVal0;
          ret = 0.0;
          if( prevPrice != 0.0 ) {
             ret = (price - prevPrice) / prevPrice;
@@ -945,7 +945,6 @@ public partial class Core
             if( ((((windowStart - 1) & sp.xMask) != pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0) != 0.0 ) {
                ret = (price - ((((windowStart - 1) & sp.xMask) != pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0)) / ((((windowStart - 1) & sp.xMask) != pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0);
             }
-            absTotal = windowAbs - Math.Abs(ret);
             downTotal = windowDown;
             dev = ret - sp.optInMAR;
             if( dev < 0.0 ) {

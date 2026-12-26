@@ -352,20 +352,8 @@ func (sp *LINEARREG_SLOPEStream) Peek(inReal float64) (float64, error) {
 	pkVal0 = inReal
 	weightedTrailing = float64(float64(sp.optInTimePeriod) * trailingValue)
 	SumXY = SumXY + SumY - weightedTrailing
-	var _T0 float64
-	if sp.today&sp.xMask != pkSlot0 {
-		_T0 = sp.x_inReal[sp.today&sp.xMask]
-	} else {
-		_T0 = pkVal0
-	}
-	SumY = SumY - trailingValue + _T0
-	var _T1 float64
-	if sp.today&sp.xMask != pkSlot0 {
-		_T1 = sp.x_inReal[sp.today&sp.xMask]
-	} else {
-		_T1 = pkVal0
-	}
-	sumAbs = sumAbs - math.Abs(trailingValue) + math.Abs(_T1)
+	SumY = SumY - trailingValue + pkVal0
+	sumAbs = sumAbs - math.Abs(trailingValue) + math.Abs(pkVal0)
 	barsSinceReseed -= 1
 	if barsSinceReseed <= 0 || math.Abs(weightedTrailing) > float64(100.0*sumAbs) {
 		windowStart = sp.today - sp.lookbackTotal
@@ -377,13 +365,13 @@ func (sp *LINEARREG_SLOPEStream) Peek(inReal float64) (float64, error) {
 		xMask = sp.xMask
 		x_inReal = sp.x_inReal
 		for j = windowStart; j <= today; j += 1 {
-			var _T2 float64
+			var _T0 float64
 			if j&xMask != pkSlot0 {
-				_T2 = x_inReal[j&xMask]
+				_T0 = x_inReal[j&xMask]
 			} else {
-				_T2 = pkVal0
+				_T0 = pkVal0
 			}
-			tempValue1 = _T2
+			tempValue1 = _T0
 			SumY += tempValue1
 			SumXY += float64(tempValue2 * tempValue1)
 			sumAbs += math.Abs(tempValue1)
@@ -460,9 +448,9 @@ func (c *Core) linearregSlopeOpenImpl(sp *LINEARREG_SLOPEStream, inReal []float6
 	SumY = 0.0
 	sumAbs = 0.0
 	for i = optInTimePeriod; ; {
-		_C3 := i != 0
+		_C1 := i != 0
 		i--
-		if !_C3 {
+		if !_C1 {
 			break
 		}
 		tempValue1 = inReal[today-i]

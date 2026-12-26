@@ -869,7 +869,7 @@ impl FoscStream {
             }
             m = ((sp.optInTimePeriod as f64) * SumXY - sp.SumX * SumY) / sp.Divisor;
             b = (SumY - m * sp.SumX) / (sp.optInTimePeriod as f64);
-            closeValue = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(sp.today & sp.xMask) as usize] } else { pkVal0 };
+            closeValue = pkVal0;
             if closeValue != 0.0 {
                 *outReal = 100.0 * (closeValue - fmadd!(m, sp.optInTimePeriod as f64, b)) / closeValue;
             } else {

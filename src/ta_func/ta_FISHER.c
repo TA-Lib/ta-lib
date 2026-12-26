@@ -1073,7 +1073,7 @@ TA_LIB_API TA_RetCode TA_FISHER_Peek( const TA_FISHER_Stream *stream, double inH
     * with the midpoint recomputed on the rare rescan rather than held in a
     * buffer the caller would have to own.
     */
-   price = ((((sp->today & sp->xMask) != pkSlot0) ? x_inHigh[sp->today & sp->xMask] : pkVal0) + (((sp->today & sp->xMask) != pkSlot0) ? x_inLow[sp->today & sp->xMask] : pkVal1)) / 2.0;
+   price = (pkVal0 + pkVal1) / 2.0;
    if( highestIdx < sp->trailingIdx )
    {
       highestIdx = sp->trailingIdx;
@@ -1081,10 +1081,21 @@ TA_LIB_API TA_RetCode TA_FISHER_Peek( const TA_FISHER_Stream *stream, double inH
       tempLow = ((highestIdx & sp->xMask) != pkSlot0) ? x_inLow[highestIdx & sp->xMask] : pkVal1;
       highest = (tempHigh + tempLow) / 2.0;
       i = highestIdx;
-      while( ++i <= sp->today )
+      while( ++i < sp->today )
       {
-         tempHigh = ((i & sp->xMask) != pkSlot0) ? x_inHigh[i & sp->xMask] : pkVal0;
-         tempLow = ((i & sp->xMask) != pkSlot0) ? x_inLow[i & sp->xMask] : pkVal1;
+         tempHigh = x_inHigh[i & sp->xMask];
+         tempLow = x_inLow[i & sp->xMask];
+         tempReal = (tempHigh + tempLow) / 2.0;
+         if( tempReal > highest )
+         {
+            highestIdx = i;
+            highest = tempReal;
+         }
+      }
+      if( i <= sp->today )
+      {
+         tempHigh = pkVal0;
+         tempLow = pkVal1;
          tempReal = (tempHigh + tempLow) / 2.0;
          if( tempReal > highest )
          {
@@ -1104,10 +1115,21 @@ TA_LIB_API TA_RetCode TA_FISHER_Peek( const TA_FISHER_Stream *stream, double inH
       tempLow = ((lowestIdx & sp->xMask) != pkSlot0) ? x_inLow[lowestIdx & sp->xMask] : pkVal1;
       lowest = (tempHigh + tempLow) / 2.0;
       i = lowestIdx;
-      while( ++i <= sp->today )
+      while( ++i < sp->today )
       {
-         tempHigh = ((i & sp->xMask) != pkSlot0) ? x_inHigh[i & sp->xMask] : pkVal0;
-         tempLow = ((i & sp->xMask) != pkSlot0) ? x_inLow[i & sp->xMask] : pkVal1;
+         tempHigh = x_inHigh[i & sp->xMask];
+         tempLow = x_inLow[i & sp->xMask];
+         tempReal = (tempHigh + tempLow) / 2.0;
+         if( tempReal < lowest )
+         {
+            lowestIdx = i;
+            lowest = tempReal;
+         }
+      }
+      if( i <= sp->today )
+      {
+         tempHigh = pkVal0;
+         tempLow = pkVal1;
          tempReal = (tempHigh + tempLow) / 2.0;
          if( tempReal < lowest )
          {

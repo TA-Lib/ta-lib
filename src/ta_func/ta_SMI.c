@@ -1667,7 +1667,6 @@ TA_LIB_API TA_RetCode TA_SMI_Peek( const TA_SMI_Stream *stream, double inHigh, d
    double lowest;
    int lowestIdx;
    double prevSignal;
-   double *x_inClose;
    double *x_inHigh;
    double *x_inLow;
    int pkSlot0 = -1;
@@ -1687,7 +1686,6 @@ TA_LIB_API TA_RetCode TA_SMI_Peek( const TA_SMI_Stream *stream, double inHigh, d
    lowest = sp->lowest;
    lowestIdx = sp->lowestIdx;
    prevSignal = sp->prevSignal;
-   x_inClose = sp->x_inClose;
    x_inHigh = sp->x_inHigh;
    x_inLow = sp->x_inLow;
    pkSlot0 = sp->today & sp->xMask;
@@ -1695,15 +1693,24 @@ TA_LIB_API TA_RetCode TA_SMI_Peek( const TA_SMI_Stream *stream, double inHigh, d
    pkVal1 = inLow;
    pkVal2 = inClose;
    /* Set the lowest low */
-   tmp = ((sp->today & sp->xMask) != pkSlot0) ? x_inLow[sp->today & sp->xMask] : pkVal1;
+   tmp = pkVal1;
    if( lowestIdx < sp->trailingIdx )
    {
       lowestIdx = sp->trailingIdx;
       lowest = ((lowestIdx & sp->xMask) != pkSlot0) ? x_inLow[lowestIdx & sp->xMask] : pkVal1;
       i = lowestIdx;
-      while( ++i <= sp->today )
+      while( ++i < sp->today )
       {
-         tmp = ((i & sp->xMask) != pkSlot0) ? x_inLow[i & sp->xMask] : pkVal1;
+         tmp = x_inLow[i & sp->xMask];
+         if( tmp < lowest )
+         {
+            lowestIdx = i;
+            lowest = tmp;
+         }
+      }
+      if( i <= sp->today )
+      {
+         tmp = pkVal1;
          if( tmp < lowest )
          {
             lowestIdx = i;
@@ -1716,15 +1723,24 @@ TA_LIB_API TA_RetCode TA_SMI_Peek( const TA_SMI_Stream *stream, double inHigh, d
       lowest = tmp;
    }
    /* Set the highest high */
-   tmp = ((sp->today & sp->xMask) != pkSlot0) ? x_inHigh[sp->today & sp->xMask] : pkVal0;
+   tmp = pkVal0;
    if( highestIdx < sp->trailingIdx )
    {
       highestIdx = sp->trailingIdx;
       highest = ((highestIdx & sp->xMask) != pkSlot0) ? x_inHigh[highestIdx & sp->xMask] : pkVal0;
       i = highestIdx;
-      while( ++i <= sp->today )
+      while( ++i < sp->today )
       {
-         tmp = ((i & sp->xMask) != pkSlot0) ? x_inHigh[i & sp->xMask] : pkVal0;
+         tmp = x_inHigh[i & sp->xMask];
+         if( tmp > highest )
+         {
+            highestIdx = i;
+            highest = tmp;
+         }
+      }
+      if( i <= sp->today )
+      {
+         tmp = pkVal0;
          if( tmp > highest )
          {
             highestIdx = i;
@@ -1737,7 +1753,7 @@ TA_LIB_API TA_RetCode TA_SMI_Peek( const TA_SMI_Stream *stream, double inHigh, d
       highest = tmp;
    }
    den = highest - lowest;
-   num = (((sp->today & sp->xMask) != pkSlot0) ? x_inClose[sp->today & sp->xMask] : pkVal2) - (highest + lowest) * 0.5;
+   num = pkVal2 - (highest + lowest) * 0.5;
    emaSlowNum = fma(sp->betaSlow, emaSlowNum, sp->kSlow * num);
    emaSlowDen = fma(sp->betaSlow, emaSlowDen, sp->kSlow * den);
    emaFastNum = fma(sp->betaFast, emaFastNum, sp->kFast * emaSlowNum);

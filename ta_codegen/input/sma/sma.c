@@ -383,7 +383,7 @@ TA_RetCode sma_ALT2(int startIdx, int endIdx,
          t1 = 0.0;
          t2 = 0.0;
          t3 = (double)(inReal[trailingIdx]);
-         for( j = i - lookbackTotal; j < i; j++ ) {
+         for( j = i - (size_t)(optInTimePeriod-1); j < i; j++ ) {
             tempReal = t0 + (double)(inReal[j]);
             t0 = t1;
             t1 = t2;

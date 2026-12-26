@@ -633,9 +633,9 @@
     */
    public static final class VwmaStream {
       private int optInTimePeriod;
+      private double optInTimePeriodReal;
       private double sumPV;
       private double sumV;
-      private int lookbackTotal;
       private int zeroCount;
       private int resumIntervalMask;
       private int advancedCount;
@@ -691,9 +691,9 @@
 
       private VwmaStream( VwmaStream other ) {
          this.optInTimePeriod = other.optInTimePeriod;
+         this.optInTimePeriodReal = other.optInTimePeriodReal;
          this.sumPV = other.sumPV;
          this.sumV = other.sumV;
-         this.lookbackTotal = other.lookbackTotal;
          this.zeroCount = other.zeroCount;
          this.resumIntervalMask = other.resumIntervalMask;
          this.advancedCount = other.advancedCount;
@@ -846,7 +846,7 @@
       u1 = 0.0;
       u2 = 0.0;
       u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
-      for( j = sp.lookbackTotal; j >= 1; j -= 1 ) {
+      for( j = sp.optInTimePeriod - 1; j >= 1; j -= 1 ) {
          pv = sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
          tempReal = t0 + pv;
          t0 = t1;
@@ -883,7 +883,7 @@
       u1 = 0.0;
       u2 = 0.0;
       u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
-      for( j = sp.lookbackTotal; j >= 1; j -= 1 ) {
+      for( j = sp.optInTimePeriod - 1; j >= 1; j -= 1 ) {
          pv = sp.ring_trailingIdx_inReal[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] * sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j];
          tempReal = t0 + pv;
          t0 = t1;
@@ -926,9 +926,9 @@
          sp.sumV = 0.0;
          pvSum = 0.0;
          vSum = 0.0;
-         sp.cur_outReal = pvSum / (double)sp.optInTimePeriod / (vSum / (double)sp.optInTimePeriod);
+         sp.cur_outReal = pvSum / sp.optInTimePeriodReal / (vSum / sp.optInTimePeriodReal);
       } else {
-         sp.cur_outReal = pvSum / (double)sp.optInTimePeriod / (vSum / (double)sp.optInTimePeriod);
+         sp.cur_outReal = pvSum / sp.optInTimePeriodReal / (vSum / sp.optInTimePeriodReal);
       }
       ringCapL_trailingIdx = sp.ringCap_trailingIdx;
       ringPosL_trailingIdx = sp.ringPos_trailingIdx;
@@ -989,9 +989,9 @@
             return RetCode.INSUFFICIENT_HISTORY;
          }
          sp.optInTimePeriod = optInTimePeriod;
+         sp.optInTimePeriodReal = optInTimePeriod;
          sp.sumPV = 0.0;
          sp.sumV = 0.0;
-         sp.lookbackTotal = 0;
          sp.zeroCount = 0;
          sp.resumIntervalMask = 0;
          sp.advancedCount = 0;
@@ -1059,7 +1059,7 @@
             u1 = 0.0;
             u2 = 0.0;
             u3 = inVolume[trailingIdx];
-            for( j = i - lookbackTotal; j < i; j += 1 ) {
+            for( j = i - (optInTimePeriod - 1); j < i; j += 1 ) {
                pv = inReal[j] * inVolume[j];
                tempReal = t0 + pv;
                t0 = t1;
@@ -1104,7 +1104,7 @@
       if( cap_trailingIdx < 1 || cap_trailingIdx > historyLen ) {
          return RetCode.INTERNAL_ERROR;
       }
-      if( cap_trailingIdx < (int)(lookbackTotal) ) {
+      if( cap_trailingIdx < (int)(optInTimePeriod - 1) ) {
          return RetCode.INTERNAL_ERROR;
       }
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
@@ -1113,9 +1113,9 @@
       double[] capRing_trailingIdx_inVolume = new double[allocN_trailingIdx];
       System.arraycopy(inVolume, historyLen - cap_trailingIdx, capRing_trailingIdx_inVolume, 0, cap_trailingIdx);
       sp.optInTimePeriod = optInTimePeriod;
+      sp.optInTimePeriodReal = optInTimePeriod;
       sp.sumPV = sumPV;
       sp.sumV = sumV;
-      sp.lookbackTotal = lookbackTotal;
       sp.zeroCount = zeroCount;
       sp.resumIntervalMask = resumInterval - 1;
       sp.advancedCount = 0;

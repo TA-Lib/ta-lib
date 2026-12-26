@@ -917,14 +917,15 @@
     */
    public static final class HmaStream {
       private int optInTimePeriod;
+      private double optInTimePeriodReal;
       private double dividerFull;
       private double periodSubFull;
       private double periodSumFull;
       private double trailingFull;
       private int lookbackFull;
       private int barsUntilAnchorFull;
-      private int halfPeriod;
-      private int sqrtPeriod;
+      private double halfPeriodReal;
+      private double sqrtPeriodReal;
       private int ringSize;
       private double dividerHalf;
       private double dividerSqrt;
@@ -992,14 +993,15 @@
 
       private HmaStream( HmaStream other ) {
          this.optInTimePeriod = other.optInTimePeriod;
+         this.optInTimePeriodReal = other.optInTimePeriodReal;
          this.dividerFull = other.dividerFull;
          this.periodSubFull = other.periodSubFull;
          this.periodSumFull = other.periodSumFull;
          this.trailingFull = other.trailingFull;
          this.lookbackFull = other.lookbackFull;
          this.barsUntilAnchorFull = other.barsUntilAnchorFull;
-         this.halfPeriod = other.halfPeriod;
-         this.sqrtPeriod = other.sqrtPeriod;
+         this.halfPeriodReal = other.halfPeriodReal;
+         this.sqrtPeriodReal = other.sqrtPeriodReal;
          this.ringSize = other.ringSize;
          this.dividerHalf = other.dividerHalf;
          this.dividerSqrt = other.dividerSqrt;
@@ -1183,7 +1185,7 @@
                   rw += 1;
                }
             } else {
-               periodSumHalf -= subHalf - tempReal * sp.halfPeriod;
+               periodSumHalf -= subHalf - tempReal * sp.halfPeriodReal;
                windowSum = periodSumHalf;
                subHalf += tempReal - tempReal2;
             }
@@ -1212,9 +1214,9 @@
                   rw += 1;
                }
                windowSub += diffReal;
-               windowSum += diffReal * sp.sqrtPeriod;
+               windowSum += diffReal * sp.sqrtPeriodReal;
             } else {
-               periodSumSqrt -= periodSubSqrt - diffReal * sp.sqrtPeriod;
+               periodSumSqrt -= periodSubSqrt - diffReal * sp.sqrtPeriodReal;
                windowSum = periodSumSqrt;
                periodSubSqrt += diffReal - sp.cb_dRing[dRing_Idx];
             }
@@ -1276,7 +1278,7 @@
                rw += 1;
             }
          } else {
-            sp.periodSumFull -= sp.periodSubFull - tempReal * sp.optInTimePeriod;
+            sp.periodSumFull -= sp.periodSubFull - tempReal * sp.optInTimePeriodReal;
             sp.periodSubFull += tempReal - sp.trailingFull;
          }
          sp.trailingFull = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull];
@@ -1335,7 +1337,7 @@
              * reloads a total it divides after this branch, and a stepped copy
              * lengthens the open loop's chain.
              */
-            sp.periodSumFull -= sp.periodSubFull - tempReal * sp.optInTimePeriod;
+            sp.periodSumFull -= sp.periodSubFull - tempReal * sp.optInTimePeriodReal;
             windowSum = sp.periodSumFull;
             sp.periodSubFull += tempReal - tempReal2;
          }
@@ -1343,7 +1345,7 @@
          tempReal2 = sp.ring_trailingIdxHalf_inReal[sp.ringPos_trailingIdxHalf];
          sp.barsUntilAnchorHalf -= 1;
          if( sp.barsUntilAnchorHalf <= 0 ) {
-            sp.barsUntilAnchorHalf = 6 * sp.halfPeriod;
+            sp.barsUntilAnchorHalf = 6 * (int)sp.halfPeriodReal;
             windowSub = 0.0;
             windowSum = 0.0;
             rw = 1.0;
@@ -1356,7 +1358,7 @@
             sp.subHalf = windowSub;
             sp.periodSumHalf = windowSum;
          } else {
-            sp.periodSumHalf -= sp.subHalf - tempReal * sp.halfPeriod;
+            sp.periodSumHalf -= sp.subHalf - tempReal * sp.halfPeriodReal;
             windowSum = sp.periodSumHalf;
             sp.subHalf += tempReal - tempReal2;
          }
@@ -1370,7 +1372,7 @@
           */
          sp.barsUntilAnchorSqrt -= 1;
          if( sp.barsUntilAnchorSqrt <= 0 ) {
-            sp.barsUntilAnchorSqrt = 6 * sp.sqrtPeriod;
+            sp.barsUntilAnchorSqrt = 6 * (int)sp.sqrtPeriodReal;
             windowSub = 0.0;
             windowSum = 0.0;
             rw = 1.0;
@@ -1386,11 +1388,11 @@
                rw += 1;
             }
             windowSub += diffReal;
-            windowSum += diffReal * sp.sqrtPeriod;
+            windowSum += diffReal * sp.sqrtPeriodReal;
             sp.periodSubSqrt = windowSub;
             sp.periodSumSqrt = windowSum;
          } else {
-            sp.periodSumSqrt -= sp.periodSubSqrt - diffReal * sp.sqrtPeriod;
+            sp.periodSumSqrt -= sp.periodSubSqrt - diffReal * sp.sqrtPeriodReal;
             windowSum = sp.periodSumSqrt;
             sp.periodSubSqrt += diffReal - sp.cb_dRing[sp.dRing_Idx];
          }
@@ -1441,14 +1443,15 @@
             return RetCode.INSUFFICIENT_HISTORY;
          }
          sp.optInTimePeriod = optInTimePeriod;
+         sp.optInTimePeriodReal = optInTimePeriod;
          sp.dividerFull = 0.0;
          sp.periodSubFull = 0.0;
          sp.periodSumFull = 0.0;
          sp.trailingFull = 0.0;
          sp.lookbackFull = 0;
          sp.barsUntilAnchorFull = 0;
-         sp.halfPeriod = 0;
-         sp.sqrtPeriod = 0;
+         sp.halfPeriodReal = 0;
+         sp.sqrtPeriodReal = 0;
          sp.ringSize = 0;
          sp.dividerHalf = 0.0;
          sp.dividerSqrt = 0.0;
@@ -1613,14 +1616,15 @@
          double[] capWin_jFull_inReal = new double[cap_jFull];
          System.arraycopy(inReal, historyLen - cap_jFull, capWin_jFull_inReal, 0, cap_jFull);
          sp.optInTimePeriod = optInTimePeriod;
+         sp.optInTimePeriodReal = optInTimePeriod;
          sp.dividerFull = dividerFull;
          sp.periodSubFull = periodSubFull;
          sp.periodSumFull = periodSumFull;
          sp.trailingFull = trailingFull;
          sp.lookbackFull = lookbackFull;
          sp.barsUntilAnchorFull = barsUntilAnchorFull;
-         sp.halfPeriod = halfPeriod;
-         sp.sqrtPeriod = sqrtPeriod;
+         sp.halfPeriodReal = halfPeriod;
+         sp.sqrtPeriodReal = sqrtPeriod;
          sp.ringSize = ringSize;
          sp.dividerHalf = dividerHalf;
          sp.dividerSqrt = dividerSqrt;
@@ -1935,14 +1939,15 @@
             return RetCode.INTERNAL_ERROR;
          }
          sp.optInTimePeriod = optInTimePeriod;
+         sp.optInTimePeriodReal = optInTimePeriod;
          sp.dividerFull = dividerFull;
          sp.periodSubFull = periodSubFull;
          sp.periodSumFull = periodSumFull;
          sp.trailingFull = trailingFull;
          sp.lookbackFull = lookbackFull;
          sp.barsUntilAnchorFull = barsUntilAnchorFull;
-         sp.halfPeriod = halfPeriod;
-         sp.sqrtPeriod = sqrtPeriod;
+         sp.halfPeriodReal = halfPeriod;
+         sp.sqrtPeriodReal = sqrtPeriod;
          sp.ringSize = ringSize;
          sp.dividerHalf = dividerHalf;
          sp.dividerSqrt = dividerSqrt;
@@ -2068,7 +2073,7 @@
                rw += 1;
             }
          } else {
-            sp.periodSumFull -= sp.periodSubFull - tempReal * sp.optInTimePeriod;
+            sp.periodSumFull -= sp.periodSubFull - tempReal * sp.optInTimePeriodReal;
             sp.periodSubFull += tempReal - sp.trailingFull;
          }
          sp.trailingFull = tape[(tapeBase - sp.ringCap_trailingIdxFull) & tapeMask];
@@ -2111,7 +2116,7 @@
              * reloads a total it divides after this branch, and a stepped copy
              * lengthens the open loop's chain.
              */
-            sp.periodSumFull -= sp.periodSubFull - tempReal * sp.optInTimePeriod;
+            sp.periodSumFull -= sp.periodSubFull - tempReal * sp.optInTimePeriodReal;
             windowSum = sp.periodSumFull;
             sp.periodSubFull += tempReal - tempReal2;
          }
@@ -2119,7 +2124,7 @@
          tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxHalf) & tapeMask];
          sp.barsUntilAnchorHalf -= 1;
          if( sp.barsUntilAnchorHalf <= 0 ) {
-            sp.barsUntilAnchorHalf = 6 * sp.halfPeriod;
+            sp.barsUntilAnchorHalf = 6 * (int)sp.halfPeriodReal;
             windowSub = 0.0;
             windowSum = 0.0;
             rw = 1.0;
@@ -2132,7 +2137,7 @@
             sp.subHalf = windowSub;
             sp.periodSumHalf = windowSum;
          } else {
-            sp.periodSumHalf -= sp.subHalf - tempReal * sp.halfPeriod;
+            sp.periodSumHalf -= sp.subHalf - tempReal * sp.halfPeriodReal;
             windowSum = sp.periodSumHalf;
             sp.subHalf += tempReal - tempReal2;
          }
@@ -2146,7 +2151,7 @@
           */
          sp.barsUntilAnchorSqrt -= 1;
          if( sp.barsUntilAnchorSqrt <= 0 ) {
-            sp.barsUntilAnchorSqrt = 6 * sp.sqrtPeriod;
+            sp.barsUntilAnchorSqrt = 6 * (int)sp.sqrtPeriodReal;
             windowSub = 0.0;
             windowSum = 0.0;
             rw = 1.0;
@@ -2162,11 +2167,11 @@
                rw += 1;
             }
             windowSub += diffReal;
-            windowSum += diffReal * sp.sqrtPeriod;
+            windowSum += diffReal * sp.sqrtPeriodReal;
             sp.periodSubSqrt = windowSub;
             sp.periodSumSqrt = windowSum;
          } else {
-            sp.periodSumSqrt -= sp.periodSubSqrt - diffReal * sp.sqrtPeriod;
+            sp.periodSumSqrt -= sp.periodSubSqrt - diffReal * sp.sqrtPeriodReal;
             windowSum = sp.periodSumSqrt;
             sp.periodSubSqrt += diffReal - sp.cb_dRing[sp.dRing_Idx];
          }
@@ -2210,7 +2215,7 @@
                rw += 1;
             }
          } else {
-            periodSumFull -= periodSubFull - tempReal * sp.optInTimePeriod;
+            periodSumFull -= periodSubFull - tempReal * sp.optInTimePeriodReal;
             periodSubFull += tempReal - trailingFull;
          }
          fullOut = periodSumFull / sp.dividerFull;
@@ -2263,7 +2268,7 @@
              * reloads a total it divides after this branch, and a stepped copy
              * lengthens the open loop's chain.
              */
-            periodSumFull -= periodSubFull - tempReal * sp.optInTimePeriod;
+            periodSumFull -= periodSubFull - tempReal * sp.optInTimePeriodReal;
             windowSum = periodSumFull;
             periodSubFull += tempReal - tempReal2;
          }
@@ -2281,7 +2286,7 @@
                rw += 1;
             }
          } else {
-            periodSumHalf -= subHalf - tempReal * sp.halfPeriod;
+            periodSumHalf -= subHalf - tempReal * sp.halfPeriodReal;
             windowSum = periodSumHalf;
             subHalf += tempReal - tempReal2;
          }
@@ -2310,9 +2315,9 @@
                rw += 1;
             }
             windowSub += diffReal;
-            windowSum += diffReal * sp.sqrtPeriod;
+            windowSum += diffReal * sp.sqrtPeriodReal;
          } else {
-            periodSumSqrt -= periodSubSqrt - diffReal * sp.sqrtPeriod;
+            periodSumSqrt -= periodSubSqrt - diffReal * sp.sqrtPeriodReal;
             windowSum = periodSumSqrt;
             periodSubSqrt += diffReal - sp.cb_dRing[dRing_Idx];
          }

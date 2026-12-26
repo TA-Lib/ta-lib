@@ -750,8 +750,6 @@
          double ema1 = sp.ema1;
          double ema2 = sp.ema2;
          double total = sp.total;
-         int pkSlot0;
-         double pkVal0;
          hl = inHigh - inLow;
          ema1 = Math.fma(sp.emaBeta, ema1, sp.optInK_1 * hl);
          ema2 = Math.fma(sp.emaBeta, ema2, sp.optInK_1 * ema1);

@@ -193,10 +193,6 @@ export class AccbandsStream {
     sumUpper = periodTotalUpper + (tempUpper - trailingUpper);
     sumMiddle = periodTotalMiddle + (inClose - trailingMiddle);
     sumLower = periodTotalLower + (tempLower - trailingLower);
-    tempReal = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] + sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
-    if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx]) + Math.abs(sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx])))) {
-    } else {
-    }
     cur_outRealUpperBand = sumUpper / sp.optInTimePeriod;
     cur_outRealMiddleBand = sumMiddle / sp.optInTimePeriod;
     cur_outRealLowerBand = sumLower / sp.optInTimePeriod;

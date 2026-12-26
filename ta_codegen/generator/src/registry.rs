@@ -37,8 +37,8 @@ pub struct Registry {
     base_dir: std::path::PathBuf,
     /// Lookbacks parsed on first request, by dir-name.
     lookbacks: std::sync::Mutex<HashMap<String, Option<crate::streaming::CalleeLookback>>>,
-    /// [`crate::streaming::composed_tuple_subs`] per language, on first request.
-    tuple_subs: std::sync::Mutex<Vec<(Lang, std::collections::BTreeSet<String>)>>,
+    /// [`crate::streaming::tuple_subs`] per language and holder kind, on first request.
+    tuple_subs: std::sync::Mutex<Vec<(Lang, bool, std::collections::BTreeSet<String>)>>,
     /// [`crate::streaming::rare_arm_composers`] for Rust, on first request.
     rare_composers: std::sync::OnceLock<std::collections::BTreeSet<String>>,
 }
@@ -118,14 +118,23 @@ impl Registry {
     /// resolved for `lang`, holds it as a sub-stream. Asks the whole corpus,
     /// whatever `generate` was narrowed to.
     pub fn is_composed_tuple_sub(&self, key: &str, lang: Lang) -> bool {
+        self.holds_tuple_sub(key, lang, false)
+    }
+
+    /// [`Self::is_composed_tuple_sub`], a dispatcher counted as a holder too.
+    pub fn is_tuple_sub(&self, key: &str, lang: Lang) -> bool {
+        self.holds_tuple_sub(key, lang, true)
+    }
+
+    fn holds_tuple_sub(&self, key: &str, lang: Lang, dispatched: bool) -> bool {
         let cached = self.tuple_subs.lock().expect("tuple subs");
-        if let Some((_, set)) = cached.iter().find(|(l, _)| *l == lang) {
+        if let Some((_, _, set)) = cached.iter().find(|(l, d, _)| (*l, *d) == (lang, dispatched)) {
             return set.contains(key);
         }
         drop(cached);
-        let set = crate::streaming::composed_tuple_subs(&self.base_dir, &self.indicators, self, lang);
+        let set = crate::streaming::tuple_subs(&self.base_dir, &self.indicators, self, lang, dispatched);
         let held = set.contains(key);
-        self.tuple_subs.lock().expect("tuple subs").push((lang, set));
+        self.tuple_subs.lock().expect("tuple subs").push((lang, dispatched, set));
         held
     }
 
