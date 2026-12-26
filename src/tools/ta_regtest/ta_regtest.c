@@ -264,8 +264,7 @@ static ErrorNumber regtest_main( int argc, char **argv )
          }
          else if( strncmp(argv[i], "--seed=", 7) == 0 )
          {
-            /* Digits only: strtoul alone would take "abc" or "-5" and quietly
-             * run with another seed than the one asked for. */
+            /* strtoull alone accepts " 5", "+5" and a negative that wraps into range. */
             const char *seedStr = argv[i] + 7;
             char *seedEnd = NULL;
             unsigned long long seedVal = 0;
