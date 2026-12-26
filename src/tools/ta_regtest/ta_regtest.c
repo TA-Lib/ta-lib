@@ -32,6 +32,7 @@
    #include "windows.h"
 #endif
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -264,7 +265,19 @@ static ErrorNumber regtest_main( int argc, char **argv )
          }
          else if( strncmp(argv[i], "--seed=", 7) == 0 )
          {
-            randSeed = (unsigned int)strtoul( argv[i] + 7, NULL, 10 );
+            const char *value = argv[i] + 7;
+            char *end;
+            unsigned long seed;
+
+            errno = 0;
+            seed = strtoul( value, &end, 10 );
+            if( *value < '0' || *value > '9' || *end != '\0' ||
+                errno == ERANGE || seed == 0 || seed > 4294967295UL )
+            {
+               printf( "Error: --seed requires an integer from 1 to 4294967295.\n" );
+               return TA_REGTEST_BAD_USER_PARAM;
+            }
+            randSeed = (unsigned int)seed;
          }
          else if( strcmp(argv[i], "--no-guarded") == 0 )
          {
@@ -298,6 +311,12 @@ static ErrorNumber regtest_main( int argc, char **argv )
    if( doSpikeReport && codegenLanguageFilter != NULL )
    {
       printf( "Error: --spike-report measures the C library only; --language does not apply.\n" );
+      return TA_REGTEST_BAD_USER_PARAM;
+   }
+
+   if( codegenLanguageFilter != NULL && !doCodegenTest && !doXlangHash )
+   {
+      printf( "Error: --language requires --codegen or --xlang-hash.\n" );
       return TA_REGTEST_BAD_USER_PARAM;
    }
 
@@ -1220,7 +1239,7 @@ static void printUsage(void)
       printf( "       Example: --codegen=rust,java\n" );
       printf( "\n" );
       printf( "    --language=LANG[,LANG,...]\n" );
-      printf( "       Filter which language servers to test with --codegen.\n" );
+      printf( "       Filter language servers. Requires --codegen or --xlang-hash.\n" );
       printf( "       Valid values: rust, c, java, csharp, ts, tswasm, go (default: all)\n" );
       printf( "       tswasm is the TypeScript server with the WASM engine forced.\n" );
       printf( "       Example: --language=c,rust\n" );
@@ -1251,8 +1270,8 @@ static void printUsage(void)
       printf( "    so a combination would silently skip what it did not reach.\n" );
       printf( "\n" );
       printf( "    --seed=N\n" );
-      printf( "       Seed the range sweeps, replaying a previous run. Each run\n" );
-      printf( "       otherwise picks its own seed and prints it.\n" );
+      printf( "       Use an integer from 1 to 4294967295 to replay the range sweeps.\n" );
+      printf( "       Without --seed, each run picks its own seed and prints it.\n" );
       printf( "\n" );
       printf( "   On success, the exit code is 0. On failure it is 1, and the\n" );
       printf( "   last line names the ErrorNumber, found in\n" );
