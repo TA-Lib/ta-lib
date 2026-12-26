@@ -4774,6 +4774,7 @@ func ExampleCore_SINWMA() {
 		log.Fatal(err)
 	}
 	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
+	// Output: 239 values from bar 13: [99.6369, ..., 102.1911]
 }
 
 func ExampleCore_SKEW() {
