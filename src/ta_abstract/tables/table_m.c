@@ -795,6 +795,9 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_MAXDD_TimePeriod =
    NULL
 };
 
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_MAXDD_Default =
+                               { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
+
 static const TA_InputParameterInfo TA_MAXDD_Input0 =
                                { TA_Input_Real, "inReal", TA_IN_POSITIVE };
 
@@ -806,7 +809,7 @@ static const TA_InputParameterInfo    *TA_MAXDD_Inputs[]    =
 
 static const TA_OutputParameterInfo   *TA_MAXDD_Outputs[]   =
 {
-  &TA_DEF_UI_Output_Real,
+  &TA_DEF_UI_Output_Real_MAXDD_Default,
   NULL
 };
 

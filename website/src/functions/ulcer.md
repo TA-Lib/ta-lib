@@ -25,7 +25,7 @@ Peter Martin's Ulcer Index: the root mean square of the percent drawdowns from t
 
 **Outputs**
 
-- `outReal`: `line`
+- `outReal`: `line` · `zero` · `positive`
 
 :::
 

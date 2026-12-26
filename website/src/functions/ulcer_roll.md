@@ -25,7 +25,7 @@ The Ulcer Index over a rolling high: the root mean square of the last N percent 
 
 **Outputs**
 
-- `outReal`: `line`
+- `outReal`: `line` · `zero` · `positive`
 
 :::
 

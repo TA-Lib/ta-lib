@@ -2477,7 +2477,7 @@ public final class Functions {
          ),
          List.of(),
          List.of(
-            new OutputInfo(OutputType.INTEGER, "outInteger", 0x00000001)
+            new OutputInfo(OutputType.INTEGER, "outInteger", 0x00000501)
          ));
    }
 
@@ -3173,7 +3173,7 @@ public final class Functions {
                new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1))
          ),
          List.of(
-            new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
+            new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
          ));
    }
 
@@ -4648,7 +4648,7 @@ public final class Functions {
                new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1))
          ),
          List.of(
-            new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
+            new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
          ));
    }
 
@@ -4665,7 +4665,7 @@ public final class Functions {
                new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1))
          ),
          List.of(
-            new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
+            new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
          ));
    }
 

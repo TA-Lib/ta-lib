@@ -1407,7 +1407,7 @@ var registry = [...]FuncInfo{
 		},
 		nil,
 		[]OutputInfo{
-			{OutputInteger, "outInteger", 0x00000001},
+			{OutputInteger, "outInteger", 0x00000501},
 		},
 		"{}", lookbackHT_TRENDMODE, displayShiftHT_TRENDMODE, callHT_TRENDMODE},
 	{"HV", GroupVolatilityIndicators, "Historical Volatility", 0x0200000C, -1,
@@ -1797,7 +1797,7 @@ var registry = [...]FuncInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 10000, 14, 4, 200, 1}},
 		},
 		[]OutputInfo{
-			{OutputReal, "outReal", 0x00000001},
+			{OutputReal, "outReal", 0x00000501},
 		},
 		"{}", lookbackMAXDD, displayShiftMAXDD, callMAXDD},
 	{"MAXINDEX", GroupMathOperators, "Index of highest value over a specified period", 0x02000000, -1,
@@ -2696,7 +2696,7 @@ var registry = [...]FuncInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 10000, 14, 4, 200, 1}},
 		},
 		[]OutputInfo{
-			{OutputReal, "outReal", 0x00000001},
+			{OutputReal, "outReal", 0x00000501},
 		},
 		"{}", lookbackULCER, displayShiftULCER, callULCER},
 	{"ULCER_ROLL", GroupVolatilityIndicators, "Ulcer Index, rolling high", 0x02000008, -1,
@@ -2707,7 +2707,7 @@ var registry = [...]FuncInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 10000, 14, 4, 200, 1}},
 		},
 		[]OutputInfo{
-			{OutputReal, "outReal", 0x00000001},
+			{OutputReal, "outReal", 0x00000501},
 		},
 		"{}", lookbackULCER_ROLL, displayShiftULCER_ROLL, callULCER_ROLL},
 	{"ULTOSC", GroupMomentumIndicators, "Ultimate Oscillator", 0x02000000, -1,
