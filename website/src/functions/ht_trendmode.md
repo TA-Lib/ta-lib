@@ -27,7 +27,7 @@ Use it to choose a strategy: 1 favors trend-following, 0 favors mean-reversion (
 
 **Outputs**
 
-- `outInteger`: `line`
+- `outInteger`: `line` · `zero` · `positive`
 
 :::
 

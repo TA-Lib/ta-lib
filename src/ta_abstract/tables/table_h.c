@@ -222,6 +222,9 @@ DEF_FUNCTION( HT_TRENDLINE,
 /* HT_TRENDLINE END */
 
 /* HT_TRENDMODE BEGIN */
+const TA_OutputParameterInfo TA_DEF_UI_Output_Integer_HT_TRENDMODE_Default =
+                               { TA_Output_Integer, "outInteger", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
+
 static const TA_InputParameterInfo    *TA_HT_TRENDMODE_Inputs[]    =
 {
   &TA_DEF_UI_Input_Real,
@@ -230,7 +233,7 @@ static const TA_InputParameterInfo    *TA_HT_TRENDMODE_Inputs[]    =
 
 static const TA_OutputParameterInfo   *TA_HT_TRENDMODE_Outputs[]   =
 {
-  &TA_DEF_UI_Output_Integer,
+  &TA_DEF_UI_Output_Integer_HT_TRENDMODE_Default,
   NULL
 };
 
