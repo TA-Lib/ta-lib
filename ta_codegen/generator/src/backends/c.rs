@@ -465,6 +465,9 @@ pub fn generate(
             "#if defined(__GNUC__) && !defined(__clang__)\n#pragma GCC optimize(\"no-split-paths\")\n#endif\n\n",
         );
     }
+    if out.contains("#if TA_LANES\n") {
+        out = out.replacen("#include \"ta_utility.h\"\n", "#include \"ta_utility.h\"\n#include \"ta_lanes.h\"\n", 1);
+    }
     // Last, over the finished file: the emitters above place their `(void)x;`
     // before they know what the body will read (see `c_hygiene`).
     super::c_hygiene::scrub_void_casts(&out)
@@ -1016,6 +1019,7 @@ fn gen_func_inner(
     // across variants.
     let fma_sets = fma::build_fma_var_sets(body, &func.outputs, &fma::INDEX_PARAM_SEEDS);
     let reload = super::common::reload_coefficient_assigns(body);
+    let lanes = if single_precision { None } else { super::segments::plan(func, body, &fma_sets, helpers) };
     let ctx = &CRenderCtx {
         single_precision,
         inline_counter: &inline_counter,
@@ -1239,6 +1243,10 @@ fn gen_func_inner(
             render_top(&arm.body, &mut body_seen.clone(), &mut out);
             out.push_str("   }\n");
         }
+    } else if let Some(plan) = &lanes {
+        render_top(&body[..plan.at], &mut body_seen, &mut out);
+        out.push_str(&super::c_lanes::call(&func.name, plan, &|e| render_expr(e, ctx, registry, helpers)));
+        render_top(&body[plan.at..], &mut body_seen, &mut out);
     } else {
         render_top(body, &mut body_seen, &mut out);
     }
@@ -1254,6 +1262,9 @@ fn gen_func_inner(
     // signature, so prepend there. EMIT_FMA-gated (pre-FMA output byte-stable).
     if fma::EMIT_FMA && out.contains("fma(") {
         out.insert_str(0, "TA_FMA_MULTIVERSION\n");
+    }
+    if let Some(plan) = &lanes {
+        out.insert_str(0, &super::c_lanes::kernel(&func.name, plan));
     }
 
     out

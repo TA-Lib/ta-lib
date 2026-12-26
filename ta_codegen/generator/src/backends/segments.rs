@@ -1,0 +1,749 @@
+//! A long batch call computed as four parts side by side (#748).
+//!
+//! A recursive filter waits on its previous bar, so one bar at a time leaves
+//! most of the CPU idle. The kernel this plans runs four stretches of the
+//! output range in the lanes of one vector. A lane after the first starts
+//! [`Plan::warm`] bars early from zero, and its output counts only if, where it
+//! takes over, its state has the same bits as the lane before it ended on. The
+//! kernel stops at the first seam where it does not, and the loop as written
+//! goes on from there: the values are the loop's own by construction, never by
+//! the warm-up being long enough.
+//!
+//! Every loop this cannot prove it reads completely is declined, and declining
+//! is always right.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+use super::builtins::{unstable_count_at, SpecialBuiltin};
+use super::fma::{self, FmaVarSets};
+use super::lockstep::{as_step, form, inline, linear, Facts, Names};
+use crate::helper_registry::{hoist_block_helpers, try_inline_expr, HelperRegistry};
+use crate::ir::{BinOp, Expr, FuncDef, LookbackExpr, ParamType, Statement, VarType};
+use crate::streaming::{names_read, rewrite_expr, walk_expr, walk_stmt_exprs};
+
+/// E-folds and digits at which two starts of a filter have the same bits: a
+/// double carries 53 bits, 36.7 e-folds. Measured: a start needs 36 e-folds
+/// half of the time and 47 at the 99.9th percentile. A shorter warm-up costs
+/// seams, never a value.
+const EFOLDS: i64 = 44;
+const DIGITS: i64 = 19;
+/// How many times that for a filter that also carries the bar before last: its
+/// two values must agree at once, and the last bits of a difference live on.
+const DELAYED: i64 = 2;
+
+/// Bars a pass may look back at an input; the block holds four.
+const MAX_BACK: usize = 4;
+
+pub type Id = usize;
+
+/// One operation on four lanes. An operand is an earlier entry of
+/// [`Plan::ops`]; a comparison and what combines them are masks.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Op {
+    /// Input `.0`, `.1` bars before the newest bar of it a pass reads.
+    In(usize, usize),
+    /// [`Plan::carried`] as the pass before left it.
+    Carried(usize),
+    /// [`Plan::invariants`].
+    Inv(usize),
+    Const(u64),
+    Add(Id, Id),
+    Sub(Id, Id),
+    Mul(Id, Id),
+    Div(Id, Id),
+    Fma(Id, Id, Id),
+    Neg(Id),
+    Abs(Id),
+    Less(Id, Id),
+    LessEq(Id, Id),
+    Equal(Id, Id),
+    And(Id, Id),
+    Or(Id, Id),
+    Not(Id),
+    /// `mask ? a : b`.
+    Select(Id, Id, Id),
+}
+
+impl Op {
+    pub fn operands(&self) -> Vec<Id> {
+        match *self {
+            Op::In(..) | Op::Carried(_) | Op::Inv(_) | Op::Const(_) => vec![],
+            Op::Neg(a) | Op::Abs(a) | Op::Not(a) => vec![a],
+            Op::Add(a, b) | Op::Sub(a, b) | Op::Mul(a, b) | Op::Div(a, b) => vec![a, b],
+            Op::Less(a, b) | Op::LessEq(a, b) | Op::Equal(a, b) | Op::And(a, b) | Op::Or(a, b) => vec![a, b],
+            Op::Fma(a, b, c) | Op::Select(a, b, c) => vec![a, b, c],
+        }
+    }
+
+    fn remap(&self, to: &dyn Fn(Id) -> Id) -> Op {
+        match *self {
+            Op::Neg(a) => Op::Neg(to(a)),
+            Op::Abs(a) => Op::Abs(to(a)),
+            Op::Not(a) => Op::Not(to(a)),
+            Op::Add(a, b) => Op::Add(to(a), to(b)),
+            Op::Sub(a, b) => Op::Sub(to(a), to(b)),
+            Op::Mul(a, b) => Op::Mul(to(a), to(b)),
+            Op::Div(a, b) => Op::Div(to(a), to(b)),
+            Op::Less(a, b) => Op::Less(to(a), to(b)),
+            Op::LessEq(a, b) => Op::LessEq(to(a), to(b)),
+            Op::Equal(a, b) => Op::Equal(to(a), to(b)),
+            Op::And(a, b) => Op::And(to(a), to(b)),
+            Op::Or(a, b) => Op::Or(to(a), to(b)),
+            Op::Fma(a, b, c) => Op::Fma(to(a), to(b), to(c)),
+            Op::Select(a, b, c) => Op::Select(to(a), to(b), to(c)),
+            Op::In(..) | Op::Carried(_) | Op::Inv(_) | Op::Const(_) => self.clone(),
+        }
+    }
+
+    pub fn is_mask(&self) -> bool {
+        matches!(self, Op::Less(..) | Op::LessEq(..) | Op::Equal(..) | Op::And(..) | Op::Or(..) | Op::Not(_))
+    }
+}
+
+/// Where a value a pass leaves for the next one lives between passes.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Slot {
+    Local(String),
+    /// The element of an output written by the pass before.
+    LastOutput(usize),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Carried {
+    pub slot: Slot,
+    /// Its value when the pass ends.
+    pub next: Id,
+}
+
+/// A local that only ever holds an input's bar: read from the input instead,
+/// once the kernel has seen that it holds that bar at entry too.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Copy {
+    pub local: String,
+    pub input: usize,
+    /// Bars before the newest one the first pass reads.
+    pub back: usize,
+}
+
+/// An array and the element of it a pass uses: `cursor + offset` at the values
+/// the loop is entered with, plus one per pass.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Stream {
+    pub array: String,
+    pub cursor: String,
+    pub offset: i64,
+    /// Bars before `offset` the passes read.
+    pub back: usize,
+}
+
+#[derive(Clone, Debug)]
+pub struct Plan {
+    /// The loop, as an index into the body.
+    pub at: usize,
+    /// How many passes the loop makes from here.
+    pub trip: Expr,
+    /// Bars two starts of the filter need to reach the same bits.
+    pub warm: Expr,
+    /// What moves by one per pass, and which way.
+    pub steps: Vec<(String, i64)>,
+    pub inputs: Vec<Stream>,
+    pub outputs: Vec<Stream>,
+    pub invariants: Vec<Expr>,
+    pub carried: Vec<Carried>,
+    pub copies: Vec<Copy>,
+    pub ops: Vec<Op>,
+    /// Per output, the value the pass writes.
+    pub results: Vec<Id>,
+}
+
+/// The bars the function's own lookback lets its start fade over, at the
+/// e-folds that leave no bit of it.
+pub fn warm_up(func: &FuncDef, helpers: &HelperRegistry, times: i64) -> Option<Expr> {
+    let Some(LookbackExpr::Code(code)) = &func.lookback else { return None };
+    let mut counts: Vec<Expr> = Vec::new();
+    for s in code {
+        walk_stmt_exprs(s, &mut |top| {
+            walk_expr(top, &mut |e| {
+                if let Expr::FuncCall(name, args) = e {
+                    if matches!(SpecialBuiltin::from_name(name), Some(SpecialBuiltin::UnstablePeriod)) {
+                        // `TA_UNSTABLE(id, 0)` is the arm of a period that smooths nothing.
+                        counts.extend(unstable_count_at(args, times * DIGITS, times * EFOLDS).filter(|c| *c != Expr::IntLiteral(0)));
+                    }
+                }
+            });
+        });
+    }
+    let [count] = counts.as_slice() else { return None };
+    let count = rewrite_expr(count, &|e| match &e {
+        Expr::FuncCall(name, args) => helpers.get(name).and_then(|h| try_inline_expr(h, args)).unwrap_or(e),
+        _ => e,
+    });
+    // Only parameters: a local of the lookback does not exist in the body.
+    let mut known = true;
+    walk_expr(&count, &mut |e| match e {
+        Expr::Var(n) => known &= func.optional_inputs.iter().any(|o| o.name == *n),
+        Expr::FuncCall(..) => known = false,
+        _ => {}
+    });
+    known.then_some(count)
+}
+
+type Env = HashMap<String, Id>;
+
+struct Lower<'a> {
+    func: &'a FuncDef,
+    helpers: &'a HelperRegistry,
+    sets: &'a FmaVarSets,
+    facts: Facts,
+    steps: BTreeMap<String, i64>,
+    /// How far each cursor has moved since the pass began.
+    moved: BTreeMap<String, i64>,
+    ops: Vec<Op>,
+    /// `(array, cursor, offset)` per raw input read; [`Op::In`]'s first field
+    /// indexes it until [`plan`] numbers the inputs.
+    reads: Vec<(String, String, i64)>,
+    outputs: Vec<Stream>,
+    invariants: Vec<Expr>,
+    carried: Vec<Slot>,
+    counter: usize,
+}
+
+/// The key an output's element has in [`Env`].
+fn element(output: usize) -> String {
+    format!("{output}[]")
+}
+
+impl Lower<'_> {
+    fn op(&mut self, op: Op) -> Id {
+        if let Some(i) = self.ops.iter().position(|o| *o == op) {
+            return i;
+        }
+        self.ops.push(op);
+        self.ops.len() - 1
+    }
+
+    fn slot(&mut self, slot: Slot) -> Id {
+        let k = self.carried.iter().position(|s| *s == slot).unwrap_or_else(|| {
+            self.carried.push(slot);
+            self.carried.len() - 1
+        });
+        self.op(Op::Carried(k))
+    }
+
+    fn place(&self, idx: &Expr) -> Option<(String, i64)> {
+        let (v, inv, c) = linear(idx, &self.steps, &self.facts)?;
+        (inv.is_empty() && self.steps.get(&v) == Some(&1)).then(|| {
+            let moved = self.moved.get(&v).copied().unwrap_or(0);
+            (v, c + moved)
+        })
+    }
+
+    fn output_at(&self, array: &str, idx: &Expr) -> Option<(usize, i64)> {
+        let k = self.func.outputs.iter().position(|o| o.name == array && o.param_type == ParamType::Real)?;
+        let (v, at) = self.place(idx)?;
+        let o = self.outputs.iter().find(|o| o.array == array);
+        match o {
+            Some(o) => (o.cursor == v).then_some((k, at - o.offset)),
+            None => Some((k, 0)),
+        }
+    }
+
+    fn real_local(&self, n: &str) -> bool {
+        self.sets.real_vars.contains(n)
+    }
+
+    /// `e` as a real, or `None`.
+    fn real(&mut self, e: &Expr, env: &Env) -> Option<Id> {
+        match e {
+            Expr::Literal(v) => return Some(self.op(Op::Const(v.to_bits()))),
+            #[allow(clippy::cast_precision_loss)]
+            Expr::IntLiteral(v) => return Some(self.op(Op::Const((*v as f64).to_bits()))),
+            _ => {}
+        }
+        if self.settled(e, env) {
+            let k = self.invariants.iter().position(|x| x == e).unwrap_or_else(|| {
+                self.invariants.push(e.clone());
+                self.invariants.len() - 1
+            });
+            return Some(self.op(Op::Inv(k)));
+        }
+        match e {
+            Expr::Var(n) => match env.get(n) {
+                Some(i) => (!self.ops[*i].is_mask()).then_some(*i),
+                None if self.real_local(n) && self.facts.assigned.contains(n) && !self.steps.contains_key(n) => {
+                    Some(self.slot(Slot::Local(n.clone())))
+                }
+                None => None,
+            },
+            Expr::ArrayAccess(a, idx) => {
+                if self.func.inputs.iter().any(|i| i.name == *a && i.param_type == ParamType::Real) {
+                    let (v, at) = self.place(idx)?;
+                    let read = (a.clone(), v, at);
+                    let k = self.reads.iter().position(|r| *r == read).unwrap_or_else(|| {
+                        self.reads.push(read);
+                        self.reads.len() - 1
+                    });
+                    return Some(self.op(Op::In(k, 0)));
+                }
+                let (k, back) = self.output_at(a, idx)?;
+                match back {
+                    0 => env.get(&element(k)).copied(),
+                    -1 => Some(self.slot(Slot::LastOutput(k))),
+                    _ => None,
+                }
+            }
+            Expr::Cast(VarType::Real, x) => self.real(x, env),
+            Expr::Neg(x) => {
+                let x = self.real(x, env)?;
+                Some(self.op(Op::Neg(x)))
+            }
+            Expr::Ternary(c, a, b) => {
+                let (c, a, b) = (self.mask(c, env)?, self.real(a, env)?, self.real(b, env)?);
+                Some(self.select(c, a, b))
+            }
+            Expr::BinOp(l, op, r) => {
+                if fma::EMIT_FMA {
+                    if let Some((a, b, c)) = fma::fuse_operands(l, op, r, &self.sets.view()) {
+                        let (a, b, c) = (self.real(a, env)?, self.real(b, env)?, self.real(c, env)?);
+                        return Some(self.op(Op::Fma(a, b, c)));
+                    }
+                }
+                let (l, r) = (self.real(l, env)?, self.real(r, env)?);
+                self.arithmetic(op, l, r)
+            }
+            Expr::FuncCall(name, args) => {
+                if let Some(helper) = self.helpers.get(name) {
+                    let inlined = try_inline_expr(helper, args)?;
+                    return self.real(&inlined, env);
+                }
+                match (name.as_str(), args.as_slice()) {
+                    ("fabs", [x]) => {
+                        let x = self.real(x, env)?;
+                        Some(self.op(Op::Abs(x)))
+                    }
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
+    fn select(&mut self, c: Id, a: Id, b: Id) -> Id {
+        match self.ops[c] {
+            Op::Not(m) => self.op(Op::Select(m, b, a)),
+            _ => self.op(Op::Select(c, a, b)),
+        }
+    }
+
+    fn arithmetic(&mut self, op: &BinOp, l: Id, r: Id) -> Option<Id> {
+        let op = match op {
+            BinOp::Add => Op::Add(l, r),
+            BinOp::Sub => Op::Sub(l, r),
+            BinOp::Mul => Op::Mul(l, r),
+            BinOp::Div => Op::Div(l, r),
+            _ => return None,
+        };
+        Some(self.op(op))
+    }
+
+    /// Reads nothing the pass stores (an inlined helper's locals are in `env`
+    /// alone) and no array, so its value at entry is its
+    /// value on every pass.
+    fn settled(&self, e: &Expr, env: &Env) -> bool {
+        let mut ok = true;
+        walk_expr(e, &mut |x| {
+            ok &= match x {
+                Expr::Var(n) => !env.contains_key(n) && !self.facts.assigned.contains(n) && !self.steps.contains_key(n),
+                Expr::Literal(_) | Expr::IntLiteral(_) | Expr::Neg(_) => true,
+                Expr::Cast(VarType::Real, _) => true,
+                Expr::BinOp(_, op, _) => matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div),
+                _ => false,
+            };
+        });
+        ok
+    }
+
+    fn mask(&mut self, e: &Expr, env: &Env) -> Option<Id> {
+        match e {
+            Expr::Not(x) => {
+                let x = self.mask(x, env)?;
+                Some(self.op(Op::Not(x)))
+            }
+            Expr::BinOp(l, op @ (BinOp::And | BinOp::Or), r) => {
+                let (l, r) = (self.mask(l, env)?, self.mask(r, env)?);
+                Some(self.op(if matches!(op, BinOp::And) { Op::And(l, r) } else { Op::Or(l, r) }))
+            }
+            Expr::BinOp(l, op, r) => {
+                let (l, r) = (self.real(l, env)?, self.real(r, env)?);
+                Some(match op {
+                    BinOp::Less => self.op(Op::Less(l, r)),
+                    BinOp::LessEq => self.op(Op::LessEq(l, r)),
+                    BinOp::Greater => self.op(Op::Less(r, l)),
+                    BinOp::GreaterEq => self.op(Op::LessEq(r, l)),
+                    BinOp::Eq => self.op(Op::Equal(l, r)),
+                    BinOp::NotEq => {
+                        let e = self.op(Op::Equal(l, r));
+                        self.op(Op::Not(e))
+                    }
+                    _ => return None,
+                })
+            }
+            Expr::FuncCall(name, args) => match (SpecialBuiltin::from_name(name)?, args.as_slice()) {
+                (SpecialBuiltin::Unlikely, [c]) => self.mask(c, env),
+                // `(-TA_EPSILON < v) && (v < TA_EPSILON)`, as `ta_utility.h` spells it.
+                (SpecialBuiltin::IsZero, [v]) => {
+                    let v = self.real(v, env)?;
+                    let (lo, hi) = (self.op(Op::Const((-1e-14f64).to_bits())), self.op(Op::Const(1e-14f64.to_bits())));
+                    let (a, b) = (self.op(Op::Less(lo, v)), self.op(Op::Less(v, hi)));
+                    Some(self.op(Op::And(a, b)))
+                }
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    fn assign(&mut self, target: &Expr, value: &Expr, compound: bool, env: &mut Env, arm: bool) -> Option<()> {
+        let mut hoisted = Vec::new();
+        let mut counter = self.counter;
+        let value = hoist_block_helpers(value, self.helpers, &mut hoisted, &mut counter, &[]);
+        self.counter = counter;
+        for (_, var_type, body) in &hoisted {
+            if *var_type != VarType::Real {
+                return None;
+            }
+            self.block(body, env, arm)?;
+        }
+        let value = if fma::EMIT_FMA { fma::canonicalize_accumulator_add(target, &value) } else { value };
+        let folded = match (target, &value) {
+            // The renderers write `t += x`, which rounds the product in `x`.
+            (Expr::Var(t), Expr::BinOp(l, op, r)) if compound && matches!(l.as_ref(), Expr::Var(n) if n == t) => {
+                let (l, r) = (self.real(l, env)?, self.real(r, env)?);
+                self.arithmetic(op, l, r)?
+            }
+            _ => self.real(&value, env)?,
+        };
+        match target {
+            Expr::Var(t) if !self.steps.contains_key(t) => {
+                env.insert(t.clone(), folded);
+            }
+            Expr::ArrayAccess(a, idx) => {
+                if !self.outputs.iter().any(|o| o.array == *a) {
+                    let (v, at) = self.place(idx)?;
+                    self.func.outputs.iter().find(|o| o.name == *a && o.param_type == ParamType::Real)?;
+                    self.outputs.push(Stream { array: a.clone(), cursor: v, offset: at, back: 0 });
+                }
+                let (k, 0) = self.output_at(a, idx)? else { return None };
+                env.insert(element(k), folded);
+            }
+            _ => return None,
+        }
+        Some(())
+    }
+
+    /// `arm`: under a condition, where a step would not be taken on every pass.
+    fn block(&mut self, body: &[Statement], env: &mut Env, arm: bool) -> Option<()> {
+        for s in body {
+            if let Some((v, d)) = as_step(s) {
+                if self.steps.contains_key(v) {
+                    if arm {
+                        return None;
+                    }
+                    *self.moved.entry(v.to_string()).or_insert(0) += d;
+                    continue;
+                }
+            }
+            match s {
+                Statement::Comment(_) | Statement::VarDecl { init: None, var_type: VarType::Real, .. } => {}
+                Statement::VarDecl { name, init: Some(init), var_type: VarType::Real } => {
+                    self.assign(&Expr::Var(name.clone()), init, false, env, arm)?;
+                }
+                Statement::Assign { target, value, compound } => self.assign(target, value, *compound, env, arm)?,
+                Statement::Block { body } => self.block(body, env, arm)?,
+                Statement::If { condition, then_body, else_body, .. } => {
+                    let c = self.mask(condition, env)?;
+                    let (mut a, mut b) = (env.clone(), env.clone());
+                    self.block(then_body, &mut a, true)?;
+                    self.block(else_body, &mut b, true)?;
+                    let names: BTreeSet<String> = a.keys().chain(b.keys()).cloned().collect();
+                    for n in names {
+                        let (x, y) = match (a.get(&n).copied(), b.get(&n).copied()) {
+                            (Some(x), Some(y)) => (x, y),
+                            // One arm leaves the last pass's value standing.
+                            (Some(x), None) => (x, self.untouched(&n)?),
+                            (None, Some(y)) => (self.untouched(&n)?, y),
+                            (None, None) => continue,
+                        };
+                        let v = if x == y { x } else { self.select(c, x, y) };
+                        env.insert(n, v);
+                    }
+                }
+                _ => return None,
+            }
+        }
+        Some(())
+    }
+
+    fn untouched(&mut self, n: &str) -> Option<Id> {
+        self.real_local(n).then(|| self.slot(Slot::Local(n.to_string())))
+    }
+}
+
+/// The last loop of `body` as a [`Plan`], or `None` to leave it as written.
+/// `body` is the batch body the backend renders, helpers not yet inlined.
+pub fn plan(func: &FuncDef, body: &[Statement], sets: &FmaVarSets, helpers: &HelperRegistry) -> Option<Plan> {
+    warm_up(func, helpers, 1)?;
+    let at = body.iter().rposition(|s| matches!(s, Statement::While { .. }))?;
+    let Statement::While { condition, body: pass } = &body[at] else { return None };
+    let index = |n: &str| sets.index_vars.contains(n) || !sets.real_vars.contains(n);
+    let whole = |e: &Expr| matches!(e, Expr::Var(n) if index(n)) || matches!(e, Expr::IntLiteral(_));
+    let no = |_: &str| false;
+    let names = Names { index: &index, usize_expr: &whole, castable: &|_| false, sliceable: &no, same_len: &no, ring_storage: &|_| None };
+    let form = form(condition, &names)?;
+
+    let mut flat = Vec::new();
+    for s in pass {
+        inline(s, &mut flat);
+    }
+    let facts = Facts::of(&flat);
+    let mut steps = facts.induction();
+    if let Some(c) = &form.cond_step {
+        // The condition's own step; the pass must not take another.
+        if facts.assigned.contains(c) {
+            return None;
+        }
+        steps.insert(c.clone(), form.step);
+    }
+    if !steps.contains_key(&form.counter) || steps[&form.counter] != form.step {
+        return None;
+    }
+    let mut moved = BTreeMap::new();
+    if let Some(c) = &form.cond_step {
+        moved.insert(c.clone(), form.step);
+    }
+    let mut l = Lower {
+        func,
+        helpers,
+        sets,
+        facts,
+        steps: steps.clone(),
+        moved,
+        ops: Vec::new(),
+        reads: Vec::new(),
+        outputs: Vec::new(),
+        invariants: Vec::new(),
+        carried: Vec::new(),
+        counter: 0,
+    };
+    let mut env = Env::new();
+    l.block(&flat, &mut env, false)?;
+    // One output, written on every pass.
+    if l.outputs.len() != func.outputs.len() || func.outputs.len() != 1 {
+        return None;
+    }
+    let mut outputs = Vec::new();
+    let mut results = Vec::new();
+    for (k, o) in func.outputs.iter().enumerate() {
+        outputs.push(l.outputs.iter().find(|x| x.array == o.name)?.clone());
+        results.push(*env.get(&element(k))?);
+    }
+    // A slot can be named for the first time while another's exit value is read.
+    let mut next = Vec::new();
+    let mut k = 0;
+    while k < l.carried.len() {
+        next.push(match l.carried[k].clone() {
+            Slot::Local(n) => match env.get(&n) {
+                Some(v) => *v,
+                None => l.op(Op::Carried(k)),
+            },
+            Slot::LastOutput(o) => results[o],
+        });
+        k += 1;
+    }
+    let delayed = next.iter().enumerate().any(|(k, i)| matches!(l.ops[*i], Op::Carried(j) if j != k));
+    let warm = warm_up(func, helpers, if delayed { DELAYED } else { 1 })?;
+    finish(l, warm, at, &form.trip, steps, outputs, results, &next, &body[at + 1..])
+}
+
+/// Number the inputs, turn copies of a bar into reads of it, and keep only what
+/// the outputs need.
+#[allow(clippy::too_many_arguments)]
+fn finish(
+    l: Lower,
+    warm: Expr,
+    at: usize,
+    trip: &Expr,
+    steps: BTreeMap<String, i64>,
+    outputs: Vec<Stream>,
+    mut results: Vec<Id>,
+    next: &[Id],
+    after: &[Statement],
+) -> Option<Plan> {
+    let mut inputs: Vec<Stream> = Vec::new();
+    for (a, v, at) in &l.reads {
+        match inputs.iter_mut().find(|s| s.array == *a) {
+            Some(s) if s.cursor == *v => s.offset = s.offset.max(*at),
+            Some(_) => return None,
+            None => inputs.push(Stream { array: a.clone(), cursor: v.clone(), offset: *at, back: 0 }),
+        }
+    }
+    let read = |k: usize| -> (usize, usize) {
+        let (a, _, at) = &l.reads[k];
+        let j = inputs.iter().position(|s| s.array == *a).unwrap_or_default();
+        (j, usize::try_from(inputs[j].offset - at).unwrap_or(usize::MAX))
+    };
+    let mut ops: Vec<Op> = l.ops.iter().map(|o| if let Op::In(k, _) = o { let (j, b) = read(*k); Op::In(j, b) } else { o.clone() }).collect();
+
+    // A carried value whose exit value is a bar of an input is, on entry, that
+    // input one bar further back. A chain of them resolves in as many rounds.
+    let mut copies: Vec<Copy> = Vec::new();
+    for _ in 0..MAX_BACK {
+        for (k, slot) in l.carried.iter().enumerate() {
+            let (Slot::Local(n), Op::In(j, b)) = (slot, ops[next[k]].clone()) else { continue };
+            if copies.iter().any(|c| c.local == *n) {
+                continue;
+            }
+            copies.push(Copy { local: n.clone(), input: j, back: b + 1 });
+            for o in &mut ops {
+                if *o == Op::Carried(k) {
+                    *o = Op::In(j, b + 1);
+                }
+            }
+        }
+    }
+
+    // What the outputs need, and what the next pass needs for that.
+    let mut need = vec![false; ops.len()];
+    let mut stack = results.clone();
+    let mut kept: Vec<usize> = Vec::new();
+    while let Some(i) = stack.pop() {
+        if std::mem::replace(&mut need[i], true) {
+            continue;
+        }
+        stack.extend(ops[i].operands());
+        if let Op::Carried(k) = ops[i] {
+            kept.push(k);
+            stack.push(next[k]);
+        }
+    }
+    kept.sort_unstable();
+    // Nothing carried is no recursion: the compiler already vectorises that.
+    if kept.is_empty() {
+        return None;
+    }
+    // A value the pass sets on some passes only and nothing here needs is still
+    // the loop's to leave behind.
+    // What the kernel does not carry it cannot leave behind.
+    let mut read_after = BTreeSet::new();
+    names_read(after, &mut read_after);
+    let left = |n: &String| {
+        steps.contains_key(n)
+            || copies.iter().any(|c| c.local == *n)
+            || kept.iter().any(|k| l.carried[*k] == Slot::Local(n.clone()))
+    };
+    if l.facts.assigned.iter().any(|n| read_after.contains(n) && !left(n)) {
+        return None;
+    }
+
+    let mut to = vec![0; ops.len()];
+    let mut out = Vec::new();
+    let mut used_inv: Vec<usize> = Vec::new();
+    for (i, o) in ops.iter().enumerate() {
+        if !need[i] {
+            continue;
+        }
+        let o = match o {
+            Op::Carried(k) => Op::Carried(kept.iter().position(|x| x == k)?),
+            Op::Inv(k) => Op::Inv(used_inv.iter().position(|x| x == k).unwrap_or_else(|| {
+                used_inv.push(*k);
+                used_inv.len() - 1
+            })),
+            o => {
+                // An operand is always an earlier entry, or the lowering is wrong.
+                if o.operands().iter().any(|x| *x >= i) {
+                    return None;
+                }
+                o.remap(&|x| to[x])
+            }
+        };
+        to[i] = out.len();
+        out.push(o);
+    }
+    for r in &mut results {
+        *r = to[*r];
+    }
+    for o in &out {
+        if let Op::In(j, b) = o {
+            if *b > MAX_BACK {
+                return None;
+            }
+            inputs[*j].back = inputs[*j].back.max(*b);
+        }
+    }
+    for c in &copies {
+        if c.back > MAX_BACK {
+            return None;
+        }
+        inputs[c.input].back = inputs[c.input].back.max(c.back);
+    }
+    Some(Plan {
+        at,
+        trip: trip.clone(),
+        warm,
+        steps: steps.into_iter().collect(),
+        inputs,
+        outputs,
+        invariants: used_inv.iter().map(|k| l.invariants[*k].clone()).collect(),
+        carried: kept.iter().map(|k| Carried { slot: l.carried[*k].clone(), next: to[next[*k]] }).collect(),
+        copies,
+        ops: out,
+        results,
+    })
+}
+
+/// Bars below which the kernel would be slower than the loop, as `.0 / .1` of
+/// [`Plan::warm`]: a quarter above the break-even of the estimate, which was
+/// fitted on the CPU with the narrowest vectors (Apple M2: two doubles, four
+/// pipes).
+#[must_use]
+pub fn least(plan: &Plan) -> (i64, i64) {
+    let chain = f64::from(chain(plan));
+    let work = f64::from(u32::try_from(plan.ops.iter().filter(|o| costs(o)).count()).unwrap_or(u32::MAX));
+    let ratio = chain.max(work / 2.0) / chain.max(work / 4.0);
+    let halves = (1.25 * 3.0 * ratio / (4.0 - ratio) * 2.0).ceil();
+    #[allow(clippy::cast_possible_truncation)]
+    (halves as i64, 2)
+}
+
+fn costs(op: &Op) -> bool {
+    !matches!(op, Op::In(..) | Op::Carried(_) | Op::Inv(_) | Op::Const(_))
+}
+
+fn latency(op: &Op) -> u32 {
+    match op {
+        Op::Add(..) | Op::Sub(..) => 3,
+        Op::Mul(..) | Op::Fma(..) => 4,
+        Op::Div(..) => 10,
+        Op::Less(..) | Op::LessEq(..) | Op::Equal(..) | Op::Select(..) | Op::Abs(_) | Op::Neg(_) => 2,
+        _ => 0,
+    }
+}
+
+/// The most cycles a pass must wait on the pass before it.
+fn chain(plan: &Plan) -> u32 {
+    let mut longest = 1;
+    for k in 0..plan.carried.len() {
+        // Longest path from each carried value to every exit value.
+        let mut at: Vec<Option<u32>> = Vec::with_capacity(plan.ops.len());
+        for op in &plan.ops {
+            let here = if *op == Op::Carried(k) {
+                Some(0)
+            } else {
+                op.operands().iter().filter_map(|i| at[*i]).max().map(|d| d + latency(op))
+            };
+            at.push(here);
+        }
+        longest = longest.max(at[plan.carried[k].next].unwrap_or(0));
+    }
+    longest
+}

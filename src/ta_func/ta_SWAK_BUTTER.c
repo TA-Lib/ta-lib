@@ -10,6 +10,7 @@
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
+#include "ta_lanes.h"
 #include "ta_memory.h"
 #include "ta_func_stream_private.h"
 
@@ -52,6 +53,90 @@ TA_LIB_API int TA_SWAK_BUTTER_DisplayShift( int optInTimePeriod, int outputIdx )
       return INT_MIN;
    return 0;
 }
+
+#if TA_LANES
+TA_LANES_INLINE TA_V4 TA_SWAK_BUTTER_LaneStep( TA_V4 c[2], const TA_V4 k[3], TA_V4 inReal, TA_V4 inReal_1, TA_V4 inReal_2 )
+{
+   const TA_V4 y1 = c[0];
+   const TA_V4 y2 = c[1];
+   const TA_V4 v12 = ta_v4_fma( k[1], y2, ta_v4_mul( k[2], ta_v4_add( ta_v4_fma( ta_v4_all( 2.0 ), inReal_1, inReal ), inReal_2 ) ) );
+   const TA_V4 v13 = ta_v4_fma( k[0], y1, v12 );
+   c[0] = v13;
+   c[1] = y1;
+   return v13;
+}
+
+/* The last loop of TA_SWAK_BUTTER for up to nbBar passes, four stretches of it side by side.
+ * Returns the passes done, with carried as the last of them left it.
+ */
+TA_LANES_TARGET static int TA_SWAK_BUTTER_Lanes( int nbBar,
+                                                 int warm,
+                                                 int least,
+                                                 const double *inReal,
+                                                 double *outReal,
+                                                 double carried[2],
+                                                 double k0,
+                                                 double k1,
+                                                 double k2 )
+{
+   const TA_V4 k[3] = { ta_v4_all( k0 ), ta_v4_all( k1 ), ta_v4_all( k2 ) };
+   int done = 0;
+
+   while( nbBar - done >= least )
+   {
+      /* Lane 0 goes on from the bar before; a later one starts warm bars early, from zero. */
+      const int len = ((nbBar - done - warm) / 4) & ~3;
+      double start[2][4], end[2][4];
+      TA_V4 c[2];
+      TA_V4 inReal4[4];
+      TA_V4 inReal_1 = ta_v4_of( inReal[-1], inReal[len-1], inReal[2*len-1], inReal[3*len-1] );
+      TA_V4 inReal_2 = ta_v4_of( inReal[-2], inReal[len-2], inReal[2*len-2], inReal[3*len-2] );
+      TA_V4 out4[4];
+      int i, lane;
+
+      c[0] = ta_v4_of( carried[0], 0.0, 0.0, 0.0 );
+      c[1] = ta_v4_of( carried[1], 0.0, 0.0, 0.0 );
+      for( i = 0; ; i += 4 )
+      {
+         if( i == warm )
+         {
+            ta_v4_store( start[0], c[0] );
+            ta_v4_store( start[1], c[1] );
+         }
+         if( i == warm + len )
+            break;
+         inReal4[0] = ta_v4_load( inReal + i );
+         inReal4[1] = ta_v4_load( inReal + len + i );
+         inReal4[2] = ta_v4_load( inReal + 2*len + i );
+         inReal4[3] = ta_v4_load( inReal + 3*len + i );
+         ta_v4_turn( inReal4 );
+         out4[0] = TA_SWAK_BUTTER_LaneStep( c, k, inReal4[0], inReal_1, inReal_2 );
+         out4[1] = TA_SWAK_BUTTER_LaneStep( c, k, inReal4[1], inReal4[0], inReal_1 );
+         out4[2] = TA_SWAK_BUTTER_LaneStep( c, k, inReal4[2], inReal4[1], inReal4[0] );
+         out4[3] = TA_SWAK_BUTTER_LaneStep( c, k, inReal4[3], inReal4[2], inReal4[1] );
+         inReal_1 = inReal4[3];
+         inReal_2 = inReal4[2];
+         ta_v4_turn( out4 );
+         /* What a lane writes while it warms up, the lane before it writes again later. */
+         ta_v4_store( outReal + i, out4[0] );
+         ta_v4_store( outReal + len + i, out4[1] );
+         ta_v4_store( outReal + 2*len + i, out4[2] );
+         ta_v4_store( outReal + 3*len + i, out4[3] );
+      }
+      ta_v4_store( end[0], c[0] );
+      ta_v4_store( end[1], c[1] );
+
+      lane = ta_lanes_joined( start, end, 2 );
+      carried[0] = end[0][lane-1];
+      carried[1] = end[1][lane-1];
+      i = warm + lane*len;
+      inReal += i;
+      outReal += i;
+      done += i;
+   }
+   return done;
+}
+#endif
 
 TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_SWAK_BUTTER( int    startIdx,
@@ -150,6 +235,34 @@ TA_LIB_API TA_RetCode TA_SWAK_BUTTER( int    startIdx,
       i -= 1;
    }
    outIdx = 0;
+#if TA_LANES
+   {
+      const int nbBar = (int)(endIdx - today + 1);
+      const int warm = ((((88 + 3) * (optInTimePeriod + 2) + 8) / 9) + 7) & ~3;
+      const int least = max( 3*(warm/2), 256 );
+
+      if( nbBar >= least &&
+          TA_LANES_AVAILABLE &&
+          today >= 2 &&
+          ta_lanes_same( x1, inReal[today-1] ) &&
+          ta_lanes_same( x2, inReal[today-2] ) &&
+          ta_lanes_apart( &inReal[today-2], nbBar+2, &outReal[outIdx], nbBar ) )
+      {
+         double carried[2];
+         int done;
+
+         carried[0] = y1;
+         carried[1] = y2;
+         done = TA_SWAK_BUTTER_Lanes( nbBar, warm, least, &inReal[today], &outReal[outIdx], carried, a1, a2, c0 );
+         outIdx += done;
+         today += done;
+         y1 = carried[0];
+         y2 = carried[1];
+         x1 = inReal[today-1];
+         x2 = inReal[today-2];
+      }
+   }
+#endif
    while( today <= endIdx )
    {
       /* a1*y1 stays the outermost term. y1 is the newest output, so the bar

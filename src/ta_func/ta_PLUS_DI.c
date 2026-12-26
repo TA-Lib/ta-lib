@@ -10,6 +10,7 @@
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
+#include "ta_lanes.h"
 #include "ta_memory.h"
 #include "ta_func_stream_private.h"
 
@@ -65,6 +66,114 @@ TA_LIB_API int TA_PLUS_DI_DisplayShift( int optInTimePeriod, int outputIdx )
       return INT_MIN;
    return 0;
 }
+
+#if TA_LANES
+TA_LANES_INLINE TA_V4 TA_PLUS_DI_LaneStep( TA_V4 c[2], const TA_V4 k[1], TA_V4 inHigh, TA_V4 inHigh_1, TA_V4 inLow, TA_V4 inLow_1, TA_V4 inClose, TA_V4 inClose_1 )
+{
+   const TA_V4 prevPlusDM = c[0];
+   const TA_V4 prevTR = c[1];
+   const TA_V4 v2 = ta_v4_sub( inHigh, inHigh_1 );
+   const TA_V4 v13 = ta_v4_sub( prevPlusDM, ta_v4_mul( prevPlusDM, k[0] ) );
+   const TA_V4 v14 = ta_v4_add( v13, ta_v4_and( ta_v4_lt( ta_v4_all( 0.0 ), ta_v4_sub( v2, ta_v4_sub( inLow_1, inLow ) ) ), v2 ) );
+   const TA_V4 v16 = ta_v4_max( v13, v14 );
+   const TA_V4 v17 = ta_v4_sub( inHigh, inLow );
+   const TA_V4 v20 = ta_v4_abs( ta_v4_sub( inHigh, inClose_1 ) );
+   const TA_V4 v22 = ta_v4_max( v20, v17 );
+   const TA_V4 v24 = ta_v4_abs( ta_v4_sub( inLow, inClose_1 ) );
+   const TA_V4 v30 = ta_v4_add( ta_v4_sub( prevTR, ta_v4_mul( prevTR, k[0] ) ), ta_v4_max( v24, v22 ) );
+   const TA_V4 v36 = ta_v4_and( ta_v4_le( ta_v4_all( 2.2250738585072014e-308 ), v30 ), ta_v4_mul( ta_v4_all( 100.0 ), ta_v4_div( v16, v30 ) ) );
+   c[0] = v16;
+   c[1] = v30;
+   return v36;
+}
+
+/* The last loop of TA_PLUS_DI for up to nbBar passes, four stretches of it side by side.
+ * Returns the passes done, with carried as the last of them left it.
+ */
+TA_LANES_TARGET static int TA_PLUS_DI_Lanes( int nbBar,
+                                             int warm,
+                                             int least,
+                                             const double *inHigh,
+                                             const double *inLow,
+                                             const double *inClose,
+                                             double *outReal,
+                                             double carried[2],
+                                             double k0 )
+{
+   const TA_V4 k[1] = { ta_v4_all( k0 ) };
+   int done = 0;
+
+   while( nbBar - done >= least )
+   {
+      /* Lane 0 goes on from the bar before; a later one starts warm bars early, from zero. */
+      const int len = ((nbBar - done - warm) / 4) & ~3;
+      double start[2][4], end[2][4];
+      TA_V4 c[2];
+      TA_V4 inHigh4[4];
+      TA_V4 inHigh_1 = ta_v4_of( inHigh[-1], inHigh[len-1], inHigh[2*len-1], inHigh[3*len-1] );
+      TA_V4 inLow4[4];
+      TA_V4 inLow_1 = ta_v4_of( inLow[-1], inLow[len-1], inLow[2*len-1], inLow[3*len-1] );
+      TA_V4 inClose4[4];
+      TA_V4 inClose_1 = ta_v4_of( inClose[-1], inClose[len-1], inClose[2*len-1], inClose[3*len-1] );
+      TA_V4 out4[4];
+      int i, lane;
+
+      c[0] = ta_v4_of( carried[0], 0.0, 0.0, 0.0 );
+      c[1] = ta_v4_of( carried[1], 0.0, 0.0, 0.0 );
+      for( i = 0; ; i += 4 )
+      {
+         if( i == warm )
+         {
+            ta_v4_store( start[0], c[0] );
+            ta_v4_store( start[1], c[1] );
+         }
+         if( i == warm + len )
+            break;
+         inHigh4[0] = ta_v4_load( inHigh + i );
+         inHigh4[1] = ta_v4_load( inHigh + len + i );
+         inHigh4[2] = ta_v4_load( inHigh + 2*len + i );
+         inHigh4[3] = ta_v4_load( inHigh + 3*len + i );
+         ta_v4_turn( inHigh4 );
+         inLow4[0] = ta_v4_load( inLow + i );
+         inLow4[1] = ta_v4_load( inLow + len + i );
+         inLow4[2] = ta_v4_load( inLow + 2*len + i );
+         inLow4[3] = ta_v4_load( inLow + 3*len + i );
+         ta_v4_turn( inLow4 );
+         inClose4[0] = ta_v4_load( inClose + i );
+         inClose4[1] = ta_v4_load( inClose + len + i );
+         inClose4[2] = ta_v4_load( inClose + 2*len + i );
+         inClose4[3] = ta_v4_load( inClose + 3*len + i );
+         ta_v4_turn( inClose4 );
+         out4[0] = TA_PLUS_DI_LaneStep( c, k, inHigh4[0], inHigh_1, inLow4[0], inLow_1, inClose4[0], inClose_1 );
+         out4[1] = TA_PLUS_DI_LaneStep( c, k, inHigh4[1], inHigh4[0], inLow4[1], inLow4[0], inClose4[1], inClose4[0] );
+         out4[2] = TA_PLUS_DI_LaneStep( c, k, inHigh4[2], inHigh4[1], inLow4[2], inLow4[1], inClose4[2], inClose4[1] );
+         out4[3] = TA_PLUS_DI_LaneStep( c, k, inHigh4[3], inHigh4[2], inLow4[3], inLow4[2], inClose4[3], inClose4[2] );
+         inHigh_1 = inHigh4[3];
+         inLow_1 = inLow4[3];
+         inClose_1 = inClose4[3];
+         ta_v4_turn( out4 );
+         /* What a lane writes while it warms up, the lane before it writes again later. */
+         ta_v4_store( outReal + i, out4[0] );
+         ta_v4_store( outReal + len + i, out4[1] );
+         ta_v4_store( outReal + 2*len + i, out4[2] );
+         ta_v4_store( outReal + 3*len + i, out4[3] );
+      }
+      ta_v4_store( end[0], c[0] );
+      ta_v4_store( end[1], c[1] );
+
+      lane = ta_lanes_joined( start, end, 2 );
+      carried[0] = end[0][lane-1];
+      carried[1] = end[1][lane-1];
+      i = warm + lane*len;
+      inHigh += i;
+      inLow += i;
+      inClose += i;
+      outReal += i;
+      done += i;
+   }
+   return done;
+}
+#endif
 
 TA_LIB_API TA_RetCode TA_PLUS_DI( int    startIdx,
                                   int    endIdx,
@@ -387,6 +496,37 @@ TA_LIB_API TA_RetCode TA_PLUS_DI( int    startIdx,
       outReal[0] = 0.0;
    }
    outIdx = 1;
+#if TA_LANES
+   {
+      const int nbBar = (int)(endIdx - today);
+      const int warm = (((optInTimePeriod > 1) ? 44 * optInTimePeriod : 0) + 7) & ~3;
+      const int least = max( 3*(warm/2), 256 );
+
+      if( nbBar >= least &&
+          TA_LANES_AVAILABLE &&
+          ta_lanes_same( prevHigh, inHigh[today] ) &&
+          ta_lanes_same( prevLow, inLow[today] ) &&
+          ta_lanes_same( prevClose, inClose[today] ) &&
+          ta_lanes_apart( &inHigh[today], nbBar+1, &outReal[outIdx], nbBar ) &&
+          ta_lanes_apart( &inLow[today], nbBar+1, &outReal[outIdx], nbBar ) &&
+          ta_lanes_apart( &inClose[today], nbBar+1, &outReal[outIdx], nbBar ) )
+      {
+         double carried[2];
+         int done;
+
+         carried[0] = prevPlusDM;
+         carried[1] = prevTR;
+         done = TA_PLUS_DI_Lanes( nbBar, warm, least, &inHigh[today+1], &inLow[today+1], &inClose[today+1], &outReal[outIdx], carried, invPeriod );
+         outIdx += done;
+         today += done;
+         prevPlusDM = carried[0];
+         prevTR = carried[1];
+         prevHigh = inHigh[today];
+         prevLow = inLow[today];
+         prevClose = inClose[today];
+      }
+   }
+#endif
    while( today < endIdx )
    {
       /* Calculate the prevPlusDM */

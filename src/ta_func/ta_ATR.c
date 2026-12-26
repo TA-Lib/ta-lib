@@ -10,6 +10,7 @@
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
+#include "ta_lanes.h"
 #include "ta_memory.h"
 #include "ta_func_stream_private.h"
 
@@ -56,6 +57,98 @@ TA_LIB_API int TA_ATR_DisplayShift( int optInTimePeriod, int outputIdx )
       return INT_MIN;
    return 0;
 }
+
+#if TA_LANES
+TA_LANES_INLINE TA_V4 TA_ATR_LaneStep( TA_V4 c[1], const TA_V4 k[2], TA_V4 inLow, TA_V4 inHigh, TA_V4 inClose )
+{
+   const TA_V4 prevATR = c[0];
+   const TA_V4 v3 = ta_v4_sub( inHigh, inLow );
+   const TA_V4 v5 = ta_v4_abs( ta_v4_sub( inClose, inHigh ) );
+   const TA_V4 v7 = ta_v4_max( v5, v3 );
+   const TA_V4 v9 = ta_v4_abs( ta_v4_sub( inClose, inLow ) );
+   const TA_V4 v16 = ta_v4_fma( k[0], prevATR, ta_v4_mul( k[1], ta_v4_max( v9, v7 ) ) );
+   c[0] = v16;
+   return v16;
+}
+
+/* The last loop of TA_ATR for up to nbBar passes, four stretches of it side by side.
+ * Returns the passes done, with carried as the last of them left it.
+ */
+TA_LANES_TARGET static int TA_ATR_Lanes( int nbBar,
+                                         int warm,
+                                         int least,
+                                         const double *inLow,
+                                         const double *inHigh,
+                                         const double *inClose,
+                                         double *outReal,
+                                         double carried[1],
+                                         double k0,
+                                         double k1 )
+{
+   const TA_V4 k[2] = { ta_v4_all( k0 ), ta_v4_all( k1 ) };
+   int done = 0;
+
+   while( nbBar - done >= least )
+   {
+      /* Lane 0 goes on from the bar before; a later one starts warm bars early, from zero. */
+      const int len = ((nbBar - done - warm) / 4) & ~3;
+      double start[1][4], end[1][4];
+      TA_V4 c[1];
+      TA_V4 inLow4[4];
+      TA_V4 inHigh4[4];
+      TA_V4 inClose4[4];
+      TA_V4 out4[4];
+      int i, lane;
+
+      c[0] = ta_v4_of( carried[0], 0.0, 0.0, 0.0 );
+      for( i = 0; ; i += 4 )
+      {
+         if( i == warm )
+         {
+            ta_v4_store( start[0], c[0] );
+         }
+         if( i == warm + len )
+            break;
+         inLow4[0] = ta_v4_load( inLow + i );
+         inLow4[1] = ta_v4_load( inLow + len + i );
+         inLow4[2] = ta_v4_load( inLow + 2*len + i );
+         inLow4[3] = ta_v4_load( inLow + 3*len + i );
+         ta_v4_turn( inLow4 );
+         inHigh4[0] = ta_v4_load( inHigh + i );
+         inHigh4[1] = ta_v4_load( inHigh + len + i );
+         inHigh4[2] = ta_v4_load( inHigh + 2*len + i );
+         inHigh4[3] = ta_v4_load( inHigh + 3*len + i );
+         ta_v4_turn( inHigh4 );
+         inClose4[0] = ta_v4_load( inClose + i );
+         inClose4[1] = ta_v4_load( inClose + len + i );
+         inClose4[2] = ta_v4_load( inClose + 2*len + i );
+         inClose4[3] = ta_v4_load( inClose + 3*len + i );
+         ta_v4_turn( inClose4 );
+         out4[0] = TA_ATR_LaneStep( c, k, inLow4[0], inHigh4[0], inClose4[0] );
+         out4[1] = TA_ATR_LaneStep( c, k, inLow4[1], inHigh4[1], inClose4[1] );
+         out4[2] = TA_ATR_LaneStep( c, k, inLow4[2], inHigh4[2], inClose4[2] );
+         out4[3] = TA_ATR_LaneStep( c, k, inLow4[3], inHigh4[3], inClose4[3] );
+         ta_v4_turn( out4 );
+         /* What a lane writes while it warms up, the lane before it writes again later. */
+         ta_v4_store( outReal + i, out4[0] );
+         ta_v4_store( outReal + len + i, out4[1] );
+         ta_v4_store( outReal + 2*len + i, out4[2] );
+         ta_v4_store( outReal + 3*len + i, out4[3] );
+      }
+      ta_v4_store( end[0], c[0] );
+
+      lane = ta_lanes_joined( start, end, 1 );
+      carried[0] = end[0][lane-1];
+      i = warm + lane*len;
+      inLow += i;
+      inHigh += i;
+      inClose += i;
+      outReal += i;
+      done += i;
+   }
+   return done;
+}
+#endif
 
 TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_ATR( int    startIdx,
@@ -218,6 +311,31 @@ TA_LIB_API TA_RetCode TA_ATR( int    startIdx,
    outReal[0] = prevATR;
    /* Now do the number of requested ATR. */
    nbATR = endIdx - startIdx + 1;
+#if TA_LANES
+   {
+      const int nbBar = (int)(nbATR - 1);
+      const int warm = (((optInTimePeriod > 1) ? (44 * (2 * optInTimePeriod - 1) + 1) / 2 : 0) + 7) & ~3;
+      const int least = max( 2*warm, 256 );
+
+      if( nbBar >= least &&
+          TA_LANES_AVAILABLE &&
+          today >= 1 &&
+          ta_lanes_apart( &inLow[today], nbBar+0, &outReal[outIdx], nbBar ) &&
+          ta_lanes_apart( &inHigh[today], nbBar+0, &outReal[outIdx], nbBar ) &&
+          ta_lanes_apart( &inClose[today-1], nbBar+0, &outReal[outIdx], nbBar ) )
+      {
+         double carried[1];
+         int done;
+
+         carried[0] = prevATR;
+         done = TA_ATR_Lanes( nbBar, warm, least, &inLow[today], &inHigh[today], &inClose[today-1], &outReal[outIdx], carried, wBeta, wAlpha );
+         nbATR -= done;
+         outIdx += done;
+         today += done;
+         prevATR = carried[0];
+      }
+   }
+#endif
    while( --nbATR != 0 )
    {
       /* Find the greatest of the 3 values. */

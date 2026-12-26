@@ -10,6 +10,7 @@
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
+#include "ta_lanes.h"
 #include "ta_memory.h"
 #include "ta_func_stream_private.h"
 
@@ -67,6 +68,118 @@ TA_LIB_API int TA_T3_DisplayShift( int optInTimePeriod, double optInVFactor, int
       return INT_MIN;
    return 0;
 }
+
+#if TA_LANES
+TA_LANES_INLINE TA_V4 TA_T3_LaneStep( TA_V4 c[6], const TA_V4 k[6], TA_V4 inReal )
+{
+   const TA_V4 e1 = c[0];
+   const TA_V4 e2 = c[1];
+   const TA_V4 e3 = c[2];
+   const TA_V4 e4 = c[3];
+   const TA_V4 e5 = c[4];
+   const TA_V4 e6 = c[5];
+   const TA_V4 v5 = ta_v4_fma( k[0], e1, ta_v4_mul( k[1], inReal ) );
+   const TA_V4 v8 = ta_v4_fma( k[0], e2, ta_v4_mul( k[1], v5 ) );
+   const TA_V4 v11 = ta_v4_fma( k[0], e3, ta_v4_mul( k[1], v8 ) );
+   const TA_V4 v14 = ta_v4_fma( k[0], e4, ta_v4_mul( k[1], v11 ) );
+   const TA_V4 v17 = ta_v4_fma( k[0], e5, ta_v4_mul( k[1], v14 ) );
+   const TA_V4 v20 = ta_v4_fma( k[0], e6, ta_v4_mul( k[1], v17 ) );
+   const TA_V4 v28 = ta_v4_fma( k[2], v11, ta_v4_fma( k[3], v14, ta_v4_fma( k[4], v20, ta_v4_mul( k[5], v17 ) ) ) );
+   c[0] = v5;
+   c[1] = v8;
+   c[2] = v11;
+   c[3] = v14;
+   c[4] = v17;
+   c[5] = v20;
+   return v28;
+}
+
+/* The last loop of TA_T3 for up to nbBar passes, four stretches of it side by side.
+ * Returns the passes done, with carried as the last of them left it.
+ */
+TA_LANES_TARGET static int TA_T3_Lanes( int nbBar,
+                                        int warm,
+                                        int least,
+                                        const double *inReal,
+                                        double *outReal,
+                                        double carried[6],
+                                        double k0,
+                                        double k1,
+                                        double k2,
+                                        double k3,
+                                        double k4,
+                                        double k5 )
+{
+   const TA_V4 k[6] = { ta_v4_all( k0 ), ta_v4_all( k1 ), ta_v4_all( k2 ), ta_v4_all( k3 ), ta_v4_all( k4 ), ta_v4_all( k5 ) };
+   int done = 0;
+
+   while( nbBar - done >= least )
+   {
+      /* Lane 0 goes on from the bar before; a later one starts warm bars early, from zero. */
+      const int len = ((nbBar - done - warm) / 4) & ~3;
+      double start[6][4], end[6][4];
+      TA_V4 c[6];
+      TA_V4 inReal4[4];
+      TA_V4 out4[4];
+      int i, lane;
+
+      c[0] = ta_v4_of( carried[0], 0.0, 0.0, 0.0 );
+      c[1] = ta_v4_of( carried[1], 0.0, 0.0, 0.0 );
+      c[2] = ta_v4_of( carried[2], 0.0, 0.0, 0.0 );
+      c[3] = ta_v4_of( carried[3], 0.0, 0.0, 0.0 );
+      c[4] = ta_v4_of( carried[4], 0.0, 0.0, 0.0 );
+      c[5] = ta_v4_of( carried[5], 0.0, 0.0, 0.0 );
+      for( i = 0; ; i += 4 )
+      {
+         if( i == warm )
+         {
+            ta_v4_store( start[0], c[0] );
+            ta_v4_store( start[1], c[1] );
+            ta_v4_store( start[2], c[2] );
+            ta_v4_store( start[3], c[3] );
+            ta_v4_store( start[4], c[4] );
+            ta_v4_store( start[5], c[5] );
+         }
+         if( i == warm + len )
+            break;
+         inReal4[0] = ta_v4_load( inReal + i );
+         inReal4[1] = ta_v4_load( inReal + len + i );
+         inReal4[2] = ta_v4_load( inReal + 2*len + i );
+         inReal4[3] = ta_v4_load( inReal + 3*len + i );
+         ta_v4_turn( inReal4 );
+         out4[0] = TA_T3_LaneStep( c, k, inReal4[0] );
+         out4[1] = TA_T3_LaneStep( c, k, inReal4[1] );
+         out4[2] = TA_T3_LaneStep( c, k, inReal4[2] );
+         out4[3] = TA_T3_LaneStep( c, k, inReal4[3] );
+         ta_v4_turn( out4 );
+         /* What a lane writes while it warms up, the lane before it writes again later. */
+         ta_v4_store( outReal + i, out4[0] );
+         ta_v4_store( outReal + len + i, out4[1] );
+         ta_v4_store( outReal + 2*len + i, out4[2] );
+         ta_v4_store( outReal + 3*len + i, out4[3] );
+      }
+      ta_v4_store( end[0], c[0] );
+      ta_v4_store( end[1], c[1] );
+      ta_v4_store( end[2], c[2] );
+      ta_v4_store( end[3], c[3] );
+      ta_v4_store( end[4], c[4] );
+      ta_v4_store( end[5], c[5] );
+
+      lane = ta_lanes_joined( start, end, 6 );
+      carried[0] = end[0][lane-1];
+      carried[1] = end[1][lane-1];
+      carried[2] = end[2][lane-1];
+      carried[3] = end[3][lane-1];
+      carried[4] = end[4][lane-1];
+      carried[5] = end[5][lane-1];
+      i = warm + lane*len;
+      inReal += i;
+      outReal += i;
+      done += i;
+   }
+   return done;
+}
+#endif
 
 TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_T3( int    startIdx,
@@ -243,6 +356,37 @@ TA_LIB_API TA_RetCode TA_T3( int    startIdx,
    outIdx = 0;
    outReal[outIdx++] = fma(c4, e3, fma(c3, e4, fma(c1, e6, c2 * e5)));
    /* Calculate and output the remaining of the range. */
+#if TA_LANES
+   {
+      const int nbBar = (int)(endIdx - today + 1);
+      const int warm = (((optInTimePeriod > 1) ? (11 * (19 + 4) * optInTimePeriod + 7) / 8 : 0) + 7) & ~3;
+      const int least = max( 4*warm, 256 );
+
+      if( nbBar >= least &&
+          TA_LANES_AVAILABLE &&
+          ta_lanes_apart( &inReal[today], nbBar+0, &outReal[outIdx], nbBar ) )
+      {
+         double carried[6];
+         int done;
+
+         carried[0] = e1;
+         carried[1] = e2;
+         carried[2] = e3;
+         carried[3] = e4;
+         carried[4] = e5;
+         carried[5] = e6;
+         done = TA_T3_Lanes( nbBar, warm, least, &inReal[today], &outReal[outIdx], carried, one_minus_k, k, c4, c3, c1, c2 );
+         outIdx += done;
+         today += done;
+         e1 = carried[0];
+         e2 = carried[1];
+         e3 = carried[2];
+         e4 = carried[3];
+         e5 = carried[4];
+         e6 = carried[5];
+      }
+   }
+#endif
    while( today <= endIdx )
    {
       e1 = fma(one_minus_k, e1, k * inReal[today++]);

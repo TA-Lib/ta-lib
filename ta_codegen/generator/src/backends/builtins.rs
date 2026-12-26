@@ -193,19 +193,18 @@ pub const UNSTABLE_AUTO_LEVELS: &[(i64, i64)] = &[(4, 10), (8, 19)];
 /// arguments.
 #[must_use]
 pub fn unstable_level_counts(args: &[Expr]) -> Option<Vec<Expr>> {
+    UNSTABLE_AUTO_LEVELS.iter().map(|&(x, k)| unstable_count_at(args, x, k)).collect()
+}
+
+/// [`unstable_level_counts`] at any `X` digits and `K` e-folds.
+#[must_use]
+pub fn unstable_count_at(args: &[Expr], digits: i64, e_folds: i64) -> Option<Expr> {
     let [_, count] = args else { return None };
-    Some(
-        UNSTABLE_AUTO_LEVELS
-            .iter()
-            .map(|&(x, k)| {
-                let subs = std::collections::HashMap::from([
-                    ("K".to_string(), Expr::IntLiteral(k)),
-                    ("X".to_string(), Expr::IntLiteral(x)),
-                ]);
-                fold_level_select(crate::helper_registry::substitute_expr(count, &subs))
-            })
-            .collect(),
-    )
+    let subs = std::collections::HashMap::from([
+        ("K".to_string(), Expr::IntLiteral(e_folds)),
+        ("X".to_string(), Expr::IntLiteral(digits)),
+    ]);
+    Some(fold_level_select(crate::helper_registry::substitute_expr(count, &subs)))
 }
 
 /// The Auto-only offset from a backend's `read(id, c4, c8)`: under a count every read

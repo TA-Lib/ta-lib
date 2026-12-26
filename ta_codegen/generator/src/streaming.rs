@@ -10700,7 +10700,7 @@ pub(crate) fn expr_has_effect(e: &Expr) -> bool {
 /// the second is what makes a `+=` chain retire: `compound` keeps the self-read
 /// in the value, so counting it would hold every accumulator alive by its own
 /// update. Only the head occurrence goes — `x += x * 2` still reads `x`.
-fn names_read(stmts: &[Statement], out: &mut BTreeSet<String>) {
+pub(crate) fn names_read(stmts: &[Statement], out: &mut BTreeSet<String>) {
     for s in stmts {
         match s {
             Statement::Assign { target: Expr::Var(v), value: Expr::BinOp(l, _, r), compound: true }

@@ -10,6 +10,7 @@
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
+#include "ta_lanes.h"
 #include "ta_memory.h"
 #include "ta_func_stream_private.h"
 
@@ -44,6 +45,78 @@ TA_LIB_API int TA_RMA_DisplayShift( int optInTimePeriod, int outputIdx )
       return INT_MIN;
    return 0;
 }
+
+#if TA_LANES
+TA_LANES_INLINE TA_V4 TA_RMA_LaneStep( TA_V4 c[1], const TA_V4 k[2], TA_V4 inReal )
+{
+   const TA_V4 prevRMA = c[0];
+   const TA_V4 v5 = ta_v4_fma( k[0], prevRMA, ta_v4_mul( k[1], inReal ) );
+   c[0] = v5;
+   return v5;
+}
+
+/* The last loop of TA_RMA for up to nbBar passes, four stretches of it side by side.
+ * Returns the passes done, with carried as the last of them left it.
+ */
+TA_LANES_TARGET static int TA_RMA_Lanes( int nbBar,
+                                         int warm,
+                                         int least,
+                                         const double *inReal,
+                                         double *outReal,
+                                         double carried[1],
+                                         double k0,
+                                         double k1 )
+{
+   const TA_V4 k[2] = { ta_v4_all( k0 ), ta_v4_all( k1 ) };
+   int done = 0;
+
+   while( nbBar - done >= least )
+   {
+      /* Lane 0 goes on from the bar before; a later one starts warm bars early, from zero. */
+      const int len = ((nbBar - done - warm) / 4) & ~3;
+      double start[1][4], end[1][4];
+      TA_V4 c[1];
+      TA_V4 inReal4[4];
+      TA_V4 out4[4];
+      int i, lane;
+
+      c[0] = ta_v4_of( carried[0], 0.0, 0.0, 0.0 );
+      for( i = 0; ; i += 4 )
+      {
+         if( i == warm )
+         {
+            ta_v4_store( start[0], c[0] );
+         }
+         if( i == warm + len )
+            break;
+         inReal4[0] = ta_v4_load( inReal + i );
+         inReal4[1] = ta_v4_load( inReal + len + i );
+         inReal4[2] = ta_v4_load( inReal + 2*len + i );
+         inReal4[3] = ta_v4_load( inReal + 3*len + i );
+         ta_v4_turn( inReal4 );
+         out4[0] = TA_RMA_LaneStep( c, k, inReal4[0] );
+         out4[1] = TA_RMA_LaneStep( c, k, inReal4[1] );
+         out4[2] = TA_RMA_LaneStep( c, k, inReal4[2] );
+         out4[3] = TA_RMA_LaneStep( c, k, inReal4[3] );
+         ta_v4_turn( out4 );
+         /* What a lane writes while it warms up, the lane before it writes again later. */
+         ta_v4_store( outReal + i, out4[0] );
+         ta_v4_store( outReal + len + i, out4[1] );
+         ta_v4_store( outReal + 2*len + i, out4[2] );
+         ta_v4_store( outReal + 3*len + i, out4[3] );
+      }
+      ta_v4_store( end[0], c[0] );
+
+      lane = ta_lanes_joined( start, end, 1 );
+      carried[0] = end[0][lane-1];
+      i = warm + lane*len;
+      inReal += i;
+      outReal += i;
+      done += i;
+   }
+   return done;
+}
+#endif
 
 TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_RMA( int    startIdx,
@@ -135,6 +208,28 @@ TA_LIB_API TA_RetCode TA_RMA( int    startIdx,
    outReal[0] = prevRMA;
    /* Now do the number of requested RMA. */
    nbRMA = endIdx - startIdx + 1;
+#if TA_LANES
+   {
+      const int nbBar = (int)(nbRMA - 1);
+      const int warm = (((optInTimePeriod > 1) ? (44 * (2 * optInTimePeriod - 1) + 1) / 2 : 0) + 7) & ~3;
+      const int least = max( 3*(warm/2), 256 );
+
+      if( nbBar >= least &&
+          TA_LANES_AVAILABLE &&
+          ta_lanes_apart( &inReal[today], nbBar+0, &outReal[outIdx], nbBar ) )
+      {
+         double carried[1];
+         int done;
+
+         carried[0] = prevRMA;
+         done = TA_RMA_Lanes( nbBar, warm, least, &inReal[today], &outReal[outIdx], carried, wBeta, wAlpha );
+         nbRMA -= done;
+         outIdx += done;
+         today += done;
+         prevRMA = carried[0];
+      }
+   }
+#endif
    while( --nbRMA != 0 )
    {
       prevRMA = fma(wBeta, prevRMA, wAlpha * inReal[today]);
