@@ -230,8 +230,6 @@ func (c *Core) LRSI(startIdx, endIdx int, inReal []float64, optInGamma float64, 
 //
 // A stream belongs to one goroutine; [LRSIStream.Clone] forks it.
 type LRSIStream struct {
-	core           *Core
-	optInGamma     float64
 	prevL0         float64
 	pole           float64
 	prevL1         float64
@@ -447,7 +445,6 @@ func (c *Core) lrsiOpenImpl(sp *LRSIStream, inReal []float64, startIdx int32, op
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
-	sp.optInGamma = optInGamma
 	sp.prevL0 = prevL0
 	sp.pole = pole
 	sp.prevL1 = prevL1
@@ -459,7 +456,7 @@ func (c *Core) lrsiOpenImpl(sp *LRSIStream, inReal []float64, startIdx int32, op
 }
 
 func (c *Core) lrsiOpenAndFillInternal(inReal []float64, startIdx int32, optInGamma float64, outBegIdx, outNBElement *int32, outReal []float64) (*LRSIStream, error) {
-	sp := &LRSIStream{core: c}
+	sp := &LRSIStream{}
 	if retCode := c.lrsiOpenImpl(sp, inReal, startIdx, optInGamma, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -469,7 +466,7 @@ func (c *Core) lrsiOpenAndFillInternal(inReal []float64, startIdx int32, optInGa
 }
 
 func (c *Core) lrsiOpenInternal(inReal []float64, startIdx int32, optInGamma float64) (*LRSIStream, error) {
-	sp := &LRSIStream{core: c}
+	sp := &LRSIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.lrsiOpenImpl(sp, inReal, startIdx, optInGamma, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

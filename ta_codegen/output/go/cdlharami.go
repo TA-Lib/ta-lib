@@ -305,7 +305,6 @@ func (c *Core) CDLHARAMI(startIdx, endIdx int, inOpen, inHigh, inLow, inClose []
 //
 // A stream belongs to one goroutine; [CDLHARAMIStream.Clone] forks it.
 type CDLHARAMIStream struct {
-	core                              *Core
 	lag1_inOpen                       float64
 	lag1_inHigh                       float64
 	lag1_inLow                        float64
@@ -1072,7 +1071,7 @@ func (c *Core) cdlharamiOpenSinkFrame(sp *CDLHARAMIStream, inOpen, inHigh, inLow
 }
 
 func (c *Core) cdlharamiOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLHARAMIStream, error) {
-	sp := &CDLHARAMIStream{core: c}
+	sp := &CDLHARAMIStream{}
 	if retCode := c.cdlharamiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1082,7 +1081,7 @@ func (c *Core) cdlharamiOpenAndFillInternal(inOpen, inHigh, inLow, inClose []flo
 }
 
 func (c *Core) cdlharamiOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLHARAMIStream, error) {
-	sp := &CDLHARAMIStream{core: c}
+	sp := &CDLHARAMIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlharamiOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

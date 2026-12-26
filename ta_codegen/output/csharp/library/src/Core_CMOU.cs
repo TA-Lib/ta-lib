@@ -546,7 +546,6 @@ public partial class Core
    /// </remarks>
    public sealed class CmouStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal int nullRun;
       internal double upSum;
@@ -560,7 +559,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CmouStream( Core core ) { this.core = core; }
+      internal CmouStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -597,7 +596,6 @@ public partial class Core
 
       internal CmouStream( CmouStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.nullRun = other.nullRun;
          this.upSum = other.upSum;
@@ -636,7 +634,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CMOU", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("CMOU", "update", nameof(inReal));
-         core.CmouStepImpl(this, inReal);
+         Core.CmouStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -709,7 +707,7 @@ public partial class Core
       }
    }
 
-   private void CmouStepImpl( CmouStream sp, double inReal )
+   private static void CmouStepImpl( CmouStream sp, double inReal )
    {
       int live;
       double sum;
@@ -944,7 +942,7 @@ public partial class Core
    /* CmouOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CmouStream CmouOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      CmouStream sp = new CmouStream(this);
+      CmouStream sp = new CmouStream();
       RetCode retCode = CmouOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -960,7 +958,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CmouOpen (composition seam). */
    internal CmouStream CmouOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      CmouStream sp = new CmouStream(this);
+      CmouStream sp = new CmouStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = CmouOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

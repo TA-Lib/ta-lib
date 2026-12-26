@@ -819,7 +819,7 @@ struct CdlsticksandwichStreamState {
     EqualPeriodTotal: f64,
     ringCap_EqualTrailingIdx: usize,
     ringLag_EqualTrailingIdx: usize,
-    ring_EqualTrailingIdx_derived: Vec<f64>,
+    ring_EqualTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -838,7 +838,7 @@ struct CdlsticksandwichStreamState {
     ringPos_EqualTrailingIdx: usize,
     ringCap_EqualTrailingIdx: usize,
     ringLag_EqualTrailingIdx: usize,
-    ring_EqualTrailingIdx_derived: Vec<f64>,
+    ring_EqualTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -1116,7 +1116,7 @@ impl Core {
                 ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
                 ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
                 ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
-                ring_EqualTrailingIdx_derived,
+                ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if Equal_rangeType == 1 && Equal_avgPeriod != 0 {
@@ -1259,7 +1259,7 @@ impl Core {
                 ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
                 ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
                 ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
-                ring_EqualTrailingIdx_derived,
+                ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if Equal_rangeType == 2 && Equal_avgPeriod != 0 {
@@ -1402,7 +1402,7 @@ impl Core {
                 ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
                 ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
                 ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
-                ring_EqualTrailingIdx_derived,
+                ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1545,7 +1545,7 @@ impl Core {
                 ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
                 ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
                 ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
-                ring_EqualTrailingIdx_derived,
+                ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }
@@ -1749,7 +1749,7 @@ impl Core {
                 ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
                 ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
                 ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
-                ring_EqualTrailingIdx_derived,
+                ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if Equal_rangeType == 1 && Equal_avgPeriod != 0 {
@@ -1917,7 +1917,7 @@ impl Core {
                 ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
                 ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
                 ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
-                ring_EqualTrailingIdx_derived,
+                ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if Equal_rangeType == 2 && Equal_avgPeriod != 0 {
@@ -2085,7 +2085,7 @@ impl Core {
                 ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
                 ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
                 ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
-                ring_EqualTrailingIdx_derived,
+                ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -2253,7 +2253,7 @@ impl Core {
                 ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
                 ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
                 ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
-                ring_EqualTrailingIdx_derived,
+                ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }

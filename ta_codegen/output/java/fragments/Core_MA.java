@@ -652,8 +652,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class MaStream {
-      private Core core;
-      private int optInTimePeriod;
       private MAType optInMAType;
       private double cur_outReal;
       // The sub-stream optInMAType picked at open, and its arm's tag, which every
@@ -663,7 +661,7 @@
       private int outRangeBegIdx;
       private int left;
 
-      private MaStream( Core core ) { this.core = core; }
+      private MaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -700,8 +698,6 @@
       }
 
       private MaStream( MaStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInMAType = other.optInMAType;
          this.cur_outReal = other.cur_outReal;
          this.arm = other.arm;
@@ -789,7 +785,7 @@
             throw failure("MA update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MA update", "inReal");
-         double value = core.maStepImpl(this, inReal);
+         double value = Core.maStepImpl(this, inReal);
          this.left--;
          return value;
       }
@@ -878,9 +874,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -892,7 +886,7 @@
          return new MaStream(this);
       }
    }
-   private double maStepImpl( MaStream sp, double inReal )
+   private static double maStepImpl( MaStream sp, double inReal )
    {
       Object sub = sp.sub;
       switch( sp.arm )
@@ -925,7 +919,7 @@
          return maStepImplRest(sp, inReal);
       }
    }
-   private double maStepImplRest( MaStream sp, double inReal )
+   private static double maStepImplRest( MaStream sp, double inReal )
    {
       Object sub = sp.sub;
       switch( sp.arm )
@@ -1025,7 +1019,6 @@
          if( historyLen < maLookback(optInTimePeriod, optInMAType) + 1 ) {
             return RetCode.INSUFFICIENT_HISTORY;
          }
-         sp.optInTimePeriod = optInTimePeriod;
          sp.optInMAType = optInMAType;
          sp.sub = null;
          sp.arm = -1;
@@ -1188,7 +1181,6 @@
       default:
          return RetCode.BAD_PARAM;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInMAType = optInMAType;
       return RetCode.SUCCESS;
    }
@@ -1216,7 +1208,6 @@
          if( historyLen < maLookback(optInTimePeriod, optInMAType) + 1 ) {
             return RetCode.INSUFFICIENT_HISTORY;
          }
-         sp.optInTimePeriod = optInTimePeriod;
          sp.optInMAType = optInMAType;
          sp.sub = null;
          sp.arm = -1;
@@ -1378,7 +1369,6 @@
       default:
          return RetCode.BAD_PARAM;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInMAType = optInMAType;
       return RetCode.SUCCESS;
    }
@@ -1403,7 +1393,6 @@
          if( historyLen < maLookback(optInTimePeriod, optInMAType) + 1 ) {
             return RetCode.INSUFFICIENT_HISTORY;
          }
-         sp.optInTimePeriod = optInTimePeriod;
          sp.optInMAType = optInMAType;
          sp.sub = null;
          sp.arm = -1;
@@ -1537,14 +1526,13 @@
       default:
          return RetCode.BAD_PARAM;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInMAType = optInMAType;
       return RetCode.SUCCESS;
    }
    /* Internal startIdx-anchored open behind maOpen (composition seam). */
    MaStream maOpenInternal( double inReal[], int startIdx, int optInTimePeriod, MAType optInMAType )
    {
-      MaStream sp = new MaStream(this);
+      MaStream sp = new MaStream();
       RetCode retCode = maOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType);
       if( retCode == RetCode.SUCCESS ) {
          return sp;
@@ -1590,7 +1578,7 @@
       requireArgument("MA openAndFill", "optInMAType", optInMAType);
       int guardOutLen = openFillCount("MA openAndFill", inReal.length, maLookback(optInTimePeriod, optInMAType));
       requireLength("MA openAndFill", "outReal", outReal, guardOutLen);
-      MaStream sp = new MaStream(this);
+      MaStream sp = new MaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       RetCode retCode = maOpenAndFillImpl(sp, inReal, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal);
@@ -1607,7 +1595,7 @@
    /* maOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MaStream maOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MaStream sp = new MaStream(this);
+      MaStream sp = new MaStream();
       RetCode retCode = maOpenAndFillInternalImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;

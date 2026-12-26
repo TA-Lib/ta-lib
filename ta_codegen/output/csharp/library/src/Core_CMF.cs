@@ -590,7 +590,6 @@ public partial class Core
    /// </remarks>
    public sealed class CmfStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double sumMFV;
       internal double sumVol;
@@ -603,7 +602,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CmfStream( Core core ) { this.core = core; }
+      internal CmfStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -640,7 +639,6 @@ public partial class Core
 
       internal CmfStream( CmfStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.sumMFV = other.sumMFV;
          this.sumVol = other.sumVol;
@@ -682,7 +680,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CMF", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("CMF", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : !double.IsFinite(inClose) ? nameof(inClose) : nameof(inVolume));
-         core.CmfStepImpl(this, inHigh, inLow, inClose, inVolume);
+         Core.CmfStepImpl(this, inHigh, inLow, inClose, inVolume);
          outRangeCount++;
          return cur_outReal;
       }
@@ -758,7 +756,7 @@ public partial class Core
       }
    }
 
-   private void CmfStepImpl( CmfStream sp, double inHigh, double inLow, double inClose, double inVolume )
+   private static void CmfStepImpl( CmfStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
       double high;
       double low;
@@ -969,7 +967,7 @@ public partial class Core
    /* CmfOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CmfStream CmfOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, ReadOnlySpan<double> inVolume, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      CmfStream sp = new CmfStream(this);
+      CmfStream sp = new CmfStream();
       RetCode retCode = CmfOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -985,7 +983,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CmfOpen (composition seam). */
    internal CmfStream CmfOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, ReadOnlySpan<double> inVolume, int startIdx, int optInTimePeriod )
    {
-      CmfStream sp = new CmfStream(this);
+      CmfStream sp = new CmfStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = CmfOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

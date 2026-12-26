@@ -218,12 +218,11 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class AcosStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AcosStream( Core core ) { this.core = core; }
+      private AcosStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -260,7 +259,6 @@
       }
 
       private AcosStream( AcosStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -289,7 +287,7 @@
             throw failure("ACOS update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ACOS update", "inReal");
-         core.acosStepImpl(this, inReal);
+         Core.acosStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -323,9 +321,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -337,7 +333,7 @@
          return new AcosStream(this);
       }
    }
-   private void acosStepImpl( AcosStream sp, double inReal )
+   private static void acosStepImpl( AcosStream sp, double inReal )
    {
       sp.cur_outReal = Math.acos(inReal);
    }
@@ -367,7 +363,7 @@
    /* acosOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AcosStream acosOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AcosStream sp = new AcosStream(this);
+      AcosStream sp = new AcosStream();
       RetCode retCode = acosOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -382,7 +378,7 @@
    /* Internal startIdx-anchored open behind acosOpen (composition seam). */
    AcosStream acosOpenInternal( double inReal[], int startIdx )
    {
-      AcosStream sp = new AcosStream(this);
+      AcosStream sp = new AcosStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

@@ -349,11 +349,9 @@ func (c *Core) DX(startIdx, endIdx int, inHigh, inLow, inClose []float64, optInT
 //
 // A stream belongs to one goroutine; [DXStream.Clone] forks it.
 type DXStream struct {
-	core            *Core
 	prevClose       float64
 	outRangeBegIdx  int
 	outRangeCount   int
-	optInTimePeriod int32
 	prevHigh        float64
 	prevLow         float64
 	invPeriod       float64
@@ -711,7 +709,6 @@ func (c *Core) dxOpenImpl(sp *DXStream, inHigh, inLow, inClose []float64, startI
 		outIdx += 1
 	}
 	*outNBElement = outIdx
-	sp.optInTimePeriod = optInTimePeriod
 	sp.prevHigh = prevHigh
 	sp.prevLow = prevLow
 	sp.invPeriod = invPeriod
@@ -725,7 +722,7 @@ func (c *Core) dxOpenImpl(sp *DXStream, inHigh, inLow, inClose []float64, startI
 }
 
 func (c *Core) dxOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*DXStream, error) {
-	sp := &DXStream{core: c}
+	sp := &DXStream{}
 	if retCode := c.dxOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -735,7 +732,7 @@ func (c *Core) dxOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx,
 }
 
 func (c *Core) dxOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32) (*DXStream, error) {
-	sp := &DXStream{core: c}
+	sp := &DXStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.dxOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

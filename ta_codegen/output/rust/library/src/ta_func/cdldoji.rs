@@ -579,7 +579,7 @@ struct CdldojiStreamState {
     BodyDojiPeriodTotal: f64,
     ringPos_BodyDojiTrailingIdx: usize,
     ringCap_BodyDojiTrailingIdx: usize,
-    ring_BodyDojiTrailingIdx_derived: Vec<f64>,
+    ring_BodyDojiTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -808,7 +808,7 @@ impl Core {
                 cur_outInteger: outInteger[0],
                 ringPos_BodyDojiTrailingIdx: 0_usize,
                 ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
-                ring_BodyDojiTrailingIdx_derived,
+                ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if BodyDoji_rangeType == 1 && BodyDoji_avgPeriod != 0 {
@@ -902,7 +902,7 @@ impl Core {
                 cur_outInteger: outInteger[0],
                 ringPos_BodyDojiTrailingIdx: 0_usize,
                 ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
-                ring_BodyDojiTrailingIdx_derived,
+                ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if BodyDoji_rangeType == 2 && BodyDoji_avgPeriod != 0 {
@@ -996,7 +996,7 @@ impl Core {
                 cur_outInteger: outInteger[0],
                 ringPos_BodyDojiTrailingIdx: 0_usize,
                 ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
-                ring_BodyDojiTrailingIdx_derived,
+                ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1090,7 +1090,7 @@ impl Core {
                 cur_outInteger: outInteger[0],
                 ringPos_BodyDojiTrailingIdx: 0_usize,
                 ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
-                ring_BodyDojiTrailingIdx_derived,
+                ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }
@@ -1228,7 +1228,7 @@ impl Core {
                 cur_outInteger: outInteger[*outNBElement - 1],
                 ringPos_BodyDojiTrailingIdx: 0_usize,
                 ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
-                ring_BodyDojiTrailingIdx_derived,
+                ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if BodyDoji_rangeType == 1 && BodyDoji_avgPeriod != 0 {
@@ -1330,7 +1330,7 @@ impl Core {
                 cur_outInteger: outInteger[*outNBElement - 1],
                 ringPos_BodyDojiTrailingIdx: 0_usize,
                 ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
-                ring_BodyDojiTrailingIdx_derived,
+                ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if BodyDoji_rangeType == 2 && BodyDoji_avgPeriod != 0 {
@@ -1432,7 +1432,7 @@ impl Core {
                 cur_outInteger: outInteger[*outNBElement - 1],
                 ringPos_BodyDojiTrailingIdx: 0_usize,
                 ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
-                ring_BodyDojiTrailingIdx_derived,
+                ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1534,7 +1534,7 @@ impl Core {
                 cur_outInteger: outInteger[*outNBElement - 1],
                 ringPos_BodyDojiTrailingIdx: 0_usize,
                 ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
-                ring_BodyDojiTrailingIdx_derived,
+                ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }

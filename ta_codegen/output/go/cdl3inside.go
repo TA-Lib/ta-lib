@@ -283,7 +283,6 @@ func (c *Core) CDL3INSIDE(startIdx, endIdx int, inOpen, inHigh, inLow, inClose [
 //
 // A stream belongs to one goroutine; [CDL3INSIDEStream.Clone] forks it.
 type CDL3INSIDEStream struct {
-	core                              *Core
 	lag1_inOpen                       float64
 	lag2_inOpen                       float64
 	lag1_inHigh                       float64
@@ -998,7 +997,7 @@ func (c *Core) cdl3insideOpenSinkFrame(sp *CDL3INSIDEStream, inOpen, inHigh, inL
 }
 
 func (c *Core) cdl3insideOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDL3INSIDEStream, error) {
-	sp := &CDL3INSIDEStream{core: c}
+	sp := &CDL3INSIDEStream{}
 	if retCode := c.cdl3insideOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1008,7 +1007,7 @@ func (c *Core) cdl3insideOpenAndFillInternal(inOpen, inHigh, inLow, inClose []fl
 }
 
 func (c *Core) cdl3insideOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDL3INSIDEStream, error) {
-	sp := &CDL3INSIDEStream{core: c}
+	sp := &CDL3INSIDEStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdl3insideOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

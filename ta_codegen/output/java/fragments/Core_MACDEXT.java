@@ -624,13 +624,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class MacdextStream {
-      private Core core;
-      private int optInFastPeriod;
-      private MAType optInFastMAType;
-      private int optInSlowPeriod;
-      private MAType optInSlowMAType;
-      private int optInSignalPeriod;
-      private MAType optInSignalMAType;
       private double cur_outMACD;
       private double cur_outMACDSignal;
       private double cur_outMACDHist;
@@ -641,7 +634,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MacdextStream( Core core ) { this.core = core; }
+      private MacdextStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -678,13 +671,6 @@
       }
 
       private MacdextStream( MacdextStream other ) {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInFastMAType = other.optInFastMAType;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInSlowMAType = other.optInSlowMAType;
-         this.optInSignalPeriod = other.optInSignalPeriod;
-         this.optInSignalMAType = other.optInSignalMAType;
          this.cur_outMACD = other.cur_outMACD;
          this.cur_outMACDSignal = other.cur_outMACDSignal;
          this.cur_outMACDHist = other.cur_outMACDHist;
@@ -727,7 +713,7 @@
             this.cur_outMACDSignal = armOut.macdSignal;
             this.cur_outMACDHist = armOut.macdHist;
          } else {
-            core.macdextStepImpl(this, inReal);
+            Core.macdextStepImpl(this, inReal);
          }
          this.outRangeCount++;
          out.macd = this.cur_outMACD;
@@ -790,9 +776,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -828,7 +812,7 @@
       /** Histogram: MACD minus signal. */
       public double macdHist;
    }
-   private void macdextStepImpl( MacdextStream sp, double inReal )
+   private static void macdextStepImpl( MacdextStream sp, double inReal )
    {
       double cur_slowMABuffer = 0.0;
       double cur_fastMABuffer = 0.0;
@@ -857,12 +841,6 @@
          outNBElement.value = arm.outRange().count();
       }
       sp.arm = arm;
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInFastMAType = optInFastMAType;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInSlowMAType = optInSlowMAType;
-      sp.optInSignalPeriod = optInSignalPeriod;
-      sp.optInSignalMAType = optInSignalMAType;
       sp.cur_outMACD = arm.cur_outMACD;
       sp.cur_outMACDSignal = arm.cur_outMACDSignal;
       sp.cur_outMACDHist = arm.cur_outMACDHist;
@@ -1037,12 +1015,6 @@
       if( lagNb2 - outNBElement.value != 0 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInFastMAType = optInFastMAType;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInSlowMAType = optInSlowMAType;
-      sp.optInSignalPeriod = optInSignalPeriod;
-      sp.optInSignalMAType = optInSignalMAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.sub2 = sub2;
@@ -1054,7 +1026,7 @@
    /* macdextOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MacdextStream macdextOpenAndFillInternal( double inReal[], int startIdx, int optInFastPeriod, MAType optInFastMAType, int optInSlowPeriod, MAType optInSlowMAType, int optInSignalPeriod, MAType optInSignalMAType, MInteger outBegIdx, MInteger outNBElement, double outMACD[], double outMACDSignal[], double outMACDHist[] )
    {
-      MacdextStream sp = new MacdextStream(this);
+      MacdextStream sp = new MacdextStream();
       RetCode retCode = macdextOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1069,7 +1041,7 @@
    /* Internal startIdx-anchored open behind macdextOpen (composition seam). */
    MacdextStream macdextOpenInternal( double inReal[], int startIdx, int optInFastPeriod, MAType optInFastMAType, int optInSlowPeriod, MAType optInSlowMAType, int optInSignalPeriod, MAType optInSignalMAType )
    {
-      MacdextStream sp = new MacdextStream(this);
+      MacdextStream sp = new MacdextStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outMACD = new double[1];

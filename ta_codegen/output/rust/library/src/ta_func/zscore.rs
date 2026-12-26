@@ -495,7 +495,7 @@ struct ZscoreStreamState {
     shift: f64,
     barsSinceReseed: usize,
     periodTotal1: f64,
-    x_inReal: Vec<f64>,
+    x_inReal: Box<[f64]>,
     periodTotal2: f64,
     _pad0: u64,
     peakTotal2: f64,
@@ -525,7 +525,7 @@ struct ZscoreStreamState {
     windowStart: i32,
     i: i32,
     xMask: i32,
-    x_inReal: Vec<f64>,
+    x_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -945,7 +945,7 @@ impl Core {
             i: i as i32,
             cur_outReal: outReal[0],
             xMask: (physX - 1) as i32,
-            x_inReal,
+            x_inReal: x_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]
@@ -1250,7 +1250,7 @@ impl Core {
             i: i as i32,
             cur_outReal: outReal[*outNBElement - 1],
             xMask: (physX - 1) as i32,
-            x_inReal,
+            x_inReal: x_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]

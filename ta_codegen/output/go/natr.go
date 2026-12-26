@@ -279,15 +279,13 @@ func (c *Core) NATR(startIdx, endIdx int, inHigh, inLow, inClose []float64, optI
 //
 // A stream belongs to one goroutine; [NATRStream.Clone] forks it.
 type NATRStream struct {
-	core            *Core
-	lag1_inClose    float64
-	outRangeBegIdx  int
-	outRangeCount   int
-	optInTimePeriod int32
-	prevATR         float64
-	wAlpha          float64
-	wBeta           float64
-	cur_outReal     float64
+	lag1_inClose   float64
+	outRangeBegIdx int
+	outRangeCount  int
+	prevATR        float64
+	wAlpha         float64
+	wBeta          float64
+	cur_outReal    float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.NATR] reports
@@ -521,7 +519,6 @@ func (c *Core) natrOpenImpl(sp *NATRStream, inHigh, inLow, inClose []float64, st
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
-	sp.optInTimePeriod = optInTimePeriod
 	sp.prevATR = prevATR
 	sp.wAlpha = wAlpha
 	sp.wBeta = wBeta
@@ -531,7 +528,7 @@ func (c *Core) natrOpenImpl(sp *NATRStream, inHigh, inLow, inClose []float64, st
 }
 
 func (c *Core) natrOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*NATRStream, error) {
-	sp := &NATRStream{core: c}
+	sp := &NATRStream{}
 	if retCode := c.natrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -541,7 +538,7 @@ func (c *Core) natrOpenAndFillInternal(inHigh, inLow, inClose []float64, startId
 }
 
 func (c *Core) natrOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32) (*NATRStream, error) {
-	sp := &NATRStream{core: c}
+	sp := &NATRStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.natrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

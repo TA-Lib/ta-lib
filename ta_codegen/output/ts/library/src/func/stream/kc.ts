@@ -17,6 +17,8 @@ import type { kc } from '../batch/kc.ts';
 
 /**** Streaming API *****/
 
+/* Using kc_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /**
  * A live KC stream: one value per closed bar, bit-identical to {@link kc} over the
  * same series. Open it with {@link kcOpen} or {@link kcOpenAndFill}; there is
@@ -155,6 +157,11 @@ export class KcStream {
     tempReal = cur_tempATR * sp.optInNbDev;
     cur_outRealUpperBand = middle + tempReal;
     cur_outRealLowerBand = middle - tempReal;
+    if (cur_outRealUpperBand === cur_outRealLowerBand && cur_tempATR <= 1e-14 * Math.abs(cur_outRealMiddleBand) && Math.abs(cur_outRealMiddleBand - inClose) <= 4e-12 * Math.abs(inClose)) {
+      cur_outRealUpperBand = inClose;
+      cur_outRealMiddleBand = inClose;
+      cur_outRealLowerBand = inClose;
+    }
     if (out === undefined) {
       out = new KcOut();
     }
@@ -239,6 +246,11 @@ function kcStepImpl(sp: KcStream, inHigh: number, inLow: number, inClose: number
   tempReal = cur_tempATR * sp.optInNbDev;
   cur_outRealUpperBand = middle + tempReal;
   cur_outRealLowerBand = middle - tempReal;
+  if (cur_outRealUpperBand === cur_outRealLowerBand && cur_tempATR <= 1e-14 * Math.abs(cur_outRealMiddleBand) && Math.abs(cur_outRealMiddleBand - inClose) <= 4e-12 * Math.abs(inClose)) {
+    cur_outRealUpperBand = inClose;
+    cur_outRealMiddleBand = inClose;
+    cur_outRealLowerBand = inClose;
+  }
   sp.cur_outRealUpperBand = cur_outRealUpperBand;
   sp.cur_outRealMiddleBand = cur_outRealMiddleBand;
   sp.cur_outRealLowerBand = cur_outRealLowerBand;
@@ -267,6 +279,7 @@ function kcOpenImpl(
   let tpStartIdx = 0;
   const tempBegIdx = new MInteger();
   const tempNbElement = new MInteger();
+  const atrBegIdx = new MInteger();
   let tempReal = 0;
   let middle = 0;
   let tempTP!: Float64Array;
@@ -307,6 +320,7 @@ function kcOpenImpl(
   const sc_outRealLowerBand = outStride === 1 ? outRealLowerBand : new Float64Array(historyLen);
   let lagNb0 = 0;
   let lagNb1 = 0;
+  let lagNb2 = 0;
   emaLookback = emaLookbackPositional(optInTimePeriod, core);
   lookbackTotal = kcLookbackPositional(optInTimePeriod, optInATRPeriod, optInNbDev, core);
   /* Nothing to produce: the range ends before the lookback. Return before
@@ -338,18 +352,16 @@ function kcOpenImpl(
   }
   tempTP = new Float64Array(endIdx - tpStartIdx + 1);
   tempATR = new Float64Array(endIdx - startIdx + 1);
+  lagNb0 = endIdx + 1;
   const sub0 = typpriceOpenAndFillInternal(core, inHigh, inLow, inClose, tpStartIdx, tempBegIdx, tempNbElement, tempTP);
-  lagNb0 = tempNbElement.value;
-  /* The ATR consumes the price inputs before the moving average below writes
-   * the middle band, which may be aliased onto one of them.
-   */
-  const sub1 = atrOpenAndFillInternal(core, inHigh, inLow, inClose, startIdx, optInATRPeriod, tempBegIdx, tempNbElement, tempATR);
   lagNb1 = tempNbElement.value;
+  const sub1 = atrOpenAndFillInternal(core, inHigh, inLow, inClose, startIdx, optInATRPeriod, atrBegIdx, tempNbElement, tempATR);
+  lagNb2 = tempNbElement.value;
   /* tempTP is bar-tpStartIdx relative, where startIdx is emaLookback under
    * either seed: the moving average's first output lands where the ATR's is.
    */
   const sub2 = emaOpenAndFillInternal(core, tempTP.slice(0, (endIdx - tpStartIdx) + 1), emaLookback, optInTimePeriod, outBegIdx, outNBElement, sc_outRealMiddleBand);
-  if (lagNb0 - 1 - (endIdx - tpStartIdx) !== 0) {
+  if (lagNb1 - 1 - (endIdx - tpStartIdx) !== 0) {
     return RetCode.INTERNAL_ERROR;
   }
   if (outNBElement.value === 0) {
@@ -360,7 +372,7 @@ function kcOpenImpl(
   if (outNBElement.value < 1) {
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  if (lagNb1 - outNBElement.value !== 0) {
+  if (lagNb2 - outNBElement.value !== 0) {
     return RetCode.INTERNAL_ERROR;
   }
   for (i = 0; i < outNBElement.value; i += 1) {
@@ -368,6 +380,23 @@ function kcOpenImpl(
     tempReal = tempATR[i] * optInNbDev;
     sc_outRealUpperBand[i] = middle + tempReal;
     sc_outRealLowerBand[i] = middle - tempReal;
+  }
+  /* The base's test, the width first: it costs a bar of a moving price least. */
+  if (outNBElement.value < 1) {
+    return RetCode.INSUFFICIENT_HISTORY;
+  }
+  if (lagNb2 - outNBElement.value !== 0) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  if (lagNb0 - outNBElement.value - atrBegIdx.value !== 0) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  for (i = 0; i < outNBElement.value; i += 1) {
+    if (sc_outRealUpperBand[i] === sc_outRealLowerBand[i] && tempATR[i] <= 1e-14 * Math.abs(sc_outRealMiddleBand[i]) && Math.abs(sc_outRealMiddleBand[i] - inClose[atrBegIdx.value + i]) <= 4e-12 * Math.abs(inClose[atrBegIdx.value + i])) {
+      sc_outRealUpperBand[i] = inClose[atrBegIdx.value + i];
+      sc_outRealMiddleBand[i] = inClose[atrBegIdx.value + i];
+      sc_outRealLowerBand[i] = inClose[atrBegIdx.value + i];
+    }
   }
   if (outNBElement.value < 1) {
     return RetCode.INSUFFICIENT_HISTORY;

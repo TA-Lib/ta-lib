@@ -150,7 +150,6 @@ func (c *Core) TYPPRICE(startIdx, endIdx int, inHigh, inLow, inClose, outReal []
 //
 // A stream belongs to one goroutine; [TYPPRICEStream.Clone] forks it.
 type TYPPRICEStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -242,7 +241,7 @@ func (c *Core) typpriceOpenImpl(sp *TYPPRICEStream, inHigh, inLow, inClose []flo
 }
 
 func (c *Core) typpriceOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*TYPPRICEStream, error) {
-	sp := &TYPPRICEStream{core: c}
+	sp := &TYPPRICEStream{}
 	if retCode := c.typpriceOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -252,7 +251,7 @@ func (c *Core) typpriceOpenAndFillInternal(inHigh, inLow, inClose []float64, sta
 }
 
 func (c *Core) typpriceOpenInternal(inHigh, inLow, inClose []float64, startIdx int32) (*TYPPRICEStream, error) {
-	sp := &TYPPRICEStream{core: c}
+	sp := &TYPPRICEStream{}
 	anchor := startIdx
 	if n := len(inHigh); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

@@ -317,11 +317,7 @@ type ALMAStream struct {
 	left            int32
 	outRangeBegIdx  int32
 	optInTimePeriod int32
-	optInSigma      float64
-	optInOffset     float64
 	lookbackTotal   int32
-	weights_Idx     int32
-	maxIdx_weights  int32
 	winPos_j        int32
 	winCap_j        int32
 	win_j_inReal    []float64
@@ -483,7 +479,6 @@ func (c *Core) almaOpenImpl(sp *ALMAStream, inReal []float64, startIdx, optInTim
 	var w int32
 	var m int32
 	var weights []float64
-	var weights_Idx int32
 	var maxIdx_weights int32
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
@@ -519,11 +514,7 @@ func (c *Core) almaOpenImpl(sp *ALMAStream, inReal []float64, startIdx, optInTim
 			return InsufficientHistory
 		}
 		sp.optInTimePeriod = optInTimePeriod
-		sp.optInSigma = optInSigma
-		sp.optInOffset = optInOffset
 		sp.lookbackTotal = 0
-		sp.weights_Idx = 0
-		sp.maxIdx_weights = 0
 		sp.winPos_j = 0
 		sp.winCap_j = 1
 		sp.win_j_inReal = make([]float64, 1)
@@ -554,7 +545,6 @@ func (c *Core) almaOpenImpl(sp *ALMAStream, inReal []float64, startIdx, optInTim
 	}
 	weights = make([]float64, optInTimePeriod)
 	maxIdx_weights = optInTimePeriod - 1
-	weights_Idx = 0
 	m = f2i(math.Floor(float64(optInOffset * float64(lookbackTotal))))
 	s = float64(optInTimePeriod) / optInSigma
 	twoSSq = float64(float64(2.0*s) * s)
@@ -593,11 +583,7 @@ func (c *Core) almaOpenImpl(sp *ALMAStream, inReal []float64, startIdx, optInTim
 		return InternalError
 	}
 	sp.optInTimePeriod = optInTimePeriod
-	sp.optInSigma = optInSigma
-	sp.optInOffset = optInOffset
 	sp.lookbackTotal = lookbackTotal
-	sp.weights_Idx = weights_Idx
-	sp.maxIdx_weights = maxIdx_weights
 	sp.winPos_j = 0
 	sp.winCap_j = cap_j
 	sp.win_j_inReal = capWin_j_inReal

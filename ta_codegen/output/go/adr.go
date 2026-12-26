@@ -282,7 +282,6 @@ func (c *Core) ADR(startIdx, endIdx int, inHigh, inLow []float64, optInTimePerio
 //
 // A stream belongs to one goroutine; [ADRStream.Clone] forks it.
 type ADRStream struct {
-	core                     *Core
 	optInTimePeriod          int32
 	periodTotal              float64
 	periodReal               float64
@@ -596,7 +595,7 @@ func (c *Core) adrOpenImpl(sp *ADRStream, inHigh, inLow []float64, startIdx, opt
 }
 
 func (c *Core) adrOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*ADRStream, error) {
-	sp := &ADRStream{core: c}
+	sp := &ADRStream{}
 	if retCode := c.adrOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -607,7 +606,7 @@ func (c *Core) adrOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInTi
 }
 
 func (c *Core) adrOpenInternal(inHigh, inLow []float64, startIdx, optInTimePeriod int32) (*ADRStream, error) {
-	sp := &ADRStream{core: c}
+	sp := &ADRStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.adrOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

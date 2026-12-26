@@ -365,15 +365,13 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class McgdStream {
-      private Core core;
-      private int optInTimePeriod;
       private double prevMD;
       private double period;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private McgdStream( Core core ) { this.core = core; }
+      private McgdStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -410,8 +408,6 @@
       }
 
       private McgdStream( McgdStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.prevMD = other.prevMD;
          this.period = other.period;
          this.cur_outReal = other.cur_outReal;
@@ -442,7 +438,7 @@
             throw failure("MCGD update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MCGD update", "inReal");
-         core.mcgdStepImpl(this, inReal);
+         Core.mcgdStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -486,9 +482,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -500,7 +494,7 @@
          return new McgdStream(this);
       }
    }
-   private void mcgdStepImpl( McgdStream sp, double inReal )
+   private static void mcgdStepImpl( McgdStream sp, double inReal )
    {
       double tempMD;
       double tempReal;
@@ -587,7 +581,6 @@
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.prevMD = prevMD;
       sp.period = period;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -596,7 +589,7 @@
    /* mcgdOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    McgdStream mcgdOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      McgdStream sp = new McgdStream(this);
+      McgdStream sp = new McgdStream();
       RetCode retCode = mcgdOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -611,7 +604,7 @@
    /* Internal startIdx-anchored open behind mcgdOpen (composition seam). */
    McgdStream mcgdOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      McgdStream sp = new McgdStream(this);
+      McgdStream sp = new McgdStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

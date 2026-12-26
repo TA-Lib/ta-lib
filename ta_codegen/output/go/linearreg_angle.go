@@ -233,7 +233,6 @@ func (c *Core) LINEARREG_ANGLE(startIdx, endIdx int, inReal []float64, optInTime
 //
 // A stream belongs to one goroutine; [LINEARREG_ANGLEStream.Clone] forks it.
 type LINEARREG_ANGLEStream struct {
-	core            *Core
 	optInTimePeriod int32
 	lookbackTotal   int32
 	trailingIdx     int32
@@ -549,7 +548,7 @@ func (c *Core) linearregAngleOpenImpl(sp *LINEARREG_ANGLEStream, inReal []float6
 }
 
 func (c *Core) linearregAngleOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*LINEARREG_ANGLEStream, error) {
-	sp := &LINEARREG_ANGLEStream{core: c}
+	sp := &LINEARREG_ANGLEStream{}
 	if retCode := c.linearregAngleOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -559,7 +558,7 @@ func (c *Core) linearregAngleOpenAndFillInternal(inReal []float64, startIdx, opt
 }
 
 func (c *Core) linearregAngleOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*LINEARREG_ANGLEStream, error) {
-	sp := &LINEARREG_ANGLEStream{core: c}
+	sp := &LINEARREG_ANGLEStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.linearregAngleOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

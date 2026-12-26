@@ -24,6 +24,7 @@
  *                under it.
  *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
  *  122026 MF,CC  TA_SMA's periodic re-sum, in batch and stream (#690).
+ *  122426 MF,CC  Fix #762. A window of one price has all three bands on it.
  */
 
    /**
@@ -90,6 +91,7 @@
       double trailingMiddle;
       double trailingLower;
       double tempReal;
+      double flatTotal;
       double u0;
       double u1;
       double u2;
@@ -108,7 +110,9 @@
       int trailingIdx;
       int lookbackTotal;
       int runEndIdx;
+      int blockEndIdx;
       int resumInterval;
+      int nbFlat;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -200,35 +204,65 @@
             runEndIdx = endIdx;
          }
          while( i <= runEndIdx ) {
-            tempReal = inHigh[i] + inLow[i];
-            if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i]))) ) {
-               tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
-               tempUpper = inHigh[i] * (1 + tempReal);
-               tempLower = inLow[i] * (1 - tempReal);
-            } else {
-               tempUpper = inHigh[i];
-               tempLower = inLow[i];
+            /* A window the test below corrects has next to no range on any of its
+             * bars: one bar per window finds it, and a moving price skips the test.
+             * By short blocks, so the bars are still in the cache when the loop
+             * reads them.
+             */
+            blockEndIdx = i + 511;
+            if( blockEndIdx > runEndIdx ) {
+               blockEndIdx = runEndIdx;
             }
-            periodTotalUpper += tempUpper - trailingUpper;
-            periodTotalMiddle += inClose[i] - trailingMiddle;
-            periodTotalLower += tempLower - trailingLower;
-            i = i + 1;
-            /* The bar that leaves the window on the next step. */
-            tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
-            if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[trailingIdx]) + Math.abs(inLow[trailingIdx]))) ) {
-               tempReal = 4 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
-               trailingUpper = inHigh[trailingIdx] * (1 + tempReal);
-               trailingLower = inLow[trailingIdx] * (1 - tempReal);
-            } else {
-               trailingUpper = inHigh[trailingIdx];
-               trailingLower = inLow[trailingIdx];
+            nbFlat = 0;
+            for( j = i - lookbackTotal; j <= blockEndIdx; j += optInTimePeriod ) {
+               if( inHigh[j] - inLow[j] <= 0.000001 * Math.abs(inHigh[j]) ) {
+                  nbFlat += 1;
+               }
             }
-            trailingMiddle = inClose[trailingIdx];
-            trailingIdx = trailingIdx + 1;
-            outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
-            outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
-            outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
-            outIdx = outIdx + 1;
+            while( i <= blockEndIdx ) {
+               tempReal = inHigh[i] + inLow[i];
+               if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i]))) ) {
+                  tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
+                  tempUpper = inHigh[i] * (1 + tempReal);
+                  tempLower = inLow[i] * (1 - tempReal);
+               } else {
+                  tempUpper = inHigh[i];
+                  tempLower = inLow[i];
+               }
+               periodTotalUpper += tempUpper - trailingUpper;
+               periodTotalMiddle += inClose[i] - trailingMiddle;
+               periodTotalLower += tempLower - trailingLower;
+               i = i + 1;
+               /* The bar that leaves the window on the next step. */
+               tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
+               if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[trailingIdx]) + Math.abs(inLow[trailingIdx]))) ) {
+                  tempReal = 4 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
+                  trailingUpper = inHigh[trailingIdx] * (1 + tempReal);
+                  trailingLower = inLow[trailingIdx] * (1 - tempReal);
+               } else {
+                  trailingUpper = inHigh[trailingIdx];
+                  trailingLower = inLow[trailingIdx];
+               }
+               trailingMiddle = inClose[trailingIdx];
+               trailingIdx = trailingIdx + 1;
+               outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
+               outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
+               outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
+               /* A window of one price has all three bands on it (#762): the means of the
+                * running sums are a rounding away, which would leave the price outside.
+                */
+               if( nbFlat > 0 ) {
+                  if( tempUpper <= tempLower ) {
+                     flatTotal = tempUpper * (double)optInTimePeriod;
+                     if( Math.abs(periodTotalUpper - flatTotal) + Math.abs(periodTotalMiddle - flatTotal) + Math.abs(periodTotalLower - flatTotal) <= 0.000000000004 * Math.abs(flatTotal) ) {
+                        outRealUpperBand[outIdx] = tempUpper;
+                        outRealMiddleBand[outIdx] = tempUpper;
+                        outRealLowerBand[outIdx] = tempUpper;
+                     }
+                  }
+               }
+               outIdx = outIdx + 1;
+            }
          }
          /* sma.c's re-sum of the window each total covers, in the stream's
           * order. The oldest bar comes from the trailing values: at an output
@@ -304,6 +338,7 @@
       double trailingMiddle;
       double trailingLower;
       double tempReal;
+      double flatTotal;
       double u0;
       double u1;
       double u2;
@@ -322,7 +357,9 @@
       int trailingIdx;
       int lookbackTotal;
       int runEndIdx;
+      int blockEndIdx;
       int resumInterval;
+      int nbFlat;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -378,34 +415,56 @@
             runEndIdx = endIdx;
          }
          while( i <= runEndIdx ) {
-            tempReal = (double)inHigh[i] + (double)inLow[i];
-            if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs((double)inHigh[i]) + Math.abs((double)inLow[i]))) ) {
-               tempReal = 4 * ((double)inHigh[i] - (double)inLow[i]) / tempReal;
-               tempUpper = (double)inHigh[i] * (1 + tempReal);
-               tempLower = (double)inLow[i] * (1 - tempReal);
-            } else {
-               tempUpper = (double)inHigh[i];
-               tempLower = (double)inLow[i];
+            blockEndIdx = i + 511;
+            if( blockEndIdx > runEndIdx ) {
+               blockEndIdx = runEndIdx;
             }
-            periodTotalUpper += tempUpper - trailingUpper;
-            periodTotalMiddle += (double)inClose[i] - trailingMiddle;
-            periodTotalLower += tempLower - trailingLower;
-            i = i + 1;
-            tempReal = (double)inHigh[trailingIdx] + (double)inLow[trailingIdx];
-            if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs((double)inHigh[trailingIdx]) + Math.abs((double)inLow[trailingIdx]))) ) {
-               tempReal = 4 * ((double)inHigh[trailingIdx] - (double)inLow[trailingIdx]) / tempReal;
-               trailingUpper = (double)inHigh[trailingIdx] * (1 + tempReal);
-               trailingLower = (double)inLow[trailingIdx] * (1 - tempReal);
-            } else {
-               trailingUpper = (double)inHigh[trailingIdx];
-               trailingLower = (double)inLow[trailingIdx];
+            nbFlat = 0;
+            for( j = i - lookbackTotal; j <= blockEndIdx; j += optInTimePeriod ) {
+               if( (double)inHigh[j] - (double)inLow[j] <= 0.000001 * Math.abs((double)inHigh[j]) ) {
+                  nbFlat += 1;
+               }
             }
-            trailingMiddle = (double)inClose[trailingIdx];
-            trailingIdx = trailingIdx + 1;
-            outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
-            outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
-            outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
-            outIdx = outIdx + 1;
+            while( i <= blockEndIdx ) {
+               tempReal = (double)inHigh[i] + (double)inLow[i];
+               if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs((double)inHigh[i]) + Math.abs((double)inLow[i]))) ) {
+                  tempReal = 4 * ((double)inHigh[i] - (double)inLow[i]) / tempReal;
+                  tempUpper = (double)inHigh[i] * (1 + tempReal);
+                  tempLower = (double)inLow[i] * (1 - tempReal);
+               } else {
+                  tempUpper = (double)inHigh[i];
+                  tempLower = (double)inLow[i];
+               }
+               periodTotalUpper += tempUpper - trailingUpper;
+               periodTotalMiddle += (double)inClose[i] - trailingMiddle;
+               periodTotalLower += tempLower - trailingLower;
+               i = i + 1;
+               tempReal = (double)inHigh[trailingIdx] + (double)inLow[trailingIdx];
+               if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs((double)inHigh[trailingIdx]) + Math.abs((double)inLow[trailingIdx]))) ) {
+                  tempReal = 4 * ((double)inHigh[trailingIdx] - (double)inLow[trailingIdx]) / tempReal;
+                  trailingUpper = (double)inHigh[trailingIdx] * (1 + tempReal);
+                  trailingLower = (double)inLow[trailingIdx] * (1 - tempReal);
+               } else {
+                  trailingUpper = (double)inHigh[trailingIdx];
+                  trailingLower = (double)inLow[trailingIdx];
+               }
+               trailingMiddle = (double)inClose[trailingIdx];
+               trailingIdx = trailingIdx + 1;
+               outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
+               outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
+               outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
+               if( nbFlat > 0 ) {
+                  if( tempUpper <= tempLower ) {
+                     flatTotal = tempUpper * (double)optInTimePeriod;
+                     if( Math.abs(periodTotalUpper - flatTotal) + Math.abs(periodTotalMiddle - flatTotal) + Math.abs(periodTotalLower - flatTotal) <= 0.000000000004 * Math.abs(flatTotal) ) {
+                        outRealUpperBand[outIdx] = tempUpper;
+                        outRealMiddleBand[outIdx] = tempUpper;
+                        outRealLowerBand[outIdx] = tempUpper;
+                     }
+                  }
+               }
+               outIdx = outIdx + 1;
+            }
          }
          if( i <= endIdx ) {
             u0 = 0.0;
@@ -630,7 +689,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class AccbandsStream {
-      private Core core;
       private int optInTimePeriod;
       private double periodTotalUpper;
       private double periodTotalMiddle;
@@ -652,7 +710,7 @@
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private AccbandsStream( Core core ) { this.core = core; }
+      private AccbandsStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -692,7 +750,6 @@
       }
 
       private AccbandsStream( AccbandsStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotalUpper = other.periodTotalUpper;
          this.periodTotalMiddle = other.periodTotalMiddle;
@@ -734,7 +791,7 @@
       public void update( double inHigh, double inLow, double inClose, AccbandsOut out ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inHigh) && Double.isFinite(inLow) && Double.isFinite(inClose) ) {
             requireArgument("ACCBANDS update", "out", out);
-            core.accbandsStepImpl(this, inHigh, inLow, inClose);
+            Core.accbandsStepImpl(this, inHigh, inLow, inClose);
             this.outRangeCount++;
          } else {
             updateEvent(inHigh, inLow, inClose, out);
@@ -763,7 +820,7 @@
          requireArgument("ACCBANDS update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("ACCBANDS update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.accbandsStepImpl(this, inHigh, inLow, inClose);
+         Core.accbandsStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          runEvents();
       }
@@ -786,6 +843,7 @@
          double trailingUpper;
          double trailingLower;
          double tempReal;
+         double flatTotal;
          double sumUpper;
          double sumMiddle;
          double sumLower;
@@ -819,6 +877,14 @@
          cur_outRealUpperBand = sumUpper / (double)sp.optInTimePeriod;
          cur_outRealMiddleBand = sumMiddle / (double)sp.optInTimePeriod;
          cur_outRealLowerBand = sumLower / (double)sp.optInTimePeriod;
+         if( tempUpper <= tempLower ) {
+            flatTotal = tempUpper * (double)sp.optInTimePeriod;
+            if( Math.abs(sumUpper - flatTotal) + Math.abs(sumMiddle - flatTotal) + Math.abs(sumLower - flatTotal) <= 0.000000000004 * Math.abs(flatTotal) ) {
+               cur_outRealUpperBand = tempUpper;
+               cur_outRealMiddleBand = tempUpper;
+               cur_outRealLowerBand = tempUpper;
+            }
+         }
          out.realUpperBand = cur_outRealUpperBand;
          out.realMiddleBand = cur_outRealMiddleBand;
          out.realLowerBand = cur_outRealLowerBand;
@@ -839,9 +905,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1075,13 +1139,14 @@
       return l0 + l1 + (l2 + l3);
    }
 
-   private void accbandsStepImpl( AccbandsStream sp, double inHigh, double inLow, double inClose )
+   private static void accbandsStepImpl( AccbandsStream sp, double inHigh, double inLow, double inClose )
    {
       double tempUpper;
       double tempLower;
       double trailingUpper;
       double trailingLower;
       double tempReal;
+      double flatTotal;
       double sumUpper;
       double sumMiddle;
       double sumLower;
@@ -1114,6 +1179,14 @@
       sp.cur_outRealUpperBand = sumUpper / (double)sp.optInTimePeriod;
       sp.cur_outRealMiddleBand = sumMiddle / (double)sp.optInTimePeriod;
       sp.cur_outRealLowerBand = sumLower / (double)sp.optInTimePeriod;
+      if( tempUpper <= tempLower ) {
+         flatTotal = tempUpper * (double)sp.optInTimePeriod;
+         if( Math.abs(sumUpper - flatTotal) + Math.abs(sumMiddle - flatTotal) + Math.abs(sumLower - flatTotal) <= 0.000000000004 * Math.abs(flatTotal) ) {
+            sp.cur_outRealUpperBand = tempUpper;
+            sp.cur_outRealMiddleBand = tempUpper;
+            sp.cur_outRealLowerBand = tempUpper;
+         }
+      }
       ringCapL_trailingIdx = sp.ringCap_trailingIdx;
       ringPosL_trailingIdx = sp.ringPos_trailingIdx;
       sp.ring_trailingIdx_inHigh[ringPosL_trailingIdx] = inHigh;
@@ -1128,11 +1201,12 @@
       double periodTotalUpper;
       double periodTotalMiddle;
       double periodTotalLower;
-      double tempUpper = 0;
-      double tempLower = 0;
+      double tempUpper;
+      double tempLower;
       double trailingUpper = 0;
       double trailingLower = 0;
       double tempReal = 0;
+      double flatTotal = 0;
       double sumUpper = 0;
       double sumMiddle = 0;
       double sumLower = 0;
@@ -1186,17 +1260,21 @@
       periodTotalMiddle = 0.0;
       periodTotalLower = 0.0;
       trailingIdx = startIdx - lookbackTotal;
+      tempUpper = 0.0;
+      tempLower = 0.0;
       i = trailingIdx;
       while( i <= startIdx ) {
          tempReal = inHigh[i] + inLow[i];
          if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i]))) ) {
             tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
-            periodTotalUpper += inHigh[i] * (1 + tempReal);
-            periodTotalLower += inLow[i] * (1 - tempReal);
+            tempUpper = inHigh[i] * (1 + tempReal);
+            tempLower = inLow[i] * (1 - tempReal);
          } else {
-            periodTotalUpper += inHigh[i];
-            periodTotalLower += inLow[i];
+            tempUpper = inHigh[i];
+            tempLower = inLow[i];
          }
+         periodTotalUpper += tempUpper;
+         periodTotalLower += tempLower;
          periodTotalMiddle += inClose[i];
          i = i + 1;
       }
@@ -1204,6 +1282,14 @@
       outRealUpperBand[outIdx * outStride] = periodTotalUpper / (double)optInTimePeriod;
       outRealMiddleBand[outIdx * outStride] = periodTotalMiddle / (double)optInTimePeriod;
       outRealLowerBand[outIdx * outStride] = periodTotalLower / (double)optInTimePeriod;
+      if( tempUpper <= tempLower ) {
+         flatTotal = tempUpper * (double)optInTimePeriod;
+         if( Math.abs(periodTotalUpper - flatTotal) + Math.abs(periodTotalMiddle - flatTotal) + Math.abs(periodTotalLower - flatTotal) <= 0.000000000004 * Math.abs(flatTotal) ) {
+            outRealUpperBand[outIdx * outStride] = tempUpper;
+            outRealMiddleBand[outIdx * outStride] = tempUpper;
+            outRealLowerBand[outIdx * outStride] = tempUpper;
+         }
+      }
       outIdx += 1;
       resumInterval = 4096;
       while( resumInterval < 32 * optInTimePeriod ) {
@@ -1292,6 +1378,14 @@
          outRealUpperBand[outIdx * outStride] = sumUpper / (double)optInTimePeriod;
          outRealMiddleBand[outIdx * outStride] = sumMiddle / (double)optInTimePeriod;
          outRealLowerBand[outIdx * outStride] = sumLower / (double)optInTimePeriod;
+         if( tempUpper <= tempLower ) {
+            flatTotal = tempUpper * (double)optInTimePeriod;
+            if( Math.abs(sumUpper - flatTotal) + Math.abs(sumMiddle - flatTotal) + Math.abs(sumLower - flatTotal) <= 0.000000000004 * Math.abs(flatTotal) ) {
+               outRealUpperBand[outIdx * outStride] = tempUpper;
+               outRealMiddleBand[outIdx * outStride] = tempUpper;
+               outRealLowerBand[outIdx * outStride] = tempUpper;
+            }
+         }
          outIdx += 1;
       }
       outBegIdx.value = startIdx;
@@ -1331,7 +1425,7 @@
    /* accbandsOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AccbandsStream accbandsOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
    {
-      AccbandsStream sp = new AccbandsStream(this);
+      AccbandsStream sp = new AccbandsStream();
       RetCode retCode = accbandsOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1347,7 +1441,7 @@
    /* Internal startIdx-anchored open behind accbandsOpen (composition seam). */
    AccbandsStream accbandsOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      AccbandsStream sp = new AccbandsStream(this);
+      AccbandsStream sp = new AccbandsStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outRealUpperBand = new double[1];

@@ -277,7 +277,6 @@ func (c *Core) CDLDOJISTAR(startIdx, endIdx int, inOpen, inHigh, inLow, inClose 
 //
 // A stream belongs to one goroutine; [CDLDOJISTARStream.Clone] forks it.
 type CDLDOJISTARStream struct {
-	core                             *Core
 	lag1_inOpen                      float64
 	lag1_inHigh                      float64
 	lag1_inLow                       float64
@@ -960,7 +959,7 @@ func (c *Core) cdldojistarOpenSinkFrame(sp *CDLDOJISTARStream, inOpen, inHigh, i
 }
 
 func (c *Core) cdldojistarOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLDOJISTARStream, error) {
-	sp := &CDLDOJISTARStream{core: c}
+	sp := &CDLDOJISTARStream{}
 	if retCode := c.cdldojistarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -970,7 +969,7 @@ func (c *Core) cdldojistarOpenAndFillInternal(inOpen, inHigh, inLow, inClose []f
 }
 
 func (c *Core) cdldojistarOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLDOJISTARStream, error) {
-	sp := &CDLDOJISTARStream{core: c}
+	sp := &CDLDOJISTARStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdldojistarOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

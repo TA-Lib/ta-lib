@@ -770,7 +770,6 @@ public partial class Core
    /// </remarks>
    public sealed class AoStream
    {
-      internal Core core;
       internal int optInFastPeriod;
       internal int optInSlowPeriod;
       internal double sumFast;
@@ -791,7 +790,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal AoStream( Core core ) { this.core = core; }
+      internal AoStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -831,7 +830,6 @@ public partial class Core
 
       internal AoStream( AoStream other )
       {
-         this.core = other.core;
          this.optInFastPeriod = other.optInFastPeriod;
          this.optInSlowPeriod = other.optInSlowPeriod;
          this.sumFast = other.sumFast;
@@ -877,7 +875,7 @@ public partial class Core
          if( outRangeCount >= nextEvent )
             return UpdateEvent(inHigh, inLow);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("AO", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.AoStepImpl(this, inHigh, inLow);
+         Core.AoStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return cur_outReal;
       }
@@ -905,7 +903,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("AO", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("AO", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.AoStepImpl(this, inHigh, inLow);
+         Core.AoStepImpl(this, inHigh, inLow);
          outRangeCount++;
          RunEvents();
          return cur_outReal;
@@ -1004,7 +1002,7 @@ public partial class Core
       return t0 + t1 + (t2 + t3);
    }
 
-   private void AoStepImpl( AoStream sp, double inHigh, double inLow )
+   private static void AoStepImpl( AoStream sp, double inHigh, double inLow )
    {
       double fast;
       double slow;
@@ -1216,7 +1214,7 @@ public partial class Core
    /* AoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal AoStream AoOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInFastPeriod, int optInSlowPeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      AoStream sp = new AoStream(this);
+      AoStream sp = new AoStream();
       RetCode retCode = AoOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1233,7 +1231,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind AoOpen (composition seam). */
    internal AoStream AoOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInFastPeriod, int optInSlowPeriod )
    {
-      AoStream sp = new AoStream(this);
+      AoStream sp = new AoStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = AoOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

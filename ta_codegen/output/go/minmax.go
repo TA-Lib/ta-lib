@@ -294,21 +294,19 @@ func (c *Core) MINMAX(startIdx, endIdx int, inReal []float64, optInTimePeriod in
 //
 // A stream belongs to one goroutine; [MINMAXStream.Clone] forks it.
 type MINMAXStream struct {
-	core            *Core
-	optInTimePeriod int32
-	highest         float64
-	lowest          float64
-	trailingIdx     int32
-	highestIdx      int32
-	lowestIdx       int32
-	i               int32
-	today           int32
-	xMask           int32
-	x_inReal        []float64
-	cur_outMin      float64
-	cur_outMax      float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	highest        float64
+	lowest         float64
+	trailingIdx    int32
+	highestIdx     int32
+	lowestIdx      int32
+	i              int32
+	today          int32
+	xMask          int32
+	x_inReal       []float64
+	cur_outMin     float64
+	cur_outMax     float64
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.MINMAX]
@@ -648,7 +646,6 @@ func (c *Core) minmaxOpenImpl(sp *MINMAXStream, inReal []float64, startIdx, optI
 	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
 		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.highest = highest
 	sp.lowest = lowest
 	sp.trailingIdx = trailingIdx
@@ -664,7 +661,7 @@ func (c *Core) minmaxOpenImpl(sp *MINMAXStream, inReal []float64, startIdx, optI
 }
 
 func (c *Core) minmaxOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outMin, outMax []float64) (*MINMAXStream, error) {
-	sp := &MINMAXStream{core: c}
+	sp := &MINMAXStream{}
 	if retCode := c.minmaxOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outMin, outMax, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -674,7 +671,7 @@ func (c *Core) minmaxOpenAndFillInternal(inReal []float64, startIdx, optInTimePe
 }
 
 func (c *Core) minmaxOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*MINMAXStream, error) {
-	sp := &MINMAXStream{core: c}
+	sp := &MINMAXStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outMin [1]float64
 	var sink_outMax [1]float64

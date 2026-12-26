@@ -331,14 +331,13 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlengulfingStream {
-      private Core core;
       private double lag1_inOpen;
       private double lag1_inClose;
       private int cur_outInteger;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlengulfingStream( Core core ) { this.core = core; }
+      private CdlengulfingStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -375,7 +374,6 @@
       }
 
       private CdlengulfingStream( CdlengulfingStream other ) {
-         this.core = other.core;
          this.lag1_inOpen = other.lag1_inOpen;
          this.lag1_inClose = other.lag1_inClose;
          this.cur_outInteger = other.cur_outInteger;
@@ -406,7 +404,7 @@
             throw failure("CDLENGULFING update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLENGULFING update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlengulfingStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlengulfingStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -460,9 +458,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -474,7 +470,7 @@
          return new CdlengulfingStream(this);
       }
    }
-   private void cdlengulfingStepImpl( CdlengulfingStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlengulfingStepImpl( CdlengulfingStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       if( ((inClose >= inOpen) ? 1 : -1) == 1 &&
            ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) == -1 && /* white engulfs black */
@@ -660,7 +656,7 @@
    /* cdlengulfingOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlengulfingStream cdlengulfingOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlengulfingStream sp = new CdlengulfingStream(this);
+      CdlengulfingStream sp = new CdlengulfingStream();
       RetCode retCode = cdlengulfingOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -675,7 +671,7 @@
    /* Internal startIdx-anchored open behind cdlengulfingOpen (composition seam). */
    CdlengulfingStream cdlengulfingOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlengulfingStream sp = new CdlengulfingStream(this);
+      CdlengulfingStream sp = new CdlengulfingStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];

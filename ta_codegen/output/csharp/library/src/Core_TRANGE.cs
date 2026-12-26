@@ -468,13 +468,12 @@ public partial class Core
    /// </remarks>
    public sealed class TrangeStream
    {
-      internal Core core;
       internal double lag1_inClose;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal TrangeStream( Core core ) { this.core = core; }
+      internal TrangeStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -511,7 +510,6 @@ public partial class Core
 
       internal TrangeStream( TrangeStream other )
       {
-         this.core = other.core;
          this.lag1_inClose = other.lag1_inClose;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -543,7 +541,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("TRANGE", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("TRANGE", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.TrangeStepImpl(this, inHigh, inLow, inClose);
+         Core.TrangeStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outReal;
       }
@@ -604,7 +602,7 @@ public partial class Core
       }
    }
 
-   private void TrangeStepImpl( TrangeStream sp, double inHigh, double inLow, double inClose )
+   private static void TrangeStepImpl( TrangeStream sp, double inHigh, double inLow, double inClose )
    {
       double val2;
       double val3;
@@ -703,7 +701,7 @@ public partial class Core
    /* TrangeOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal TrangeStream TrangeOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      TrangeStream sp = new TrangeStream(this);
+      TrangeStream sp = new TrangeStream();
       RetCode retCode = TrangeOpenImpl(sp, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -719,7 +717,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind TrangeOpen (composition seam). */
    internal TrangeStream TrangeOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      TrangeStream sp = new TrangeStream(this);
+      TrangeStream sp = new TrangeStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = TrangeOpenImpl(sp, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

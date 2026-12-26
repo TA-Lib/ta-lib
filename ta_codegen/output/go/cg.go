@@ -503,12 +503,10 @@ func (c *Core) CG(startIdx, endIdx int, inReal []float64, optInTimePeriod int, o
 //
 // A stream belongs to one goroutine; [CGStream.Clone] forks it.
 type CGStream struct {
-	core                    *Core
 	width                   float64
 	ylim                    float64
 	outRangeBegIdx          int
 	outRangeCount           int
-	optInTimePeriod         int32
 	lookbackTotal           int32
 	limbs                   int32
 	stickyBars              int32
@@ -1779,7 +1777,6 @@ func (c *Core) cgOpenImpl(sp *CGStream, inReal []float64, startIdx, optInTimePer
 	}
 	capWin_j_inReal := make([]float64, cap_j)
 	copy(capWin_j_inReal, inReal[historyLen-cap_j:historyLen])
-	sp.optInTimePeriod = optInTimePeriod
 	sp.lookbackTotal = lookbackTotal
 	sp.limbs = limbs
 	sp.stickyBars = stickyBars
@@ -1817,7 +1814,7 @@ func (c *Core) cgOpenImpl(sp *CGStream, inReal []float64, startIdx, optInTimePer
 }
 
 func (c *Core) cgOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*CGStream, error) {
-	sp := &CGStream{core: c}
+	sp := &CGStream{}
 	if retCode := c.cgOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1827,7 +1824,7 @@ func (c *Core) cgOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod
 }
 
 func (c *Core) cgOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*CGStream, error) {
-	sp := &CGStream{core: c}
+	sp := &CGStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.cgOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

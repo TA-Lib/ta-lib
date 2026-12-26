@@ -525,8 +525,6 @@ public partial class Core
    /// </remarks>
    public sealed class UnioscStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double y1;
       internal double c2;
       internal double y2;
@@ -540,7 +538,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal UnioscStream( Core core ) { this.core = core; }
+      internal UnioscStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -577,8 +575,6 @@ public partial class Core
 
       internal UnioscStream( UnioscStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.y1 = other.y1;
          this.c2 = other.c2;
          this.y2 = other.y2;
@@ -616,7 +612,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("UNIOSC", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("UNIOSC", "update", nameof(inReal));
-         core.UnioscStepImpl(this, inReal);
+         Core.UnioscStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -686,7 +682,7 @@ public partial class Core
       }
    }
 
-   private void UnioscStepImpl( UnioscStream sp, double inReal )
+   private static void UnioscStepImpl( UnioscStream sp, double inReal )
    {
       double x0;
       double diff;
@@ -842,7 +838,6 @@ public partial class Core
       outNBElement = outIdx;
       outBegIdx = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.y1 = y1;
       sp.c2 = c2;
       sp.y2 = y2;
@@ -859,7 +854,7 @@ public partial class Core
    /* UnioscOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal UnioscStream UnioscOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      UnioscStream sp = new UnioscStream(this);
+      UnioscStream sp = new UnioscStream();
       RetCode retCode = UnioscOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -875,7 +870,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind UnioscOpen (composition seam). */
    internal UnioscStream UnioscOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      UnioscStream sp = new UnioscStream(this);
+      UnioscStream sp = new UnioscStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = UnioscOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

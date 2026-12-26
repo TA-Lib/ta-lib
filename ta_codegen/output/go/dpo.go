@@ -254,7 +254,6 @@ func (c *Core) DPO(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [DPOStream.Clone] forks it.
 type DPOStream struct {
-	core                    *Core
 	optInTimePeriod         int32
 	periodTotal             float64
 	smaLookback             int32
@@ -558,7 +557,7 @@ func (c *Core) dpoOpenImpl(sp *DPOStream, inReal []float64, startIdx, optInTimeP
 }
 
 func (c *Core) dpoOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*DPOStream, error) {
-	sp := &DPOStream{core: c}
+	sp := &DPOStream{}
 	if retCode := c.dpoOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -569,7 +568,7 @@ func (c *Core) dpoOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 }
 
 func (c *Core) dpoOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*DPOStream, error) {
-	sp := &DPOStream{core: c}
+	sp := &DPOStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.dpoOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

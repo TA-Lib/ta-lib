@@ -359,7 +359,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlshortlineStream {
-      private Core core;
       private double BodyPeriodTotal;
       private double ShadowPeriodTotal;
       private int ringPos_BodyTrailingIdx;
@@ -378,7 +377,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlshortlineStream( Core core ) { this.core = core; }
+      private CdlshortlineStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -415,7 +414,6 @@
       }
 
       private CdlshortlineStream( CdlshortlineStream other ) {
-         this.core = other.core;
          this.BodyPeriodTotal = other.BodyPeriodTotal;
          this.ShadowPeriodTotal = other.ShadowPeriodTotal;
          this.ringPos_BodyTrailingIdx = other.ringPos_BodyTrailingIdx;
@@ -458,7 +456,7 @@
             throw failure("CDLSHORTLINE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLSHORTLINE update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlshortlineStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlshortlineStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -502,9 +500,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -516,7 +512,7 @@
          return new CdlshortlineStream(this);
       }
    }
-   private void cdlshortlineStepImpl( CdlshortlineStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlshortlineStepImpl( CdlshortlineStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyTrailingIdx;
       int ringPosL_ShadowTrailingIdx;
@@ -809,7 +805,7 @@
    /* cdlshortlineOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlshortlineStream cdlshortlineOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlshortlineStream sp = new CdlshortlineStream(this);
+      CdlshortlineStream sp = new CdlshortlineStream();
       RetCode retCode = cdlshortlineOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -824,7 +820,7 @@
    /* Internal startIdx-anchored open behind cdlshortlineOpen (composition seam). */
    CdlshortlineStream cdlshortlineOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlshortlineStream sp = new CdlshortlineStream(this);
+      CdlshortlineStream sp = new CdlshortlineStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];

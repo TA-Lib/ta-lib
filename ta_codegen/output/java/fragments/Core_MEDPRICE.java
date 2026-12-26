@@ -234,12 +234,11 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class MedpriceStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MedpriceStream( Core core ) { this.core = core; }
+      private MedpriceStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -276,7 +275,6 @@
       }
 
       private MedpriceStream( MedpriceStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -305,7 +303,7 @@
             throw failure("MEDPRICE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("MEDPRICE update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.medpriceStepImpl(this, inHigh, inLow);
+         Core.medpriceStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -339,9 +337,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -353,7 +349,7 @@
          return new MedpriceStream(this);
       }
    }
-   private void medpriceStepImpl( MedpriceStream sp, double inHigh, double inLow )
+   private static void medpriceStepImpl( MedpriceStream sp, double inHigh, double inLow )
    {
       sp.cur_outReal = (inHigh + inLow) / 2.0;
    }
@@ -393,7 +389,7 @@
    /* medpriceOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MedpriceStream medpriceOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MedpriceStream sp = new MedpriceStream(this);
+      MedpriceStream sp = new MedpriceStream();
       RetCode retCode = medpriceOpenImpl(sp, inHigh, inLow, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -408,7 +404,7 @@
    /* Internal startIdx-anchored open behind medpriceOpen (composition seam). */
    MedpriceStream medpriceOpenInternal( double inHigh[], double inLow[], int startIdx )
    {
-      MedpriceStream sp = new MedpriceStream(this);
+      MedpriceStream sp = new MedpriceStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

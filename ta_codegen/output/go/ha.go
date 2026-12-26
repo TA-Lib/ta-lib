@@ -230,7 +230,6 @@ func (c *Core) HA(startIdx, endIdx int, inOpen, inHigh, inLow, inClose, outHAOpe
 //
 // A stream belongs to one goroutine; [HAStream.Clone] forks it.
 type HAStream struct {
-	core           *Core
 	haClose        float64
 	cur_outHAClose float64
 	outRangeBegIdx int
@@ -445,7 +444,7 @@ func (c *Core) haOpenImpl(sp *HAStream, inOpen, inHigh, inLow, inClose []float64
 }
 
 func (c *Core) haOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outHAOpen, outHAHigh, outHALow, outHAClose []float64) (*HAStream, error) {
-	sp := &HAStream{core: c}
+	sp := &HAStream{}
 	if retCode := c.haOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outHAOpen, outHAHigh, outHALow, outHAClose, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -455,7 +454,7 @@ func (c *Core) haOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, s
 }
 
 func (c *Core) haOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*HAStream, error) {
-	sp := &HAStream{core: c}
+	sp := &HAStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outHAOpen [1]float64
 	var sink_outHAHigh [1]float64

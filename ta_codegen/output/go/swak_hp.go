@@ -207,15 +207,13 @@ func (c *Core) SWAK_HP(startIdx, endIdx int, inReal []float64, optInTimePeriod i
 //
 // A stream belongs to one goroutine; [SWAK_HPStream.Clone] forks it.
 type SWAK_HPStream struct {
-	core            *Core
-	x1              float64
-	outRangeBegIdx  int
-	outRangeCount   int
-	optInTimePeriod int32
-	c0              float64
-	a1              float64
-	y1              float64
-	cur_outReal     float64
+	x1             float64
+	outRangeBegIdx int
+	outRangeCount  int
+	c0             float64
+	a1             float64
+	y1             float64
+	cur_outReal    float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.SWAK_HP]
@@ -355,7 +353,6 @@ func (c *Core) swakHpOpenImpl(sp *SWAK_HPStream, inReal []float64, startIdx, opt
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
-	sp.optInTimePeriod = optInTimePeriod
 	sp.c0 = c0
 	sp.a1 = a1
 	sp.x1 = x1
@@ -365,7 +362,7 @@ func (c *Core) swakHpOpenImpl(sp *SWAK_HPStream, inReal []float64, startIdx, opt
 }
 
 func (c *Core) swakHpOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*SWAK_HPStream, error) {
-	sp := &SWAK_HPStream{core: c}
+	sp := &SWAK_HPStream{}
 	if retCode := c.swakHpOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -375,7 +372,7 @@ func (c *Core) swakHpOpenAndFillInternal(inReal []float64, startIdx, optInTimePe
 }
 
 func (c *Core) swakHpOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*SWAK_HPStream, error) {
-	sp := &SWAK_HPStream{core: c}
+	sp := &SWAK_HPStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.swakHpOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

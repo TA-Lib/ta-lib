@@ -282,19 +282,17 @@ func (c *Core) ROGERSSATCHELL(startIdx, endIdx int, inOpen, inHigh, inLow, inClo
 //
 // A stream belongs to one goroutine; [ROGERSSATCHELLStream.Clone] forks it.
 type ROGERSSATCHELLStream struct {
-	core               *Core
-	optInTimePeriod    int32
-	optInAnnualization float64
-	periodTotal        float64
-	peakTotal          float64
-	sqrtA              float64
-	barsSinceRebuild   int32
-	termRing_Idx       int32
-	maxIdx_termRing    int32
-	cb_termRing        []float64
-	cur_outReal        float64
-	outRangeBegIdx     int
-	outRangeCount      int
+	optInTimePeriod  int32
+	periodTotal      float64
+	peakTotal        float64
+	sqrtA            float64
+	barsSinceRebuild int32
+	termRing_Idx     int32
+	maxIdx_termRing  int32
+	cb_termRing      []float64
+	cur_outReal      float64
+	outRangeBegIdx   int
+	outRangeCount    int
 }
 
 // OutRange returns the bars the stream has a value for, as
@@ -635,7 +633,6 @@ func (c *Core) rogerssatchellOpenImpl(sp *ROGERSSATCHELLStream, inOpen, inHigh, 
 		return InternalError
 	}
 	sp.optInTimePeriod = optInTimePeriod
-	sp.optInAnnualization = optInAnnualization
 	sp.periodTotal = periodTotal
 	sp.peakTotal = peakTotal
 	sp.sqrtA = sqrtA
@@ -831,7 +828,6 @@ func (c *Core) rogerssatchellOpenSinkFrame(sp *ROGERSSATCHELLStream, inOpen, inH
 		return InternalError
 	}
 	sp.optInTimePeriod = optInTimePeriod
-	sp.optInAnnualization = optInAnnualization
 	sp.periodTotal = periodTotal
 	sp.peakTotal = peakTotal
 	sp.sqrtA = sqrtA
@@ -844,7 +840,7 @@ func (c *Core) rogerssatchellOpenSinkFrame(sp *ROGERSSATCHELLStream, inOpen, inH
 }
 
 func (c *Core) rogerssatchellOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, optInAnnualization float64, outBegIdx, outNBElement *int32, outReal []float64) (*ROGERSSATCHELLStream, error) {
-	sp := &ROGERSSATCHELLStream{core: c}
+	sp := &ROGERSSATCHELLStream{}
 	if retCode := c.rogerssatchellOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -854,7 +850,7 @@ func (c *Core) rogerssatchellOpenAndFillInternal(inOpen, inHigh, inLow, inClose 
 }
 
 func (c *Core) rogerssatchellOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, optInAnnualization float64) (*ROGERSSATCHELLStream, error) {
-	sp := &ROGERSSATCHELLStream{core: c}
+	sp := &ROGERSSATCHELLStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.rogerssatchellOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInAnnualization, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {

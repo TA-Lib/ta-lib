@@ -472,8 +472,6 @@ public partial class Core
    /// </remarks>
    public sealed class Swak2phpStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double c0;
       internal double a1;
       internal double a2;
@@ -485,7 +483,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal Swak2phpStream( Core core ) { this.core = core; }
+      internal Swak2phpStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -522,8 +520,6 @@ public partial class Core
 
       internal Swak2phpStream( Swak2phpStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.c0 = other.c0;
          this.a1 = other.a1;
          this.a2 = other.a2;
@@ -559,7 +555,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("SWAK_2PHP", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("SWAK_2PHP", "update", nameof(inReal));
-         core.Swak2phpStepImpl(this, inReal);
+         Core.Swak2phpStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -615,7 +611,7 @@ public partial class Core
       }
    }
 
-   private void Swak2phpStepImpl( Swak2phpStream sp, double inReal )
+   private static void Swak2phpStepImpl( Swak2phpStream sp, double inReal )
    {
       double x0;
       double y;
@@ -741,7 +737,6 @@ public partial class Core
       outNBElement = outIdx;
       outBegIdx = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.c0 = c0;
       sp.a1 = a1;
       sp.a2 = a2;
@@ -756,7 +751,7 @@ public partial class Core
    /* Swak2phpOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal Swak2phpStream Swak2phpOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      Swak2phpStream sp = new Swak2phpStream(this);
+      Swak2phpStream sp = new Swak2phpStream();
       RetCode retCode = Swak2phpOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -772,7 +767,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind Swak2phpOpen (composition seam). */
    internal Swak2phpStream Swak2phpOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      Swak2phpStream sp = new Swak2phpStream(this);
+      Swak2phpStream sp = new Swak2phpStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = Swak2phpOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

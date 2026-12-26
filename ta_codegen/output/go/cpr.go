@@ -222,7 +222,6 @@ func (c *Core) CPR(startIdx, endIdx int, inHigh, inLow, inClose, outRealUpperBan
 //
 // A stream belongs to one goroutine; [CPRStream.Clone] forks it.
 type CPRStream struct {
-	core                  *Core
 	lag1_inHigh           float64
 	lag1_inLow            float64
 	lag1_inClose          float64
@@ -382,7 +381,7 @@ func (c *Core) cprOpenImpl(sp *CPRStream, inHigh, inLow, inClose []float64, star
 }
 
 func (c *Core) cprOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outRealUpperBand, outRealMiddleBand, outRealLowerBand []float64) (*CPRStream, error) {
-	sp := &CPRStream{core: c}
+	sp := &CPRStream{}
 	if retCode := c.cprOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -392,7 +391,7 @@ func (c *Core) cprOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx
 }
 
 func (c *Core) cprOpenInternal(inHigh, inLow, inClose []float64, startIdx int32) (*CPRStream, error) {
-	sp := &CPRStream{core: c}
+	sp := &CPRStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outRealUpperBand [1]float64
 	var sink_outRealMiddleBand [1]float64

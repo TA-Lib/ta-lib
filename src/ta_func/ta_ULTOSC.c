@@ -877,7 +877,7 @@ static void TA_ULTOSC_ReleaseImpl( struct TA_ULTOSC_Stream *sp )
 }
 
 /* Private function, not in public API. */
-static void TA_ULTOSC_StepImpl( struct TA_ULTOSC_Stream *sp, double inHigh, double inLow, double inClose, double *outReal )
+static TA_STEP_INLINE void TA_ULTOSC_StepImpl( struct TA_ULTOSC_Stream *sp, double inHigh, double inLow, double inClose, double *outReal )
 {
    double trueLow;
    double trueRange;

@@ -375,7 +375,6 @@ public partial class Core
    /// </remarks>
    public sealed class ImiStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal int winPos_i;
       internal int winCap_i;
@@ -385,7 +384,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal ImiStream( Core core ) { this.core = core; }
+      internal ImiStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -422,7 +421,6 @@ public partial class Core
 
       internal ImiStream( ImiStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.winPos_i = other.winPos_i;
          this.winCap_i = other.winCap_i;
@@ -459,7 +457,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("IMI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("IMI", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : nameof(inClose));
-         core.ImiStepImpl(this, inOpen, inClose);
+         Core.ImiStepImpl(this, inOpen, inClose);
          outRangeCount++;
          return cur_outReal;
       }
@@ -532,7 +530,7 @@ public partial class Core
       }
    }
 
-   private void ImiStepImpl( ImiStream sp, double inOpen, double inClose )
+   private static void ImiStepImpl( ImiStream sp, double inOpen, double inClose )
    {
       double upsum;
       double downsum;
@@ -644,7 +642,7 @@ public partial class Core
    /* ImiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal ImiStream ImiOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      ImiStream sp = new ImiStream(this);
+      ImiStream sp = new ImiStream();
       RetCode retCode = ImiOpenImpl(sp, inOpen, inClose, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -660,7 +658,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind ImiOpen (composition seam). */
    internal ImiStream ImiOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod )
    {
-      ImiStream sp = new ImiStream(this);
+      ImiStream sp = new ImiStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = ImiOpenImpl(sp, inOpen, inClose, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

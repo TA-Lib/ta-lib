@@ -301,12 +301,11 @@ public partial class Core
    /// </remarks>
    public sealed class AsinStream
    {
-      internal Core core;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal AsinStream( Core core ) { this.core = core; }
+      internal AsinStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -343,7 +342,6 @@ public partial class Core
 
       internal AsinStream( AsinStream other )
       {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -372,7 +370,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("ASIN", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("ASIN", "update", nameof(inReal));
-         core.AsinStepImpl(this, inReal);
+         Core.AsinStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -414,7 +412,7 @@ public partial class Core
       }
    }
 
-   private void AsinStepImpl( AsinStream sp, double inReal )
+   private static void AsinStepImpl( AsinStream sp, double inReal )
    {
       sp.cur_outReal = Math.Asin(inReal);
    }
@@ -448,7 +446,7 @@ public partial class Core
    /* AsinOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal AsinStream AsinOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      AsinStream sp = new AsinStream(this);
+      AsinStream sp = new AsinStream();
       RetCode retCode = AsinOpenImpl(sp, inReal, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -464,7 +462,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind AsinOpen (composition seam). */
    internal AsinStream AsinOpenInternal( ReadOnlySpan<double> inReal, int startIdx )
    {
-      AsinStream sp = new AsinStream(this);
+      AsinStream sp = new AsinStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = AsinOpenImpl(sp, inReal, startIdx + 1 < inReal.Length ? inReal.Length - 1 : startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       if( retCode == RetCode.Success ) {

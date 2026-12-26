@@ -649,7 +649,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class VortexStream {
-      private Core core;
       private int optInTimePeriod;
       private int nullRun;
       private double prevHigh;
@@ -672,7 +671,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private VortexStream( Core core ) { this.core = core; }
+      private VortexStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -709,7 +708,6 @@
       }
 
       private VortexStream( VortexStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.nullRun = other.nullRun;
          this.prevHigh = other.prevHigh;
@@ -757,7 +755,7 @@
          requireArgument("VORTEX update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("VORTEX update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.vortexStepImpl(this, inHigh, inLow, inClose);
+         Core.vortexStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.plusVI = this.cur_outPlusVI;
          out.minusVI = this.cur_outMinusVI;
@@ -898,9 +896,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -934,7 +930,7 @@
       /** Negative vortex line (−VI) */
       public double minusVI;
    }
-   private void vortexStepImpl( VortexStream sp, double inHigh, double inLow, double inClose )
+   private static void vortexStepImpl( VortexStream sp, double inHigh, double inLow, double inClose )
    {
       int i;
       int live;
@@ -1363,7 +1359,7 @@
    /* vortexOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    VortexStream vortexOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outPlusVI[], double outMinusVI[] )
    {
-      VortexStream sp = new VortexStream(this);
+      VortexStream sp = new VortexStream();
       RetCode retCode = vortexOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outPlusVI, outMinusVI, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1378,7 +1374,7 @@
    /* Internal startIdx-anchored open behind vortexOpen (composition seam). */
    VortexStream vortexOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      VortexStream sp = new VortexStream(this);
+      VortexStream sp = new VortexStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outPlusVI = new double[1];

@@ -1031,11 +1031,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class SmiStream {
-      private Core core;
-      private int optInTimePeriod;
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
-      private int optInSignalPeriod;
       private double kSlow;
       private double kFast;
       private double kSignal;
@@ -1063,7 +1058,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SmiStream( Core core ) { this.core = core; }
+      private SmiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -1100,11 +1095,6 @@
       }
 
       private SmiStream( SmiStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInSignalPeriod = other.optInSignalPeriod;
          this.kSlow = other.kSlow;
          this.kFast = other.kFast;
          this.kSignal = other.kSignal;
@@ -1157,7 +1147,7 @@
          requireArgument("SMI update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("SMI update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.smiStepImpl(this, inHigh, inLow, inClose);
+         Core.smiStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.smi = this.cur_outSMI;
          out.smiSignal = this.cur_outSMISignal;
@@ -1274,9 +1264,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1310,7 +1298,7 @@
       /** Exponential average of the SMI line. */
       public double smiSignal;
    }
-   private void smiStepImpl( SmiStream sp, double inHigh, double inLow, double inClose )
+   private static void smiStepImpl( SmiStream sp, double inHigh, double inLow, double inClose )
    {
       double tmp;
       double num;
@@ -1778,10 +1766,6 @@
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
          capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInSignalPeriod = optInSignalPeriod;
       sp.kSlow = kSlow;
       sp.kFast = kFast;
       sp.kSignal = kSignal;
@@ -1811,7 +1795,7 @@
    /* smiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SmiStream smiOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outSMI[], double outSMISignal[] )
    {
-      SmiStream sp = new SmiStream(this);
+      SmiStream sp = new SmiStream();
       RetCode retCode = smiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outSMI, outSMISignal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1826,7 +1810,7 @@
    /* Internal startIdx-anchored open behind smiOpen (composition seam). */
    SmiStream smiOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod )
    {
-      SmiStream sp = new SmiStream(this);
+      SmiStream sp = new SmiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outSMI = new double[1];

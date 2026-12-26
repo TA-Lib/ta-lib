@@ -621,10 +621,7 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CoppockStream {
-      private Core core;
       private int optInWMAPeriod;
-      private int optInROC1Period;
-      private int optInROC2Period;
       private int ringSize;
       private int barsUntilAnchor;
       private double periodSum;
@@ -644,7 +641,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CoppockStream( Core core ) { this.core = core; }
+      private CoppockStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -681,10 +678,7 @@
       }
 
       private CoppockStream( CoppockStream other ) {
-         this.core = other.core;
          this.optInWMAPeriod = other.optInWMAPeriod;
-         this.optInROC1Period = other.optInROC1Period;
-         this.optInROC2Period = other.optInROC2Period;
          this.ringSize = other.ringSize;
          this.barsUntilAnchor = other.barsUntilAnchor;
          this.periodSum = other.periodSum;
@@ -728,7 +722,7 @@
             throw failure("COPPOCK update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("COPPOCK update", "inReal");
-         core.coppockStepImpl(this, inReal);
+         Core.coppockStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -816,9 +810,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -830,7 +822,7 @@
          return new CoppockStream(this);
       }
    }
-   private void coppockStepImpl( CoppockStream sp, double inReal )
+   private static void coppockStepImpl( CoppockStream sp, double inReal )
    {
       int q;
       int ringWalk;
@@ -1090,8 +1082,6 @@
          return RetCode.INTERNAL_ERROR;
       }
       sp.optInWMAPeriod = optInWMAPeriod;
-      sp.optInROC1Period = optInROC1Period;
-      sp.optInROC2Period = optInROC2Period;
       sp.ringSize = ringSize;
       sp.barsUntilAnchor = barsUntilAnchor;
       sp.periodSum = periodSum;
@@ -1113,7 +1103,7 @@
    /* coppockOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CoppockStream coppockOpenAndFillInternal( double inReal[], int startIdx, int optInWMAPeriod, int optInROC1Period, int optInROC2Period, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CoppockStream sp = new CoppockStream(this);
+      CoppockStream sp = new CoppockStream();
       RetCode retCode = coppockOpenImpl(sp, inReal, startIdx, optInWMAPeriod, optInROC1Period, optInROC2Period, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1128,7 +1118,7 @@
    /* Internal startIdx-anchored open behind coppockOpen (composition seam). */
    CoppockStream coppockOpenInternal( double inReal[], int startIdx, int optInWMAPeriod, int optInROC1Period, int optInROC2Period )
    {
-      CoppockStream sp = new CoppockStream(this);
+      CoppockStream sp = new CoppockStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

@@ -483,7 +483,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class QstickStream {
-      private Core core;
       private int optInTimePeriod;
       private double periodTotal;
       private double periodReal;
@@ -500,7 +499,7 @@
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private QstickStream( Core core ) { this.core = core; }
+      private QstickStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -540,7 +539,6 @@
       }
 
       private QstickStream( QstickStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
          this.periodReal = other.periodReal;
@@ -576,7 +574,7 @@
        */
       public double update( double inOpen, double inClose ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inOpen) && Double.isFinite(inClose) ) {
-            core.qstickStepImpl(this, inOpen, inClose);
+            Core.qstickStepImpl(this, inOpen, inClose);
             this.outRangeCount++;
          } else {
             updateEvent(inOpen, inClose);
@@ -599,7 +597,7 @@
             throw failure("QSTICK update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inClose) )
             throw nonFiniteBar("QSTICK update", !Double.isFinite(inOpen) ? "inOpen" : "inClose");
-         core.qstickStepImpl(this, inOpen, inClose);
+         Core.qstickStepImpl(this, inOpen, inClose);
          this.outRangeCount++;
          runEvents();
       }
@@ -638,9 +636,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -674,7 +670,7 @@
       return t0 + t1 + (t2 + t3);
    }
 
-   private void qstickStepImpl( QstickStream sp, double inOpen, double inClose )
+   private static void qstickStepImpl( QstickStream sp, double inOpen, double inClose )
    {
       double sum;
       double body;
@@ -811,7 +807,7 @@
    /* qstickOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    QstickStream qstickOpenAndFillInternal( double inOpen[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      QstickStream sp = new QstickStream(this);
+      QstickStream sp = new QstickStream();
       RetCode retCode = qstickOpenImpl(sp, inOpen, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -827,7 +823,7 @@
    /* Internal startIdx-anchored open behind qstickOpen (composition seam). */
    QstickStream qstickOpenInternal( double inOpen[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      QstickStream sp = new QstickStream(this);
+      QstickStream sp = new QstickStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

@@ -293,12 +293,11 @@ public partial class Core
    /// </remarks>
    public sealed class TanhStream
    {
-      internal Core core;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal TanhStream( Core core ) { this.core = core; }
+      internal TanhStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -335,7 +334,6 @@ public partial class Core
 
       internal TanhStream( TanhStream other )
       {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -364,7 +362,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("TANH", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("TANH", "update", nameof(inReal));
-         core.TanhStepImpl(this, inReal);
+         Core.TanhStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -406,7 +404,7 @@ public partial class Core
       }
    }
 
-   private void TanhStepImpl( TanhStream sp, double inReal )
+   private static void TanhStepImpl( TanhStream sp, double inReal )
    {
       sp.cur_outReal = Math.Tanh(inReal);
    }
@@ -440,7 +438,7 @@ public partial class Core
    /* TanhOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal TanhStream TanhOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      TanhStream sp = new TanhStream(this);
+      TanhStream sp = new TanhStream();
       RetCode retCode = TanhOpenImpl(sp, inReal, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -456,7 +454,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind TanhOpen (composition seam). */
    internal TanhStream TanhOpenInternal( ReadOnlySpan<double> inReal, int startIdx )
    {
-      TanhStream sp = new TanhStream(this);
+      TanhStream sp = new TanhStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = TanhOpenImpl(sp, inReal, startIdx + 1 < inReal.Length ? inReal.Length - 1 : startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       if( retCode == RetCode.Success ) {

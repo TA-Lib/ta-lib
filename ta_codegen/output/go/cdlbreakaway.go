@@ -324,7 +324,6 @@ func (c *Core) CDLBREAKAWAY(startIdx, endIdx int, inOpen, inHigh, inLow, inClose
 //
 // A stream belongs to one goroutine; [CDLBREAKAWAYStream.Clone] forks it.
 type CDLBREAKAWAYStream struct {
-	core                             *Core
 	lag1_inOpen                      float64
 	lag2_inOpen                      float64
 	lag3_inOpen                      float64
@@ -1024,7 +1023,7 @@ func (c *Core) cdlbreakawayOpenSinkFrame(sp *CDLBREAKAWAYStream, inOpen, inHigh,
 }
 
 func (c *Core) cdlbreakawayOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLBREAKAWAYStream, error) {
-	sp := &CDLBREAKAWAYStream{core: c}
+	sp := &CDLBREAKAWAYStream{}
 	if retCode := c.cdlbreakawayOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1034,7 +1033,7 @@ func (c *Core) cdlbreakawayOpenAndFillInternal(inOpen, inHigh, inLow, inClose []
 }
 
 func (c *Core) cdlbreakawayOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLBREAKAWAYStream, error) {
-	sp := &CDLBREAKAWAYStream{core: c}
+	sp := &CDLBREAKAWAYStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlbreakawayOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

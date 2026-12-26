@@ -143,7 +143,6 @@ func (c *Core) MEDPRICE(startIdx, endIdx int, inHigh, inLow, outReal []float64) 
 //
 // A stream belongs to one goroutine; [MEDPRICEStream.Clone] forks it.
 type MEDPRICEStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -234,7 +233,7 @@ func (c *Core) medpriceOpenImpl(sp *MEDPRICEStream, inHigh, inLow []float64, sta
 }
 
 func (c *Core) medpriceOpenAndFillInternal(inHigh, inLow []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*MEDPRICEStream, error) {
-	sp := &MEDPRICEStream{core: c}
+	sp := &MEDPRICEStream{}
 	if retCode := c.medpriceOpenImpl(sp, inHigh, inLow, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -244,7 +243,7 @@ func (c *Core) medpriceOpenAndFillInternal(inHigh, inLow []float64, startIdx int
 }
 
 func (c *Core) medpriceOpenInternal(inHigh, inLow []float64, startIdx int32) (*MEDPRICEStream, error) {
-	sp := &MEDPRICEStream{core: c}
+	sp := &MEDPRICEStream{}
 	anchor := startIdx
 	if n := len(inHigh); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

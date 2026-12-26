@@ -445,7 +445,6 @@ func (c *Core) CDL3BLACKCROWS(startIdx, endIdx int, inOpen, inHigh, inLow, inClo
 //
 // A stream belongs to one goroutine; [CDL3BLACKCROWSStream.Clone] forks it.
 type CDL3BLACKCROWSStream struct {
-	core                                    *Core
 	lag1_inOpen                             float64
 	lag2_inOpen                             float64
 	lag3_inOpen                             float64
@@ -1510,7 +1509,7 @@ func (c *Core) cdl3blackcrowsOpenSinkFrame(sp *CDL3BLACKCROWSStream, inOpen, inH
 }
 
 func (c *Core) cdl3blackcrowsOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDL3BLACKCROWSStream, error) {
-	sp := &CDL3BLACKCROWSStream{core: c}
+	sp := &CDL3BLACKCROWSStream{}
 	if retCode := c.cdl3blackcrowsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1520,7 +1519,7 @@ func (c *Core) cdl3blackcrowsOpenAndFillInternal(inOpen, inHigh, inLow, inClose 
 }
 
 func (c *Core) cdl3blackcrowsOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDL3BLACKCROWSStream, error) {
-	sp := &CDL3BLACKCROWSStream{core: c}
+	sp := &CDL3BLACKCROWSStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdl3blackcrowsOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

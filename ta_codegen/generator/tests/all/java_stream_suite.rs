@@ -58,7 +58,7 @@ fn java_stream_section(name: &str) -> String {
 fn test_java_sma_ring_stream_section() {
     let s = java_stream_section("sma");
     assert!(s.contains("public static final class SmaStream {"));
-    assert!(s.contains("private Core core;"));
+    assert!(!s.contains("Core core"), "the step needs no Core, so the handle holds none");
     assert!(s.contains("private double[] ring_trailingIdx_inReal;"));
     assert!(s.contains("private int ringPos_trailingIdx;"));
     // The re-sum window reads offsets the leaving-value ring holds: no second buffer.
@@ -94,7 +94,7 @@ fn test_java_sma_ring_stream_section() {
     // type or visibility drifts.
     assert!(s.contains("@Override\n      public SmaStream clone()"), "clone() is an @Override");
     assert!(!s.contains("implements Cloneable"), "no Cloneable: the body is a copy constructor");
-    assert!(s.contains("private void smaStepImpl( SmaStream sp, double inReal )"));
+    assert!(s.contains("private static void smaStepImpl( SmaStream sp, double inReal )"));
     assert!(s.contains("sp.cur_outReal ="));
     // Open body: the early-success no-data guard maps to InsufficientHistory,
     // which the wrapper types. It used to BORROW OutOfRangeEndIndex in band,

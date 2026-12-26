@@ -1059,10 +1059,7 @@ public partial class Core
    /// </remarks>
    public sealed class DoscStream
    {
-      internal Core core;
       internal int optInTimePeriod;
-      internal int optInFirstPeriod;
-      internal int optInSecondPeriod;
       internal int optInSignalPeriod;
       internal double k1;
       internal double beta1;
@@ -1088,7 +1085,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal DoscStream( Core core ) { this.core = core; }
+      internal DoscStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1128,10 +1125,7 @@ public partial class Core
 
       internal DoscStream( DoscStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
-         this.optInFirstPeriod = other.optInFirstPeriod;
-         this.optInSecondPeriod = other.optInSecondPeriod;
          this.optInSignalPeriod = other.optInSignalPeriod;
          this.k1 = other.k1;
          this.beta1 = other.beta1;
@@ -1180,7 +1174,7 @@ public partial class Core
          if( outRangeCount >= nextEvent )
             return UpdateEvent(inReal);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("DOSC", "update", nameof(inReal));
-         core.DoscStepImpl(this, inReal);
+         Core.DoscStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1203,7 +1197,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("DOSC", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("DOSC", "update", nameof(inReal));
-         core.DoscStepImpl(this, inReal);
+         Core.DoscStepImpl(this, inReal);
          outRangeCount++;
          RunEvents();
          return cur_outReal;
@@ -1340,7 +1334,7 @@ public partial class Core
       return t0 + t1 + (t2 + t3);
    }
 
-   private void DoscStepImpl( DoscStream sp, double inReal )
+   private static void DoscStepImpl( DoscStream sp, double inReal )
    {
       double gainDelta;
       double tempValue1;
@@ -1710,8 +1704,6 @@ public partial class Core
          return RetCode.InternalError;
       }
       sp.optInTimePeriod = optInTimePeriod;
-      sp.optInFirstPeriod = optInFirstPeriod;
-      sp.optInSecondPeriod = optInSecondPeriod;
       sp.optInSignalPeriod = optInSignalPeriod;
       sp.k1 = k1;
       sp.beta1 = beta1;
@@ -1737,7 +1729,7 @@ public partial class Core
    /* DoscOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal DoscStream DoscOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, int optInFirstPeriod, int optInSecondPeriod, int optInSignalPeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      DoscStream sp = new DoscStream(this);
+      DoscStream sp = new DoscStream();
       RetCode retCode = DoscOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1754,7 +1746,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind DoscOpen (composition seam). */
    internal DoscStream DoscOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, int optInFirstPeriod, int optInSecondPeriod, int optInSignalPeriod )
    {
-      DoscStream sp = new DoscStream(this);
+      DoscStream sp = new DoscStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = DoscOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

@@ -986,10 +986,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class MacdvStream {
-      private Core core;
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
-      private int optInSignalPeriod;
       private double prevFast;
       private double prevSlow;
       private double prevATR;
@@ -1010,7 +1006,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MacdvStream( Core core ) { this.core = core; }
+      private MacdvStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -1047,10 +1043,6 @@
       }
 
       private MacdvStream( MacdvStream other ) {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInSignalPeriod = other.optInSignalPeriod;
          this.prevFast = other.prevFast;
          this.prevSlow = other.prevSlow;
          this.prevATR = other.prevATR;
@@ -1096,7 +1088,7 @@
          requireArgument("MACDV update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("MACDV update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.macdvStepImpl(this, inHigh, inLow, inClose);
+         Core.macdvStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.macdv = this.cur_outMACDV;
          out.macdvSignal = this.cur_outMACDVSignal;
@@ -1184,9 +1176,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1222,7 +1212,7 @@
       /** MACD-V minus signal line. */
       public double macdvHist;
    }
-   private void macdvStepImpl( MacdvStream sp, double inHigh, double inLow, double inClose )
+   private static void macdvStepImpl( MacdvStream sp, double inHigh, double inLow, double inClose )
    {
       double lineValue;
       double tempReal;
@@ -1633,9 +1623,6 @@
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInSignalPeriod = optInSignalPeriod;
       sp.prevFast = prevFast;
       sp.prevSlow = prevSlow;
       sp.prevATR = prevATR;
@@ -1658,7 +1645,7 @@
    /* macdvOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MacdvStream macdvOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outMACDV[], double outMACDVSignal[], double outMACDVHist[] )
    {
-      MacdvStream sp = new MacdvStream(this);
+      MacdvStream sp = new MacdvStream();
       RetCode retCode = macdvOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACDV, outMACDVSignal, outMACDVHist, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1673,7 +1660,7 @@
    /* Internal startIdx-anchored open behind macdvOpen (composition seam). */
    MacdvStream macdvOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod )
    {
-      MacdvStream sp = new MacdvStream(this);
+      MacdvStream sp = new MacdvStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outMACDV = new double[1];

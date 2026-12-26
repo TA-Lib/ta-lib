@@ -482,8 +482,6 @@ public partial class Core
       internal double cur_outReal;
       internal long outRangeBegIdx;
       internal int lookbackTotal;
-      internal int weights_Idx;
-      internal int maxIdx_weights;
       internal int winPos_j;
       internal int winCap_j;
       internal double[] win_j_inReal = [];
@@ -532,8 +530,6 @@ public partial class Core
          this.left = other.left;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.lookbackTotal = other.lookbackTotal;
-         this.weights_Idx = other.weights_Idx;
-         this.maxIdx_weights = other.maxIdx_weights;
          this.winPos_j = other.winPos_j;
          this.winCap_j = other.winCap_j;
          this.win_j_inReal = new double[other.win_j_inReal.Length];
@@ -673,7 +669,6 @@ public partial class Core
       int j;
       int w = 0;
       double[] weights = [];
-      int weights_Idx = 0;
       int maxIdx_weights = 0;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
@@ -697,8 +692,6 @@ public partial class Core
             return RetCode.InsufficientHistory;
          }
          sp.lookbackTotal = 0;
-         sp.weights_Idx = 0;
-         sp.maxIdx_weights = 0;
          sp.winPos_j = 0;
          sp.winCap_j = 1;
          sp.win_j_inReal = new double[1];
@@ -728,7 +721,6 @@ public partial class Core
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       weights = new double[optInTimePeriod];
       maxIdx_weights = (optInTimePeriod)-1;
-      weights_Idx = 0;
       /* Evaluate both halves independently before normalization. */
       norm = 0.0;
       for( j = 0; j < optInTimePeriod; j += 1 ) {
@@ -768,8 +760,6 @@ public partial class Core
          return RetCode.InternalError;
       }
       sp.lookbackTotal = lookbackTotal;
-      sp.weights_Idx = weights_Idx;
-      sp.maxIdx_weights = maxIdx_weights;
       sp.winPos_j = 0;
       sp.winCap_j = cap_j;
       sp.win_j_inReal = capWin_j_inReal;

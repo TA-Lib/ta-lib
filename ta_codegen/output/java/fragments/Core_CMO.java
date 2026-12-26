@@ -433,8 +433,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CmoStream {
-      private Core core;
-      private int optInTimePeriod;
       private double prevGain;
       private double prevLoss;
       private double invPeriod;
@@ -443,7 +441,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CmoStream( Core core ) { this.core = core; }
+      private CmoStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -480,8 +478,6 @@
       }
 
       private CmoStream( CmoStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.prevGain = other.prevGain;
          this.prevLoss = other.prevLoss;
          this.invPeriod = other.invPeriod;
@@ -514,7 +510,7 @@
             throw failure("CMO update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("CMO update", "inReal");
-         core.cmoStepImpl(this, inReal);
+         Core.cmoStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -564,9 +560,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -578,7 +572,7 @@
          return new CmoStream(this);
       }
    }
-   private void cmoStepImpl( CmoStream sp, double inReal )
+   private static void cmoStepImpl( CmoStream sp, double inReal )
    {
       double gainDelta;
       double tempValue1;
@@ -725,7 +719,6 @@
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.prevGain = prevGain;
       sp.prevLoss = prevLoss;
       sp.invPeriod = invPeriod;
@@ -736,7 +729,7 @@
    /* cmoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CmoStream cmoOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CmoStream sp = new CmoStream(this);
+      CmoStream sp = new CmoStream();
       RetCode retCode = cmoOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -751,7 +744,7 @@
    /* Internal startIdx-anchored open behind cmoOpen (composition seam). */
    CmoStream cmoOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      CmoStream sp = new CmoStream(this);
+      CmoStream sp = new CmoStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

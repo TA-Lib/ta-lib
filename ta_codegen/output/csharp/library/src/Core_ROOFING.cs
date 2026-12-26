@@ -561,9 +561,6 @@ public partial class Core
    /// </remarks>
    public sealed class RoofingStream
    {
-      internal Core core;
-      internal int optInLPPeriod;
-      internal int optInHPPeriod;
       internal double c0;
       internal double x1;
       internal double x2;
@@ -580,7 +577,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal RoofingStream( Core core ) { this.core = core; }
+      internal RoofingStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -617,9 +614,6 @@ public partial class Core
 
       internal RoofingStream( RoofingStream other )
       {
-         this.core = other.core;
-         this.optInLPPeriod = other.optInLPPeriod;
-         this.optInHPPeriod = other.optInHPPeriod;
          this.c0 = other.c0;
          this.x1 = other.x1;
          this.x2 = other.x2;
@@ -660,7 +654,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("ROOFING", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("ROOFING", "update", nameof(inReal));
-         core.RoofingStepImpl(this, inReal);
+         Core.RoofingStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -718,7 +712,7 @@ public partial class Core
       }
    }
 
-   private void RoofingStepImpl( RoofingStream sp, double inReal )
+   private static void RoofingStepImpl( RoofingStream sp, double inReal )
    {
       double x0;
       double hp;
@@ -871,8 +865,6 @@ public partial class Core
       outNBElement = outIdx;
       outBegIdx = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInLPPeriod = optInLPPeriod;
-      sp.optInHPPeriod = optInHPPeriod;
       sp.c0 = c0;
       sp.x1 = x1;
       sp.x2 = x2;
@@ -892,7 +884,7 @@ public partial class Core
    /* RoofingOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal RoofingStream RoofingOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInLPPeriod, int optInHPPeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      RoofingStream sp = new RoofingStream(this);
+      RoofingStream sp = new RoofingStream();
       RetCode retCode = RoofingOpenImpl(sp, inReal, startIdx, optInLPPeriod, optInHPPeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -908,7 +900,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind RoofingOpen (composition seam). */
    internal RoofingStream RoofingOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInLPPeriod, int optInHPPeriod )
    {
-      RoofingStream sp = new RoofingStream(this);
+      RoofingStream sp = new RoofingStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = RoofingOpenImpl(sp, inReal, startIdx, optInLPPeriod, optInHPPeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

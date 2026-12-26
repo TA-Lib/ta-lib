@@ -462,8 +462,6 @@ public partial class Core
    /// </remarks>
    public sealed class SwakGaussStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double c0;
       internal double a1;
       internal double a2;
@@ -473,7 +471,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal SwakGaussStream( Core core ) { this.core = core; }
+      internal SwakGaussStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -510,8 +508,6 @@ public partial class Core
 
       internal SwakGaussStream( SwakGaussStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.c0 = other.c0;
          this.a1 = other.a1;
          this.a2 = other.a2;
@@ -545,7 +541,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("SWAK_GAUSS", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("SWAK_GAUSS", "update", nameof(inReal));
-         core.SwakGaussStepImpl(this, inReal);
+         Core.SwakGaussStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -597,7 +593,7 @@ public partial class Core
       }
    }
 
-   private void SwakGaussStepImpl( SwakGaussStream sp, double inReal )
+   private static void SwakGaussStepImpl( SwakGaussStream sp, double inReal )
    {
       double y;
       /* a1*y1 stays the outermost term. y1 is the newest output, so the bar
@@ -703,7 +699,6 @@ public partial class Core
       outNBElement = outIdx;
       outBegIdx = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.c0 = c0;
       sp.a1 = a1;
       sp.a2 = a2;
@@ -716,7 +711,7 @@ public partial class Core
    /* SwakGaussOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal SwakGaussStream SwakGaussOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      SwakGaussStream sp = new SwakGaussStream(this);
+      SwakGaussStream sp = new SwakGaussStream();
       RetCode retCode = SwakGaussOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -732,7 +727,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind SwakGaussOpen (composition seam). */
    internal SwakGaussStream SwakGaussOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      SwakGaussStream sp = new SwakGaussStream(this);
+      SwakGaussStream sp = new SwakGaussStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = SwakGaussOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

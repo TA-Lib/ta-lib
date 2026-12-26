@@ -222,16 +222,13 @@ func (c *Core) DISPARITY(startIdx, endIdx int, inReal []float64, optInTimePeriod
 //
 // A stream belongs to one goroutine; [DISPARITYStream.Clone] forks it.
 type DISPARITYStream struct {
-	core            *Core
-	optInTimePeriod int32
-	optInMAType     int32
-	cur_outReal     float64
-	lookback        int32
-	windowed        int32
-	zeroRun         int32
-	sub0            *MAStream
-	outRangeBegIdx  int
-	outRangeCount   int
+	cur_outReal    float64
+	lookback       int32
+	windowed       int32
+	zeroRun        int32
+	sub0           *MAStream
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.DISPARITY]
@@ -435,8 +432,6 @@ func (c *Core) disparityOpenImpl(sp *DISPARITYStream, inReal []float64, startIdx
 	if *outNBElement < 1 {
 		return InsufficientHistory
 	}
-	sp.optInTimePeriod = optInTimePeriod
-	sp.optInMAType = optInMAType
 	sp.sub0 = sub0
 	sp.lookback = lookback
 	sp.windowed = windowed
@@ -446,7 +441,7 @@ func (c *Core) disparityOpenImpl(sp *DISPARITYStream, inReal []float64, startIdx
 }
 
 func (c *Core) disparityOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod, optInMAType int32, outBegIdx, outNBElement *int32, outReal []float64) (*DISPARITYStream, error) {
-	sp := &DISPARITYStream{core: c}
+	sp := &DISPARITYStream{}
 	if retCode := c.disparityOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -456,7 +451,7 @@ func (c *Core) disparityOpenAndFillInternal(inReal []float64, startIdx, optInTim
 }
 
 func (c *Core) disparityOpenInternal(inReal []float64, startIdx, optInTimePeriod, optInMAType int32) (*DISPARITYStream, error) {
-	sp := &DISPARITYStream{core: c}
+	sp := &DISPARITYStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.disparityOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

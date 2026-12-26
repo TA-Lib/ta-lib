@@ -562,7 +562,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdltakuriStream
    {
-      internal Core core;
       internal double BodyDojiPeriodTotal;
       internal double ShadowVeryShortPeriodTotal;
       internal double ShadowVeryLongPeriodTotal;
@@ -588,7 +587,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdltakuriStream( Core core ) { this.core = core; }
+      internal CdltakuriStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -625,7 +624,6 @@ public partial class Core
 
       internal CdltakuriStream( CdltakuriStream other )
       {
-         this.core = other.core;
          this.BodyDojiPeriodTotal = other.BodyDojiPeriodTotal;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal;
          this.ShadowVeryLongPeriodTotal = other.ShadowVeryLongPeriodTotal;
@@ -681,7 +679,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLTAKURI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLTAKURI", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdltakuriStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdltakuriStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -740,7 +738,7 @@ public partial class Core
       }
    }
 
-   private void CdltakuriStepImpl( CdltakuriStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdltakuriStepImpl( CdltakuriStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyDojiTrailingIdx;
       int ringPosL_ShadowVeryLongTrailingIdx;
@@ -1348,7 +1346,7 @@ public partial class Core
    /* CdltakuriOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdltakuriStream CdltakuriOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdltakuriStream sp = new CdltakuriStream(this);
+      CdltakuriStream sp = new CdltakuriStream();
       RetCode retCode = CdltakuriOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1364,7 +1362,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdltakuriOpen (composition seam). */
    internal CdltakuriStream CdltakuriOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdltakuriStream sp = new CdltakuriStream(this);
+      CdltakuriStream sp = new CdltakuriStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdltakuriOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

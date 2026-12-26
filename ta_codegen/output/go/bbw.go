@@ -451,16 +451,13 @@ func (c *Core) BBW(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [BBWStream.Clone] forks it.
 type BBWStream struct {
-	core            *Core
-	optInTimePeriod int32
-	optInNbDevUp    float64
-	optInNbDevDn    float64
-	optInMAType     int32
-	cur_outReal     float64
-	sub0            *MAStream
-	sub1            *VARStream
-	outRangeBegIdx  int
-	outRangeCount   int
+	optInNbDevUp   float64
+	optInNbDevDn   float64
+	cur_outReal    float64
+	sub0           *MAStream
+	sub1           *VARStream
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.BBW] reports
@@ -679,10 +676,8 @@ func (c *Core) bbwOpenImpl(sp *BBWStream, inReal []float64, startIdx, optInTimeP
 	if *outNBElement < 1 {
 		return InsufficientHistory
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.optInNbDevUp = optInNbDevUp
 	sp.optInNbDevDn = optInNbDevDn
-	sp.optInMAType = optInMAType
 	sp.sub0 = sub0
 	sp.sub1 = sub1
 	sp.cur_outReal = sc_outReal[*outNBElement-1]
@@ -690,7 +685,7 @@ func (c *Core) bbwOpenImpl(sp *BBWStream, inReal []float64, startIdx, optInTimeP
 }
 
 func (c *Core) bbwOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, optInNbDevUp, optInNbDevDn float64, optInMAType int32, outBegIdx, outNBElement *int32, outReal []float64) (*BBWStream, error) {
-	sp := &BBWStream{core: c}
+	sp := &BBWStream{}
 	if retCode := c.bbwOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -700,7 +695,7 @@ func (c *Core) bbwOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 }
 
 func (c *Core) bbwOpenInternal(inReal []float64, startIdx, optInTimePeriod int32, optInNbDevUp, optInNbDevDn float64, optInMAType int32) (*BBWStream, error) {
-	sp := &BBWStream{core: c}
+	sp := &BBWStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.bbwOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

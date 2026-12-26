@@ -281,7 +281,6 @@ func (c *Core) SAR(startIdx, endIdx int, inHigh, inLow []float64, optInAccelerat
 //
 // A stream belongs to one goroutine; [SARStream.Clone] forks it.
 type SARStream struct {
-	core              *Core
 	newHigh           float64
 	newLow            float64
 	ep                float64
@@ -656,7 +655,7 @@ func (c *Core) sarOpenImpl(sp *SARStream, inHigh, inLow []float64, startIdx int3
 }
 
 func (c *Core) sarOpenAndFillInternal(inHigh, inLow []float64, startIdx int32, optInAcceleration, optInMaximum float64, outBegIdx, outNBElement *int32, outReal []float64) (*SARStream, error) {
-	sp := &SARStream{core: c}
+	sp := &SARStream{}
 	if retCode := c.sarOpenImpl(sp, inHigh, inLow, startIdx, optInAcceleration, optInMaximum, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -666,7 +665,7 @@ func (c *Core) sarOpenAndFillInternal(inHigh, inLow []float64, startIdx int32, o
 }
 
 func (c *Core) sarOpenInternal(inHigh, inLow []float64, startIdx int32, optInAcceleration, optInMaximum float64) (*SARStream, error) {
-	sp := &SARStream{core: c}
+	sp := &SARStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.sarOpenImpl(sp, inHigh, inLow, startIdx, optInAcceleration, optInMaximum, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

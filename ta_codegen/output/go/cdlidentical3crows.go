@@ -443,7 +443,6 @@ func (c *Core) CDLIDENTICAL3CROWS(startIdx, endIdx int, inOpen, inHigh, inLow, i
 //
 // A stream belongs to one goroutine; [CDLIDENTICAL3CROWSStream.Clone] forks it.
 type CDLIDENTICAL3CROWSStream struct {
-	core                                    *Core
 	lag1_inOpen                             float64
 	lag2_inOpen                             float64
 	lag1_inHigh                             float64
@@ -1759,7 +1758,7 @@ func (c *Core) cdlidentical3crowsOpenSinkFrame(sp *CDLIDENTICAL3CROWSStream, inO
 }
 
 func (c *Core) cdlidentical3crowsOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLIDENTICAL3CROWSStream, error) {
-	sp := &CDLIDENTICAL3CROWSStream{core: c}
+	sp := &CDLIDENTICAL3CROWSStream{}
 	if retCode := c.cdlidentical3crowsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1769,7 +1768,7 @@ func (c *Core) cdlidentical3crowsOpenAndFillInternal(inOpen, inHigh, inLow, inCl
 }
 
 func (c *Core) cdlidentical3crowsOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLIDENTICAL3CROWSStream, error) {
-	sp := &CDLIDENTICAL3CROWSStream{core: c}
+	sp := &CDLIDENTICAL3CROWSStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlidentical3crowsOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

@@ -236,17 +236,12 @@ func (c *Core) STOCHRSI(startIdx, endIdx int, inReal []float64, optInTimePeriod,
 //
 // A stream belongs to one goroutine; [STOCHRSIStream.Clone] forks it.
 type STOCHRSIStream struct {
-	core              *Core
-	optInTimePeriod   int32
-	optInFastK_Period int32
-	optInFastD_Period int32
-	optInFastD_MAType int32
-	cur_outFastK      float64
-	cur_outFastD      float64
-	sub0              *RSIStream
-	sub1              *STOCHFStream
-	outRangeBegIdx    int
-	outRangeCount     int
+	cur_outFastK   float64
+	cur_outFastD   float64
+	sub0           *RSIStream
+	sub1           *STOCHFStream
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.STOCHRSI]
@@ -421,10 +416,6 @@ func (c *Core) stochrsiOpenImpl(sp *STOCHRSIStream, inReal []float64, startIdx, 
 	if *outNBElement < 1 {
 		return InsufficientHistory
 	}
-	sp.optInTimePeriod = optInTimePeriod
-	sp.optInFastK_Period = optInFastK_Period
-	sp.optInFastD_Period = optInFastD_Period
-	sp.optInFastD_MAType = optInFastD_MAType
 	sp.sub0 = sub0
 	sp.sub1 = sub1
 	sp.cur_outFastK = sc_outFastK[*outNBElement-1]
@@ -433,7 +424,7 @@ func (c *Core) stochrsiOpenImpl(sp *STOCHRSIStream, inReal []float64, startIdx, 
 }
 
 func (c *Core) stochrsiOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType int32, outBegIdx, outNBElement *int32, outFastK, outFastD []float64) (*STOCHRSIStream, error) {
-	sp := &STOCHRSIStream{core: c}
+	sp := &STOCHRSIStream{}
 	if retCode := c.stochrsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -443,7 +434,7 @@ func (c *Core) stochrsiOpenAndFillInternal(inReal []float64, startIdx, optInTime
 }
 
 func (c *Core) stochrsiOpenInternal(inReal []float64, startIdx, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType int32) (*STOCHRSIStream, error) {
-	sp := &STOCHRSIStream{core: c}
+	sp := &STOCHRSIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outFastK [1]float64
 	var sink_outFastD [1]float64

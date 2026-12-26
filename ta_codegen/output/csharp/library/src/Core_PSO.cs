@@ -790,9 +790,6 @@ public partial class Core
    /// </remarks>
    public sealed class PsoStream
    {
-      internal Core core;
-      internal int optInFastK_Period;
-      internal int optInEMAPeriod;
       internal double emaK;
       internal double emaBeta;
       internal double highest;
@@ -812,7 +809,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal PsoStream( Core core ) { this.core = core; }
+      internal PsoStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -849,9 +846,6 @@ public partial class Core
 
       internal PsoStream( PsoStream other )
       {
-         this.core = other.core;
-         this.optInFastK_Period = other.optInFastK_Period;
-         this.optInEMAPeriod = other.optInEMAPeriod;
          this.emaK = other.emaK;
          this.emaBeta = other.emaBeta;
          this.highest = other.highest;
@@ -900,7 +894,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("PSO", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("PSO", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.PsoStepImpl(this, inHigh, inLow, inClose);
+         Core.PsoStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1003,7 +997,7 @@ public partial class Core
       }
    }
 
-   private void PsoStepImpl( PsoStream sp, double inHigh, double inLow, double inClose )
+   private static void PsoStepImpl( PsoStream sp, double inHigh, double inLow, double inClose )
    {
       double tmp;
       double fastK;
@@ -1376,8 +1370,6 @@ public partial class Core
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
          capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
-      sp.optInFastK_Period = optInFastK_Period;
-      sp.optInEMAPeriod = optInEMAPeriod;
       sp.emaK = emaK;
       sp.emaBeta = emaBeta;
       sp.highest = highest;
@@ -1400,7 +1392,7 @@ public partial class Core
    /* PsoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal PsoStream PsoOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInFastK_Period, int optInEMAPeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      PsoStream sp = new PsoStream(this);
+      PsoStream sp = new PsoStream();
       RetCode retCode = PsoOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInEMAPeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1416,7 +1408,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind PsoOpen (composition seam). */
    internal PsoStream PsoOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInFastK_Period, int optInEMAPeriod )
    {
-      PsoStream sp = new PsoStream(this);
+      PsoStream sp = new PsoStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = PsoOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInEMAPeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

@@ -484,12 +484,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class KdjStream {
-      private Core core;
-      private int optInFastK_Period;
-      private int optInSlowK_Period;
-      private MAType optInSlowK_MAType;
-      private int optInSlowD_Period;
-      private MAType optInSlowD_MAType;
       private double cur_outK;
       private double cur_outD;
       private double cur_outJ;
@@ -497,7 +491,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private KdjStream( Core core ) { this.core = core; }
+      private KdjStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -534,12 +528,6 @@
       }
 
       private KdjStream( KdjStream other ) {
-         this.core = other.core;
-         this.optInFastK_Period = other.optInFastK_Period;
-         this.optInSlowK_Period = other.optInSlowK_Period;
-         this.optInSlowK_MAType = other.optInSlowK_MAType;
-         this.optInSlowD_Period = other.optInSlowD_Period;
-         this.optInSlowD_MAType = other.optInSlowD_MAType;
          this.cur_outK = other.cur_outK;
          this.cur_outD = other.cur_outD;
          this.cur_outJ = other.cur_outJ;
@@ -572,7 +560,7 @@
          requireArgument("KDJ update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("KDJ update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.kdjStepImpl(this, inHigh, inLow, inClose);
+         Core.kdjStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.k = this.cur_outK;
          out.d = this.cur_outD;
@@ -624,9 +612,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -662,7 +648,7 @@
       /** Divergence line, three parts K less two parts D. */
       public double j;
    }
-   private void kdjStepImpl( KdjStream sp, double inHigh, double inLow, double inClose )
+   private static void kdjStepImpl( KdjStream sp, double inHigh, double inLow, double inClose )
    {
       double cur_outK = 0.0;
       double cur_outD = 0.0;
@@ -754,11 +740,6 @@
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInFastK_Period = optInFastK_Period;
-      sp.optInSlowK_Period = optInSlowK_Period;
-      sp.optInSlowK_MAType = optInSlowK_MAType;
-      sp.optInSlowD_Period = optInSlowD_Period;
-      sp.optInSlowD_MAType = optInSlowD_MAType;
       sp.sub0 = sub0;
       sp.cur_outK = sc_outK[outNBElement.value - 1];
       sp.cur_outD = sc_outD[outNBElement.value - 1];
@@ -768,7 +749,7 @@
    /* kdjOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    KdjStream kdjOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType, MInteger outBegIdx, MInteger outNBElement, double outK[], double outD[], double outJ[] )
    {
-      KdjStream sp = new KdjStream(this);
+      KdjStream sp = new KdjStream();
       RetCode retCode = kdjOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outK, outD, outJ, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -783,7 +764,7 @@
    /* Internal startIdx-anchored open behind kdjOpen (composition seam). */
    KdjStream kdjOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType )
    {
-      KdjStream sp = new KdjStream(this);
+      KdjStream sp = new KdjStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outK = new double[1];

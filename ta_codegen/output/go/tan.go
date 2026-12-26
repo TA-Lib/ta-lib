@@ -122,7 +122,6 @@ func (c *Core) TAN(startIdx, endIdx int, inReal, outReal []float64) (OutRange, e
 //
 // A stream belongs to one goroutine; [TANStream.Clone] forks it.
 type TANStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -208,7 +207,7 @@ func (c *Core) tanOpenImpl(sp *TANStream, inReal []float64, startIdx int32, outB
 }
 
 func (c *Core) tanOpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*TANStream, error) {
-	sp := &TANStream{core: c}
+	sp := &TANStream{}
 	if retCode := c.tanOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -218,7 +217,7 @@ func (c *Core) tanOpenAndFillInternal(inReal []float64, startIdx int32, outBegId
 }
 
 func (c *Core) tanOpenInternal(inReal []float64, startIdx int32) (*TANStream, error) {
-	sp := &TANStream{core: c}
+	sp := &TANStream{}
 	anchor := startIdx
 	if n := len(inReal); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

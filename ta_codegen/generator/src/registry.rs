@@ -148,6 +148,11 @@ impl Registry {
         self.defs.get(key)
     }
 
+    /// An indicator with its body, resolved for `lang`, parsed at every call.
+    pub(crate) fn with_body(&self, key: &str, lang: Lang) -> Option<crate::ir::FuncDef> {
+        crate::streaming::load_resolved(&self.base_dir, key, lang)
+    }
+
     /// The output names of an indicator in signature order (empty if unknown).
     pub(crate) fn callee_outputs(&self, key: &str) -> &[String] {
         self.callee_out_names.get(key).map_or(&[][..], Vec::as_slice)

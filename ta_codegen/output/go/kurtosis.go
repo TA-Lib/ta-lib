@@ -297,8 +297,6 @@ func (c *Core) KURTOSIS(startIdx, endIdx int, inReal []float64, optInTimePeriod 
 //
 // A stream belongs to one goroutine; [KURTOSISStream.Clone] forks it.
 type KURTOSISStream struct {
-	core                   *Core
-	optInTimePeriod        int32
 	shift                  float64
 	total1                 float64
 	total2                 float64
@@ -806,7 +804,6 @@ func (c *Core) kurtosisOpenImpl(sp *KURTOSISStream, inReal []float64, startIdx, 
 	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
 		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.shift = shift
 	sp.total1 = total1
 	sp.total2 = total2
@@ -1075,7 +1072,6 @@ func (c *Core) kurtosisOpenSinkFrame(sp *KURTOSISStream, inReal []float64, start
 	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
 		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.shift = shift
 	sp.total1 = total1
 	sp.total2 = total2
@@ -1100,7 +1096,7 @@ func (c *Core) kurtosisOpenSinkFrame(sp *KURTOSISStream, inReal []float64, start
 }
 
 func (c *Core) kurtosisOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*KURTOSISStream, error) {
-	sp := &KURTOSISStream{core: c}
+	sp := &KURTOSISStream{}
 	if retCode := c.kurtosisOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1110,7 +1106,7 @@ func (c *Core) kurtosisOpenAndFillInternal(inReal []float64, startIdx, optInTime
 }
 
 func (c *Core) kurtosisOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*KURTOSISStream, error) {
-	sp := &KURTOSISStream{core: c}
+	sp := &KURTOSISStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.kurtosisOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {

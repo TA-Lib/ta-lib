@@ -451,7 +451,6 @@ public partial class Core
    /// </remarks>
    public sealed class ChopStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double logPeriod;
       internal int winPos_i;
@@ -463,7 +462,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal ChopStream( Core core ) { this.core = core; }
+      internal ChopStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -500,7 +499,6 @@ public partial class Core
 
       internal ChopStream( ChopStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.logPeriod = other.logPeriod;
          this.winPos_i = other.winPos_i;
@@ -541,7 +539,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CHOP", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CHOP", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.ChopStepImpl(this, inHigh, inLow, inClose);
+         Core.ChopStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outReal;
       }
@@ -639,7 +637,7 @@ public partial class Core
       }
    }
 
-   private void ChopStepImpl( ChopStream sp, double inHigh, double inLow, double inClose )
+   private static void ChopStepImpl( ChopStream sp, double inHigh, double inLow, double inClose )
    {
       int i;
       double highest;
@@ -804,7 +802,7 @@ public partial class Core
    /* ChopOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal ChopStream ChopOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      ChopStream sp = new ChopStream(this);
+      ChopStream sp = new ChopStream();
       RetCode retCode = ChopOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -820,7 +818,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind ChopOpen (composition seam). */
    internal ChopStream ChopOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod )
    {
-      ChopStream sp = new ChopStream(this);
+      ChopStream sp = new ChopStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = ChopOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

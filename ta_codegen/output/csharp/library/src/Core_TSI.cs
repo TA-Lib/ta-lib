@@ -681,9 +681,6 @@ public partial class Core
    /// </remarks>
    public sealed class TsiStream
    {
-      internal Core core;
-      internal int optInFirstPeriod;
-      internal int optInSecondPeriod;
       internal double betaFirst;
       internal double betaSecond;
       internal double emaFirstNum;
@@ -695,7 +692,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal TsiStream( Core core ) { this.core = core; }
+      internal TsiStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -732,9 +729,6 @@ public partial class Core
 
       internal TsiStream( TsiStream other )
       {
-         this.core = other.core;
-         this.optInFirstPeriod = other.optInFirstPeriod;
-         this.optInSecondPeriod = other.optInSecondPeriod;
          this.betaFirst = other.betaFirst;
          this.betaSecond = other.betaSecond;
          this.emaFirstNum = other.emaFirstNum;
@@ -770,7 +764,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("TSI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("TSI", "update", nameof(inReal));
-         core.TsiStepImpl(this, inReal);
+         Core.TsiStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -833,7 +827,7 @@ public partial class Core
       }
    }
 
-   private void TsiStepImpl( TsiStream sp, double inReal )
+   private static void TsiStepImpl( TsiStream sp, double inReal )
    {
       double mom;
       double absMom;
@@ -1060,8 +1054,6 @@ public partial class Core
       }
       outNBElement = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInFirstPeriod = optInFirstPeriod;
-      sp.optInSecondPeriod = optInSecondPeriod;
       sp.betaFirst = betaFirst;
       sp.betaSecond = betaSecond;
       sp.emaFirstNum = emaFirstNum;
@@ -1076,7 +1068,7 @@ public partial class Core
    /* TsiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal TsiStream TsiOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInFirstPeriod, int optInSecondPeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      TsiStream sp = new TsiStream(this);
+      TsiStream sp = new TsiStream();
       RetCode retCode = TsiOpenImpl(sp, inReal, startIdx, optInFirstPeriod, optInSecondPeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1092,7 +1084,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind TsiOpen (composition seam). */
    internal TsiStream TsiOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInFirstPeriod, int optInSecondPeriod )
    {
-      TsiStream sp = new TsiStream(this);
+      TsiStream sp = new TsiStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = TsiOpenImpl(sp, inReal, startIdx, optInFirstPeriod, optInSecondPeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

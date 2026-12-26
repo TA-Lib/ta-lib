@@ -247,14 +247,13 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class ObvStream {
-      private Core core;
       private double prevReal;
       private double prevOBV;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private ObvStream( Core core ) { this.core = core; }
+      private ObvStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -291,7 +290,6 @@
       }
 
       private ObvStream( ObvStream other ) {
-         this.core = other.core;
          this.prevReal = other.prevReal;
          this.prevOBV = other.prevOBV;
          this.cur_outReal = other.cur_outReal;
@@ -322,7 +320,7 @@
             throw failure("OBV update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("OBV update", !Double.isFinite(inReal) ? "inReal" : "inVolume");
-         core.obvStepImpl(this, inReal, inVolume);
+         Core.obvStepImpl(this, inReal, inVolume);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -364,9 +362,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -378,7 +374,7 @@
          return new ObvStream(this);
       }
    }
-   private void obvStepImpl( ObvStream sp, double inReal, double inVolume )
+   private static void obvStepImpl( ObvStream sp, double inReal, double inVolume )
    {
       double tempReal;
       tempReal = inReal;
@@ -426,7 +422,7 @@
    /* obvOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    ObvStream obvOpenAndFillInternal( double inReal[], double inVolume[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      ObvStream sp = new ObvStream(this);
+      ObvStream sp = new ObvStream();
       RetCode retCode = obvOpenImpl(sp, inReal, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -441,7 +437,7 @@
    /* Internal startIdx-anchored open behind obvOpen (composition seam). */
    ObvStream obvOpenInternal( double inReal[], double inVolume[], int startIdx )
    {
-      ObvStream sp = new ObvStream(this);
+      ObvStream sp = new ObvStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

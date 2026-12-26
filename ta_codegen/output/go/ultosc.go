@@ -452,7 +452,6 @@ func (c *Core) ULTOSC(startIdx, endIdx int, inHigh, inLow, inClose []float64, op
 //
 // A stream belongs to one goroutine; [ULTOSCStream.Clone] forks it.
 type ULTOSCStream struct {
-	core                      *Core
 	lag1_inClose              float64
 	outRangeBegIdx            int
 	outRangeCount             int
@@ -471,7 +470,6 @@ type ULTOSCStream struct {
 	trailingPos3              int32
 	nullRun                   int32
 	term_Idx                  int32
-	maxIdx_term               int32
 	cb_term_closeMinusTrueLow []float64
 	cb_term_trueRange         []float64
 	cur_outReal               float64
@@ -1097,7 +1095,6 @@ func (c *Core) ultoscOpenImpl(sp *ULTOSCStream, inHigh, inLow, inClose []float64
 	sp.trailingPos3 = trailingPos3
 	sp.nullRun = nullRun
 	sp.term_Idx = term_Idx
-	sp.maxIdx_term = maxIdx_term
 	sp.lag1_inClose = inClose[historyLen-1]
 	sp.cb_term_closeMinusTrueLow = term_closeMinusTrueLow
 	sp.cb_term_trueRange = term_trueRange
@@ -1106,7 +1103,7 @@ func (c *Core) ultoscOpenImpl(sp *ULTOSCStream, inHigh, inLow, inClose []float64
 }
 
 func (c *Core) ultoscOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3 int32, outBegIdx, outNBElement *int32, outReal []float64) (*ULTOSCStream, error) {
-	sp := &ULTOSCStream{core: c}
+	sp := &ULTOSCStream{}
 	if retCode := c.ultoscOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1116,7 +1113,7 @@ func (c *Core) ultoscOpenAndFillInternal(inHigh, inLow, inClose []float64, start
 }
 
 func (c *Core) ultoscOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3 int32) (*ULTOSCStream, error) {
-	sp := &ULTOSCStream{core: c}
+	sp := &ULTOSCStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.ultoscOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

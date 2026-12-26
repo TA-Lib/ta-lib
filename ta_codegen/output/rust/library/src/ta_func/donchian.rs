@@ -499,9 +499,9 @@ pub struct DonchianStream {
 #[derive(Debug, Clone)]
 struct DonchianStreamState {
     lowest: f64,
-    x_inHigh: Vec<f64>,
+    x_inHigh: Box<[f64]>,
     highest: f64,
-    x_inLow: Vec<f64>,
+    x_inLow: Box<[f64]>,
     cur_outRealUpperBand: f64,
     cur_outRealMiddleBand: f64,
     cur_outRealLowerBand: f64,
@@ -524,8 +524,8 @@ struct DonchianStreamState {
     i: i32,
     today: i32,
     xMask: i32,
-    x_inHigh: Vec<f64>,
-    x_inLow: Vec<f64>,
+    x_inHigh: Box<[f64]>,
+    x_inLow: Box<[f64]>,
     cur_outRealUpperBand: f64,
     cur_outRealMiddleBand: f64,
     cur_outRealLowerBand: f64,
@@ -711,8 +711,8 @@ impl Core {
             cur_outRealMiddleBand: outRealMiddleBand[(*outNBElement - 1) * outStride],
             cur_outRealLowerBand: outRealLowerBand[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
-            x_inHigh,
-            x_inLow,
+            x_inHigh: x_inHigh.into_boxed_slice(),
+            x_inLow: x_inLow.into_boxed_slice(),
         };
         Ok(DonchianStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

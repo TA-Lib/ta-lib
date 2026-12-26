@@ -275,7 +275,7 @@ struct SumStreamState {
     ringPos_trailingIdx: usize,
     cur_outReal: f64,
     ringCap_trailingIdx: usize,
-    ring_trailingIdx_inReal: Vec<f64>,
+    ring_trailingIdx_inReal: Box<[f64]>,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -284,7 +284,7 @@ struct SumStreamState {
     periodTotal: f64,
     ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
-    ring_trailingIdx_inReal: Vec<f64>,
+    ring_trailingIdx_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -391,7 +391,7 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             ringPos_trailingIdx: 0_usize,
             ringCap_trailingIdx: cap_trailingIdx as usize,
-            ring_trailingIdx_inReal,
+            ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
         };
         Ok(SumStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

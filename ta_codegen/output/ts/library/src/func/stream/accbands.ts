@@ -168,6 +168,7 @@ export class AccbandsStream {
     let tempUpper = 0;
     let tempLower = 0;
     let tempReal = 0;
+    let flatTotal = 0;
     let sumUpper = 0;
     let sumMiddle = 0;
     let sumLower = 0;
@@ -199,6 +200,14 @@ export class AccbandsStream {
     cur_outRealUpperBand = sumUpper / sp.optInTimePeriod;
     cur_outRealMiddleBand = sumMiddle / sp.optInTimePeriod;
     cur_outRealLowerBand = sumLower / sp.optInTimePeriod;
+    if (tempUpper <= tempLower) {
+      flatTotal = tempUpper * sp.optInTimePeriod;
+      if (Math.abs(sumUpper - flatTotal) + Math.abs(sumMiddle - flatTotal) + Math.abs(sumLower - flatTotal) <= 4e-12 * Math.abs(flatTotal)) {
+        cur_outRealUpperBand = tempUpper;
+        cur_outRealMiddleBand = tempUpper;
+        cur_outRealLowerBand = tempUpper;
+      }
+    }
     if (out === undefined) {
       out = new AccbandsOut();
     }
@@ -492,6 +501,7 @@ function accbandsStepImpl(sp: AccbandsStream, inHigh: number, inLow: number, inC
   let tempUpper = 0;
   let tempLower = 0;
   let tempReal = 0;
+  let flatTotal = 0;
   let sumUpper = 0;
   let sumMiddle = 0;
   let sumLower = 0;
@@ -525,6 +535,14 @@ function accbandsStepImpl(sp: AccbandsStream, inHigh: number, inLow: number, inC
   sp.cur_outRealUpperBand = sumUpper / sp.optInTimePeriod;
   sp.cur_outRealMiddleBand = sumMiddle / sp.optInTimePeriod;
   sp.cur_outRealLowerBand = sumLower / sp.optInTimePeriod;
+  if (tempUpper <= tempLower) {
+    flatTotal = tempUpper * sp.optInTimePeriod;
+    if (Math.abs(sumUpper - flatTotal) + Math.abs(sumMiddle - flatTotal) + Math.abs(sumLower - flatTotal) <= 4e-12 * Math.abs(flatTotal)) {
+      sp.cur_outRealUpperBand = tempUpper;
+      sp.cur_outRealMiddleBand = tempUpper;
+      sp.cur_outRealLowerBand = tempUpper;
+    }
+  }
   ringCapL_trailingIdx = sp.ringCap_trailingIdx;
   ringPosL_trailingIdx = sp.ringPos_trailingIdx;
   sp.ring_trailingIdx_inHigh[ringPosL_trailingIdx] = inHigh;
@@ -559,6 +577,7 @@ function accbandsOpenImpl(
   let trailingMiddle = 0;
   let trailingLower = 0;
   let tempReal = 0;
+  let flatTotal = 0;
   let sumUpper = 0;
   let sumMiddle = 0;
   let sumLower = 0;
@@ -612,17 +631,21 @@ function accbandsOpenImpl(
   periodTotalMiddle = 0.0;
   periodTotalLower = 0.0;
   trailingIdx = startIdx - lookbackTotal;
+  tempUpper = 0.0;
+  tempLower = 0.0;
   i = trailingIdx;
   while (i <= startIdx) {
     tempReal = inHigh[i] + inLow[i];
     if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i])))) {
       tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
-      periodTotalUpper += inHigh[i] * (1 + tempReal);
-      periodTotalLower += inLow[i] * (1 - tempReal);
+      tempUpper = inHigh[i] * (1 + tempReal);
+      tempLower = inLow[i] * (1 - tempReal);
     } else {
-      periodTotalUpper += inHigh[i];
-      periodTotalLower += inLow[i];
+      tempUpper = inHigh[i];
+      tempLower = inLow[i];
     }
+    periodTotalUpper += tempUpper;
+    periodTotalLower += tempLower;
     periodTotalMiddle += inClose[i];
     i = i + 1;
   }
@@ -630,6 +653,14 @@ function accbandsOpenImpl(
   outRealUpperBand[((outIdx * outStride) | 0)] = periodTotalUpper / optInTimePeriod;
   outRealMiddleBand[((outIdx * outStride) | 0)] = periodTotalMiddle / optInTimePeriod;
   outRealLowerBand[((outIdx * outStride) | 0)] = periodTotalLower / optInTimePeriod;
+  if (tempUpper <= tempLower) {
+    flatTotal = tempUpper * optInTimePeriod;
+    if (Math.abs(periodTotalUpper - flatTotal) + Math.abs(periodTotalMiddle - flatTotal) + Math.abs(periodTotalLower - flatTotal) <= 4e-12 * Math.abs(flatTotal)) {
+      outRealUpperBand[((outIdx * outStride) | 0)] = tempUpper;
+      outRealMiddleBand[((outIdx * outStride) | 0)] = tempUpper;
+      outRealLowerBand[((outIdx * outStride) | 0)] = tempUpper;
+    }
+  }
   outIdx += 1;
   tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
   if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[trailingIdx]) + Math.abs(inLow[trailingIdx])))) {
@@ -723,6 +754,14 @@ function accbandsOpenImpl(
     outRealUpperBand[((outIdx * outStride) | 0)] = sumUpper / optInTimePeriod;
     outRealMiddleBand[((outIdx * outStride) | 0)] = sumMiddle / optInTimePeriod;
     outRealLowerBand[((outIdx * outStride) | 0)] = sumLower / optInTimePeriod;
+    if (tempUpper <= tempLower) {
+      flatTotal = tempUpper * optInTimePeriod;
+      if (Math.abs(sumUpper - flatTotal) + Math.abs(sumMiddle - flatTotal) + Math.abs(sumLower - flatTotal) <= 4e-12 * Math.abs(flatTotal)) {
+        outRealUpperBand[((outIdx * outStride) | 0)] = tempUpper;
+        outRealMiddleBand[((outIdx * outStride) | 0)] = tempUpper;
+        outRealLowerBand[((outIdx * outStride) | 0)] = tempUpper;
+      }
+    }
     outIdx = outIdx + 1;
   }
   outBegIdx.value = startIdx;

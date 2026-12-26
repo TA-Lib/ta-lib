@@ -340,7 +340,6 @@ func (c *Core) CDLMORNINGDOJISTAR(startIdx, endIdx int, inOpen, inHigh, inLow, i
 //
 // A stream belongs to one goroutine; [CDLMORNINGDOJISTARStream.Clone] forks it.
 type CDLMORNINGDOJISTARStream struct {
-	core                              *Core
 	lag1_inOpen                       float64
 	lag2_inOpen                       float64
 	lag1_inHigh                       float64
@@ -1246,7 +1245,7 @@ func (c *Core) cdlmorningdojistarOpenSinkFrame(sp *CDLMORNINGDOJISTARStream, inO
 }
 
 func (c *Core) cdlmorningdojistarOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, optInPenetration float64, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLMORNINGDOJISTARStream, error) {
-	sp := &CDLMORNINGDOJISTARStream{core: c}
+	sp := &CDLMORNINGDOJISTARStream{}
 	if retCode := c.cdlmorningdojistarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1256,7 +1255,7 @@ func (c *Core) cdlmorningdojistarOpenAndFillInternal(inOpen, inHigh, inLow, inCl
 }
 
 func (c *Core) cdlmorningdojistarOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, optInPenetration float64) (*CDLMORNINGDOJISTARStream, error) {
-	sp := &CDLMORNINGDOJISTARStream{core: c}
+	sp := &CDLMORNINGDOJISTARStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlmorningdojistarOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

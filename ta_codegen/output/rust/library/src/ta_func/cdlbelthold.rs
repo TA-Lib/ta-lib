@@ -517,10 +517,10 @@ struct CdlbeltholdStreamState {
     ringPos_BodyLongTrailingIdx: usize,
     ShadowVeryShortPeriodTotal: f64,
     ringCap_BodyLongTrailingIdx: usize,
-    ring_BodyLongTrailingIdx_derived: Vec<f64>,
+    ring_BodyLongTrailingIdx_derived: Box<[f64]>,
     ringPos_ShadowVeryShortTrailingIdx: usize,
     ringCap_ShadowVeryShortTrailingIdx: usize,
-    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
+    ring_ShadowVeryShortTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -531,10 +531,10 @@ struct CdlbeltholdStreamState {
     ShadowVeryShortPeriodTotal: f64,
     ringPos_BodyLongTrailingIdx: usize,
     ringCap_BodyLongTrailingIdx: usize,
-    ring_BodyLongTrailingIdx_derived: Vec<f64>,
+    ring_BodyLongTrailingIdx_derived: Box<[f64]>,
     ringPos_ShadowVeryShortTrailingIdx: usize,
     ringCap_ShadowVeryShortTrailingIdx: usize,
-    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
+    ring_ShadowVeryShortTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -882,10 +882,10 @@ impl Core {
                 cur_outInteger: outInteger[0],
                 ringPos_BodyLongTrailingIdx: 0_usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlbeltholdStream { cs_body_long: self.candle_settings.body_long, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1028,10 +1028,10 @@ impl Core {
                 cur_outInteger: outInteger[0],
                 ringPos_BodyLongTrailingIdx: 0_usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlbeltholdStream { cs_body_long: self.candle_settings.body_long, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }
@@ -1229,10 +1229,10 @@ impl Core {
                 cur_outInteger: outInteger[*outNBElement - 1],
                 ringPos_BodyLongTrailingIdx: 0_usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlbeltholdStream { cs_body_long: self.candle_settings.body_long, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1389,10 +1389,10 @@ impl Core {
                 cur_outInteger: outInteger[*outNBElement - 1],
                 ringPos_BodyLongTrailingIdx: 0_usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlbeltholdStream { cs_body_long: self.candle_settings.body_long, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }

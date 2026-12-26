@@ -628,14 +628,14 @@ struct CdlinvertedhammerStreamState {
     BodyPeriodTotal: f64,
     ringCap_BodyTrailingIdx: usize,
     ShadowLongPeriodTotal: f64,
-    ring_BodyTrailingIdx_derived: Vec<f64>,
+    ring_BodyTrailingIdx_derived: Box<[f64]>,
     ShadowVeryShortPeriodTotal: f64,
     ringPos_ShadowLongTrailingIdx: usize,
     ringCap_ShadowLongTrailingIdx: usize,
-    ring_ShadowLongTrailingIdx_derived: Vec<f64>,
+    ring_ShadowLongTrailingIdx_derived: Box<[f64]>,
     ringPos_ShadowVeryShortTrailingIdx: usize,
     ringCap_ShadowVeryShortTrailingIdx: usize,
-    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
+    ring_ShadowVeryShortTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -649,13 +649,13 @@ struct CdlinvertedhammerStreamState {
     lag1_inClose: f64,
     ringPos_BodyTrailingIdx: usize,
     ringCap_BodyTrailingIdx: usize,
-    ring_BodyTrailingIdx_derived: Vec<f64>,
+    ring_BodyTrailingIdx_derived: Box<[f64]>,
     ringPos_ShadowLongTrailingIdx: usize,
     ringCap_ShadowLongTrailingIdx: usize,
-    ring_ShadowLongTrailingIdx_derived: Vec<f64>,
+    ring_ShadowLongTrailingIdx_derived: Box<[f64]>,
     ringPos_ShadowVeryShortTrailingIdx: usize,
     ringCap_ShadowVeryShortTrailingIdx: usize,
-    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
+    ring_ShadowVeryShortTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -1129,13 +1129,13 @@ impl Core {
                 lag1_inClose: inClose[historyLen - 1],
                 ringPos_BodyTrailingIdx: 0_usize,
                 ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as usize,
-                ring_BodyTrailingIdx_derived,
+                ring_BodyTrailingIdx_derived: ring_BodyTrailingIdx_derived.into_boxed_slice(),
                 ringPos_ShadowLongTrailingIdx: 0_usize,
                 ringCap_ShadowLongTrailingIdx: cap_ShadowLongTrailingIdx as usize,
-                ring_ShadowLongTrailingIdx_derived,
+                ring_ShadowLongTrailingIdx_derived: ring_ShadowLongTrailingIdx_derived.into_boxed_slice(),
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlinvertedhammerStream { cs_body_short: self.candle_settings.body_short, cs_shadow_long: self.candle_settings.shadow_long, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1334,13 +1334,13 @@ impl Core {
                 lag1_inClose: inClose[historyLen - 1],
                 ringPos_BodyTrailingIdx: 0_usize,
                 ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as usize,
-                ring_BodyTrailingIdx_derived,
+                ring_BodyTrailingIdx_derived: ring_BodyTrailingIdx_derived.into_boxed_slice(),
                 ringPos_ShadowLongTrailingIdx: 0_usize,
                 ringCap_ShadowLongTrailingIdx: cap_ShadowLongTrailingIdx as usize,
-                ring_ShadowLongTrailingIdx_derived,
+                ring_ShadowLongTrailingIdx_derived: ring_ShadowLongTrailingIdx_derived.into_boxed_slice(),
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlinvertedhammerStream { cs_body_short: self.candle_settings.body_short, cs_shadow_long: self.candle_settings.shadow_long, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }
@@ -1610,13 +1610,13 @@ impl Core {
                 lag1_inClose: inClose[historyLen - 1],
                 ringPos_BodyTrailingIdx: 0_usize,
                 ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as usize,
-                ring_BodyTrailingIdx_derived,
+                ring_BodyTrailingIdx_derived: ring_BodyTrailingIdx_derived.into_boxed_slice(),
                 ringPos_ShadowLongTrailingIdx: 0_usize,
                 ringCap_ShadowLongTrailingIdx: cap_ShadowLongTrailingIdx as usize,
-                ring_ShadowLongTrailingIdx_derived,
+                ring_ShadowLongTrailingIdx_derived: ring_ShadowLongTrailingIdx_derived.into_boxed_slice(),
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlinvertedhammerStream { cs_body_short: self.candle_settings.body_short, cs_shadow_long: self.candle_settings.shadow_long, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1840,13 +1840,13 @@ impl Core {
                 lag1_inClose: inClose[historyLen - 1],
                 ringPos_BodyTrailingIdx: 0_usize,
                 ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as usize,
-                ring_BodyTrailingIdx_derived,
+                ring_BodyTrailingIdx_derived: ring_BodyTrailingIdx_derived.into_boxed_slice(),
                 ringPos_ShadowLongTrailingIdx: 0_usize,
                 ringCap_ShadowLongTrailingIdx: cap_ShadowLongTrailingIdx as usize,
-                ring_ShadowLongTrailingIdx_derived,
+                ring_ShadowLongTrailingIdx_derived: ring_ShadowLongTrailingIdx_derived.into_boxed_slice(),
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlinvertedhammerStream { cs_body_short: self.candle_settings.body_short, cs_shadow_long: self.candle_settings.shadow_long, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }

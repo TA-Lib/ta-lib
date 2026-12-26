@@ -354,8 +354,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class MinindexStream {
-      private Core core;
-      private int optInTimePeriod;
       private double lowest;
       private int trailingIdx;
       private int lowestIdx;
@@ -367,7 +365,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MinindexStream( Core core ) { this.core = core; }
+      private MinindexStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -404,8 +402,6 @@
       }
 
       private MinindexStream( MinindexStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.trailingIdx = other.trailingIdx;
          this.lowestIdx = other.lowestIdx;
@@ -441,7 +437,7 @@
             throw failure("MININDEX update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MININDEX update", "inReal");
-         core.minindexStepImpl(this, inReal);
+         Core.minindexStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -498,9 +494,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -512,7 +506,7 @@
          return new MinindexStream(this);
       }
    }
-   private void minindexStepImpl( MinindexStream sp, double inReal )
+   private static void minindexStepImpl( MinindexStream sp, double inReal )
    {
       double tmp;
       sp.x_inReal[sp.today & sp.xMask] = inReal;
@@ -626,7 +620,6 @@
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lowest = lowest;
       sp.trailingIdx = trailingIdx;
       sp.lowestIdx = lowestIdx;
@@ -640,7 +633,7 @@
    /* minindexOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MinindexStream minindexOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      MinindexStream sp = new MinindexStream(this);
+      MinindexStream sp = new MinindexStream();
       RetCode retCode = minindexOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -655,7 +648,7 @@
    /* Internal startIdx-anchored open behind minindexOpen (composition seam). */
    MinindexStream minindexOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      MinindexStream sp = new MinindexStream(this);
+      MinindexStream sp = new MinindexStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];

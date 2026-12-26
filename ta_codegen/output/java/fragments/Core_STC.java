@@ -1099,10 +1099,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class StcStream {
-      private Core core;
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
-      private int optInCyclePeriod;
       private double prevFast;
       private double prevSlow;
       private double fastK;
@@ -1121,15 +1117,7 @@
       private int lineRing_Idx;
       private int pfRing_Idx;
       private int maxIdx_lineRing;
-      private int lineSufHi_Idx;
-      private int maxIdx_lineSufHi;
-      private int lineSufLo_Idx;
-      private int maxIdx_lineSufLo;
       private int maxIdx_pfRing;
-      private int pfSufHi_Idx;
-      private int maxIdx_pfSufHi;
-      private int pfSufLo_Idx;
-      private int maxIdx_pfSufLo;
       private double[] cb_lineRing;
       private double[] cb_lineSufHi;
       private double[] cb_lineSufLo;
@@ -1140,7 +1128,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private StcStream( Core core ) { this.core = core; }
+      private StcStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -1177,10 +1165,6 @@
       }
 
       private StcStream( StcStream other ) {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInCyclePeriod = other.optInCyclePeriod;
          this.prevFast = other.prevFast;
          this.prevSlow = other.prevSlow;
          this.fastK = other.fastK;
@@ -1199,15 +1183,7 @@
          this.lineRing_Idx = other.lineRing_Idx;
          this.pfRing_Idx = other.pfRing_Idx;
          this.maxIdx_lineRing = other.maxIdx_lineRing;
-         this.lineSufHi_Idx = other.lineSufHi_Idx;
-         this.maxIdx_lineSufHi = other.maxIdx_lineSufHi;
-         this.lineSufLo_Idx = other.lineSufLo_Idx;
-         this.maxIdx_lineSufLo = other.maxIdx_lineSufLo;
          this.maxIdx_pfRing = other.maxIdx_pfRing;
-         this.pfSufHi_Idx = other.pfSufHi_Idx;
-         this.maxIdx_pfSufHi = other.maxIdx_pfSufHi;
-         this.pfSufLo_Idx = other.pfSufLo_Idx;
-         this.maxIdx_pfSufLo = other.maxIdx_pfSufLo;
          this.cb_lineRing = other.cb_lineRing.clone();
          this.cb_lineSufHi = other.cb_lineSufHi.clone();
          this.cb_lineSufLo = other.cb_lineSufLo.clone();
@@ -1242,7 +1218,7 @@
             throw failure("STC update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("STC update", "inReal");
-         core.stcStepImpl(this, inReal);
+         Core.stcStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -1402,9 +1378,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1416,7 +1390,7 @@
          return new StcStream(this);
       }
    }
-   private void stcStepImpl( StcStream sp, double inReal )
+   private static void stcStepImpl( StcStream sp, double inReal )
    {
       double tempReal;
       double lineValue;
@@ -1989,9 +1963,6 @@
       if( capCb_pfSufLo > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInCyclePeriod = optInCyclePeriod;
       sp.prevFast = prevFast;
       sp.prevSlow = prevSlow;
       sp.fastK = fastK;
@@ -2010,15 +1981,7 @@
       sp.lineRing_Idx = lineRing_Idx;
       sp.pfRing_Idx = pfRing_Idx;
       sp.maxIdx_lineRing = maxIdx_lineRing;
-      sp.lineSufHi_Idx = lineSufHi_Idx;
-      sp.maxIdx_lineSufHi = maxIdx_lineSufHi;
-      sp.lineSufLo_Idx = lineSufLo_Idx;
-      sp.maxIdx_lineSufLo = maxIdx_lineSufLo;
       sp.maxIdx_pfRing = maxIdx_pfRing;
-      sp.pfSufHi_Idx = pfSufHi_Idx;
-      sp.maxIdx_pfSufHi = maxIdx_pfSufHi;
-      sp.pfSufLo_Idx = pfSufLo_Idx;
-      sp.maxIdx_pfSufLo = maxIdx_pfSufLo;
       sp.cb_lineRing = lineRing;
       sp.cb_lineSufHi = lineSufHi;
       sp.cb_lineSufLo = lineSufLo;
@@ -2031,7 +1994,7 @@
    /* stcOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    StcStream stcOpenAndFillInternal( double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInCyclePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      StcStream sp = new StcStream(this);
+      StcStream sp = new StcStream();
       RetCode retCode = stcOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -2046,7 +2009,7 @@
    /* Internal startIdx-anchored open behind stcOpen (composition seam). */
    StcStream stcOpenInternal( double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInCyclePeriod )
    {
-      StcStream sp = new StcStream(this);
+      StcStream sp = new StcStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

@@ -415,7 +415,6 @@ func (c *Core) HT_PHASOR(startIdx, endIdx int, inReal, outInPhase, outQuadrature
 //
 // A stream belongs to one goroutine; [HT_PHASORStream.Clone] forks it.
 type HT_PHASORStream struct {
-	core                       *Core
 	period                     float64
 	periodWMASum               float64
 	periodWMASub               float64
@@ -1085,7 +1084,7 @@ func (c *Core) htPhasorOpenImpl(sp *HT_PHASORStream, inReal []float64, startIdx 
 }
 
 func (c *Core) htPhasorOpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx, outNBElement *int32, outInPhase, outQuadrature []float64) (*HT_PHASORStream, error) {
-	sp := &HT_PHASORStream{core: c}
+	sp := &HT_PHASORStream{}
 	if retCode := c.htPhasorOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outInPhase, outQuadrature, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1095,7 +1094,7 @@ func (c *Core) htPhasorOpenAndFillInternal(inReal []float64, startIdx int32, out
 }
 
 func (c *Core) htPhasorOpenInternal(inReal []float64, startIdx int32) (*HT_PHASORStream, error) {
-	sp := &HT_PHASORStream{core: c}
+	sp := &HT_PHASORStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInPhase [1]float64
 	var sink_outQuadrature [1]float64

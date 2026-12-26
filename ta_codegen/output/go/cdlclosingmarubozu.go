@@ -319,7 +319,6 @@ func (c *Core) CDLCLOSINGMARUBOZU(startIdx, endIdx int, inOpen, inHigh, inLow, i
 //
 // A stream belongs to one goroutine; [CDLCLOSINGMARUBOZUStream.Clone] forks it.
 type CDLCLOSINGMARUBOZUStream struct {
-	core                                    *Core
 	BodyLongPeriodTotal                     float64
 	ShadowVeryShortPeriodTotal              float64
 	ringPos_BodyLongTrailingIdx             int32
@@ -1136,7 +1135,7 @@ func (c *Core) cdlclosingmarubozuOpenSinkFrame(sp *CDLCLOSINGMARUBOZUStream, inO
 }
 
 func (c *Core) cdlclosingmarubozuOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLCLOSINGMARUBOZUStream, error) {
-	sp := &CDLCLOSINGMARUBOZUStream{core: c}
+	sp := &CDLCLOSINGMARUBOZUStream{}
 	if retCode := c.cdlclosingmarubozuOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1146,7 +1145,7 @@ func (c *Core) cdlclosingmarubozuOpenAndFillInternal(inOpen, inHigh, inLow, inCl
 }
 
 func (c *Core) cdlclosingmarubozuOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLCLOSINGMARUBOZUStream, error) {
-	sp := &CDLCLOSINGMARUBOZUStream{core: c}
+	sp := &CDLCLOSINGMARUBOZUStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlclosingmarubozuOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

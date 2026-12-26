@@ -674,7 +674,6 @@ public partial class Core
    /// </remarks>
    public sealed class TrimaStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double numerator;
       internal double numeratorSub;
@@ -691,7 +690,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal TrimaStream( Core core ) { this.core = core; }
+      internal TrimaStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -728,7 +727,6 @@ public partial class Core
 
       internal TrimaStream( TrimaStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.numerator = other.numerator;
          this.numeratorSub = other.numeratorSub;
@@ -771,7 +769,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("TRIMA", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("TRIMA", "update", nameof(inReal));
-         core.TrimaStepImpl(this, inReal);
+         Core.TrimaStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -858,7 +856,7 @@ public partial class Core
       }
    }
 
-   private void TrimaStepImpl( TrimaStream sp, double inReal )
+   private static void TrimaStepImpl( TrimaStream sp, double inReal )
    {
       if( sp.optInTimePeriod % 2 == 1 ) {
          int ringPosL_middleIdx;
@@ -1389,7 +1387,7 @@ public partial class Core
    /* TrimaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal TrimaStream TrimaOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      TrimaStream sp = new TrimaStream(this);
+      TrimaStream sp = new TrimaStream();
       RetCode retCode = TrimaOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1405,7 +1403,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind TrimaOpen (composition seam). */
    internal TrimaStream TrimaOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      TrimaStream sp = new TrimaStream(this);
+      TrimaStream sp = new TrimaStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = TrimaOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

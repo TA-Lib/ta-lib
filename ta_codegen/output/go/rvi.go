@@ -486,11 +486,8 @@ func (c *Core) RVI(startIdx, endIdx int, inReal []float64, optInTimePeriod, optI
 //
 // A stream belongs to one goroutine; [RVIStream.Clone] forks it.
 type RVIStream struct {
-	core                   *Core
-	lag1_inReal            float64
 	outRangeBegIdx         int
 	outRangeCount          int
-	optInTimePeriod        int32
 	optInStdDevPeriod      int32
 	shift                  float64
 	periodTotal1           float64
@@ -658,7 +655,6 @@ func (sp *RVIStream) Update(inReal float64) (float64, error) {
 	}
 	sp.cur_outReal = _T10
 	sp.today += 1
-	sp.lag1_inReal = inReal
 	return sp.cur_outReal, nil
 }
 
@@ -1167,7 +1163,6 @@ func (c *Core) rviOpenImpl(sp *RVIStream, inReal []float64, startIdx, optInTimeP
 	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
 		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.optInStdDevPeriod = optInStdDevPeriod
 	sp.shift = shift
 	sp.periodTotal1 = periodTotal1
@@ -1184,7 +1179,6 @@ func (c *Core) rviOpenImpl(sp *RVIStream, inReal []float64, startIdx, optInTimeP
 	sp.j = j
 	sp.windowStart = windowStart
 	sp.today = today
-	sp.lag1_inReal = inReal[historyLen-1]
 	sp.xMask = physX - 1
 	sp.x_inReal = capX_inReal
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
@@ -1192,7 +1186,7 @@ func (c *Core) rviOpenImpl(sp *RVIStream, inReal []float64, startIdx, optInTimeP
 }
 
 func (c *Core) rviOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod, optInStdDevPeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*RVIStream, error) {
-	sp := &RVIStream{core: c}
+	sp := &RVIStream{}
 	if retCode := c.rviOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1202,7 +1196,7 @@ func (c *Core) rviOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 }
 
 func (c *Core) rviOpenInternal(inReal []float64, startIdx, optInTimePeriod, optInStdDevPeriod int32) (*RVIStream, error) {
-	sp := &RVIStream{core: c}
+	sp := &RVIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.rviOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInStdDevPeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

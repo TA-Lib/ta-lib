@@ -368,7 +368,6 @@ public partial class Core
    /// </remarks>
    public sealed class AvgdevStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal int winPos_i;
       internal int winCap_i;
@@ -377,7 +376,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal AvgdevStream( Core core ) { this.core = core; }
+      internal AvgdevStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -414,7 +413,6 @@ public partial class Core
 
       internal AvgdevStream( AvgdevStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.winPos_i = other.winPos_i;
          this.winCap_i = other.winCap_i;
@@ -448,7 +446,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("AVGDEV", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("AVGDEV", "update", nameof(inReal));
-         core.AvgdevStepImpl(this, inReal);
+         Core.AvgdevStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -512,7 +510,7 @@ public partial class Core
       }
    }
 
-   private void AvgdevStepImpl( AvgdevStream sp, double inReal )
+   private static void AvgdevStepImpl( AvgdevStream sp, double inReal )
    {
       double todaySum;
       double todayMean;
@@ -608,7 +606,7 @@ public partial class Core
    /* AvgdevOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal AvgdevStream AvgdevOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      AvgdevStream sp = new AvgdevStream(this);
+      AvgdevStream sp = new AvgdevStream();
       RetCode retCode = AvgdevOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -624,7 +622,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind AvgdevOpen (composition seam). */
    internal AvgdevStream AvgdevOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      AvgdevStream sp = new AvgdevStream(this);
+      AvgdevStream sp = new AvgdevStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = AvgdevOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

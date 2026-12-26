@@ -1306,6 +1306,7 @@ pub fn generate(
     emit_clone(&mut o, func, &plan, enums);
 
     mark_fma_multiversion(&mut o, func);
+    mark_rare_arm_step(&mut o, func);
     if !arm.is_empty() && arm.contains("fma(") {
         // The arm's step and peek are inlined into these two.
         for sig in [update_signature(func), peek_signature(func)] {
@@ -1483,6 +1484,22 @@ fn mark_fma_multiversion(o: &mut String, func: &FuncDef) {
         o.insert_str(line, "TA_FMA_MULTIVERSION\n");
     }
     dispatch_fused_open(o, func);
+}
+
+/// Marks a step holding a `TA_UNLIKELY` arm `TA_STEP_INLINE`, so the arm's size
+/// does not push the step out of line in `Update`. A fused step is already
+/// force-inlined.
+fn mark_rare_arm_step(o: &mut String, func: &FuncDef) {
+    let n = uname(func);
+    for ret in ["void", "TA_RetCode"] {
+        let Some(line) = def_line(o, &format!("static {ret} TA_{n}_StepImpl(")) else {
+            continue;
+        };
+        let end = o[line..].find("\n}\n").map_or(o.len(), |e| line + e);
+        if o[line..end].contains("TA_UNLIKELY(") {
+            o.replace_range(line..line + "static ".len(), "static TA_STEP_INLINE ");
+        }
+    }
 }
 
 /// The open tier's hardware-FMA clone: a fused `_OpenImpl` is force-inlined

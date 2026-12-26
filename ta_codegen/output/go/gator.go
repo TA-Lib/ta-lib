@@ -515,13 +515,6 @@ func (c *Core) GATOR(startIdx, endIdx int, inHigh, inLow []float64, optInJawPeri
 //
 // A stream belongs to one goroutine; [GATORStream.Clone] forks it.
 type GATORStream struct {
-	core                      *Core
-	optInJawPeriod            int32
-	optInJawShift             int32
-	optInTeethPeriod          int32
-	optInTeethShift           int32
-	optInLipsPeriod           int32
-	optInLipsShift            int32
 	lateUpper                 float64
 	lateUpperAlpha            float64
 	lateUpperBeta             float64
@@ -891,12 +884,6 @@ func (c *Core) gatorOpenImpl(sp *GATORStream, inHigh, inLow []float64, startIdx,
 	for fillJ := historyLen - cap_lateUpperIdx; fillJ < historyLen; fillJ++ {
 		capRing_lateUpperIdx_derived[fillJ-(historyLen-cap_lateUpperIdx)] = (inHigh[fillJ] + inLow[fillJ]) / 2.0
 	}
-	sp.optInJawPeriod = optInJawPeriod
-	sp.optInJawShift = optInJawShift
-	sp.optInTeethPeriod = optInTeethPeriod
-	sp.optInTeethShift = optInTeethShift
-	sp.optInLipsPeriod = optInLipsPeriod
-	sp.optInLipsShift = optInLipsShift
 	sp.lateUpper = lateUpper
 	sp.lateUpperAlpha = lateUpperAlpha
 	sp.lateUpperBeta = lateUpperBeta
@@ -921,7 +908,7 @@ func (c *Core) gatorOpenImpl(sp *GATORStream, inHigh, inLow []float64, startIdx,
 }
 
 func (c *Core) gatorOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift int32, outBegIdx, outNBElement *int32, outUpper, outLower []float64) (*GATORStream, error) {
-	sp := &GATORStream{core: c}
+	sp := &GATORStream{}
 	if retCode := c.gatorOpenImpl(sp, inHigh, inLow, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -931,7 +918,7 @@ func (c *Core) gatorOpenAndFillInternal(inHigh, inLow []float64, startIdx, optIn
 }
 
 func (c *Core) gatorOpenInternal(inHigh, inLow []float64, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift int32) (*GATORStream, error) {
-	sp := &GATORStream{core: c}
+	sp := &GATORStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outUpper [1]float64
 	var sink_outLower [1]float64

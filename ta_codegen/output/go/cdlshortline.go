@@ -297,7 +297,6 @@ func (c *Core) CDLSHORTLINE(startIdx, endIdx int, inOpen, inHigh, inLow, inClose
 //
 // A stream belongs to one goroutine; [CDLSHORTLINEStream.Clone] forks it.
 type CDLSHORTLINEStream struct {
-	core                           *Core
 	BodyPeriodTotal                float64
 	ShadowPeriodTotal              float64
 	ringPos_BodyTrailingIdx        int32
@@ -1054,7 +1053,7 @@ func (c *Core) cdlshortlineOpenSinkFrame(sp *CDLSHORTLINEStream, inOpen, inHigh,
 }
 
 func (c *Core) cdlshortlineOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLSHORTLINEStream, error) {
-	sp := &CDLSHORTLINEStream{core: c}
+	sp := &CDLSHORTLINEStream{}
 	if retCode := c.cdlshortlineOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1064,7 +1063,7 @@ func (c *Core) cdlshortlineOpenAndFillInternal(inOpen, inHigh, inLow, inClose []
 }
 
 func (c *Core) cdlshortlineOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLSHORTLINEStream, error) {
-	sp := &CDLSHORTLINEStream{core: c}
+	sp := &CDLSHORTLINEStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlshortlineOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

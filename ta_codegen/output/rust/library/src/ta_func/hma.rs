@@ -659,17 +659,17 @@ struct HmaStreamState {
     maxIdx_dRing: usize,
     ringPos_trailingIdxFull: usize,
     ringCap_trailingIdxFull: usize,
-    ring_trailingIdxFull_inReal: Vec<f64>,
+    ring_trailingIdxFull_inReal: Box<[f64]>,
     winPos_jFull: usize,
     winCap_jFull: usize,
-    win_jFull_inReal: Vec<f64>,
+    win_jFull_inReal: Box<[f64]>,
     ringPos_trailingIdxHalf: usize,
     ringCap_trailingIdxHalf: usize,
-    ring_trailingIdxHalf_inReal: Vec<f64>,
+    ring_trailingIdxHalf_inReal: Box<[f64]>,
     winPos_jHalf: usize,
     winCap_jHalf: usize,
-    win_jHalf_inReal: Vec<f64>,
-    cb_dRing: Vec<f64>,
+    win_jHalf_inReal: Box<[f64]>,
+    cb_dRing: Box<[f64]>,
     optInTimePeriod: i32,
 }
 
@@ -699,17 +699,17 @@ struct HmaStreamState {
     maxIdx_dRing: usize,
     ringPos_trailingIdxFull: usize,
     ringCap_trailingIdxFull: usize,
-    ring_trailingIdxFull_inReal: Vec<f64>,
+    ring_trailingIdxFull_inReal: Box<[f64]>,
     winPos_jFull: usize,
     winCap_jFull: usize,
-    win_jFull_inReal: Vec<f64>,
+    win_jFull_inReal: Box<[f64]>,
     ringPos_trailingIdxHalf: usize,
     ringCap_trailingIdxHalf: usize,
-    ring_trailingIdxHalf_inReal: Vec<f64>,
+    ring_trailingIdxHalf_inReal: Box<[f64]>,
     winPos_jHalf: usize,
     winCap_jHalf: usize,
-    win_jHalf_inReal: Vec<f64>,
-    cb_dRing: Vec<f64>,
+    win_jHalf_inReal: Box<[f64]>,
+    cb_dRing: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -1120,17 +1120,17 @@ impl Core {
                 maxIdx_dRing: 0_usize,
                 ringPos_trailingIdxFull: 0_usize,
                 ringCap_trailingIdxFull: 0_usize,
-                ring_trailingIdxFull_inReal: vec![0.0_f64; 1],
+                ring_trailingIdxFull_inReal: vec![0.0_f64; 1].into_boxed_slice(),
                 winPos_jFull: 0_usize,
                 winCap_jFull: 1_usize,
-                win_jFull_inReal: vec![0.0_f64; 1],
+                win_jFull_inReal: vec![0.0_f64; 1].into_boxed_slice(),
                 ringPos_trailingIdxHalf: 0_usize,
                 ringCap_trailingIdxHalf: 0_usize,
-                ring_trailingIdxHalf_inReal: vec![0.0_f64; 1],
+                ring_trailingIdxHalf_inReal: vec![0.0_f64; 1].into_boxed_slice(),
                 winPos_jHalf: 0_usize,
                 winCap_jHalf: 1_usize,
-                win_jHalf_inReal: vec![0.0_f64; 1],
-                cb_dRing: Vec::new(),
+                win_jHalf_inReal: vec![0.0_f64; 1].into_boxed_slice(),
+                cb_dRing: Box::default(),
             };
             *outBegIdx = fillLb;
             *outNBElement = historyLen - fillLb;
@@ -1282,17 +1282,17 @@ impl Core {
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
                 ringPos_trailingIdxFull: 0_usize,
                 ringCap_trailingIdxFull: cap_trailingIdxFull as usize,
-                ring_trailingIdxFull_inReal,
+                ring_trailingIdxFull_inReal: ring_trailingIdxFull_inReal.into_boxed_slice(),
                 winPos_jFull: 0_usize,
                 winCap_jFull: cap_jFull as usize,
-                win_jFull_inReal,
+                win_jFull_inReal: win_jFull_inReal.into_boxed_slice(),
                 ringPos_trailingIdxHalf: 0_usize,
                 ringCap_trailingIdxHalf: 0_usize,
-                ring_trailingIdxHalf_inReal: vec![0.0_f64; 1],
+                ring_trailingIdxHalf_inReal: vec![0.0_f64; 1].into_boxed_slice(),
                 winPos_jHalf: 0_usize,
                 winCap_jHalf: 1_usize,
-                win_jHalf_inReal: vec![0.0_f64; 1],
-                cb_dRing: Vec::new(),
+                win_jHalf_inReal: vec![0.0_f64; 1].into_boxed_slice(),
+                cb_dRing: Box::default(),
             };
             Ok(HmaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1609,17 +1609,17 @@ impl Core {
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
                 ringPos_trailingIdxFull: 0_usize,
                 ringCap_trailingIdxFull: cap_trailingIdxFull as usize,
-                ring_trailingIdxFull_inReal,
+                ring_trailingIdxFull_inReal: ring_trailingIdxFull_inReal.into_boxed_slice(),
                 ringPos_trailingIdxHalf: 0_usize,
                 ringCap_trailingIdxHalf: cap_trailingIdxHalf as usize,
-                ring_trailingIdxHalf_inReal,
+                ring_trailingIdxHalf_inReal: ring_trailingIdxHalf_inReal.into_boxed_slice(),
                 winPos_jFull: 0_usize,
                 winCap_jFull: cap_jFull as usize,
-                win_jFull_inReal,
+                win_jFull_inReal: win_jFull_inReal.into_boxed_slice(),
                 winPos_jHalf: 0_usize,
                 winCap_jHalf: cap_jHalf as usize,
-                win_jHalf_inReal,
-                cb_dRing: dRing,
+                win_jHalf_inReal: win_jHalf_inReal.into_boxed_slice(),
+                cb_dRing: dRing.into_boxed_slice(),
             };
             Ok(HmaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }
@@ -2127,19 +2127,19 @@ impl HmaStream {
 
     pub(crate) fn tape_detach(&mut self) -> usize {
         let mut reach: usize = 0;
-        self.state.ring_trailingIdxFull_inReal = Vec::new();
+        self.state.ring_trailingIdxFull_inReal = Box::default();
         if self.state.ringCap_trailingIdxFull > reach {
             reach = self.state.ringCap_trailingIdxFull;
         }
-        self.state.win_jFull_inReal = Vec::new();
+        self.state.win_jFull_inReal = Box::default();
         if self.state.winCap_jFull > reach + 1 {
             reach = self.state.winCap_jFull - 1;
         }
-        self.state.ring_trailingIdxHalf_inReal = Vec::new();
+        self.state.ring_trailingIdxHalf_inReal = Box::default();
         if self.state.ringCap_trailingIdxHalf > reach {
             reach = self.state.ringCap_trailingIdxHalf;
         }
-        self.state.win_jHalf_inReal = Vec::new();
+        self.state.win_jHalf_inReal = Box::default();
         if self.state.winCap_jHalf > reach + 1 {
             reach = self.state.winCap_jHalf - 1;
         }

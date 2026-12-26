@@ -525,11 +525,11 @@ struct CoppockStreamState {
     cur_outReal: f64,
     ringPos_roc1Idx: usize,
     ringCap_roc1Idx: usize,
-    ring_roc1Idx_inReal: Vec<f64>,
+    ring_roc1Idx_inReal: Box<[f64]>,
     ringPos_roc2Idx: usize,
     ringCap_roc2Idx: usize,
-    ring_roc2Idx_inReal: Vec<f64>,
-    cb_sRing: Vec<f64>,
+    ring_roc2Idx_inReal: Box<[f64]>,
+    cb_sRing: Box<[f64]>,
     optInWMAPeriod: i32,
 }
 
@@ -547,11 +547,11 @@ struct CoppockStreamState {
     maxIdx_sRing: usize,
     ringPos_roc1Idx: usize,
     ringCap_roc1Idx: usize,
-    ring_roc1Idx_inReal: Vec<f64>,
+    ring_roc1Idx_inReal: Box<[f64]>,
     ringPos_roc2Idx: usize,
     ringCap_roc2Idx: usize,
-    ring_roc2Idx_inReal: Vec<f64>,
-    cb_sRing: Vec<f64>,
+    ring_roc2Idx_inReal: Box<[f64]>,
+    cb_sRing: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -842,11 +842,11 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             ringPos_roc1Idx: 0_usize,
             ringCap_roc1Idx: cap_roc1Idx as usize,
-            ring_roc1Idx_inReal,
+            ring_roc1Idx_inReal: ring_roc1Idx_inReal.into_boxed_slice(),
             ringPos_roc2Idx: 0_usize,
             ringCap_roc2Idx: cap_roc2Idx as usize,
-            ring_roc2Idx_inReal,
-            cb_sRing: sRing,
+            ring_roc2Idx_inReal: ring_roc2Idx_inReal.into_boxed_slice(),
+            cb_sRing: sRing.into_boxed_slice(),
         };
         Ok(CoppockStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

@@ -400,7 +400,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class SiStream {
-      private Core core;
       private double optInLimitMove;
       private double prevClose;
       private double prevBody;
@@ -408,7 +407,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SiStream( Core core ) { this.core = core; }
+      private SiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -445,7 +444,6 @@
       }
 
       private SiStream( SiStream other ) {
-         this.core = other.core;
          this.optInLimitMove = other.optInLimitMove;
          this.prevClose = other.prevClose;
          this.prevBody = other.prevBody;
@@ -477,7 +475,7 @@
             throw failure("SI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("SI update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.siStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.siStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -548,9 +546,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -562,7 +558,7 @@
          return new SiStream(this);
       }
    }
-   private void siStepImpl( SiStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void siStepImpl( SiStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double tempOpen;
       double tempHigh;
@@ -697,7 +693,7 @@
    /* siOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SiStream siOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInLimitMove, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SiStream sp = new SiStream(this);
+      SiStream sp = new SiStream();
       RetCode retCode = siOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInLimitMove, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -712,7 +708,7 @@
    /* Internal startIdx-anchored open behind siOpen (composition seam). */
    SiStream siOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInLimitMove )
    {
-      SiStream sp = new SiStream(this);
+      SiStream sp = new SiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

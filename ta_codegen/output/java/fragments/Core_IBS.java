@@ -263,12 +263,11 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class IbsStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private IbsStream( Core core ) { this.core = core; }
+      private IbsStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -305,7 +304,6 @@
       }
 
       private IbsStream( IbsStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -334,7 +332,7 @@
             throw failure("IBS update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("IBS update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.ibsStepImpl(this, inHigh, inLow, inClose);
+         Core.ibsStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -380,9 +378,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -394,7 +390,7 @@
          return new IbsStream(this);
       }
    }
-   private void ibsStepImpl( IbsStream sp, double inHigh, double inLow, double inClose )
+   private static void ibsStepImpl( IbsStream sp, double inHigh, double inLow, double inClose )
    {
       double range;
       /* An exact test: the range of one bar carries the quote unit, so any
@@ -456,7 +452,7 @@
    /* ibsOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    IbsStream ibsOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      IbsStream sp = new IbsStream(this);
+      IbsStream sp = new IbsStream();
       RetCode retCode = ibsOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -471,7 +467,7 @@
    /* Internal startIdx-anchored open behind ibsOpen (composition seam). */
    IbsStream ibsOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      IbsStream sp = new IbsStream(this);
+      IbsStream sp = new IbsStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

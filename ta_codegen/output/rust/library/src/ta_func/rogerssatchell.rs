@@ -475,7 +475,7 @@ struct RogerssatchellStreamState {
     peakTotal: f64,
     maxIdx_termRing: usize,
     cur_outReal: f64,
-    cb_termRing: Vec<f64>,
+    cb_termRing: Box<[f64]>,
     optInTimePeriod: i32,
 }
 
@@ -489,7 +489,7 @@ struct RogerssatchellStreamState {
     barsSinceRebuild: usize,
     termRing_Idx: usize,
     maxIdx_termRing: usize,
-    cb_termRing: Vec<f64>,
+    cb_termRing: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -854,7 +854,7 @@ impl Core {
             termRing_Idx,
             maxIdx_termRing,
             cur_outReal: outReal[0],
-            cb_termRing: termRing,
+            cb_termRing: termRing.into_boxed_slice(),
         };
         Ok(RogerssatchellStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
@@ -1041,7 +1041,7 @@ impl Core {
             termRing_Idx,
             maxIdx_termRing,
             cur_outReal: outReal[*outNBElement - 1],
-            cb_termRing: termRing,
+            cb_termRing: termRing.into_boxed_slice(),
         };
         Ok(RogerssatchellStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

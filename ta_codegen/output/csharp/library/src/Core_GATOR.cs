@@ -873,13 +873,6 @@ public partial class Core
    /// </remarks>
    public sealed class GatorStream
    {
-      internal Core core;
-      internal int optInJawPeriod;
-      internal int optInJawShift;
-      internal int optInTeethPeriod;
-      internal int optInTeethShift;
-      internal int optInLipsPeriod;
-      internal int optInLipsShift;
       internal double lateUpper;
       internal double lateUpperAlpha;
       internal double lateUpperBeta;
@@ -903,7 +896,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal GatorStream( Core core ) { this.core = core; }
+      internal GatorStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -940,13 +933,6 @@ public partial class Core
 
       internal GatorStream( GatorStream other )
       {
-         this.core = other.core;
-         this.optInJawPeriod = other.optInJawPeriod;
-         this.optInJawShift = other.optInJawShift;
-         this.optInTeethPeriod = other.optInTeethPeriod;
-         this.optInTeethShift = other.optInTeethShift;
-         this.optInLipsPeriod = other.optInLipsPeriod;
-         this.optInLipsShift = other.optInLipsShift;
          this.lateUpper = other.lateUpper;
          this.lateUpperAlpha = other.lateUpperAlpha;
          this.lateUpperBeta = other.lateUpperBeta;
@@ -997,7 +983,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("GATOR", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("GATOR", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.GatorStepImpl(this, inHigh, inLow);
+         Core.GatorStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return new GatorValue(cur_outUpper, cur_outLower);
       }
@@ -1071,7 +1057,7 @@ public partial class Core
       }
    }
 
-   private void GatorStepImpl( GatorStream sp, double inHigh, double inLow )
+   private static void GatorStepImpl( GatorStream sp, double inHigh, double inLow )
    {
       double medianPrice;
       double spread;
@@ -1338,12 +1324,6 @@ public partial class Core
       for( int fillJ = historyLen - cap_lateUpperIdx; fillJ < historyLen; fillJ++ ) {
          capRing_lateUpperIdx_derived[fillJ - (historyLen - cap_lateUpperIdx)] = (inHigh[fillJ] + inLow[fillJ]) / 2.0;
       }
-      sp.optInJawPeriod = optInJawPeriod;
-      sp.optInJawShift = optInJawShift;
-      sp.optInTeethPeriod = optInTeethPeriod;
-      sp.optInTeethShift = optInTeethShift;
-      sp.optInLipsPeriod = optInLipsPeriod;
-      sp.optInLipsShift = optInLipsShift;
       sp.lateUpper = lateUpper;
       sp.lateUpperAlpha = lateUpperAlpha;
       sp.lateUpperBeta = lateUpperBeta;
@@ -1370,7 +1350,7 @@ public partial class Core
    /* GatorOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal GatorStream GatorOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, out int outBegIdx, out int outNBElement, Span<double> outUpper, Span<double> outLower )
    {
-      GatorStream sp = new GatorStream(this);
+      GatorStream sp = new GatorStream();
       RetCode retCode = GatorOpenImpl(sp, inHigh, inLow, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, out outBegIdx, out outNBElement, outUpper, outLower, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1386,7 +1366,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind GatorOpen (composition seam). */
    internal GatorStream GatorOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift )
    {
-      GatorStream sp = new GatorStream(this);
+      GatorStream sp = new GatorStream();
       double[] sink_outUpper = new double[1];
       double[] sink_outLower = new double[1];
       RetCode retCode = GatorOpenImpl(sp, inHigh, inLow, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, out int outBegIdx, out int outNBElement, sink_outUpper, sink_outLower, 0);

@@ -260,7 +260,6 @@ func (c *Core) ZSCORE(startIdx, endIdx int, inReal []float64, optInTimePeriod in
 //
 // A stream belongs to one goroutine; [ZSCOREStream.Clone] forks it.
 type ZSCOREStream struct {
-	core                   *Core
 	optInTimePeriod        int32
 	shift                  float64
 	periodTotal1           float64
@@ -957,7 +956,7 @@ func (c *Core) zscoreOpenSinkFrame(sp *ZSCOREStream, inReal []float64, startIdx,
 }
 
 func (c *Core) zscoreOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*ZSCOREStream, error) {
-	sp := &ZSCOREStream{core: c}
+	sp := &ZSCOREStream{}
 	if retCode := c.zscoreOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -967,7 +966,7 @@ func (c *Core) zscoreOpenAndFillInternal(inReal []float64, startIdx, optInTimePe
 }
 
 func (c *Core) zscoreOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*ZSCOREStream, error) {
-	sp := &ZSCOREStream{core: c}
+	sp := &ZSCOREStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.zscoreOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {

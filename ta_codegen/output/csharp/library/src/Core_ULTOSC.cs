@@ -940,7 +940,6 @@ public partial class Core
    /// </remarks>
    public sealed class UltoscStream
    {
-      internal Core core;
       internal int optInTimePeriod1;
       internal int optInTimePeriod2;
       internal int optInTimePeriod3;
@@ -956,7 +955,6 @@ public partial class Core
       internal int trailingPos3;
       internal int nullRun;
       internal int term_Idx;
-      internal int maxIdx_term;
       internal double lag1_inClose;
       internal double[] cb_term_closeMinusTrueLow = [];
       internal double[] cb_term_trueRange = [];
@@ -964,7 +962,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal UltoscStream( Core core ) { this.core = core; }
+      internal UltoscStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1001,7 +999,6 @@ public partial class Core
 
       internal UltoscStream( UltoscStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod1 = other.optInTimePeriod1;
          this.optInTimePeriod2 = other.optInTimePeriod2;
          this.optInTimePeriod3 = other.optInTimePeriod3;
@@ -1017,7 +1014,6 @@ public partial class Core
          this.trailingPos3 = other.trailingPos3;
          this.nullRun = other.nullRun;
          this.term_Idx = other.term_Idx;
-         this.maxIdx_term = other.maxIdx_term;
          this.lag1_inClose = other.lag1_inClose;
          this.cb_term_closeMinusTrueLow = new double[other.cb_term_closeMinusTrueLow.Length];
          Array.Copy( other.cb_term_closeMinusTrueLow, this.cb_term_closeMinusTrueLow, other.cb_term_closeMinusTrueLow.Length );
@@ -1053,7 +1049,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("ULTOSC", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("ULTOSC", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.UltoscStepImpl(this, inHigh, inLow, inClose);
+         Core.UltoscStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1195,7 +1191,7 @@ public partial class Core
       }
    }
 
-   private void UltoscStepImpl( UltoscStream sp, double inHigh, double inLow, double inClose )
+   private static void UltoscStepImpl( UltoscStream sp, double inHigh, double inLow, double inClose )
    {
       double trueLow;
       double trueRange;
@@ -1713,7 +1709,6 @@ public partial class Core
       sp.trailingPos3 = trailingPos3;
       sp.nullRun = nullRun;
       sp.term_Idx = term_Idx;
-      sp.maxIdx_term = maxIdx_term;
       sp.lag1_inClose = inClose[historyLen - 1];
       sp.cb_term_closeMinusTrueLow = term_closeMinusTrueLow;
       sp.cb_term_trueRange = term_trueRange;
@@ -1724,7 +1719,7 @@ public partial class Core
    /* UltoscOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal UltoscStream UltoscOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod1, int optInTimePeriod2, int optInTimePeriod3, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      UltoscStream sp = new UltoscStream(this);
+      UltoscStream sp = new UltoscStream();
       RetCode retCode = UltoscOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1740,7 +1735,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind UltoscOpen (composition seam). */
    internal UltoscStream UltoscOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod1, int optInTimePeriod2, int optInTimePeriod3 )
    {
-      UltoscStream sp = new UltoscStream(this);
+      UltoscStream sp = new UltoscStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = UltoscOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

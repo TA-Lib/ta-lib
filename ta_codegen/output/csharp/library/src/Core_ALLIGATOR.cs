@@ -743,13 +743,6 @@ public partial class Core
    /// </remarks>
    public sealed class AlligatorStream
    {
-      internal Core core;
-      internal int optInJawPeriod;
-      internal int optInJawShift;
-      internal int optInTeethPeriod;
-      internal int optInTeethShift;
-      internal int optInLipsPeriod;
-      internal int optInLipsShift;
       internal double jaw;
       internal double jawAlpha;
       internal double jawBeta;
@@ -765,7 +758,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal AlligatorStream( Core core ) { this.core = core; }
+      internal AlligatorStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -802,13 +795,6 @@ public partial class Core
 
       internal AlligatorStream( AlligatorStream other )
       {
-         this.core = other.core;
-         this.optInJawPeriod = other.optInJawPeriod;
-         this.optInJawShift = other.optInJawShift;
-         this.optInTeethPeriod = other.optInTeethPeriod;
-         this.optInTeethShift = other.optInTeethShift;
-         this.optInLipsPeriod = other.optInLipsPeriod;
-         this.optInLipsShift = other.optInLipsShift;
          this.jaw = other.jaw;
          this.jawAlpha = other.jawAlpha;
          this.jawBeta = other.jawBeta;
@@ -849,7 +835,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("ALLIGATOR", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("ALLIGATOR", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.AlligatorStepImpl(this, inHigh, inLow);
+         Core.AlligatorStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return new AlligatorValue(cur_outJaw, cur_outTeeth, cur_outLips);
       }
@@ -905,7 +891,7 @@ public partial class Core
       }
    }
 
-   private void AlligatorStepImpl( AlligatorStream sp, double inHigh, double inLow )
+   private static void AlligatorStepImpl( AlligatorStream sp, double inHigh, double inLow )
    {
       double medianPrice;
       medianPrice = (inHigh + inLow) / 2.0;
@@ -1060,12 +1046,6 @@ public partial class Core
       outBegIdx = startIdx;
       outNBElement = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInJawPeriod = optInJawPeriod;
-      sp.optInJawShift = optInJawShift;
-      sp.optInTeethPeriod = optInTeethPeriod;
-      sp.optInTeethShift = optInTeethShift;
-      sp.optInLipsPeriod = optInLipsPeriod;
-      sp.optInLipsShift = optInLipsShift;
       sp.jaw = jaw;
       sp.jawAlpha = jawAlpha;
       sp.jawBeta = jawBeta;
@@ -1084,7 +1064,7 @@ public partial class Core
    /* AlligatorOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal AlligatorStream AlligatorOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, out int outBegIdx, out int outNBElement, Span<double> outJaw, Span<double> outTeeth, Span<double> outLips )
    {
-      AlligatorStream sp = new AlligatorStream(this);
+      AlligatorStream sp = new AlligatorStream();
       RetCode retCode = AlligatorOpenImpl(sp, inHigh, inLow, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, out outBegIdx, out outNBElement, outJaw, outTeeth, outLips, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1100,7 +1080,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind AlligatorOpen (composition seam). */
    internal AlligatorStream AlligatorOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift )
    {
-      AlligatorStream sp = new AlligatorStream(this);
+      AlligatorStream sp = new AlligatorStream();
       double[] sink_outJaw = new double[1];
       double[] sink_outTeeth = new double[1];
       double[] sink_outLips = new double[1];

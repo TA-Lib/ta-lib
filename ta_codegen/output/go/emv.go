@@ -258,7 +258,6 @@ func (c *Core) EMV(startIdx, endIdx int, inHigh, inLow, inVolume []float64, optI
 //
 // A stream belongs to one goroutine; [EMVStream.Clone] forks it.
 type EMVStream struct {
-	core               *Core
 	prevMid            float64
 	outRangeBegIdx     int
 	outRangeCount      int
@@ -514,7 +513,7 @@ func (c *Core) emvOpenImpl(sp *EMVStream, inHigh, inLow, inVolume []float64, sta
 }
 
 func (c *Core) emvOpenAndFillInternal(inHigh, inLow, inVolume []float64, startIdx, optInTimePeriod int32, optInVolumeDivisor float64, outBegIdx, outNBElement *int32, outReal []float64) (*EMVStream, error) {
-	sp := &EMVStream{core: c}
+	sp := &EMVStream{}
 	if retCode := c.emvOpenImpl(sp, inHigh, inLow, inVolume, startIdx, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -524,7 +523,7 @@ func (c *Core) emvOpenAndFillInternal(inHigh, inLow, inVolume []float64, startId
 }
 
 func (c *Core) emvOpenInternal(inHigh, inLow, inVolume []float64, startIdx, optInTimePeriod int32, optInVolumeDivisor float64) (*EMVStream, error) {
-	sp := &EMVStream{core: c}
+	sp := &EMVStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.emvOpenImpl(sp, inHigh, inLow, inVolume, startIdx, optInTimePeriod, optInVolumeDivisor, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

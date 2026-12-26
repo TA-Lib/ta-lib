@@ -383,27 +383,23 @@ func (c *Core) KVO(startIdx, endIdx int, inHigh, inLow, inClose, inVolume []floa
 //
 // A stream belongs to one goroutine; [KVOStream.Clone] forks it.
 type KVOStream struct {
-	core              *Core
-	prevHlc           float64
-	prevDm            float64
-	outRangeBegIdx    int
-	outRangeCount     int
-	optInFastPeriod   int32
-	optInSlowPeriod   int32
-	optInSignalPeriod int32
-	kFast             float64
-	kSlow             float64
-	kSignal           float64
-	betaFast          float64
-	betaSlow          float64
-	betaSignal        float64
-	emaFast           float64
-	emaSlow           float64
-	cm                float64
-	prevTrend         float64
-	signalValue       float64
-	cur_outKVO        float64
-	cur_outKVOSignal  float64
+	prevHlc          float64
+	prevDm           float64
+	outRangeBegIdx   int
+	outRangeCount    int
+	kFast            float64
+	kSlow            float64
+	kSignal          float64
+	betaFast         float64
+	betaSlow         float64
+	betaSignal       float64
+	emaFast          float64
+	emaSlow          float64
+	cm               float64
+	prevTrend        float64
+	signalValue      float64
+	cur_outKVO       float64
+	cur_outKVOSignal float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.KVO] reports
@@ -694,9 +690,6 @@ func (c *Core) kvoOpenImpl(sp *KVOStream, inHigh, inLow, inClose, inVolume []flo
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
-	sp.optInFastPeriod = optInFastPeriod
-	sp.optInSlowPeriod = optInSlowPeriod
-	sp.optInSignalPeriod = optInSignalPeriod
 	sp.kFast = kFast
 	sp.kSlow = kSlow
 	sp.kSignal = kSignal
@@ -716,7 +709,7 @@ func (c *Core) kvoOpenImpl(sp *KVOStream, inHigh, inLow, inClose, inVolume []flo
 }
 
 func (c *Core) kvoOpenAndFillInternal(inHigh, inLow, inClose, inVolume []float64, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod int32, outBegIdx, outNBElement *int32, outKVO, outKVOSignal []float64) (*KVOStream, error) {
-	sp := &KVOStream{core: c}
+	sp := &KVOStream{}
 	if retCode := c.kvoOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outKVO, outKVOSignal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -726,7 +719,7 @@ func (c *Core) kvoOpenAndFillInternal(inHigh, inLow, inClose, inVolume []float64
 }
 
 func (c *Core) kvoOpenInternal(inHigh, inLow, inClose, inVolume []float64, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod int32) (*KVOStream, error) {
-	sp := &KVOStream{core: c}
+	sp := &KVOStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outKVO [1]float64
 	var sink_outKVOSignal [1]float64

@@ -175,8 +175,6 @@ func (c *Core) MOM(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [MOMStream.Clone] forks it.
 type MOMStream struct {
-	core                    *Core
-	optInTimePeriod         int32
 	ringPos_trailingIdx     int32
 	ringCap_trailingIdx     int32
 	ring_trailingIdx_inReal []float64
@@ -295,7 +293,6 @@ func (c *Core) momOpenImpl(sp *MOMStream, inReal []float64, startIdx, optInTimeP
 	}
 	capRing_trailingIdx_inReal := make([]float64, max(cap_trailingIdx, 1))
 	copy(capRing_trailingIdx_inReal, inReal[historyLen-cap_trailingIdx:historyLen])
-	sp.optInTimePeriod = optInTimePeriod
 	sp.ringPos_trailingIdx = 0
 	sp.ringCap_trailingIdx = cap_trailingIdx
 	sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal
@@ -304,7 +301,7 @@ func (c *Core) momOpenImpl(sp *MOMStream, inReal []float64, startIdx, optInTimeP
 }
 
 func (c *Core) momOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*MOMStream, error) {
-	sp := &MOMStream{core: c}
+	sp := &MOMStream{}
 	if retCode := c.momOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -314,7 +311,7 @@ func (c *Core) momOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 }
 
 func (c *Core) momOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*MOMStream, error) {
-	sp := &MOMStream{core: c}
+	sp := &MOMStream{}
 	anchor := startIdx
 	if n := len(inReal); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

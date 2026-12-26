@@ -194,8 +194,6 @@ func (c *Core) PSY(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [PSYStream.Clone] forks it.
 type PSYStream struct {
-	core                    *Core
-	optInTimePeriod         int32
 	count                   int32
 	period                  float64
 	prevValue               float64
@@ -360,7 +358,6 @@ func (c *Core) psyOpenImpl(sp *PSYStream, inReal []float64, startIdx, optInTimeP
 	}
 	capRing_trailingIdx_inReal := make([]float64, max(cap_trailingIdx, 1))
 	copy(capRing_trailingIdx_inReal, inReal[historyLen-cap_trailingIdx:historyLen])
-	sp.optInTimePeriod = optInTimePeriod
 	sp.count = count
 	sp.period = period
 	sp.prevValue = prevValue
@@ -373,7 +370,7 @@ func (c *Core) psyOpenImpl(sp *PSYStream, inReal []float64, startIdx, optInTimeP
 }
 
 func (c *Core) psyOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*PSYStream, error) {
-	sp := &PSYStream{core: c}
+	sp := &PSYStream{}
 	if retCode := c.psyOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -383,7 +380,7 @@ func (c *Core) psyOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 }
 
 func (c *Core) psyOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*PSYStream, error) {
-	sp := &PSYStream{core: c}
+	sp := &PSYStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.psyOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

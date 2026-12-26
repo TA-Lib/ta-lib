@@ -484,8 +484,6 @@ public partial class Core
    /// </remarks>
    public sealed class SwakButterStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double c0;
       internal double a1;
       internal double a2;
@@ -497,7 +495,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal SwakButterStream( Core core ) { this.core = core; }
+      internal SwakButterStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -534,8 +532,6 @@ public partial class Core
 
       internal SwakButterStream( SwakButterStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.c0 = other.c0;
          this.a1 = other.a1;
          this.a2 = other.a2;
@@ -571,7 +567,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("SWAK_BUTTER", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("SWAK_BUTTER", "update", nameof(inReal));
-         core.SwakButterStepImpl(this, inReal);
+         Core.SwakButterStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -627,7 +623,7 @@ public partial class Core
       }
    }
 
-   private void SwakButterStepImpl( SwakButterStream sp, double inReal )
+   private static void SwakButterStepImpl( SwakButterStream sp, double inReal )
    {
       double x0;
       double y;
@@ -751,7 +747,6 @@ public partial class Core
       outNBElement = outIdx;
       outBegIdx = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.c0 = c0;
       sp.a1 = a1;
       sp.a2 = a2;
@@ -766,7 +761,7 @@ public partial class Core
    /* SwakButterOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal SwakButterStream SwakButterOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      SwakButterStream sp = new SwakButterStream(this);
+      SwakButterStream sp = new SwakButterStream();
       RetCode retCode = SwakButterOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -782,7 +777,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind SwakButterOpen (composition seam). */
    internal SwakButterStream SwakButterOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      SwakButterStream sp = new SwakButterStream(this);
+      SwakButterStream sp = new SwakButterStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = SwakButterOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

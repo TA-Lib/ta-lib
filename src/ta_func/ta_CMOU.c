@@ -391,7 +391,7 @@ static void TA_CMOU_ReleaseImpl( struct TA_CMOU_Stream *sp )
 }
 
 /* Private function, not in public API. */
-static void TA_CMOU_StepImpl( struct TA_CMOU_Stream *sp, double inReal, double *outReal )
+static TA_STEP_INLINE void TA_CMOU_StepImpl( struct TA_CMOU_Stream *sp, double inReal, double *outReal )
 {
    int live;
    double sum;

@@ -213,7 +213,6 @@ func (c *Core) CDLUNIQUE3RIVER(startIdx, endIdx int, inOpen, inHigh, inLow, inCl
 //
 // A stream belongs to one goroutine; [CDLUNIQUE3RIVERStream.Clone] forks it.
 type CDLUNIQUE3RIVERStream struct {
-	core                              *Core
 	lag1_inOpen                       float64
 	lag2_inOpen                       float64
 	lag1_inHigh                       float64
@@ -777,7 +776,7 @@ func (c *Core) cdlunique3riverOpenSinkFrame(sp *CDLUNIQUE3RIVERStream, inOpen, i
 }
 
 func (c *Core) cdlunique3riverOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLUNIQUE3RIVERStream, error) {
-	sp := &CDLUNIQUE3RIVERStream{core: c}
+	sp := &CDLUNIQUE3RIVERStream{}
 	if retCode := c.cdlunique3riverOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -787,7 +786,7 @@ func (c *Core) cdlunique3riverOpenAndFillInternal(inOpen, inHigh, inLow, inClose
 }
 
 func (c *Core) cdlunique3riverOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLUNIQUE3RIVERStream, error) {
-	sp := &CDLUNIQUE3RIVERStream{core: c}
+	sp := &CDLUNIQUE3RIVERStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlunique3riverOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

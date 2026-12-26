@@ -997,8 +997,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class DonchianStream {
-      private Core core;
-      private int optInTimePeriod;
       private double lowest;
       private double highest;
       private int trailingIdx;
@@ -1015,7 +1013,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private DonchianStream( Core core ) { this.core = core; }
+      private DonchianStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -1052,8 +1050,6 @@
       }
 
       private DonchianStream( DonchianStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.trailingIdx = other.trailingIdx;
@@ -1095,7 +1091,7 @@
          requireArgument("DONCHIAN update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("DONCHIAN update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.donchianStepImpl(this, inHigh, inLow);
+         Core.donchianStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          out.realUpperBand = this.cur_outRealUpperBand;
          out.realMiddleBand = this.cur_outRealMiddleBand;
@@ -1184,9 +1180,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1222,7 +1216,7 @@
       /** Lowest low of the window. */
       public double realLowerBand;
    }
-   private void donchianStepImpl( DonchianStream sp, double inHigh, double inLow )
+   private static void donchianStepImpl( DonchianStream sp, double inHigh, double inLow )
    {
       double tmpLow;
       double tmpHigh;
@@ -1370,7 +1364,6 @@
          capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.trailingIdx = trailingIdx;
@@ -1389,7 +1382,7 @@
    /* donchianOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    DonchianStream donchianOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
    {
-      DonchianStream sp = new DonchianStream(this);
+      DonchianStream sp = new DonchianStream();
       RetCode retCode = donchianOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1404,7 +1397,7 @@
    /* Internal startIdx-anchored open behind donchianOpen (composition seam). */
    DonchianStream donchianOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod )
    {
-      DonchianStream sp = new DonchianStream(this);
+      DonchianStream sp = new DonchianStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outRealUpperBand = new double[1];

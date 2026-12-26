@@ -215,7 +215,6 @@ func (c *Core) CDLUPSIDEGAP2CROWS(startIdx, endIdx int, inOpen, inHigh, inLow, i
 //
 // A stream belongs to one goroutine; [CDLUPSIDEGAP2CROWSStream.Clone] forks it.
 type CDLUPSIDEGAP2CROWSStream struct {
-	core                              *Core
 	lag1_inOpen                       float64
 	lag2_inOpen                       float64
 	lag1_inHigh                       float64
@@ -779,7 +778,7 @@ func (c *Core) cdlupsidegap2crowsOpenSinkFrame(sp *CDLUPSIDEGAP2CROWSStream, inO
 }
 
 func (c *Core) cdlupsidegap2crowsOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLUPSIDEGAP2CROWSStream, error) {
-	sp := &CDLUPSIDEGAP2CROWSStream{core: c}
+	sp := &CDLUPSIDEGAP2CROWSStream{}
 	if retCode := c.cdlupsidegap2crowsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -789,7 +788,7 @@ func (c *Core) cdlupsidegap2crowsOpenAndFillInternal(inOpen, inHigh, inLow, inCl
 }
 
 func (c *Core) cdlupsidegap2crowsOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLUPSIDEGAP2CROWSStream, error) {
-	sp := &CDLUPSIDEGAP2CROWSStream{core: c}
+	sp := &CDLUPSIDEGAP2CROWSStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlupsidegap2crowsOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

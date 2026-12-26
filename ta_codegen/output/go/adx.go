@@ -383,19 +383,17 @@ func (c *Core) ADX(startIdx, endIdx int, inHigh, inLow, inClose []float64, optIn
 //
 // A stream belongs to one goroutine; [ADXStream.Clone] forks it.
 type ADXStream struct {
-	core            *Core
-	prevClose       float64
-	outRangeBegIdx  int
-	outRangeCount   int
-	optInTimePeriod int32
-	prevHigh        float64
-	prevLow         float64
-	invPeriod       float64
-	prevMinusDM     float64
-	prevPlusDM      float64
-	prevTR          float64
-	prevADX         float64
-	cur_outReal     float64
+	prevClose      float64
+	outRangeBegIdx int
+	outRangeCount  int
+	prevHigh       float64
+	prevLow        float64
+	invPeriod      float64
+	prevMinusDM    float64
+	prevPlusDM     float64
+	prevTR         float64
+	prevADX        float64
+	cur_outReal    float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.ADX] reports
@@ -794,7 +792,6 @@ func (c *Core) adxOpenImpl(sp *ADXStream, inHigh, inLow, inClose []float64, star
 		outIdx++
 	}
 	*outNBElement = outIdx
-	sp.optInTimePeriod = optInTimePeriod
 	sp.prevHigh = prevHigh
 	sp.prevLow = prevLow
 	sp.invPeriod = invPeriod
@@ -808,7 +805,7 @@ func (c *Core) adxOpenImpl(sp *ADXStream, inHigh, inLow, inClose []float64, star
 }
 
 func (c *Core) adxOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*ADXStream, error) {
-	sp := &ADXStream{core: c}
+	sp := &ADXStream{}
 	if retCode := c.adxOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -818,7 +815,7 @@ func (c *Core) adxOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx
 }
 
 func (c *Core) adxOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32) (*ADXStream, error) {
-	sp := &ADXStream{core: c}
+	sp := &ADXStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.adxOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

@@ -432,8 +432,8 @@ struct CmfStreamState {
     mfv_Idx: usize,
     cur_outReal: f64,
     maxIdx_mfv: usize,
-    cb_mfv_flow: Vec<f64>,
-    cb_mfv_volume: Vec<f64>,
+    cb_mfv_flow: Box<[f64]>,
+    cb_mfv_volume: Box<[f64]>,
     optInTimePeriod: i32,
 }
 
@@ -446,8 +446,8 @@ struct CmfStreamState {
     nullRun: usize,
     mfv_Idx: usize,
     maxIdx_mfv: usize,
-    cb_mfv_flow: Vec<f64>,
-    cb_mfv_volume: Vec<f64>,
+    cb_mfv_flow: Box<[f64]>,
+    cb_mfv_volume: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -661,8 +661,8 @@ impl Core {
             mfv_Idx,
             maxIdx_mfv,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            cb_mfv_flow: mfv_flow,
-            cb_mfv_volume: mfv_volume,
+            cb_mfv_flow: mfv_flow.into_boxed_slice(),
+            cb_mfv_volume: mfv_volume.into_boxed_slice(),
         };
         Ok(CmfStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

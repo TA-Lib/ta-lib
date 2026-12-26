@@ -777,8 +777,6 @@ public partial class Core
    /// </remarks>
    public sealed class DxStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double prevHigh;
       internal double prevLow;
       internal double invPeriod;
@@ -791,7 +789,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal DxStream( Core core ) { this.core = core; }
+      internal DxStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -828,8 +826,6 @@ public partial class Core
 
       internal DxStream( DxStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.prevHigh = other.prevHigh;
          this.prevLow = other.prevLow;
          this.invPeriod = other.invPeriod;
@@ -868,7 +864,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("DX", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("DX", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.DxStepImpl(this, inHigh, inLow, inClose);
+         Core.DxStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outReal;
       }
@@ -968,7 +964,7 @@ public partial class Core
       }
    }
 
-   private void DxStepImpl( DxStream sp, double inHigh, double inLow, double inClose )
+   private static void DxStepImpl( DxStream sp, double inHigh, double inLow, double inClose )
    {
       double tempReal;
       double diffP;
@@ -1328,7 +1324,6 @@ public partial class Core
       }
       outNBElement = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.prevHigh = prevHigh;
       sp.prevLow = prevLow;
       sp.invPeriod = invPeriod;
@@ -1344,7 +1339,7 @@ public partial class Core
    /* DxOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal DxStream DxOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      DxStream sp = new DxStream(this);
+      DxStream sp = new DxStream();
       RetCode retCode = DxOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1360,7 +1355,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind DxOpen (composition seam). */
    internal DxStream DxOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod )
    {
-      DxStream sp = new DxStream(this);
+      DxStream sp = new DxStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = DxOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

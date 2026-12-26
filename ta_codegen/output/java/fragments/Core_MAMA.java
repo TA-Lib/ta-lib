@@ -990,7 +990,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class MamaStream {
-      private Core core;
       private double optInFastLimit;
       private double optInSlowLimit;
       private double period;
@@ -1045,7 +1044,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MamaStream( Core core ) { this.core = core; }
+      private MamaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -1082,7 +1081,6 @@
       }
 
       private MamaStream( MamaStream other ) {
-         this.core = other.core;
          this.optInFastLimit = other.optInFastLimit;
          this.optInSlowLimit = other.optInSlowLimit;
          this.period = other.period;
@@ -1162,7 +1160,7 @@
          requireArgument("MAMA update", "out", out);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MAMA update", "inReal");
-         core.mamaStepImpl(this, inReal);
+         Core.mamaStepImpl(this, inReal);
          this.outRangeCount++;
          out.mama = this.cur_outMAMA;
          out.fama = this.cur_outFAMA;
@@ -1310,9 +1308,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1346,7 +1342,7 @@
       /** Following adaptive moving average, using half the alpha (slow line) */
       public double fama;
    }
-   private void mamaStepImpl( MamaStream sp, double inReal )
+   private static void mamaStepImpl( MamaStream sp, double inReal )
    {
       double tempReal;
       double tempReal2;
@@ -1982,7 +1978,7 @@
    /* mamaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MamaStream mamaOpenAndFillInternal( double inReal[], int startIdx, double optInFastLimit, double optInSlowLimit, MInteger outBegIdx, MInteger outNBElement, double outMAMA[], double outFAMA[] )
    {
-      MamaStream sp = new MamaStream(this);
+      MamaStream sp = new MamaStream();
       RetCode retCode = mamaOpenImpl(sp, inReal, startIdx, optInFastLimit, optInSlowLimit, outBegIdx, outNBElement, outMAMA, outFAMA, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1997,7 +1993,7 @@
    /* Internal startIdx-anchored open behind mamaOpen (composition seam). */
    MamaStream mamaOpenInternal( double inReal[], int startIdx, double optInFastLimit, double optInSlowLimit )
    {
-      MamaStream sp = new MamaStream(this);
+      MamaStream sp = new MamaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outMAMA = new double[1];

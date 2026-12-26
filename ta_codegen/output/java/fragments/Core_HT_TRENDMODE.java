@@ -184,7 +184,7 @@
        */
       smoothPrice = new double[maxIdx_smoothPrice+1];
       /* Variable used to calculate the dominant cycle phase */
-      /* The sine and cosine of the i-th of N angles, at sinCos[row*(row-1) + 2*i],
+      /* The sine and cosine of the i-th of N angles, at sinCos[row*row - row + 2*i],
        * filled when a bar first needs them. A long call gives each N a row of its
        * own. A short one holds a single row: a buffer for all of them would cost it
        * more than it saves.
@@ -497,7 +497,7 @@
          if( row > lastRow ) {
             row = lastRow;
          }
-         rowStart = row * (row - 1);
+         rowStart = row * row - row;
          if( rowPeriod[row] != DCPeriodInt ) {
             rowPeriod[row] = DCPeriodInt;
             k = rowStart;
@@ -960,7 +960,7 @@
          if( row > lastRow ) {
             row = lastRow;
          }
-         rowStart = row * (row - 1);
+         rowStart = row * row - row;
          if( rowPeriod[row] != DCPeriodInt ) {
             rowPeriod[row] = DCPeriodInt;
             k = rowStart;
@@ -1184,7 +1184,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class HtTrendmodeStream {
-      private Core core;
       private double period;
       private double periodWMASum;
       private double periodWMASub;
@@ -1252,7 +1251,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private HtTrendmodeStream( Core core ) { this.core = core; }
+      private HtTrendmodeStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -1289,7 +1288,6 @@
       }
 
       private HtTrendmodeStream( HtTrendmodeStream other ) {
-         this.core = other.core;
          this.period = other.period;
          this.periodWMASum = other.periodWMASum;
          this.periodWMASub = other.periodWMASub;
@@ -1381,7 +1379,7 @@
             throw failure("HT_TRENDMODE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("HT_TRENDMODE update", "inReal");
-         core.htTrendmodeStepImpl(this, inReal);
+         Core.htTrendmodeStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -1702,9 +1700,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1716,7 +1712,7 @@
          return new HtTrendmodeStream(this);
       }
    }
-   private void htTrendmodeStepImpl( HtTrendmodeStream sp, double inReal )
+   private static void htTrendmodeStepImpl( HtTrendmodeStream sp, double inReal )
    {
       int i;
       int j;
@@ -2611,7 +2607,7 @@
    /* htTrendmodeOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    HtTrendmodeStream htTrendmodeOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      HtTrendmodeStream sp = new HtTrendmodeStream(this);
+      HtTrendmodeStream sp = new HtTrendmodeStream();
       RetCode retCode = htTrendmodeOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -2626,7 +2622,7 @@
    /* Internal startIdx-anchored open behind htTrendmodeOpen (composition seam). */
    HtTrendmodeStream htTrendmodeOpenInternal( double inReal[], int startIdx )
    {
-      HtTrendmodeStream sp = new HtTrendmodeStream(this);
+      HtTrendmodeStream sp = new HtTrendmodeStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];

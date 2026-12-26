@@ -233,7 +233,6 @@ func (c *Core) LINEARREG_INTERCEPT(startIdx, endIdx int, inReal []float64, optIn
 // A stream belongs to one goroutine; [LINEARREG_INTERCEPTStream.Clone] forks
 // it.
 type LINEARREG_INTERCEPTStream struct {
-	core            *Core
 	optInTimePeriod int32
 	lookbackTotal   int32
 	trailingIdx     int32
@@ -549,7 +548,7 @@ func (c *Core) linearregInterceptOpenImpl(sp *LINEARREG_INTERCEPTStream, inReal 
 }
 
 func (c *Core) linearregInterceptOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*LINEARREG_INTERCEPTStream, error) {
-	sp := &LINEARREG_INTERCEPTStream{core: c}
+	sp := &LINEARREG_INTERCEPTStream{}
 	if retCode := c.linearregInterceptOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -559,7 +558,7 @@ func (c *Core) linearregInterceptOpenAndFillInternal(inReal []float64, startIdx,
 }
 
 func (c *Core) linearregInterceptOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*LINEARREG_INTERCEPTStream, error) {
-	sp := &LINEARREG_INTERCEPTStream{core: c}
+	sp := &LINEARREG_INTERCEPTStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.linearregInterceptOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

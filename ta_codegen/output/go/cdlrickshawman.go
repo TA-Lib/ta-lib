@@ -354,7 +354,6 @@ func (c *Core) CDLRICKSHAWMAN(startIdx, endIdx int, inOpen, inHigh, inLow, inClo
 //
 // A stream belongs to one goroutine; [CDLRICKSHAWMANStream.Clone] forks it.
 type CDLRICKSHAWMANStream struct {
-	core                               *Core
 	BodyDojiPeriodTotal                float64
 	ShadowLongPeriodTotal              float64
 	NearPeriodTotal                    float64
@@ -1381,7 +1380,7 @@ func (c *Core) cdlrickshawmanOpenSinkFrame(sp *CDLRICKSHAWMANStream, inOpen, inH
 }
 
 func (c *Core) cdlrickshawmanOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLRICKSHAWMANStream, error) {
-	sp := &CDLRICKSHAWMANStream{core: c}
+	sp := &CDLRICKSHAWMANStream{}
 	if retCode := c.cdlrickshawmanOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1391,7 +1390,7 @@ func (c *Core) cdlrickshawmanOpenAndFillInternal(inOpen, inHigh, inLow, inClose 
 }
 
 func (c *Core) cdlrickshawmanOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLRICKSHAWMANStream, error) {
-	sp := &CDLRICKSHAWMANStream{core: c}
+	sp := &CDLRICKSHAWMANStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlrickshawmanOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

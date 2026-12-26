@@ -736,7 +736,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdlstalledpatternStream
    {
-      internal Core core;
       internal double[] BodyLongPeriodTotal = [];
       internal double[] NearPeriodTotal = [];
       internal double BodyLongPeriodTotalRange2;
@@ -784,7 +783,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdlstalledpatternStream( Core core ) { this.core = core; }
+      internal CdlstalledpatternStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -821,7 +820,6 @@ public partial class Core
 
       internal CdlstalledpatternStream( CdlstalledpatternStream other )
       {
-         this.core = other.core;
          this.BodyLongPeriodTotal = new double[other.BodyLongPeriodTotal.Length];
          Array.Copy( other.BodyLongPeriodTotal, this.BodyLongPeriodTotal, other.BodyLongPeriodTotal.Length );
          this.NearPeriodTotal = new double[other.NearPeriodTotal.Length];
@@ -902,7 +900,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLSTALLEDPATTERN", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLSTALLEDPATTERN", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdlstalledpatternStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdlstalledpatternStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -976,7 +974,7 @@ public partial class Core
       }
    }
 
-   private void CdlstalledpatternStepImpl( CdlstalledpatternStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdlstalledpatternStepImpl( CdlstalledpatternStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double BodyLongPeriodTotalRange1;
       double BodyLongPeriodTotalTrailRange1;
@@ -1986,7 +1984,7 @@ public partial class Core
    /* CdlstalledpatternOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdlstalledpatternStream CdlstalledpatternOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdlstalledpatternStream sp = new CdlstalledpatternStream(this);
+      CdlstalledpatternStream sp = new CdlstalledpatternStream();
       RetCode retCode = CdlstalledpatternOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -2002,7 +2000,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdlstalledpatternOpen (composition seam). */
    internal CdlstalledpatternStream CdlstalledpatternOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdlstalledpatternStream sp = new CdlstalledpatternStream(this);
+      CdlstalledpatternStream sp = new CdlstalledpatternStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdlstalledpatternOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

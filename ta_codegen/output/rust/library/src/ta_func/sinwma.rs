@@ -364,8 +364,8 @@ struct SinwmaStreamState {
     lookbackTotal: usize,
     winPos_j: usize,
     winCap_j: usize,
-    win_j_inReal: Vec<f64>,
-    cb_weights: Vec<f64>,
+    win_j_inReal: Box<[f64]>,
+    cb_weights: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -440,8 +440,8 @@ impl Core {
                 lookbackTotal: 0_usize,
                 winPos_j: 0_usize,
                 winCap_j: 1_usize,
-                win_j_inReal: vec![0.0_f64; 1],
-                cb_weights: Vec::new(),
+                win_j_inReal: vec![0.0_f64; 1].into_boxed_slice(),
+                cb_weights: Box::default(),
             };
             *outBegIdx = fillLb;
             *outNBElement = historyLen - fillLb;
@@ -530,8 +530,8 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             winPos_j: 0_usize,
             winCap_j: cap_j as usize,
-            win_j_inReal,
-            cb_weights: weights,
+            win_j_inReal: win_j_inReal.into_boxed_slice(),
+            cb_weights: weights.into_boxed_slice(),
         };
         Ok(SinwmaStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }

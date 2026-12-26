@@ -218,12 +218,11 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class AddStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AddStream( Core core ) { this.core = core; }
+      private AddStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -260,7 +259,6 @@
       }
 
       private AddStream( AddStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -289,7 +287,7 @@
             throw failure("ADD update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal0) || !Double.isFinite(inReal1) )
             throw nonFiniteBar("ADD update", !Double.isFinite(inReal0) ? "inReal0" : "inReal1");
-         core.addStepImpl(this, inReal0, inReal1);
+         Core.addStepImpl(this, inReal0, inReal1);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -323,9 +321,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -337,7 +333,7 @@
          return new AddStream(this);
       }
    }
-   private void addStepImpl( AddStream sp, double inReal0, double inReal1 )
+   private static void addStepImpl( AddStream sp, double inReal0, double inReal1 )
    {
       sp.cur_outReal = inReal0 + inReal1;
    }
@@ -370,7 +366,7 @@
    /* addOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AddStream addOpenAndFillInternal( double inReal0[], double inReal1[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AddStream sp = new AddStream(this);
+      AddStream sp = new AddStream();
       RetCode retCode = addOpenImpl(sp, inReal0, inReal1, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -385,7 +381,7 @@
    /* Internal startIdx-anchored open behind addOpen (composition seam). */
    AddStream addOpenInternal( double inReal0[], double inReal1[], int startIdx )
    {
-      AddStream sp = new AddStream(this);
+      AddStream sp = new AddStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

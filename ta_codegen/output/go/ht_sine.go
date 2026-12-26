@@ -365,7 +365,7 @@ func (c *Core) htSineImpl(startIdx, endIdx int32, inReal []float64, outBegIdx, o
 		if row > lastRow {
 			row = lastRow
 		}
-		rowStart = row * (row - 1)
+		rowStart = row*row - row
 		if rowPeriod[row] != DCPeriodInt {
 			rowPeriod[row] = DCPeriodInt
 			k = rowStart
@@ -514,7 +514,6 @@ func (c *Core) HT_SINE(startIdx, endIdx int, inReal, outSine, outLeadSine []floa
 //
 // A stream belongs to one goroutine; [HT_SINEStream.Clone] forks it.
 type HT_SINEStream struct {
-	core                       *Core
 	period                     float64
 	periodWMASum               float64
 	periodWMASub               float64
@@ -1504,7 +1503,7 @@ func (c *Core) htSineOpenImpl(sp *HT_SINEStream, inReal []float64, startIdx int3
 }
 
 func (c *Core) htSineOpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx, outNBElement *int32, outSine, outLeadSine []float64) (*HT_SINEStream, error) {
-	sp := &HT_SINEStream{core: c}
+	sp := &HT_SINEStream{}
 	if retCode := c.htSineOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outSine, outLeadSine, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1514,7 +1513,7 @@ func (c *Core) htSineOpenAndFillInternal(inReal []float64, startIdx int32, outBe
 }
 
 func (c *Core) htSineOpenInternal(inReal []float64, startIdx int32) (*HT_SINEStream, error) {
-	sp := &HT_SINEStream{core: c}
+	sp := &HT_SINEStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outSine [1]float64
 	var sink_outLeadSine [1]float64

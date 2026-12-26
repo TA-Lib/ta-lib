@@ -235,20 +235,18 @@ func (c *Core) UNIOSC(startIdx, endIdx int, inReal []float64, optInTimePeriod in
 //
 // A stream belongs to one goroutine; [UNIOSCStream.Clone] forks it.
 type UNIOSCStream struct {
-	core            *Core
-	x1              float64
-	x2              float64
-	outRangeBegIdx  int
-	outRangeCount   int
-	optInTimePeriod int32
-	y1              float64
-	c2              float64
-	y2              float64
-	c3              float64
-	diff1           float64
-	c1q             float64
-	peak            float64
-	cur_outReal     float64
+	x1             float64
+	x2             float64
+	outRangeBegIdx int
+	outRangeCount  int
+	y1             float64
+	c2             float64
+	y2             float64
+	c3             float64
+	diff1          float64
+	c1q            float64
+	peak           float64
+	cur_outReal    float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.UNIOSC]
@@ -443,7 +441,6 @@ func (c *Core) unioscOpenImpl(sp *UNIOSCStream, inReal []float64, startIdx, optI
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
-	sp.optInTimePeriod = optInTimePeriod
 	sp.y1 = y1
 	sp.c2 = c2
 	sp.y2 = y2
@@ -458,7 +455,7 @@ func (c *Core) unioscOpenImpl(sp *UNIOSCStream, inReal []float64, startIdx, optI
 }
 
 func (c *Core) unioscOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*UNIOSCStream, error) {
-	sp := &UNIOSCStream{core: c}
+	sp := &UNIOSCStream{}
 	if retCode := c.unioscOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -468,7 +465,7 @@ func (c *Core) unioscOpenAndFillInternal(inReal []float64, startIdx, optInTimePe
 }
 
 func (c *Core) unioscOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*UNIOSCStream, error) {
-	sp := &UNIOSCStream{core: c}
+	sp := &UNIOSCStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.unioscOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

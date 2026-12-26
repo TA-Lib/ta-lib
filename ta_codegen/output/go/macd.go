@@ -391,9 +391,6 @@ func (c *Core) MACD(startIdx, endIdx int, inReal []float64, optInFastPeriod, opt
 //
 // A stream belongs to one goroutine; [MACDStream.Clone] forks it.
 type MACDStream struct {
-	core              *Core
-	optInFastPeriod   int32
-	optInSlowPeriod   int32
 	optInSignalPeriod int32
 	prevFast          float64
 	prevSlow          float64
@@ -691,8 +688,6 @@ func (c *Core) macdOpenImpl(sp *MACDStream, inReal []float64, startIdx, optInFas
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
-	sp.optInFastPeriod = optInFastPeriod
-	sp.optInSlowPeriod = optInSlowPeriod
 	sp.optInSignalPeriod = optInSignalPeriod
 	sp.prevFast = prevFast
 	sp.prevSlow = prevSlow
@@ -710,7 +705,7 @@ func (c *Core) macdOpenImpl(sp *MACDStream, inReal []float64, startIdx, optInFas
 }
 
 func (c *Core) macdOpenAndFillInternal(inReal []float64, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod int32, outBegIdx, outNBElement *int32, outMACD, outMACDSignal, outMACDHist []float64) (*MACDStream, error) {
-	sp := &MACDStream{core: c}
+	sp := &MACDStream{}
 	if retCode := c.macdOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -720,7 +715,7 @@ func (c *Core) macdOpenAndFillInternal(inReal []float64, startIdx, optInFastPeri
 }
 
 func (c *Core) macdOpenInternal(inReal []float64, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod int32) (*MACDStream, error) {
-	sp := &MACDStream{core: c}
+	sp := &MACDStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outMACD [1]float64
 	var sink_outMACDSignal [1]float64

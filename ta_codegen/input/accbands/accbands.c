@@ -24,6 +24,7 @@
  *                under it.
  *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
  *  122026 MF,CC  TA_SMA's periodic re-sum, in batch and stream (#690).
+ *  122426 MF,CC  Fix #762. A window of one price has all three bands on it.
  */
 
 int accbands_lookback(int optInTimePeriod)
@@ -49,13 +50,13 @@ TA_RetCode accbands(int startIdx, int endIdx,
    double trailingUpper;
    double trailingMiddle;
    double trailingLower;
-   double tempReal;
+   double tempReal, flatTotal;
    double u0, u1, u2, u3, m0, m1, m2, m3, l0, l1, l2, l3;
    int i, j;
    int outIdx;
    int trailingIdx;
    int lookbackTotal;
-   int runEndIdx, resumInterval;
+   int runEndIdx, blockEndIdx, resumInterval, nbFlat;
 
    /* Identify the minimum number of price bar needed
     * to calculate at least one output.
@@ -141,45 +142,80 @@ TA_RetCode accbands(int startIdx, int endIdx,
    {
       if( runEndIdx > endIdx )
          runEndIdx = endIdx;
+
       while( i <= runEndIdx )
       {
-         tempReal = inHigh[i] + inLow[i];
-         if( !TA_IS_ZERO_SCALED(tempReal, fabs(inHigh[i]) + fabs(inLow[i])) )
+         /* A window the test below corrects has next to no range on any of its
+          * bars: one bar per window finds it, and a moving price skips the test.
+          * By short blocks, so the bars are still in the cache when the loop
+          * reads them.
+          */
+         blockEndIdx = i + 511;
+         if( blockEndIdx > runEndIdx )
+            blockEndIdx = runEndIdx;
+         nbFlat = 0;
+         for( j = i - lookbackTotal; j <= blockEndIdx; j += optInTimePeriod )
          {
-            tempReal = 4*(inHigh[i]-inLow[i])/tempReal;
-            tempUpper = inHigh[i]*(1+tempReal);
-            tempLower = inLow[i]*(1-tempReal);
+            if( inHigh[j]-inLow[j] <= 1e-6*fabs(inHigh[j]) )
+               nbFlat++;
          }
-         else
-         {
-            tempUpper = inHigh[i];
-            tempLower = inLow[i];
-         }
-         periodTotalUpper += (tempUpper - trailingUpper);
-         periodTotalMiddle += (inClose[i] - trailingMiddle);
-         periodTotalLower += (tempLower - trailingLower);
-         i = i + 1;
 
-         /* The bar that leaves the window on the next step. */
-         tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
-         if( !TA_IS_ZERO_SCALED(tempReal, fabs(inHigh[trailingIdx]) + fabs(inLow[trailingIdx])) )
+         while( i <= blockEndIdx )
          {
-            tempReal = 4*(inHigh[trailingIdx]-inLow[trailingIdx])/tempReal;
-            trailingUpper = inHigh[trailingIdx]*(1+tempReal);
-            trailingLower = inLow[trailingIdx]*(1-tempReal);
-         }
-         else
-         {
-            trailingUpper = inHigh[trailingIdx];
-            trailingLower = inLow[trailingIdx];
-         }
-         trailingMiddle = inClose[trailingIdx];
-         trailingIdx = trailingIdx + 1;
+            tempReal = inHigh[i] + inLow[i];
+            if( !TA_IS_ZERO_SCALED(tempReal, fabs(inHigh[i]) + fabs(inLow[i])) )
+            {
+               tempReal = 4*(inHigh[i]-inLow[i])/tempReal;
+               tempUpper = inHigh[i]*(1+tempReal);
+               tempLower = inLow[i]*(1-tempReal);
+            }
+            else
+            {
+               tempUpper = inHigh[i];
+               tempLower = inLow[i];
+            }
+            periodTotalUpper += (tempUpper - trailingUpper);
+            periodTotalMiddle += (inClose[i] - trailingMiddle);
+            periodTotalLower += (tempLower - trailingLower);
+            i = i + 1;
 
-         outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
-         outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
-         outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
-         outIdx = outIdx + 1;
+            /* The bar that leaves the window on the next step. */
+            tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
+            if( !TA_IS_ZERO_SCALED(tempReal, fabs(inHigh[trailingIdx]) + fabs(inLow[trailingIdx])) )
+            {
+               tempReal = 4*(inHigh[trailingIdx]-inLow[trailingIdx])/tempReal;
+               trailingUpper = inHigh[trailingIdx]*(1+tempReal);
+               trailingLower = inLow[trailingIdx]*(1-tempReal);
+            }
+            else
+            {
+               trailingUpper = inHigh[trailingIdx];
+               trailingLower = inLow[trailingIdx];
+            }
+            trailingMiddle = inClose[trailingIdx];
+            trailingIdx = trailingIdx + 1;
+
+            outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
+            outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
+            outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
+            /* A window of one price has all three bands on it (#762): the means of the
+             * running sums are a rounding away, which would leave the price outside.
+             */
+            if( TA_UNLIKELY(nbFlat > 0) )
+            {
+               if( tempUpper <= tempLower )
+               {
+                  flatTotal = tempUpper * (double)optInTimePeriod;
+                  if( fabs(periodTotalUpper-flatTotal) + fabs(periodTotalMiddle-flatTotal) + fabs(periodTotalLower-flatTotal) <= 4e-12*fabs(flatTotal) )
+                  {
+                     outRealUpperBand[outIdx] = tempUpper;
+                     outRealMiddleBand[outIdx] = tempUpper;
+                     outRealLowerBand[outIdx] = tempUpper;
+                  }
+               }
+            }
+            outIdx = outIdx + 1;
+         }
       }
 
       /* sma.c's re-sum of the window each total covers, in the stream's
@@ -268,7 +304,7 @@ TA_RetCode accbands_ALT1(int startIdx, int endIdx,
    double trailingUpper;
    double trailingMiddle;
    double trailingLower;
-   double tempReal, sumUpper, sumMiddle, sumLower;
+   double tempReal, flatTotal, sumUpper, sumMiddle, sumLower;
    double u0, u1, u2, u3, m0, m1, m2, m3, l0, l1, l2, l3;
    int i, j;
    int outIdx;
@@ -293,6 +329,8 @@ TA_RetCode accbands_ALT1(int startIdx, int endIdx,
    periodTotalLower = 0.0;
    trailingIdx = startIdx - lookbackTotal;
 
+   tempUpper = 0.0;
+   tempLower = 0.0;
    i = trailingIdx;
    while( i <= startIdx )
    {
@@ -300,14 +338,16 @@ TA_RetCode accbands_ALT1(int startIdx, int endIdx,
       if( !TA_IS_ZERO_SCALED(tempReal, fabs(inHigh[i]) + fabs(inLow[i])) )
       {
          tempReal = 4*(inHigh[i]-inLow[i])/tempReal;
-         periodTotalUpper += inHigh[i]*(1+tempReal);
-         periodTotalLower += inLow[i]*(1-tempReal);
+         tempUpper = inHigh[i]*(1+tempReal);
+         tempLower = inLow[i]*(1-tempReal);
       }
       else
       {
-         periodTotalUpper += inHigh[i];
-         periodTotalLower += inLow[i];
+         tempUpper = inHigh[i];
+         tempLower = inLow[i];
       }
+      periodTotalUpper += tempUpper;
+      periodTotalLower += tempLower;
       periodTotalMiddle += inClose[i];
       i = i + 1;
    }
@@ -316,6 +356,16 @@ TA_RetCode accbands_ALT1(int startIdx, int endIdx,
    outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
    outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
    outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
+   if( tempUpper <= tempLower )
+   {
+      flatTotal = tempUpper * (double)optInTimePeriod;
+      if( fabs(periodTotalUpper-flatTotal) + fabs(periodTotalMiddle-flatTotal) + fabs(periodTotalLower-flatTotal) <= 4e-12*fabs(flatTotal) )
+      {
+         outRealUpperBand[outIdx] = tempUpper;
+         outRealMiddleBand[outIdx] = tempUpper;
+         outRealLowerBand[outIdx] = tempUpper;
+      }
+   }
    outIdx++;
    tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
    if( !TA_IS_ZERO_SCALED(tempReal, fabs(inHigh[trailingIdx]) + fabs(inLow[trailingIdx])) )
@@ -425,6 +475,16 @@ TA_RetCode accbands_ALT1(int startIdx, int endIdx,
       outRealUpperBand[outIdx] = sumUpper / (double)optInTimePeriod;
       outRealMiddleBand[outIdx] = sumMiddle / (double)optInTimePeriod;
       outRealLowerBand[outIdx] = sumLower / (double)optInTimePeriod;
+      if( TA_UNLIKELY(tempUpper <= tempLower) )
+      {
+         flatTotal = tempUpper * (double)optInTimePeriod;
+         if( fabs(sumUpper-flatTotal) + fabs(sumMiddle-flatTotal) + fabs(sumLower-flatTotal) <= 4e-12*fabs(flatTotal) )
+         {
+            outRealUpperBand[outIdx] = tempUpper;
+            outRealMiddleBand[outIdx] = tempUpper;
+            outRealLowerBand[outIdx] = tempUpper;
+         }
+      }
       outIdx = outIdx + 1;
    }
 
@@ -458,7 +518,7 @@ TA_RetCode accbands_ALT2(int startIdx, int endIdx,
    double tempLower;
    double trailingUpper;
    double trailingLower;
-   double tempReal, sumUpper, sumMiddle, sumLower;
+   double tempReal, flatTotal, sumUpper, sumMiddle, sumLower;
    double u0, u1, u2, u3, m0, m1, m2, m3, l0, l1, l2, l3;
    int i, j;
    int outIdx;
@@ -483,6 +543,8 @@ TA_RetCode accbands_ALT2(int startIdx, int endIdx,
    periodTotalLower = 0.0;
    trailingIdx = startIdx - lookbackTotal;
 
+   tempUpper = 0.0;
+   tempLower = 0.0;
    i = trailingIdx;
    while( i <= startIdx )
    {
@@ -490,14 +552,16 @@ TA_RetCode accbands_ALT2(int startIdx, int endIdx,
       if( !TA_IS_ZERO_SCALED(tempReal, fabs(inHigh[i]) + fabs(inLow[i])) )
       {
          tempReal = 4*(inHigh[i]-inLow[i])/tempReal;
-         periodTotalUpper += inHigh[i]*(1+tempReal);
-         periodTotalLower += inLow[i]*(1-tempReal);
+         tempUpper = inHigh[i]*(1+tempReal);
+         tempLower = inLow[i]*(1-tempReal);
       }
       else
       {
-         periodTotalUpper += inHigh[i];
-         periodTotalLower += inLow[i];
+         tempUpper = inHigh[i];
+         tempLower = inLow[i];
       }
+      periodTotalUpper += tempUpper;
+      periodTotalLower += tempLower;
       periodTotalMiddle += inClose[i];
       i = i + 1;
    }
@@ -506,6 +570,16 @@ TA_RetCode accbands_ALT2(int startIdx, int endIdx,
    outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
    outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
    outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
+   if( tempUpper <= tempLower )
+   {
+      flatTotal = tempUpper * (double)optInTimePeriod;
+      if( fabs(periodTotalUpper-flatTotal) + fabs(periodTotalMiddle-flatTotal) + fabs(periodTotalLower-flatTotal) <= 4e-12*fabs(flatTotal) )
+      {
+         outRealUpperBand[outIdx] = tempUpper;
+         outRealMiddleBand[outIdx] = tempUpper;
+         outRealLowerBand[outIdx] = tempUpper;
+      }
+   }
    outIdx++;
    resumInterval = 4096;
    while( resumInterval < 32 * optInTimePeriod )
@@ -609,6 +683,16 @@ TA_RetCode accbands_ALT2(int startIdx, int endIdx,
       outRealUpperBand[outIdx] = sumUpper / (double)optInTimePeriod;
       outRealMiddleBand[outIdx] = sumMiddle / (double)optInTimePeriod;
       outRealLowerBand[outIdx] = sumLower / (double)optInTimePeriod;
+      if( TA_UNLIKELY(tempUpper <= tempLower) )
+      {
+         flatTotal = tempUpper * (double)optInTimePeriod;
+         if( fabs(sumUpper-flatTotal) + fabs(sumMiddle-flatTotal) + fabs(sumLower-flatTotal) <= 4e-12*fabs(flatTotal) )
+         {
+            outRealUpperBand[outIdx] = tempUpper;
+            outRealMiddleBand[outIdx] = tempUpper;
+            outRealLowerBand[outIdx] = tempUpper;
+         }
+      }
       outIdx++;
    }
 

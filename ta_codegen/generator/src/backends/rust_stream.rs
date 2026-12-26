@@ -38,6 +38,7 @@ use super::common;
 use super::countdown;
 use super::fma;
 use super::handle_layout::{self, StepAccess};
+use super::handle_trim;
 use super::rust_doc::{fmt_real_literal, series_def};
 use super::rust_lang::{
     build_matype_map, collect_for_loop_vars, collect_sentinel_vars, collect_signed_int_vars,
@@ -641,7 +642,7 @@ pub fn generate(
         }
     }
 
-    o
+    handle_trim::rust(&o)
 }
 
 /// The stream of an arm that has a loop of its own, private to the module: only
@@ -739,7 +740,7 @@ fn fma_dispatch_stream(o: &mut String, func: &FuncDef, open_keeps_one_path: bool
     if !open_keeps_one_path {
         fma_dispatch_open(o, func);
     }
-    if offered {
+    if offered || peek_keeps_rare_arm(o, func) {
         let (line, end) = method_at(o, "    pub fn peek(").unwrap_or_else(|| panic!("{}: no `peek`", func.name));
         if !has_loop(&o[line..end]) {
             mark_inline(o, line);
@@ -764,6 +765,20 @@ fn fma_dispatch_stream(o: &mut String, func: &FuncDef, open_keeps_one_path: bool
     };
     let trio = dispatch_trio(&o[line..end], "update");
     o.replace_range(line..end, &trio);
+}
+
+/// Whether `peek` evaluates a branch the step marks rare: that arm alone can take
+/// it past the size rustc offers another crate unasked, which doubles its time.
+fn peek_keeps_rare_arm(o: &str, func: &FuncDef) -> bool {
+    let (Some((s, s_end)), Some((p, p_end))) =
+        (method_at(o, &format!("    fn {}_step_impl(", snake(func))), method_at(o, "    pub fn peek("))
+    else {
+        return false;
+    };
+    let step: Vec<&str> = o[s..s_end].lines().map(str::trim).collect();
+    step.windows(2).any(|w| {
+        w[1] == "unlikely_arm();" && w[0].starts_with("if ") && o[p..p_end].lines().any(|l| l.trim() == w[0])
+    })
 }
 
 /// `#[inline]` on the method at `line`, for the functions whose `update` leaves
@@ -1603,7 +1618,7 @@ pub(super) fn is_pad(name: &str, rty: &str) -> bool {
 /// two groups. arm64 loads or stores two adjacent reals as one pair, which
 /// yields neither half until both are ready, and a paired store of a value
 /// carried to the next bar delays that bar's read of it; reals that may pair
-/// share a group. Each gap takes the next `usize`, `u64` or `Vec` of `rest`,
+/// share a group. Each gap takes the next `usize`, `u64` or buffer of `rest`,
 /// whose edges are never a real, or else a pad; a nested handle may begin or
 /// end with a real, so it separates nothing. The members no gap took follow
 /// in order, `i32` last.
@@ -1612,10 +1627,11 @@ pub(super) fn is_pad(name: &str, rty: &str) -> bool {
 /// reads off the declaration before any member goes and the other targets'
 /// declaration order: the order must follow from those alone.
 pub(super) fn aarch64_layout(groups: &[Vec<(String, String)>], rest: &[(String, String)]) -> Vec<(String, String)> {
+    let is_buffer = |t: &str| t.starts_with("Vec<") || t.starts_with("Box<[");
     for (n, t) in rest {
-        assert!(!is_real(t) && (t.starts_with("Vec<") || !t.contains("f64")), "state member {n}: {t} holds a real no layout rule sees");
+        assert!(!is_real(t) && (is_buffer(t) || !t.contains("f64")), "state member {n}: {t} holds a real no layout rule sees");
     }
-    let mut seps = rest.iter().filter(|(_, t)| matches!(t.as_str(), "usize" | "u64") || t.starts_with("Vec<"));
+    let mut seps = rest.iter().filter(|(_, t)| matches!(t.as_str(), "usize" | "u64") || is_buffer(t));
     let mut taken: BTreeSet<&str> = BTreeSet::new();
     let mut out: Vec<(String, String)> = Vec::new();
     let mut pads = 0;
@@ -1773,7 +1789,7 @@ impl StateSplit {
     /// A peek frame's view of the handle: `sp` when `body` reads a scalar, and
     /// each buffer it mentions under the step's own parameter name.
     ///
-    /// A buffer binds as its `Vec`, not as the slice the step takes. A frame
+    /// A buffer binds as its box, not as the slice the step takes. A frame
     /// writes no buffer, so it needs no alias proof, and a slice bound at entry
     /// loads every base and length there, which lets LLVM speculate each
     /// shadowed read into extra selects.
@@ -4900,6 +4916,31 @@ fn sub_enum_name(func: &FuncDef) -> String {
     format!("{}Sub", common::pascal_words(&func.name))
 }
 
+/// Whether the state of `callee`'s handle takes more than 48 words. Behind a pointer a
+/// smaller one, such as HMA, peeks slower where many handles take turns.
+fn is_large_handle(callee: &str, registry: &Registry) -> bool {
+    let Some(resolved) = registry.with_body(callee, crate::ir::Lang::Rust) else { return false };
+    let words = |m: &StreamModel| {
+        let scalars: usize = m
+            .state
+            .iter()
+            .map(|(_, ty)| match ty {
+                VarType::RealArray(size) | VarType::IntArray(size) => size.parse().unwrap_or(1),
+                _ => 1,
+            })
+            .sum();
+        scalars
+            + m.lags.iter().map(|l| usize::try_from(l.depth).expect("a depth")).sum::<usize>()
+            + m.rings().iter().map(|r| 2 + 2 * r.arrays.len()).sum::<usize>()
+            + m.windows().iter().map(|w| 2 + 2 * w.arrays.len()).sum::<usize>()
+    };
+    match streaming::validate_streamable(&resolved, registry) {
+        Ok(StreamPlan::Loop(m)) => words(&m) > 48,
+        Ok(StreamPlan::DualMode(d)) => words(&d.mode_a).max(words(&d.mode_b)) > 48,
+        _ => false,
+    }
+}
+
 /// `Sma` — the enum variant name for a supported arm's callee.
 fn callee_variant(callee: &str) -> String {
     common::pascal_words(callee)
@@ -5000,6 +5041,10 @@ fn emit_dispatch(
     let lb_call = format!("self.{}_lookback({lb_args})?", common::snake_words(&func.name));
 
     // --- structs + sub enum -------------------------------------------------
+    // Every handle is as large as the largest variant held in place.
+    let large: Vec<&str> = dp.arms.iter().map(|a| a.callee.as_str()).filter(|c| is_large_handle(c, registry)).collect();
+    let boxed = |callee: &str| large.contains(&callee);
+    let moved = |callee: &str| if boxed(callee) { "sub.into()" } else { "sub" };
     emit_handle_struct(o, func);
     let mut state_fields: Vec<(String, String, String)> = func
         .optional_inputs
@@ -5024,12 +5069,9 @@ fn emit_dispatch(
         let _ = writeln!(o, "    Identity,");
     }
     for arm in dp.arms.iter().filter(|a| a.supported) {
-        let _ = writeln!(
-            o,
-            "    {}({}),",
-            callee_variant(&arm.callee),
-            callee_stream_type(&arm.callee)
-        );
+        let stream = callee_stream_type(&arm.callee);
+        let held = if boxed(&arm.callee) { format!("Box<{stream}>") } else { stream };
+        let _ = writeln!(o, "    {}({held}),", callee_variant(&arm.callee));
     }
     let _ = writeln!(o, "}}\n");
     let _ = writeln!(o, "impl Core {{");
@@ -5299,8 +5341,9 @@ fn emit_dispatch(
                         let _ = writeln!(o, "                let subRange = sub.out_range();");
                         let _ = writeln!(
                             o,
-                            "                ({sub_enum}::{}(sub), {value_expr}, subRange)",
-                            callee_variant(&arm.callee)
+                            "                ({sub_enum}::{}({}), {value_expr}, subRange)",
+                            callee_variant(&arm.callee),
+                            moved(&arm.callee)
                         );
                         let _ = writeln!(o, "            }}");
                     }
@@ -5338,8 +5381,9 @@ fn emit_dispatch(
                         if mode == OutMode::FillInternal {
                             let _ = writeln!(
                                 o,
-                                "                self.{}_open_and_fill_internal({bar_args}, startIdx, {opts}outBegIdx, outNBElement, {fill_outs})?,",
-                                common::snake_words(&arm.callee)
+                                "                self.{}_open_and_fill_internal({bar_args}, startIdx, {opts}outBegIdx, outNBElement, {fill_outs})?{},",
+                                common::snake_words(&arm.callee),
+                                if boxed(&arm.callee) { ".into()" } else { "" }
                             );
                             let _ = writeln!(o, "            ),");
                         } else {
@@ -5350,8 +5394,9 @@ fn emit_dispatch(
                             );
                             let _ = writeln!(
                                 o,
-                                "                ({sub_enum}::{}(sub), fillRange)",
-                                callee_variant(&arm.callee)
+                                "                ({sub_enum}::{}({}), fillRange)",
+                                callee_variant(&arm.callee),
+                                moved(&arm.callee)
                             );
                             let _ = writeln!(o, "            }}");
                         }

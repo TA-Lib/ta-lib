@@ -893,8 +893,6 @@ public partial class Core
    /// </remarks>
    public sealed class RviStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal int optInStdDevPeriod;
       internal double shift;
       internal double periodTotal1;
@@ -911,14 +909,13 @@ public partial class Core
       internal int j;
       internal int windowStart;
       internal int today;
-      internal double lag1_inReal;
       internal int xMask;
       internal double[] x_inReal = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal RviStream( Core core ) { this.core = core; }
+      internal RviStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -955,8 +952,6 @@ public partial class Core
 
       internal RviStream( RviStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInStdDevPeriod = other.optInStdDevPeriod;
          this.shift = other.shift;
          this.periodTotal1 = other.periodTotal1;
@@ -973,7 +968,6 @@ public partial class Core
          this.j = other.j;
          this.windowStart = other.windowStart;
          this.today = other.today;
-         this.lag1_inReal = other.lag1_inReal;
          this.xMask = other.xMask;
          this.x_inReal = new double[other.x_inReal.Length];
          Array.Copy( other.x_inReal, this.x_inReal, other.x_inReal.Length );
@@ -1005,7 +999,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("RVI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("RVI", "update", nameof(inReal));
-         core.RviStepImpl(this, inReal);
+         Core.RviStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1131,7 +1125,7 @@ public partial class Core
       }
    }
 
-   private void RviStepImpl( RviStream sp, double inReal )
+   private static void RviStepImpl( RviStream sp, double inReal )
    {
       double tempReal;
       double meanValue1;
@@ -1207,7 +1201,6 @@ public partial class Core
       total = sp.prevUp + sp.prevDn;
       sp.cur_outReal = (total == 0.0) ? 50.0 : 100.0 * (sp.prevUp / total);
       sp.today += 1;
-      sp.lag1_inReal = inReal;
    }
 
    private RetCode RviOpenImpl( RviStream sp, ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, int optInStdDevPeriod, out int outBegIdx, out int outNBElement, Span<double> outReal, int outStride )
@@ -1528,7 +1521,6 @@ public partial class Core
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInStdDevPeriod = optInStdDevPeriod;
       sp.shift = shift;
       sp.periodTotal1 = periodTotal1;
@@ -1545,7 +1537,6 @@ public partial class Core
       sp.j = j;
       sp.windowStart = windowStart;
       sp.today = today;
-      sp.lag1_inReal = inReal[historyLen - 1];
       sp.xMask = physX - 1;
       sp.x_inReal = capX_inReal;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
@@ -1555,7 +1546,7 @@ public partial class Core
    /* RviOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal RviStream RviOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, int optInStdDevPeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      RviStream sp = new RviStream(this);
+      RviStream sp = new RviStream();
       RetCode retCode = RviOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInStdDevPeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1571,7 +1562,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind RviOpen (composition seam). */
    internal RviStream RviOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, int optInStdDevPeriod )
    {
-      RviStream sp = new RviStream(this);
+      RviStream sp = new RviStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = RviOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInStdDevPeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

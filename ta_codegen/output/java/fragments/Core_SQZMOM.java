@@ -741,10 +741,7 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class SqzmomStream {
-      private Core core;
-      private int optInBBPeriod;
       private double optInNbDev;
-      private int optInKCPeriod;
       private double optInFactorWide;
       private double optInFactorNormal;
       private double optInFactorNarrow;
@@ -760,7 +757,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SqzmomStream( Core core ) { this.core = core; }
+      private SqzmomStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -797,10 +794,7 @@
       }
 
       private SqzmomStream( SqzmomStream other ) {
-         this.core = other.core;
-         this.optInBBPeriod = other.optInBBPeriod;
          this.optInNbDev = other.optInNbDev;
-         this.optInKCPeriod = other.optInKCPeriod;
          this.optInFactorWide = other.optInFactorWide;
          this.optInFactorNormal = other.optInFactorNormal;
          this.optInFactorNarrow = other.optInFactorNarrow;
@@ -841,7 +835,7 @@
          requireArgument("SQZMOM update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("SQZMOM update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.sqzmomStepImpl(this, inHigh, inLow, inClose);
+         Core.sqzmomStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.momentum = this.cur_outMomentum;
          out.squeeze = this.cur_outSqueeze;
@@ -917,9 +911,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -953,7 +945,7 @@
       /** Compression level: 3 narrow, 2 normal, 1 wide, -1 released, 0 otherwise. */
       public int squeeze;
    }
-   private void sqzmomStepImpl( SqzmomStream sp, double inHigh, double inLow, double inClose )
+   private static void sqzmomStepImpl( SqzmomStream sp, double inHigh, double inLow, double inClose )
    {
       double band = 0.0;
       double centre = 0.0;
@@ -1244,9 +1236,7 @@
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInBBPeriod = optInBBPeriod;
       sp.optInNbDev = optInNbDev;
-      sp.optInKCPeriod = optInKCPeriod;
       sp.optInFactorWide = optInFactorWide;
       sp.optInFactorNormal = optInFactorNormal;
       sp.optInFactorNarrow = optInFactorNarrow;
@@ -1264,7 +1254,7 @@
    /* sqzmomOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SqzmomStream sqzmomOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInBBPeriod, double optInNbDev, int optInKCPeriod, double optInFactorWide, double optInFactorNormal, double optInFactorNarrow, MInteger outBegIdx, MInteger outNBElement, double outMomentum[], int outSqueeze[] )
    {
-      SqzmomStream sp = new SqzmomStream(this);
+      SqzmomStream sp = new SqzmomStream();
       RetCode retCode = sqzmomOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outBegIdx, outNBElement, outMomentum, outSqueeze, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1279,7 +1269,7 @@
    /* Internal startIdx-anchored open behind sqzmomOpen (composition seam). */
    SqzmomStream sqzmomOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInBBPeriod, double optInNbDev, int optInKCPeriod, double optInFactorWide, double optInFactorNormal, double optInFactorNarrow )
    {
-      SqzmomStream sp = new SqzmomStream(this);
+      SqzmomStream sp = new SqzmomStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outMomentum = new double[1];

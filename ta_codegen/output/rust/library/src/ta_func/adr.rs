@@ -423,7 +423,7 @@ struct AdrStreamState {
     advancedCount: usize,
     ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
-    ring_trailingIdx_derived: Vec<f64>,
+    ring_trailingIdx_derived: Box<[f64]>,
     optInTimePeriod: i32,
 }
 
@@ -438,7 +438,7 @@ struct AdrStreamState {
     advancedCount: usize,
     ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
-    ring_trailingIdx_derived: Vec<f64>,
+    ring_trailingIdx_derived: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -622,7 +622,7 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             ringPos_trailingIdx: 0_usize,
             ringCap_trailingIdx: cap_trailingIdx as usize,
-            ring_trailingIdx_derived,
+            ring_trailingIdx_derived: ring_trailingIdx_derived.into_boxed_slice(),
         };
         Ok(AdrStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }

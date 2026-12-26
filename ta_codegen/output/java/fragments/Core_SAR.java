@@ -648,7 +648,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class SarStream {
-      private Core core;
       private double optInAcceleration;
       private double optInMaximum;
       private int isLong;
@@ -661,7 +660,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SarStream( Core core ) { this.core = core; }
+      private SarStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -698,7 +697,6 @@
       }
 
       private SarStream( SarStream other ) {
-         this.core = other.core;
          this.optInAcceleration = other.optInAcceleration;
          this.optInMaximum = other.optInMaximum;
          this.isLong = other.isLong;
@@ -735,7 +733,7 @@
             throw failure("SAR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("SAR update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.sarStepImpl(this, inHigh, inLow);
+         Core.sarStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -863,9 +861,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -877,7 +873,7 @@
          return new SarStream(this);
       }
    }
-   private void sarStepImpl( SarStream sp, double inHigh, double inLow )
+   private static void sarStepImpl( SarStream sp, double inHigh, double inLow )
    {
       double prevHigh;
       double prevLow;
@@ -1260,7 +1256,7 @@
    /* sarOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SarStream sarOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, double optInAcceleration, double optInMaximum, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SarStream sp = new SarStream(this);
+      SarStream sp = new SarStream();
       RetCode retCode = sarOpenImpl(sp, inHigh, inLow, startIdx, optInAcceleration, optInMaximum, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1275,7 +1271,7 @@
    /* Internal startIdx-anchored open behind sarOpen (composition seam). */
    SarStream sarOpenInternal( double inHigh[], double inLow[], int startIdx, double optInAcceleration, double optInMaximum )
    {
-      SarStream sp = new SarStream(this);
+      SarStream sp = new SarStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

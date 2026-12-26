@@ -876,7 +876,6 @@ public partial class Core
    /// </remarks>
    public sealed class HtDcperiodStream
    {
-      internal Core core;
       internal double period;
       internal double periodWMASum;
       internal double periodWMASub;
@@ -926,7 +925,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal HtDcperiodStream( Core core ) { this.core = core; }
+      internal HtDcperiodStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -963,7 +962,6 @@ public partial class Core
 
       internal HtDcperiodStream( HtDcperiodStream other )
       {
-         this.core = other.core;
          this.period = other.period;
          this.periodWMASum = other.periodWMASum;
          this.periodWMASub = other.periodWMASub;
@@ -1046,7 +1044,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("HT_DCPERIOD", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("HT_DCPERIOD", "update", nameof(inReal));
-         core.HtDcperiodStepImpl(this, inReal);
+         Core.HtDcperiodStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1235,7 +1233,7 @@ public partial class Core
       }
    }
 
-   private void HtDcperiodStepImpl( HtDcperiodStream sp, double inReal )
+   private static void HtDcperiodStepImpl( HtDcperiodStream sp, double inReal )
    {
       double tempReal;
       double tempReal2;
@@ -1795,7 +1793,7 @@ public partial class Core
    /* HtDcperiodOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal HtDcperiodStream HtDcperiodOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      HtDcperiodStream sp = new HtDcperiodStream(this);
+      HtDcperiodStream sp = new HtDcperiodStream();
       RetCode retCode = HtDcperiodOpenImpl(sp, inReal, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1811,7 +1809,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind HtDcperiodOpen (composition seam). */
    internal HtDcperiodStream HtDcperiodOpenInternal( ReadOnlySpan<double> inReal, int startIdx )
    {
-      HtDcperiodStream sp = new HtDcperiodStream(this);
+      HtDcperiodStream sp = new HtDcperiodStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = HtDcperiodOpenImpl(sp, inReal, startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

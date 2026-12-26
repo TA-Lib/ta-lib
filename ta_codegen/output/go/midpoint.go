@@ -284,20 +284,18 @@ func (c *Core) MIDPOINT(startIdx, endIdx int, inReal []float64, optInTimePeriod 
 //
 // A stream belongs to one goroutine; [MIDPOINTStream.Clone] forks it.
 type MIDPOINTStream struct {
-	core            *Core
-	optInTimePeriod int32
-	lowest          float64
-	highest         float64
-	trailingIdx     int32
-	lowestIdx       int32
-	highestIdx      int32
-	i               int32
-	today           int32
-	xMask           int32
-	x_inReal        []float64
-	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	lowest         float64
+	highest        float64
+	trailingIdx    int32
+	lowestIdx      int32
+	highestIdx     int32
+	i              int32
+	today          int32
+	xMask          int32
+	x_inReal       []float64
+	cur_outReal    float64
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.MIDPOINT]
@@ -631,7 +629,6 @@ func (c *Core) midpointOpenImpl(sp *MIDPOINTStream, inReal []float64, startIdx, 
 	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
 		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.lowest = lowest
 	sp.highest = highest
 	sp.trailingIdx = trailingIdx
@@ -646,7 +643,7 @@ func (c *Core) midpointOpenImpl(sp *MIDPOINTStream, inReal []float64, startIdx, 
 }
 
 func (c *Core) midpointOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*MIDPOINTStream, error) {
-	sp := &MIDPOINTStream{core: c}
+	sp := &MIDPOINTStream{}
 	if retCode := c.midpointOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -656,7 +653,7 @@ func (c *Core) midpointOpenAndFillInternal(inReal []float64, startIdx, optInTime
 }
 
 func (c *Core) midpointOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*MIDPOINTStream, error) {
-	sp := &MIDPOINTStream{core: c}
+	sp := &MIDPOINTStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.midpointOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

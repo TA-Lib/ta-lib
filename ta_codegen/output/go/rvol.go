@@ -312,7 +312,6 @@ func (c *Core) RVOL(startIdx, endIdx int, inVolume []float64, optInTimePeriod in
 //
 // A stream belongs to one goroutine; [RVOLStream.Clone] forks it.
 type RVOLStream struct {
-	core                      *Core
 	lag1_inVolume             float64
 	outRangeBegIdx            int
 	outRangeCount             int
@@ -678,7 +677,7 @@ func (c *Core) rvolOpenImpl(sp *RVOLStream, inVolume []float64, startIdx, optInT
 }
 
 func (c *Core) rvolOpenAndFillInternal(inVolume []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*RVOLStream, error) {
-	sp := &RVOLStream{core: c}
+	sp := &RVOLStream{}
 	if retCode := c.rvolOpenImpl(sp, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -689,7 +688,7 @@ func (c *Core) rvolOpenAndFillInternal(inVolume []float64, startIdx, optInTimePe
 }
 
 func (c *Core) rvolOpenInternal(inVolume []float64, startIdx, optInTimePeriod int32) (*RVOLStream, error) {
-	sp := &RVOLStream{core: c}
+	sp := &RVOLStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.rvolOpenImpl(sp, inVolume, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

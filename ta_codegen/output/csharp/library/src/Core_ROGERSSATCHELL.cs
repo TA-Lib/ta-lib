@@ -623,9 +623,7 @@ public partial class Core
    /// </remarks>
    public sealed class RogerssatchellStream
    {
-      internal Core core;
       internal int optInTimePeriod;
-      internal double optInAnnualization;
       internal double periodTotal;
       internal double peakTotal;
       internal double sqrtA;
@@ -637,7 +635,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal RogerssatchellStream( Core core ) { this.core = core; }
+      internal RogerssatchellStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -674,9 +672,7 @@ public partial class Core
 
       internal RogerssatchellStream( RogerssatchellStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
-         this.optInAnnualization = other.optInAnnualization;
          this.periodTotal = other.periodTotal;
          this.peakTotal = other.peakTotal;
          this.sqrtA = other.sqrtA;
@@ -716,7 +712,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("ROGERSSATCHELL", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("ROGERSSATCHELL", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.RogerssatchellStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.RogerssatchellStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outReal;
       }
@@ -840,7 +836,7 @@ public partial class Core
       }
    }
 
-   private void RogerssatchellStepImpl( RogerssatchellStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void RogerssatchellStepImpl( RogerssatchellStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double o;
       double h;
@@ -1097,7 +1093,6 @@ public partial class Core
          return RetCode.InternalError;
       }
       sp.optInTimePeriod = optInTimePeriod;
-      sp.optInAnnualization = optInAnnualization;
       sp.periodTotal = periodTotal;
       sp.peakTotal = peakTotal;
       sp.sqrtA = sqrtA;
@@ -1342,7 +1337,6 @@ public partial class Core
          return RetCode.InternalError;
       }
       sp.optInTimePeriod = optInTimePeriod;
-      sp.optInAnnualization = optInAnnualization;
       sp.periodTotal = periodTotal;
       sp.peakTotal = peakTotal;
       sp.sqrtA = sqrtA;
@@ -1357,7 +1351,7 @@ public partial class Core
    /* RogerssatchellOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal RogerssatchellStream RogerssatchellOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, double optInAnnualization, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      RogerssatchellStream sp = new RogerssatchellStream(this);
+      RogerssatchellStream sp = new RogerssatchellStream();
       RetCode retCode = RogerssatchellOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInAnnualization, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1373,7 +1367,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind RogerssatchellOpen (composition seam). */
    internal RogerssatchellStream RogerssatchellOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, double optInAnnualization )
    {
-      RogerssatchellStream sp = new RogerssatchellStream(this);
+      RogerssatchellStream sp = new RogerssatchellStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = RogerssatchellOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInAnnualization, out int outBegIdx, out int outNBElement, sink_outReal);
       sp.outRangeBegIdx = outBegIdx;

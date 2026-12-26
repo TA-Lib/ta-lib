@@ -499,10 +499,10 @@ struct CdllonglineStreamState {
     ringPos_BodyTrailingIdx: usize,
     ShadowPeriodTotal: f64,
     ringCap_BodyTrailingIdx: usize,
-    ring_BodyTrailingIdx_derived: Vec<f64>,
+    ring_BodyTrailingIdx_derived: Box<[f64]>,
     ringPos_ShadowTrailingIdx: usize,
     ringCap_ShadowTrailingIdx: usize,
-    ring_ShadowTrailingIdx_derived: Vec<f64>,
+    ring_ShadowTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -513,10 +513,10 @@ struct CdllonglineStreamState {
     ShadowPeriodTotal: f64,
     ringPos_BodyTrailingIdx: usize,
     ringCap_BodyTrailingIdx: usize,
-    ring_BodyTrailingIdx_derived: Vec<f64>,
+    ring_BodyTrailingIdx_derived: Box<[f64]>,
     ringPos_ShadowTrailingIdx: usize,
     ringCap_ShadowTrailingIdx: usize,
-    ring_ShadowTrailingIdx_derived: Vec<f64>,
+    ring_ShadowTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -856,10 +856,10 @@ impl Core {
                 cur_outInteger: outInteger[0],
                 ringPos_BodyTrailingIdx: 0_usize,
                 ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as usize,
-                ring_BodyTrailingIdx_derived,
+                ring_BodyTrailingIdx_derived: ring_BodyTrailingIdx_derived.into_boxed_slice(),
                 ringPos_ShadowTrailingIdx: 0_usize,
                 ringCap_ShadowTrailingIdx: cap_ShadowTrailingIdx as usize,
-                ring_ShadowTrailingIdx_derived,
+                ring_ShadowTrailingIdx_derived: ring_ShadowTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdllonglineStream { cs_body_long: self.candle_settings.body_long, cs_shadow_short: self.candle_settings.shadow_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -999,10 +999,10 @@ impl Core {
                 cur_outInteger: outInteger[0],
                 ringPos_BodyTrailingIdx: 0_usize,
                 ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as usize,
-                ring_BodyTrailingIdx_derived,
+                ring_BodyTrailingIdx_derived: ring_BodyTrailingIdx_derived.into_boxed_slice(),
                 ringPos_ShadowTrailingIdx: 0_usize,
                 ringCap_ShadowTrailingIdx: cap_ShadowTrailingIdx as usize,
-                ring_ShadowTrailingIdx_derived,
+                ring_ShadowTrailingIdx_derived: ring_ShadowTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdllonglineStream { cs_body_long: self.candle_settings.body_long, cs_shadow_short: self.candle_settings.shadow_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }
@@ -1191,10 +1191,10 @@ impl Core {
                 cur_outInteger: outInteger[*outNBElement - 1],
                 ringPos_BodyTrailingIdx: 0_usize,
                 ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as usize,
-                ring_BodyTrailingIdx_derived,
+                ring_BodyTrailingIdx_derived: ring_BodyTrailingIdx_derived.into_boxed_slice(),
                 ringPos_ShadowTrailingIdx: 0_usize,
                 ringCap_ShadowTrailingIdx: cap_ShadowTrailingIdx as usize,
-                ring_ShadowTrailingIdx_derived,
+                ring_ShadowTrailingIdx_derived: ring_ShadowTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdllonglineStream { cs_body_long: self.candle_settings.body_long, cs_shadow_short: self.candle_settings.shadow_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1342,10 +1342,10 @@ impl Core {
                 cur_outInteger: outInteger[*outNBElement - 1],
                 ringPos_BodyTrailingIdx: 0_usize,
                 ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as usize,
-                ring_BodyTrailingIdx_derived,
+                ring_BodyTrailingIdx_derived: ring_BodyTrailingIdx_derived.into_boxed_slice(),
                 ringPos_ShadowTrailingIdx: 0_usize,
                 ringCap_ShadowTrailingIdx: cap_ShadowTrailingIdx as usize,
-                ring_ShadowTrailingIdx_derived,
+                ring_ShadowTrailingIdx_derived: ring_ShadowTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdllonglineStream { cs_body_long: self.candle_settings.body_long, cs_shadow_short: self.candle_settings.shadow_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }

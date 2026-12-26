@@ -849,8 +849,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class RviStream {
-      private Core core;
-      private int optInTimePeriod;
       private int optInStdDevPeriod;
       private double shift;
       private double periodTotal1;
@@ -867,14 +865,13 @@
       private int j;
       private int windowStart;
       private int today;
-      private double lag1_inReal;
       private int xMask;
       private double[] x_inReal;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private RviStream( Core core ) { this.core = core; }
+      private RviStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -911,8 +908,6 @@
       }
 
       private RviStream( RviStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInStdDevPeriod = other.optInStdDevPeriod;
          this.shift = other.shift;
          this.periodTotal1 = other.periodTotal1;
@@ -929,7 +924,6 @@
          this.j = other.j;
          this.windowStart = other.windowStart;
          this.today = other.today;
-         this.lag1_inReal = other.lag1_inReal;
          this.xMask = other.xMask;
          this.x_inReal = other.x_inReal.clone();
          this.cur_outReal = other.cur_outReal;
@@ -960,7 +954,7 @@
             throw failure("RVI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("RVI update", "inReal");
-         core.rviStepImpl(this, inReal);
+         Core.rviStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -1079,9 +1073,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1093,7 +1085,7 @@
          return new RviStream(this);
       }
    }
-   private void rviStepImpl( RviStream sp, double inReal )
+   private static void rviStepImpl( RviStream sp, double inReal )
    {
       double tempReal;
       double meanValue1;
@@ -1171,7 +1163,6 @@
       total = sp.prevUp + sp.prevDn;
       sp.cur_outReal = (total == 0.0) ? 50.0 : 100.0 * (sp.prevUp / total);
       sp.today += 1;
-      sp.lag1_inReal = inReal;
    }
    private RetCode rviOpenImpl( RviStream sp, double inReal[], int startIdx, int optInTimePeriod, int optInStdDevPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
@@ -1495,7 +1486,6 @@
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInStdDevPeriod = optInStdDevPeriod;
       sp.shift = shift;
       sp.periodTotal1 = periodTotal1;
@@ -1512,7 +1502,6 @@
       sp.j = j;
       sp.windowStart = windowStart;
       sp.today = today;
-      sp.lag1_inReal = inReal[historyLen - 1];
       sp.xMask = physX - 1;
       sp.x_inReal = capX_inReal;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -1521,7 +1510,7 @@
    /* rviOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    RviStream rviOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, int optInStdDevPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      RviStream sp = new RviStream(this);
+      RviStream sp = new RviStream();
       RetCode retCode = rviOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1536,7 +1525,7 @@
    /* Internal startIdx-anchored open behind rviOpen (composition seam). */
    RviStream rviOpenInternal( double inReal[], int startIdx, int optInTimePeriod, int optInStdDevPeriod )
    {
-      RviStream sp = new RviStream(this);
+      RviStream sp = new RviStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

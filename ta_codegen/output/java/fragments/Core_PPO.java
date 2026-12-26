@@ -1128,10 +1128,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class PpoStream {
-      private Core core;
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
-      private MAType optInMAType;
       private double cur_outReal;
       private int slowLookback;
       private int windowed;
@@ -1142,7 +1138,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private PpoStream( Core core ) { this.core = core; }
+      private PpoStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -1179,10 +1175,6 @@
       }
 
       private PpoStream( PpoStream other ) {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInMAType = other.optInMAType;
          this.cur_outReal = other.cur_outReal;
          this.slowLookback = other.slowLookback;
          this.windowed = other.windowed;
@@ -1218,10 +1210,10 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("PPO update", "inReal");
          if( this.arm != null ) {
-            core.ppoArmStepImpl(this.arm, inReal);
+            Core.ppoArmStepImpl(this.arm, inReal);
             this.cur_outReal = this.arm.cur_outReal;
          } else {
-            core.ppoStepImpl(this, inReal);
+            Core.ppoStepImpl(this, inReal);
          }
          this.outRangeCount++;
          return this.cur_outReal;
@@ -1287,9 +1279,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1301,7 +1291,7 @@
          return new PpoStream(this);
       }
    }
-   private void ppoStepImpl( PpoStream sp, double inReal )
+   private static void ppoStepImpl( PpoStream sp, double inReal )
    {
       double tempReal = 0.0;
       double cur_tempBuffer = 0.0;
@@ -1344,9 +1334,6 @@
          return retCode;
       }
       sp.arm = arm;
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInMAType = optInMAType;
       sp.cur_outReal = arm.cur_outReal;
       return RetCode.SUCCESS;
    }
@@ -1477,9 +1464,6 @@
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInMAType = optInMAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.slowLookback = slowLookback;
@@ -1491,7 +1475,7 @@
    /* ppoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    PpoStream ppoOpenAndFillInternal( double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      PpoStream sp = new PpoStream(this);
+      PpoStream sp = new PpoStream();
       RetCode retCode = ppoOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1506,7 +1490,7 @@
    /* Internal startIdx-anchored open behind ppoOpen (composition seam). */
    PpoStream ppoOpenInternal( double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType )
    {
-      PpoStream sp = new PpoStream(this);
+      PpoStream sp = new PpoStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -1565,9 +1549,6 @@
       return ppoOpenAndFillInternal(inReal, 0, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal);
    }
    private static final class PpoArmStream {
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
-      private MAType optInMAType;
       private double _eFastK;
       private double _eSlowK;
       private double _eFast;
@@ -1579,9 +1560,6 @@
       private PpoArmStream() {}
 
       private PpoArmStream( PpoArmStream other ) {
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInMAType = other.optInMAType;
          this._eFastK = other._eFastK;
          this._eSlowK = other._eSlowK;
          this._eFast = other._eFast;
@@ -1608,7 +1586,7 @@
          return cur_outReal;
       }
    }
-   private void ppoArmStepImpl( PpoArmStream sp, double inReal )
+   private static void ppoArmStepImpl( PpoArmStream sp, double inReal )
    {
       double _eX;
       _eX = inReal;
@@ -1758,9 +1736,6 @@
       outBegIdx.value = _eSlowStart;
       outNBElement.value = _eOutIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInMAType = optInMAType;
       sp._eFastK = _eFastK;
       sp._eSlowK = _eSlowK;
       sp._eFast = _eFast;

@@ -471,7 +471,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class DpoStream {
-      private Core core;
       private int optInTimePeriod;
       private double periodTotal;
       private int smaLookback;
@@ -490,7 +489,7 @@
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private DpoStream( Core core ) { this.core = core; }
+      private DpoStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -530,7 +529,6 @@
       }
 
       private DpoStream( DpoStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
          this.smaLookback = other.smaLookback;
@@ -568,7 +566,7 @@
        */
       public double update( double inReal ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inReal) ) {
-            core.dpoStepImpl(this, inReal);
+            Core.dpoStepImpl(this, inReal);
             this.outRangeCount++;
          } else {
             updateEvent(inReal);
@@ -591,7 +589,7 @@
             throw failure("DPO update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("DPO update", "inReal");
-         core.dpoStepImpl(this, inReal);
+         Core.dpoStepImpl(this, inReal);
          this.outRangeCount++;
          runEvents();
       }
@@ -628,9 +626,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -664,7 +660,7 @@
       return t0 + t1 + (t2 + t3);
    }
 
-   private void dpoStepImpl( DpoStream sp, double inReal )
+   private static void dpoStepImpl( DpoStream sp, double inReal )
    {
       double sum;
       int ringPosL_dispIdx;
@@ -812,7 +808,7 @@
    /* dpoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    DpoStream dpoOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      DpoStream sp = new DpoStream(this);
+      DpoStream sp = new DpoStream();
       RetCode retCode = dpoOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -828,7 +824,7 @@
    /* Internal startIdx-anchored open behind dpoOpen (composition seam). */
    DpoStream dpoOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      DpoStream sp = new DpoStream(this);
+      DpoStream sp = new DpoStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

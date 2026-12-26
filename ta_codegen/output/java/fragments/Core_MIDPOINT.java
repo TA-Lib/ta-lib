@@ -765,8 +765,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class MidpointStream {
-      private Core core;
-      private int optInTimePeriod;
       private double lowest;
       private double highest;
       private int trailingIdx;
@@ -780,7 +778,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MidpointStream( Core core ) { this.core = core; }
+      private MidpointStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -817,8 +815,6 @@
       }
 
       private MidpointStream( MidpointStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.trailingIdx = other.trailingIdx;
@@ -856,7 +852,7 @@
             throw failure("MIDPOINT update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MIDPOINT update", "inReal");
-         core.midpointStepImpl(this, inReal);
+         Core.midpointStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -931,9 +927,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -945,7 +939,7 @@
          return new MidpointStream(this);
       }
    }
-   private void midpointStepImpl( MidpointStream sp, double inReal )
+   private static void midpointStepImpl( MidpointStream sp, double inReal )
    {
       double tmpLow;
       double tmpHigh;
@@ -1121,7 +1115,6 @@
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.trailingIdx = trailingIdx;
@@ -1137,7 +1130,7 @@
    /* midpointOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MidpointStream midpointOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MidpointStream sp = new MidpointStream(this);
+      MidpointStream sp = new MidpointStream();
       RetCode retCode = midpointOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1152,7 +1145,7 @@
    /* Internal startIdx-anchored open behind midpointOpen (composition seam). */
    MidpointStream midpointOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      MidpointStream sp = new MidpointStream(this);
+      MidpointStream sp = new MidpointStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

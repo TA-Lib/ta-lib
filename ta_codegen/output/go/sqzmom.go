@@ -351,10 +351,7 @@ func (c *Core) SQZMOM(startIdx, endIdx int, inHigh, inLow, inClose []float64, op
 //
 // A stream belongs to one goroutine; [SQZMOMStream.Clone] forks it.
 type SQZMOMStream struct {
-	core              *Core
-	optInBBPeriod     int32
 	optInNbDev        float64
-	optInKCPeriod     int32
 	optInFactorWide   float64
 	optInFactorNormal float64
 	optInFactorNarrow float64
@@ -758,9 +755,7 @@ func (c *Core) sqzmomOpenImpl(sp *SQZMOMStream, inHigh, inLow, inClose []float64
 	if *outNBElement < 1 {
 		return InsufficientHistory
 	}
-	sp.optInBBPeriod = optInBBPeriod
 	sp.optInNbDev = optInNbDev
-	sp.optInKCPeriod = optInKCPeriod
 	sp.optInFactorWide = optInFactorWide
 	sp.optInFactorNormal = optInFactorNormal
 	sp.optInFactorNarrow = optInFactorNarrow
@@ -777,7 +772,7 @@ func (c *Core) sqzmomOpenImpl(sp *SQZMOMStream, inHigh, inLow, inClose []float64
 }
 
 func (c *Core) sqzmomOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInBBPeriod int32, optInNbDev float64, optInKCPeriod int32, optInFactorWide, optInFactorNormal, optInFactorNarrow float64, outBegIdx, outNBElement *int32, outMomentum []float64, outSqueeze []int32) (*SQZMOMStream, error) {
-	sp := &SQZMOMStream{core: c}
+	sp := &SQZMOMStream{}
 	if retCode := c.sqzmomOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outBegIdx, outNBElement, outMomentum, outSqueeze, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -787,7 +782,7 @@ func (c *Core) sqzmomOpenAndFillInternal(inHigh, inLow, inClose []float64, start
 }
 
 func (c *Core) sqzmomOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInBBPeriod int32, optInNbDev float64, optInKCPeriod int32, optInFactorWide, optInFactorNormal, optInFactorNarrow float64) (*SQZMOMStream, error) {
-	sp := &SQZMOMStream{core: c}
+	sp := &SQZMOMStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outMomentum [1]float64
 	var sink_outSqueeze [1]int32

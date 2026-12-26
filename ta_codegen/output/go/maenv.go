@@ -236,11 +236,6 @@ func (c *Core) MAENV(startIdx, endIdx int, inReal []float64, optInTimePeriod int
 //
 // A stream belongs to one goroutine; [MAENVStream.Clone] forks it.
 type MAENVStream struct {
-	core                  *Core
-	optInTimePeriod       int32
-	optInPercentUp        float64
-	optInPercentDn        float64
-	optInMAType           int32
 	cur_outRealUpperBand  float64
 	cur_outRealMiddleBand float64
 	cur_outRealLowerBand  float64
@@ -412,10 +407,6 @@ func (c *Core) maenvOpenImpl(sp *MAENVStream, inReal []float64, startIdx, optInT
 	if *outNBElement < 1 {
 		return InsufficientHistory
 	}
-	sp.optInTimePeriod = optInTimePeriod
-	sp.optInPercentUp = optInPercentUp
-	sp.optInPercentDn = optInPercentDn
-	sp.optInMAType = optInMAType
 	sp.sub0 = sub0
 	sp.dnFactor = dnFactor
 	sp.upFactor = upFactor
@@ -426,7 +417,7 @@ func (c *Core) maenvOpenImpl(sp *MAENVStream, inReal []float64, startIdx, optInT
 }
 
 func (c *Core) maenvOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, optInPercentUp, optInPercentDn float64, optInMAType int32, outBegIdx, outNBElement *int32, outRealUpperBand, outRealMiddleBand, outRealLowerBand []float64) (*MAENVStream, error) {
-	sp := &MAENVStream{core: c}
+	sp := &MAENVStream{}
 	if retCode := c.maenvOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -436,7 +427,7 @@ func (c *Core) maenvOpenAndFillInternal(inReal []float64, startIdx, optInTimePer
 }
 
 func (c *Core) maenvOpenInternal(inReal []float64, startIdx, optInTimePeriod int32, optInPercentUp, optInPercentDn float64, optInMAType int32) (*MAENVStream, error) {
-	sp := &MAENVStream{core: c}
+	sp := &MAENVStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outRealUpperBand [1]float64
 	var sink_outRealMiddleBand [1]float64

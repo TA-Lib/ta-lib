@@ -847,7 +847,7 @@ struct CdlladderbottomStreamState {
     ShadowVeryShortPeriodTotal: f64,
     ringCap_ShadowVeryShortTrailingIdx: usize,
     ringLag_ShadowVeryShortTrailingIdx: usize,
-    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
+    ring_ShadowVeryShortTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -868,7 +868,7 @@ struct CdlladderbottomStreamState {
     ringPos_ShadowVeryShortTrailingIdx: usize,
     ringCap_ShadowVeryShortTrailingIdx: usize,
     ringLag_ShadowVeryShortTrailingIdx: usize,
-    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
+    ring_ShadowVeryShortTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -1158,7 +1158,7 @@ impl Core {
                 ringPos_ShadowVeryShortTrailingIdx: historyLen % cap_ShadowVeryShortTrailingIdx as usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
                 ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if ShadowVeryShort_rangeType == 1 && ShadowVeryShort_avgPeriod != 0 {
@@ -1305,7 +1305,7 @@ impl Core {
                 ringPos_ShadowVeryShortTrailingIdx: historyLen % cap_ShadowVeryShortTrailingIdx as usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
                 ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if ShadowVeryShort_rangeType == 2 && ShadowVeryShort_avgPeriod != 0 {
@@ -1452,7 +1452,7 @@ impl Core {
                 ringPos_ShadowVeryShortTrailingIdx: historyLen % cap_ShadowVeryShortTrailingIdx as usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
                 ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1599,7 +1599,7 @@ impl Core {
                 ringPos_ShadowVeryShortTrailingIdx: historyLen % cap_ShadowVeryShortTrailingIdx as usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
                 ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }
@@ -1811,7 +1811,7 @@ impl Core {
                 ringPos_ShadowVeryShortTrailingIdx: historyLen % cap_ShadowVeryShortTrailingIdx as usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
                 ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if ShadowVeryShort_rangeType == 1 && ShadowVeryShort_avgPeriod != 0 {
@@ -1987,7 +1987,7 @@ impl Core {
                 ringPos_ShadowVeryShortTrailingIdx: historyLen % cap_ShadowVeryShortTrailingIdx as usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
                 ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if ShadowVeryShort_rangeType == 2 && ShadowVeryShort_avgPeriod != 0 {
@@ -2163,7 +2163,7 @@ impl Core {
                 ringPos_ShadowVeryShortTrailingIdx: historyLen % cap_ShadowVeryShortTrailingIdx as usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
                 ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -2339,7 +2339,7 @@ impl Core {
                 ringPos_ShadowVeryShortTrailingIdx: historyLen % cap_ShadowVeryShortTrailingIdx as usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
                 ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }

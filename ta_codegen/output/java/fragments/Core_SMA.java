@@ -494,7 +494,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class SmaStream {
-      private Core core;
       private int optInTimePeriod;
       private double periodTotal;
       private int lookbackTotal;
@@ -510,7 +509,7 @@
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private SmaStream( Core core ) { this.core = core; }
+      private SmaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -550,7 +549,6 @@
       }
 
       private SmaStream( SmaStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
          this.lookbackTotal = other.lookbackTotal;
@@ -585,7 +583,7 @@
        */
       public double update( double inReal ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inReal) ) {
-            core.smaStepImpl(this, inReal);
+            Core.smaStepImpl(this, inReal);
             this.outRangeCount++;
          } else {
             updateEvent(inReal);
@@ -610,7 +608,7 @@
             throw failure("SMA update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SMA update", "inReal");
-         core.smaStepImpl(this, inReal);
+         Core.smaStepImpl(this, inReal);
          this.outRangeCount++;
          runEvents();
       }
@@ -651,9 +649,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -687,7 +683,7 @@
       return t0 + t1 + (t2 + t3);
    }
 
-   private void smaStepImpl( SmaStream sp, double inReal )
+   private static void smaStepImpl( SmaStream sp, double inReal )
    {
       double sum;
       int ringPosL_trailingIdx;
@@ -842,7 +838,7 @@
    /* smaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SmaStream smaOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SmaStream sp = new SmaStream(this);
+      SmaStream sp = new SmaStream();
       RetCode retCode = smaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -858,7 +854,7 @@
    /* Internal startIdx-anchored open behind smaOpen (composition seam). */
    SmaStream smaOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      SmaStream sp = new SmaStream(this);
+      SmaStream sp = new SmaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

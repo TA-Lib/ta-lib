@@ -468,7 +468,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class FractalStream {
-      private Core core;
       private int optInLeftBars;
       private int optInRightBars;
       private int winPos_i;
@@ -480,7 +479,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private FractalStream( Core core ) { this.core = core; }
+      private FractalStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -517,7 +516,6 @@
       }
 
       private FractalStream( FractalStream other ) {
-         this.core = other.core;
          this.optInLeftBars = other.optInLeftBars;
          this.optInRightBars = other.optInRightBars;
          this.winPos_i = other.winPos_i;
@@ -554,7 +552,7 @@
          requireArgument("FRACTAL update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("FRACTAL update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.fractalStepImpl(this, inHigh, inLow);
+         Core.fractalStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          out.swingHigh = this.cur_outSwingHigh;
          out.swingLow = this.cur_outSwingLow;
@@ -643,9 +641,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -679,7 +675,7 @@
       /** 100 when the bar {@code optInRightBars} back is a strict swing low, 0 otherwise. */
       public int swingLow;
    }
-   private void fractalStepImpl( FractalStream sp, double inHigh, double inLow )
+   private static void fractalStepImpl( FractalStream sp, double inHigh, double inLow )
    {
       int i;
       double pivotHigh;
@@ -840,7 +836,7 @@
    /* fractalOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    FractalStream fractalOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInLeftBars, int optInRightBars, MInteger outBegIdx, MInteger outNBElement, int outSwingHigh[], int outSwingLow[] )
    {
-      FractalStream sp = new FractalStream(this);
+      FractalStream sp = new FractalStream();
       RetCode retCode = fractalOpenImpl(sp, inHigh, inLow, startIdx, optInLeftBars, optInRightBars, outBegIdx, outNBElement, outSwingHigh, outSwingLow, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -855,7 +851,7 @@
    /* Internal startIdx-anchored open behind fractalOpen (composition seam). */
    FractalStream fractalOpenInternal( double inHigh[], double inLow[], int startIdx, int optInLeftBars, int optInRightBars )
    {
-      FractalStream sp = new FractalStream(this);
+      FractalStream sp = new FractalStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outSwingHigh = new int[1];

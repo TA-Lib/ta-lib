@@ -1531,7 +1531,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class AcStream {
-      private Core core;
       private int optInFastPeriod;
       private int optInSlowPeriod;
       private int optInSignalPeriod;
@@ -1560,7 +1559,7 @@ public final class Core {
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private AcStream( Core core ) { this.core = core; }
+      private AcStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -1600,7 +1599,6 @@ public final class Core {
       }
 
       private AcStream( AcStream other ) {
-         this.core = other.core;
          this.optInFastPeriod = other.optInFastPeriod;
          this.optInSlowPeriod = other.optInSlowPeriod;
          this.optInSignalPeriod = other.optInSignalPeriod;
@@ -1648,7 +1646,7 @@ public final class Core {
        */
       public double update( double inHigh, double inLow ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inHigh) && Double.isFinite(inLow) ) {
-            core.acStepImpl(this, inHigh, inLow);
+            Core.acStepImpl(this, inHigh, inLow);
             this.outRangeCount++;
          } else {
             updateEvent(inHigh, inLow);
@@ -1681,7 +1679,7 @@ public final class Core {
             throw failure("AC update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("AC update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.acStepImpl(this, inHigh, inLow);
+         Core.acStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          runEvents();
       }
@@ -1732,9 +1730,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1853,7 +1849,7 @@ public final class Core {
       return t0 + t1 + (t2 + t3);
    }
 
-   private void acStepImpl( AcStream sp, double inHigh, double inLow )
+   private static void acStepImpl( AcStream sp, double inHigh, double inLow )
    {
       double fast;
       double slow;
@@ -2227,7 +2223,7 @@ public final class Core {
    /* acOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AcStream acOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AcStream sp = new AcStream(this);
+      AcStream sp = new AcStream();
       RetCode retCode = acOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -2243,7 +2239,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind acOpen (composition seam). */
    AcStream acOpenInternal( double inHigh[], double inLow[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod )
    {
-      AcStream sp = new AcStream(this);
+      AcStream sp = new AcStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -2330,6 +2326,7 @@ public final class Core {
  *                under it.
  *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
  *  122026 MF,CC  TA_SMA's periodic re-sum, in batch and stream (#690).
+ *  122426 MF,CC  Fix #762. A window of one price has all three bands on it.
  */
 
    /**
@@ -2396,6 +2393,7 @@ public final class Core {
       double trailingMiddle;
       double trailingLower;
       double tempReal;
+      double flatTotal;
       double u0;
       double u1;
       double u2;
@@ -2414,7 +2412,9 @@ public final class Core {
       int trailingIdx;
       int lookbackTotal;
       int runEndIdx;
+      int blockEndIdx;
       int resumInterval;
+      int nbFlat;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -2506,35 +2506,65 @@ public final class Core {
             runEndIdx = endIdx;
          }
          while( i <= runEndIdx ) {
-            tempReal = inHigh[i] + inLow[i];
-            if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i]))) ) {
-               tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
-               tempUpper = inHigh[i] * (1 + tempReal);
-               tempLower = inLow[i] * (1 - tempReal);
-            } else {
-               tempUpper = inHigh[i];
-               tempLower = inLow[i];
+            /* A window the test below corrects has next to no range on any of its
+             * bars: one bar per window finds it, and a moving price skips the test.
+             * By short blocks, so the bars are still in the cache when the loop
+             * reads them.
+             */
+            blockEndIdx = i + 511;
+            if( blockEndIdx > runEndIdx ) {
+               blockEndIdx = runEndIdx;
             }
-            periodTotalUpper += tempUpper - trailingUpper;
-            periodTotalMiddle += inClose[i] - trailingMiddle;
-            periodTotalLower += tempLower - trailingLower;
-            i = i + 1;
-            /* The bar that leaves the window on the next step. */
-            tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
-            if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[trailingIdx]) + Math.abs(inLow[trailingIdx]))) ) {
-               tempReal = 4 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
-               trailingUpper = inHigh[trailingIdx] * (1 + tempReal);
-               trailingLower = inLow[trailingIdx] * (1 - tempReal);
-            } else {
-               trailingUpper = inHigh[trailingIdx];
-               trailingLower = inLow[trailingIdx];
+            nbFlat = 0;
+            for( j = i - lookbackTotal; j <= blockEndIdx; j += optInTimePeriod ) {
+               if( inHigh[j] - inLow[j] <= 0.000001 * Math.abs(inHigh[j]) ) {
+                  nbFlat += 1;
+               }
             }
-            trailingMiddle = inClose[trailingIdx];
-            trailingIdx = trailingIdx + 1;
-            outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
-            outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
-            outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
-            outIdx = outIdx + 1;
+            while( i <= blockEndIdx ) {
+               tempReal = inHigh[i] + inLow[i];
+               if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i]))) ) {
+                  tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
+                  tempUpper = inHigh[i] * (1 + tempReal);
+                  tempLower = inLow[i] * (1 - tempReal);
+               } else {
+                  tempUpper = inHigh[i];
+                  tempLower = inLow[i];
+               }
+               periodTotalUpper += tempUpper - trailingUpper;
+               periodTotalMiddle += inClose[i] - trailingMiddle;
+               periodTotalLower += tempLower - trailingLower;
+               i = i + 1;
+               /* The bar that leaves the window on the next step. */
+               tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
+               if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[trailingIdx]) + Math.abs(inLow[trailingIdx]))) ) {
+                  tempReal = 4 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
+                  trailingUpper = inHigh[trailingIdx] * (1 + tempReal);
+                  trailingLower = inLow[trailingIdx] * (1 - tempReal);
+               } else {
+                  trailingUpper = inHigh[trailingIdx];
+                  trailingLower = inLow[trailingIdx];
+               }
+               trailingMiddle = inClose[trailingIdx];
+               trailingIdx = trailingIdx + 1;
+               outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
+               outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
+               outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
+               /* A window of one price has all three bands on it (#762): the means of the
+                * running sums are a rounding away, which would leave the price outside.
+                */
+               if( nbFlat > 0 ) {
+                  if( tempUpper <= tempLower ) {
+                     flatTotal = tempUpper * (double)optInTimePeriod;
+                     if( Math.abs(periodTotalUpper - flatTotal) + Math.abs(periodTotalMiddle - flatTotal) + Math.abs(periodTotalLower - flatTotal) <= 0.000000000004 * Math.abs(flatTotal) ) {
+                        outRealUpperBand[outIdx] = tempUpper;
+                        outRealMiddleBand[outIdx] = tempUpper;
+                        outRealLowerBand[outIdx] = tempUpper;
+                     }
+                  }
+               }
+               outIdx = outIdx + 1;
+            }
          }
          /* sma.c's re-sum of the window each total covers, in the stream's
           * order. The oldest bar comes from the trailing values: at an output
@@ -2610,6 +2640,7 @@ public final class Core {
       double trailingMiddle;
       double trailingLower;
       double tempReal;
+      double flatTotal;
       double u0;
       double u1;
       double u2;
@@ -2628,7 +2659,9 @@ public final class Core {
       int trailingIdx;
       int lookbackTotal;
       int runEndIdx;
+      int blockEndIdx;
       int resumInterval;
+      int nbFlat;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -2684,34 +2717,56 @@ public final class Core {
             runEndIdx = endIdx;
          }
          while( i <= runEndIdx ) {
-            tempReal = (double)inHigh[i] + (double)inLow[i];
-            if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs((double)inHigh[i]) + Math.abs((double)inLow[i]))) ) {
-               tempReal = 4 * ((double)inHigh[i] - (double)inLow[i]) / tempReal;
-               tempUpper = (double)inHigh[i] * (1 + tempReal);
-               tempLower = (double)inLow[i] * (1 - tempReal);
-            } else {
-               tempUpper = (double)inHigh[i];
-               tempLower = (double)inLow[i];
+            blockEndIdx = i + 511;
+            if( blockEndIdx > runEndIdx ) {
+               blockEndIdx = runEndIdx;
             }
-            periodTotalUpper += tempUpper - trailingUpper;
-            periodTotalMiddle += (double)inClose[i] - trailingMiddle;
-            periodTotalLower += tempLower - trailingLower;
-            i = i + 1;
-            tempReal = (double)inHigh[trailingIdx] + (double)inLow[trailingIdx];
-            if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs((double)inHigh[trailingIdx]) + Math.abs((double)inLow[trailingIdx]))) ) {
-               tempReal = 4 * ((double)inHigh[trailingIdx] - (double)inLow[trailingIdx]) / tempReal;
-               trailingUpper = (double)inHigh[trailingIdx] * (1 + tempReal);
-               trailingLower = (double)inLow[trailingIdx] * (1 - tempReal);
-            } else {
-               trailingUpper = (double)inHigh[trailingIdx];
-               trailingLower = (double)inLow[trailingIdx];
+            nbFlat = 0;
+            for( j = i - lookbackTotal; j <= blockEndIdx; j += optInTimePeriod ) {
+               if( (double)inHigh[j] - (double)inLow[j] <= 0.000001 * Math.abs((double)inHigh[j]) ) {
+                  nbFlat += 1;
+               }
             }
-            trailingMiddle = (double)inClose[trailingIdx];
-            trailingIdx = trailingIdx + 1;
-            outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
-            outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
-            outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
-            outIdx = outIdx + 1;
+            while( i <= blockEndIdx ) {
+               tempReal = (double)inHigh[i] + (double)inLow[i];
+               if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs((double)inHigh[i]) + Math.abs((double)inLow[i]))) ) {
+                  tempReal = 4 * ((double)inHigh[i] - (double)inLow[i]) / tempReal;
+                  tempUpper = (double)inHigh[i] * (1 + tempReal);
+                  tempLower = (double)inLow[i] * (1 - tempReal);
+               } else {
+                  tempUpper = (double)inHigh[i];
+                  tempLower = (double)inLow[i];
+               }
+               periodTotalUpper += tempUpper - trailingUpper;
+               periodTotalMiddle += (double)inClose[i] - trailingMiddle;
+               periodTotalLower += tempLower - trailingLower;
+               i = i + 1;
+               tempReal = (double)inHigh[trailingIdx] + (double)inLow[trailingIdx];
+               if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs((double)inHigh[trailingIdx]) + Math.abs((double)inLow[trailingIdx]))) ) {
+                  tempReal = 4 * ((double)inHigh[trailingIdx] - (double)inLow[trailingIdx]) / tempReal;
+                  trailingUpper = (double)inHigh[trailingIdx] * (1 + tempReal);
+                  trailingLower = (double)inLow[trailingIdx] * (1 - tempReal);
+               } else {
+                  trailingUpper = (double)inHigh[trailingIdx];
+                  trailingLower = (double)inLow[trailingIdx];
+               }
+               trailingMiddle = (double)inClose[trailingIdx];
+               trailingIdx = trailingIdx + 1;
+               outRealUpperBand[outIdx] = periodTotalUpper / (double)optInTimePeriod;
+               outRealMiddleBand[outIdx] = periodTotalMiddle / (double)optInTimePeriod;
+               outRealLowerBand[outIdx] = periodTotalLower / (double)optInTimePeriod;
+               if( nbFlat > 0 ) {
+                  if( tempUpper <= tempLower ) {
+                     flatTotal = tempUpper * (double)optInTimePeriod;
+                     if( Math.abs(periodTotalUpper - flatTotal) + Math.abs(periodTotalMiddle - flatTotal) + Math.abs(periodTotalLower - flatTotal) <= 0.000000000004 * Math.abs(flatTotal) ) {
+                        outRealUpperBand[outIdx] = tempUpper;
+                        outRealMiddleBand[outIdx] = tempUpper;
+                        outRealLowerBand[outIdx] = tempUpper;
+                     }
+                  }
+               }
+               outIdx = outIdx + 1;
+            }
          }
          if( i <= endIdx ) {
             u0 = 0.0;
@@ -2936,7 +2991,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class AccbandsStream {
-      private Core core;
       private int optInTimePeriod;
       private double periodTotalUpper;
       private double periodTotalMiddle;
@@ -2958,7 +3012,7 @@ public final class Core {
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private AccbandsStream( Core core ) { this.core = core; }
+      private AccbandsStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -2998,7 +3052,6 @@ public final class Core {
       }
 
       private AccbandsStream( AccbandsStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotalUpper = other.periodTotalUpper;
          this.periodTotalMiddle = other.periodTotalMiddle;
@@ -3040,7 +3093,7 @@ public final class Core {
       public void update( double inHigh, double inLow, double inClose, AccbandsOut out ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inHigh) && Double.isFinite(inLow) && Double.isFinite(inClose) ) {
             requireArgument("ACCBANDS update", "out", out);
-            core.accbandsStepImpl(this, inHigh, inLow, inClose);
+            Core.accbandsStepImpl(this, inHigh, inLow, inClose);
             this.outRangeCount++;
          } else {
             updateEvent(inHigh, inLow, inClose, out);
@@ -3069,7 +3122,7 @@ public final class Core {
          requireArgument("ACCBANDS update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("ACCBANDS update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.accbandsStepImpl(this, inHigh, inLow, inClose);
+         Core.accbandsStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          runEvents();
       }
@@ -3092,6 +3145,7 @@ public final class Core {
          double trailingUpper;
          double trailingLower;
          double tempReal;
+         double flatTotal;
          double sumUpper;
          double sumMiddle;
          double sumLower;
@@ -3125,6 +3179,14 @@ public final class Core {
          cur_outRealUpperBand = sumUpper / (double)sp.optInTimePeriod;
          cur_outRealMiddleBand = sumMiddle / (double)sp.optInTimePeriod;
          cur_outRealLowerBand = sumLower / (double)sp.optInTimePeriod;
+         if( tempUpper <= tempLower ) {
+            flatTotal = tempUpper * (double)sp.optInTimePeriod;
+            if( Math.abs(sumUpper - flatTotal) + Math.abs(sumMiddle - flatTotal) + Math.abs(sumLower - flatTotal) <= 0.000000000004 * Math.abs(flatTotal) ) {
+               cur_outRealUpperBand = tempUpper;
+               cur_outRealMiddleBand = tempUpper;
+               cur_outRealLowerBand = tempUpper;
+            }
+         }
          out.realUpperBand = cur_outRealUpperBand;
          out.realMiddleBand = cur_outRealMiddleBand;
          out.realLowerBand = cur_outRealLowerBand;
@@ -3145,9 +3207,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -3381,13 +3441,14 @@ public final class Core {
       return l0 + l1 + (l2 + l3);
    }
 
-   private void accbandsStepImpl( AccbandsStream sp, double inHigh, double inLow, double inClose )
+   private static void accbandsStepImpl( AccbandsStream sp, double inHigh, double inLow, double inClose )
    {
       double tempUpper;
       double tempLower;
       double trailingUpper;
       double trailingLower;
       double tempReal;
+      double flatTotal;
       double sumUpper;
       double sumMiddle;
       double sumLower;
@@ -3420,6 +3481,14 @@ public final class Core {
       sp.cur_outRealUpperBand = sumUpper / (double)sp.optInTimePeriod;
       sp.cur_outRealMiddleBand = sumMiddle / (double)sp.optInTimePeriod;
       sp.cur_outRealLowerBand = sumLower / (double)sp.optInTimePeriod;
+      if( tempUpper <= tempLower ) {
+         flatTotal = tempUpper * (double)sp.optInTimePeriod;
+         if( Math.abs(sumUpper - flatTotal) + Math.abs(sumMiddle - flatTotal) + Math.abs(sumLower - flatTotal) <= 0.000000000004 * Math.abs(flatTotal) ) {
+            sp.cur_outRealUpperBand = tempUpper;
+            sp.cur_outRealMiddleBand = tempUpper;
+            sp.cur_outRealLowerBand = tempUpper;
+         }
+      }
       ringCapL_trailingIdx = sp.ringCap_trailingIdx;
       ringPosL_trailingIdx = sp.ringPos_trailingIdx;
       sp.ring_trailingIdx_inHigh[ringPosL_trailingIdx] = inHigh;
@@ -3434,11 +3503,12 @@ public final class Core {
       double periodTotalUpper;
       double periodTotalMiddle;
       double periodTotalLower;
-      double tempUpper = 0;
-      double tempLower = 0;
+      double tempUpper;
+      double tempLower;
       double trailingUpper = 0;
       double trailingLower = 0;
       double tempReal = 0;
+      double flatTotal = 0;
       double sumUpper = 0;
       double sumMiddle = 0;
       double sumLower = 0;
@@ -3492,17 +3562,21 @@ public final class Core {
       periodTotalMiddle = 0.0;
       periodTotalLower = 0.0;
       trailingIdx = startIdx - lookbackTotal;
+      tempUpper = 0.0;
+      tempLower = 0.0;
       i = trailingIdx;
       while( i <= startIdx ) {
          tempReal = inHigh[i] + inLow[i];
          if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i]))) ) {
             tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
-            periodTotalUpper += inHigh[i] * (1 + tempReal);
-            periodTotalLower += inLow[i] * (1 - tempReal);
+            tempUpper = inHigh[i] * (1 + tempReal);
+            tempLower = inLow[i] * (1 - tempReal);
          } else {
-            periodTotalUpper += inHigh[i];
-            periodTotalLower += inLow[i];
+            tempUpper = inHigh[i];
+            tempLower = inLow[i];
          }
+         periodTotalUpper += tempUpper;
+         periodTotalLower += tempLower;
          periodTotalMiddle += inClose[i];
          i = i + 1;
       }
@@ -3510,6 +3584,14 @@ public final class Core {
       outRealUpperBand[outIdx * outStride] = periodTotalUpper / (double)optInTimePeriod;
       outRealMiddleBand[outIdx * outStride] = periodTotalMiddle / (double)optInTimePeriod;
       outRealLowerBand[outIdx * outStride] = periodTotalLower / (double)optInTimePeriod;
+      if( tempUpper <= tempLower ) {
+         flatTotal = tempUpper * (double)optInTimePeriod;
+         if( Math.abs(periodTotalUpper - flatTotal) + Math.abs(periodTotalMiddle - flatTotal) + Math.abs(periodTotalLower - flatTotal) <= 0.000000000004 * Math.abs(flatTotal) ) {
+            outRealUpperBand[outIdx * outStride] = tempUpper;
+            outRealMiddleBand[outIdx * outStride] = tempUpper;
+            outRealLowerBand[outIdx * outStride] = tempUpper;
+         }
+      }
       outIdx += 1;
       resumInterval = 4096;
       while( resumInterval < 32 * optInTimePeriod ) {
@@ -3598,6 +3680,14 @@ public final class Core {
          outRealUpperBand[outIdx * outStride] = sumUpper / (double)optInTimePeriod;
          outRealMiddleBand[outIdx * outStride] = sumMiddle / (double)optInTimePeriod;
          outRealLowerBand[outIdx * outStride] = sumLower / (double)optInTimePeriod;
+         if( tempUpper <= tempLower ) {
+            flatTotal = tempUpper * (double)optInTimePeriod;
+            if( Math.abs(sumUpper - flatTotal) + Math.abs(sumMiddle - flatTotal) + Math.abs(sumLower - flatTotal) <= 0.000000000004 * Math.abs(flatTotal) ) {
+               outRealUpperBand[outIdx * outStride] = tempUpper;
+               outRealMiddleBand[outIdx * outStride] = tempUpper;
+               outRealLowerBand[outIdx * outStride] = tempUpper;
+            }
+         }
          outIdx += 1;
       }
       outBegIdx.value = startIdx;
@@ -3637,7 +3727,7 @@ public final class Core {
    /* accbandsOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AccbandsStream accbandsOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
    {
-      AccbandsStream sp = new AccbandsStream(this);
+      AccbandsStream sp = new AccbandsStream();
       RetCode retCode = accbandsOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -3653,7 +3743,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind accbandsOpen (composition seam). */
    AccbandsStream accbandsOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      AccbandsStream sp = new AccbandsStream(this);
+      AccbandsStream sp = new AccbandsStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outRealUpperBand = new double[1];
@@ -3942,12 +4032,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class AcosStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AcosStream( Core core ) { this.core = core; }
+      private AcosStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -3984,7 +4073,6 @@ public final class Core {
       }
 
       private AcosStream( AcosStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -4013,7 +4101,7 @@ public final class Core {
             throw failure("ACOS update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ACOS update", "inReal");
-         core.acosStepImpl(this, inReal);
+         Core.acosStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -4047,9 +4135,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -4061,7 +4147,7 @@ public final class Core {
          return new AcosStream(this);
       }
    }
-   private void acosStepImpl( AcosStream sp, double inReal )
+   private static void acosStepImpl( AcosStream sp, double inReal )
    {
       sp.cur_outReal = Math.acos(inReal);
    }
@@ -4091,7 +4177,7 @@ public final class Core {
    /* acosOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AcosStream acosOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AcosStream sp = new AcosStream(this);
+      AcosStream sp = new AcosStream();
       RetCode retCode = acosOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -4106,7 +4192,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind acosOpen (composition seam). */
    AcosStream acosOpenInternal( double inReal[], int startIdx )
    {
-      AcosStream sp = new AcosStream(this);
+      AcosStream sp = new AcosStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -4460,13 +4546,12 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class AdStream {
-      private Core core;
       private double ad;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AdStream( Core core ) { this.core = core; }
+      private AdStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -4503,7 +4588,6 @@ public final class Core {
       }
 
       private AdStream( AdStream other ) {
-         this.core = other.core;
          this.ad = other.ad;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -4533,7 +4617,7 @@ public final class Core {
             throw failure("AD update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("AD update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : !Double.isFinite(inClose) ? "inClose" : "inVolume");
-         core.adStepImpl(this, inHigh, inLow, inClose, inVolume);
+         Core.adStepImpl(this, inHigh, inLow, inClose, inVolume);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -4579,9 +4663,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -4593,7 +4675,7 @@ public final class Core {
          return new AdStream(this);
       }
    }
-   private void adStepImpl( AdStream sp, double inHigh, double inLow, double inClose, double inVolume )
+   private static void adStepImpl( AdStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
       double high;
       double low;
@@ -4672,7 +4754,7 @@ public final class Core {
    /* adOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AdStream adOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AdStream sp = new AdStream(this);
+      AdStream sp = new AdStream();
       RetCode retCode = adOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -4687,7 +4769,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind adOpen (composition seam). */
    AdStream adOpenInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx )
    {
-      AdStream sp = new AdStream(this);
+      AdStream sp = new AdStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -4973,12 +5055,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class AddStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AddStream( Core core ) { this.core = core; }
+      private AddStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -5015,7 +5096,6 @@ public final class Core {
       }
 
       private AddStream( AddStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -5044,7 +5124,7 @@ public final class Core {
             throw failure("ADD update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal0) || !Double.isFinite(inReal1) )
             throw nonFiniteBar("ADD update", !Double.isFinite(inReal0) ? "inReal0" : "inReal1");
-         core.addStepImpl(this, inReal0, inReal1);
+         Core.addStepImpl(this, inReal0, inReal1);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -5078,9 +5158,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -5092,7 +5170,7 @@ public final class Core {
          return new AddStream(this);
       }
    }
-   private void addStepImpl( AddStream sp, double inReal0, double inReal1 )
+   private static void addStepImpl( AddStream sp, double inReal0, double inReal1 )
    {
       sp.cur_outReal = inReal0 + inReal1;
    }
@@ -5125,7 +5203,7 @@ public final class Core {
    /* addOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AddStream addOpenAndFillInternal( double inReal0[], double inReal1[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AddStream sp = new AddStream(this);
+      AddStream sp = new AddStream();
       RetCode retCode = addOpenImpl(sp, inReal0, inReal1, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -5140,7 +5218,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind addOpen (composition seam). */
    AddStream addOpenInternal( double inReal0[], double inReal1[], int startIdx )
    {
-      AddStream sp = new AddStream(this);
+      AddStream sp = new AddStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -5680,9 +5758,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class AdoscStream {
-      private Core core;
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
       private double slowEMA;
       private double slowk;
       private double one_minus_slowk;
@@ -5694,7 +5769,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AdoscStream( Core core ) { this.core = core; }
+      private AdoscStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -5731,9 +5806,6 @@ public final class Core {
       }
 
       private AdoscStream( AdoscStream other ) {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
          this.slowEMA = other.slowEMA;
          this.slowk = other.slowk;
          this.one_minus_slowk = other.one_minus_slowk;
@@ -5769,7 +5841,7 @@ public final class Core {
             throw failure("ADOSC update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("ADOSC update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : !Double.isFinite(inClose) ? "inClose" : "inVolume");
-         core.adoscStepImpl(this, inHigh, inLow, inClose, inVolume);
+         Core.adoscStepImpl(this, inHigh, inLow, inClose, inVolume);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -5819,9 +5891,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -5833,7 +5903,7 @@ public final class Core {
          return new AdoscStream(this);
       }
    }
-   private void adoscStepImpl( AdoscStream sp, double inHigh, double inLow, double inClose, double inVolume )
+   private static void adoscStepImpl( AdoscStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
       double high;
       double low;
@@ -5988,8 +6058,6 @@ public final class Core {
       }
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
       sp.slowEMA = slowEMA;
       sp.slowk = slowk;
       sp.one_minus_slowk = one_minus_slowk;
@@ -6003,7 +6071,7 @@ public final class Core {
    /* adoscOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AdoscStream adoscOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AdoscStream sp = new AdoscStream(this);
+      AdoscStream sp = new AdoscStream();
       RetCode retCode = adoscOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -6018,7 +6086,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind adoscOpen (composition seam). */
    AdoscStream adoscOpenInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInFastPeriod, int optInSlowPeriod )
    {
-      AdoscStream sp = new AdoscStream(this);
+      AdoscStream sp = new AdoscStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -6601,7 +6669,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class AdrStream {
-      private Core core;
       private int optInTimePeriod;
       private double periodTotal;
       private double periodReal;
@@ -6618,7 +6685,7 @@ public final class Core {
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private AdrStream( Core core ) { this.core = core; }
+      private AdrStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -6658,7 +6725,6 @@ public final class Core {
       }
 
       private AdrStream( AdrStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
          this.periodReal = other.periodReal;
@@ -6694,7 +6760,7 @@ public final class Core {
        */
       public double update( double inHigh, double inLow ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inHigh) && Double.isFinite(inLow) ) {
-            core.adrStepImpl(this, inHigh, inLow);
+            Core.adrStepImpl(this, inHigh, inLow);
             this.outRangeCount++;
          } else {
             updateEvent(inHigh, inLow);
@@ -6717,7 +6783,7 @@ public final class Core {
             throw failure("ADR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("ADR update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.adrStepImpl(this, inHigh, inLow);
+         Core.adrStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          runEvents();
       }
@@ -6756,9 +6822,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -6792,7 +6856,7 @@ public final class Core {
       return t0 + t1 + (t2 + t3);
    }
 
-   private void adrStepImpl( AdrStream sp, double inHigh, double inLow )
+   private static void adrStepImpl( AdrStream sp, double inHigh, double inLow )
    {
       double sum;
       double range;
@@ -6929,7 +6993,7 @@ public final class Core {
    /* adrOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AdrStream adrOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AdrStream sp = new AdrStream(this);
+      AdrStream sp = new AdrStream();
       RetCode retCode = adrOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -6945,7 +7009,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind adrOpen (composition seam). */
    AdrStream adrOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod )
    {
-      AdrStream sp = new AdrStream(this);
+      AdrStream sp = new AdrStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -7852,8 +7916,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class AdxStream {
-      private Core core;
-      private int optInTimePeriod;
       private double prevHigh;
       private double prevLow;
       private double invPeriod;
@@ -7866,7 +7928,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AdxStream( Core core ) { this.core = core; }
+      private AdxStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -7903,8 +7965,6 @@ public final class Core {
       }
 
       private AdxStream( AdxStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.prevHigh = other.prevHigh;
          this.prevLow = other.prevLow;
          this.invPeriod = other.invPeriod;
@@ -7941,7 +8001,7 @@ public final class Core {
             throw failure("ADX update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("ADX update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.adxStepImpl(this, inHigh, inLow, inClose);
+         Core.adxStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -8034,9 +8094,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -8048,7 +8106,7 @@ public final class Core {
          return new AdxStream(this);
       }
    }
-   private void adxStepImpl( AdxStream sp, double inHigh, double inLow, double inClose )
+   private static void adxStepImpl( AdxStream sp, double inHigh, double inLow, double inClose )
    {
       double tempReal;
       double diffP;
@@ -8484,7 +8542,6 @@ public final class Core {
       }
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.prevHigh = prevHigh;
       sp.prevLow = prevLow;
       sp.invPeriod = invPeriod;
@@ -8499,7 +8556,7 @@ public final class Core {
    /* adxOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AdxStream adxOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AdxStream sp = new AdxStream(this);
+      AdxStream sp = new AdxStream();
       RetCode retCode = adxOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -8514,7 +8571,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind adxOpen (composition seam). */
    AdxStream adxOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      AdxStream sp = new AdxStream(this);
+      AdxStream sp = new AdxStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -8928,8 +8985,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class AdxrStream {
-      private Core core;
-      private int optInTimePeriod;
       private double cur_outReal;
       private int lagPos0;
       private int lagCap0;
@@ -8938,7 +8993,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AdxrStream( Core core ) { this.core = core; }
+      private AdxrStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -8975,8 +9030,6 @@ public final class Core {
       }
 
       private AdxrStream( AdxrStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.cur_outReal = other.cur_outReal;
          this.lagPos0 = other.lagPos0;
          this.lagCap0 = other.lagCap0;
@@ -9009,7 +9062,7 @@ public final class Core {
             throw failure("ADXR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("ADXR update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.adxrStepImpl(this, inHigh, inLow, inClose);
+         Core.adxrStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -9049,9 +9102,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -9063,7 +9114,7 @@ public final class Core {
          return new AdxrStream(this);
       }
    }
-   private void adxrStepImpl( AdxrStream sp, double inHigh, double inLow, double inClose )
+   private static void adxrStepImpl( AdxrStream sp, double inHigh, double inLow, double inClose )
    {
       double cur_adx = 0.0;
       double cur_outReal = 0.0;
@@ -9179,7 +9230,6 @@ public final class Core {
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.sub0 = sub0;
       sp.lagPos0 = lagPos0;
       sp.lagCap0 = lagCap0;
@@ -9190,7 +9240,7 @@ public final class Core {
    /* adxrOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AdxrStream adxrOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AdxrStream sp = new AdxrStream(this);
+      AdxrStream sp = new AdxrStream();
       RetCode retCode = adxrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -9205,7 +9255,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind adxrOpen (composition seam). */
    AdxrStream adxrOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      AdxrStream sp = new AdxrStream(this);
+      AdxrStream sp = new AdxrStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -9958,13 +10008,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class AlligatorStream {
-      private Core core;
-      private int optInJawPeriod;
-      private int optInJawShift;
-      private int optInTeethPeriod;
-      private int optInTeethShift;
-      private int optInLipsPeriod;
-      private int optInLipsShift;
       private double jaw;
       private double jawAlpha;
       private double jawBeta;
@@ -9980,7 +10023,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AlligatorStream( Core core ) { this.core = core; }
+      private AlligatorStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -10017,13 +10060,6 @@ public final class Core {
       }
 
       private AlligatorStream( AlligatorStream other ) {
-         this.core = other.core;
-         this.optInJawPeriod = other.optInJawPeriod;
-         this.optInJawShift = other.optInJawShift;
-         this.optInTeethPeriod = other.optInTeethPeriod;
-         this.optInTeethShift = other.optInTeethShift;
-         this.optInLipsPeriod = other.optInLipsPeriod;
-         this.optInLipsShift = other.optInLipsShift;
          this.jaw = other.jaw;
          this.jawAlpha = other.jawAlpha;
          this.jawBeta = other.jawBeta;
@@ -10064,7 +10100,7 @@ public final class Core {
          requireArgument("ALLIGATOR update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("ALLIGATOR update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.alligatorStepImpl(this, inHigh, inLow);
+         Core.alligatorStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          out.jaw = this.cur_outJaw;
          out.teeth = this.cur_outTeeth;
@@ -10118,9 +10154,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -10156,7 +10190,7 @@ public final class Core {
       /** Lips: the fastest line, drawn ahead by the lips shift. */
       public double lips;
    }
-   private void alligatorStepImpl( AlligatorStream sp, double inHigh, double inLow )
+   private static void alligatorStepImpl( AlligatorStream sp, double inHigh, double inLow )
    {
       double medianPrice;
       medianPrice = (inHigh + inLow) / 2.0;
@@ -10308,12 +10342,6 @@ public final class Core {
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInJawPeriod = optInJawPeriod;
-      sp.optInJawShift = optInJawShift;
-      sp.optInTeethPeriod = optInTeethPeriod;
-      sp.optInTeethShift = optInTeethShift;
-      sp.optInLipsPeriod = optInLipsPeriod;
-      sp.optInLipsShift = optInLipsShift;
       sp.jaw = jaw;
       sp.jawAlpha = jawAlpha;
       sp.jawBeta = jawBeta;
@@ -10331,7 +10359,7 @@ public final class Core {
    /* alligatorOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AlligatorStream alligatorOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, MInteger outBegIdx, MInteger outNBElement, double outJaw[], double outTeeth[], double outLips[] )
    {
-      AlligatorStream sp = new AlligatorStream(this);
+      AlligatorStream sp = new AlligatorStream();
       RetCode retCode = alligatorOpenImpl(sp, inHigh, inLow, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outJaw, outTeeth, outLips, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -10346,7 +10374,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind alligatorOpen (composition seam). */
    AlligatorStream alligatorOpenInternal( double inHigh[], double inLow[], int startIdx, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift )
    {
-      AlligatorStream sp = new AlligatorStream(this);
+      AlligatorStream sp = new AlligatorStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outJaw = new double[1];
@@ -10931,8 +10959,6 @@ public final class Core {
    public static final class AlmaStream {
       private double cur_outReal;
       private int lookbackTotal;
-      private int weights_Idx;
-      private int maxIdx_weights;
       private int winPos_j;
       private int winCap_j;
       private double[] win_j_inReal;
@@ -10982,8 +11008,6 @@ public final class Core {
          this.left = other.left;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.lookbackTotal = other.lookbackTotal;
-         this.weights_Idx = other.weights_Idx;
-         this.maxIdx_weights = other.maxIdx_weights;
          this.winPos_j = other.winPos_j;
          this.winCap_j = other.winCap_j;
          this.win_j_inReal = other.win_j_inReal.clone();
@@ -11157,8 +11181,6 @@ public final class Core {
             return RetCode.INSUFFICIENT_HISTORY;
          }
          sp.lookbackTotal = 0;
-         sp.weights_Idx = 0;
-         sp.maxIdx_weights = 0;
          sp.winPos_j = 0;
          sp.winCap_j = 1;
          sp.win_j_inReal = new double[1];
@@ -11235,8 +11257,6 @@ public final class Core {
          return RetCode.INTERNAL_ERROR;
       }
       sp.lookbackTotal = lookbackTotal;
-      sp.weights_Idx = weights_Idx;
-      sp.maxIdx_weights = maxIdx_weights;
       sp.winPos_j = 0;
       sp.winCap_j = cap_j;
       sp.win_j_inReal = capWin_j_inReal;
@@ -12009,7 +12029,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class AoStream {
-      private Core core;
       private int optInFastPeriod;
       private int optInSlowPeriod;
       private double sumFast;
@@ -12030,7 +12049,7 @@ public final class Core {
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private AoStream( Core core ) { this.core = core; }
+      private AoStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -12070,7 +12089,6 @@ public final class Core {
       }
 
       private AoStream( AoStream other ) {
-         this.core = other.core;
          this.optInFastPeriod = other.optInFastPeriod;
          this.optInSlowPeriod = other.optInSlowPeriod;
          this.sumFast = other.sumFast;
@@ -12110,7 +12128,7 @@ public final class Core {
        */
       public double update( double inHigh, double inLow ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inHigh) && Double.isFinite(inLow) ) {
-            core.aoStepImpl(this, inHigh, inLow);
+            Core.aoStepImpl(this, inHigh, inLow);
             this.outRangeCount++;
          } else {
             updateEvent(inHigh, inLow);
@@ -12138,7 +12156,7 @@ public final class Core {
             throw failure("AO update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("AO update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.aoStepImpl(this, inHigh, inLow);
+         Core.aoStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          runEvents();
       }
@@ -12180,9 +12198,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -12238,7 +12254,7 @@ public final class Core {
       return t0 + t1 + (t2 + t3);
    }
 
-   private void aoStepImpl( AoStream sp, double inHigh, double inLow )
+   private static void aoStepImpl( AoStream sp, double inHigh, double inLow )
    {
       double fast;
       double slow;
@@ -12442,7 +12458,7 @@ public final class Core {
    /* aoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AoStream aoOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AoStream sp = new AoStream(this);
+      AoStream sp = new AoStream();
       RetCode retCode = aoOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -12458,7 +12474,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind aoOpen (composition seam). */
    AoStream aoOpenInternal( double inHigh[], double inLow[], int startIdx, int optInFastPeriod, int optInSlowPeriod )
    {
-      AoStream sp = new AoStream(this);
+      AoStream sp = new AoStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -13448,10 +13464,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class ApoStream {
-      private Core core;
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
-      private MAType optInMAType;
       private double cur_outReal;
       private MaStream sub0;
       private MaStream sub1;
@@ -13459,7 +13471,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private ApoStream( Core core ) { this.core = core; }
+      private ApoStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -13496,10 +13508,6 @@ public final class Core {
       }
 
       private ApoStream( ApoStream other ) {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInMAType = other.optInMAType;
          this.cur_outReal = other.cur_outReal;
          this.sub0 = other.sub0 == null ? null : new MaStream(other.sub0);
          this.sub1 = other.sub1 == null ? null : new MaStream(other.sub1);
@@ -13532,10 +13540,10 @@ public final class Core {
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("APO update", "inReal");
          if( this.arm != null ) {
-            core.apoArmStepImpl(this.arm, inReal);
+            Core.apoArmStepImpl(this.arm, inReal);
             this.cur_outReal = this.arm.cur_outReal;
          } else {
-            core.apoStepImpl(this, inReal);
+            Core.apoStepImpl(this, inReal);
          }
          this.outRangeCount++;
          return this.cur_outReal;
@@ -13578,9 +13586,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -13592,7 +13598,7 @@ public final class Core {
          return new ApoStream(this);
       }
    }
-   private void apoStepImpl( ApoStream sp, double inReal )
+   private static void apoStepImpl( ApoStream sp, double inReal )
    {
       double cur_tempBuffer = 0.0;
       double cur_outReal = 0.0;
@@ -13611,9 +13617,6 @@ public final class Core {
          return retCode;
       }
       sp.arm = arm;
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInMAType = optInMAType;
       sp.cur_outReal = arm.cur_outReal;
       return RetCode.SUCCESS;
    }
@@ -13707,9 +13710,6 @@ public final class Core {
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInMAType = optInMAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.cur_outReal = sc_outReal[outNBElement.value - 1];
@@ -13718,7 +13718,7 @@ public final class Core {
    /* apoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    ApoStream apoOpenAndFillInternal( double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      ApoStream sp = new ApoStream(this);
+      ApoStream sp = new ApoStream();
       RetCode retCode = apoOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -13733,7 +13733,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind apoOpen (composition seam). */
    ApoStream apoOpenInternal( double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType )
    {
-      ApoStream sp = new ApoStream(this);
+      ApoStream sp = new ApoStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -13792,9 +13792,6 @@ public final class Core {
       return apoOpenAndFillInternal(inReal, 0, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal);
    }
    private static final class ApoArmStream {
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
-      private MAType optInMAType;
       private double _eFastK;
       private double _eSlowK;
       private double _eFast;
@@ -13806,9 +13803,6 @@ public final class Core {
       private ApoArmStream() {}
 
       private ApoArmStream( ApoArmStream other ) {
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInMAType = other.optInMAType;
          this._eFastK = other._eFastK;
          this._eSlowK = other._eSlowK;
          this._eFast = other._eFast;
@@ -13831,7 +13825,7 @@ public final class Core {
          return cur_outReal;
       }
    }
-   private void apoArmStepImpl( ApoArmStream sp, double inReal )
+   private static void apoArmStepImpl( ApoArmStream sp, double inReal )
    {
       double _eX;
       _eX = inReal;
@@ -13969,9 +13963,6 @@ public final class Core {
       outBegIdx.value = _eSlowStart;
       outNBElement.value = _eOutIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInMAType = optInMAType;
       sp._eFastK = _eFastK;
       sp._eSlowK = _eSlowK;
       sp._eFast = _eFast;
@@ -14410,7 +14401,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class AroonStream {
-      private Core core;
       private int optInTimePeriod;
       private double lowest;
       private double highest;
@@ -14428,7 +14418,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AroonStream( Core core ) { this.core = core; }
+      private AroonStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -14465,7 +14455,6 @@ public final class Core {
       }
 
       private AroonStream( AroonStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.highest = other.highest;
@@ -14508,7 +14497,7 @@ public final class Core {
          requireArgument("AROON update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("AROON update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.aroonStepImpl(this, inHigh, inLow);
+         Core.aroonStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          out.aroonDown = this.cur_outAroonDown;
          out.aroonUp = this.cur_outAroonUp;
@@ -14596,9 +14585,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -14632,7 +14619,7 @@ public final class Core {
       /** Recency of the highest high (100 = it is the current bar, decaying as it ages) */
       public double aroonUp;
    }
-   private void aroonStepImpl( AroonStream sp, double inHigh, double inLow )
+   private static void aroonStepImpl( AroonStream sp, double inHigh, double inLow )
    {
       double tmp;
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
@@ -14822,7 +14809,7 @@ public final class Core {
    /* aroonOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AroonStream aroonOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outAroonDown[], double outAroonUp[] )
    {
-      AroonStream sp = new AroonStream(this);
+      AroonStream sp = new AroonStream();
       RetCode retCode = aroonOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outAroonDown, outAroonUp, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -14837,7 +14824,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind aroonOpen (composition seam). */
    AroonStream aroonOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod )
    {
-      AroonStream sp = new AroonStream(this);
+      AroonStream sp = new AroonStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outAroonDown = new double[1];
@@ -15321,8 +15308,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class AroonoscStream {
-      private Core core;
-      private int optInTimePeriod;
       private double lowest;
       private double highest;
       private double factor;
@@ -15338,7 +15323,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AroonoscStream( Core core ) { this.core = core; }
+      private AroonoscStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -15375,8 +15360,6 @@ public final class Core {
       }
 
       private AroonoscStream( AroonoscStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.factor = other.factor;
@@ -15416,7 +15399,7 @@ public final class Core {
             throw failure("AROONOSC update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("AROONOSC update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.aroonoscStepImpl(this, inHigh, inLow);
+         Core.aroonoscStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -15507,9 +15490,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -15521,7 +15502,7 @@ public final class Core {
          return new AroonoscStream(this);
       }
    }
-   private void aroonoscStepImpl( AroonoscStream sp, double inHigh, double inLow )
+   private static void aroonoscStepImpl( AroonoscStream sp, double inHigh, double inLow )
    {
       double tmp;
       double aroon;
@@ -15716,7 +15697,6 @@ public final class Core {
          capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.factor = factor;
@@ -15734,7 +15714,7 @@ public final class Core {
    /* aroonoscOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AroonoscStream aroonoscOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AroonoscStream sp = new AroonoscStream(this);
+      AroonoscStream sp = new AroonoscStream();
       RetCode retCode = aroonoscOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -15749,7 +15729,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind aroonoscOpen (composition seam). */
    AroonoscStream aroonoscOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod )
    {
-      AroonoscStream sp = new AroonoscStream(this);
+      AroonoscStream sp = new AroonoscStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -16194,7 +16174,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class AsiStream {
-      private Core core;
       private double optInLimitMove;
       private double prevClose;
       private double prevBody;
@@ -16203,7 +16182,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AsiStream( Core core ) { this.core = core; }
+      private AsiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -16240,7 +16219,6 @@ public final class Core {
       }
 
       private AsiStream( AsiStream other ) {
-         this.core = other.core;
          this.optInLimitMove = other.optInLimitMove;
          this.prevClose = other.prevClose;
          this.prevBody = other.prevBody;
@@ -16273,7 +16251,7 @@ public final class Core {
             throw failure("ASI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("ASI update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.asiStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.asiStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -16341,9 +16319,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -16355,7 +16331,7 @@ public final class Core {
          return new AsiStream(this);
       }
    }
-   private void asiStepImpl( AsiStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void asiStepImpl( AsiStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double tempOpen;
       double tempHigh;
@@ -16480,7 +16456,7 @@ public final class Core {
    /* asiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AsiStream asiOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInLimitMove, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AsiStream sp = new AsiStream(this);
+      AsiStream sp = new AsiStream();
       RetCode retCode = asiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInLimitMove, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -16495,7 +16471,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind asiOpen (composition seam). */
    AsiStream asiOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInLimitMove )
    {
-      AsiStream sp = new AsiStream(this);
+      AsiStream sp = new AsiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -16785,12 +16761,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class AsinStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AsinStream( Core core ) { this.core = core; }
+      private AsinStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -16827,7 +16802,6 @@ public final class Core {
       }
 
       private AsinStream( AsinStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -16856,7 +16830,7 @@ public final class Core {
             throw failure("ASIN update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ASIN update", "inReal");
-         core.asinStepImpl(this, inReal);
+         Core.asinStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -16890,9 +16864,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -16904,7 +16876,7 @@ public final class Core {
          return new AsinStream(this);
       }
    }
-   private void asinStepImpl( AsinStream sp, double inReal )
+   private static void asinStepImpl( AsinStream sp, double inReal )
    {
       sp.cur_outReal = Math.asin(inReal);
    }
@@ -16934,7 +16906,7 @@ public final class Core {
    /* asinOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AsinStream asinOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AsinStream sp = new AsinStream(this);
+      AsinStream sp = new AsinStream();
       RetCode retCode = asinOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -16949,7 +16921,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind asinOpen (composition seam). */
    AsinStream asinOpenInternal( double inReal[], int startIdx )
    {
-      AsinStream sp = new AsinStream(this);
+      AsinStream sp = new AsinStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -17216,12 +17188,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class AtanStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AtanStream( Core core ) { this.core = core; }
+      private AtanStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -17258,7 +17229,6 @@ public final class Core {
       }
 
       private AtanStream( AtanStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -17287,7 +17257,7 @@ public final class Core {
             throw failure("ATAN update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ATAN update", "inReal");
-         core.atanStepImpl(this, inReal);
+         Core.atanStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -17321,9 +17291,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -17335,7 +17303,7 @@ public final class Core {
          return new AtanStream(this);
       }
    }
-   private void atanStepImpl( AtanStream sp, double inReal )
+   private static void atanStepImpl( AtanStream sp, double inReal )
    {
       sp.cur_outReal = Math.atan(inReal);
    }
@@ -17366,7 +17334,7 @@ public final class Core {
    /* atanOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AtanStream atanOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AtanStream sp = new AtanStream(this);
+      AtanStream sp = new AtanStream();
       RetCode retCode = atanOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -17381,7 +17349,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind atanOpen (composition seam). */
    AtanStream atanOpenInternal( double inReal[], int startIdx )
    {
-      AtanStream sp = new AtanStream(this);
+      AtanStream sp = new AtanStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -17929,8 +17897,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class AtrStream {
-      private Core core;
-      private int optInTimePeriod;
       private double prevATR;
       private double wAlpha;
       private double wBeta;
@@ -17939,7 +17905,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AtrStream( Core core ) { this.core = core; }
+      private AtrStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -17976,8 +17942,6 @@ public final class Core {
       }
 
       private AtrStream( AtrStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.prevATR = other.prevATR;
          this.wAlpha = other.wAlpha;
          this.wBeta = other.wBeta;
@@ -18010,7 +17974,7 @@ public final class Core {
             throw failure("ATR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("ATR update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.atrStepImpl(this, inHigh, inLow, inClose);
+         Core.atrStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -18066,9 +18030,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -18080,7 +18042,7 @@ public final class Core {
          return new AtrStream(this);
       }
    }
-   private void atrStepImpl( AtrStream sp, double inHigh, double inLow, double inClose )
+   private static void atrStepImpl( AtrStream sp, double inHigh, double inLow, double inClose )
    {
       double val2;
       double val3;
@@ -18269,7 +18231,6 @@ public final class Core {
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.prevATR = prevATR;
       sp.wAlpha = wAlpha;
       sp.wBeta = wBeta;
@@ -18280,7 +18241,7 @@ public final class Core {
    /* atrOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AtrStream atrOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AtrStream sp = new AtrStream(this);
+      AtrStream sp = new AtrStream();
       RetCode retCode = atrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -18295,7 +18256,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind atrOpen (composition seam). */
    AtrStream atrOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      AtrStream sp = new AtrStream(this);
+      AtrStream sp = new AtrStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -18664,7 +18625,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class AvgdevStream {
-      private Core core;
       private int optInTimePeriod;
       private int winPos_i;
       private int winCap_i;
@@ -18673,7 +18633,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AvgdevStream( Core core ) { this.core = core; }
+      private AvgdevStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -18710,7 +18670,6 @@ public final class Core {
       }
 
       private AvgdevStream( AvgdevStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.winPos_i = other.winPos_i;
          this.winCap_i = other.winCap_i;
@@ -18743,7 +18702,7 @@ public final class Core {
             throw failure("AVGDEV update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("AVGDEV update", "inReal");
-         core.avgdevStepImpl(this, inReal);
+         Core.avgdevStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -18798,9 +18757,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -18812,7 +18769,7 @@ public final class Core {
          return new AvgdevStream(this);
       }
    }
-   private void avgdevStepImpl( AvgdevStream sp, double inReal )
+   private static void avgdevStepImpl( AvgdevStream sp, double inReal )
    {
       double todaySum;
       double todayMean;
@@ -18904,7 +18861,7 @@ public final class Core {
    /* avgdevOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AvgdevStream avgdevOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AvgdevStream sp = new AvgdevStream(this);
+      AvgdevStream sp = new AvgdevStream();
       RetCode retCode = avgdevOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -18919,7 +18876,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind avgdevOpen (composition seam). */
    AvgdevStream avgdevOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      AvgdevStream sp = new AvgdevStream(this);
+      AvgdevStream sp = new AvgdevStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -19222,12 +19179,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class AvgpriceStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AvgpriceStream( Core core ) { this.core = core; }
+      private AvgpriceStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -19264,7 +19220,6 @@ public final class Core {
       }
 
       private AvgpriceStream( AvgpriceStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -19293,7 +19248,7 @@ public final class Core {
             throw failure("AVGPRICE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("AVGPRICE update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.avgpriceStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.avgpriceStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -19327,9 +19282,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -19341,7 +19294,7 @@ public final class Core {
          return new AvgpriceStream(this);
       }
    }
-   private void avgpriceStepImpl( AvgpriceStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void avgpriceStepImpl( AvgpriceStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       sp.cur_outReal = (inHigh + inLow + inClose + inOpen) / 4;
    }
@@ -19376,7 +19329,7 @@ public final class Core {
    /* avgpriceOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AvgpriceStream avgpriceOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AvgpriceStream sp = new AvgpriceStream(this);
+      AvgpriceStream sp = new AvgpriceStream();
       RetCode retCode = avgpriceOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -19391,7 +19344,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind avgpriceOpen (composition seam). */
    AvgpriceStream avgpriceOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      AvgpriceStream sp = new AvgpriceStream(this);
+      AvgpriceStream sp = new AvgpriceStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -19500,6 +19453,7 @@ public final class Core {
  *                var.c. Bit-identical.
  *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
  *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  122426 MF,CC  Fix #762. A window of one price has all three bands on it.
  */
 
    /**
@@ -19610,6 +19564,9 @@ public final class Core {
       int i;
       int maBegIdx;
       int shiftIdx;
+      int firstIdx;
+      int j;
+      int pairStep;
       double tempReal;
       double tempReal2;
       double[] tempBuffer1;
@@ -19833,39 +19790,59 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
+      /* A deviation of 0 is a window of one price. An average that has settled on
+       * it is a rounding away, which would leave the price outside its own bands
+       * (#762): take the price. A recursive average still catching up is not
+       * within rounding, and stays. Such a window holds an equal pair at any step
+       * below the period, so testing one pair per step misses none.
+       */
       /* The moving average begins no earlier than the deviation, so both fit the
-       * outputs and are computed straight into them. Both read the input before
-       * anything writes the output that may be it: the lower band is written last,
-       * and the upper band is the deviation's own in-place call.
+       * outputs and are computed straight into them. Neither goes into the output
+       * that is the input: the search reads the price.
        */
       if( startIdx >= stddevLookback(optInTimePeriod, 1.0) || maLookback(optInTimePeriod, optInMAType) >= stddevLookback(optInTimePeriod, 1.0) ) {
-         if( inReal == outRealMiddleBand ) {
-            OutRange _xr0 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outRealLowerBand);
-            outBegIdx.value = _xr0.begIdx();
-            outNBElement.value = _xr0.count();
-            retCode = RetCode.SUCCESS;
-            if( outNBElement.value == 0 ) {
-               outNBElement.value = 0;
-               return retCode ;
-            }
-            OutRange _xr1 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outRealUpperBand);
-            outBegIdx.value = _xr1.begIdx();
-            outNBElement.value = _xr1.count();
-            retCode = RetCode.SUCCESS;
-            System.arraycopy(outRealLowerBand, 0, outRealMiddleBand, 0, outNBElement.value * 1);
+         if( inReal == outRealUpperBand ) {
+            tempBuffer1 = outRealMiddleBand;
+            tempBuffer2 = outRealLowerBand;
+         } else if( inReal == outRealMiddleBand ) {
+            tempBuffer1 = outRealLowerBand;
+            tempBuffer2 = outRealUpperBand;
          } else {
-            OutRange _xr2 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outRealMiddleBand);
-            outBegIdx.value = _xr2.begIdx();
-            outNBElement.value = _xr2.count();
-            retCode = RetCode.SUCCESS;
-            if( outNBElement.value == 0 ) {
-               outNBElement.value = 0;
-               return retCode ;
+            tempBuffer1 = outRealMiddleBand;
+            tempBuffer2 = outRealUpperBand;
+         }
+         OutRange _xr0 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempBuffer1);
+         outBegIdx.value = _xr0.begIdx();
+         outNBElement.value = _xr0.count();
+         retCode = RetCode.SUCCESS;
+         if( outNBElement.value == 0 ) {
+            outNBElement.value = 0;
+            return retCode ;
+         }
+         OutRange _xr1 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
+         outBegIdx.value = _xr1.begIdx();
+         outNBElement.value = _xr1.count();
+         retCode = RetCode.SUCCESS;
+         firstIdx = outBegIdx.value;
+         pairStep = optInTimePeriod - 1;
+         i = 0;
+         while( i < outNBElement.value ) {
+            if( inReal[firstIdx + i] == inReal[firstIdx + i - 1] ) {
+               for( j = i; j < outNBElement.value && (j < i + pairStep || tempBuffer2[j] <= 0.0); j += 1 ) {
+                  if( tempBuffer2[j] <= 0.0 && Math.abs(tempBuffer1[j] - inReal[firstIdx + j]) <= 0.000000000004 * Math.abs(inReal[firstIdx + j]) ) {
+                     tempBuffer1[j] = inReal[firstIdx + j];
+                  }
+               }
+               i = j;
+            } else {
+               i += pairStep;
             }
-            OutRange _xr3 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outRealUpperBand);
-            outBegIdx.value = _xr3.begIdx();
-            outNBElement.value = _xr3.count();
-            retCode = RetCode.SUCCESS;
+         }
+         if( tempBuffer1 != outRealMiddleBand ) {
+            System.arraycopy(tempBuffer1, 0, outRealMiddleBand, 0, outNBElement.value * 1);
+         }
+         if( tempBuffer2 != outRealUpperBand ) {
+            System.arraycopy(tempBuffer2, 0, outRealUpperBand, 0, outNBElement.value * 1);
          }
          if( optInNbDevUp == optInNbDevDn ) {
             for( i = 0; i < outNBElement.value; i += 1 ) {
@@ -19885,13 +19862,17 @@ public final class Core {
          return RetCode.SUCCESS ;
       }
       /* The moving average begins earlier and has more values than the outputs
-       * hold, so it alone gets a buffer. The middle band is written only after
-       * the deviation has read the input it may be.
+       * hold, so it alone gets a buffer.
        */
+      if( inReal == outRealUpperBand ) {
+         tempBuffer2 = outRealLowerBand;
+      } else {
+         tempBuffer2 = outRealUpperBand;
+      }
       tempBuffer1 = new double[(int)((endIdx - startIdx + 1) * 1)];
-      OutRange _xr4 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempBuffer1);
-      outBegIdx.value = _xr4.begIdx();
-      outNBElement.value = _xr4.count();
+      OutRange _xr2 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempBuffer1);
+      outBegIdx.value = _xr2.begIdx();
+      outNBElement.value = _xr2.count();
       retCode = RetCode.SUCCESS;
       if( outNBElement.value == 0 ) {
          outNBElement.value = 0;
@@ -19899,28 +19880,41 @@ public final class Core {
       }
       /* Remember where the moving average begins, to realign it below. */
       maBegIdx = outBegIdx.value;
-      OutRange _xr5 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outRealUpperBand);
-      outBegIdx.value = _xr5.begIdx();
-      outNBElement.value = _xr5.count();
+      OutRange _xr3 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
+      outBegIdx.value = _xr3.begIdx();
+      outNBElement.value = _xr3.count();
       retCode = RetCode.SUCCESS;
       /* The standard deviation (lookback optInTimePeriod-1) clamps to a later
        * begIdx than the moving average did - as with TA_MAType_MAMA (constant
-       * lookback 32) and optInTimePeriod >= 34 - so copy the moving average forward
-       * from that shift, pairing each band value's moving average and standard
-       * deviation at the same bar. The guarded subtraction keeps shiftIdx
-       * non-negative even when the standard deviation produced no output (an empty
-       * range leaves *outBegIdx at 0), which the unconditional copy below then
-       * handles as a zero-length move.
+       * lookback 32) and optInTimePeriod >= 34 - so read the moving average from
+       * that shift, pairing both at the same bar. The guarded subtraction keeps
+       * shiftIdx non-negative even when the standard deviation produced no output
+       * (an empty range leaves *outBegIdx at 0).
        */
       if( outBegIdx.value > maBegIdx ) {
          shiftIdx = outBegIdx.value - maBegIdx;
       } else {
          shiftIdx = 0;
       }
+      firstIdx = outBegIdx.value;
+      pairStep = optInTimePeriod - 1;
+      i = 0;
+      while( i < outNBElement.value ) {
+         if( inReal[firstIdx + i] == inReal[firstIdx + i - 1] ) {
+            for( j = i; j < outNBElement.value && (j < i + pairStep || tempBuffer2[j] <= 0.0); j += 1 ) {
+               if( tempBuffer2[j] <= 0.0 && Math.abs(tempBuffer1[j + shiftIdx] - inReal[firstIdx + j]) <= 0.000000000004 * Math.abs(inReal[firstIdx + j]) ) {
+                  tempBuffer1[j + shiftIdx] = inReal[firstIdx + j];
+               }
+            }
+            i = j;
+         } else {
+            i += pairStep;
+         }
+      }
       System.arraycopy(tempBuffer1, shiftIdx, outRealMiddleBand, 0, outNBElement.value * 1);
-      /* The deviation is read before either band is written: it is the upper
-       * band.
-       */
+      if( tempBuffer2 != outRealUpperBand ) {
+         System.arraycopy(tempBuffer2, 0, outRealUpperBand, 0, outNBElement.value * 1);
+      }
       if( optInNbDevUp == optInNbDevDn ) {
          for( i = 0; i < outNBElement.value; i += 1 ) {
             tempReal = outRealUpperBand[i] * optInNbDevUp;
@@ -20022,7 +20016,16 @@ public final class Core {
           * declared domain can tell the two apart -- but there is no reason
           * to buy the disagreement, and `!= 0.0` is what this is for.
           */
-         tempBuffer2[_outIdx] = (variance != 0.0) ? Math.sqrt(variance) : 0.0;
+         if( variance != 0.0 ) {
+            tempBuffer2[_outIdx] = Math.sqrt(variance);
+         } else {
+            /* Every bar of the window is this price. The running sum's
+             * mean is a rounding away from it, which would leave the
+             * price outside its own bands (#762).
+             */
+            tempBuffer2[_outIdx] = 0.0;
+            tempBuffer1[_outIdx] = inReal[_i];
+         }
          _outIdx += 1;
          _i += 1;
       } while( _i <= _runEndIdx );
@@ -20054,6 +20057,9 @@ public final class Core {
       int i;
       int maBegIdx;
       int shiftIdx;
+      int firstIdx;
+      int j;
+      int pairStep;
       double tempReal;
       double tempReal2;
       double[] tempBuffer1;
@@ -20235,32 +20241,47 @@ public final class Core {
       }
       if( startIdx >= stddevLookback(optInTimePeriod, 1.0) || maLookback(optInTimePeriod, optInMAType) >= stddevLookback(optInTimePeriod, 1.0) ) {
          if( false ) {
-            OutRange _xr0 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outRealLowerBand);
-            outBegIdx.value = _xr0.begIdx();
-            outNBElement.value = _xr0.count();
-            retCode = RetCode.SUCCESS;
-            if( outNBElement.value == 0 ) {
-               outNBElement.value = 0;
-               return retCode ;
-            }
-            OutRange _xr1 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outRealUpperBand);
-            outBegIdx.value = _xr1.begIdx();
-            outNBElement.value = _xr1.count();
-            retCode = RetCode.SUCCESS;
-            System.arraycopy(outRealLowerBand, 0, outRealMiddleBand, 0, outNBElement.value * 1);
+            tempBuffer1 = outRealMiddleBand;
+            tempBuffer2 = outRealLowerBand;
+         } else if( false ) {
+            tempBuffer1 = outRealLowerBand;
+            tempBuffer2 = outRealUpperBand;
          } else {
-            OutRange _xr2 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outRealMiddleBand);
-            outBegIdx.value = _xr2.begIdx();
-            outNBElement.value = _xr2.count();
-            retCode = RetCode.SUCCESS;
-            if( outNBElement.value == 0 ) {
-               outNBElement.value = 0;
-               return retCode ;
+            tempBuffer1 = outRealMiddleBand;
+            tempBuffer2 = outRealUpperBand;
+         }
+         OutRange _xr0 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempBuffer1);
+         outBegIdx.value = _xr0.begIdx();
+         outNBElement.value = _xr0.count();
+         retCode = RetCode.SUCCESS;
+         if( outNBElement.value == 0 ) {
+            outNBElement.value = 0;
+            return retCode ;
+         }
+         OutRange _xr1 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
+         outBegIdx.value = _xr1.begIdx();
+         outNBElement.value = _xr1.count();
+         retCode = RetCode.SUCCESS;
+         firstIdx = outBegIdx.value;
+         pairStep = optInTimePeriod - 1;
+         i = 0;
+         while( i < outNBElement.value ) {
+            if( (double)inReal[firstIdx + i] == (double)inReal[firstIdx + i - 1] ) {
+               for( j = i; j < outNBElement.value && (j < i + pairStep || tempBuffer2[j] <= 0.0); j += 1 ) {
+                  if( tempBuffer2[j] <= 0.0 && Math.abs(tempBuffer1[j] - (double)inReal[firstIdx + j]) <= 0.000000000004 * Math.abs((double)inReal[firstIdx + j]) ) {
+                     tempBuffer1[j] = (double)inReal[firstIdx + j];
+                  }
+               }
+               i = j;
+            } else {
+               i += pairStep;
             }
-            OutRange _xr3 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outRealUpperBand);
-            outBegIdx.value = _xr3.begIdx();
-            outNBElement.value = _xr3.count();
-            retCode = RetCode.SUCCESS;
+         }
+         if( tempBuffer1 != outRealMiddleBand ) {
+            System.arraycopy(tempBuffer1, 0, outRealMiddleBand, 0, outNBElement.value * 1);
+         }
+         if( tempBuffer2 != outRealUpperBand ) {
+            System.arraycopy(tempBuffer2, 0, outRealUpperBand, 0, outNBElement.value * 1);
          }
          if( optInNbDevUp == optInNbDevDn ) {
             for( i = 0; i < outNBElement.value; i += 1 ) {
@@ -20279,26 +20300,49 @@ public final class Core {
          }
          return RetCode.SUCCESS ;
       }
+      if( false ) {
+         tempBuffer2 = outRealLowerBand;
+      } else {
+         tempBuffer2 = outRealUpperBand;
+      }
       tempBuffer1 = new double[(int)((endIdx - startIdx + 1) * 1)];
-      OutRange _xr4 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempBuffer1);
-      outBegIdx.value = _xr4.begIdx();
-      outNBElement.value = _xr4.count();
+      OutRange _xr2 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempBuffer1);
+      outBegIdx.value = _xr2.begIdx();
+      outNBElement.value = _xr2.count();
       retCode = RetCode.SUCCESS;
       if( outNBElement.value == 0 ) {
          outNBElement.value = 0;
          return retCode ;
       }
       maBegIdx = outBegIdx.value;
-      OutRange _xr5 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outRealUpperBand);
-      outBegIdx.value = _xr5.begIdx();
-      outNBElement.value = _xr5.count();
+      OutRange _xr3 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
+      outBegIdx.value = _xr3.begIdx();
+      outNBElement.value = _xr3.count();
       retCode = RetCode.SUCCESS;
       if( outBegIdx.value > maBegIdx ) {
          shiftIdx = outBegIdx.value - maBegIdx;
       } else {
          shiftIdx = 0;
       }
+      firstIdx = outBegIdx.value;
+      pairStep = optInTimePeriod - 1;
+      i = 0;
+      while( i < outNBElement.value ) {
+         if( (double)inReal[firstIdx + i] == (double)inReal[firstIdx + i - 1] ) {
+            for( j = i; j < outNBElement.value && (j < i + pairStep || tempBuffer2[j] <= 0.0); j += 1 ) {
+               if( tempBuffer2[j] <= 0.0 && Math.abs(tempBuffer1[j + shiftIdx] - (double)inReal[firstIdx + j]) <= 0.000000000004 * Math.abs((double)inReal[firstIdx + j]) ) {
+                  tempBuffer1[j + shiftIdx] = (double)inReal[firstIdx + j];
+               }
+            }
+            i = j;
+         } else {
+            i += pairStep;
+         }
+      }
       System.arraycopy(tempBuffer1, shiftIdx, outRealMiddleBand, 0, outNBElement.value * 1);
+      if( tempBuffer2 != outRealUpperBand ) {
+         System.arraycopy(tempBuffer2, 0, outRealUpperBand, 0, outNBElement.value * 1);
+      }
       if( optInNbDevUp == optInNbDevDn ) {
          for( i = 0; i < outNBElement.value; i += 1 ) {
             tempReal = outRealUpperBand[i] * optInNbDevUp;
@@ -20380,7 +20424,12 @@ public final class Core {
             _tempReal *= _tempReal;
             varTotal2 -= _tempReal;
          }
-         tempBuffer2[_outIdx] = (variance != 0.0) ? Math.sqrt(variance) : 0.0;
+         if( variance != 0.0 ) {
+            tempBuffer2[_outIdx] = Math.sqrt(variance);
+         } else {
+            tempBuffer2[_outIdx] = 0.0;
+            tempBuffer1[_outIdx] = (double)inReal[_i];
+         }
          _outIdx += 1;
          _i += 1;
       } while( _i <= _runEndIdx );
@@ -20558,6 +20607,8 @@ public final class Core {
    }
 /**** Streaming API *****/
 
+/* Using bbands_ALT2 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live BBANDS stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#bbands} over the same series.
@@ -20573,20 +20624,18 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class BbandsStream {
-      private Core core;
-      private int optInTimePeriod;
       private double optInNbDevUp;
       private double optInNbDevDn;
-      private MAType optInMAType;
       private double cur_outRealUpperBand;
       private double cur_outRealMiddleBand;
       private double cur_outRealLowerBand;
+      private int isSma;
       private MaStream sub0;
       private StddevStream sub1;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private BbandsStream( Core core ) { this.core = core; }
+      private BbandsStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -20623,14 +20672,12 @@ public final class Core {
       }
 
       private BbandsStream( BbandsStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInNbDevUp = other.optInNbDevUp;
          this.optInNbDevDn = other.optInNbDevDn;
-         this.optInMAType = other.optInMAType;
          this.cur_outRealUpperBand = other.cur_outRealUpperBand;
          this.cur_outRealMiddleBand = other.cur_outRealMiddleBand;
          this.cur_outRealLowerBand = other.cur_outRealLowerBand;
+         this.isSma = other.isSma;
          this.sub0 = new MaStream(other.sub0);
          this.sub1 = new StddevStream(other.sub1);
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -20661,7 +20708,7 @@ public final class Core {
          requireArgument("BBANDS update", "out", out);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("BBANDS update", "inReal");
-         core.bbandsStepImpl(this, inReal);
+         Core.bbandsStepImpl(this, inReal);
          this.outRangeCount++;
          out.realUpperBand = this.cur_outRealUpperBand;
          out.realMiddleBand = this.cur_outRealMiddleBand;
@@ -20683,26 +20730,32 @@ public final class Core {
          BbandsStream sp = this;
          double tempReal = 0.0;
          double tempReal2 = 0.0;
-         double cur_tempBuffer1 = 0.0;
+         double cur_tempMA = 0.0;
          double cur_outRealUpperBand = 0.0;
-         double cur_outRealLowerBand = 0.0;
          double cur_outRealMiddleBand = 0.0;
+         double cur_outRealLowerBand = 0.0;
          /* Pipeline the new bar through the sub-streams (batch tail order). */
-         cur_tempBuffer1 = sp.sub0.peek(inReal);
+         cur_tempMA = sp.sub0.peek(inReal);
          cur_outRealUpperBand = sp.sub1.peek(inReal);
+         int isSma = sp.isSma;
+         /* Combine map (batch tail, per bar). */
+         tempReal2 = cur_tempMA;
+         if( cur_outRealUpperBand <= 0.0 && (isSma != 0 || Math.abs(tempReal2 - inReal) <= 0.000000000004 * Math.abs(inReal)) ) {
+            tempReal2 = inReal;
+         }
+         cur_outRealMiddleBand = tempReal2;
          /* Combine map (batch tail, per bar). */
          if( sp.optInNbDevUp == sp.optInNbDevDn ) {
             tempReal = cur_outRealUpperBand * sp.optInNbDevUp;
-            tempReal2 = cur_tempBuffer1;
+            tempReal2 = cur_outRealMiddleBand;
             cur_outRealUpperBand = tempReal2 + tempReal;
             cur_outRealLowerBand = tempReal2 - tempReal;
          } else {
             tempReal = cur_outRealUpperBand;
-            tempReal2 = cur_tempBuffer1;
+            tempReal2 = cur_outRealMiddleBand;
             cur_outRealUpperBand = Math.fma(tempReal, sp.optInNbDevUp, tempReal2);
             cur_outRealLowerBand = tempReal2 - tempReal * sp.optInNbDevDn;
          }
-         cur_outRealMiddleBand = cur_tempBuffer1;
          out.realUpperBand = cur_outRealUpperBand;
          out.realMiddleBand = cur_outRealMiddleBand;
          out.realLowerBand = cur_outRealLowerBand;
@@ -20723,9 +20776,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -20761,42 +20812,52 @@ public final class Core {
       /** Middle band minus nbDevDn standard deviations. */
       public double realLowerBand;
    }
-   private void bbandsStepImpl( BbandsStream sp, double inReal )
+   private static void bbandsStepImpl( BbandsStream sp, double inReal )
    {
       double tempReal = 0.0;
       double tempReal2 = 0.0;
-      double cur_tempBuffer1 = 0.0;
+      double cur_tempMA = 0.0;
       double cur_outRealUpperBand = 0.0;
+      double cur_outRealMiddleBand = 0.0;
       double cur_outRealLowerBand = 0.0;
       /* Pipeline the new bar through the sub-streams (batch tail order). */
-      cur_tempBuffer1 = sp.sub0.update(inReal);
+      cur_tempMA = sp.sub0.update(inReal);
       cur_outRealUpperBand = sp.sub1.update(inReal);
+      int isSma = sp.isSma;
+      /* Combine map (batch tail, per bar). */
+      tempReal2 = cur_tempMA;
+      if( cur_outRealUpperBand <= 0.0 && (isSma != 0 || Math.abs(tempReal2 - inReal) <= 0.000000000004 * Math.abs(inReal)) ) {
+         tempReal2 = inReal;
+      }
+      cur_outRealMiddleBand = tempReal2;
       /* Combine map (batch tail, per bar). */
       if( sp.optInNbDevUp == sp.optInNbDevDn ) {
          tempReal = cur_outRealUpperBand * sp.optInNbDevUp;
-         tempReal2 = cur_tempBuffer1;
+         tempReal2 = cur_outRealMiddleBand;
          cur_outRealUpperBand = tempReal2 + tempReal;
          cur_outRealLowerBand = tempReal2 - tempReal;
       } else {
          tempReal = cur_outRealUpperBand;
-         tempReal2 = cur_tempBuffer1;
+         tempReal2 = cur_outRealMiddleBand;
          cur_outRealUpperBand = Math.fma(tempReal, sp.optInNbDevUp, tempReal2);
          cur_outRealLowerBand = tempReal2 - tempReal * sp.optInNbDevDn;
       }
       sp.cur_outRealUpperBand = cur_outRealUpperBand;
-      sp.cur_outRealMiddleBand = cur_tempBuffer1;
+      sp.cur_outRealMiddleBand = cur_outRealMiddleBand;
       sp.cur_outRealLowerBand = cur_outRealLowerBand;
    }
    private RetCode bbandsOpenImpl( BbandsStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[], int outStride )
    {
       RetCode retCode;
       int i;
-      int maBegIdx;
-      int shiftIdx;
+      int firstIdx;
+      MInteger maBegIdx = new MInteger();
+      MInteger maNbElement = new MInteger();
+      int offset;
+      int isSma;
       double tempReal = 0;
       double tempReal2 = 0;
-      double[] tempBuffer1;
-      double[] tempBuffer2;
+      double[] tempMA;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -20831,80 +20892,31 @@ public final class Core {
       double[] sc_outRealUpperBand = outStride == 1 ? outRealUpperBand : new double[historyLen];
       double[] sc_outRealMiddleBand = outStride == 1 ? outRealMiddleBand : new double[historyLen];
       double[] sc_outRealLowerBand = outStride == 1 ? outRealLowerBand : new double[historyLen];
-      int lagNb0 = 0;
-      /* General path (every MA type other than SMA): the middle band is the moving
-       * average and the deviation is the standard deviation of the input, combined
-       * at the same bar.
-       */
-      /* Nothing to produce: the range ends before the lookback. Return before
-       * touching anything.
-       *
-       * Without this the moving average below runs first, and for the MA types whose
-       * lookback is BELOW the deviation's - TA_MAType_DISABLED (MA lookback 0) and
-       * TA_MAType_MAMA at optInTimePeriod >= 34 - it reads the whole range and
-       * computes a middle band the empty standard deviation then discards.
-       * Observably identical (the empty deviation already yields 0,0 here), but it
-       * is the difference between "a range that ends before the lookback reads nothing"
-       * being true of this function and being false: with a caller-supplied inReal
-       * that stops short of endIdx, that discarded work is an out-of-bounds read.
-       * The SMA fast path above needs no such guard - its own lookback IS the
-       * deviation's, so its clamp already covers it. Pinned by the zero-length
-       * no-I/O probe over every guarded core, at every MA type.
-       */
       if( bbandsLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType) > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
-      /* The moving average begins no earlier than the deviation, so both fit the
-       * outputs and are computed straight into them. Both read the input before
-       * anything writes the output that may be it: the lower band is written last,
-       * and the upper band is the deviation's own in-place call.
-       */
-      /* The moving average begins earlier and has more values than the outputs
-       * hold, so it alone gets a buffer. The middle band is written only after
-       * the deviation has read the input it may be.
-       */
-      tempBuffer1 = new double[(int)((endIdx - startIdx + 1) * 1)];
+      tempMA = new double[(int)((endIdx - startIdx + 1) * 1)];
       /* Sub-stream 0: ma over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
-      MaStream sub0 = maOpenAndFillInternal(inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, tempBuffer1);
+      MaStream sub0 = maOpenAndFillInternal(inReal, startIdx, optInTimePeriod, optInMAType, maBegIdx, maNbElement, tempMA);
       retCode = RetCode.SUCCESS;
-      if( outNBElement.value == 0 ) {
-         outNBElement.value = 0;
-         return RetCode.INSUFFICIENT_HISTORY ;
-      }
-      lagNb0 = outNBElement.value;
-      /* Remember where the moving average begins, to realign it below. */
-      maBegIdx = outBegIdx.value;
       /* Sub-stream 1: stddev over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
-      StddevStream sub1 = stddevOpenAndFillInternal(inReal, outBegIdx.value, optInTimePeriod, 1.0, outBegIdx, outNBElement, sc_outRealUpperBand);
+      StddevStream sub1 = stddevOpenAndFillInternal(inReal, maBegIdx.value, optInTimePeriod, 1.0, outBegIdx, outNBElement, sc_outRealUpperBand);
       retCode = RetCode.SUCCESS;
-      /* The standard deviation (lookback optInTimePeriod-1) clamps to a later
-       * begIdx than the moving average did - as with TA_MAType_MAMA (constant
-       * lookback 32) and optInTimePeriod >= 34 - so copy the moving average forward
-       * from that shift, pairing each band value's moving average and standard
-       * deviation at the same bar. The guarded subtraction keeps shiftIdx
-       * non-negative even when the standard deviation produced no output (an empty
-       * range leaves *outBegIdx at 0), which the unconditional copy below then
-       * handles as a zero-length move.
-       */
-      if( outBegIdx.value > maBegIdx ) {
-         shiftIdx = outBegIdx.value - maBegIdx;
-      } else {
-         shiftIdx = 0;
+      offset = maNbElement.value - outNBElement.value;
+      firstIdx = outBegIdx.value;
+      /* As the batch bodies: on a window of one price the band is the price. */
+      isSma = (optInMAType == MAType.SMA) ? 1 : 0;
+      for( i = 0; i < outNBElement.value; i += 1 ) {
+         tempReal2 = tempMA[i + offset];
+         if( sc_outRealUpperBand[i] <= 0.0 && (isSma != 0 || Math.abs(tempReal2 - inReal[firstIdx + i]) <= 0.000000000004 * Math.abs(inReal[firstIdx + i])) ) {
+            tempReal2 = inReal[firstIdx + i];
+         }
+         sc_outRealMiddleBand[i] = tempReal2;
       }
-      if( outNBElement.value < 1 ) {
-         return RetCode.INSUFFICIENT_HISTORY;
-      }
-      if( lagNb0 - shiftIdx - outNBElement.value != 0 ) {
-         return RetCode.INTERNAL_ERROR;
-      }
-      System.arraycopy(tempBuffer1, shiftIdx, sc_outRealMiddleBand, 0, outNBElement.value * 1);
-      /* The deviation is read before either band is written: it is the upper
-       * band.
-       */
       if( optInNbDevUp == optInNbDevDn ) {
          for( i = 0; i < outNBElement.value; i += 1 ) {
             tempReal = sc_outRealUpperBand[i] * optInNbDevUp;
@@ -20924,12 +20936,11 @@ public final class Core {
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInNbDevUp = optInNbDevUp;
       sp.optInNbDevDn = optInNbDevDn;
-      sp.optInMAType = optInMAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
+      sp.isSma = isSma;
       sp.cur_outRealUpperBand = sc_outRealUpperBand[outNBElement.value - 1];
       sp.cur_outRealMiddleBand = sc_outRealMiddleBand[outNBElement.value - 1];
       sp.cur_outRealLowerBand = sc_outRealLowerBand[outNBElement.value - 1];
@@ -20938,7 +20949,7 @@ public final class Core {
    /* bbandsOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    BbandsStream bbandsOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
    {
-      BbandsStream sp = new BbandsStream(this);
+      BbandsStream sp = new BbandsStream();
       RetCode retCode = bbandsOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -20953,7 +20964,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind bbandsOpen (composition seam). */
    BbandsStream bbandsOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType )
    {
-      BbandsStream sp = new BbandsStream(this);
+      BbandsStream sp = new BbandsStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outRealUpperBand = new double[1];
@@ -21867,18 +21878,15 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class BbwStream {
-      private Core core;
-      private int optInTimePeriod;
       private double optInNbDevUp;
       private double optInNbDevDn;
-      private MAType optInMAType;
       private double cur_outReal;
       private MaStream sub0;
       private VarStream sub1;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private BbwStream( Core core ) { this.core = core; }
+      private BbwStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -21915,11 +21923,8 @@ public final class Core {
       }
 
       private BbwStream( BbwStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInNbDevUp = other.optInNbDevUp;
          this.optInNbDevDn = other.optInNbDevDn;
-         this.optInMAType = other.optInMAType;
          this.cur_outReal = other.cur_outReal;
          this.sub0 = new MaStream(other.sub0);
          this.sub1 = new VarStream(other.sub1);
@@ -21950,7 +21955,7 @@ public final class Core {
             throw failure("BBW update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("BBW update", "inReal");
-         core.bbwStepImpl(this, inReal);
+         Core.bbwStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -22012,9 +22017,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -22026,7 +22029,7 @@ public final class Core {
          return new BbwStream(this);
       }
    }
-   private void bbwStepImpl( BbwStream sp, double inReal )
+   private static void bbwStepImpl( BbwStream sp, double inReal )
    {
       double deviation = 0.0;
       double lower = 0.0;
@@ -22151,10 +22154,8 @@ public final class Core {
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInNbDevUp = optInNbDevUp;
       sp.optInNbDevDn = optInNbDevDn;
-      sp.optInMAType = optInMAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.cur_outReal = sc_outReal[outNBElement.value - 1];
@@ -22163,7 +22164,7 @@ public final class Core {
    /* bbwOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    BbwStream bbwOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      BbwStream sp = new BbwStream(this);
+      BbwStream sp = new BbwStream();
       RetCode retCode = bbwOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -22178,7 +22179,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind bbwOpen (composition seam). */
    BbwStream bbwOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType )
    {
-      BbwStream sp = new BbwStream(this);
+      BbwStream sp = new BbwStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -23035,7 +23036,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class BetaStream {
-      private Core core;
       private int optInTimePeriod;
       private double S_xx;
       private double S_xy;
@@ -23062,7 +23062,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private BetaStream( Core core ) { this.core = core; }
+      private BetaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -23099,7 +23099,6 @@ public final class Core {
       }
 
       private BetaStream( BetaStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.S_xx = other.S_xx;
          this.S_xy = other.S_xy;
@@ -23150,7 +23149,7 @@ public final class Core {
             throw failure("BETA update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal0) || !Double.isFinite(inReal1) )
             throw nonFiniteBar("BETA update", !Double.isFinite(inReal0) ? "inReal0" : "inReal1");
-         core.betaStepImpl(this, inReal0, inReal1);
+         Core.betaStepImpl(this, inReal0, inReal1);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -23361,9 +23360,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -23375,7 +23372,7 @@ public final class Core {
          return new BetaStream(this);
       }
    }
-   private void betaStepImpl( BetaStream sp, double inReal0, double inReal1 )
+   private static void betaStepImpl( BetaStream sp, double inReal0, double inReal1 )
    {
       double tmp_real;
       double denom;
@@ -23953,7 +23950,7 @@ public final class Core {
    /* betaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    BetaStream betaOpenAndFillInternal( double inReal0[], double inReal1[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      BetaStream sp = new BetaStream(this);
+      BetaStream sp = new BetaStream();
       RetCode retCode = betaOpenImpl(sp, inReal0, inReal1, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -23968,7 +23965,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind betaOpen (composition seam). */
    BetaStream betaOpenInternal( double inReal0[], double inReal1[], int startIdx, int optInTimePeriod )
    {
-      BetaStream sp = new BetaStream(this);
+      BetaStream sp = new BetaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -24297,12 +24294,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class BopStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private BopStream( Core core ) { this.core = core; }
+      private BopStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -24339,7 +24335,6 @@ public final class Core {
       }
 
       private BopStream( BopStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -24368,7 +24363,7 @@ public final class Core {
             throw failure("BOP update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("BOP update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.bopStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.bopStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -24414,9 +24409,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -24428,7 +24421,7 @@ public final class Core {
          return new BopStream(this);
       }
    }
-   private void bopStepImpl( BopStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void bopStepImpl( BopStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double tempReal;
       /* BOP is a fraction of the bar's own range, so it is scale-free and the
@@ -24487,7 +24480,7 @@ public final class Core {
    /* bopOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    BopStream bopOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      BopStream sp = new BopStream(this);
+      BopStream sp = new BopStream();
       RetCode retCode = bopOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -24502,7 +24495,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind bopOpen (composition seam). */
    BopStream bopOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      BopStream sp = new BopStream(this);
+      BopStream sp = new BopStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -25174,7 +25167,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CciStream {
-      private Core core;
       private int optInTimePeriod;
       private double periodTotal;
       private double periodPeak;
@@ -25188,7 +25180,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CciStream( Core core ) { this.core = core; }
+      private CciStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -25225,7 +25217,6 @@ public final class Core {
       }
 
       private CciStream( CciStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
          this.periodPeak = other.periodPeak;
@@ -25263,7 +25254,7 @@ public final class Core {
             throw failure("CCI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CCI update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cciStepImpl(this, inHigh, inLow, inClose);
+         Core.cciStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -25418,9 +25409,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -25432,7 +25421,7 @@ public final class Core {
          return new CciStream(this);
       }
    }
-   private void cciStepImpl( CciStream sp, double inHigh, double inLow, double inClose )
+   private static void cciStepImpl( CciStream sp, double inHigh, double inLow, double inClose )
    {
       double tempReal;
       double tempReal2;
@@ -25792,7 +25781,7 @@ public final class Core {
    /* cciOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CciStream cciOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CciStream sp = new CciStream(this);
+      CciStream sp = new CciStream();
       RetCode retCode = cciOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -25807,7 +25796,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cciOpen (composition seam). */
    CciStream cciOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      CciStream sp = new CciStream(this);
+      CciStream sp = new CciStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -26227,7 +26216,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class Cdl2crowsStream {
-      private Core core;
       private double BodyLongPeriodTotal;
       private double lag1_inOpen;
       private double lag2_inOpen;
@@ -26247,7 +26235,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private Cdl2crowsStream( Core core ) { this.core = core; }
+      private Cdl2crowsStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -26284,7 +26272,6 @@ public final class Core {
       }
 
       private Cdl2crowsStream( Cdl2crowsStream other ) {
-         this.core = other.core;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
          this.lag2_inOpen = other.lag2_inOpen;
@@ -26328,7 +26315,7 @@ public final class Core {
             throw failure("CDL2CROWS update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDL2CROWS update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdl2crowsStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdl2crowsStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -26378,9 +26365,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -26392,7 +26377,7 @@ public final class Core {
          return new Cdl2crowsStream(this);
       }
    }
-   private void cdl2crowsStepImpl( Cdl2crowsStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdl2crowsStepImpl( Cdl2crowsStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int BodyLong_rangeType = sp.cs_BodyLong_rangeType;
@@ -26667,7 +26652,7 @@ public final class Core {
    /* cdl2crowsOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    Cdl2crowsStream cdl2crowsOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      Cdl2crowsStream sp = new Cdl2crowsStream(this);
+      Cdl2crowsStream sp = new Cdl2crowsStream();
       RetCode retCode = cdl2crowsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -26682,7 +26667,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdl2crowsOpen (composition seam). */
    Cdl2crowsStream cdl2crowsOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      Cdl2crowsStream sp = new Cdl2crowsStream(this);
+      Cdl2crowsStream sp = new Cdl2crowsStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -27150,7 +27135,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class Cdl3blackcrowsStream {
-      private Core core;
       private double[] ShadowVeryShortPeriodTotal;
       private double range1;
       private double range2;
@@ -27177,7 +27161,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private Cdl3blackcrowsStream( Core core ) { this.core = core; }
+      private Cdl3blackcrowsStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -27214,7 +27198,6 @@ public final class Core {
       }
 
       private Cdl3blackcrowsStream( Cdl3blackcrowsStream other ) {
-         this.core = other.core;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal.clone();
          this.range1 = other.range1;
          this.range2 = other.range2;
@@ -27265,7 +27248,7 @@ public final class Core {
             throw failure("CDL3BLACKCROWS update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDL3BLACKCROWS update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdl3blackcrowsStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdl3blackcrowsStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -27320,9 +27303,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -27334,7 +27315,7 @@ public final class Core {
          return new Cdl3blackcrowsStream(this);
       }
    }
-   private void cdl3blackcrowsStepImpl( Cdl3blackcrowsStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdl3blackcrowsStepImpl( Cdl3blackcrowsStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double range0;
       double trailRange0;
@@ -27707,7 +27688,7 @@ public final class Core {
    /* cdl3blackcrowsOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    Cdl3blackcrowsStream cdl3blackcrowsOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      Cdl3blackcrowsStream sp = new Cdl3blackcrowsStream(this);
+      Cdl3blackcrowsStream sp = new Cdl3blackcrowsStream();
       RetCode retCode = cdl3blackcrowsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -27722,7 +27703,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdl3blackcrowsOpen (composition seam). */
    Cdl3blackcrowsStream cdl3blackcrowsOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      Cdl3blackcrowsStream sp = new Cdl3blackcrowsStream(this);
+      Cdl3blackcrowsStream sp = new Cdl3blackcrowsStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -28174,7 +28155,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class Cdl3insideStream {
-      private Core core;
       private double BodyShortPeriodTotal;
       private double BodyLongPeriodTotal;
       private double lag1_inOpen;
@@ -28201,7 +28181,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private Cdl3insideStream( Core core ) { this.core = core; }
+      private Cdl3insideStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -28238,7 +28218,6 @@ public final class Core {
       }
 
       private Cdl3insideStream( Cdl3insideStream other ) {
-         this.core = other.core;
          this.BodyShortPeriodTotal = other.BodyShortPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
@@ -28289,7 +28268,7 @@ public final class Core {
             throw failure("CDL3INSIDE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDL3INSIDE update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdl3insideStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdl3insideStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -28343,9 +28322,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -28357,7 +28334,7 @@ public final class Core {
          return new Cdl3insideStream(this);
       }
    }
-   private void cdl3insideStepImpl( Cdl3insideStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdl3insideStepImpl( Cdl3insideStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_BodyShortTrailingIdx;
@@ -28708,7 +28685,7 @@ public final class Core {
    /* cdl3insideOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    Cdl3insideStream cdl3insideOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      Cdl3insideStream sp = new Cdl3insideStream(this);
+      Cdl3insideStream sp = new Cdl3insideStream();
       RetCode retCode = cdl3insideOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -28723,7 +28700,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdl3insideOpen (composition seam). */
    Cdl3insideStream cdl3insideOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      Cdl3insideStream sp = new Cdl3insideStream(this);
+      Cdl3insideStream sp = new Cdl3insideStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -29181,7 +29158,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class Cdl3linestrikeStream {
-      private Core core;
       private double[] NearPeriodTotal;
       private double NearPeriodTotalRange3;
       private double NearPeriodTotalTrailRange3;
@@ -29208,7 +29184,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private Cdl3linestrikeStream( Core core ) { this.core = core; }
+      private Cdl3linestrikeStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -29245,7 +29221,6 @@ public final class Core {
       }
 
       private Cdl3linestrikeStream( Cdl3linestrikeStream other ) {
-         this.core = other.core;
          this.NearPeriodTotal = other.NearPeriodTotal.clone();
          this.NearPeriodTotalRange3 = other.NearPeriodTotalRange3;
          this.NearPeriodTotalTrailRange3 = other.NearPeriodTotalTrailRange3;
@@ -29296,7 +29271,7 @@ public final class Core {
             throw failure("CDL3LINESTRIKE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDL3LINESTRIKE update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdl3linestrikeStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdl3linestrikeStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -29354,9 +29329,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -29368,7 +29341,7 @@ public final class Core {
          return new Cdl3linestrikeStream(this);
       }
    }
-   private void cdl3linestrikeStepImpl( Cdl3linestrikeStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdl3linestrikeStepImpl( Cdl3linestrikeStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double NearPeriodTotalRange2;
       double NearPeriodTotalTrailRange2;
@@ -29722,7 +29695,7 @@ public final class Core {
    /* cdl3linestrikeOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    Cdl3linestrikeStream cdl3linestrikeOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      Cdl3linestrikeStream sp = new Cdl3linestrikeStream(this);
+      Cdl3linestrikeStream sp = new Cdl3linestrikeStream();
       RetCode retCode = cdl3linestrikeOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -29737,7 +29710,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdl3linestrikeOpen (composition seam). */
    Cdl3linestrikeStream cdl3linestrikeOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      Cdl3linestrikeStream sp = new Cdl3linestrikeStream(this);
+      Cdl3linestrikeStream sp = new Cdl3linestrikeStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -30120,7 +30093,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class Cdl3outsideStream {
-      private Core core;
       private double lag1_inOpen;
       private double lag2_inOpen;
       private double lag1_inClose;
@@ -30129,7 +30101,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private Cdl3outsideStream( Core core ) { this.core = core; }
+      private Cdl3outsideStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -30166,7 +30138,6 @@ public final class Core {
       }
 
       private Cdl3outsideStream( Cdl3outsideStream other ) {
-         this.core = other.core;
          this.lag1_inOpen = other.lag1_inOpen;
          this.lag2_inOpen = other.lag2_inOpen;
          this.lag1_inClose = other.lag1_inClose;
@@ -30199,7 +30170,7 @@ public final class Core {
             throw failure("CDL3OUTSIDE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDL3OUTSIDE update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdl3outsideStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdl3outsideStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -30247,9 +30218,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -30261,7 +30230,7 @@ public final class Core {
          return new Cdl3outsideStream(this);
       }
    }
-   private void cdl3outsideStepImpl( Cdl3outsideStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdl3outsideStepImpl( Cdl3outsideStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       if( ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) == 1 &&
            ((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) == -1 && /* white engulfs black */
@@ -30436,7 +30405,7 @@ public final class Core {
    /* cdl3outsideOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    Cdl3outsideStream cdl3outsideOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      Cdl3outsideStream sp = new Cdl3outsideStream(this);
+      Cdl3outsideStream sp = new Cdl3outsideStream();
       RetCode retCode = cdl3outsideOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -30451,7 +30420,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdl3outsideOpen (composition seam). */
    Cdl3outsideStream cdl3outsideOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      Cdl3outsideStream sp = new Cdl3outsideStream(this);
+      Cdl3outsideStream sp = new Cdl3outsideStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -31001,7 +30970,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class Cdl3starsinsouthStream {
-      private Core core;
       private double BodyLongPeriodTotal;
       private double BodyShortPeriodTotal;
       private double ShadowLongPeriodTotal;
@@ -31046,7 +31014,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private Cdl3starsinsouthStream( Core core ) { this.core = core; }
+      private Cdl3starsinsouthStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -31083,7 +31051,6 @@ public final class Core {
       }
 
       private Cdl3starsinsouthStream( Cdl3starsinsouthStream other ) {
-         this.core = other.core;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.BodyShortPeriodTotal = other.BodyShortPeriodTotal;
          this.ShadowLongPeriodTotal = other.ShadowLongPeriodTotal;
@@ -31152,7 +31119,7 @@ public final class Core {
             throw failure("CDL3STARSINSOUTH update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDL3STARSINSOUTH update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdl3starsinsouthStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdl3starsinsouthStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -31218,9 +31185,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -31232,7 +31197,7 @@ public final class Core {
          return new Cdl3starsinsouthStream(this);
       }
    }
-   private void cdl3starsinsouthStepImpl( Cdl3starsinsouthStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdl3starsinsouthStepImpl( Cdl3starsinsouthStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double ShadowVeryShortPeriodTotalRange0;
       double ShadowVeryShortPeriodTotalTrailRange0;
@@ -31797,7 +31762,7 @@ public final class Core {
    /* cdl3starsinsouthOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    Cdl3starsinsouthStream cdl3starsinsouthOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      Cdl3starsinsouthStream sp = new Cdl3starsinsouthStream(this);
+      Cdl3starsinsouthStream sp = new Cdl3starsinsouthStream();
       RetCode retCode = cdl3starsinsouthOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -31812,7 +31777,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdl3starsinsouthOpen (composition seam). */
    Cdl3starsinsouthStream cdl3starsinsouthOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      Cdl3starsinsouthStream sp = new Cdl3starsinsouthStream(this);
+      Cdl3starsinsouthStream sp = new Cdl3starsinsouthStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -32431,7 +32396,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class Cdl3whitesoldiersStream {
-      private Core core;
       private double[] ShadowVeryShortPeriodTotal;
       private double[] NearPeriodTotal;
       private double[] FarPeriodTotal;
@@ -32482,7 +32446,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private Cdl3whitesoldiersStream( Core core ) { this.core = core; }
+      private Cdl3whitesoldiersStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -32519,7 +32483,6 @@ public final class Core {
       }
 
       private Cdl3whitesoldiersStream( Cdl3whitesoldiersStream other ) {
-         this.core = other.core;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal.clone();
          this.NearPeriodTotal = other.NearPeriodTotal.clone();
          this.FarPeriodTotal = other.FarPeriodTotal.clone();
@@ -32594,7 +32557,7 @@ public final class Core {
             throw failure("CDL3WHITESOLDIERS update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDL3WHITESOLDIERS update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdl3whitesoldiersStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdl3whitesoldiersStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -32659,9 +32622,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -32673,7 +32634,7 @@ public final class Core {
          return new Cdl3whitesoldiersStream(this);
       }
    }
-   private void cdl3whitesoldiersStepImpl( Cdl3whitesoldiersStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdl3whitesoldiersStepImpl( Cdl3whitesoldiersStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double ShadowVeryShortPeriodTotalRange0;
       double ShadowVeryShortPeriodTotalTrailRange0;
@@ -33355,7 +33316,7 @@ public final class Core {
    /* cdl3whitesoldiersOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    Cdl3whitesoldiersStream cdl3whitesoldiersOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      Cdl3whitesoldiersStream sp = new Cdl3whitesoldiersStream(this);
+      Cdl3whitesoldiersStream sp = new Cdl3whitesoldiersStream();
       RetCode retCode = cdl3whitesoldiersOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -33370,7 +33331,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdl3whitesoldiersOpen (composition seam). */
    Cdl3whitesoldiersStream cdl3whitesoldiersOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      Cdl3whitesoldiersStream sp = new Cdl3whitesoldiersStream(this);
+      Cdl3whitesoldiersStream sp = new Cdl3whitesoldiersStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -33918,7 +33879,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlabandonedbabyStream {
-      private Core core;
       private double optInPenetration;
       private double BodyDojiPeriodTotal;
       private double BodyLongPeriodTotal;
@@ -33953,7 +33913,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlabandonedbabyStream( Core core ) { this.core = core; }
+      private CdlabandonedbabyStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -33990,7 +33950,6 @@ public final class Core {
       }
 
       private CdlabandonedbabyStream( CdlabandonedbabyStream other ) {
-         this.core = other.core;
          this.optInPenetration = other.optInPenetration;
          this.BodyDojiPeriodTotal = other.BodyDojiPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
@@ -34049,7 +34008,7 @@ public final class Core {
             throw failure("CDLABANDONEDBABY update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLABANDONEDBABY update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlabandonedbabyStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlabandonedbabyStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -34122,9 +34081,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -34136,7 +34093,7 @@ public final class Core {
          return new CdlabandonedbabyStream(this);
       }
    }
-   private void cdlabandonedbabyStepImpl( CdlabandonedbabyStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlabandonedbabyStepImpl( CdlabandonedbabyStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyDojiTrailingIdx;
       int ringPosL_BodyLongTrailingIdx;
@@ -34635,7 +34592,7 @@ public final class Core {
    /* cdlabandonedbabyOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlabandonedbabyStream cdlabandonedbabyOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlabandonedbabyStream sp = new CdlabandonedbabyStream(this);
+      CdlabandonedbabyStream sp = new CdlabandonedbabyStream();
       RetCode retCode = cdlabandonedbabyOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -34650,7 +34607,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlabandonedbabyOpen (composition seam). */
    CdlabandonedbabyStream cdlabandonedbabyOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration )
    {
-      CdlabandonedbabyStream sp = new CdlabandonedbabyStream(this);
+      CdlabandonedbabyStream sp = new CdlabandonedbabyStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -35332,7 +35289,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdladvanceblockStream {
-      private Core core;
       private double[] ShadowShortPeriodTotal;
       private double[] ShadowLongPeriodTotal;
       private double[] NearPeriodTotal;
@@ -35393,7 +35349,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdladvanceblockStream( Core core ) { this.core = core; }
+      private CdladvanceblockStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -35430,7 +35386,6 @@ public final class Core {
       }
 
       private CdladvanceblockStream( CdladvanceblockStream other ) {
-         this.core = other.core;
          this.ShadowShortPeriodTotal = other.ShadowShortPeriodTotal.clone();
          this.ShadowLongPeriodTotal = other.ShadowLongPeriodTotal.clone();
          this.NearPeriodTotal = other.NearPeriodTotal.clone();
@@ -35515,7 +35470,7 @@ public final class Core {
             throw failure("CDLADVANCEBLOCK update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLADVANCEBLOCK update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdladvanceblockStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdladvanceblockStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -35588,9 +35543,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -35602,7 +35555,7 @@ public final class Core {
          return new CdladvanceblockStream(this);
       }
    }
-   private void cdladvanceblockStepImpl( CdladvanceblockStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdladvanceblockStepImpl( CdladvanceblockStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double ShadowShortPeriodTotalRange0;
       double ShadowShortPeriodTotalTrailRange0;
@@ -36415,7 +36368,7 @@ public final class Core {
    /* cdladvanceblockOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdladvanceblockStream cdladvanceblockOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdladvanceblockStream sp = new CdladvanceblockStream(this);
+      CdladvanceblockStream sp = new CdladvanceblockStream();
       RetCode retCode = cdladvanceblockOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -36430,7 +36383,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdladvanceblockOpen (composition seam). */
    CdladvanceblockStream cdladvanceblockOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdladvanceblockStream sp = new CdladvanceblockStream(this);
+      CdladvanceblockStream sp = new CdladvanceblockStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -36871,7 +36824,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlbeltholdStream {
-      private Core core;
       private double BodyLongPeriodTotal;
       private double ShadowVeryShortPeriodTotal;
       private int ringPos_BodyLongTrailingIdx;
@@ -36890,7 +36842,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlbeltholdStream( Core core ) { this.core = core; }
+      private CdlbeltholdStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -36927,7 +36879,6 @@ public final class Core {
       }
 
       private CdlbeltholdStream( CdlbeltholdStream other ) {
-         this.core = other.core;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal;
          this.ringPos_BodyLongTrailingIdx = other.ringPos_BodyLongTrailingIdx;
@@ -36970,7 +36921,7 @@ public final class Core {
             throw failure("CDLBELTHOLD update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLBELTHOLD update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlbeltholdStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlbeltholdStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -37019,9 +36970,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -37033,7 +36982,7 @@ public final class Core {
          return new CdlbeltholdStream(this);
       }
    }
-   private void cdlbeltholdStepImpl( CdlbeltholdStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlbeltholdStepImpl( CdlbeltholdStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_ShadowVeryShortTrailingIdx;
@@ -37341,7 +37290,7 @@ public final class Core {
    /* cdlbeltholdOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlbeltholdStream cdlbeltholdOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlbeltholdStream sp = new CdlbeltholdStream(this);
+      CdlbeltholdStream sp = new CdlbeltholdStream();
       RetCode retCode = cdlbeltholdOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -37356,7 +37305,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlbeltholdOpen (composition seam). */
    CdlbeltholdStream cdlbeltholdOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlbeltholdStream sp = new CdlbeltholdStream(this);
+      CdlbeltholdStream sp = new CdlbeltholdStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -37789,7 +37738,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlbreakawayStream {
-      private Core core;
       private double BodyLongPeriodTotal;
       private double lag1_inOpen;
       private double lag2_inOpen;
@@ -37818,7 +37766,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlbreakawayStream( Core core ) { this.core = core; }
+      private CdlbreakawayStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -37855,7 +37803,6 @@ public final class Core {
       }
 
       private CdlbreakawayStream( CdlbreakawayStream other ) {
-         this.core = other.core;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
          this.lag2_inOpen = other.lag2_inOpen;
@@ -37908,7 +37855,7 @@ public final class Core {
             throw failure("CDLBREAKAWAY update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLBREAKAWAY update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlbreakawayStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlbreakawayStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -37969,9 +37916,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -37983,7 +37928,7 @@ public final class Core {
          return new CdlbreakawayStream(this);
       }
    }
-   private void cdlbreakawayStepImpl( CdlbreakawayStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlbreakawayStepImpl( CdlbreakawayStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int BodyLong_rangeType = sp.cs_BodyLong_rangeType;
@@ -38318,7 +38263,7 @@ public final class Core {
    /* cdlbreakawayOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlbreakawayStream cdlbreakawayOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlbreakawayStream sp = new CdlbreakawayStream(this);
+      CdlbreakawayStream sp = new CdlbreakawayStream();
       RetCode retCode = cdlbreakawayOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -38333,7 +38278,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlbreakawayOpen (composition seam). */
    CdlbreakawayStream cdlbreakawayOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlbreakawayStream sp = new CdlbreakawayStream(this);
+      CdlbreakawayStream sp = new CdlbreakawayStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -38770,7 +38715,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlclosingmarubozuStream {
-      private Core core;
       private double BodyLongPeriodTotal;
       private double ShadowVeryShortPeriodTotal;
       private int ringPos_BodyLongTrailingIdx;
@@ -38789,7 +38733,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlclosingmarubozuStream( Core core ) { this.core = core; }
+      private CdlclosingmarubozuStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -38826,7 +38770,6 @@ public final class Core {
       }
 
       private CdlclosingmarubozuStream( CdlclosingmarubozuStream other ) {
-         this.core = other.core;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal;
          this.ringPos_BodyLongTrailingIdx = other.ringPos_BodyLongTrailingIdx;
@@ -38869,7 +38812,7 @@ public final class Core {
             throw failure("CDLCLOSINGMARUBOZU update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLCLOSINGMARUBOZU update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlclosingmarubozuStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlclosingmarubozuStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -38918,9 +38861,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -38932,7 +38873,7 @@ public final class Core {
          return new CdlclosingmarubozuStream(this);
       }
    }
-   private void cdlclosingmarubozuStepImpl( CdlclosingmarubozuStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlclosingmarubozuStepImpl( CdlclosingmarubozuStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_ShadowVeryShortTrailingIdx;
@@ -39240,7 +39181,7 @@ public final class Core {
    /* cdlclosingmarubozuOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlclosingmarubozuStream cdlclosingmarubozuOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlclosingmarubozuStream sp = new CdlclosingmarubozuStream(this);
+      CdlclosingmarubozuStream sp = new CdlclosingmarubozuStream();
       RetCode retCode = cdlclosingmarubozuOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -39255,7 +39196,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlclosingmarubozuOpen (composition seam). */
    CdlclosingmarubozuStream cdlclosingmarubozuOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlclosingmarubozuStream sp = new CdlclosingmarubozuStream(this);
+      CdlclosingmarubozuStream sp = new CdlclosingmarubozuStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -39719,7 +39660,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlconcealbabyswallStream {
-      private Core core;
       private double[] ShadowVeryShortPeriodTotal;
       private double ShadowVeryShortPeriodTotalRange2;
       private double ShadowVeryShortPeriodTotalTrailRange2;
@@ -39748,7 +39688,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlconcealbabyswallStream( Core core ) { this.core = core; }
+      private CdlconcealbabyswallStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -39785,7 +39725,6 @@ public final class Core {
       }
 
       private CdlconcealbabyswallStream( CdlconcealbabyswallStream other ) {
-         this.core = other.core;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal.clone();
          this.ShadowVeryShortPeriodTotalRange2 = other.ShadowVeryShortPeriodTotalRange2;
          this.ShadowVeryShortPeriodTotalTrailRange2 = other.ShadowVeryShortPeriodTotalTrailRange2;
@@ -39838,7 +39777,7 @@ public final class Core {
             throw failure("CDLCONCEALBABYSWALL update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLCONCEALBABYSWALL update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlconcealbabyswallStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlconcealbabyswallStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -39892,9 +39831,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -39906,7 +39843,7 @@ public final class Core {
          return new CdlconcealbabyswallStream(this);
       }
    }
-   private void cdlconcealbabyswallStepImpl( CdlconcealbabyswallStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlconcealbabyswallStepImpl( CdlconcealbabyswallStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double ShadowVeryShortPeriodTotalRange1;
       double ShadowVeryShortPeriodTotalTrailRange1;
@@ -40276,7 +40213,7 @@ public final class Core {
    /* cdlconcealbabyswallOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlconcealbabyswallStream cdlconcealbabyswallOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlconcealbabyswallStream sp = new CdlconcealbabyswallStream(this);
+      CdlconcealbabyswallStream sp = new CdlconcealbabyswallStream();
       RetCode retCode = cdlconcealbabyswallOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -40291,7 +40228,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlconcealbabyswallOpen (composition seam). */
    CdlconcealbabyswallStream cdlconcealbabyswallOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlconcealbabyswallStream sp = new CdlconcealbabyswallStream(this);
+      CdlconcealbabyswallStream sp = new CdlconcealbabyswallStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -40761,7 +40698,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlcounterattackStream {
-      private Core core;
       private double EqualPeriodTotal;
       private double[] BodyLongPeriodTotal;
       private double BodyLongPeriodTotalRange1;
@@ -40787,7 +40723,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlcounterattackStream( Core core ) { this.core = core; }
+      private CdlcounterattackStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -40824,7 +40760,6 @@ public final class Core {
       }
 
       private CdlcounterattackStream( CdlcounterattackStream other ) {
-         this.core = other.core;
          this.EqualPeriodTotal = other.EqualPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal.clone();
          this.BodyLongPeriodTotalRange1 = other.BodyLongPeriodTotalRange1;
@@ -40874,7 +40809,7 @@ public final class Core {
             throw failure("CDLCOUNTERATTACK update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLCOUNTERATTACK update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlcounterattackStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlcounterattackStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -40923,9 +40858,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -40937,7 +40870,7 @@ public final class Core {
          return new CdlcounterattackStream(this);
       }
    }
-   private void cdlcounterattackStepImpl( CdlcounterattackStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlcounterattackStepImpl( CdlcounterattackStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double BodyLongPeriodTotalRange0;
       double BodyLongPeriodTotalTrailRange0;
@@ -41302,7 +41235,7 @@ public final class Core {
    /* cdlcounterattackOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlcounterattackStream cdlcounterattackOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlcounterattackStream sp = new CdlcounterattackStream(this);
+      CdlcounterattackStream sp = new CdlcounterattackStream();
       RetCode retCode = cdlcounterattackOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -41317,7 +41250,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlcounterattackOpen (composition seam). */
    CdlcounterattackStream cdlcounterattackOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlcounterattackStream sp = new CdlcounterattackStream(this);
+      CdlcounterattackStream sp = new CdlcounterattackStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -41767,7 +41700,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdldarkcloudcoverStream {
-      private Core core;
       private double optInPenetration;
       private double BodyLongPeriodTotal;
       private double lag1_inOpen;
@@ -41785,7 +41717,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdldarkcloudcoverStream( Core core ) { this.core = core; }
+      private CdldarkcloudcoverStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -41822,7 +41754,6 @@ public final class Core {
       }
 
       private CdldarkcloudcoverStream( CdldarkcloudcoverStream other ) {
-         this.core = other.core;
          this.optInPenetration = other.optInPenetration;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
@@ -41864,7 +41795,7 @@ public final class Core {
             throw failure("CDLDARKCLOUDCOVER update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLDARKCLOUDCOVER update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdldarkcloudcoverStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdldarkcloudcoverStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -41911,9 +41842,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -41925,7 +41854,7 @@ public final class Core {
          return new CdldarkcloudcoverStream(this);
       }
    }
-   private void cdldarkcloudcoverStepImpl( CdldarkcloudcoverStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdldarkcloudcoverStepImpl( CdldarkcloudcoverStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int BodyLong_rangeType = sp.cs_BodyLong_rangeType;
@@ -42192,7 +42121,7 @@ public final class Core {
    /* cdldarkcloudcoverOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdldarkcloudcoverStream cdldarkcloudcoverOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdldarkcloudcoverStream sp = new CdldarkcloudcoverStream(this);
+      CdldarkcloudcoverStream sp = new CdldarkcloudcoverStream();
       RetCode retCode = cdldarkcloudcoverOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -42207,7 +42136,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdldarkcloudcoverOpen (composition seam). */
    CdldarkcloudcoverStream cdldarkcloudcoverOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration )
    {
-      CdldarkcloudcoverStream sp = new CdldarkcloudcoverStream(this);
+      CdldarkcloudcoverStream sp = new CdldarkcloudcoverStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -42600,7 +42529,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdldojiStream {
-      private Core core;
       private double BodyDojiPeriodTotal;
       private int ringPos_BodyDojiTrailingIdx;
       private int ringCap_BodyDojiTrailingIdx;
@@ -42612,7 +42540,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdldojiStream( Core core ) { this.core = core; }
+      private CdldojiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -42649,7 +42577,6 @@ public final class Core {
       }
 
       private CdldojiStream( CdldojiStream other ) {
-         this.core = other.core;
          this.BodyDojiPeriodTotal = other.BodyDojiPeriodTotal;
          this.ringPos_BodyDojiTrailingIdx = other.ringPos_BodyDojiTrailingIdx;
          this.ringCap_BodyDojiTrailingIdx = other.ringCap_BodyDojiTrailingIdx;
@@ -42685,7 +42612,7 @@ public final class Core {
             throw failure("CDLDOJI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLDOJI update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdldojiStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdldojiStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -42726,9 +42653,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -42740,7 +42665,7 @@ public final class Core {
          return new CdldojiStream(this);
       }
    }
-   private void cdldojiStepImpl( CdldojiStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdldojiStepImpl( CdldojiStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyDojiTrailingIdx;
       int BodyDoji_rangeType = sp.cs_BodyDoji_rangeType;
@@ -42958,7 +42883,7 @@ public final class Core {
    /* cdldojiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdldojiStream cdldojiOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdldojiStream sp = new CdldojiStream(this);
+      CdldojiStream sp = new CdldojiStream();
       RetCode retCode = cdldojiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -42973,7 +42898,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdldojiOpen (composition seam). */
    CdldojiStream cdldojiOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdldojiStream sp = new CdldojiStream(this);
+      CdldojiStream sp = new CdldojiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -43423,7 +43348,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdldojistarStream {
-      private Core core;
       private double BodyDojiPeriodTotal;
       private double BodyLongPeriodTotal;
       private double lag1_inOpen;
@@ -43446,7 +43370,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdldojistarStream( Core core ) { this.core = core; }
+      private CdldojistarStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -43483,7 +43407,6 @@ public final class Core {
       }
 
       private CdldojistarStream( CdldojistarStream other ) {
-         this.core = other.core;
          this.BodyDojiPeriodTotal = other.BodyDojiPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
@@ -43530,7 +43453,7 @@ public final class Core {
             throw failure("CDLDOJISTAR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLDOJISTAR update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdldojistarStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdldojistarStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -43580,9 +43503,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -43594,7 +43515,7 @@ public final class Core {
          return new CdldojistarStream(this);
       }
    }
-   private void cdldojistarStepImpl( CdldojistarStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdldojistarStepImpl( CdldojistarStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyDojiTrailingIdx;
       int ringPosL_BodyLongTrailingIdx;
@@ -43917,7 +43838,7 @@ public final class Core {
    /* cdldojistarOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdldojistarStream cdldojistarOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdldojistarStream sp = new CdldojistarStream(this);
+      CdldojistarStream sp = new CdldojistarStream();
       RetCode retCode = cdldojistarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -43932,7 +43853,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdldojistarOpen (composition seam). */
    CdldojistarStream cdldojistarOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdldojistarStream sp = new CdldojistarStream(this);
+      CdldojistarStream sp = new CdldojistarStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -44377,7 +44298,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdldragonflydojiStream {
-      private Core core;
       private double BodyDojiPeriodTotal;
       private double ShadowVeryShortPeriodTotal;
       private int ringPos_BodyDojiTrailingIdx;
@@ -44396,7 +44316,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdldragonflydojiStream( Core core ) { this.core = core; }
+      private CdldragonflydojiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -44433,7 +44353,6 @@ public final class Core {
       }
 
       private CdldragonflydojiStream( CdldragonflydojiStream other ) {
-         this.core = other.core;
          this.BodyDojiPeriodTotal = other.BodyDojiPeriodTotal;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal;
          this.ringPos_BodyDojiTrailingIdx = other.ringPos_BodyDojiTrailingIdx;
@@ -44476,7 +44395,7 @@ public final class Core {
             throw failure("CDLDRAGONFLYDOJI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLDRAGONFLYDOJI update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdldragonflydojiStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdldragonflydojiStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -44520,9 +44439,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -44534,7 +44451,7 @@ public final class Core {
          return new CdldragonflydojiStream(this);
       }
    }
-   private void cdldragonflydojiStepImpl( CdldragonflydojiStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdldragonflydojiStepImpl( CdldragonflydojiStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyDojiTrailingIdx;
       int ringPosL_ShadowVeryShortTrailingIdx;
@@ -44831,7 +44748,7 @@ public final class Core {
    /* cdldragonflydojiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdldragonflydojiStream cdldragonflydojiOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdldragonflydojiStream sp = new CdldragonflydojiStream(this);
+      CdldragonflydojiStream sp = new CdldragonflydojiStream();
       RetCode retCode = cdldragonflydojiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -44846,7 +44763,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdldragonflydojiOpen (composition seam). */
    CdldragonflydojiStream cdldragonflydojiOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdldragonflydojiStream sp = new CdldragonflydojiStream(this);
+      CdldragonflydojiStream sp = new CdldragonflydojiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -45242,14 +45159,13 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlengulfingStream {
-      private Core core;
       private double lag1_inOpen;
       private double lag1_inClose;
       private int cur_outInteger;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlengulfingStream( Core core ) { this.core = core; }
+      private CdlengulfingStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -45286,7 +45202,6 @@ public final class Core {
       }
 
       private CdlengulfingStream( CdlengulfingStream other ) {
-         this.core = other.core;
          this.lag1_inOpen = other.lag1_inOpen;
          this.lag1_inClose = other.lag1_inClose;
          this.cur_outInteger = other.cur_outInteger;
@@ -45317,7 +45232,7 @@ public final class Core {
             throw failure("CDLENGULFING update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLENGULFING update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlengulfingStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlengulfingStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -45371,9 +45286,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -45385,7 +45298,7 @@ public final class Core {
          return new CdlengulfingStream(this);
       }
    }
-   private void cdlengulfingStepImpl( CdlengulfingStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlengulfingStepImpl( CdlengulfingStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       if( ((inClose >= inOpen) ? 1 : -1) == 1 &&
            ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) == -1 && /* white engulfs black */
@@ -45571,7 +45484,7 @@ public final class Core {
    /* cdlengulfingOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlengulfingStream cdlengulfingOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlengulfingStream sp = new CdlengulfingStream(this);
+      CdlengulfingStream sp = new CdlengulfingStream();
       RetCode retCode = cdlengulfingOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -45586,7 +45499,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlengulfingOpen (composition seam). */
    CdlengulfingStream cdlengulfingOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlengulfingStream sp = new CdlengulfingStream(this);
+      CdlengulfingStream sp = new CdlengulfingStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -46101,7 +46014,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdleveningdojistarStream {
-      private Core core;
       private double optInPenetration;
       private double BodyDojiPeriodTotal;
       private double BodyLongPeriodTotal;
@@ -46136,7 +46048,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdleveningdojistarStream( Core core ) { this.core = core; }
+      private CdleveningdojistarStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -46173,7 +46085,6 @@ public final class Core {
       }
 
       private CdleveningdojistarStream( CdleveningdojistarStream other ) {
-         this.core = other.core;
          this.optInPenetration = other.optInPenetration;
          this.BodyDojiPeriodTotal = other.BodyDojiPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
@@ -46232,7 +46143,7 @@ public final class Core {
             throw failure("CDLEVENINGDOJISTAR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLEVENINGDOJISTAR update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdleveningdojistarStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdleveningdojistarStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -46286,9 +46197,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -46300,7 +46209,7 @@ public final class Core {
          return new CdleveningdojistarStream(this);
       }
    }
-   private void cdleveningdojistarStepImpl( CdleveningdojistarStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdleveningdojistarStepImpl( CdleveningdojistarStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyDojiTrailingIdx;
       int ringPosL_BodyLongTrailingIdx;
@@ -46735,7 +46644,7 @@ public final class Core {
    /* cdleveningdojistarOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdleveningdojistarStream cdleveningdojistarOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdleveningdojistarStream sp = new CdleveningdojistarStream(this);
+      CdleveningdojistarStream sp = new CdleveningdojistarStream();
       RetCode retCode = cdleveningdojistarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -46750,7 +46659,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdleveningdojistarOpen (composition seam). */
    CdleveningdojistarStream cdleveningdojistarOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration )
    {
-      CdleveningdojistarStream sp = new CdleveningdojistarStream(this);
+      CdleveningdojistarStream sp = new CdleveningdojistarStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -47248,7 +47157,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdleveningstarStream {
-      private Core core;
       private double optInPenetration;
       private double BodyShortPeriodTotal;
       private double BodyLongPeriodTotal;
@@ -47278,7 +47186,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdleveningstarStream( Core core ) { this.core = core; }
+      private CdleveningstarStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -47315,7 +47223,6 @@ public final class Core {
       }
 
       private CdleveningstarStream( CdleveningstarStream other ) {
-         this.core = other.core;
          this.optInPenetration = other.optInPenetration;
          this.BodyShortPeriodTotal = other.BodyShortPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
@@ -47369,7 +47276,7 @@ public final class Core {
             throw failure("CDLEVENINGSTAR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLEVENINGSTAR update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdleveningstarStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdleveningstarStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -47420,9 +47327,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -47434,7 +47339,7 @@ public final class Core {
          return new CdleveningstarStream(this);
       }
    }
-   private void cdleveningstarStepImpl( CdleveningstarStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdleveningstarStepImpl( CdleveningstarStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_BodyShortTrailingIdx;
@@ -47807,7 +47712,7 @@ public final class Core {
    /* cdleveningstarOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdleveningstarStream cdleveningstarOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdleveningstarStream sp = new CdleveningstarStream(this);
+      CdleveningstarStream sp = new CdleveningstarStream();
       RetCode retCode = cdleveningstarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -47822,7 +47727,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdleveningstarOpen (composition seam). */
    CdleveningstarStream cdleveningstarOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration )
    {
-      CdleveningstarStream sp = new CdleveningstarStream(this);
+      CdleveningstarStream sp = new CdleveningstarStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -48278,7 +48183,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlgapsidesidewhiteStream {
-      private Core core;
       private double NearPeriodTotal;
       private double EqualPeriodTotal;
       private double lag1_inOpen;
@@ -48305,7 +48209,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlgapsidesidewhiteStream( Core core ) { this.core = core; }
+      private CdlgapsidesidewhiteStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -48342,7 +48246,6 @@ public final class Core {
       }
 
       private CdlgapsidesidewhiteStream( CdlgapsidesidewhiteStream other ) {
-         this.core = other.core;
          this.NearPeriodTotal = other.NearPeriodTotal;
          this.EqualPeriodTotal = other.EqualPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
@@ -48393,7 +48296,7 @@ public final class Core {
             throw failure("CDLGAPSIDESIDEWHITE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLGAPSIDESIDEWHITE update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlgapsidesidewhiteStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlgapsidesidewhiteStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -48447,9 +48350,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -48461,7 +48362,7 @@ public final class Core {
          return new CdlgapsidesidewhiteStream(this);
       }
    }
-   private void cdlgapsidesidewhiteStepImpl( CdlgapsidesidewhiteStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlgapsidesidewhiteStepImpl( CdlgapsidesidewhiteStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_EqualTrailingIdx;
       int ringPosL_NearTrailingIdx;
@@ -48812,7 +48713,7 @@ public final class Core {
    /* cdlgapsidesidewhiteOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlgapsidesidewhiteStream cdlgapsidesidewhiteOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlgapsidesidewhiteStream sp = new CdlgapsidesidewhiteStream(this);
+      CdlgapsidesidewhiteStream sp = new CdlgapsidesidewhiteStream();
       RetCode retCode = cdlgapsidesidewhiteOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -48827,7 +48728,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlgapsidesidewhiteOpen (composition seam). */
    CdlgapsidesidewhiteStream cdlgapsidesidewhiteOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlgapsidesidewhiteStream sp = new CdlgapsidesidewhiteStream(this);
+      CdlgapsidesidewhiteStream sp = new CdlgapsidesidewhiteStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -49272,7 +49173,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlgravestonedojiStream {
-      private Core core;
       private double BodyDojiPeriodTotal;
       private double ShadowVeryShortPeriodTotal;
       private int ringPos_BodyDojiTrailingIdx;
@@ -49291,7 +49191,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlgravestonedojiStream( Core core ) { this.core = core; }
+      private CdlgravestonedojiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -49328,7 +49228,6 @@ public final class Core {
       }
 
       private CdlgravestonedojiStream( CdlgravestonedojiStream other ) {
-         this.core = other.core;
          this.BodyDojiPeriodTotal = other.BodyDojiPeriodTotal;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal;
          this.ringPos_BodyDojiTrailingIdx = other.ringPos_BodyDojiTrailingIdx;
@@ -49371,7 +49270,7 @@ public final class Core {
             throw failure("CDLGRAVESTONEDOJI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLGRAVESTONEDOJI update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlgravestonedojiStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlgravestonedojiStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -49415,9 +49314,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -49429,7 +49326,7 @@ public final class Core {
          return new CdlgravestonedojiStream(this);
       }
    }
-   private void cdlgravestonedojiStepImpl( CdlgravestonedojiStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlgravestonedojiStepImpl( CdlgravestonedojiStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyDojiTrailingIdx;
       int ringPosL_ShadowVeryShortTrailingIdx;
@@ -49726,7 +49623,7 @@ public final class Core {
    /* cdlgravestonedojiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlgravestonedojiStream cdlgravestonedojiOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlgravestonedojiStream sp = new CdlgravestonedojiStream(this);
+      CdlgravestonedojiStream sp = new CdlgravestonedojiStream();
       RetCode retCode = cdlgravestonedojiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -49741,7 +49638,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlgravestonedojiOpen (composition seam). */
    CdlgravestonedojiStream cdlgravestonedojiOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlgravestonedojiStream sp = new CdlgravestonedojiStream(this);
+      CdlgravestonedojiStream sp = new CdlgravestonedojiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -50243,7 +50140,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlhammerStream {
-      private Core core;
       private double BodyPeriodTotal;
       private double ShadowLongPeriodTotal;
       private double ShadowVeryShortPeriodTotal;
@@ -50280,7 +50176,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlhammerStream( Core core ) { this.core = core; }
+      private CdlhammerStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -50317,7 +50213,6 @@ public final class Core {
       }
 
       private CdlhammerStream( CdlhammerStream other ) {
-         this.core = other.core;
          this.BodyPeriodTotal = other.BodyPeriodTotal;
          this.ShadowLongPeriodTotal = other.ShadowLongPeriodTotal;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal;
@@ -50378,7 +50273,7 @@ public final class Core {
             throw failure("CDLHAMMER update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLHAMMER update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlhammerStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlhammerStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -50432,9 +50327,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -50446,7 +50339,7 @@ public final class Core {
          return new CdlhammerStream(this);
       }
    }
-   private void cdlhammerStepImpl( CdlhammerStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlhammerStepImpl( CdlhammerStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyTrailingIdx;
       int ringPosL_NearTrailingIdx;
@@ -50919,7 +50812,7 @@ public final class Core {
    /* cdlhammerOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlhammerStream cdlhammerOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlhammerStream sp = new CdlhammerStream(this);
+      CdlhammerStream sp = new CdlhammerStream();
       RetCode retCode = cdlhammerOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -50934,7 +50827,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlhammerOpen (composition seam). */
    CdlhammerStream cdlhammerOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlhammerStream sp = new CdlhammerStream(this);
+      CdlhammerStream sp = new CdlhammerStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -51440,7 +51333,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlhangingmanStream {
-      private Core core;
       private double BodyPeriodTotal;
       private double ShadowLongPeriodTotal;
       private double ShadowVeryShortPeriodTotal;
@@ -51477,7 +51369,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlhangingmanStream( Core core ) { this.core = core; }
+      private CdlhangingmanStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -51514,7 +51406,6 @@ public final class Core {
       }
 
       private CdlhangingmanStream( CdlhangingmanStream other ) {
-         this.core = other.core;
          this.BodyPeriodTotal = other.BodyPeriodTotal;
          this.ShadowLongPeriodTotal = other.ShadowLongPeriodTotal;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal;
@@ -51575,7 +51466,7 @@ public final class Core {
             throw failure("CDLHANGINGMAN update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLHANGINGMAN update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlhangingmanStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlhangingmanStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -51629,9 +51520,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -51643,7 +51532,7 @@ public final class Core {
          return new CdlhangingmanStream(this);
       }
    }
-   private void cdlhangingmanStepImpl( CdlhangingmanStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlhangingmanStepImpl( CdlhangingmanStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyTrailingIdx;
       int ringPosL_NearTrailingIdx;
@@ -52116,7 +52005,7 @@ public final class Core {
    /* cdlhangingmanOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlhangingmanStream cdlhangingmanOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlhangingmanStream sp = new CdlhangingmanStream(this);
+      CdlhangingmanStream sp = new CdlhangingmanStream();
       RetCode retCode = cdlhangingmanOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -52131,7 +52020,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlhangingmanOpen (composition seam). */
    CdlhangingmanStream cdlhangingmanOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlhangingmanStream sp = new CdlhangingmanStream(this);
+      CdlhangingmanStream sp = new CdlhangingmanStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -52597,7 +52486,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlharamiStream {
-      private Core core;
       private double BodyShortPeriodTotal;
       private double BodyLongPeriodTotal;
       private double lag1_inOpen;
@@ -52620,7 +52508,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlharamiStream( Core core ) { this.core = core; }
+      private CdlharamiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -52657,7 +52545,6 @@ public final class Core {
       }
 
       private CdlharamiStream( CdlharamiStream other ) {
-         this.core = other.core;
          this.BodyShortPeriodTotal = other.BodyShortPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
@@ -52704,7 +52591,7 @@ public final class Core {
             throw failure("CDLHARAMI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLHARAMI update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlharamiStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlharamiStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -52765,9 +52652,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -52779,7 +52664,7 @@ public final class Core {
          return new CdlharamiStream(this);
       }
    }
-   private void cdlharamiStepImpl( CdlharamiStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlharamiStepImpl( CdlharamiStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_BodyShortTrailingIdx;
@@ -53140,7 +53025,7 @@ public final class Core {
    /* cdlharamiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlharamiStream cdlharamiOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlharamiStream sp = new CdlharamiStream(this);
+      CdlharamiStream sp = new CdlharamiStream();
       RetCode retCode = cdlharamiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -53155,7 +53040,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlharamiOpen (composition seam). */
    CdlharamiStream cdlharamiOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlharamiStream sp = new CdlharamiStream(this);
+      CdlharamiStream sp = new CdlharamiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -53622,7 +53507,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlharamicrossStream {
-      private Core core;
       private double BodyDojiPeriodTotal;
       private double BodyLongPeriodTotal;
       private double lag1_inOpen;
@@ -53645,7 +53529,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlharamicrossStream( Core core ) { this.core = core; }
+      private CdlharamicrossStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -53682,7 +53566,6 @@ public final class Core {
       }
 
       private CdlharamicrossStream( CdlharamicrossStream other ) {
-         this.core = other.core;
          this.BodyDojiPeriodTotal = other.BodyDojiPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
@@ -53729,7 +53612,7 @@ public final class Core {
             throw failure("CDLHARAMICROSS update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLHARAMICROSS update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlharamicrossStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlharamicrossStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -53789,9 +53672,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -53803,7 +53684,7 @@ public final class Core {
          return new CdlharamicrossStream(this);
       }
    }
-   private void cdlharamicrossStepImpl( CdlharamicrossStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlharamicrossStepImpl( CdlharamicrossStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyDojiTrailingIdx;
       int ringPosL_BodyLongTrailingIdx;
@@ -54161,7 +54042,7 @@ public final class Core {
    /* cdlharamicrossOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlharamicrossStream cdlharamicrossOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlharamicrossStream sp = new CdlharamicrossStream(this);
+      CdlharamicrossStream sp = new CdlharamicrossStream();
       RetCode retCode = cdlharamicrossOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -54176,7 +54057,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlharamicrossOpen (composition seam). */
    CdlharamicrossStream cdlharamicrossOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlharamicrossStream sp = new CdlharamicrossStream(this);
+      CdlharamicrossStream sp = new CdlharamicrossStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -54614,7 +54495,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlhighwaveStream {
-      private Core core;
       private double BodyPeriodTotal;
       private double ShadowPeriodTotal;
       private int ringPos_BodyTrailingIdx;
@@ -54633,7 +54513,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlhighwaveStream( Core core ) { this.core = core; }
+      private CdlhighwaveStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -54670,7 +54550,6 @@ public final class Core {
       }
 
       private CdlhighwaveStream( CdlhighwaveStream other ) {
-         this.core = other.core;
          this.BodyPeriodTotal = other.BodyPeriodTotal;
          this.ShadowPeriodTotal = other.ShadowPeriodTotal;
          this.ringPos_BodyTrailingIdx = other.ringPos_BodyTrailingIdx;
@@ -54713,7 +54592,7 @@ public final class Core {
             throw failure("CDLHIGHWAVE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLHIGHWAVE update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlhighwaveStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlhighwaveStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -54757,9 +54636,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -54771,7 +54648,7 @@ public final class Core {
          return new CdlhighwaveStream(this);
       }
    }
-   private void cdlhighwaveStepImpl( CdlhighwaveStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlhighwaveStepImpl( CdlhighwaveStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyTrailingIdx;
       int ringPosL_ShadowTrailingIdx;
@@ -55064,7 +54941,7 @@ public final class Core {
    /* cdlhighwaveOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlhighwaveStream cdlhighwaveOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlhighwaveStream sp = new CdlhighwaveStream(this);
+      CdlhighwaveStream sp = new CdlhighwaveStream();
       RetCode retCode = cdlhighwaveOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -55079,7 +54956,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlhighwaveOpen (composition seam). */
    CdlhighwaveStream cdlhighwaveOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlhighwaveStream sp = new CdlhighwaveStream(this);
+      CdlhighwaveStream sp = new CdlhighwaveStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -55547,7 +55424,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlhikkakeStream {
-      private Core core;
       private int patternResult;
       private int cd;
       private double savedHigh;
@@ -55560,7 +55436,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlhikkakeStream( Core core ) { this.core = core; }
+      private CdlhikkakeStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -55597,7 +55473,6 @@ public final class Core {
       }
 
       private CdlhikkakeStream( CdlhikkakeStream other ) {
-         this.core = other.core;
          this.patternResult = other.patternResult;
          this.cd = other.cd;
          this.savedHigh = other.savedHigh;
@@ -55634,7 +55509,7 @@ public final class Core {
             throw failure("CDLHIKKAKE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLHIKKAKE update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlhikkakeStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlhikkakeStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -55690,9 +55565,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -55704,7 +55577,7 @@ public final class Core {
          return new CdlhikkakeStream(this);
       }
    }
-   private void cdlhikkakeStepImpl( CdlhikkakeStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlhikkakeStepImpl( CdlhikkakeStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       if( sp.lag1_inHigh < sp.lag2_inHigh &&
           sp.lag1_inLow > sp.lag2_inLow &&   /* 1st + 2nd: lower high and higher low */
@@ -55867,7 +55740,7 @@ public final class Core {
    /* cdlhikkakeOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlhikkakeStream cdlhikkakeOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlhikkakeStream sp = new CdlhikkakeStream(this);
+      CdlhikkakeStream sp = new CdlhikkakeStream();
       RetCode retCode = cdlhikkakeOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -55882,7 +55755,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlhikkakeOpen (composition seam). */
    CdlhikkakeStream cdlhikkakeOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlhikkakeStream sp = new CdlhikkakeStream(this);
+      CdlhikkakeStream sp = new CdlhikkakeStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -56394,7 +56267,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlhikkakemodStream {
-      private Core core;
       private double NearPeriodTotal;
       private int patternResult;
       private int patternCount;
@@ -56421,7 +56293,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlhikkakemodStream( Core core ) { this.core = core; }
+      private CdlhikkakemodStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -56458,7 +56330,6 @@ public final class Core {
       }
 
       private CdlhikkakemodStream( CdlhikkakemodStream other ) {
-         this.core = other.core;
          this.NearPeriodTotal = other.NearPeriodTotal;
          this.patternResult = other.patternResult;
          this.patternCount = other.patternCount;
@@ -56509,7 +56380,7 @@ public final class Core {
             throw failure("CDLHIKKAKEMOD update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLHIKKAKEMOD update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlhikkakemodStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlhikkakemodStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -56572,9 +56443,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -56586,7 +56455,7 @@ public final class Core {
          return new CdlhikkakemodStream(this);
       }
    }
-   private void cdlhikkakemodStepImpl( CdlhikkakemodStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlhikkakemodStepImpl( CdlhikkakemodStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_NearTrailingIdx;
       int Near_rangeType = sp.cs_Near_rangeType;
@@ -56820,7 +56689,7 @@ public final class Core {
    /* cdlhikkakemodOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlhikkakemodStream cdlhikkakemodOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlhikkakemodStream sp = new CdlhikkakemodStream(this);
+      CdlhikkakemodStream sp = new CdlhikkakemodStream();
       RetCode retCode = cdlhikkakemodOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -56835,7 +56704,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlhikkakemodOpen (composition seam). */
    CdlhikkakemodStream cdlhikkakemodOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlhikkakemodStream sp = new CdlhikkakemodStream(this);
+      CdlhikkakemodStream sp = new CdlhikkakemodStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -57274,7 +57143,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlhomingpigeonStream {
-      private Core core;
       private double BodyShortPeriodTotal;
       private double BodyLongPeriodTotal;
       private double lag1_inOpen;
@@ -57298,7 +57166,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlhomingpigeonStream( Core core ) { this.core = core; }
+      private CdlhomingpigeonStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -57335,7 +57203,6 @@ public final class Core {
       }
 
       private CdlhomingpigeonStream( CdlhomingpigeonStream other ) {
-         this.core = other.core;
          this.BodyShortPeriodTotal = other.BodyShortPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
@@ -57383,7 +57250,7 @@ public final class Core {
             throw failure("CDLHOMINGPIGEON update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLHOMINGPIGEON update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlhomingpigeonStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlhomingpigeonStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -57433,9 +57300,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -57447,7 +57312,7 @@ public final class Core {
          return new CdlhomingpigeonStream(this);
       }
    }
-   private void cdlhomingpigeonStepImpl( CdlhomingpigeonStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlhomingpigeonStepImpl( CdlhomingpigeonStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_BodyShortTrailingIdx;
@@ -57773,7 +57638,7 @@ public final class Core {
    /* cdlhomingpigeonOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlhomingpigeonStream cdlhomingpigeonOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlhomingpigeonStream sp = new CdlhomingpigeonStream(this);
+      CdlhomingpigeonStream sp = new CdlhomingpigeonStream();
       RetCode retCode = cdlhomingpigeonOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -57788,7 +57653,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlhomingpigeonOpen (composition seam). */
    CdlhomingpigeonStream cdlhomingpigeonOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlhomingpigeonStream sp = new CdlhomingpigeonStream(this);
+      CdlhomingpigeonStream sp = new CdlhomingpigeonStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -58312,7 +58177,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class Cdlidentical3crowsStream {
-      private Core core;
       private double[] ShadowVeryShortPeriodTotal;
       private double[] EqualPeriodTotal;
       private double ShadowVeryShortPeriodTotalRange1;
@@ -58346,7 +58210,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private Cdlidentical3crowsStream( Core core ) { this.core = core; }
+      private Cdlidentical3crowsStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -58383,7 +58247,6 @@ public final class Core {
       }
 
       private Cdlidentical3crowsStream( Cdlidentical3crowsStream other ) {
-         this.core = other.core;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal.clone();
          this.EqualPeriodTotal = other.EqualPeriodTotal.clone();
          this.ShadowVeryShortPeriodTotalRange1 = other.ShadowVeryShortPeriodTotalRange1;
@@ -58441,7 +58304,7 @@ public final class Core {
             throw failure("CDLIDENTICAL3CROWS update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLIDENTICAL3CROWS update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlidentical3crowsStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlidentical3crowsStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -58497,9 +58360,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -58511,7 +58372,7 @@ public final class Core {
          return new Cdlidentical3crowsStream(this);
       }
    }
-   private void cdlidentical3crowsStepImpl( Cdlidentical3crowsStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlidentical3crowsStepImpl( Cdlidentical3crowsStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double ShadowVeryShortPeriodTotalRange0;
       double ShadowVeryShortPeriodTotalTrailRange0;
@@ -58985,7 +58846,7 @@ public final class Core {
    /* cdlidentical3crowsOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    Cdlidentical3crowsStream cdlidentical3crowsOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      Cdlidentical3crowsStream sp = new Cdlidentical3crowsStream(this);
+      Cdlidentical3crowsStream sp = new Cdlidentical3crowsStream();
       RetCode retCode = cdlidentical3crowsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -59000,7 +58861,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlidentical3crowsOpen (composition seam). */
    Cdlidentical3crowsStream cdlidentical3crowsOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      Cdlidentical3crowsStream sp = new Cdlidentical3crowsStream(this);
+      Cdlidentical3crowsStream sp = new Cdlidentical3crowsStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -59447,7 +59308,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlinneckStream {
-      private Core core;
       private double EqualPeriodTotal;
       private double BodyLongPeriodTotal;
       private double lag1_inOpen;
@@ -59472,7 +59332,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlinneckStream( Core core ) { this.core = core; }
+      private CdlinneckStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -59509,7 +59369,6 @@ public final class Core {
       }
 
       private CdlinneckStream( CdlinneckStream other ) {
-         this.core = other.core;
          this.EqualPeriodTotal = other.EqualPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
@@ -59558,7 +59417,7 @@ public final class Core {
             throw failure("CDLINNECK update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLINNECK update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlinneckStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlinneckStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -59608,9 +59467,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -59622,7 +59479,7 @@ public final class Core {
          return new CdlinneckStream(this);
       }
    }
-   private void cdlinneckStepImpl( CdlinneckStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlinneckStepImpl( CdlinneckStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_EqualTrailingIdx;
@@ -59949,7 +59806,7 @@ public final class Core {
    /* cdlinneckOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlinneckStream cdlinneckOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlinneckStream sp = new CdlinneckStream(this);
+      CdlinneckStream sp = new CdlinneckStream();
       RetCode retCode = cdlinneckOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -59964,7 +59821,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlinneckOpen (composition seam). */
    CdlinneckStream cdlinneckOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlinneckStream sp = new CdlinneckStream(this);
+      CdlinneckStream sp = new CdlinneckStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -60434,7 +60291,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlinvertedhammerStream {
-      private Core core;
       private double BodyPeriodTotal;
       private double ShadowLongPeriodTotal;
       private double ShadowVeryShortPeriodTotal;
@@ -60462,7 +60318,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlinvertedhammerStream( Core core ) { this.core = core; }
+      private CdlinvertedhammerStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -60499,7 +60355,6 @@ public final class Core {
       }
 
       private CdlinvertedhammerStream( CdlinvertedhammerStream other ) {
-         this.core = other.core;
          this.BodyPeriodTotal = other.BodyPeriodTotal;
          this.ShadowLongPeriodTotal = other.ShadowLongPeriodTotal;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal;
@@ -60551,7 +60406,7 @@ public final class Core {
             throw failure("CDLINVERTEDHAMMER update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLINVERTEDHAMMER update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlinvertedhammerStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlinvertedhammerStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -60602,9 +60457,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -60616,7 +60469,7 @@ public final class Core {
          return new CdlinvertedhammerStream(this);
       }
    }
-   private void cdlinvertedhammerStepImpl( CdlinvertedhammerStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlinvertedhammerStepImpl( CdlinvertedhammerStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyTrailingIdx;
       int ringPosL_ShadowLongTrailingIdx;
@@ -61006,7 +60859,7 @@ public final class Core {
    /* cdlinvertedhammerOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlinvertedhammerStream cdlinvertedhammerOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlinvertedhammerStream sp = new CdlinvertedhammerStream(this);
+      CdlinvertedhammerStream sp = new CdlinvertedhammerStream();
       RetCode retCode = cdlinvertedhammerOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -61021,7 +60874,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlinvertedhammerOpen (composition seam). */
    CdlinvertedhammerStream cdlinvertedhammerOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlinvertedhammerStream sp = new CdlinvertedhammerStream(this);
+      CdlinvertedhammerStream sp = new CdlinvertedhammerStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -61521,7 +61374,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlkickingStream {
-      private Core core;
       private double[] ShadowVeryShortPeriodTotal;
       private double[] BodyLongPeriodTotal;
       private double BodyLongPeriodTotalRange1;
@@ -61548,7 +61400,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlkickingStream( Core core ) { this.core = core; }
+      private CdlkickingStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -61585,7 +61437,6 @@ public final class Core {
       }
 
       private CdlkickingStream( CdlkickingStream other ) {
-         this.core = other.core;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal.clone();
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal.clone();
          this.BodyLongPeriodTotalRange1 = other.BodyLongPeriodTotalRange1;
@@ -61636,7 +61487,7 @@ public final class Core {
             throw failure("CDLKICKING update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLKICKING update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlkickingStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlkickingStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -61691,9 +61542,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -61705,7 +61554,7 @@ public final class Core {
          return new CdlkickingStream(this);
       }
    }
-   private void cdlkickingStepImpl( CdlkickingStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlkickingStepImpl( CdlkickingStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double BodyLongPeriodTotalRange0;
       double BodyLongPeriodTotalTrailRange0;
@@ -62131,7 +61980,7 @@ public final class Core {
    /* cdlkickingOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlkickingStream cdlkickingOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlkickingStream sp = new CdlkickingStream(this);
+      CdlkickingStream sp = new CdlkickingStream();
       RetCode retCode = cdlkickingOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -62146,7 +61995,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlkickingOpen (composition seam). */
    CdlkickingStream cdlkickingOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlkickingStream sp = new CdlkickingStream(this);
+      CdlkickingStream sp = new CdlkickingStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -62648,7 +62497,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlkickingbylengthStream {
-      private Core core;
       private double[] ShadowVeryShortPeriodTotal;
       private double[] BodyLongPeriodTotal;
       private double BodyLongPeriodTotalRange1;
@@ -62675,7 +62523,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlkickingbylengthStream( Core core ) { this.core = core; }
+      private CdlkickingbylengthStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -62712,7 +62560,6 @@ public final class Core {
       }
 
       private CdlkickingbylengthStream( CdlkickingbylengthStream other ) {
-         this.core = other.core;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal.clone();
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal.clone();
          this.BodyLongPeriodTotalRange1 = other.BodyLongPeriodTotalRange1;
@@ -62763,7 +62610,7 @@ public final class Core {
             throw failure("CDLKICKINGBYLENGTH update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLKICKINGBYLENGTH update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlkickingbylengthStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlkickingbylengthStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -62818,9 +62665,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -62832,7 +62677,7 @@ public final class Core {
          return new CdlkickingbylengthStream(this);
       }
    }
-   private void cdlkickingbylengthStepImpl( CdlkickingbylengthStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlkickingbylengthStepImpl( CdlkickingbylengthStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double BodyLongPeriodTotalRange0;
       double BodyLongPeriodTotalTrailRange0;
@@ -63258,7 +63103,7 @@ public final class Core {
    /* cdlkickingbylengthOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlkickingbylengthStream cdlkickingbylengthOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlkickingbylengthStream sp = new CdlkickingbylengthStream(this);
+      CdlkickingbylengthStream sp = new CdlkickingbylengthStream();
       RetCode retCode = cdlkickingbylengthOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -63273,7 +63118,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlkickingbylengthOpen (composition seam). */
    CdlkickingbylengthStream cdlkickingbylengthOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlkickingbylengthStream sp = new CdlkickingbylengthStream(this);
+      CdlkickingbylengthStream sp = new CdlkickingbylengthStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -63696,7 +63541,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlladderbottomStream {
-      private Core core;
       private double ShadowVeryShortPeriodTotal;
       private double lag1_inOpen;
       private double lag2_inOpen;
@@ -63719,7 +63563,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlladderbottomStream( Core core ) { this.core = core; }
+      private CdlladderbottomStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -63756,7 +63600,6 @@ public final class Core {
       }
 
       private CdlladderbottomStream( CdlladderbottomStream other ) {
-         this.core = other.core;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
          this.lag2_inOpen = other.lag2_inOpen;
@@ -63803,7 +63646,7 @@ public final class Core {
             throw failure("CDLLADDERBOTTOM update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLLADDERBOTTOM update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlladderbottomStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlladderbottomStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -63856,9 +63699,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -63870,7 +63711,7 @@ public final class Core {
          return new CdlladderbottomStream(this);
       }
    }
-   private void cdlladderbottomStepImpl( CdlladderbottomStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlladderbottomStepImpl( CdlladderbottomStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_ShadowVeryShortTrailingIdx;
       int ShadowVeryShort_rangeType = sp.cs_ShadowVeryShort_rangeType;
@@ -64159,7 +64000,7 @@ public final class Core {
    /* cdlladderbottomOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlladderbottomStream cdlladderbottomOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlladderbottomStream sp = new CdlladderbottomStream(this);
+      CdlladderbottomStream sp = new CdlladderbottomStream();
       RetCode retCode = cdlladderbottomOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -64174,7 +64015,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlladderbottomOpen (composition seam). */
    CdlladderbottomStream cdlladderbottomOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlladderbottomStream sp = new CdlladderbottomStream(this);
+      CdlladderbottomStream sp = new CdlladderbottomStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -64612,7 +64453,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdllongleggeddojiStream {
-      private Core core;
       private double BodyDojiPeriodTotal;
       private double ShadowLongPeriodTotal;
       private int ringPos_BodyDojiTrailingIdx;
@@ -64631,7 +64471,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdllongleggeddojiStream( Core core ) { this.core = core; }
+      private CdllongleggeddojiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -64668,7 +64508,6 @@ public final class Core {
       }
 
       private CdllongleggeddojiStream( CdllongleggeddojiStream other ) {
-         this.core = other.core;
          this.BodyDojiPeriodTotal = other.BodyDojiPeriodTotal;
          this.ShadowLongPeriodTotal = other.ShadowLongPeriodTotal;
          this.ringPos_BodyDojiTrailingIdx = other.ringPos_BodyDojiTrailingIdx;
@@ -64711,7 +64550,7 @@ public final class Core {
             throw failure("CDLLONGLEGGEDDOJI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLLONGLEGGEDDOJI update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdllongleggeddojiStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdllongleggeddojiStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -64755,9 +64594,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -64769,7 +64606,7 @@ public final class Core {
          return new CdllongleggeddojiStream(this);
       }
    }
-   private void cdllongleggeddojiStepImpl( CdllongleggeddojiStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdllongleggeddojiStepImpl( CdllongleggeddojiStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyDojiTrailingIdx;
       int ringPosL_ShadowLongTrailingIdx;
@@ -65064,7 +64901,7 @@ public final class Core {
    /* cdllongleggeddojiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdllongleggeddojiStream cdllongleggeddojiOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdllongleggeddojiStream sp = new CdllongleggeddojiStream(this);
+      CdllongleggeddojiStream sp = new CdllongleggeddojiStream();
       RetCode retCode = cdllongleggeddojiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -65079,7 +64916,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdllongleggeddojiOpen (composition seam). */
    CdllongleggeddojiStream cdllongleggeddojiOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdllongleggeddojiStream sp = new CdllongleggeddojiStream(this);
+      CdllongleggeddojiStream sp = new CdllongleggeddojiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -65505,7 +65342,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdllonglineStream {
-      private Core core;
       private double BodyPeriodTotal;
       private double ShadowPeriodTotal;
       private int ringPos_BodyTrailingIdx;
@@ -65524,7 +65360,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdllonglineStream( Core core ) { this.core = core; }
+      private CdllonglineStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -65561,7 +65397,6 @@ public final class Core {
       }
 
       private CdllonglineStream( CdllonglineStream other ) {
-         this.core = other.core;
          this.BodyPeriodTotal = other.BodyPeriodTotal;
          this.ShadowPeriodTotal = other.ShadowPeriodTotal;
          this.ringPos_BodyTrailingIdx = other.ringPos_BodyTrailingIdx;
@@ -65604,7 +65439,7 @@ public final class Core {
             throw failure("CDLLONGLINE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLLONGLINE update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdllonglineStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdllonglineStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -65648,9 +65483,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -65662,7 +65495,7 @@ public final class Core {
          return new CdllonglineStream(this);
       }
    }
-   private void cdllonglineStepImpl( CdllonglineStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdllonglineStepImpl( CdllonglineStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyTrailingIdx;
       int ringPosL_ShadowTrailingIdx;
@@ -65955,7 +65788,7 @@ public final class Core {
    /* cdllonglineOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdllonglineStream cdllonglineOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdllonglineStream sp = new CdllonglineStream(this);
+      CdllonglineStream sp = new CdllonglineStream();
       RetCode retCode = cdllonglineOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -65970,7 +65803,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdllonglineOpen (composition seam). */
    CdllonglineStream cdllonglineOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdllonglineStream sp = new CdllonglineStream(this);
+      CdllonglineStream sp = new CdllonglineStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -66400,7 +66233,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlmarubozuStream {
-      private Core core;
       private double BodyLongPeriodTotal;
       private double ShadowVeryShortPeriodTotal;
       private int ringPos_BodyLongTrailingIdx;
@@ -66419,7 +66251,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlmarubozuStream( Core core ) { this.core = core; }
+      private CdlmarubozuStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -66456,7 +66288,6 @@ public final class Core {
       }
 
       private CdlmarubozuStream( CdlmarubozuStream other ) {
-         this.core = other.core;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal;
          this.ringPos_BodyLongTrailingIdx = other.ringPos_BodyLongTrailingIdx;
@@ -66499,7 +66330,7 @@ public final class Core {
             throw failure("CDLMARUBOZU update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLMARUBOZU update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlmarubozuStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlmarubozuStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -66543,9 +66374,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -66557,7 +66386,7 @@ public final class Core {
          return new CdlmarubozuStream(this);
       }
    }
-   private void cdlmarubozuStepImpl( CdlmarubozuStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlmarubozuStepImpl( CdlmarubozuStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_ShadowVeryShortTrailingIdx;
@@ -66850,7 +66679,7 @@ public final class Core {
    /* cdlmarubozuOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlmarubozuStream cdlmarubozuOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlmarubozuStream sp = new CdlmarubozuStream(this);
+      CdlmarubozuStream sp = new CdlmarubozuStream();
       RetCode retCode = cdlmarubozuOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -66865,7 +66694,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlmarubozuOpen (composition seam). */
    CdlmarubozuStream cdlmarubozuOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlmarubozuStream sp = new CdlmarubozuStream(this);
+      CdlmarubozuStream sp = new CdlmarubozuStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -67270,7 +67099,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlmatchinglowStream {
-      private Core core;
       private double EqualPeriodTotal;
       private double lag1_inOpen;
       private double lag1_inHigh;
@@ -67287,7 +67115,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlmatchinglowStream( Core core ) { this.core = core; }
+      private CdlmatchinglowStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -67324,7 +67152,6 @@ public final class Core {
       }
 
       private CdlmatchinglowStream( CdlmatchinglowStream other ) {
-         this.core = other.core;
          this.EqualPeriodTotal = other.EqualPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
          this.lag1_inHigh = other.lag1_inHigh;
@@ -67365,7 +67192,7 @@ public final class Core {
             throw failure("CDLMATCHINGLOW update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLMATCHINGLOW update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlmatchinglowStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlmatchinglowStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -67410,9 +67237,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -67424,7 +67249,7 @@ public final class Core {
          return new CdlmatchinglowStream(this);
       }
    }
-   private void cdlmatchinglowStepImpl( CdlmatchinglowStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlmatchinglowStepImpl( CdlmatchinglowStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_EqualTrailingIdx;
       int Equal_rangeType = sp.cs_Equal_rangeType;
@@ -67669,7 +67494,7 @@ public final class Core {
    /* cdlmatchinglowOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlmatchinglowStream cdlmatchinglowOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlmatchinglowStream sp = new CdlmatchinglowStream(this);
+      CdlmatchinglowStream sp = new CdlmatchinglowStream();
       RetCode retCode = cdlmatchinglowOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -67684,7 +67509,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlmatchinglowOpen (composition seam). */
    CdlmatchinglowStream cdlmatchinglowOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlmatchinglowStream sp = new CdlmatchinglowStream(this);
+      CdlmatchinglowStream sp = new CdlmatchinglowStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -68228,7 +68053,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlmatholdStream {
-      private Core core;
       private double optInPenetration;
       private double[] BodyPeriodTotal;
       private double BodyPeriodTotalRange2;
@@ -68269,7 +68093,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlmatholdStream( Core core ) { this.core = core; }
+      private CdlmatholdStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -68306,7 +68130,6 @@ public final class Core {
       }
 
       private CdlmatholdStream( CdlmatholdStream other ) {
-         this.core = other.core;
          this.optInPenetration = other.optInPenetration;
          this.BodyPeriodTotal = other.BodyPeriodTotal.clone();
          this.BodyPeriodTotalRange2 = other.BodyPeriodTotalRange2;
@@ -68371,7 +68194,7 @@ public final class Core {
             throw failure("CDLMATHOLD update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLMATHOLD update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlmatholdStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlmatholdStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -68431,9 +68254,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -68445,7 +68266,7 @@ public final class Core {
          return new CdlmatholdStream(this);
       }
    }
-   private void cdlmatholdStepImpl( CdlmatholdStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlmatholdStepImpl( CdlmatholdStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double BodyPeriodTotalRange1;
       double BodyPeriodTotalTrailRange1;
@@ -68934,7 +68755,7 @@ public final class Core {
    /* cdlmatholdOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlmatholdStream cdlmatholdOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlmatholdStream sp = new CdlmatholdStream(this);
+      CdlmatholdStream sp = new CdlmatholdStream();
       RetCode retCode = cdlmatholdOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -68949,7 +68770,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlmatholdOpen (composition seam). */
    CdlmatholdStream cdlmatholdOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration )
    {
-      CdlmatholdStream sp = new CdlmatholdStream(this);
+      CdlmatholdStream sp = new CdlmatholdStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -69474,7 +69295,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlmorningdojistarStream {
-      private Core core;
       private double optInPenetration;
       private double BodyDojiPeriodTotal;
       private double BodyLongPeriodTotal;
@@ -69509,7 +69329,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlmorningdojistarStream( Core core ) { this.core = core; }
+      private CdlmorningdojistarStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -69546,7 +69366,6 @@ public final class Core {
       }
 
       private CdlmorningdojistarStream( CdlmorningdojistarStream other ) {
-         this.core = other.core;
          this.optInPenetration = other.optInPenetration;
          this.BodyDojiPeriodTotal = other.BodyDojiPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
@@ -69605,7 +69424,7 @@ public final class Core {
             throw failure("CDLMORNINGDOJISTAR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLMORNINGDOJISTAR update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlmorningdojistarStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlmorningdojistarStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -69659,9 +69478,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -69673,7 +69490,7 @@ public final class Core {
          return new CdlmorningdojistarStream(this);
       }
    }
-   private void cdlmorningdojistarStepImpl( CdlmorningdojistarStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlmorningdojistarStepImpl( CdlmorningdojistarStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyDojiTrailingIdx;
       int ringPosL_BodyLongTrailingIdx;
@@ -70108,7 +69925,7 @@ public final class Core {
    /* cdlmorningdojistarOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlmorningdojistarStream cdlmorningdojistarOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlmorningdojistarStream sp = new CdlmorningdojistarStream(this);
+      CdlmorningdojistarStream sp = new CdlmorningdojistarStream();
       RetCode retCode = cdlmorningdojistarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -70123,7 +69940,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlmorningdojistarOpen (composition seam). */
    CdlmorningdojistarStream cdlmorningdojistarOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration )
    {
-      CdlmorningdojistarStream sp = new CdlmorningdojistarStream(this);
+      CdlmorningdojistarStream sp = new CdlmorningdojistarStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -70621,7 +70438,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlmorningstarStream {
-      private Core core;
       private double optInPenetration;
       private double BodyShortPeriodTotal;
       private double BodyLongPeriodTotal;
@@ -70651,7 +70467,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlmorningstarStream( Core core ) { this.core = core; }
+      private CdlmorningstarStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -70688,7 +70504,6 @@ public final class Core {
       }
 
       private CdlmorningstarStream( CdlmorningstarStream other ) {
-         this.core = other.core;
          this.optInPenetration = other.optInPenetration;
          this.BodyShortPeriodTotal = other.BodyShortPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
@@ -70742,7 +70557,7 @@ public final class Core {
             throw failure("CDLMORNINGSTAR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLMORNINGSTAR update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlmorningstarStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlmorningstarStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -70793,9 +70608,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -70807,7 +70620,7 @@ public final class Core {
          return new CdlmorningstarStream(this);
       }
    }
-   private void cdlmorningstarStepImpl( CdlmorningstarStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlmorningstarStepImpl( CdlmorningstarStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_BodyShortTrailingIdx;
@@ -71180,7 +70993,7 @@ public final class Core {
    /* cdlmorningstarOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlmorningstarStream cdlmorningstarOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlmorningstarStream sp = new CdlmorningstarStream(this);
+      CdlmorningstarStream sp = new CdlmorningstarStream();
       RetCode retCode = cdlmorningstarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -71195,7 +71008,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlmorningstarOpen (composition seam). */
    CdlmorningstarStream cdlmorningstarOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration )
    {
-      CdlmorningstarStream sp = new CdlmorningstarStream(this);
+      CdlmorningstarStream sp = new CdlmorningstarStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -71640,7 +71453,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlonneckStream {
-      private Core core;
       private double EqualPeriodTotal;
       private double BodyLongPeriodTotal;
       private double lag1_inOpen;
@@ -71665,7 +71477,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlonneckStream( Core core ) { this.core = core; }
+      private CdlonneckStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -71702,7 +71514,6 @@ public final class Core {
       }
 
       private CdlonneckStream( CdlonneckStream other ) {
-         this.core = other.core;
          this.EqualPeriodTotal = other.EqualPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
@@ -71751,7 +71562,7 @@ public final class Core {
             throw failure("CDLONNECK update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLONNECK update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlonneckStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlonneckStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -71801,9 +71612,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -71815,7 +71624,7 @@ public final class Core {
          return new CdlonneckStream(this);
       }
    }
-   private void cdlonneckStepImpl( CdlonneckStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlonneckStepImpl( CdlonneckStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_EqualTrailingIdx;
@@ -72142,7 +71951,7 @@ public final class Core {
    /* cdlonneckOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlonneckStream cdlonneckOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlonneckStream sp = new CdlonneckStream(this);
+      CdlonneckStream sp = new CdlonneckStream();
       RetCode retCode = cdlonneckOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -72157,7 +71966,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlonneckOpen (composition seam). */
    CdlonneckStream cdlonneckOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlonneckStream sp = new CdlonneckStream(this);
+      CdlonneckStream sp = new CdlonneckStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -72579,7 +72388,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlpiercingStream {
-      private Core core;
       private double[] BodyLongPeriodTotal;
       private double lag1_inOpen;
       private double lag1_inHigh;
@@ -72596,7 +72404,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlpiercingStream( Core core ) { this.core = core; }
+      private CdlpiercingStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -72633,7 +72441,6 @@ public final class Core {
       }
 
       private CdlpiercingStream( CdlpiercingStream other ) {
-         this.core = other.core;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal.clone();
          this.lag1_inOpen = other.lag1_inOpen;
          this.lag1_inHigh = other.lag1_inHigh;
@@ -72674,7 +72481,7 @@ public final class Core {
             throw failure("CDLPIERCING update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLPIERCING update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlpiercingStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlpiercingStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -72722,9 +72529,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -72736,7 +72541,7 @@ public final class Core {
          return new CdlpiercingStream(this);
       }
    }
-   private void cdlpiercingStepImpl( CdlpiercingStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlpiercingStepImpl( CdlpiercingStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int totIdx;
       int ringPosL_BodyLongTrailingIdx;
@@ -73007,7 +72812,7 @@ public final class Core {
    /* cdlpiercingOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlpiercingStream cdlpiercingOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlpiercingStream sp = new CdlpiercingStream(this);
+      CdlpiercingStream sp = new CdlpiercingStream();
       RetCode retCode = cdlpiercingOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -73022,7 +72827,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlpiercingOpen (composition seam). */
    CdlpiercingStream cdlpiercingOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlpiercingStream sp = new CdlpiercingStream(this);
+      CdlpiercingStream sp = new CdlpiercingStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -73495,7 +73300,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlrickshawmanStream {
-      private Core core;
       private double BodyDojiPeriodTotal;
       private double ShadowLongPeriodTotal;
       private double NearPeriodTotal;
@@ -73521,7 +73325,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlrickshawmanStream( Core core ) { this.core = core; }
+      private CdlrickshawmanStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -73558,7 +73362,6 @@ public final class Core {
       }
 
       private CdlrickshawmanStream( CdlrickshawmanStream other ) {
-         this.core = other.core;
          this.BodyDojiPeriodTotal = other.BodyDojiPeriodTotal;
          this.ShadowLongPeriodTotal = other.ShadowLongPeriodTotal;
          this.NearPeriodTotal = other.NearPeriodTotal;
@@ -73608,7 +73411,7 @@ public final class Core {
             throw failure("CDLRICKSHAWMAN update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLRICKSHAWMAN update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlrickshawmanStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlrickshawmanStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -73660,9 +73463,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -73674,7 +73475,7 @@ public final class Core {
          return new CdlrickshawmanStream(this);
       }
    }
-   private void cdlrickshawmanStepImpl( CdlrickshawmanStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlrickshawmanStepImpl( CdlrickshawmanStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyDojiTrailingIdx;
       int ringPosL_NearTrailingIdx;
@@ -74061,7 +73862,7 @@ public final class Core {
    /* cdlrickshawmanOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlrickshawmanStream cdlrickshawmanOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlrickshawmanStream sp = new CdlrickshawmanStream(this);
+      CdlrickshawmanStream sp = new CdlrickshawmanStream();
       RetCode retCode = cdlrickshawmanOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -74076,7 +73877,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlrickshawmanOpen (composition seam). */
    CdlrickshawmanStream cdlrickshawmanOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlrickshawmanStream sp = new CdlrickshawmanStream(this);
+      CdlrickshawmanStream sp = new CdlrickshawmanStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -74594,7 +74395,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class Cdlrisefall3methodsStream {
-      private Core core;
       private double[] BodyPeriodTotal;
       private double BodyPeriodTotalRange2;
       private double BodyPeriodTotalTrailRange2;
@@ -74634,7 +74434,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private Cdlrisefall3methodsStream( Core core ) { this.core = core; }
+      private Cdlrisefall3methodsStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -74671,7 +74471,6 @@ public final class Core {
       }
 
       private Cdlrisefall3methodsStream( Cdlrisefall3methodsStream other ) {
-         this.core = other.core;
          this.BodyPeriodTotal = other.BodyPeriodTotal.clone();
          this.BodyPeriodTotalRange2 = other.BodyPeriodTotalRange2;
          this.BodyPeriodTotalTrailRange2 = other.BodyPeriodTotalTrailRange2;
@@ -74735,7 +74534,7 @@ public final class Core {
             throw failure("CDLRISEFALL3METHODS update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLRISEFALL3METHODS update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlrisefall3methodsStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlrisefall3methodsStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -74798,9 +74597,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -74812,7 +74609,7 @@ public final class Core {
          return new Cdlrisefall3methodsStream(this);
       }
    }
-   private void cdlrisefall3methodsStepImpl( Cdlrisefall3methodsStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlrisefall3methodsStepImpl( Cdlrisefall3methodsStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double BodyPeriodTotalRange1;
       double BodyPeriodTotalTrailRange1;
@@ -75296,7 +75093,7 @@ public final class Core {
    /* cdlrisefall3methodsOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    Cdlrisefall3methodsStream cdlrisefall3methodsOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      Cdlrisefall3methodsStream sp = new Cdlrisefall3methodsStream(this);
+      Cdlrisefall3methodsStream sp = new Cdlrisefall3methodsStream();
       RetCode retCode = cdlrisefall3methodsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -75311,7 +75108,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlrisefall3methodsOpen (composition seam). */
    Cdlrisefall3methodsStream cdlrisefall3methodsOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      Cdlrisefall3methodsStream sp = new Cdlrisefall3methodsStream(this);
+      Cdlrisefall3methodsStream sp = new Cdlrisefall3methodsStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -75785,7 +75582,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlseparatinglinesStream {
-      private Core core;
       private double ShadowVeryShortPeriodTotal;
       private double BodyLongPeriodTotal;
       private double EqualPeriodTotal;
@@ -75816,7 +75612,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlseparatinglinesStream( Core core ) { this.core = core; }
+      private CdlseparatinglinesStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -75853,7 +75649,6 @@ public final class Core {
       }
 
       private CdlseparatinglinesStream( CdlseparatinglinesStream other ) {
-         this.core = other.core;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.EqualPeriodTotal = other.EqualPeriodTotal;
@@ -75908,7 +75703,7 @@ public final class Core {
             throw failure("CDLSEPARATINGLINES update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLSEPARATINGLINES update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlseparatinglinesStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlseparatinglinesStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -75963,9 +75758,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -75977,7 +75770,7 @@ public final class Core {
          return new CdlseparatinglinesStream(this);
       }
    }
-   private void cdlseparatinglinesStepImpl( CdlseparatinglinesStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlseparatinglinesStepImpl( CdlseparatinglinesStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_EqualTrailingIdx;
@@ -76384,7 +76177,7 @@ public final class Core {
    /* cdlseparatinglinesOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlseparatinglinesStream cdlseparatinglinesOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlseparatinglinesStream sp = new CdlseparatinglinesStream(this);
+      CdlseparatinglinesStream sp = new CdlseparatinglinesStream();
       RetCode retCode = cdlseparatinglinesOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -76399,7 +76192,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlseparatinglinesOpen (composition seam). */
    CdlseparatinglinesStream cdlseparatinglinesOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlseparatinglinesStream sp = new CdlseparatinglinesStream(this);
+      CdlseparatinglinesStream sp = new CdlseparatinglinesStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -76873,7 +76666,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlshootingstarStream {
-      private Core core;
       private double BodyPeriodTotal;
       private double ShadowLongPeriodTotal;
       private double ShadowVeryShortPeriodTotal;
@@ -76901,7 +76693,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlshootingstarStream( Core core ) { this.core = core; }
+      private CdlshootingstarStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -76938,7 +76730,6 @@ public final class Core {
       }
 
       private CdlshootingstarStream( CdlshootingstarStream other ) {
-         this.core = other.core;
          this.BodyPeriodTotal = other.BodyPeriodTotal;
          this.ShadowLongPeriodTotal = other.ShadowLongPeriodTotal;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal;
@@ -76990,7 +76781,7 @@ public final class Core {
             throw failure("CDLSHOOTINGSTAR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLSHOOTINGSTAR update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlshootingstarStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlshootingstarStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -77041,9 +76832,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -77055,7 +76844,7 @@ public final class Core {
          return new CdlshootingstarStream(this);
       }
    }
-   private void cdlshootingstarStepImpl( CdlshootingstarStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlshootingstarStepImpl( CdlshootingstarStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyTrailingIdx;
       int ringPosL_ShadowLongTrailingIdx;
@@ -77445,7 +77234,7 @@ public final class Core {
    /* cdlshootingstarOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlshootingstarStream cdlshootingstarOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlshootingstarStream sp = new CdlshootingstarStream(this);
+      CdlshootingstarStream sp = new CdlshootingstarStream();
       RetCode retCode = cdlshootingstarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -77460,7 +77249,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlshootingstarOpen (composition seam). */
    CdlshootingstarStream cdlshootingstarOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlshootingstarStream sp = new CdlshootingstarStream(this);
+      CdlshootingstarStream sp = new CdlshootingstarStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -77884,7 +77673,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlshortlineStream {
-      private Core core;
       private double BodyPeriodTotal;
       private double ShadowPeriodTotal;
       private int ringPos_BodyTrailingIdx;
@@ -77903,7 +77691,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlshortlineStream( Core core ) { this.core = core; }
+      private CdlshortlineStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -77940,7 +77728,6 @@ public final class Core {
       }
 
       private CdlshortlineStream( CdlshortlineStream other ) {
-         this.core = other.core;
          this.BodyPeriodTotal = other.BodyPeriodTotal;
          this.ShadowPeriodTotal = other.ShadowPeriodTotal;
          this.ringPos_BodyTrailingIdx = other.ringPos_BodyTrailingIdx;
@@ -77983,7 +77770,7 @@ public final class Core {
             throw failure("CDLSHORTLINE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLSHORTLINE update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlshortlineStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlshortlineStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -78027,9 +77814,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -78041,7 +77826,7 @@ public final class Core {
          return new CdlshortlineStream(this);
       }
    }
-   private void cdlshortlineStepImpl( CdlshortlineStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlshortlineStepImpl( CdlshortlineStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyTrailingIdx;
       int ringPosL_ShadowTrailingIdx;
@@ -78334,7 +78119,7 @@ public final class Core {
    /* cdlshortlineOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlshortlineStream cdlshortlineOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlshortlineStream sp = new CdlshortlineStream(this);
+      CdlshortlineStream sp = new CdlshortlineStream();
       RetCode retCode = cdlshortlineOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -78349,7 +78134,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlshortlineOpen (composition seam). */
    CdlshortlineStream cdlshortlineOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlshortlineStream sp = new CdlshortlineStream(this);
+      CdlshortlineStream sp = new CdlshortlineStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -78742,7 +78527,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlspinningtopStream {
-      private Core core;
       private double BodyPeriodTotal;
       private int ringPos_BodyTrailingIdx;
       private int ringCap_BodyTrailingIdx;
@@ -78754,7 +78538,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlspinningtopStream( Core core ) { this.core = core; }
+      private CdlspinningtopStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -78791,7 +78575,6 @@ public final class Core {
       }
 
       private CdlspinningtopStream( CdlspinningtopStream other ) {
-         this.core = other.core;
          this.BodyPeriodTotal = other.BodyPeriodTotal;
          this.ringPos_BodyTrailingIdx = other.ringPos_BodyTrailingIdx;
          this.ringCap_BodyTrailingIdx = other.ringCap_BodyTrailingIdx;
@@ -78827,7 +78610,7 @@ public final class Core {
             throw failure("CDLSPINNINGTOP update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLSPINNINGTOP update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlspinningtopStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlspinningtopStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -78868,9 +78651,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -78882,7 +78663,7 @@ public final class Core {
          return new CdlspinningtopStream(this);
       }
    }
-   private void cdlspinningtopStepImpl( CdlspinningtopStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlspinningtopStepImpl( CdlspinningtopStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyTrailingIdx;
       int BodyShort_rangeType = sp.cs_BodyShort_rangeType;
@@ -79100,7 +78881,7 @@ public final class Core {
    /* cdlspinningtopOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlspinningtopStream cdlspinningtopOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlspinningtopStream sp = new CdlspinningtopStream(this);
+      CdlspinningtopStream sp = new CdlspinningtopStream();
       RetCode retCode = cdlspinningtopOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -79115,7 +78896,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlspinningtopOpen (composition seam). */
    CdlspinningtopStream cdlspinningtopOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlspinningtopStream sp = new CdlspinningtopStream(this);
+      CdlspinningtopStream sp = new CdlspinningtopStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -79687,7 +79468,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlstalledpatternStream {
-      private Core core;
       private double[] BodyLongPeriodTotal;
       private double[] NearPeriodTotal;
       private double BodyLongPeriodTotalRange2;
@@ -79735,7 +79515,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlstalledpatternStream( Core core ) { this.core = core; }
+      private CdlstalledpatternStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -79772,7 +79552,6 @@ public final class Core {
       }
 
       private CdlstalledpatternStream( CdlstalledpatternStream other ) {
-         this.core = other.core;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal.clone();
          this.NearPeriodTotal = other.NearPeriodTotal.clone();
          this.BodyLongPeriodTotalRange2 = other.BodyLongPeriodTotalRange2;
@@ -79844,7 +79623,7 @@ public final class Core {
             throw failure("CDLSTALLEDPATTERN update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLSTALLEDPATTERN update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlstalledpatternStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlstalledpatternStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -79906,9 +79685,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -79920,7 +79697,7 @@ public final class Core {
          return new CdlstalledpatternStream(this);
       }
    }
-   private void cdlstalledpatternStepImpl( CdlstalledpatternStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlstalledpatternStepImpl( CdlstalledpatternStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double BodyLongPeriodTotalRange1;
       double BodyLongPeriodTotalTrailRange1;
@@ -80524,7 +80301,7 @@ public final class Core {
    /* cdlstalledpatternOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlstalledpatternStream cdlstalledpatternOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlstalledpatternStream sp = new CdlstalledpatternStream(this);
+      CdlstalledpatternStream sp = new CdlstalledpatternStream();
       RetCode retCode = cdlstalledpatternOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -80539,7 +80316,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlstalledpatternOpen (composition seam). */
    CdlstalledpatternStream cdlstalledpatternOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlstalledpatternStream sp = new CdlstalledpatternStream(this);
+      CdlstalledpatternStream sp = new CdlstalledpatternStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -80948,7 +80725,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlsticksandwichStream {
-      private Core core;
       private double EqualPeriodTotal;
       private double lag1_inOpen;
       private double lag2_inOpen;
@@ -80969,7 +80745,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlsticksandwichStream( Core core ) { this.core = core; }
+      private CdlsticksandwichStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -81006,7 +80782,6 @@ public final class Core {
       }
 
       private CdlsticksandwichStream( CdlsticksandwichStream other ) {
-         this.core = other.core;
          this.EqualPeriodTotal = other.EqualPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
          this.lag2_inOpen = other.lag2_inOpen;
@@ -81051,7 +80826,7 @@ public final class Core {
             throw failure("CDLSTICKSANDWICH update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLSTICKSANDWICH update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlsticksandwichStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlsticksandwichStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -81098,9 +80873,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -81112,7 +80885,7 @@ public final class Core {
          return new CdlsticksandwichStream(this);
       }
    }
-   private void cdlsticksandwichStepImpl( CdlsticksandwichStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlsticksandwichStepImpl( CdlsticksandwichStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_EqualTrailingIdx;
       int Equal_rangeType = sp.cs_Equal_rangeType;
@@ -81377,7 +81150,7 @@ public final class Core {
    /* cdlsticksandwichOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlsticksandwichStream cdlsticksandwichOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlsticksandwichStream sp = new CdlsticksandwichStream(this);
+      CdlsticksandwichStream sp = new CdlsticksandwichStream();
       RetCode retCode = cdlsticksandwichOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -81392,7 +81165,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlsticksandwichOpen (composition seam). */
    CdlsticksandwichStream cdlsticksandwichOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlsticksandwichStream sp = new CdlsticksandwichStream(this);
+      CdlsticksandwichStream sp = new CdlsticksandwichStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -81862,7 +81635,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdltakuriStream {
-      private Core core;
       private double BodyDojiPeriodTotal;
       private double ShadowVeryShortPeriodTotal;
       private double ShadowVeryLongPeriodTotal;
@@ -81888,7 +81660,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdltakuriStream( Core core ) { this.core = core; }
+      private CdltakuriStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -81925,7 +81697,6 @@ public final class Core {
       }
 
       private CdltakuriStream( CdltakuriStream other ) {
-         this.core = other.core;
          this.BodyDojiPeriodTotal = other.BodyDojiPeriodTotal;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal;
          this.ShadowVeryLongPeriodTotal = other.ShadowVeryLongPeriodTotal;
@@ -81975,7 +81746,7 @@ public final class Core {
             throw failure("CDLTAKURI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLTAKURI update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdltakuriStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdltakuriStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -82022,9 +81793,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -82036,7 +81805,7 @@ public final class Core {
          return new CdltakuriStream(this);
       }
    }
-   private void cdltakuriStepImpl( CdltakuriStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdltakuriStepImpl( CdltakuriStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyDojiTrailingIdx;
       int ringPosL_ShadowVeryLongTrailingIdx;
@@ -82408,7 +82177,7 @@ public final class Core {
    /* cdltakuriOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdltakuriStream cdltakuriOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdltakuriStream sp = new CdltakuriStream(this);
+      CdltakuriStream sp = new CdltakuriStream();
       RetCode retCode = cdltakuriOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -82423,7 +82192,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdltakuriOpen (composition seam). */
    CdltakuriStream cdltakuriOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdltakuriStream sp = new CdltakuriStream(this);
+      CdltakuriStream sp = new CdltakuriStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -82868,7 +82637,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdltasukigapStream {
-      private Core core;
       private double NearPeriodTotal;
       private double lag1_inOpen;
       private double lag2_inOpen;
@@ -82887,7 +82655,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdltasukigapStream( Core core ) { this.core = core; }
+      private CdltasukigapStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -82924,7 +82692,6 @@ public final class Core {
       }
 
       private CdltasukigapStream( CdltasukigapStream other ) {
-         this.core = other.core;
          this.NearPeriodTotal = other.NearPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
          this.lag2_inOpen = other.lag2_inOpen;
@@ -82967,7 +82734,7 @@ public final class Core {
             throw failure("CDLTASUKIGAP update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLTASUKIGAP update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdltasukigapStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdltasukigapStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -83034,9 +82801,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -83048,7 +82813,7 @@ public final class Core {
          return new CdltasukigapStream(this);
       }
    }
-   private void cdltasukigapStepImpl( CdltasukigapStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdltasukigapStepImpl( CdltasukigapStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_NearTrailingIdx;
       int Near_rangeType = sp.cs_Near_rangeType;
@@ -83374,7 +83139,7 @@ public final class Core {
    /* cdltasukigapOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdltasukigapStream cdltasukigapOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdltasukigapStream sp = new CdltasukigapStream(this);
+      CdltasukigapStream sp = new CdltasukigapStream();
       RetCode retCode = cdltasukigapOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -83389,7 +83154,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdltasukigapOpen (composition seam). */
    CdltasukigapStream cdltasukigapOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdltasukigapStream sp = new CdltasukigapStream(this);
+      CdltasukigapStream sp = new CdltasukigapStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -83839,7 +83604,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlthrustingStream {
-      private Core core;
       private double EqualPeriodTotal;
       private double BodyLongPeriodTotal;
       private double lag1_inOpen;
@@ -83864,7 +83628,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlthrustingStream( Core core ) { this.core = core; }
+      private CdlthrustingStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -83901,7 +83665,6 @@ public final class Core {
       }
 
       private CdlthrustingStream( CdlthrustingStream other ) {
-         this.core = other.core;
          this.EqualPeriodTotal = other.EqualPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
@@ -83950,7 +83713,7 @@ public final class Core {
             throw failure("CDLTHRUSTING update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLTHRUSTING update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlthrustingStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlthrustingStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -84000,9 +83763,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -84014,7 +83775,7 @@ public final class Core {
          return new CdlthrustingStream(this);
       }
    }
-   private void cdlthrustingStepImpl( CdlthrustingStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlthrustingStepImpl( CdlthrustingStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_EqualTrailingIdx;
@@ -84343,7 +84104,7 @@ public final class Core {
    /* cdlthrustingOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlthrustingStream cdlthrustingOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlthrustingStream sp = new CdlthrustingStream(this);
+      CdlthrustingStream sp = new CdlthrustingStream();
       RetCode retCode = cdlthrustingOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -84358,7 +84119,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlthrustingOpen (composition seam). */
    CdlthrustingStream cdlthrustingOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlthrustingStream sp = new CdlthrustingStream(this);
+      CdlthrustingStream sp = new CdlthrustingStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -84789,7 +84550,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdltristarStream {
-      private Core core;
       private double BodyPeriodTotal;
       private double lag1_inOpen;
       private double lag2_inOpen;
@@ -84809,7 +84569,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdltristarStream( Core core ) { this.core = core; }
+      private CdltristarStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -84846,7 +84606,6 @@ public final class Core {
       }
 
       private CdltristarStream( CdltristarStream other ) {
-         this.core = other.core;
          this.BodyPeriodTotal = other.BodyPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
          this.lag2_inOpen = other.lag2_inOpen;
@@ -84890,7 +84649,7 @@ public final class Core {
             throw failure("CDLTRISTAR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLTRISTAR update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdltristarStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdltristarStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -84944,9 +84703,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -84958,7 +84715,7 @@ public final class Core {
          return new CdltristarStream(this);
       }
    }
-   private void cdltristarStepImpl( CdltristarStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdltristarStepImpl( CdltristarStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyTrailingIdx;
       int BodyDoji_rangeType = sp.cs_BodyDoji_rangeType;
@@ -85242,7 +84999,7 @@ public final class Core {
    /* cdltristarOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdltristarStream cdltristarOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdltristarStream sp = new CdltristarStream(this);
+      CdltristarStream sp = new CdltristarStream();
       RetCode retCode = cdltristarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -85257,7 +85014,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdltristarOpen (composition seam). */
    CdltristarStream cdltristarOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdltristarStream sp = new CdltristarStream(this);
+      CdltristarStream sp = new CdltristarStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -85708,7 +85465,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class Cdlunique3riverStream {
-      private Core core;
       private double BodyShortPeriodTotal;
       private double BodyLongPeriodTotal;
       private double lag1_inOpen;
@@ -85735,7 +85491,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private Cdlunique3riverStream( Core core ) { this.core = core; }
+      private Cdlunique3riverStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -85772,7 +85528,6 @@ public final class Core {
       }
 
       private Cdlunique3riverStream( Cdlunique3riverStream other ) {
-         this.core = other.core;
          this.BodyShortPeriodTotal = other.BodyShortPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
@@ -85823,7 +85578,7 @@ public final class Core {
             throw failure("CDLUNIQUE3RIVER update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLUNIQUE3RIVER update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlunique3riverStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlunique3riverStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -85876,9 +85631,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -85890,7 +85643,7 @@ public final class Core {
          return new Cdlunique3riverStream(this);
       }
    }
-   private void cdlunique3riverStepImpl( Cdlunique3riverStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlunique3riverStepImpl( Cdlunique3riverStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_BodyShortTrailingIdx;
@@ -86240,7 +85993,7 @@ public final class Core {
    /* cdlunique3riverOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    Cdlunique3riverStream cdlunique3riverOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      Cdlunique3riverStream sp = new Cdlunique3riverStream(this);
+      Cdlunique3riverStream sp = new Cdlunique3riverStream();
       RetCode retCode = cdlunique3riverOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -86255,7 +86008,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlunique3riverOpen (composition seam). */
    Cdlunique3riverStream cdlunique3riverOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      Cdlunique3riverStream sp = new Cdlunique3riverStream(this);
+      Cdlunique3riverStream sp = new Cdlunique3riverStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -86707,7 +86460,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class Cdlupsidegap2crowsStream {
-      private Core core;
       private double BodyShortPeriodTotal;
       private double BodyLongPeriodTotal;
       private double lag1_inOpen;
@@ -86734,7 +86486,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private Cdlupsidegap2crowsStream( Core core ) { this.core = core; }
+      private Cdlupsidegap2crowsStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -86771,7 +86523,6 @@ public final class Core {
       }
 
       private Cdlupsidegap2crowsStream( Cdlupsidegap2crowsStream other ) {
-         this.core = other.core;
          this.BodyShortPeriodTotal = other.BodyShortPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
@@ -86822,7 +86573,7 @@ public final class Core {
             throw failure("CDLUPSIDEGAP2CROWS update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLUPSIDEGAP2CROWS update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlupsidegap2crowsStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlupsidegap2crowsStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -86875,9 +86626,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -86889,7 +86638,7 @@ public final class Core {
          return new Cdlupsidegap2crowsStream(this);
       }
    }
-   private void cdlupsidegap2crowsStepImpl( Cdlupsidegap2crowsStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlupsidegap2crowsStepImpl( Cdlupsidegap2crowsStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_BodyShortTrailingIdx;
@@ -87241,7 +86990,7 @@ public final class Core {
    /* cdlupsidegap2crowsOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    Cdlupsidegap2crowsStream cdlupsidegap2crowsOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      Cdlupsidegap2crowsStream sp = new Cdlupsidegap2crowsStream(this);
+      Cdlupsidegap2crowsStream sp = new Cdlupsidegap2crowsStream();
       RetCode retCode = cdlupsidegap2crowsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -87256,7 +87005,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlupsidegap2crowsOpen (composition seam). */
    Cdlupsidegap2crowsStream cdlupsidegap2crowsOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      Cdlupsidegap2crowsStream sp = new Cdlupsidegap2crowsStream(this);
+      Cdlupsidegap2crowsStream sp = new Cdlupsidegap2crowsStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -87647,7 +87396,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class Cdlxsidegap3methodsStream {
-      private Core core;
       private double lag1_inOpen;
       private double lag2_inOpen;
       private double lag1_inClose;
@@ -87656,7 +87404,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private Cdlxsidegap3methodsStream( Core core ) { this.core = core; }
+      private Cdlxsidegap3methodsStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -87693,7 +87441,6 @@ public final class Core {
       }
 
       private Cdlxsidegap3methodsStream( Cdlxsidegap3methodsStream other ) {
-         this.core = other.core;
          this.lag1_inOpen = other.lag1_inOpen;
          this.lag2_inOpen = other.lag2_inOpen;
          this.lag1_inClose = other.lag1_inClose;
@@ -87726,7 +87473,7 @@ public final class Core {
             throw failure("CDLXSIDEGAP3METHODS update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLXSIDEGAP3METHODS update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlxsidegap3methodsStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlxsidegap3methodsStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -87774,9 +87521,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -87788,7 +87533,7 @@ public final class Core {
          return new Cdlxsidegap3methodsStream(this);
       }
    }
-   private void cdlxsidegap3methodsStepImpl( Cdlxsidegap3methodsStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlxsidegap3methodsStepImpl( Cdlxsidegap3methodsStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       if( ((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) == ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) && /* 1st and 2nd of same color */
           ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) == -((inClose >= inOpen) ? 1 : -1) && /* 3rd opposite color */
@@ -87977,7 +87722,7 @@ public final class Core {
    /* cdlxsidegap3methodsOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    Cdlxsidegap3methodsStream cdlxsidegap3methodsOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      Cdlxsidegap3methodsStream sp = new Cdlxsidegap3methodsStream(this);
+      Cdlxsidegap3methodsStream sp = new Cdlxsidegap3methodsStream();
       RetCode retCode = cdlxsidegap3methodsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -87992,7 +87737,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cdlxsidegap3methodsOpen (composition seam). */
    Cdlxsidegap3methodsStream cdlxsidegap3methodsOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      Cdlxsidegap3methodsStream sp = new Cdlxsidegap3methodsStream(this);
+      Cdlxsidegap3methodsStream sp = new Cdlxsidegap3methodsStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -88803,8 +88548,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CeStream {
-      private Core core;
-      private int optInTimePeriod;
       private double optInMultiplier;
       private int lastP;
       private double prevATR;
@@ -88814,8 +88557,6 @@ public final class Core {
       private double llPre;
       private int hhBuf_Idx;
       private int maxIdx_hhBuf;
-      private int llBuf_Idx;
-      private int maxIdx_llBuf;
       private double lag1_inClose;
       private double[] cb_hhBuf;
       private double[] cb_llBuf;
@@ -88824,7 +88565,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CeStream( Core core ) { this.core = core; }
+      private CeStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -88861,8 +88602,6 @@ public final class Core {
       }
 
       private CeStream( CeStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInMultiplier = other.optInMultiplier;
          this.lastP = other.lastP;
          this.prevATR = other.prevATR;
@@ -88872,8 +88611,6 @@ public final class Core {
          this.llPre = other.llPre;
          this.hhBuf_Idx = other.hhBuf_Idx;
          this.maxIdx_hhBuf = other.maxIdx_hhBuf;
-         this.llBuf_Idx = other.llBuf_Idx;
-         this.maxIdx_llBuf = other.maxIdx_llBuf;
          this.lag1_inClose = other.lag1_inClose;
          this.cb_hhBuf = other.cb_hhBuf.clone();
          this.cb_llBuf = other.cb_llBuf.clone();
@@ -88907,7 +88644,7 @@ public final class Core {
          requireArgument("CE update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CE update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.ceStepImpl(this, inHigh, inLow, inClose);
+         Core.ceStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.realLong = this.cur_outRealLong;
          out.realShort = this.cur_outRealShort;
@@ -89005,9 +88742,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -89041,7 +88776,7 @@ public final class Core {
       /** Lowest low plus the multiple of the Average True Range; the stop for a short position. */
       public double realShort;
    }
-   private void ceStepImpl( CeStream sp, double inHigh, double inLow, double inClose )
+   private static void ceStepImpl( CeStream sp, double inHigh, double inLow, double inClose )
    {
       int ip;
       double val2;
@@ -89394,7 +89129,6 @@ public final class Core {
       if( capCb_llBuf > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInMultiplier = optInMultiplier;
       sp.lastP = lastP;
       sp.prevATR = prevATR;
@@ -89404,8 +89138,6 @@ public final class Core {
       sp.llPre = llPre;
       sp.hhBuf_Idx = hhBuf_Idx;
       sp.maxIdx_hhBuf = maxIdx_hhBuf;
-      sp.llBuf_Idx = llBuf_Idx;
-      sp.maxIdx_llBuf = maxIdx_llBuf;
       sp.lag1_inClose = inClose[historyLen - 1];
       sp.cb_hhBuf = hhBuf;
       sp.cb_llBuf = llBuf;
@@ -89416,7 +89148,7 @@ public final class Core {
    /* ceOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CeStream ceOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, double optInMultiplier, MInteger outBegIdx, MInteger outNBElement, double outRealLong[], double outRealShort[] )
    {
-      CeStream sp = new CeStream(this);
+      CeStream sp = new CeStream();
       RetCode retCode = ceOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outRealLong, outRealShort, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -89431,7 +89163,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind ceOpen (composition seam). */
    CeStream ceOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, double optInMultiplier )
    {
-      CeStream sp = new CeStream(this);
+      CeStream sp = new CeStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outRealLong = new double[1];
@@ -89707,12 +89439,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CeilStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CeilStream( Core core ) { this.core = core; }
+      private CeilStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -89749,7 +89480,6 @@ public final class Core {
       }
 
       private CeilStream( CeilStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -89778,7 +89508,7 @@ public final class Core {
             throw failure("CEIL update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("CEIL update", "inReal");
-         core.ceilStepImpl(this, inReal);
+         Core.ceilStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -89812,9 +89542,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -89826,7 +89554,7 @@ public final class Core {
          return new CeilStream(this);
       }
    }
-   private void ceilStepImpl( CeilStream sp, double inReal )
+   private static void ceilStepImpl( CeilStream sp, double inReal )
    {
       sp.cur_outReal = Math.ceil(inReal);
    }
@@ -89856,7 +89584,7 @@ public final class Core {
    /* ceilOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CeilStream ceilOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CeilStream sp = new CeilStream(this);
+      CeilStream sp = new CeilStream();
       RetCode retCode = ceilOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -89871,7 +89599,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind ceilOpen (composition seam). */
    CeilStream ceilOpenInternal( double inReal[], int startIdx )
    {
-      CeilStream sp = new CeilStream(this);
+      CeilStream sp = new CeilStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -90951,8 +90679,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CgStream {
-      private Core core;
-      private int optInTimePeriod;
       private int lookbackTotal;
       private int limbs;
       private int stickyBars;
@@ -90989,7 +90715,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CgStream( Core core ) { this.core = core; }
+      private CgStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -91026,8 +90752,6 @@ public final class Core {
       }
 
       private CgStream( CgStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.limbs = other.limbs;
          this.stickyBars = other.stickyBars;
@@ -91088,7 +90812,7 @@ public final class Core {
             throw failure("CG update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("CG update", "inReal");
-         core.cgStepImpl(this, inReal);
+         Core.cgStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -91448,9 +91172,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -91462,7 +91184,7 @@ public final class Core {
          return new CgStream(this);
       }
    }
-   private void cgStepImpl( CgStream sp, double inReal )
+   private static void cgStepImpl( CgStream sp, double inReal )
    {
       int j;
       int k;
@@ -92222,7 +91944,6 @@ public final class Core {
       }
       double[] capWin_j_inReal = new double[cap_j];
       System.arraycopy(inReal, historyLen - cap_j, capWin_j_inReal, 0, cap_j);
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lookbackTotal = lookbackTotal;
       sp.limbs = limbs;
       sp.stickyBars = stickyBars;
@@ -92261,7 +91982,7 @@ public final class Core {
    /* cgOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CgStream cgOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CgStream sp = new CgStream(this);
+      CgStream sp = new CgStream();
       RetCode retCode = cgOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -92276,7 +91997,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cgOpen (composition seam). */
    CgStream cgOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      CgStream sp = new CgStream(this);
+      CgStream sp = new CgStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -92738,7 +92459,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class ChopStream {
-      private Core core;
       private int optInTimePeriod;
       private double logPeriod;
       private int winPos_i;
@@ -92750,7 +92470,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private ChopStream( Core core ) { this.core = core; }
+      private ChopStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -92787,7 +92507,6 @@ public final class Core {
       }
 
       private ChopStream( ChopStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.logPeriod = other.logPeriod;
          this.winPos_i = other.winPos_i;
@@ -92823,7 +92542,7 @@ public final class Core {
             throw failure("CHOP update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CHOP update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.chopStepImpl(this, inHigh, inLow, inClose);
+         Core.chopStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -92918,9 +92637,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -92932,7 +92649,7 @@ public final class Core {
          return new ChopStream(this);
       }
    }
-   private void chopStepImpl( ChopStream sp, double inHigh, double inLow, double inClose )
+   private static void chopStepImpl( ChopStream sp, double inHigh, double inLow, double inClose )
    {
       int i;
       double highest;
@@ -93109,7 +92826,7 @@ public final class Core {
    /* chopOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    ChopStream chopOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      ChopStream sp = new ChopStream(this);
+      ChopStream sp = new ChopStream();
       RetCode retCode = chopOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -93124,7 +92841,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind chopOpen (composition seam). */
    ChopStream chopOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      ChopStream sp = new ChopStream(this);
+      ChopStream sp = new ChopStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -93597,7 +93314,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class ChoptrStream {
-      private Core core;
       private int optInTimePeriod;
       private double logPeriod;
       private int winPos_i;
@@ -93609,7 +93325,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private ChoptrStream( Core core ) { this.core = core; }
+      private ChoptrStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -93646,7 +93362,6 @@ public final class Core {
       }
 
       private ChoptrStream( ChoptrStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.logPeriod = other.logPeriod;
          this.winPos_i = other.winPos_i;
@@ -93682,7 +93397,7 @@ public final class Core {
             throw failure("CHOPTR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CHOPTR update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.choptrStepImpl(this, inHigh, inLow, inClose);
+         Core.choptrStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -93780,9 +93495,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -93794,7 +93507,7 @@ public final class Core {
          return new ChoptrStream(this);
       }
    }
-   private void choptrStepImpl( ChoptrStream sp, double inHigh, double inLow, double inClose )
+   private static void choptrStepImpl( ChoptrStream sp, double inHigh, double inLow, double inClose )
    {
       int i;
       double highest;
@@ -93977,7 +93690,7 @@ public final class Core {
    /* choptrOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    ChoptrStream choptrOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      ChoptrStream sp = new ChoptrStream(this);
+      ChoptrStream sp = new ChoptrStream();
       RetCode retCode = choptrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -93992,7 +93705,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind choptrOpen (composition seam). */
    ChoptrStream choptrOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      ChoptrStream sp = new ChoptrStream(this);
+      ChoptrStream sp = new ChoptrStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -95183,10 +94896,7 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CkspStream {
-      private Core core;
-      private int optInTimePeriod;
       private double optInMultiplier;
-      private int optInStopPeriod;
       private int lastP;
       private int lastQ;
       private double prevATR;
@@ -95199,11 +94909,7 @@ public final class Core {
       private int hhBuf_Idx;
       private int hsBuf_Idx;
       private int maxIdx_hhBuf;
-      private int llBuf_Idx;
-      private int maxIdx_llBuf;
       private int maxIdx_hsBuf;
-      private int lsBuf_Idx;
-      private int maxIdx_lsBuf;
       private double lag1_inClose;
       private double[] cb_hhBuf;
       private double[] cb_llBuf;
@@ -95214,7 +94920,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CkspStream( Core core ) { this.core = core; }
+      private CkspStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -95251,10 +94957,7 @@ public final class Core {
       }
 
       private CkspStream( CkspStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInMultiplier = other.optInMultiplier;
-         this.optInStopPeriod = other.optInStopPeriod;
          this.lastP = other.lastP;
          this.lastQ = other.lastQ;
          this.prevATR = other.prevATR;
@@ -95267,11 +94970,7 @@ public final class Core {
          this.hhBuf_Idx = other.hhBuf_Idx;
          this.hsBuf_Idx = other.hsBuf_Idx;
          this.maxIdx_hhBuf = other.maxIdx_hhBuf;
-         this.llBuf_Idx = other.llBuf_Idx;
-         this.maxIdx_llBuf = other.maxIdx_llBuf;
          this.maxIdx_hsBuf = other.maxIdx_hsBuf;
-         this.lsBuf_Idx = other.lsBuf_Idx;
-         this.maxIdx_lsBuf = other.maxIdx_lsBuf;
          this.lag1_inClose = other.lag1_inClose;
          this.cb_hhBuf = other.cb_hhBuf.clone();
          this.cb_llBuf = other.cb_llBuf.clone();
@@ -95307,7 +95006,7 @@ public final class Core {
          requireArgument("CKSP update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CKSP update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.ckspStepImpl(this, inHigh, inLow, inClose);
+         Core.ckspStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.highStop = this.cur_outHighStop;
          out.lowStop = this.cur_outLowStop;
@@ -95428,9 +95127,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -95464,7 +95161,7 @@ public final class Core {
       /** Lowest of the recent first low stops; usually plotted as the long stop. */
       public double lowStop;
    }
-   private void ckspStepImpl( CkspStream sp, double inHigh, double inLow, double inClose )
+   private static void ckspStepImpl( CkspStream sp, double inHigh, double inLow, double inClose )
    {
       int ip;
       int iq;
@@ -96050,9 +95747,7 @@ public final class Core {
       if( capCb_lsBuf > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInMultiplier = optInMultiplier;
-      sp.optInStopPeriod = optInStopPeriod;
       sp.lastP = lastP;
       sp.lastQ = lastQ;
       sp.prevATR = prevATR;
@@ -96065,11 +95760,7 @@ public final class Core {
       sp.hhBuf_Idx = hhBuf_Idx;
       sp.hsBuf_Idx = hsBuf_Idx;
       sp.maxIdx_hhBuf = maxIdx_hhBuf;
-      sp.llBuf_Idx = llBuf_Idx;
-      sp.maxIdx_llBuf = maxIdx_llBuf;
       sp.maxIdx_hsBuf = maxIdx_hsBuf;
-      sp.lsBuf_Idx = lsBuf_Idx;
-      sp.maxIdx_lsBuf = maxIdx_lsBuf;
       sp.lag1_inClose = inClose[historyLen - 1];
       sp.cb_hhBuf = hhBuf;
       sp.cb_llBuf = llBuf;
@@ -96082,7 +95773,7 @@ public final class Core {
    /* ckspOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CkspStream ckspOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, double optInMultiplier, int optInStopPeriod, MInteger outBegIdx, MInteger outNBElement, double outHighStop[], double outLowStop[] )
    {
-      CkspStream sp = new CkspStream(this);
+      CkspStream sp = new CkspStream();
       RetCode retCode = ckspOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, optInStopPeriod, outBegIdx, outNBElement, outHighStop, outLowStop, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -96097,7 +95788,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind ckspOpen (composition seam). */
    CkspStream ckspOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, double optInMultiplier, int optInStopPeriod )
    {
-      CkspStream sp = new CkspStream(this);
+      CkspStream sp = new CkspStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outHighStop = new double[1];
@@ -96694,7 +96385,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CmfStream {
-      private Core core;
       private int optInTimePeriod;
       private double sumMFV;
       private double sumVol;
@@ -96707,7 +96397,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CmfStream( Core core ) { this.core = core; }
+      private CmfStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -96744,7 +96434,6 @@ public final class Core {
       }
 
       private CmfStream( CmfStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.sumMFV = other.sumMFV;
          this.sumVol = other.sumVol;
@@ -96781,7 +96470,7 @@ public final class Core {
             throw failure("CMF update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("CMF update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : !Double.isFinite(inClose) ? "inClose" : "inVolume");
-         core.cmfStepImpl(this, inHigh, inLow, inClose, inVolume);
+         Core.cmfStepImpl(this, inHigh, inLow, inClose, inVolume);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -96845,9 +96534,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -96859,7 +96546,7 @@ public final class Core {
          return new CmfStream(this);
       }
    }
-   private void cmfStepImpl( CmfStream sp, double inHigh, double inLow, double inClose, double inVolume )
+   private static void cmfStepImpl( CmfStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
       double high;
       double low;
@@ -97066,7 +96753,7 @@ public final class Core {
    /* cmfOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CmfStream cmfOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CmfStream sp = new CmfStream(this);
+      CmfStream sp = new CmfStream();
       RetCode retCode = cmfOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -97081,7 +96768,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cmfOpen (composition seam). */
    CmfStream cmfOpenInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInTimePeriod )
    {
-      CmfStream sp = new CmfStream(this);
+      CmfStream sp = new CmfStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -97584,8 +97271,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CmoStream {
-      private Core core;
-      private int optInTimePeriod;
       private double prevGain;
       private double prevLoss;
       private double invPeriod;
@@ -97594,7 +97279,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CmoStream( Core core ) { this.core = core; }
+      private CmoStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -97631,8 +97316,6 @@ public final class Core {
       }
 
       private CmoStream( CmoStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.prevGain = other.prevGain;
          this.prevLoss = other.prevLoss;
          this.invPeriod = other.invPeriod;
@@ -97665,7 +97348,7 @@ public final class Core {
             throw failure("CMO update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("CMO update", "inReal");
-         core.cmoStepImpl(this, inReal);
+         Core.cmoStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -97715,9 +97398,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -97729,7 +97410,7 @@ public final class Core {
          return new CmoStream(this);
       }
    }
-   private void cmoStepImpl( CmoStream sp, double inReal )
+   private static void cmoStepImpl( CmoStream sp, double inReal )
    {
       double gainDelta;
       double tempValue1;
@@ -97876,7 +97557,6 @@ public final class Core {
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.prevGain = prevGain;
       sp.prevLoss = prevLoss;
       sp.invPeriod = invPeriod;
@@ -97887,7 +97567,7 @@ public final class Core {
    /* cmoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CmoStream cmoOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CmoStream sp = new CmoStream(this);
+      CmoStream sp = new CmoStream();
       RetCode retCode = cmoOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -97902,7 +97582,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cmoOpen (composition seam). */
    CmoStream cmoOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      CmoStream sp = new CmoStream(this);
+      CmoStream sp = new CmoStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -98441,7 +98121,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CmouStream {
-      private Core core;
       private int optInTimePeriod;
       private int nullRun;
       private double upSum;
@@ -98455,7 +98134,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CmouStream( Core core ) { this.core = core; }
+      private CmouStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -98492,7 +98171,6 @@ public final class Core {
       }
 
       private CmouStream( CmouStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.nullRun = other.nullRun;
          this.upSum = other.upSum;
@@ -98530,7 +98208,7 @@ public final class Core {
             throw failure("CMOU update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("CMOU update", "inReal");
-         core.cmouStepImpl(this, inReal);
+         Core.cmouStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -98594,9 +98272,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -98608,7 +98284,7 @@ public final class Core {
          return new CmouStream(this);
       }
    }
-   private void cmouStepImpl( CmouStream sp, double inReal )
+   private static void cmouStepImpl( CmouStream sp, double inReal )
    {
       int live;
       double sum;
@@ -98837,7 +98513,7 @@ public final class Core {
    /* cmouOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CmouStream cmouOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CmouStream sp = new CmouStream(this);
+      CmouStream sp = new CmouStream();
       RetCode retCode = cmouOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -98852,7 +98528,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cmouOpen (composition seam). */
    CmouStream cmouOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      CmouStream sp = new CmouStream(this);
+      CmouStream sp = new CmouStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -99531,10 +99207,7 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CoppockStream {
-      private Core core;
       private int optInWMAPeriod;
-      private int optInROC1Period;
-      private int optInROC2Period;
       private int ringSize;
       private int barsUntilAnchor;
       private double periodSum;
@@ -99554,7 +99227,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CoppockStream( Core core ) { this.core = core; }
+      private CoppockStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -99591,10 +99264,7 @@ public final class Core {
       }
 
       private CoppockStream( CoppockStream other ) {
-         this.core = other.core;
          this.optInWMAPeriod = other.optInWMAPeriod;
-         this.optInROC1Period = other.optInROC1Period;
-         this.optInROC2Period = other.optInROC2Period;
          this.ringSize = other.ringSize;
          this.barsUntilAnchor = other.barsUntilAnchor;
          this.periodSum = other.periodSum;
@@ -99638,7 +99308,7 @@ public final class Core {
             throw failure("COPPOCK update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("COPPOCK update", "inReal");
-         core.coppockStepImpl(this, inReal);
+         Core.coppockStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -99726,9 +99396,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -99740,7 +99408,7 @@ public final class Core {
          return new CoppockStream(this);
       }
    }
-   private void coppockStepImpl( CoppockStream sp, double inReal )
+   private static void coppockStepImpl( CoppockStream sp, double inReal )
    {
       int q;
       int ringWalk;
@@ -100000,8 +99668,6 @@ public final class Core {
          return RetCode.INTERNAL_ERROR;
       }
       sp.optInWMAPeriod = optInWMAPeriod;
-      sp.optInROC1Period = optInROC1Period;
-      sp.optInROC2Period = optInROC2Period;
       sp.ringSize = ringSize;
       sp.barsUntilAnchor = barsUntilAnchor;
       sp.periodSum = periodSum;
@@ -100023,7 +99689,7 @@ public final class Core {
    /* coppockOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CoppockStream coppockOpenAndFillInternal( double inReal[], int startIdx, int optInWMAPeriod, int optInROC1Period, int optInROC2Period, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CoppockStream sp = new CoppockStream(this);
+      CoppockStream sp = new CoppockStream();
       RetCode retCode = coppockOpenImpl(sp, inReal, startIdx, optInWMAPeriod, optInROC1Period, optInROC2Period, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -100038,7 +99704,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind coppockOpen (composition seam). */
    CoppockStream coppockOpenInternal( double inReal[], int startIdx, int optInWMAPeriod, int optInROC1Period, int optInROC2Period )
    {
-      CoppockStream sp = new CoppockStream(this);
+      CoppockStream sp = new CoppockStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -100766,7 +100432,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CorrelStream {
-      private Core core;
       private int optInTimePeriod;
       private double sumXY;
       private double sumX;
@@ -100790,7 +100455,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CorrelStream( Core core ) { this.core = core; }
+      private CorrelStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -100827,7 +100492,6 @@ public final class Core {
       }
 
       private CorrelStream( CorrelStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.sumXY = other.sumXY;
          this.sumX = other.sumX;
@@ -100875,7 +100539,7 @@ public final class Core {
             throw failure("CORREL update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal0) || !Double.isFinite(inReal1) )
             throw nonFiniteBar("CORREL update", !Double.isFinite(inReal0) ? "inReal0" : "inReal1");
-         core.correlStepImpl(this, inReal0, inReal1);
+         Core.correlStepImpl(this, inReal0, inReal1);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -101089,9 +100753,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -101103,7 +100765,7 @@ public final class Core {
          return new CorrelStream(this);
       }
    }
-   private void correlStepImpl( CorrelStream sp, double inReal0, double inReal1 )
+   private static void correlStepImpl( CorrelStream sp, double inReal0, double inReal1 )
    {
       double x;
       double y;
@@ -101602,7 +101264,7 @@ public final class Core {
    /* correlOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CorrelStream correlOpenAndFillInternal( double inReal0[], double inReal1[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CorrelStream sp = new CorrelStream(this);
+      CorrelStream sp = new CorrelStream();
       RetCode retCode = correlOpenImpl(sp, inReal0, inReal1, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -101617,7 +101279,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind correlOpen (composition seam). */
    CorrelStream correlOpenInternal( double inReal0[], double inReal1[], int startIdx, int optInTimePeriod )
    {
-      CorrelStream sp = new CorrelStream(this);
+      CorrelStream sp = new CorrelStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -101891,12 +101553,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CosStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CosStream( Core core ) { this.core = core; }
+      private CosStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -101933,7 +101594,6 @@ public final class Core {
       }
 
       private CosStream( CosStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -101962,7 +101622,7 @@ public final class Core {
             throw failure("COS update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("COS update", "inReal");
-         core.cosStepImpl(this, inReal);
+         Core.cosStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -101996,9 +101656,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -102010,7 +101668,7 @@ public final class Core {
          return new CosStream(this);
       }
    }
-   private void cosStepImpl( CosStream sp, double inReal )
+   private static void cosStepImpl( CosStream sp, double inReal )
    {
       sp.cur_outReal = Math.cos(inReal);
    }
@@ -102040,7 +101698,7 @@ public final class Core {
    /* cosOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CosStream cosOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CosStream sp = new CosStream(this);
+      CosStream sp = new CosStream();
       RetCode retCode = cosOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -102055,7 +101713,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cosOpen (composition seam). */
    CosStream cosOpenInternal( double inReal[], int startIdx )
    {
-      CosStream sp = new CosStream(this);
+      CosStream sp = new CosStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -102329,12 +101987,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CoshStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CoshStream( Core core ) { this.core = core; }
+      private CoshStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -102371,7 +102028,6 @@ public final class Core {
       }
 
       private CoshStream( CoshStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -102400,7 +102056,7 @@ public final class Core {
             throw failure("COSH update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("COSH update", "inReal");
-         core.coshStepImpl(this, inReal);
+         Core.coshStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -102434,9 +102090,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -102448,7 +102102,7 @@ public final class Core {
          return new CoshStream(this);
       }
    }
-   private void coshStepImpl( CoshStream sp, double inReal )
+   private static void coshStepImpl( CoshStream sp, double inReal )
    {
       sp.cur_outReal = Math.cosh(inReal);
    }
@@ -102478,7 +102132,7 @@ public final class Core {
    /* coshOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CoshStream coshOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CoshStream sp = new CoshStream(this);
+      CoshStream sp = new CoshStream();
       RetCode retCode = coshOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -102493,7 +102147,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind coshOpen (composition seam). */
    CoshStream coshOpenInternal( double inReal[], int startIdx )
    {
-      CoshStream sp = new CoshStream(this);
+      CoshStream sp = new CoshStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -102877,7 +102531,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CprStream {
-      private Core core;
       private double lag1_inHigh;
       private double lag1_inLow;
       private double lag1_inClose;
@@ -102887,7 +102540,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CprStream( Core core ) { this.core = core; }
+      private CprStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -102924,7 +102577,6 @@ public final class Core {
       }
 
       private CprStream( CprStream other ) {
-         this.core = other.core;
          this.lag1_inHigh = other.lag1_inHigh;
          this.lag1_inLow = other.lag1_inLow;
          this.lag1_inClose = other.lag1_inClose;
@@ -102959,7 +102611,7 @@ public final class Core {
          requireArgument("CPR update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CPR update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cprStepImpl(this, inHigh, inLow, inClose);
+         Core.cprStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.realUpperBand = this.cur_outRealUpperBand;
          out.realMiddleBand = this.cur_outRealMiddleBand;
@@ -103020,9 +102672,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -103058,7 +102708,7 @@ public final class Core {
       /** The lower of the two outer lines. */
       public double realLowerBand;
    }
-   private void cprStepImpl( CprStream sp, double inHigh, double inLow, double inClose )
+   private static void cprStepImpl( CprStream sp, double inHigh, double inLow, double inClose )
    {
       double h;
       double l;
@@ -103143,7 +102793,7 @@ public final class Core {
    /* cprOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CprStream cprOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
    {
-      CprStream sp = new CprStream(this);
+      CprStream sp = new CprStream();
       RetCode retCode = cprOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -103158,7 +102808,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cprOpen (composition seam). */
    CprStream cprOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CprStream sp = new CprStream(this);
+      CprStream sp = new CprStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outRealUpperBand = new double[1];
@@ -103690,10 +103340,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CrsiStream {
-      private Core core;
-      private int optInTimePeriod;
-      private int optInStreakPeriod;
-      private int optInRankPeriod;
       private double prevClose;
       private double streak;
       private double cur_outReal;
@@ -103704,7 +103350,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CrsiStream( Core core ) { this.core = core; }
+      private CrsiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -103741,10 +103387,6 @@ public final class Core {
       }
 
       private CrsiStream( CrsiStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInStreakPeriod = other.optInStreakPeriod;
-         this.optInRankPeriod = other.optInRankPeriod;
          this.prevClose = other.prevClose;
          this.streak = other.streak;
          this.cur_outReal = other.cur_outReal;
@@ -103779,7 +103421,7 @@ public final class Core {
             throw failure("CRSI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("CRSI update", "inReal");
-         core.crsiStepImpl(this, inReal);
+         Core.crsiStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -103833,9 +103475,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -103847,7 +103487,7 @@ public final class Core {
          return new CrsiStream(this);
       }
    }
-   private void crsiStepImpl( CrsiStream sp, double inReal )
+   private static void crsiStepImpl( CrsiStream sp, double inReal )
    {
       double close = 0.0;
       double cur_tempStreak = 0.0;
@@ -103984,9 +103624,6 @@ public final class Core {
          return RetCode.INSUFFICIENT_HISTORY;
       }
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInStreakPeriod = optInStreakPeriod;
-      sp.optInRankPeriod = optInRankPeriod;
       sp.prevClose = prevClose;
       sp.streak = streak;
       sp.sub0 = sub0;
@@ -103999,7 +103636,7 @@ public final class Core {
    /* crsiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CrsiStream crsiOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, int optInStreakPeriod, int optInRankPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CrsiStream sp = new CrsiStream(this);
+      CrsiStream sp = new CrsiStream();
       RetCode retCode = crsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInStreakPeriod, optInRankPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -104014,7 +103651,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind crsiOpen (composition seam). */
    CrsiStream crsiOpenInternal( double inReal[], int startIdx, int optInTimePeriod, int optInStreakPeriod, int optInRankPeriod )
    {
-      CrsiStream sp = new CrsiStream(this);
+      CrsiStream sp = new CrsiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -104630,7 +104267,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CtiStream {
-      private Core core;
       private int optInTimePeriod;
       private double sumX;
       private double sumX2;
@@ -104652,7 +104288,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CtiStream( Core core ) { this.core = core; }
+      private CtiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -104689,7 +104325,6 @@ public final class Core {
       }
 
       private CtiStream( CtiStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.sumX = other.sumX;
          this.sumX2 = other.sumX2;
@@ -104735,7 +104370,7 @@ public final class Core {
             throw failure("CTI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("CTI update", "inReal");
-         core.ctiStepImpl(this, inReal);
+         Core.ctiStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -104875,9 +104510,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -104889,7 +104522,7 @@ public final class Core {
          return new CtiStream(this);
       }
    }
-   private void ctiStepImpl( CtiStream sp, double inReal )
+   private static void ctiStepImpl( CtiStream sp, double inReal )
    {
       double x;
       double trailingX;
@@ -105244,7 +104877,7 @@ public final class Core {
    /* ctiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CtiStream ctiOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CtiStream sp = new CtiStream(this);
+      CtiStream sp = new CtiStream();
       RetCode retCode = ctiOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -105259,7 +104892,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind ctiOpen (composition seam). */
    CtiStream ctiOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      CtiStream sp = new CtiStream(this);
+      CtiStream sp = new CtiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -105576,13 +105209,12 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CumsumStream {
-      private Core core;
       private double total;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CumsumStream( Core core ) { this.core = core; }
+      private CumsumStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -105619,7 +105251,6 @@ public final class Core {
       }
 
       private CumsumStream( CumsumStream other ) {
-         this.core = other.core;
          this.total = other.total;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -105649,7 +105280,7 @@ public final class Core {
             throw failure("CUMSUM update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("CUMSUM update", "inReal");
-         core.cumsumStepImpl(this, inReal);
+         Core.cumsumStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -105685,9 +105316,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -105699,7 +105328,7 @@ public final class Core {
          return new CumsumStream(this);
       }
    }
-   private void cumsumStepImpl( CumsumStream sp, double inReal )
+   private static void cumsumStepImpl( CumsumStream sp, double inReal )
    {
       sp.total += inReal;
       sp.cur_outReal = sp.total;
@@ -105749,7 +105378,7 @@ public final class Core {
    /* cumsumOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CumsumStream cumsumOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CumsumStream sp = new CumsumStream(this);
+      CumsumStream sp = new CumsumStream();
       RetCode retCode = cumsumOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -105764,7 +105393,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cumsumOpen (composition seam). */
    CumsumStream cumsumOpenInternal( double inReal[], int startIdx )
    {
-      CumsumStream sp = new CumsumStream(this);
+      CumsumStream sp = new CumsumStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -106295,9 +105924,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class CviStream {
-      private Core core;
-      private int optInTimePeriod;
-      private int optInROCPeriod;
       private double prevEMA;
       private double optInK_1;
       private double emaBeta;
@@ -106308,7 +105934,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CviStream( Core core ) { this.core = core; }
+      private CviStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -106345,9 +105971,6 @@ public final class Core {
       }
 
       private CviStream( CviStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInROCPeriod = other.optInROCPeriod;
          this.prevEMA = other.prevEMA;
          this.optInK_1 = other.optInK_1;
          this.emaBeta = other.emaBeta;
@@ -106382,7 +106005,7 @@ public final class Core {
             throw failure("CVI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("CVI update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.cviStepImpl(this, inHigh, inLow);
+         Core.cviStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -106431,9 +106054,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -106445,7 +106066,7 @@ public final class Core {
          return new CviStream(this);
       }
    }
-   private void cviStepImpl( CviStream sp, double inHigh, double inLow )
+   private static void cviStepImpl( CviStream sp, double inHigh, double inLow )
    {
       double laggedEMA;
       double tempReal;
@@ -106590,8 +106211,6 @@ public final class Core {
       if( capCb_emaRing > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInROCPeriod = optInROCPeriod;
       sp.prevEMA = prevEMA;
       sp.optInK_1 = optInK_1;
       sp.emaBeta = emaBeta;
@@ -106604,7 +106223,7 @@ public final class Core {
    /* cviOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CviStream cviOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, int optInROCPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CviStream sp = new CviStream(this);
+      CviStream sp = new CviStream();
       RetCode retCode = cviOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, optInROCPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -106619,7 +106238,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind cviOpen (composition seam). */
    CviStream cviOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, int optInROCPeriod )
    {
-      CviStream sp = new CviStream(this);
+      CviStream sp = new CviStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -107954,9 +107573,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class DisparityStream {
-      private Core core;
-      private int optInTimePeriod;
-      private MAType optInMAType;
       private double cur_outReal;
       private int lookback;
       private int windowed;
@@ -107965,7 +107581,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private DisparityStream( Core core ) { this.core = core; }
+      private DisparityStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -108002,9 +107618,6 @@ public final class Core {
       }
 
       private DisparityStream( DisparityStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInMAType = other.optInMAType;
          this.cur_outReal = other.cur_outReal;
          this.lookback = other.lookback;
          this.windowed = other.windowed;
@@ -108037,7 +107650,7 @@ public final class Core {
             throw failure("DISPARITY update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("DISPARITY update", "inReal");
-         core.disparityStepImpl(this, inReal);
+         Core.disparityStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -108091,9 +107704,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -108105,7 +107716,7 @@ public final class Core {
          return new DisparityStream(this);
       }
    }
-   private void disparityStepImpl( DisparityStream sp, double inReal )
+   private static void disparityStepImpl( DisparityStream sp, double inReal )
    {
       double average = 0.0;
       double x = 0.0;
@@ -108209,8 +107820,6 @@ public final class Core {
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInMAType = optInMAType;
       sp.sub0 = sub0;
       sp.lookback = lookback;
       sp.windowed = windowed;
@@ -108221,7 +107830,7 @@ public final class Core {
    /* disparityOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    DisparityStream disparityOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      DisparityStream sp = new DisparityStream(this);
+      DisparityStream sp = new DisparityStream();
       RetCode retCode = disparityOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -108236,7 +107845,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind disparityOpen (composition seam). */
    DisparityStream disparityOpenInternal( double inReal[], int startIdx, int optInTimePeriod, MAType optInMAType )
    {
-      DisparityStream sp = new DisparityStream(this);
+      DisparityStream sp = new DisparityStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -108522,12 +108131,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class DivStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private DivStream( Core core ) { this.core = core; }
+      private DivStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -108564,7 +108172,6 @@ public final class Core {
       }
 
       private DivStream( DivStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -108593,7 +108200,7 @@ public final class Core {
             throw failure("DIV update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal0) || !Double.isFinite(inReal1) )
             throw nonFiniteBar("DIV update", !Double.isFinite(inReal0) ? "inReal0" : "inReal1");
-         core.divStepImpl(this, inReal0, inReal1);
+         Core.divStepImpl(this, inReal0, inReal1);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -108627,9 +108234,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -108641,7 +108246,7 @@ public final class Core {
          return new DivStream(this);
       }
    }
-   private void divStepImpl( DivStream sp, double inReal0, double inReal1 )
+   private static void divStepImpl( DivStream sp, double inReal0, double inReal1 )
    {
       sp.cur_outReal = inReal0 / inReal1;
    }
@@ -108674,7 +108279,7 @@ public final class Core {
    /* divOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    DivStream divOpenAndFillInternal( double inReal0[], double inReal1[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      DivStream sp = new DivStream(this);
+      DivStream sp = new DivStream();
       RetCode retCode = divOpenImpl(sp, inReal0, inReal1, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -108689,7 +108294,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind divOpen (composition seam). */
    DivStream divOpenInternal( double inReal0[], double inReal1[], int startIdx )
    {
-      DivStream sp = new DivStream(this);
+      DivStream sp = new DivStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -109746,8 +109351,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class DonchianStream {
-      private Core core;
-      private int optInTimePeriod;
       private double lowest;
       private double highest;
       private int trailingIdx;
@@ -109764,7 +109367,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private DonchianStream( Core core ) { this.core = core; }
+      private DonchianStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -109801,8 +109404,6 @@ public final class Core {
       }
 
       private DonchianStream( DonchianStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.trailingIdx = other.trailingIdx;
@@ -109844,7 +109445,7 @@ public final class Core {
          requireArgument("DONCHIAN update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("DONCHIAN update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.donchianStepImpl(this, inHigh, inLow);
+         Core.donchianStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          out.realUpperBand = this.cur_outRealUpperBand;
          out.realMiddleBand = this.cur_outRealMiddleBand;
@@ -109933,9 +109534,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -109971,7 +109570,7 @@ public final class Core {
       /** Lowest low of the window. */
       public double realLowerBand;
    }
-   private void donchianStepImpl( DonchianStream sp, double inHigh, double inLow )
+   private static void donchianStepImpl( DonchianStream sp, double inHigh, double inLow )
    {
       double tmpLow;
       double tmpHigh;
@@ -110119,7 +109718,6 @@ public final class Core {
          capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.trailingIdx = trailingIdx;
@@ -110138,7 +109736,7 @@ public final class Core {
    /* donchianOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    DonchianStream donchianOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
    {
-      DonchianStream sp = new DonchianStream(this);
+      DonchianStream sp = new DonchianStream();
       RetCode retCode = donchianOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -110153,7 +109751,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind donchianOpen (composition seam). */
    DonchianStream donchianOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod )
    {
-      DonchianStream sp = new DonchianStream(this);
+      DonchianStream sp = new DonchianStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outRealUpperBand = new double[1];
@@ -111226,10 +110824,7 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class DoscStream {
-      private Core core;
       private int optInTimePeriod;
-      private int optInFirstPeriod;
-      private int optInSecondPeriod;
       private int optInSignalPeriod;
       private double k1;
       private double beta1;
@@ -111255,7 +110850,7 @@ public final class Core {
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private DoscStream( Core core ) { this.core = core; }
+      private DoscStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -111295,10 +110890,7 @@ public final class Core {
       }
 
       private DoscStream( DoscStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
-         this.optInFirstPeriod = other.optInFirstPeriod;
-         this.optInSecondPeriod = other.optInSecondPeriod;
          this.optInSignalPeriod = other.optInSignalPeriod;
          this.k1 = other.k1;
          this.beta1 = other.beta1;
@@ -111343,7 +110935,7 @@ public final class Core {
        */
       public double update( double inReal ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inReal) ) {
-            core.doscStepImpl(this, inReal);
+            Core.doscStepImpl(this, inReal);
             this.outRangeCount++;
          } else {
             updateEvent(inReal);
@@ -111366,7 +110958,7 @@ public final class Core {
             throw failure("DOSC update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("DOSC update", "inReal");
-         core.doscStepImpl(this, inReal);
+         Core.doscStepImpl(this, inReal);
          this.outRangeCount++;
          runEvents();
       }
@@ -111429,9 +111021,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -111506,7 +111096,7 @@ public final class Core {
       return t0 + t1 + (t2 + t3);
    }
 
-   private void doscStepImpl( DoscStream sp, double inReal )
+   private static void doscStepImpl( DoscStream sp, double inReal )
    {
       double gainDelta;
       double tempValue1;
@@ -111873,8 +111463,6 @@ public final class Core {
          return RetCode.INTERNAL_ERROR;
       }
       sp.optInTimePeriod = optInTimePeriod;
-      sp.optInFirstPeriod = optInFirstPeriod;
-      sp.optInSecondPeriod = optInSecondPeriod;
       sp.optInSignalPeriod = optInSignalPeriod;
       sp.k1 = k1;
       sp.beta1 = beta1;
@@ -111899,7 +111487,7 @@ public final class Core {
    /* doscOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    DoscStream doscOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, int optInFirstPeriod, int optInSecondPeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      DoscStream sp = new DoscStream(this);
+      DoscStream sp = new DoscStream();
       RetCode retCode = doscOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -111915,7 +111503,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind doscOpen (composition seam). */
    DoscStream doscOpenInternal( double inReal[], int startIdx, int optInTimePeriod, int optInFirstPeriod, int optInSecondPeriod, int optInSignalPeriod )
    {
-      DoscStream sp = new DoscStream(this);
+      DoscStream sp = new DoscStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -112445,7 +112033,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class DpoStream {
-      private Core core;
       private int optInTimePeriod;
       private double periodTotal;
       private int smaLookback;
@@ -112464,7 +112051,7 @@ public final class Core {
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private DpoStream( Core core ) { this.core = core; }
+      private DpoStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -112504,7 +112091,6 @@ public final class Core {
       }
 
       private DpoStream( DpoStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
          this.smaLookback = other.smaLookback;
@@ -112542,7 +112128,7 @@ public final class Core {
        */
       public double update( double inReal ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inReal) ) {
-            core.dpoStepImpl(this, inReal);
+            Core.dpoStepImpl(this, inReal);
             this.outRangeCount++;
          } else {
             updateEvent(inReal);
@@ -112565,7 +112151,7 @@ public final class Core {
             throw failure("DPO update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("DPO update", "inReal");
-         core.dpoStepImpl(this, inReal);
+         Core.dpoStepImpl(this, inReal);
          this.outRangeCount++;
          runEvents();
       }
@@ -112602,9 +112188,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -112638,7 +112222,7 @@ public final class Core {
       return t0 + t1 + (t2 + t3);
    }
 
-   private void dpoStepImpl( DpoStream sp, double inReal )
+   private static void dpoStepImpl( DpoStream sp, double inReal )
    {
       double sum;
       int ringPosL_dispIdx;
@@ -112786,7 +112370,7 @@ public final class Core {
    /* dpoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    DpoStream dpoOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      DpoStream sp = new DpoStream(this);
+      DpoStream sp = new DpoStream();
       RetCode retCode = dpoOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -112802,7 +112386,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind dpoOpen (composition seam). */
    DpoStream dpoOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      DpoStream sp = new DpoStream(this);
+      DpoStream sp = new DpoStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -113598,8 +113182,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class DxStream {
-      private Core core;
-      private int optInTimePeriod;
       private double prevHigh;
       private double prevLow;
       private double invPeriod;
@@ -113612,7 +113194,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private DxStream( Core core ) { this.core = core; }
+      private DxStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -113649,8 +113231,6 @@ public final class Core {
       }
 
       private DxStream( DxStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.prevHigh = other.prevHigh;
          this.prevLow = other.prevLow;
          this.invPeriod = other.invPeriod;
@@ -113687,7 +113267,7 @@ public final class Core {
             throw failure("DX update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("DX update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.dxStepImpl(this, inHigh, inLow, inClose);
+         Core.dxStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -113780,9 +113360,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -113794,7 +113372,7 @@ public final class Core {
          return new DxStream(this);
       }
    }
-   private void dxStepImpl( DxStream sp, double inHigh, double inLow, double inClose )
+   private static void dxStepImpl( DxStream sp, double inHigh, double inLow, double inClose )
    {
       double tempReal;
       double diffP;
@@ -114167,7 +113745,6 @@ public final class Core {
       }
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.prevHigh = prevHigh;
       sp.prevLow = prevLow;
       sp.invPeriod = invPeriod;
@@ -114182,7 +113759,7 @@ public final class Core {
    /* dxOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    DxStream dxOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      DxStream sp = new DxStream(this);
+      DxStream sp = new DxStream();
       RetCode retCode = dxOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -114197,7 +113774,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind dxOpen (composition seam). */
    DxStream dxOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      DxStream sp = new DxStream(this);
+      DxStream sp = new DxStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -116573,7 +116150,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class EmvStream {
-      private Core core;
       private int optInTimePeriod;
       private double optInVolumeDivisor;
       private double periodTotal;
@@ -116586,7 +116162,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private EmvStream( Core core ) { this.core = core; }
+      private EmvStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -116623,7 +116199,6 @@ public final class Core {
       }
 
       private EmvStream( EmvStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.optInVolumeDivisor = other.optInVolumeDivisor;
          this.periodTotal = other.periodTotal;
@@ -116660,7 +116235,7 @@ public final class Core {
             throw failure("EMV update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("EMV update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inVolume");
-         core.emvStepImpl(this, inHigh, inLow, inVolume);
+         Core.emvStepImpl(this, inHigh, inLow, inVolume);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -116716,9 +116291,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -116730,7 +116303,7 @@ public final class Core {
          return new EmvStream(this);
       }
    }
-   private void emvStepImpl( EmvStream sp, double inHigh, double inLow, double inVolume )
+   private static void emvStepImpl( EmvStream sp, double inHigh, double inLow, double inVolume )
    {
       double mid;
       double range;
@@ -116911,7 +116484,7 @@ public final class Core {
    /* emvOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    EmvStream emvOpenAndFillInternal( double inHigh[], double inLow[], double inVolume[], int startIdx, int optInTimePeriod, double optInVolumeDivisor, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      EmvStream sp = new EmvStream(this);
+      EmvStream sp = new EmvStream();
       RetCode retCode = emvOpenImpl(sp, inHigh, inLow, inVolume, startIdx, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -116926,7 +116499,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind emvOpen (composition seam). */
    EmvStream emvOpenInternal( double inHigh[], double inLow[], double inVolume[], int startIdx, int optInTimePeriod, double optInVolumeDivisor )
    {
-      EmvStream sp = new EmvStream(this);
+      EmvStream sp = new EmvStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -117461,7 +117034,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class ErStream {
-      private Core core;
       private int optInTimePeriod;
       private int nullRun;
       private double sumROC1;
@@ -117474,7 +117046,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private ErStream( Core core ) { this.core = core; }
+      private ErStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -117511,7 +117083,6 @@ public final class Core {
       }
 
       private ErStream( ErStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.nullRun = other.nullRun;
          this.sumROC1 = other.sumROC1;
@@ -117548,7 +117119,7 @@ public final class Core {
             throw failure("ER update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ER update", "inReal");
-         core.erStepImpl(this, inReal);
+         Core.erStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -117610,9 +117181,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -117624,7 +117193,7 @@ public final class Core {
          return new ErStream(this);
       }
    }
-   private void erStepImpl( ErStream sp, double inReal )
+   private static void erStepImpl( ErStream sp, double inReal )
    {
       int live;
       double periodROC;
@@ -117840,7 +117409,7 @@ public final class Core {
    /* erOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    ErStream erOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      ErStream sp = new ErStream(this);
+      ErStream sp = new ErStream();
       RetCode retCode = erOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -117855,7 +117424,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind erOpen (composition seam). */
    ErStream erOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      ErStream sp = new ErStream(this);
+      ErStream sp = new ErStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -119040,12 +118609,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class ExpStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private ExpStream( Core core ) { this.core = core; }
+      private ExpStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -119082,7 +118650,6 @@ public final class Core {
       }
 
       private ExpStream( ExpStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -119111,7 +118678,7 @@ public final class Core {
             throw failure("EXP update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("EXP update", "inReal");
-         core.expStepImpl(this, inReal);
+         Core.expStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -119145,9 +118712,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -119159,7 +118724,7 @@ public final class Core {
          return new ExpStream(this);
       }
    }
-   private void expStepImpl( ExpStream sp, double inReal )
+   private static void expStepImpl( ExpStream sp, double inReal )
    {
       sp.cur_outReal = Math.exp(inReal);
    }
@@ -119189,7 +118754,7 @@ public final class Core {
    /* expOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    ExpStream expOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      ExpStream sp = new ExpStream(this);
+      ExpStream sp = new ExpStream();
       RetCode retCode = expOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -119204,7 +118769,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind expOpen (composition seam). */
    ExpStream expOpenInternal( double inReal[], int startIdx )
    {
-      ExpStream sp = new ExpStream(this);
+      ExpStream sp = new ExpStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -119807,8 +119372,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class FisherStream {
-      private Core core;
-      private int optInTimePeriod;
       private double highest;
       private double lowest;
       private double smoothed;
@@ -119826,7 +119389,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private FisherStream( Core core ) { this.core = core; }
+      private FisherStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -119863,8 +119426,6 @@ public final class Core {
       }
 
       private FisherStream( FisherStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.highest = other.highest;
          this.lowest = other.lowest;
          this.smoothed = other.smoothed;
@@ -119907,7 +119468,7 @@ public final class Core {
          requireArgument("FISHER update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("FISHER update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.fisherStepImpl(this, inHigh, inLow);
+         Core.fisherStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          out.fisher = this.cur_outFisher;
          out.trigger = this.cur_outTrigger;
@@ -120041,9 +119602,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -120077,7 +119636,7 @@ public final class Core {
       /** Fisher value of the previous bar. */
       public double trigger;
    }
-   private void fisherStepImpl( FisherStream sp, double inHigh, double inLow )
+   private static void fisherStepImpl( FisherStream sp, double inHigh, double inLow )
    {
       double price;
       double ratio;
@@ -120348,7 +119907,6 @@ public final class Core {
          capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.highest = highest;
       sp.lowest = lowest;
       sp.smoothed = smoothed;
@@ -120368,7 +119926,7 @@ public final class Core {
    /* fisherOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    FisherStream fisherOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outFisher[], double outTrigger[] )
    {
-      FisherStream sp = new FisherStream(this);
+      FisherStream sp = new FisherStream();
       RetCode retCode = fisherOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outFisher, outTrigger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -120383,7 +119941,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind fisherOpen (composition seam). */
    FisherStream fisherOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod )
    {
-      FisherStream sp = new FisherStream(this);
+      FisherStream sp = new FisherStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outFisher = new double[1];
@@ -120655,12 +120213,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class FloorStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private FloorStream( Core core ) { this.core = core; }
+      private FloorStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -120697,7 +120254,6 @@ public final class Core {
       }
 
       private FloorStream( FloorStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -120726,7 +120282,7 @@ public final class Core {
             throw failure("FLOOR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("FLOOR update", "inReal");
-         core.floorStepImpl(this, inReal);
+         Core.floorStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -120760,9 +120316,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -120774,7 +120328,7 @@ public final class Core {
          return new FloorStream(this);
       }
    }
-   private void floorStepImpl( FloorStream sp, double inReal )
+   private static void floorStepImpl( FloorStream sp, double inReal )
    {
       sp.cur_outReal = Math.floor(inReal);
    }
@@ -120804,7 +120358,7 @@ public final class Core {
    /* floorOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    FloorStream floorOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      FloorStream sp = new FloorStream(this);
+      FloorStream sp = new FloorStream();
       RetCode retCode = floorOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -120819,7 +120373,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind floorOpen (composition seam). */
    FloorStream floorOpenInternal( double inReal[], int startIdx )
    {
-      FloorStream sp = new FloorStream(this);
+      FloorStream sp = new FloorStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -121326,7 +120880,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class FoscStream {
-      private Core core;
       private int optInTimePeriod;
       private int lookbackTotal;
       private int trailingIdx;
@@ -121339,14 +120892,13 @@ public final class Core {
       private double sumAbs;
       private int j;
       private int today;
-      private double lag1_inReal;
       private int xMask;
       private double[] x_inReal;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private FoscStream( Core core ) { this.core = core; }
+      private FoscStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -121383,7 +120935,6 @@ public final class Core {
       }
 
       private FoscStream( FoscStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.trailingIdx = other.trailingIdx;
@@ -121396,7 +120947,6 @@ public final class Core {
          this.sumAbs = other.sumAbs;
          this.j = other.j;
          this.today = other.today;
-         this.lag1_inReal = other.lag1_inReal;
          this.xMask = other.xMask;
          this.x_inReal = other.x_inReal.clone();
          this.cur_outReal = other.cur_outReal;
@@ -121427,7 +120977,7 @@ public final class Core {
             throw failure("FOSC update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("FOSC update", "inReal");
-         core.foscStepImpl(this, inReal);
+         Core.foscStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -121506,9 +121056,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -121520,7 +121068,7 @@ public final class Core {
          return new FoscStream(this);
       }
    }
-   private void foscStepImpl( FoscStream sp, double inReal )
+   private static void foscStepImpl( FoscStream sp, double inReal )
    {
       double m;
       double b;
@@ -121561,7 +121109,6 @@ public final class Core {
          sp.cur_outReal = 0.0;
       }
       sp.today += 1;
-      sp.lag1_inReal = inReal;
    }
    private RetCode foscOpenImpl( FoscStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
@@ -121713,7 +121260,6 @@ public final class Core {
       sp.sumAbs = sumAbs;
       sp.j = j;
       sp.today = today;
-      sp.lag1_inReal = inReal[historyLen - 1];
       sp.xMask = physX - 1;
       sp.x_inReal = capX_inReal;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -121722,7 +121268,7 @@ public final class Core {
    /* foscOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    FoscStream foscOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      FoscStream sp = new FoscStream(this);
+      FoscStream sp = new FoscStream();
       RetCode retCode = foscOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -121737,7 +121283,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind foscOpen (composition seam). */
    FoscStream foscOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      FoscStream sp = new FoscStream(this);
+      FoscStream sp = new FoscStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -122263,7 +121809,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class FractalStream {
-      private Core core;
       private int optInLeftBars;
       private int optInRightBars;
       private int winPos_i;
@@ -122275,7 +121820,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private FractalStream( Core core ) { this.core = core; }
+      private FractalStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -122312,7 +121857,6 @@ public final class Core {
       }
 
       private FractalStream( FractalStream other ) {
-         this.core = other.core;
          this.optInLeftBars = other.optInLeftBars;
          this.optInRightBars = other.optInRightBars;
          this.winPos_i = other.winPos_i;
@@ -122349,7 +121893,7 @@ public final class Core {
          requireArgument("FRACTAL update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("FRACTAL update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.fractalStepImpl(this, inHigh, inLow);
+         Core.fractalStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          out.swingHigh = this.cur_outSwingHigh;
          out.swingLow = this.cur_outSwingLow;
@@ -122438,9 +121982,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -122474,7 +122016,7 @@ public final class Core {
       /** 100 when the bar {@code optInRightBars} back is a strict swing low, 0 otherwise. */
       public int swingLow;
    }
-   private void fractalStepImpl( FractalStream sp, double inHigh, double inLow )
+   private static void fractalStepImpl( FractalStream sp, double inHigh, double inLow )
    {
       int i;
       double pivotHigh;
@@ -122635,7 +122177,7 @@ public final class Core {
    /* fractalOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    FractalStream fractalOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInLeftBars, int optInRightBars, MInteger outBegIdx, MInteger outNBElement, int outSwingHigh[], int outSwingLow[] )
    {
-      FractalStream sp = new FractalStream(this);
+      FractalStream sp = new FractalStream();
       RetCode retCode = fractalOpenImpl(sp, inHigh, inLow, startIdx, optInLeftBars, optInRightBars, outBegIdx, outNBElement, outSwingHigh, outSwingLow, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -122650,7 +122192,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind fractalOpen (composition seam). */
    FractalStream fractalOpenInternal( double inHigh[], double inLow[], int startIdx, int optInLeftBars, int optInRightBars )
    {
-      FractalStream sp = new FractalStream(this);
+      FractalStream sp = new FractalStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outSwingHigh = new int[1];
@@ -123355,8 +122897,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class FramaStream {
-      private Core core;
-      private int optInTimePeriod;
       private double expScale;
       private double preHigh;
       private double preLow;
@@ -123372,7 +122912,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private FramaStream( Core core ) { this.core = core; }
+      private FramaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -123409,8 +122949,6 @@ public final class Core {
       }
 
       private FramaStream( FramaStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.expScale = other.expScale;
          this.preHigh = other.preHigh;
          this.preLow = other.preLow;
@@ -123450,7 +122988,7 @@ public final class Core {
             throw failure("FRAMA update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("FRAMA update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.framaStepImpl(this, inHigh, inLow);
+         Core.framaStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -123541,9 +123079,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -123555,7 +123091,7 @@ public final class Core {
          return new FramaStream(this);
       }
    }
-   private void framaStepImpl( FramaStream sp, double inHigh, double inLow )
+   private static void framaStepImpl( FramaStream sp, double inHigh, double inLow )
    {
       double tmpHigh;
       double tmpLow;
@@ -123854,7 +123390,6 @@ public final class Core {
       if( capCb_slot > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.expScale = expScale;
       sp.preHigh = preHigh;
       sp.preLow = preLow;
@@ -123872,7 +123407,7 @@ public final class Core {
    /* framaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    FramaStream framaOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      FramaStream sp = new FramaStream(this);
+      FramaStream sp = new FramaStream();
       RetCode retCode = framaOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -123887,7 +123422,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind framaOpen (composition seam). */
    FramaStream framaOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod )
    {
-      FramaStream sp = new FramaStream(this);
+      FramaStream sp = new FramaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -124770,13 +124305,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class GatorStream {
-      private Core core;
-      private int optInJawPeriod;
-      private int optInJawShift;
-      private int optInTeethPeriod;
-      private int optInTeethShift;
-      private int optInLipsPeriod;
-      private int optInLipsShift;
       private double lateUpper;
       private double lateUpperAlpha;
       private double lateUpperBeta;
@@ -124800,7 +124328,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private GatorStream( Core core ) { this.core = core; }
+      private GatorStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -124837,13 +124365,6 @@ public final class Core {
       }
 
       private GatorStream( GatorStream other ) {
-         this.core = other.core;
-         this.optInJawPeriod = other.optInJawPeriod;
-         this.optInJawShift = other.optInJawShift;
-         this.optInTeethPeriod = other.optInTeethPeriod;
-         this.optInTeethShift = other.optInTeethShift;
-         this.optInLipsPeriod = other.optInLipsPeriod;
-         this.optInLipsShift = other.optInLipsShift;
          this.lateUpper = other.lateUpper;
          this.lateUpperAlpha = other.lateUpperAlpha;
          this.lateUpperBeta = other.lateUpperBeta;
@@ -124892,7 +124413,7 @@ public final class Core {
          requireArgument("GATOR update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("GATOR update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.gatorStepImpl(this, inHigh, inLow);
+         Core.gatorStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          out.upper = this.cur_outUpper;
          out.lower = this.cur_outLower;
@@ -124961,9 +124482,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -124997,7 +124516,7 @@ public final class Core {
       /** Gap between the Teeth and the Lips, zero or below. */
       public double lower;
    }
-   private void gatorStepImpl( GatorStream sp, double inHigh, double inLow )
+   private static void gatorStepImpl( GatorStream sp, double inHigh, double inLow )
    {
       double medianPrice;
       double spread;
@@ -125257,12 +124776,6 @@ public final class Core {
       for( int fillJ = historyLen - cap_lateUpperIdx; fillJ < historyLen; fillJ++ ) {
          capRing_lateUpperIdx_derived[fillJ - (historyLen - cap_lateUpperIdx)] = (inHigh[fillJ] + inLow[fillJ]) / 2.0;
       }
-      sp.optInJawPeriod = optInJawPeriod;
-      sp.optInJawShift = optInJawShift;
-      sp.optInTeethPeriod = optInTeethPeriod;
-      sp.optInTeethShift = optInTeethShift;
-      sp.optInLipsPeriod = optInLipsPeriod;
-      sp.optInLipsShift = optInLipsShift;
       sp.lateUpper = lateUpper;
       sp.lateUpperAlpha = lateUpperAlpha;
       sp.lateUpperBeta = lateUpperBeta;
@@ -125288,7 +124801,7 @@ public final class Core {
    /* gatorOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    GatorStream gatorOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, MInteger outBegIdx, MInteger outNBElement, double outUpper[], double outLower[] )
    {
-      GatorStream sp = new GatorStream(this);
+      GatorStream sp = new GatorStream();
       RetCode retCode = gatorOpenImpl(sp, inHigh, inLow, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -125303,7 +124816,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind gatorOpen (composition seam). */
    GatorStream gatorOpenInternal( double inHigh[], double inLow[], int startIdx, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift )
    {
-      GatorStream sp = new GatorStream(this);
+      GatorStream sp = new GatorStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outUpper = new double[1];
@@ -125865,7 +125378,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class HaStream {
-      private Core core;
       private double haOpen;
       private double haClose;
       private double cur_outHAOpen;
@@ -125875,7 +125387,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private HaStream( Core core ) { this.core = core; }
+      private HaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -125912,7 +125424,6 @@ public final class Core {
       }
 
       private HaStream( HaStream other ) {
-         this.core = other.core;
          this.haOpen = other.haOpen;
          this.haClose = other.haClose;
          this.cur_outHAOpen = other.cur_outHAOpen;
@@ -125947,7 +125458,7 @@ public final class Core {
          requireArgument("HA update", "out", out);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("HA update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.haStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.haStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.haOpen = this.cur_outHAOpen;
          out.haHigh = this.cur_outHAHigh;
@@ -126030,9 +125541,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -126070,7 +125579,7 @@ public final class Core {
       /** Heikin-Ashi close. */
       public double haClose;
    }
-   private void haStepImpl( HaStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void haStepImpl( HaStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double haHigh;
       double haLow;
@@ -126238,7 +125747,7 @@ public final class Core {
    /* haOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    HaStream haOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outHAOpen[], double outHAHigh[], double outHALow[], double outHAClose[] )
    {
-      HaStream sp = new HaStream(this);
+      HaStream sp = new HaStream();
       RetCode retCode = haOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outHAOpen, outHAHigh, outHALow, outHAClose, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -126253,7 +125762,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind haOpen (composition seam). */
    HaStream haOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      HaStream sp = new HaStream(this);
+      HaStream sp = new HaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outHAOpen = new double[1];
@@ -127243,7 +126752,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class HmaStream {
-      private Core core;
       private int optInTimePeriod;
       private double dividerFull;
       private double periodSubFull;
@@ -127282,7 +126790,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private HmaStream( Core core ) { this.core = core; }
+      private HmaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -127319,7 +126827,6 @@ public final class Core {
       }
 
       private HmaStream( HmaStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.dividerFull = other.dividerFull;
          this.periodSubFull = other.periodSubFull;
@@ -127382,7 +126889,7 @@ public final class Core {
             throw failure("HMA update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("HMA update", "inReal");
-         core.hmaStepImpl(this, inReal);
+         Core.hmaStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -127564,9 +127071,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -127578,7 +127083,7 @@ public final class Core {
          return new HmaStream(this);
       }
    }
-   private void hmaStepImpl( HmaStream sp, double inReal )
+   private static void hmaStepImpl( HmaStream sp, double inReal )
    {
       if( sp.optInTimePeriod == 1 ) {
          sp.cur_outReal = inReal;
@@ -128306,7 +127811,7 @@ public final class Core {
    /* hmaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    HmaStream hmaOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      HmaStream sp = new HmaStream(this);
+      HmaStream sp = new HmaStream();
       RetCode retCode = hmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -128321,7 +127826,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind hmaOpen (composition seam). */
    HmaStream hmaOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      HmaStream sp = new HmaStream(this);
+      HmaStream sp = new HmaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -129484,7 +128989,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class HtDcperiodStream {
-      private Core core;
       private double period;
       private double periodWMASum;
       private double periodWMASub;
@@ -129534,7 +129038,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private HtDcperiodStream( Core core ) { this.core = core; }
+      private HtDcperiodStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -129571,7 +129075,6 @@ public final class Core {
       }
 
       private HtDcperiodStream( HtDcperiodStream other ) {
-         this.core = other.core;
          this.period = other.period;
          this.periodWMASum = other.periodWMASum;
          this.periodWMASub = other.periodWMASub;
@@ -129645,7 +129148,7 @@ public final class Core {
             throw failure("HT_DCPERIOD update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("HT_DCPERIOD update", "inReal");
-         core.htDcperiodStepImpl(this, inReal);
+         Core.htDcperiodStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -129825,9 +129328,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -129839,7 +129340,7 @@ public final class Core {
          return new HtDcperiodStream(this);
       }
    }
-   private void htDcperiodStepImpl( HtDcperiodStream sp, double inReal )
+   private static void htDcperiodStepImpl( HtDcperiodStream sp, double inReal )
    {
       double tempReal;
       double tempReal2;
@@ -130393,7 +129894,7 @@ public final class Core {
    /* htDcperiodOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    HtDcperiodStream htDcperiodOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      HtDcperiodStream sp = new HtDcperiodStream(this);
+      HtDcperiodStream sp = new HtDcperiodStream();
       RetCode retCode = htDcperiodOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -130408,7 +129909,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind htDcperiodOpen (composition seam). */
    HtDcperiodStream htDcperiodOpenInternal( double inReal[], int startIdx )
    {
-      HtDcperiodStream sp = new HtDcperiodStream(this);
+      HtDcperiodStream sp = new HtDcperiodStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -130622,7 +130123,7 @@ public final class Core {
        */
       smoothPrice = new double[maxIdx_smoothPrice+1];
       /* Variable used to calculate the dominant cycle phase */
-      /* The sine and cosine of the i-th of N angles, at sinCos[row*(row-1) + 2*i],
+      /* The sine and cosine of the i-th of N angles, at sinCos[row*row - row + 2*i],
        * filled when a bar first needs them. A long call gives each N a row of its
        * own. A short one holds a single row: a buffer for all of them would cost it
        * more than it saves.
@@ -130922,7 +130423,7 @@ public final class Core {
          if( row > lastRow ) {
             row = lastRow;
          }
-         rowStart = row * (row - 1);
+         rowStart = row * row - row;
          if( rowPeriod[row] != DCPeriodInt ) {
             rowPeriod[row] = DCPeriodInt;
             k = rowStart;
@@ -131311,7 +130812,7 @@ public final class Core {
          if( row > lastRow ) {
             row = lastRow;
          }
-         rowStart = row * (row - 1);
+         rowStart = row * row - row;
          if( rowPeriod[row] != DCPeriodInt ) {
             rowPeriod[row] = DCPeriodInt;
             k = rowStart;
@@ -131503,7 +131004,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class HtDcphaseStream {
-      private Core core;
       private double period;
       private double periodWMASum;
       private double periodWMASub;
@@ -131561,7 +131061,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private HtDcphaseStream( Core core ) { this.core = core; }
+      private HtDcphaseStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -131598,7 +131098,6 @@ public final class Core {
       }
 
       private HtDcphaseStream( HtDcphaseStream other ) {
-         this.core = other.core;
          this.period = other.period;
          this.periodWMASum = other.periodWMASum;
          this.periodWMASub = other.periodWMASub;
@@ -131680,7 +131179,7 @@ public final class Core {
             throw failure("HT_DCPHASE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("HT_DCPHASE update", "inReal");
-         core.htDcphaseStepImpl(this, inReal);
+         Core.htDcphaseStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -131936,9 +131435,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -131950,7 +131447,7 @@ public final class Core {
          return new HtDcphaseStream(this);
       }
    }
-   private void htDcphaseStepImpl( HtDcphaseStream sp, double inReal )
+   private static void htDcphaseStepImpl( HtDcphaseStream sp, double inReal )
    {
       int i;
       double tempReal;
@@ -132692,7 +132189,7 @@ public final class Core {
    /* htDcphaseOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    HtDcphaseStream htDcphaseOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      HtDcphaseStream sp = new HtDcphaseStream(this);
+      HtDcphaseStream sp = new HtDcphaseStream();
       RetCode retCode = htDcphaseOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -132707,7 +132204,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind htDcphaseOpen (composition seam). */
    HtDcphaseStream htDcphaseOpenInternal( double inReal[], int startIdx )
    {
-      HtDcphaseStream sp = new HtDcphaseStream(this);
+      HtDcphaseStream sp = new HtDcphaseStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -133604,7 +133101,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class HtPhasorStream {
-      private Core core;
       private double period;
       private double periodWMASum;
       private double periodWMASub;
@@ -133654,7 +133150,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private HtPhasorStream( Core core ) { this.core = core; }
+      private HtPhasorStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -133691,7 +133187,6 @@ public final class Core {
       }
 
       private HtPhasorStream( HtPhasorStream other ) {
-         this.core = other.core;
          this.period = other.period;
          this.periodWMASum = other.periodWMASum;
          this.periodWMASub = other.periodWMASub;
@@ -133766,7 +133261,7 @@ public final class Core {
          requireArgument("HT_PHASOR update", "out", out);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("HT_PHASOR update", "inReal");
-         core.htPhasorStepImpl(this, inReal);
+         Core.htPhasorStepImpl(this, inReal);
          this.outRangeCount++;
          out.inPhase = this.cur_outInPhase;
          out.quadrature = this.cur_outQuadrature;
@@ -133881,9 +133376,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -133917,7 +133410,7 @@ public final class Core {
       /** Quadrature component (Q1 of the Hilbert Transform) */
       public double quadrature;
    }
-   private void htPhasorStepImpl( HtPhasorStream sp, double inReal )
+   private static void htPhasorStepImpl( HtPhasorStream sp, double inReal )
    {
       double tempReal;
       double tempReal2;
@@ -134476,7 +133969,7 @@ public final class Core {
    /* htPhasorOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    HtPhasorStream htPhasorOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outInPhase[], double outQuadrature[] )
    {
-      HtPhasorStream sp = new HtPhasorStream(this);
+      HtPhasorStream sp = new HtPhasorStream();
       RetCode retCode = htPhasorOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outInPhase, outQuadrature, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -134491,7 +133984,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind htPhasorOpen (composition seam). */
    HtPhasorStream htPhasorOpenInternal( double inReal[], int startIdx )
    {
-      HtPhasorStream sp = new HtPhasorStream(this);
+      HtPhasorStream sp = new HtPhasorStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outInPhase = new double[1];
@@ -134712,7 +134205,7 @@ public final class Core {
        */
       smoothPrice = new double[maxIdx_smoothPrice+1];
       /* Variable used to calculate the dominant cycle phase */
-      /* The sine and cosine of the i-th of N angles, at sinCos[row*(row-1) + 2*i],
+      /* The sine and cosine of the i-th of N angles, at sinCos[row*row - row + 2*i],
        * filled when a bar first needs them. A long call gives each N a row of its
        * own. A short one holds a single row: a buffer for all of them would cost it
        * more than it saves.
@@ -135013,7 +134506,7 @@ public final class Core {
          if( row > lastRow ) {
             row = lastRow;
          }
-         rowStart = row * (row - 1);
+         rowStart = row * row - row;
          if( rowPeriod[row] != DCPeriodInt ) {
             rowPeriod[row] = DCPeriodInt;
             k = rowStart;
@@ -135409,7 +134902,7 @@ public final class Core {
          if( row > lastRow ) {
             row = lastRow;
          }
-         rowStart = row * (row - 1);
+         rowStart = row * row - row;
          if( rowPeriod[row] != DCPeriodInt ) {
             rowPeriod[row] = DCPeriodInt;
             k = rowStart;
@@ -135606,7 +135099,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class HtSineStream {
-      private Core core;
       private double period;
       private double periodWMASum;
       private double periodWMASub;
@@ -135666,7 +135158,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private HtSineStream( Core core ) { this.core = core; }
+      private HtSineStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -135703,7 +135195,6 @@ public final class Core {
       }
 
       private HtSineStream( HtSineStream other ) {
-         this.core = other.core;
          this.period = other.period;
          this.periodWMASum = other.periodWMASum;
          this.periodWMASub = other.periodWMASub;
@@ -135788,7 +135279,7 @@ public final class Core {
          requireArgument("HT_SINE update", "out", out);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("HT_SINE update", "inReal");
-         core.htSineStepImpl(this, inReal);
+         Core.htSineStepImpl(this, inReal);
          this.outRangeCount++;
          out.sine = this.cur_outSine;
          out.leadSine = this.cur_outLeadSine;
@@ -136051,9 +135542,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -136087,7 +135576,7 @@ public final class Core {
       /** Sine of the phase advanced 45 degrees (lead) */
       public double leadSine;
    }
-   private void htSineStepImpl( HtSineStream sp, double inReal )
+   private static void htSineStepImpl( HtSineStream sp, double inReal )
    {
       int i;
       double tempReal;
@@ -136835,7 +136324,7 @@ public final class Core {
    /* htSineOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    HtSineStream htSineOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outSine[], double outLeadSine[] )
    {
-      HtSineStream sp = new HtSineStream(this);
+      HtSineStream sp = new HtSineStream();
       RetCode retCode = htSineOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outSine, outLeadSine, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -136850,7 +136339,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind htSineOpen (composition seam). */
    HtSineStream htSineOpenInternal( double inReal[], int startIdx )
    {
-      HtSineStream sp = new HtSineStream(this);
+      HtSineStream sp = new HtSineStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outSine = new double[1];
@@ -137802,7 +137291,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class HtTrendlineStream {
-      private Core core;
       private double period;
       private double periodWMASum;
       private double periodWMASub;
@@ -137858,7 +137346,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private HtTrendlineStream( Core core ) { this.core = core; }
+      private HtTrendlineStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -137895,7 +137383,6 @@ public final class Core {
       }
 
       private HtTrendlineStream( HtTrendlineStream other ) {
-         this.core = other.core;
          this.period = other.period;
          this.periodWMASum = other.periodWMASum;
          this.periodWMASub = other.periodWMASub;
@@ -137975,7 +137462,7 @@ public final class Core {
             throw failure("HT_TRENDLINE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("HT_TRENDLINE update", "inReal");
-         core.htTrendlineStepImpl(this, inReal);
+         Core.htTrendlineStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -138189,9 +137676,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -138203,7 +137688,7 @@ public final class Core {
          return new HtTrendlineStream(this);
       }
    }
-   private void htTrendlineStepImpl( HtTrendlineStream sp, double inReal )
+   private static void htTrendlineStepImpl( HtTrendlineStream sp, double inReal )
    {
       int i;
       double tempReal;
@@ -138839,7 +138324,7 @@ public final class Core {
    /* htTrendlineOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    HtTrendlineStream htTrendlineOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      HtTrendlineStream sp = new HtTrendlineStream(this);
+      HtTrendlineStream sp = new HtTrendlineStream();
       RetCode retCode = htTrendlineOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -138854,7 +138339,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind htTrendlineOpen (composition seam). */
    HtTrendlineStream htTrendlineOpenInternal( double inReal[], int startIdx )
    {
-      HtTrendlineStream sp = new HtTrendlineStream(this);
+      HtTrendlineStream sp = new HtTrendlineStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -139094,7 +138579,7 @@ public final class Core {
        */
       smoothPrice = new double[maxIdx_smoothPrice+1];
       /* Variable used to calculate the dominant cycle phase */
-      /* The sine and cosine of the i-th of N angles, at sinCos[row*(row-1) + 2*i],
+      /* The sine and cosine of the i-th of N angles, at sinCos[row*row - row + 2*i],
        * filled when a bar first needs them. A long call gives each N a row of its
        * own. A short one holds a single row: a buffer for all of them would cost it
        * more than it saves.
@@ -139407,7 +138892,7 @@ public final class Core {
          if( row > lastRow ) {
             row = lastRow;
          }
-         rowStart = row * (row - 1);
+         rowStart = row * row - row;
          if( rowPeriod[row] != DCPeriodInt ) {
             rowPeriod[row] = DCPeriodInt;
             k = rowStart;
@@ -139870,7 +139355,7 @@ public final class Core {
          if( row > lastRow ) {
             row = lastRow;
          }
-         rowStart = row * (row - 1);
+         rowStart = row * row - row;
          if( rowPeriod[row] != DCPeriodInt ) {
             rowPeriod[row] = DCPeriodInt;
             k = rowStart;
@@ -140094,7 +139579,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class HtTrendmodeStream {
-      private Core core;
       private double period;
       private double periodWMASum;
       private double periodWMASub;
@@ -140162,7 +139646,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private HtTrendmodeStream( Core core ) { this.core = core; }
+      private HtTrendmodeStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -140199,7 +139683,6 @@ public final class Core {
       }
 
       private HtTrendmodeStream( HtTrendmodeStream other ) {
-         this.core = other.core;
          this.period = other.period;
          this.periodWMASum = other.periodWMASum;
          this.periodWMASub = other.periodWMASub;
@@ -140291,7 +139774,7 @@ public final class Core {
             throw failure("HT_TRENDMODE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("HT_TRENDMODE update", "inReal");
-         core.htTrendmodeStepImpl(this, inReal);
+         Core.htTrendmodeStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -140612,9 +140095,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -140626,7 +140107,7 @@ public final class Core {
          return new HtTrendmodeStream(this);
       }
    }
-   private void htTrendmodeStepImpl( HtTrendmodeStream sp, double inReal )
+   private static void htTrendmodeStepImpl( HtTrendmodeStream sp, double inReal )
    {
       int i;
       int j;
@@ -141521,7 +141002,7 @@ public final class Core {
    /* htTrendmodeOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    HtTrendmodeStream htTrendmodeOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      HtTrendmodeStream sp = new HtTrendmodeStream(this);
+      HtTrendmodeStream sp = new HtTrendmodeStream();
       RetCode retCode = htTrendmodeOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -141536,7 +141017,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind htTrendmodeOpen (composition seam). */
    HtTrendmodeStream htTrendmodeOpenInternal( double inReal[], int startIdx )
    {
-      HtTrendmodeStream sp = new HtTrendmodeStream(this);
+      HtTrendmodeStream sp = new HtTrendmodeStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -142161,9 +141642,7 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class HvStream {
-      private Core core;
       private int optInTimePeriod;
-      private double optInAnnualization;
       private double shift;
       private double periodTotal1;
       private double periodTotal2;
@@ -142181,7 +141660,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private HvStream( Core core ) { this.core = core; }
+      private HvStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -142218,9 +141697,7 @@ public final class Core {
       }
 
       private HvStream( HvStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
-         this.optInAnnualization = other.optInAnnualization;
          this.shift = other.shift;
          this.periodTotal1 = other.periodTotal1;
          this.periodTotal2 = other.periodTotal2;
@@ -142262,7 +141739,7 @@ public final class Core {
             throw failure("HV update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("HV update", "inReal");
-         core.hvStepImpl(this, inReal);
+         Core.hvStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -142365,9 +141842,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -142379,7 +141854,7 @@ public final class Core {
          return new HvStream(this);
       }
    }
-   private void hvStepImpl( HvStream sp, double inReal )
+   private static void hvStepImpl( HvStream sp, double inReal )
    {
       double price;
       double ret;
@@ -142621,7 +142096,6 @@ public final class Core {
          return RetCode.INTERNAL_ERROR;
       }
       sp.optInTimePeriod = optInTimePeriod;
-      sp.optInAnnualization = optInAnnualization;
       sp.shift = shift;
       sp.periodTotal1 = periodTotal1;
       sp.periodTotal2 = periodTotal2;
@@ -142871,7 +142345,6 @@ public final class Core {
          return RetCode.INTERNAL_ERROR;
       }
       sp.optInTimePeriod = optInTimePeriod;
-      sp.optInAnnualization = optInAnnualization;
       sp.shift = shift;
       sp.periodTotal1 = periodTotal1;
       sp.periodTotal2 = periodTotal2;
@@ -142891,7 +142364,7 @@ public final class Core {
    /* hvOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    HvStream hvOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      HvStream sp = new HvStream(this);
+      HvStream sp = new HvStream();
       RetCode retCode = hvOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -142906,7 +142379,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind hvOpen (composition seam). */
    HvStream hvOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInAnnualization )
    {
-      HvStream sp = new HvStream(this);
+      HvStream sp = new HvStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -143227,12 +142700,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class IbsStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private IbsStream( Core core ) { this.core = core; }
+      private IbsStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -143269,7 +142741,6 @@ public final class Core {
       }
 
       private IbsStream( IbsStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -143298,7 +142769,7 @@ public final class Core {
             throw failure("IBS update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("IBS update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.ibsStepImpl(this, inHigh, inLow, inClose);
+         Core.ibsStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -143344,9 +142815,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -143358,7 +142827,7 @@ public final class Core {
          return new IbsStream(this);
       }
    }
-   private void ibsStepImpl( IbsStream sp, double inHigh, double inLow, double inClose )
+   private static void ibsStepImpl( IbsStream sp, double inHigh, double inLow, double inClose )
    {
       double range;
       /* An exact test: the range of one bar carries the quote unit, so any
@@ -143420,7 +142889,7 @@ public final class Core {
    /* ibsOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    IbsStream ibsOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      IbsStream sp = new IbsStream(this);
+      IbsStream sp = new IbsStream();
       RetCode retCode = ibsOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -143435,7 +142904,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind ibsOpen (composition seam). */
    IbsStream ibsOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      IbsStream sp = new IbsStream(this);
+      IbsStream sp = new IbsStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -143993,10 +143462,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class IchimokuStream {
-      private Core core;
-      private int optInTenkanPeriod;
-      private int optInKijunPeriod;
-      private int optInSenkouBPeriod;
       private double cur_outTenkanSen;
       private double cur_outKijunSen;
       private double cur_outSenkouSpanA;
@@ -144008,7 +143473,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private IchimokuStream( Core core ) { this.core = core; }
+      private IchimokuStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -144045,10 +143510,6 @@ public final class Core {
       }
 
       private IchimokuStream( IchimokuStream other ) {
-         this.core = other.core;
-         this.optInTenkanPeriod = other.optInTenkanPeriod;
-         this.optInKijunPeriod = other.optInKijunPeriod;
-         this.optInSenkouBPeriod = other.optInSenkouBPeriod;
          this.cur_outTenkanSen = other.cur_outTenkanSen;
          this.cur_outKijunSen = other.cur_outKijunSen;
          this.cur_outSenkouSpanA = other.cur_outSenkouSpanA;
@@ -144085,7 +143546,7 @@ public final class Core {
          requireArgument("ICHIMOKU update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("ICHIMOKU update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.ichimokuStepImpl(this, inHigh, inLow);
+         Core.ichimokuStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          out.tenkanSen = this.cur_outTenkanSen;
          out.kijunSen = this.cur_outKijunSen;
@@ -144142,9 +143603,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -144182,7 +143641,7 @@ public final class Core {
       /** Second leading span, drawn ahead by the base period. */
       public double senkouSpanB;
    }
-   private void ichimokuStepImpl( IchimokuStream sp, double inHigh, double inLow )
+   private static void ichimokuStepImpl( IchimokuStream sp, double inHigh, double inLow )
    {
       double cur_tempT = 0.0;
       double cur_tempK = 0.0;
@@ -144316,9 +143775,6 @@ public final class Core {
       if( lagNb2 - outNBElement.value != 0 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInTenkanPeriod = optInTenkanPeriod;
-      sp.optInKijunPeriod = optInKijunPeriod;
-      sp.optInSenkouBPeriod = optInSenkouBPeriod;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.sub2 = sub2;
@@ -144332,7 +143788,7 @@ public final class Core {
    /* ichimokuOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    IchimokuStream ichimokuOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTenkanPeriod, int optInKijunPeriod, int optInSenkouBPeriod, MInteger outBegIdx, MInteger outNBElement, double outTenkanSen[], double outKijunSen[], double outSenkouSpanA[], double outSenkouSpanB[] )
    {
-      IchimokuStream sp = new IchimokuStream(this);
+      IchimokuStream sp = new IchimokuStream();
       RetCode retCode = ichimokuOpenImpl(sp, inHigh, inLow, startIdx, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outBegIdx, outNBElement, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -144347,7 +143803,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind ichimokuOpen (composition seam). */
    IchimokuStream ichimokuOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTenkanPeriod, int optInKijunPeriod, int optInSenkouBPeriod )
    {
-      IchimokuStream sp = new IchimokuStream(this);
+      IchimokuStream sp = new IchimokuStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outTenkanSen = new double[1];
@@ -144729,7 +144185,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class ImiStream {
-      private Core core;
       private int optInTimePeriod;
       private int winPos_i;
       private int winCap_i;
@@ -144739,7 +144194,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private ImiStream( Core core ) { this.core = core; }
+      private ImiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -144776,7 +144231,6 @@ public final class Core {
       }
 
       private ImiStream( ImiStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.winPos_i = other.winPos_i;
          this.winCap_i = other.winCap_i;
@@ -144810,7 +144264,7 @@ public final class Core {
             throw failure("IMI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inClose) )
             throw nonFiniteBar("IMI update", !Double.isFinite(inOpen) ? "inOpen" : "inClose");
-         core.imiStepImpl(this, inOpen, inClose);
+         Core.imiStepImpl(this, inOpen, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -144873,9 +144327,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -144887,7 +144339,7 @@ public final class Core {
          return new ImiStream(this);
       }
    }
-   private void imiStepImpl( ImiStream sp, double inOpen, double inClose )
+   private static void imiStepImpl( ImiStream sp, double inOpen, double inClose )
    {
       double upsum;
       double downsum;
@@ -144995,7 +144447,7 @@ public final class Core {
    /* imiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    ImiStream imiOpenAndFillInternal( double inOpen[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      ImiStream sp = new ImiStream(this);
+      ImiStream sp = new ImiStream();
       RetCode retCode = imiOpenImpl(sp, inOpen, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -145010,7 +144462,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind imiOpen (composition seam). */
    ImiStream imiOpenInternal( double inOpen[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      ImiStream sp = new ImiStream(this);
+      ImiStream sp = new ImiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -146404,6 +145856,7 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  083126 MF,CC  First version (issue #273).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122426 MF,CC  Fix #762. A price that has not moved is on all three bands.
  */
 
    /**
@@ -146496,14 +145949,20 @@ public final class Core {
    {
       RetCode retCode;
       int i;
+      int j;
+      int nbElement;
+      int rangeStep;
       int lookbackTotal;
       int emaLookback;
       int tpStartIdx;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
+      MInteger atrBegIdx = new MInteger();
       double tempReal;
       double middle;
+      double nbDev;
       double[] tempTP;
+      double[] tempMid;
       double[] tempATR;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -146564,17 +146023,22 @@ public final class Core {
       tempBegIdx.value = _xr0.begIdx();
       tempNbElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      /* The ATR consumes the price inputs before the moving average below writes
-       * the middle band, which may be aliased onto one of them.
-       */
       OutRange _xr1 = atr(startIdx, endIdx, inHigh, inLow, inClose, optInATRPeriod, tempATR);
-      tempBegIdx.value = _xr1.begIdx();
+      atrBegIdx.value = _xr1.begIdx();
       tempNbElement.value = _xr1.count();
       retCode = RetCode.SUCCESS;
+      /* The search below reads the close, so the average does not go into the output
+       * that is it.
+       */
+      if( inClose == outRealMiddleBand ) {
+         tempMid = tempTP;
+      } else {
+         tempMid = outRealMiddleBand;
+      }
       /* tempTP is bar-tpStartIdx relative, where startIdx is emaLookback under
        * either seed: the moving average's first output lands where the ATR's is.
        */
-      OutRange _xr2 = ema(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, outRealMiddleBand);
+      OutRange _xr2 = ema(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, tempMid);
       outBegIdx.value = _xr2.begIdx();
       outNBElement.value = _xr2.count();
       retCode = RetCode.SUCCESS;
@@ -146583,9 +146047,40 @@ public final class Core {
          return retCode ;
       }
       outBegIdx.value = startIdx;
-      for( i = 0; i < outNBElement.value; i += 1 ) {
+      /* Bands of no width, no range left and the average within rounding of the
+       * close: the price has not moved, and the bands are on it (#762). An average
+       * still catching up is not within rounding, and stays. The range fades by at
+       * most half a bar from a period of 2 up, so one bar in 16 tells whether the
+       * next 15 can be there.
+       */
+      rangeStep = (optInATRPeriod > 1) ? 16 : 1;
+      i = 0;
+      while( i < outNBElement.value ) {
+         if( tempATR[i] <= 0.000000001 * Math.abs(tempMid[i]) ) {
+            for( j = i; j < outNBElement.value && (j < i + rangeStep || tempATR[j] <= 0.00000000000001 * Math.abs(tempMid[j])); j += 1 ) {
+               if( tempATR[j] <= 0.00000000000001 * Math.abs(tempMid[j]) ) {
+                  middle = tempMid[j];
+                  tempReal = tempATR[j] * optInNbDev;
+                  if( middle + tempReal == middle - tempReal && Math.abs(middle - inClose[atrBegIdx.value + j]) <= 0.000000000004 * Math.abs(inClose[atrBegIdx.value + j]) ) {
+                     tempMid[j] = inClose[atrBegIdx.value + j];
+                     tempATR[j] = 0.0;
+                  }
+               }
+            }
+            i = j;
+         } else {
+            i += rangeStep;
+         }
+      }
+      if( tempMid != outRealMiddleBand ) {
+         System.arraycopy(tempMid, 0, outRealMiddleBand, 0, outNBElement.value * 1);
+      }
+      /* Read once: RyuJIT otherwise reloads both from the stack on every bar. */
+      nbElement = outNBElement.value;
+      nbDev = optInNbDev;
+      for( i = 0; i < nbElement; i += 1 ) {
          middle = outRealMiddleBand[i];
-         tempReal = tempATR[i] * optInNbDev;
+         tempReal = tempATR[i] * nbDev;
          outRealUpperBand[i] = middle + tempReal;
          outRealLowerBand[i] = middle - tempReal;
       }
@@ -146607,14 +146102,20 @@ public final class Core {
    {
       RetCode retCode;
       int i;
+      int j;
+      int nbElement;
+      int rangeStep;
       int lookbackTotal;
       int emaLookback;
       int tpStartIdx;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
+      MInteger atrBegIdx = new MInteger();
       double tempReal;
       double middle;
+      double nbDev;
       double[] tempTP;
+      double[] tempMid;
       double[] tempATR;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -146663,10 +146164,15 @@ public final class Core {
       tempNbElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
       OutRange _xr1 = atr(startIdx, endIdx, inHigh, inLow, inClose, optInATRPeriod, tempATR);
-      tempBegIdx.value = _xr1.begIdx();
+      atrBegIdx.value = _xr1.begIdx();
       tempNbElement.value = _xr1.count();
       retCode = RetCode.SUCCESS;
-      OutRange _xr2 = ema(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, outRealMiddleBand);
+      if( false ) {
+         tempMid = tempTP;
+      } else {
+         tempMid = outRealMiddleBand;
+      }
+      OutRange _xr2 = ema(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, tempMid);
       outBegIdx.value = _xr2.begIdx();
       outNBElement.value = _xr2.count();
       retCode = RetCode.SUCCESS;
@@ -146675,9 +146181,33 @@ public final class Core {
          return retCode ;
       }
       outBegIdx.value = startIdx;
-      for( i = 0; i < outNBElement.value; i += 1 ) {
+      rangeStep = (optInATRPeriod > 1) ? 16 : 1;
+      i = 0;
+      while( i < outNBElement.value ) {
+         if( tempATR[i] <= 0.000000001 * Math.abs(tempMid[i]) ) {
+            for( j = i; j < outNBElement.value && (j < i + rangeStep || tempATR[j] <= 0.00000000000001 * Math.abs(tempMid[j])); j += 1 ) {
+               if( tempATR[j] <= 0.00000000000001 * Math.abs(tempMid[j]) ) {
+                  middle = tempMid[j];
+                  tempReal = tempATR[j] * optInNbDev;
+                  if( middle + tempReal == middle - tempReal && Math.abs(middle - (double)inClose[atrBegIdx.value + j]) <= 0.000000000004 * Math.abs((double)inClose[atrBegIdx.value + j]) ) {
+                     tempMid[j] = (double)inClose[atrBegIdx.value + j];
+                     tempATR[j] = 0.0;
+                  }
+               }
+            }
+            i = j;
+         } else {
+            i += rangeStep;
+         }
+      }
+      if( tempMid != outRealMiddleBand ) {
+         System.arraycopy(tempMid, 0, outRealMiddleBand, 0, outNBElement.value * 1);
+      }
+      nbElement = outNBElement.value;
+      nbDev = optInNbDev;
+      for( i = 0; i < nbElement; i += 1 ) {
          middle = outRealMiddleBand[i];
-         tempReal = tempATR[i] * optInNbDev;
+         tempReal = tempATR[i] * nbDev;
          outRealUpperBand[i] = middle + tempReal;
          outRealLowerBand[i] = middle - tempReal;
       }
@@ -146870,6 +146400,8 @@ public final class Core {
    }
 /**** Streaming API *****/
 
+/* Using kc_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live KC stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#kc} over the same series.
@@ -146885,9 +146417,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class KcStream {
-      private Core core;
-      private int optInTimePeriod;
-      private int optInATRPeriod;
       private double optInNbDev;
       private double cur_outRealUpperBand;
       private double cur_outRealMiddleBand;
@@ -146898,7 +146427,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private KcStream( Core core ) { this.core = core; }
+      private KcStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -146935,9 +146464,6 @@ public final class Core {
       }
 
       private KcStream( KcStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInATRPeriod = other.optInATRPeriod;
          this.optInNbDev = other.optInNbDev;
          this.cur_outRealUpperBand = other.cur_outRealUpperBand;
          this.cur_outRealMiddleBand = other.cur_outRealMiddleBand;
@@ -146973,7 +146499,7 @@ public final class Core {
          requireArgument("KC update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("KC update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.kcStepImpl(this, inHigh, inLow, inClose);
+         Core.kcStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.realUpperBand = this.cur_outRealUpperBand;
          out.realMiddleBand = this.cur_outRealMiddleBand;
@@ -147009,6 +146535,12 @@ public final class Core {
          tempReal = cur_tempATR * sp.optInNbDev;
          cur_outRealUpperBand = middle + tempReal;
          cur_outRealLowerBand = middle - tempReal;
+         /* Combine map (batch tail, per bar). */
+         if( cur_outRealUpperBand == cur_outRealLowerBand && cur_tempATR <= 0.00000000000001 * Math.abs(cur_outRealMiddleBand) && Math.abs(cur_outRealMiddleBand - inClose) <= 0.000000000004 * Math.abs(inClose) ) {
+            cur_outRealUpperBand = inClose;
+            cur_outRealMiddleBand = inClose;
+            cur_outRealLowerBand = inClose;
+         }
          out.realUpperBand = cur_outRealUpperBand;
          out.realMiddleBand = cur_outRealMiddleBand;
          out.realLowerBand = cur_outRealLowerBand;
@@ -147029,9 +146561,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -147067,7 +146597,7 @@ public final class Core {
       /** Centre line minus the scaled Average True Range. */
       public double realLowerBand;
    }
-   private void kcStepImpl( KcStream sp, double inHigh, double inLow, double inClose )
+   private static void kcStepImpl( KcStream sp, double inHigh, double inLow, double inClose )
    {
       double middle = 0.0;
       double tempReal = 0.0;
@@ -147085,6 +146615,12 @@ public final class Core {
       tempReal = cur_tempATR * sp.optInNbDev;
       cur_outRealUpperBand = middle + tempReal;
       cur_outRealLowerBand = middle - tempReal;
+      /* Combine map (batch tail, per bar). */
+      if( cur_outRealUpperBand == cur_outRealLowerBand && cur_tempATR <= 0.00000000000001 * Math.abs(cur_outRealMiddleBand) && Math.abs(cur_outRealMiddleBand - inClose) <= 0.000000000004 * Math.abs(inClose) ) {
+         cur_outRealUpperBand = inClose;
+         cur_outRealMiddleBand = inClose;
+         cur_outRealLowerBand = inClose;
+      }
       sp.cur_outRealUpperBand = cur_outRealUpperBand;
       sp.cur_outRealMiddleBand = cur_outRealMiddleBand;
       sp.cur_outRealLowerBand = cur_outRealLowerBand;
@@ -147098,6 +146634,7 @@ public final class Core {
       int tpStartIdx;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
+      MInteger atrBegIdx = new MInteger();
       double tempReal = 0;
       double middle = 0;
       double[] tempTP;
@@ -147138,6 +146675,7 @@ public final class Core {
       double[] sc_outRealLowerBand = outStride == 1 ? outRealLowerBand : new double[historyLen];
       int lagNb0 = 0;
       int lagNb1 = 0;
+      int lagNb2 = 0;
       emaLookback = emaLookback(optInTimePeriod);
       lookbackTotal = kcLookback(optInTimePeriod, optInATRPeriod, optInNbDev);
       /* Nothing to produce: the range ends before the lookback. Return before
@@ -147169,19 +146707,17 @@ public final class Core {
       }
       tempTP = new double[(int)((endIdx - tpStartIdx + 1) * 1)];
       tempATR = new double[(int)((endIdx - startIdx + 1) * 1)];
+      lagNb0 = endIdx + 1;
       /* Sub-stream 0: typprice over `inHigh, inLow, inClose`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       TyppriceStream sub0 = typpriceOpenAndFillInternal(inHigh, inLow, inClose, tpStartIdx, tempBegIdx, tempNbElement, tempTP);
       retCode = RetCode.SUCCESS;
-      lagNb0 = tempNbElement.value;
-      /* The ATR consumes the price inputs before the moving average below writes
-       * the middle band, which may be aliased onto one of them.
-       */
+      lagNb1 = tempNbElement.value;
       /* Sub-stream 1: atr over `inHigh, inLow, inClose`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
-      AtrStream sub1 = atrOpenAndFillInternal(inHigh, inLow, inClose, startIdx, optInATRPeriod, tempBegIdx, tempNbElement, tempATR);
+      AtrStream sub1 = atrOpenAndFillInternal(inHigh, inLow, inClose, startIdx, optInATRPeriod, atrBegIdx, tempNbElement, tempATR);
       retCode = RetCode.SUCCESS;
-      lagNb1 = tempNbElement.value;
+      lagNb2 = tempNbElement.value;
       /* tempTP is bar-tpStartIdx relative, where startIdx is emaLookback under
        * either seed: the moving average's first output lands where the ATR's is.
        */
@@ -147189,7 +146725,7 @@ public final class Core {
        * sub-call's own startIdx (the seeding point). */
       EmaStream sub2 = emaOpenAndFillInternal(java.util.Arrays.copyOfRange(tempTP, 0, (endIdx - tpStartIdx) + 1), emaLookback, optInTimePeriod, outBegIdx, outNBElement, sc_outRealMiddleBand);
       retCode = RetCode.SUCCESS;
-      if( lagNb0 - 1 - (endIdx - tpStartIdx) != 0 ) {
+      if( lagNb1 - 1 - (endIdx - tpStartIdx) != 0 ) {
          return RetCode.INTERNAL_ERROR;
       }
       if( outNBElement.value == 0 ) {
@@ -147200,7 +146736,7 @@ public final class Core {
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      if( lagNb1 - outNBElement.value != 0 ) {
+      if( lagNb2 - outNBElement.value != 0 ) {
          return RetCode.INTERNAL_ERROR;
       }
       for( i = 0; i < outNBElement.value; i += 1 ) {
@@ -147209,12 +146745,27 @@ public final class Core {
          sc_outRealUpperBand[i] = middle + tempReal;
          sc_outRealLowerBand[i] = middle - tempReal;
       }
+      /* The base's test, the width first: it costs a bar of a moving price least. */
+      if( outNBElement.value < 1 ) {
+         return RetCode.INSUFFICIENT_HISTORY;
+      }
+      if( lagNb2 - outNBElement.value != 0 ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      if( lagNb0 - outNBElement.value - atrBegIdx.value != 0 ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      for( i = 0; i < outNBElement.value; i += 1 ) {
+         if( sc_outRealUpperBand[i] == sc_outRealLowerBand[i] && tempATR[i] <= 0.00000000000001 * Math.abs(sc_outRealMiddleBand[i]) && Math.abs(sc_outRealMiddleBand[i] - inClose[atrBegIdx.value + i]) <= 0.000000000004 * Math.abs(inClose[atrBegIdx.value + i]) ) {
+            sc_outRealUpperBand[i] = inClose[atrBegIdx.value + i];
+            sc_outRealMiddleBand[i] = inClose[atrBegIdx.value + i];
+            sc_outRealLowerBand[i] = inClose[atrBegIdx.value + i];
+         }
+      }
       /* Capture the live producer state + sub handles. */
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInATRPeriod = optInATRPeriod;
       sp.optInNbDev = optInNbDev;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
@@ -147227,7 +146778,7 @@ public final class Core {
    /* kcOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    KcStream kcOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, int optInATRPeriod, double optInNbDev, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
    {
-      KcStream sp = new KcStream(this);
+      KcStream sp = new KcStream();
       RetCode retCode = kcOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInATRPeriod, optInNbDev, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -147242,7 +146793,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind kcOpen (composition seam). */
    KcStream kcOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, int optInATRPeriod, double optInNbDev )
    {
-      KcStream sp = new KcStream(this);
+      KcStream sp = new KcStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outRealUpperBand = new double[1];
@@ -147796,12 +147347,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class KdjStream {
-      private Core core;
-      private int optInFastK_Period;
-      private int optInSlowK_Period;
-      private MAType optInSlowK_MAType;
-      private int optInSlowD_Period;
-      private MAType optInSlowD_MAType;
       private double cur_outK;
       private double cur_outD;
       private double cur_outJ;
@@ -147809,7 +147354,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private KdjStream( Core core ) { this.core = core; }
+      private KdjStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -147846,12 +147391,6 @@ public final class Core {
       }
 
       private KdjStream( KdjStream other ) {
-         this.core = other.core;
-         this.optInFastK_Period = other.optInFastK_Period;
-         this.optInSlowK_Period = other.optInSlowK_Period;
-         this.optInSlowK_MAType = other.optInSlowK_MAType;
-         this.optInSlowD_Period = other.optInSlowD_Period;
-         this.optInSlowD_MAType = other.optInSlowD_MAType;
          this.cur_outK = other.cur_outK;
          this.cur_outD = other.cur_outD;
          this.cur_outJ = other.cur_outJ;
@@ -147884,7 +147423,7 @@ public final class Core {
          requireArgument("KDJ update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("KDJ update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.kdjStepImpl(this, inHigh, inLow, inClose);
+         Core.kdjStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.k = this.cur_outK;
          out.d = this.cur_outD;
@@ -147936,9 +147475,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -147974,7 +147511,7 @@ public final class Core {
       /** Divergence line, three parts K less two parts D. */
       public double j;
    }
-   private void kdjStepImpl( KdjStream sp, double inHigh, double inLow, double inClose )
+   private static void kdjStepImpl( KdjStream sp, double inHigh, double inLow, double inClose )
    {
       double cur_outK = 0.0;
       double cur_outD = 0.0;
@@ -148066,11 +147603,6 @@ public final class Core {
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInFastK_Period = optInFastK_Period;
-      sp.optInSlowK_Period = optInSlowK_Period;
-      sp.optInSlowK_MAType = optInSlowK_MAType;
-      sp.optInSlowD_Period = optInSlowD_Period;
-      sp.optInSlowD_MAType = optInSlowD_MAType;
       sp.sub0 = sub0;
       sp.cur_outK = sc_outK[outNBElement.value - 1];
       sp.cur_outD = sc_outD[outNBElement.value - 1];
@@ -148080,7 +147612,7 @@ public final class Core {
    /* kdjOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    KdjStream kdjOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType, MInteger outBegIdx, MInteger outNBElement, double outK[], double outD[], double outJ[] )
    {
-      KdjStream sp = new KdjStream(this);
+      KdjStream sp = new KdjStream();
       RetCode retCode = kdjOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outK, outD, outJ, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -148095,7 +147627,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind kdjOpen (composition seam). */
    KdjStream kdjOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType )
    {
-      KdjStream sp = new KdjStream(this);
+      KdjStream sp = new KdjStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outK = new double[1];
@@ -150990,11 +150522,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class KstStream {
-      private Core core;
-      private int optInROC1Period;
-      private int optInROC2Period;
-      private int optInROC3Period;
-      private int optInROC4Period;
       private int optInSMA1Period;
       private int optInSMA2Period;
       private int optInSMA3Period;
@@ -151050,7 +150577,7 @@ public final class Core {
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private KstStream( Core core ) { this.core = core; }
+      private KstStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -151090,11 +150617,6 @@ public final class Core {
       }
 
       private KstStream( KstStream other ) {
-         this.core = other.core;
-         this.optInROC1Period = other.optInROC1Period;
-         this.optInROC2Period = other.optInROC2Period;
-         this.optInROC3Period = other.optInROC3Period;
-         this.optInROC4Period = other.optInROC4Period;
          this.optInSMA1Period = other.optInSMA1Period;
          this.optInSMA2Period = other.optInSMA2Period;
          this.optInSMA3Period = other.optInSMA3Period;
@@ -151170,7 +150692,7 @@ public final class Core {
       public void update( double inReal, KstOut out ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inReal) ) {
             requireArgument("KST update", "out", out);
-            core.kstStepImpl(this, inReal);
+            Core.kstStepImpl(this, inReal);
             this.outRangeCount++;
          } else {
             updateEvent(inReal, out);
@@ -151215,7 +150737,7 @@ public final class Core {
          requireArgument("KST update", "out", out);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("KST update", "inReal");
-         core.kstStepImpl(this, inReal);
+         Core.kstStepImpl(this, inReal);
          this.outRangeCount++;
          runEvents();
       }
@@ -151317,9 +150839,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -151668,7 +151188,7 @@ public final class Core {
       return t0 + t1 + (t2 + t3);
    }
 
-   private void kstStepImpl( KstStream sp, double inReal )
+   private static void kstStepImpl( KstStream sp, double inReal )
    {
       double prior;
       double roc;
@@ -152661,10 +152181,6 @@ public final class Core {
       if( capCb_sigRing > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInROC1Period = optInROC1Period;
-      sp.optInROC2Period = optInROC2Period;
-      sp.optInROC3Period = optInROC3Period;
-      sp.optInROC4Period = optInROC4Period;
       sp.optInSMA1Period = optInSMA1Period;
       sp.optInSMA2Period = optInSMA2Period;
       sp.optInSMA3Period = optInSMA3Period;
@@ -152719,7 +152235,7 @@ public final class Core {
    /* kstOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    KstStream kstOpenAndFillInternal( double inReal[], int startIdx, int optInROC1Period, int optInROC2Period, int optInROC3Period, int optInROC4Period, int optInSMA1Period, int optInSMA2Period, int optInSMA3Period, int optInSMA4Period, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outKST[], double outKSTSignal[] )
    {
-      KstStream sp = new KstStream(this);
+      KstStream sp = new KstStream();
       RetCode retCode = kstOpenImpl(sp, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, outKST, outKSTSignal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -152735,7 +152251,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind kstOpen (composition seam). */
    KstStream kstOpenInternal( double inReal[], int startIdx, int optInROC1Period, int optInROC2Period, int optInROC3Period, int optInROC4Period, int optInSMA1Period, int optInSMA2Period, int optInSMA3Period, int optInSMA4Period, int optInSignalPeriod )
    {
-      KstStream sp = new KstStream(this);
+      KstStream sp = new KstStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outKST = new double[1];
@@ -153638,18 +153154,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class KstextStream {
-      private Core core;
-      private int optInROC1Period;
-      private int optInROC2Period;
-      private int optInROC3Period;
-      private int optInROC4Period;
-      private int optInMA1Period;
-      private int optInMA2Period;
-      private int optInMA3Period;
-      private int optInMA4Period;
-      private int optInSignalPeriod;
-      private MAType optInROCMAType;
-      private MAType optInSignalMAType;
       private double cur_outKST;
       private double cur_outKSTSignal;
       private RocStream sub0;
@@ -153664,7 +153168,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private KstextStream( Core core ) { this.core = core; }
+      private KstextStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -153701,18 +153205,6 @@ public final class Core {
       }
 
       private KstextStream( KstextStream other ) {
-         this.core = other.core;
-         this.optInROC1Period = other.optInROC1Period;
-         this.optInROC2Period = other.optInROC2Period;
-         this.optInROC3Period = other.optInROC3Period;
-         this.optInROC4Period = other.optInROC4Period;
-         this.optInMA1Period = other.optInMA1Period;
-         this.optInMA2Period = other.optInMA2Period;
-         this.optInMA3Period = other.optInMA3Period;
-         this.optInMA4Period = other.optInMA4Period;
-         this.optInSignalPeriod = other.optInSignalPeriod;
-         this.optInROCMAType = other.optInROCMAType;
-         this.optInSignalMAType = other.optInSignalMAType;
          this.cur_outKST = other.cur_outKST;
          this.cur_outKSTSignal = other.cur_outKSTSignal;
          this.sub0 = new RocStream(other.sub0);
@@ -153752,7 +153244,7 @@ public final class Core {
          requireArgument("KSTEXT update", "out", out);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("KSTEXT update", "inReal");
-         core.kstextStepImpl(this, inReal);
+         Core.kstextStepImpl(this, inReal);
          this.outRangeCount++;
          out.kst = this.cur_outKST;
          out.kstSignal = this.cur_outKSTSignal;
@@ -153810,9 +153302,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -153846,7 +153336,7 @@ public final class Core {
       /** Signal line: MA of the line. */
       public double kstSignal;
    }
-   private void kstextStepImpl( KstextStream sp, double inReal )
+   private static void kstextStepImpl( KstextStream sp, double inReal )
    {
       double cur_kstBuffer = 0.0;
       double cur_tempBuffer = 0.0;
@@ -154126,17 +153616,6 @@ public final class Core {
       if( lagNb4 - outNBElement.value != 0 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInROC1Period = optInROC1Period;
-      sp.optInROC2Period = optInROC2Period;
-      sp.optInROC3Period = optInROC3Period;
-      sp.optInROC4Period = optInROC4Period;
-      sp.optInMA1Period = optInMA1Period;
-      sp.optInMA2Period = optInMA2Period;
-      sp.optInMA3Period = optInMA3Period;
-      sp.optInMA4Period = optInMA4Period;
-      sp.optInSignalPeriod = optInSignalPeriod;
-      sp.optInROCMAType = optInROCMAType;
-      sp.optInSignalMAType = optInSignalMAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.sub2 = sub2;
@@ -154153,7 +153632,7 @@ public final class Core {
    /* kstextOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    KstextStream kstextOpenAndFillInternal( double inReal[], int startIdx, int optInROC1Period, int optInROC2Period, int optInROC3Period, int optInROC4Period, int optInMA1Period, int optInMA2Period, int optInMA3Period, int optInMA4Period, int optInSignalPeriod, MAType optInROCMAType, MAType optInSignalMAType, MInteger outBegIdx, MInteger outNBElement, double outKST[], double outKSTSignal[] )
    {
-      KstextStream sp = new KstextStream(this);
+      KstextStream sp = new KstextStream();
       RetCode retCode = kstextOpenImpl(sp, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outBegIdx, outNBElement, outKST, outKSTSignal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -154168,7 +153647,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind kstextOpen (composition seam). */
    KstextStream kstextOpenInternal( double inReal[], int startIdx, int optInROC1Period, int optInROC2Period, int optInROC3Period, int optInROC4Period, int optInMA1Period, int optInMA2Period, int optInMA3Period, int optInMA4Period, int optInSignalPeriod, MAType optInROCMAType, MAType optInSignalMAType )
    {
-      KstextStream sp = new KstextStream(this);
+      KstextStream sp = new KstextStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outKST = new double[1];
@@ -154808,8 +154287,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class KurtosisStream {
-      private Core core;
-      private int optInTimePeriod;
       private double shift;
       private double total1;
       private double total2;
@@ -154833,7 +154310,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private KurtosisStream( Core core ) { this.core = core; }
+      private KurtosisStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -154870,8 +154347,6 @@ public final class Core {
       }
 
       private KurtosisStream( KurtosisStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.shift = other.shift;
          this.total1 = other.total1;
          this.total2 = other.total2;
@@ -154919,7 +154394,7 @@ public final class Core {
             throw failure("KURTOSIS update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("KURTOSIS update", "inReal");
-         core.kurtosisStepImpl(this, inReal);
+         Core.kurtosisStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -155069,9 +154544,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -155083,7 +154556,7 @@ public final class Core {
          return new KurtosisStream(this);
       }
    }
-   private void kurtosisStepImpl( KurtosisStream sp, double inReal )
+   private static void kurtosisStepImpl( KurtosisStream sp, double inReal )
    {
       double tempReal;
       double dev;
@@ -155402,7 +154875,6 @@ public final class Core {
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.shift = shift;
       sp.total1 = total1;
       sp.total2 = total2;
@@ -155730,7 +155202,6 @@ public final class Core {
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.shift = shift;
       sp.total1 = total1;
       sp.total2 = total2;
@@ -155756,7 +155227,7 @@ public final class Core {
    /* kurtosisOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    KurtosisStream kurtosisOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      KurtosisStream sp = new KurtosisStream(this);
+      KurtosisStream sp = new KurtosisStream();
       RetCode retCode = kurtosisOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -155771,7 +155242,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind kurtosisOpen (composition seam). */
    KurtosisStream kurtosisOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      KurtosisStream sp = new KurtosisStream(this);
+      KurtosisStream sp = new KurtosisStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -156514,10 +155985,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class KvoStream {
-      private Core core;
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
-      private int optInSignalPeriod;
       private double kFast;
       private double kSlow;
       private double kSignal;
@@ -156536,7 +156003,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private KvoStream( Core core ) { this.core = core; }
+      private KvoStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -156573,10 +156040,6 @@ public final class Core {
       }
 
       private KvoStream( KvoStream other ) {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInSignalPeriod = other.optInSignalPeriod;
          this.kFast = other.kFast;
          this.kSlow = other.kSlow;
          this.kSignal = other.kSignal;
@@ -156620,7 +156083,7 @@ public final class Core {
          requireArgument("KVO update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("KVO update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : !Double.isFinite(inClose) ? "inClose" : "inVolume");
-         core.kvoStepImpl(this, inHigh, inLow, inClose, inVolume);
+         Core.kvoStepImpl(this, inHigh, inLow, inClose, inVolume);
          this.outRangeCount++;
          out.kvo = this.cur_outKVO;
          out.kvoSignal = this.cur_outKVOSignal;
@@ -156693,9 +156156,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -156729,7 +156190,7 @@ public final class Core {
       /** Trigger line, an exponential average of the oscillator. */
       public double kvoSignal;
    }
-   private void kvoStepImpl( KvoStream sp, double inHigh, double inLow, double inClose, double inVolume )
+   private static void kvoStepImpl( KvoStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
       double hlc;
       double dmToday;
@@ -156966,9 +156427,6 @@ public final class Core {
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInSignalPeriod = optInSignalPeriod;
       sp.kFast = kFast;
       sp.kSlow = kSlow;
       sp.kSignal = kSignal;
@@ -156989,7 +156447,7 @@ public final class Core {
    /* kvoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    KvoStream kvoOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outKVO[], double outKVOSignal[] )
    {
-      KvoStream sp = new KvoStream(this);
+      KvoStream sp = new KvoStream();
       RetCode retCode = kvoOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outKVO, outKVOSignal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -157004,7 +156462,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind kvoOpen (composition seam). */
    KvoStream kvoOpenInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod )
    {
-      KvoStream sp = new KvoStream(this);
+      KvoStream sp = new KvoStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outKVO = new double[1];
@@ -157568,7 +157026,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class LinearregStream {
-      private Core core;
       private int optInTimePeriod;
       private int lookbackTotal;
       private int trailingIdx;
@@ -157587,7 +157044,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private LinearregStream( Core core ) { this.core = core; }
+      private LinearregStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -157624,7 +157081,6 @@ public final class Core {
       }
 
       private LinearregStream( LinearregStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.trailingIdx = other.trailingIdx;
@@ -157667,7 +157123,7 @@ public final class Core {
             throw failure("LINEARREG update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("LINEARREG update", "inReal");
-         core.linearregStepImpl(this, inReal);
+         Core.linearregStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -157798,9 +157254,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -157812,7 +157266,7 @@ public final class Core {
          return new LinearregStream(this);
       }
    }
-   private void linearregStepImpl( LinearregStream sp, double inReal )
+   private static void linearregStepImpl( LinearregStream sp, double inReal )
    {
       double m;
       double b;
@@ -158128,7 +157582,7 @@ public final class Core {
    /* linearregOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    LinearregStream linearregOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      LinearregStream sp = new LinearregStream(this);
+      LinearregStream sp = new LinearregStream();
       RetCode retCode = linearregOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -158143,7 +157597,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind linearregOpen (composition seam). */
    LinearregStream linearregOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      LinearregStream sp = new LinearregStream(this);
+      LinearregStream sp = new LinearregStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -158694,7 +158148,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class LinearregAngleStream {
-      private Core core;
       private int optInTimePeriod;
       private int lookbackTotal;
       private int trailingIdx;
@@ -158713,7 +158166,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private LinearregAngleStream( Core core ) { this.core = core; }
+      private LinearregAngleStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -158750,7 +158203,6 @@ public final class Core {
       }
 
       private LinearregAngleStream( LinearregAngleStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.trailingIdx = other.trailingIdx;
@@ -158793,7 +158245,7 @@ public final class Core {
             throw failure("LINEARREG_ANGLE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("LINEARREG_ANGLE update", "inReal");
-         core.linearregAngleStepImpl(this, inReal);
+         Core.linearregAngleStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -158922,9 +158374,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -158936,7 +158386,7 @@ public final class Core {
          return new LinearregAngleStream(this);
       }
    }
-   private void linearregAngleStepImpl( LinearregAngleStream sp, double inReal )
+   private static void linearregAngleStepImpl( LinearregAngleStream sp, double inReal )
    {
       double m;
       int windowStart;
@@ -159247,7 +158697,7 @@ public final class Core {
    /* linearregAngleOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    LinearregAngleStream linearregAngleOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      LinearregAngleStream sp = new LinearregAngleStream(this);
+      LinearregAngleStream sp = new LinearregAngleStream();
       RetCode retCode = linearregAngleOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -159262,7 +158712,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind linearregAngleOpen (composition seam). */
    LinearregAngleStream linearregAngleOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      LinearregAngleStream sp = new LinearregAngleStream(this);
+      LinearregAngleStream sp = new LinearregAngleStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -159806,7 +159256,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class LinearregInterceptStream {
-      private Core core;
       private int optInTimePeriod;
       private int lookbackTotal;
       private int trailingIdx;
@@ -159825,7 +159274,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private LinearregInterceptStream( Core core ) { this.core = core; }
+      private LinearregInterceptStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -159862,7 +159311,6 @@ public final class Core {
       }
 
       private LinearregInterceptStream( LinearregInterceptStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.trailingIdx = other.trailingIdx;
@@ -159905,7 +159353,7 @@ public final class Core {
             throw failure("LINEARREG_INTERCEPT update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("LINEARREG_INTERCEPT update", "inReal");
-         core.linearregInterceptStepImpl(this, inReal);
+         Core.linearregInterceptStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -160034,9 +159482,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -160048,7 +159494,7 @@ public final class Core {
          return new LinearregInterceptStream(this);
       }
    }
-   private void linearregInterceptStepImpl( LinearregInterceptStream sp, double inReal )
+   private static void linearregInterceptStepImpl( LinearregInterceptStream sp, double inReal )
    {
       double m;
       int windowStart;
@@ -160359,7 +159805,7 @@ public final class Core {
    /* linearregInterceptOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    LinearregInterceptStream linearregInterceptOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      LinearregInterceptStream sp = new LinearregInterceptStream(this);
+      LinearregInterceptStream sp = new LinearregInterceptStream();
       RetCode retCode = linearregInterceptOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -160374,7 +159820,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind linearregInterceptOpen (composition seam). */
    LinearregInterceptStream linearregInterceptOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      LinearregInterceptStream sp = new LinearregInterceptStream(this);
+      LinearregInterceptStream sp = new LinearregInterceptStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -160914,7 +160360,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class LinearregSlopeStream {
-      private Core core;
       private int optInTimePeriod;
       private int lookbackTotal;
       private int trailingIdx;
@@ -160933,7 +160378,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private LinearregSlopeStream( Core core ) { this.core = core; }
+      private LinearregSlopeStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -160970,7 +160415,6 @@ public final class Core {
       }
 
       private LinearregSlopeStream( LinearregSlopeStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.trailingIdx = other.trailingIdx;
@@ -161013,7 +160457,7 @@ public final class Core {
             throw failure("LINEARREG_SLOPE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("LINEARREG_SLOPE update", "inReal");
-         core.linearregSlopeStepImpl(this, inReal);
+         Core.linearregSlopeStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -161140,9 +160584,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -161154,7 +160596,7 @@ public final class Core {
          return new LinearregSlopeStream(this);
       }
    }
-   private void linearregSlopeStepImpl( LinearregSlopeStream sp, double inReal )
+   private static void linearregSlopeStepImpl( LinearregSlopeStream sp, double inReal )
    {
       int windowStart;
       double tempValue1;
@@ -161460,7 +160902,7 @@ public final class Core {
    /* linearregSlopeOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    LinearregSlopeStream linearregSlopeOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      LinearregSlopeStream sp = new LinearregSlopeStream(this);
+      LinearregSlopeStream sp = new LinearregSlopeStream();
       RetCode retCode = linearregSlopeOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -161475,7 +160917,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind linearregSlopeOpen (composition seam). */
    LinearregSlopeStream linearregSlopeOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      LinearregSlopeStream sp = new LinearregSlopeStream(this);
+      LinearregSlopeStream sp = new LinearregSlopeStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -161751,12 +161193,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class LnStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private LnStream( Core core ) { this.core = core; }
+      private LnStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -161793,7 +161234,6 @@ public final class Core {
       }
 
       private LnStream( LnStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -161822,7 +161262,7 @@ public final class Core {
             throw failure("LN update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("LN update", "inReal");
-         core.lnStepImpl(this, inReal);
+         Core.lnStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -161856,9 +161296,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -161870,7 +161308,7 @@ public final class Core {
          return new LnStream(this);
       }
    }
-   private void lnStepImpl( LnStream sp, double inReal )
+   private static void lnStepImpl( LnStream sp, double inReal )
    {
       sp.cur_outReal = Math.log(inReal);
    }
@@ -161900,7 +161338,7 @@ public final class Core {
    /* lnOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    LnStream lnOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      LnStream sp = new LnStream(this);
+      LnStream sp = new LnStream();
       RetCode retCode = lnOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -161915,7 +161353,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind lnOpen (composition seam). */
    LnStream lnOpenInternal( double inReal[], int startIdx )
    {
-      LnStream sp = new LnStream(this);
+      LnStream sp = new LnStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -162187,12 +161625,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class Log10Stream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private Log10Stream( Core core ) { this.core = core; }
+      private Log10Stream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -162229,7 +161666,6 @@ public final class Core {
       }
 
       private Log10Stream( Log10Stream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -162258,7 +161694,7 @@ public final class Core {
             throw failure("LOG10 update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("LOG10 update", "inReal");
-         core.log10StepImpl(this, inReal);
+         Core.log10StepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -162292,9 +161728,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -162306,7 +161740,7 @@ public final class Core {
          return new Log10Stream(this);
       }
    }
-   private void log10StepImpl( Log10Stream sp, double inReal )
+   private static void log10StepImpl( Log10Stream sp, double inReal )
    {
       sp.cur_outReal = Math.log10(inReal);
    }
@@ -162336,7 +161770,7 @@ public final class Core {
    /* log10OpenAndFill anchored at startIdx — the composed-open fusion seam. */
    Log10Stream log10OpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      Log10Stream sp = new Log10Stream(this);
+      Log10Stream sp = new Log10Stream();
       RetCode retCode = log10OpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -162351,7 +161785,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind log10Open (composition seam). */
    Log10Stream log10OpenInternal( double inReal[], int startIdx )
    {
-      Log10Stream sp = new Log10Stream(this);
+      Log10Stream sp = new Log10Stream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -162852,8 +162286,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class LrsiStream {
-      private Core core;
-      private double optInGamma;
       private double prevL0;
       private double pole;
       private double prevL1;
@@ -162864,7 +162296,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private LrsiStream( Core core ) { this.core = core; }
+      private LrsiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -162901,8 +162333,6 @@ public final class Core {
       }
 
       private LrsiStream( LrsiStream other ) {
-         this.core = other.core;
-         this.optInGamma = other.optInGamma;
          this.prevL0 = other.prevL0;
          this.pole = other.pole;
          this.prevL1 = other.prevL1;
@@ -162937,7 +162367,7 @@ public final class Core {
             throw failure("LRSI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("LRSI update", "inReal");
-         core.lrsiStepImpl(this, inReal);
+         Core.lrsiStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -163010,9 +162440,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -163024,7 +162452,7 @@ public final class Core {
          return new LrsiStream(this);
       }
    }
-   private void lrsiStepImpl( LrsiStream sp, double inReal )
+   private static void lrsiStepImpl( LrsiStream sp, double inReal )
    {
       double x0;
       double l0;
@@ -163179,7 +162607,6 @@ public final class Core {
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInGamma = optInGamma;
       sp.prevL0 = prevL0;
       sp.pole = pole;
       sp.prevL1 = prevL1;
@@ -163192,7 +162619,7 @@ public final class Core {
    /* lrsiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    LrsiStream lrsiOpenAndFillInternal( double inReal[], int startIdx, double optInGamma, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      LrsiStream sp = new LrsiStream(this);
+      LrsiStream sp = new LrsiStream();
       RetCode retCode = lrsiOpenImpl(sp, inReal, startIdx, optInGamma, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -163207,7 +162634,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind lrsiOpen (composition seam). */
    LrsiStream lrsiOpenInternal( double inReal[], int startIdx, double optInGamma )
    {
-      LrsiStream sp = new LrsiStream(this);
+      LrsiStream sp = new LrsiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -163917,8 +163344,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MaStream {
-      private Core core;
-      private int optInTimePeriod;
       private MAType optInMAType;
       private double cur_outReal;
       // The sub-stream optInMAType picked at open, and its arm's tag, which every
@@ -163928,7 +163353,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int left;
 
-      private MaStream( Core core ) { this.core = core; }
+      private MaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -163965,8 +163390,6 @@ public final class Core {
       }
 
       private MaStream( MaStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInMAType = other.optInMAType;
          this.cur_outReal = other.cur_outReal;
          this.arm = other.arm;
@@ -164054,7 +163477,7 @@ public final class Core {
             throw failure("MA update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MA update", "inReal");
-         double value = core.maStepImpl(this, inReal);
+         double value = Core.maStepImpl(this, inReal);
          this.left--;
          return value;
       }
@@ -164143,9 +163566,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -164157,7 +163578,7 @@ public final class Core {
          return new MaStream(this);
       }
    }
-   private double maStepImpl( MaStream sp, double inReal )
+   private static double maStepImpl( MaStream sp, double inReal )
    {
       Object sub = sp.sub;
       switch( sp.arm )
@@ -164190,7 +163611,7 @@ public final class Core {
          return maStepImplRest(sp, inReal);
       }
    }
-   private double maStepImplRest( MaStream sp, double inReal )
+   private static double maStepImplRest( MaStream sp, double inReal )
    {
       Object sub = sp.sub;
       switch( sp.arm )
@@ -164290,7 +163711,6 @@ public final class Core {
          if( historyLen < maLookback(optInTimePeriod, optInMAType) + 1 ) {
             return RetCode.INSUFFICIENT_HISTORY;
          }
-         sp.optInTimePeriod = optInTimePeriod;
          sp.optInMAType = optInMAType;
          sp.sub = null;
          sp.arm = -1;
@@ -164453,7 +163873,6 @@ public final class Core {
       default:
          return RetCode.BAD_PARAM;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInMAType = optInMAType;
       return RetCode.SUCCESS;
    }
@@ -164481,7 +163900,6 @@ public final class Core {
          if( historyLen < maLookback(optInTimePeriod, optInMAType) + 1 ) {
             return RetCode.INSUFFICIENT_HISTORY;
          }
-         sp.optInTimePeriod = optInTimePeriod;
          sp.optInMAType = optInMAType;
          sp.sub = null;
          sp.arm = -1;
@@ -164643,7 +164061,6 @@ public final class Core {
       default:
          return RetCode.BAD_PARAM;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInMAType = optInMAType;
       return RetCode.SUCCESS;
    }
@@ -164668,7 +164085,6 @@ public final class Core {
          if( historyLen < maLookback(optInTimePeriod, optInMAType) + 1 ) {
             return RetCode.INSUFFICIENT_HISTORY;
          }
-         sp.optInTimePeriod = optInTimePeriod;
          sp.optInMAType = optInMAType;
          sp.sub = null;
          sp.arm = -1;
@@ -164802,14 +164218,13 @@ public final class Core {
       default:
          return RetCode.BAD_PARAM;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInMAType = optInMAType;
       return RetCode.SUCCESS;
    }
    /* Internal startIdx-anchored open behind maOpen (composition seam). */
    MaStream maOpenInternal( double inReal[], int startIdx, int optInTimePeriod, MAType optInMAType )
    {
-      MaStream sp = new MaStream(this);
+      MaStream sp = new MaStream();
       RetCode retCode = maOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType);
       if( retCode == RetCode.SUCCESS ) {
          return sp;
@@ -164855,7 +164270,7 @@ public final class Core {
       requireArgument("MA openAndFill", "optInMAType", optInMAType);
       int guardOutLen = openFillCount("MA openAndFill", inReal.length, maLookback(optInTimePeriod, optInMAType));
       requireLength("MA openAndFill", "outReal", outReal, guardOutLen);
-      MaStream sp = new MaStream(this);
+      MaStream sp = new MaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       RetCode retCode = maOpenAndFillImpl(sp, inReal, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal);
@@ -164872,7 +164287,7 @@ public final class Core {
    /* maOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MaStream maOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MaStream sp = new MaStream(this);
+      MaStream sp = new MaStream();
       RetCode retCode = maOpenAndFillInternalImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.left = INDEX_MAX + 1 - sp.outRangeBegIdx - outNBElement.value;
@@ -166935,13 +166350,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MacdextStream {
-      private Core core;
-      private int optInFastPeriod;
-      private MAType optInFastMAType;
-      private int optInSlowPeriod;
-      private MAType optInSlowMAType;
-      private int optInSignalPeriod;
-      private MAType optInSignalMAType;
       private double cur_outMACD;
       private double cur_outMACDSignal;
       private double cur_outMACDHist;
@@ -166952,7 +166360,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MacdextStream( Core core ) { this.core = core; }
+      private MacdextStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -166989,13 +166397,6 @@ public final class Core {
       }
 
       private MacdextStream( MacdextStream other ) {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInFastMAType = other.optInFastMAType;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInSlowMAType = other.optInSlowMAType;
-         this.optInSignalPeriod = other.optInSignalPeriod;
-         this.optInSignalMAType = other.optInSignalMAType;
          this.cur_outMACD = other.cur_outMACD;
          this.cur_outMACDSignal = other.cur_outMACDSignal;
          this.cur_outMACDHist = other.cur_outMACDHist;
@@ -167038,7 +166439,7 @@ public final class Core {
             this.cur_outMACDSignal = armOut.macdSignal;
             this.cur_outMACDHist = armOut.macdHist;
          } else {
-            core.macdextStepImpl(this, inReal);
+            Core.macdextStepImpl(this, inReal);
          }
          this.outRangeCount++;
          out.macd = this.cur_outMACD;
@@ -167101,9 +166502,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -167139,7 +166538,7 @@ public final class Core {
       /** Histogram: MACD minus signal. */
       public double macdHist;
    }
-   private void macdextStepImpl( MacdextStream sp, double inReal )
+   private static void macdextStepImpl( MacdextStream sp, double inReal )
    {
       double cur_slowMABuffer = 0.0;
       double cur_fastMABuffer = 0.0;
@@ -167168,12 +166567,6 @@ public final class Core {
          outNBElement.value = arm.outRange().count();
       }
       sp.arm = arm;
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInFastMAType = optInFastMAType;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInSlowMAType = optInSlowMAType;
-      sp.optInSignalPeriod = optInSignalPeriod;
-      sp.optInSignalMAType = optInSignalMAType;
       sp.cur_outMACD = arm.cur_outMACD;
       sp.cur_outMACDSignal = arm.cur_outMACDSignal;
       sp.cur_outMACDHist = arm.cur_outMACDHist;
@@ -167348,12 +166741,6 @@ public final class Core {
       if( lagNb2 - outNBElement.value != 0 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInFastMAType = optInFastMAType;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInSlowMAType = optInSlowMAType;
-      sp.optInSignalPeriod = optInSignalPeriod;
-      sp.optInSignalMAType = optInSignalMAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.sub2 = sub2;
@@ -167365,7 +166752,7 @@ public final class Core {
    /* macdextOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MacdextStream macdextOpenAndFillInternal( double inReal[], int startIdx, int optInFastPeriod, MAType optInFastMAType, int optInSlowPeriod, MAType optInSlowMAType, int optInSignalPeriod, MAType optInSignalMAType, MInteger outBegIdx, MInteger outNBElement, double outMACD[], double outMACDSignal[], double outMACDHist[] )
    {
-      MacdextStream sp = new MacdextStream(this);
+      MacdextStream sp = new MacdextStream();
       RetCode retCode = macdextOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -167380,7 +166767,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind macdextOpen (composition seam). */
    MacdextStream macdextOpenInternal( double inReal[], int startIdx, int optInFastPeriod, MAType optInFastMAType, int optInSlowPeriod, MAType optInSlowMAType, int optInSignalPeriod, MAType optInSignalMAType )
    {
-      MacdextStream sp = new MacdextStream(this);
+      MacdextStream sp = new MacdextStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outMACD = new double[1];
@@ -169538,10 +168925,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MacdvStream {
-      private Core core;
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
-      private int optInSignalPeriod;
       private double prevFast;
       private double prevSlow;
       private double prevATR;
@@ -169562,7 +168945,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MacdvStream( Core core ) { this.core = core; }
+      private MacdvStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -169599,10 +168982,6 @@ public final class Core {
       }
 
       private MacdvStream( MacdvStream other ) {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInSignalPeriod = other.optInSignalPeriod;
          this.prevFast = other.prevFast;
          this.prevSlow = other.prevSlow;
          this.prevATR = other.prevATR;
@@ -169648,7 +169027,7 @@ public final class Core {
          requireArgument("MACDV update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("MACDV update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.macdvStepImpl(this, inHigh, inLow, inClose);
+         Core.macdvStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.macdv = this.cur_outMACDV;
          out.macdvSignal = this.cur_outMACDVSignal;
@@ -169736,9 +169115,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -169774,7 +169151,7 @@ public final class Core {
       /** MACD-V minus signal line. */
       public double macdvHist;
    }
-   private void macdvStepImpl( MacdvStream sp, double inHigh, double inLow, double inClose )
+   private static void macdvStepImpl( MacdvStream sp, double inHigh, double inLow, double inClose )
    {
       double lineValue;
       double tempReal;
@@ -170185,9 +169562,6 @@ public final class Core {
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInSignalPeriod = optInSignalPeriod;
       sp.prevFast = prevFast;
       sp.prevSlow = prevSlow;
       sp.prevATR = prevATR;
@@ -170210,7 +169584,7 @@ public final class Core {
    /* macdvOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MacdvStream macdvOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outMACDV[], double outMACDVSignal[], double outMACDVHist[] )
    {
-      MacdvStream sp = new MacdvStream(this);
+      MacdvStream sp = new MacdvStream();
       RetCode retCode = macdvOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACDV, outMACDVSignal, outMACDVHist, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -170225,7 +169599,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind macdvOpen (composition seam). */
    MacdvStream macdvOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod )
    {
-      MacdvStream sp = new MacdvStream(this);
+      MacdvStream sp = new MacdvStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outMACDV = new double[1];
@@ -170710,11 +170084,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MaenvStream {
-      private Core core;
-      private int optInTimePeriod;
-      private double optInPercentUp;
-      private double optInPercentDn;
-      private MAType optInMAType;
       private double cur_outRealUpperBand;
       private double cur_outRealMiddleBand;
       private double cur_outRealLowerBand;
@@ -170724,7 +170093,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MaenvStream( Core core ) { this.core = core; }
+      private MaenvStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -170761,11 +170130,6 @@ public final class Core {
       }
 
       private MaenvStream( MaenvStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInPercentUp = other.optInPercentUp;
-         this.optInPercentDn = other.optInPercentDn;
-         this.optInMAType = other.optInMAType;
          this.cur_outRealUpperBand = other.cur_outRealUpperBand;
          this.cur_outRealMiddleBand = other.cur_outRealMiddleBand;
          this.cur_outRealLowerBand = other.cur_outRealLowerBand;
@@ -170800,7 +170164,7 @@ public final class Core {
          requireArgument("MAENV update", "out", out);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MAENV update", "inReal");
-         core.maenvStepImpl(this, inReal);
+         Core.maenvStepImpl(this, inReal);
          this.outRangeCount++;
          out.realUpperBand = this.cur_outRealUpperBand;
          out.realMiddleBand = this.cur_outRealMiddleBand;
@@ -170852,9 +170216,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -170890,7 +170252,7 @@ public final class Core {
       /** The moving average minus the lower percentage of it. */
       public double realLowerBand;
    }
-   private void maenvStepImpl( MaenvStream sp, double inReal )
+   private static void maenvStepImpl( MaenvStream sp, double inReal )
    {
       double middle = 0.0;
       double cur_outRealMiddleBand = 0.0;
@@ -170969,10 +170331,6 @@ public final class Core {
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInPercentUp = optInPercentUp;
-      sp.optInPercentDn = optInPercentDn;
-      sp.optInMAType = optInMAType;
       sp.sub0 = sub0;
       sp.dnFactor = dnFactor;
       sp.upFactor = upFactor;
@@ -170984,7 +170342,7 @@ public final class Core {
    /* maenvOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MaenvStream maenvOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInPercentUp, double optInPercentDn, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
    {
-      MaenvStream sp = new MaenvStream(this);
+      MaenvStream sp = new MaenvStream();
       RetCode retCode = maenvOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -170999,7 +170357,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind maenvOpen (composition seam). */
    MaenvStream maenvOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInPercentUp, double optInPercentDn, MAType optInMAType )
    {
-      MaenvStream sp = new MaenvStream(this);
+      MaenvStream sp = new MaenvStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outRealUpperBand = new double[1];
@@ -172054,7 +171412,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MamaStream {
-      private Core core;
       private double optInFastLimit;
       private double optInSlowLimit;
       private double period;
@@ -172109,7 +171466,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MamaStream( Core core ) { this.core = core; }
+      private MamaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -172146,7 +171503,6 @@ public final class Core {
       }
 
       private MamaStream( MamaStream other ) {
-         this.core = other.core;
          this.optInFastLimit = other.optInFastLimit;
          this.optInSlowLimit = other.optInSlowLimit;
          this.period = other.period;
@@ -172226,7 +171582,7 @@ public final class Core {
          requireArgument("MAMA update", "out", out);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MAMA update", "inReal");
-         core.mamaStepImpl(this, inReal);
+         Core.mamaStepImpl(this, inReal);
          this.outRangeCount++;
          out.mama = this.cur_outMAMA;
          out.fama = this.cur_outFAMA;
@@ -172374,9 +171730,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -172410,7 +171764,7 @@ public final class Core {
       /** Following adaptive moving average, using half the alpha (slow line) */
       public double fama;
    }
-   private void mamaStepImpl( MamaStream sp, double inReal )
+   private static void mamaStepImpl( MamaStream sp, double inReal )
    {
       double tempReal;
       double tempReal2;
@@ -173046,7 +172400,7 @@ public final class Core {
    /* mamaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MamaStream mamaOpenAndFillInternal( double inReal[], int startIdx, double optInFastLimit, double optInSlowLimit, MInteger outBegIdx, MInteger outNBElement, double outMAMA[], double outFAMA[] )
    {
-      MamaStream sp = new MamaStream(this);
+      MamaStream sp = new MamaStream();
       RetCode retCode = mamaOpenImpl(sp, inReal, startIdx, optInFastLimit, optInSlowLimit, outBegIdx, outNBElement, outMAMA, outFAMA, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -173061,7 +172415,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind mamaOpen (composition seam). */
    MamaStream mamaOpenInternal( double inReal[], int startIdx, double optInFastLimit, double optInSlowLimit )
    {
-      MamaStream sp = new MamaStream(this);
+      MamaStream sp = new MamaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outMAMA = new double[1];
@@ -173717,12 +173071,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MarketfiStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MarketfiStream( Core core ) { this.core = core; }
+      private MarketfiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -173759,7 +173112,6 @@ public final class Core {
       }
 
       private MarketfiStream( MarketfiStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -173788,7 +173140,7 @@ public final class Core {
             throw failure("MARKETFI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("MARKETFI update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inVolume");
-         core.marketfiStepImpl(this, inHigh, inLow, inVolume);
+         Core.marketfiStepImpl(this, inHigh, inLow, inVolume);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -173836,9 +173188,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -173850,7 +173200,7 @@ public final class Core {
          return new MarketfiStream(this);
       }
    }
-   private void marketfiStepImpl( MarketfiStream sp, double inHigh, double inLow, double inVolume )
+   private static void marketfiStepImpl( MarketfiStream sp, double inHigh, double inLow, double inVolume )
    {
       /* A zero-volume bar would divide by zero. Neither reference guards
        * it -- they emit +/-Inf, or NaN when the range is zero too -- but
@@ -173926,7 +173276,7 @@ public final class Core {
    /* marketfiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MarketfiStream marketfiOpenAndFillInternal( double inHigh[], double inLow[], double inVolume[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MarketfiStream sp = new MarketfiStream(this);
+      MarketfiStream sp = new MarketfiStream();
       RetCode retCode = marketfiOpenImpl(sp, inHigh, inLow, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -173941,7 +173291,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind marketfiOpen (composition seam). */
    MarketfiStream marketfiOpenInternal( double inHigh[], double inLow[], double inVolume[], int startIdx )
    {
-      MarketfiStream sp = new MarketfiStream(this);
+      MarketfiStream sp = new MarketfiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -174646,9 +173996,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MassiStream {
-      private Core core;
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
       private double optInK_1;
       private double emaBeta;
       private double ema1;
@@ -174661,7 +174008,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MassiStream( Core core ) { this.core = core; }
+      private MassiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -174698,9 +174045,6 @@ public final class Core {
       }
 
       private MassiStream( MassiStream other ) {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
          this.optInK_1 = other.optInK_1;
          this.emaBeta = other.emaBeta;
          this.ema1 = other.ema1;
@@ -174737,7 +174081,7 @@ public final class Core {
             throw failure("MASSI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("MASSI update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.massiStepImpl(this, inHigh, inLow);
+         Core.massiStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -174789,9 +174133,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -174803,7 +174145,7 @@ public final class Core {
          return new MassiStream(this);
       }
    }
-   private void massiStepImpl( MassiStream sp, double inHigh, double inLow )
+   private static void massiStepImpl( MassiStream sp, double inHigh, double inLow )
    {
       double hl;
       double ratio;
@@ -175039,8 +174381,6 @@ public final class Core {
       if( capCb_ratioRing > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
       sp.optInK_1 = optInK_1;
       sp.emaBeta = emaBeta;
       sp.ema1 = ema1;
@@ -175055,7 +174395,7 @@ public final class Core {
    /* massiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MassiStream massiOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MassiStream sp = new MassiStream(this);
+      MassiStream sp = new MassiStream();
       RetCode retCode = massiOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -175070,7 +174410,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind massiOpen (composition seam). */
    MassiStream massiOpenInternal( double inHigh[], double inLow[], int startIdx, int optInFastPeriod, int optInSlowPeriod )
    {
-      MassiStream sp = new MassiStream(this);
+      MassiStream sp = new MassiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -176970,8 +176310,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MaxStream {
-      private Core core;
-      private int optInTimePeriod;
       private double highest;
       private int trailingIdx;
       private int highestIdx;
@@ -176983,7 +176321,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MaxStream( Core core ) { this.core = core; }
+      private MaxStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -177020,8 +176358,6 @@ public final class Core {
       }
 
       private MaxStream( MaxStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.highest = other.highest;
          this.trailingIdx = other.trailingIdx;
          this.highestIdx = other.highestIdx;
@@ -177057,7 +176393,7 @@ public final class Core {
             throw failure("MAX update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MAX update", "inReal");
-         core.maxStepImpl(this, inReal);
+         Core.maxStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -177114,9 +176450,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -177128,7 +176462,7 @@ public final class Core {
          return new MaxStream(this);
       }
    }
-   private void maxStepImpl( MaxStream sp, double inReal )
+   private static void maxStepImpl( MaxStream sp, double inReal )
    {
       double tmp;
       sp.x_inReal[sp.today & sp.xMask] = inReal;
@@ -177252,7 +176586,6 @@ public final class Core {
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.highest = highest;
       sp.trailingIdx = trailingIdx;
       sp.highestIdx = highestIdx;
@@ -177266,7 +176599,7 @@ public final class Core {
    /* maxOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MaxStream maxOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MaxStream sp = new MaxStream(this);
+      MaxStream sp = new MaxStream();
       RetCode retCode = maxOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -177281,7 +176614,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind maxOpen (composition seam). */
    MaxStream maxOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      MaxStream sp = new MaxStream(this);
+      MaxStream sp = new MaxStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -178050,7 +177383,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MaxddStream {
-      private Core core;
       private int optInTimePeriod;
       private int winPos_i;
       private int winCap_i;
@@ -178059,7 +177391,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MaxddStream( Core core ) { this.core = core; }
+      private MaxddStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -178096,7 +177428,6 @@ public final class Core {
       }
 
       private MaxddStream( MaxddStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.winPos_i = other.winPos_i;
          this.winCap_i = other.winCap_i;
@@ -178129,7 +177460,7 @@ public final class Core {
             throw failure("MAXDD update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MAXDD update", "inReal");
-         core.maxddStepImpl(this, inReal);
+         Core.maxddStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -178199,9 +177530,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -178213,7 +177542,7 @@ public final class Core {
          return new MaxddStream(this);
       }
    }
-   private void maxddStepImpl( MaxddStream sp, double inReal )
+   private static void maxddStepImpl( MaxddStream sp, double inReal )
    {
       double peak;
       double trough;
@@ -178342,7 +177671,7 @@ public final class Core {
    /* maxddOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MaxddStream maxddOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MaxddStream sp = new MaxddStream(this);
+      MaxddStream sp = new MaxddStream();
       RetCode retCode = maxddOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -178357,7 +177686,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind maxddOpen (composition seam). */
    MaxddStream maxddOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      MaxddStream sp = new MaxddStream(this);
+      MaxddStream sp = new MaxddStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -178769,8 +178098,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MaxindexStream {
-      private Core core;
-      private int optInTimePeriod;
       private double highest;
       private int trailingIdx;
       private int highestIdx;
@@ -178782,7 +178109,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MaxindexStream( Core core ) { this.core = core; }
+      private MaxindexStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -178819,8 +178146,6 @@ public final class Core {
       }
 
       private MaxindexStream( MaxindexStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.highest = other.highest;
          this.trailingIdx = other.trailingIdx;
          this.highestIdx = other.highestIdx;
@@ -178856,7 +178181,7 @@ public final class Core {
             throw failure("MAXINDEX update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MAXINDEX update", "inReal");
-         core.maxindexStepImpl(this, inReal);
+         Core.maxindexStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -178913,9 +178238,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -178927,7 +178250,7 @@ public final class Core {
          return new MaxindexStream(this);
       }
    }
-   private void maxindexStepImpl( MaxindexStream sp, double inReal )
+   private static void maxindexStepImpl( MaxindexStream sp, double inReal )
    {
       double tmp;
       sp.x_inReal[sp.today & sp.xMask] = inReal;
@@ -179041,7 +178364,6 @@ public final class Core {
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.highest = highest;
       sp.trailingIdx = trailingIdx;
       sp.highestIdx = highestIdx;
@@ -179055,7 +178377,7 @@ public final class Core {
    /* maxindexOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MaxindexStream maxindexOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      MaxindexStream sp = new MaxindexStream(this);
+      MaxindexStream sp = new MaxindexStream();
       RetCode retCode = maxindexOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -179070,7 +178392,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind maxindexOpen (composition seam). */
    MaxindexStream maxindexOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      MaxindexStream sp = new MaxindexStream(this);
+      MaxindexStream sp = new MaxindexStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -179490,15 +178812,13 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class McgdStream {
-      private Core core;
-      private int optInTimePeriod;
       private double prevMD;
       private double period;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private McgdStream( Core core ) { this.core = core; }
+      private McgdStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -179535,8 +178855,6 @@ public final class Core {
       }
 
       private McgdStream( McgdStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.prevMD = other.prevMD;
          this.period = other.period;
          this.cur_outReal = other.cur_outReal;
@@ -179567,7 +178885,7 @@ public final class Core {
             throw failure("MCGD update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MCGD update", "inReal");
-         core.mcgdStepImpl(this, inReal);
+         Core.mcgdStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -179611,9 +178929,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -179625,7 +178941,7 @@ public final class Core {
          return new McgdStream(this);
       }
    }
-   private void mcgdStepImpl( McgdStream sp, double inReal )
+   private static void mcgdStepImpl( McgdStream sp, double inReal )
    {
       double tempMD;
       double tempReal;
@@ -179712,7 +179028,6 @@ public final class Core {
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.prevMD = prevMD;
       sp.period = period;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -179721,7 +179036,7 @@ public final class Core {
    /* mcgdOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    McgdStream mcgdOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      McgdStream sp = new McgdStream(this);
+      McgdStream sp = new McgdStream();
       RetCode retCode = mcgdOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -179736,7 +179051,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind mcgdOpen (composition seam). */
    McgdStream mcgdOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      McgdStream sp = new McgdStream(this);
+      McgdStream sp = new McgdStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -180397,22 +179712,18 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MedianStream {
-      private Core core;
-      private int optInTimePeriod;
       private int lookbackTotal;
       private int lowerIdx;
       private int upperIdx;
       private int ring_Idx;
       private int maxIdx_ring;
-      private int sorted_Idx;
-      private int maxIdx_sorted;
       private double[] cb_ring;
       private double[] cb_sorted;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MedianStream( Core core ) { this.core = core; }
+      private MedianStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -180449,15 +179760,11 @@ public final class Core {
       }
 
       private MedianStream( MedianStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.lowerIdx = other.lowerIdx;
          this.upperIdx = other.upperIdx;
          this.ring_Idx = other.ring_Idx;
          this.maxIdx_ring = other.maxIdx_ring;
-         this.sorted_Idx = other.sorted_Idx;
-         this.maxIdx_sorted = other.maxIdx_sorted;
          this.cb_ring = other.cb_ring.clone();
          this.cb_sorted = other.cb_sorted.clone();
          this.cur_outReal = other.cur_outReal;
@@ -180488,7 +179795,7 @@ public final class Core {
             throw failure("MEDIAN update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MEDIAN update", "inReal");
-         core.medianStepImpl(this, inReal);
+         Core.medianStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -180574,9 +179881,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -180588,7 +179893,7 @@ public final class Core {
          return new MedianStream(this);
       }
    }
-   private void medianStepImpl( MedianStream sp, double inReal )
+   private static void medianStepImpl( MedianStream sp, double inReal )
    {
       double newValue;
       double oldValue;
@@ -180905,14 +180210,11 @@ public final class Core {
       if( capCb_sorted > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lookbackTotal = lookbackTotal;
       sp.lowerIdx = lowerIdx;
       sp.upperIdx = upperIdx;
       sp.ring_Idx = ring_Idx;
       sp.maxIdx_ring = maxIdx_ring;
-      sp.sorted_Idx = sorted_Idx;
-      sp.maxIdx_sorted = maxIdx_sorted;
       sp.cb_ring = ring;
       sp.cb_sorted = sorted;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -181221,14 +180523,11 @@ public final class Core {
       if( capCb_sorted > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lookbackTotal = lookbackTotal;
       sp.lowerIdx = lowerIdx;
       sp.upperIdx = upperIdx;
       sp.ring_Idx = ring_Idx;
       sp.maxIdx_ring = maxIdx_ring;
-      sp.sorted_Idx = sorted_Idx;
-      sp.maxIdx_sorted = maxIdx_sorted;
       sp.cb_ring = ring;
       sp.cb_sorted = sorted;
       sp.cur_outReal = outReal[0];
@@ -181237,7 +180536,7 @@ public final class Core {
    /* medianOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MedianStream medianOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MedianStream sp = new MedianStream(this);
+      MedianStream sp = new MedianStream();
       RetCode retCode = medianOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -181252,7 +180551,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind medianOpen (composition seam). */
    MedianStream medianOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      MedianStream sp = new MedianStream(this);
+      MedianStream sp = new MedianStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -181544,12 +180843,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MedpriceStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MedpriceStream( Core core ) { this.core = core; }
+      private MedpriceStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -181586,7 +180884,6 @@ public final class Core {
       }
 
       private MedpriceStream( MedpriceStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -181615,7 +180912,7 @@ public final class Core {
             throw failure("MEDPRICE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("MEDPRICE update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.medpriceStepImpl(this, inHigh, inLow);
+         Core.medpriceStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -181649,9 +180946,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -181663,7 +180958,7 @@ public final class Core {
          return new MedpriceStream(this);
       }
    }
-   private void medpriceStepImpl( MedpriceStream sp, double inHigh, double inLow )
+   private static void medpriceStepImpl( MedpriceStream sp, double inHigh, double inLow )
    {
       sp.cur_outReal = (inHigh + inLow) / 2.0;
    }
@@ -181703,7 +180998,7 @@ public final class Core {
    /* medpriceOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MedpriceStream medpriceOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MedpriceStream sp = new MedpriceStream(this);
+      MedpriceStream sp = new MedpriceStream();
       RetCode retCode = medpriceOpenImpl(sp, inHigh, inLow, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -181718,7 +181013,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind medpriceOpen (composition seam). */
    MedpriceStream medpriceOpenInternal( double inHigh[], double inLow[], int startIdx )
    {
-      MedpriceStream sp = new MedpriceStream(this);
+      MedpriceStream sp = new MedpriceStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -182318,7 +181613,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MfiStream {
-      private Core core;
       private int optInTimePeriod;
       private double posSumMF;
       private double negSumMF;
@@ -182332,7 +181626,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MfiStream( Core core ) { this.core = core; }
+      private MfiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -182369,7 +181663,6 @@ public final class Core {
       }
 
       private MfiStream( MfiStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.posSumMF = other.posSumMF;
          this.negSumMF = other.negSumMF;
@@ -182407,7 +181700,7 @@ public final class Core {
             throw failure("MFI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("MFI update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : !Double.isFinite(inClose) ? "inClose" : "inVolume");
-         core.mfiStepImpl(this, inHigh, inLow, inClose, inVolume);
+         Core.mfiStepImpl(this, inHigh, inLow, inClose, inVolume);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -182478,9 +181771,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -182492,7 +181783,7 @@ public final class Core {
          return new MfiStream(this);
       }
    }
-   private void mfiStepImpl( MfiStream sp, double inHigh, double inLow, double inClose, double inVolume )
+   private static void mfiStepImpl( MfiStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
       double tempValue1;
       double tempValue2;
@@ -182729,7 +182020,7 @@ public final class Core {
    /* mfiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MfiStream mfiOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MfiStream sp = new MfiStream(this);
+      MfiStream sp = new MfiStream();
       RetCode retCode = mfiOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -182744,7 +182035,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind mfiOpen (composition seam). */
    MfiStream mfiOpenInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInTimePeriod )
    {
-      MfiStream sp = new MfiStream(this);
+      MfiStream sp = new MfiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -183579,8 +182870,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MidpointStream {
-      private Core core;
-      private int optInTimePeriod;
       private double lowest;
       private double highest;
       private int trailingIdx;
@@ -183594,7 +182883,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MidpointStream( Core core ) { this.core = core; }
+      private MidpointStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -183631,8 +182920,6 @@ public final class Core {
       }
 
       private MidpointStream( MidpointStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.trailingIdx = other.trailingIdx;
@@ -183670,7 +182957,7 @@ public final class Core {
             throw failure("MIDPOINT update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MIDPOINT update", "inReal");
-         core.midpointStepImpl(this, inReal);
+         Core.midpointStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -183745,9 +183032,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -183759,7 +183044,7 @@ public final class Core {
          return new MidpointStream(this);
       }
    }
-   private void midpointStepImpl( MidpointStream sp, double inReal )
+   private static void midpointStepImpl( MidpointStream sp, double inReal )
    {
       double tmpLow;
       double tmpHigh;
@@ -183935,7 +183220,6 @@ public final class Core {
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.trailingIdx = trailingIdx;
@@ -183951,7 +183235,7 @@ public final class Core {
    /* midpointOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MidpointStream midpointOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MidpointStream sp = new MidpointStream(this);
+      MidpointStream sp = new MidpointStream();
       RetCode retCode = midpointOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -183966,7 +183250,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind midpointOpen (composition seam). */
    MidpointStream midpointOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      MidpointStream sp = new MidpointStream(this);
+      MidpointStream sp = new MidpointStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -184814,8 +184098,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MidpriceStream {
-      private Core core;
-      private int optInTimePeriod;
       private double lowest;
       private double highest;
       private int trailingIdx;
@@ -184830,7 +184112,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MidpriceStream( Core core ) { this.core = core; }
+      private MidpriceStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -184867,8 +184149,6 @@ public final class Core {
       }
 
       private MidpriceStream( MidpriceStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.trailingIdx = other.trailingIdx;
@@ -184907,7 +184187,7 @@ public final class Core {
             throw failure("MIDPRICE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("MIDPRICE update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.midpriceStepImpl(this, inHigh, inLow);
+         Core.midpriceStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -184984,9 +184264,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -184998,7 +184276,7 @@ public final class Core {
          return new MidpriceStream(this);
       }
    }
-   private void midpriceStepImpl( MidpriceStream sp, double inHigh, double inLow )
+   private static void midpriceStepImpl( MidpriceStream sp, double inHigh, double inLow )
    {
       double tmpLow;
       double tmpHigh;
@@ -185178,7 +184456,6 @@ public final class Core {
          capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.trailingIdx = trailingIdx;
@@ -185195,7 +184472,7 @@ public final class Core {
    /* midpriceOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MidpriceStream midpriceOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MidpriceStream sp = new MidpriceStream(this);
+      MidpriceStream sp = new MidpriceStream();
       RetCode retCode = midpriceOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -185210,7 +184487,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind midpriceOpen (composition seam). */
    MidpriceStream midpriceOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod )
    {
-      MidpriceStream sp = new MidpriceStream(this);
+      MidpriceStream sp = new MidpriceStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -185907,8 +185184,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MinStream {
-      private Core core;
-      private int optInTimePeriod;
       private double lowest;
       private int trailingIdx;
       private int lowestIdx;
@@ -185920,7 +185195,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MinStream( Core core ) { this.core = core; }
+      private MinStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -185957,8 +185232,6 @@ public final class Core {
       }
 
       private MinStream( MinStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.trailingIdx = other.trailingIdx;
          this.lowestIdx = other.lowestIdx;
@@ -185994,7 +185267,7 @@ public final class Core {
             throw failure("MIN update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MIN update", "inReal");
-         core.minStepImpl(this, inReal);
+         Core.minStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -186051,9 +185324,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -186065,7 +185336,7 @@ public final class Core {
          return new MinStream(this);
       }
    }
-   private void minStepImpl( MinStream sp, double inReal )
+   private static void minStepImpl( MinStream sp, double inReal )
    {
       double tmp;
       sp.x_inReal[sp.today & sp.xMask] = inReal;
@@ -186187,7 +185458,6 @@ public final class Core {
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lowest = lowest;
       sp.trailingIdx = trailingIdx;
       sp.lowestIdx = lowestIdx;
@@ -186201,7 +185471,7 @@ public final class Core {
    /* minOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MinStream minOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MinStream sp = new MinStream(this);
+      MinStream sp = new MinStream();
       RetCode retCode = minOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -186216,7 +185486,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind minOpen (composition seam). */
    MinStream minOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      MinStream sp = new MinStream(this);
+      MinStream sp = new MinStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -186628,8 +185898,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MinindexStream {
-      private Core core;
-      private int optInTimePeriod;
       private double lowest;
       private int trailingIdx;
       private int lowestIdx;
@@ -186641,7 +185909,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MinindexStream( Core core ) { this.core = core; }
+      private MinindexStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -186678,8 +185946,6 @@ public final class Core {
       }
 
       private MinindexStream( MinindexStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.trailingIdx = other.trailingIdx;
          this.lowestIdx = other.lowestIdx;
@@ -186715,7 +185981,7 @@ public final class Core {
             throw failure("MININDEX update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MININDEX update", "inReal");
-         core.minindexStepImpl(this, inReal);
+         Core.minindexStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -186772,9 +186038,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -186786,7 +186050,7 @@ public final class Core {
          return new MinindexStream(this);
       }
    }
-   private void minindexStepImpl( MinindexStream sp, double inReal )
+   private static void minindexStepImpl( MinindexStream sp, double inReal )
    {
       double tmp;
       sp.x_inReal[sp.today & sp.xMask] = inReal;
@@ -186900,7 +186164,6 @@ public final class Core {
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lowest = lowest;
       sp.trailingIdx = trailingIdx;
       sp.lowestIdx = lowestIdx;
@@ -186914,7 +186177,7 @@ public final class Core {
    /* minindexOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MinindexStream minindexOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      MinindexStream sp = new MinindexStream(this);
+      MinindexStream sp = new MinindexStream();
       RetCode retCode = minindexOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -186929,7 +186192,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind minindexOpen (composition seam). */
    MinindexStream minindexOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      MinindexStream sp = new MinindexStream(this);
+      MinindexStream sp = new MinindexStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];
@@ -187777,8 +187040,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MinmaxStream {
-      private Core core;
-      private int optInTimePeriod;
       private double highest;
       private double lowest;
       private int trailingIdx;
@@ -187793,7 +187054,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MinmaxStream( Core core ) { this.core = core; }
+      private MinmaxStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -187830,8 +187091,6 @@ public final class Core {
       }
 
       private MinmaxStream( MinmaxStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.highest = other.highest;
          this.lowest = other.lowest;
          this.trailingIdx = other.trailingIdx;
@@ -187871,7 +187130,7 @@ public final class Core {
          requireArgument("MINMAX update", "out", out);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MINMAX update", "inReal");
-         core.minmaxStepImpl(this, inReal);
+         Core.minmaxStepImpl(this, inReal);
          this.outRangeCount++;
          out.min = this.cur_outMin;
          out.max = this.cur_outMax;
@@ -187953,9 +187212,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -187989,7 +187246,7 @@ public final class Core {
       /** Highest value in each rolling window. */
       public double max;
    }
-   private void minmaxStepImpl( MinmaxStream sp, double inReal )
+   private static void minmaxStepImpl( MinmaxStream sp, double inReal )
    {
       double tmpHigh;
       double tmpLow;
@@ -188161,7 +187418,6 @@ public final class Core {
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.highest = highest;
       sp.lowest = lowest;
       sp.trailingIdx = trailingIdx;
@@ -188178,7 +187434,7 @@ public final class Core {
    /* minmaxOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MinmaxStream minmaxOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outMin[], double outMax[] )
    {
-      MinmaxStream sp = new MinmaxStream(this);
+      MinmaxStream sp = new MinmaxStream();
       RetCode retCode = minmaxOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outMin, outMax, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -188193,7 +187449,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind minmaxOpen (composition seam). */
    MinmaxStream minmaxOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      MinmaxStream sp = new MinmaxStream(this);
+      MinmaxStream sp = new MinmaxStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outMin = new double[1];
@@ -188666,8 +187922,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MinmaxindexStream {
-      private Core core;
-      private int optInTimePeriod;
       private double highest;
       private double lowest;
       private int trailingIdx;
@@ -188682,7 +187936,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MinmaxindexStream( Core core ) { this.core = core; }
+      private MinmaxindexStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -188719,8 +187973,6 @@ public final class Core {
       }
 
       private MinmaxindexStream( MinmaxindexStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.highest = other.highest;
          this.lowest = other.lowest;
          this.trailingIdx = other.trailingIdx;
@@ -188760,7 +188012,7 @@ public final class Core {
          requireArgument("MINMAXINDEX update", "out", out);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MINMAXINDEX update", "inReal");
-         core.minmaxindexStepImpl(this, inReal);
+         Core.minmaxindexStepImpl(this, inReal);
          this.outRangeCount++;
          out.minIdx = this.cur_outMinIdx;
          out.maxIdx = this.cur_outMaxIdx;
@@ -188842,9 +188094,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -188878,7 +188128,7 @@ public final class Core {
       /** Absolute index (into inReal) of the window maximum. */
       public int maxIdx;
    }
-   private void minmaxindexStepImpl( MinmaxindexStream sp, double inReal )
+   private static void minmaxindexStepImpl( MinmaxindexStream sp, double inReal )
    {
       double tmpHigh;
       double tmpLow;
@@ -189033,7 +188283,6 @@ public final class Core {
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.highest = highest;
       sp.lowest = lowest;
       sp.trailingIdx = trailingIdx;
@@ -189050,7 +188299,7 @@ public final class Core {
    /* minmaxindexOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MinmaxindexStream minmaxindexOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, int outMinIdx[], int outMaxIdx[] )
    {
-      MinmaxindexStream sp = new MinmaxindexStream(this);
+      MinmaxindexStream sp = new MinmaxindexStream();
       RetCode retCode = minmaxindexOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outMinIdx, outMaxIdx, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -189065,7 +188314,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind minmaxindexOpen (composition seam). */
    MinmaxindexStream minmaxindexOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      MinmaxindexStream sp = new MinmaxindexStream(this);
+      MinmaxindexStream sp = new MinmaxindexStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outMinIdx = new int[1];
@@ -189891,7 +189140,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MinusDiStream {
-      private Core core;
       private int optInTimePeriod;
       private double prevHigh;
       private double prevLow;
@@ -189903,7 +189151,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MinusDiStream( Core core ) { this.core = core; }
+      private MinusDiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -189940,7 +189188,6 @@ public final class Core {
       }
 
       private MinusDiStream( MinusDiStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.prevHigh = other.prevHigh;
          this.prevLow = other.prevLow;
@@ -189976,7 +189223,7 @@ public final class Core {
             throw failure("MINUS_DI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("MINUS_DI update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.minusDiStepImpl(this, inHigh, inLow, inClose);
+         Core.minusDiStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -190090,9 +189337,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -190104,7 +189349,7 @@ public final class Core {
          return new MinusDiStream(this);
       }
    }
-   private void minusDiStepImpl( MinusDiStream sp, double inHigh, double inLow, double inClose )
+   private static void minusDiStepImpl( MinusDiStream sp, double inHigh, double inLow, double inClose )
    {
       if( sp.optInTimePeriod <= 1 ) {
          double tempReal;
@@ -190655,7 +189900,7 @@ public final class Core {
    /* minusDiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MinusDiStream minusDiOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MinusDiStream sp = new MinusDiStream(this);
+      MinusDiStream sp = new MinusDiStream();
       RetCode retCode = minusDiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -190670,7 +189915,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind minusDiOpen (composition seam). */
    MinusDiStream minusDiOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      MinusDiStream sp = new MinusDiStream(this);
+      MinusDiStream sp = new MinusDiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -191272,7 +190517,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MinusDmStream {
-      private Core core;
       private int optInTimePeriod;
       private double prevHigh;
       private double prevLow;
@@ -191282,7 +190526,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MinusDmStream( Core core ) { this.core = core; }
+      private MinusDmStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -191319,7 +190563,6 @@ public final class Core {
       }
 
       private MinusDmStream( MinusDmStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.prevHigh = other.prevHigh;
          this.prevLow = other.prevLow;
@@ -191353,7 +190596,7 @@ public final class Core {
             throw failure("MINUS_DM update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("MINUS_DM update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.minusDmStepImpl(this, inHigh, inLow);
+         Core.minusDmStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -191423,9 +190666,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -191437,7 +190678,7 @@ public final class Core {
          return new MinusDmStream(this);
       }
    }
-   private void minusDmStepImpl( MinusDmStream sp, double inHigh, double inLow )
+   private static void minusDmStepImpl( MinusDmStream sp, double inHigh, double inLow )
    {
       if( sp.optInTimePeriod <= 1 ) {
          double tempReal;
@@ -191791,7 +191032,7 @@ public final class Core {
    /* minusDmOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MinusDmStream minusDmOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MinusDmStream sp = new MinusDmStream(this);
+      MinusDmStream sp = new MinusDmStream();
       RetCode retCode = minusDmOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -191806,7 +191047,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind minusDmOpen (composition seam). */
    MinusDmStream minusDmOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod )
    {
-      MinusDmStream sp = new MinusDmStream(this);
+      MinusDmStream sp = new MinusDmStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -192180,8 +191421,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MomStream {
-      private Core core;
-      private int optInTimePeriod;
       private int ringPos_trailingIdx;
       private int ringCap_trailingIdx;
       private double[] ring_trailingIdx_inReal;
@@ -192189,7 +191428,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MomStream( Core core ) { this.core = core; }
+      private MomStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -192226,8 +191465,6 @@ public final class Core {
       }
 
       private MomStream( MomStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_inReal = other.ring_trailingIdx_inReal.clone();
@@ -192259,7 +191496,7 @@ public final class Core {
             throw failure("MOM update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MOM update", "inReal");
-         core.momStepImpl(this, inReal);
+         Core.momStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -192293,9 +191530,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -192307,7 +191542,7 @@ public final class Core {
          return new MomStream(this);
       }
    }
-   private void momStepImpl( MomStream sp, double inReal )
+   private static void momStepImpl( MomStream sp, double inReal )
    {
       int ringPosL_trailingIdx;
       int ringCapL_trailingIdx;
@@ -192403,7 +191638,6 @@ public final class Core {
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
       double[] capRing_trailingIdx_inReal = new double[allocN_trailingIdx];
       System.arraycopy(inReal, historyLen - cap_trailingIdx, capRing_trailingIdx_inReal, 0, cap_trailingIdx);
-      sp.optInTimePeriod = optInTimePeriod;
       sp.ringPos_trailingIdx = 0;
       sp.ringCap_trailingIdx = cap_trailingIdx;
       sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal;
@@ -192413,7 +191647,7 @@ public final class Core {
    /* momOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MomStream momOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MomStream sp = new MomStream(this);
+      MomStream sp = new MomStream();
       RetCode retCode = momOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -192428,7 +191662,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind momOpen (composition seam). */
    MomStream momOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      MomStream sp = new MomStream(this);
+      MomStream sp = new MomStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -192712,12 +191946,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class MultStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MultStream( Core core ) { this.core = core; }
+      private MultStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -192754,7 +191987,6 @@ public final class Core {
       }
 
       private MultStream( MultStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -192783,7 +192015,7 @@ public final class Core {
             throw failure("MULT update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal0) || !Double.isFinite(inReal1) )
             throw nonFiniteBar("MULT update", !Double.isFinite(inReal0) ? "inReal0" : "inReal1");
-         core.multStepImpl(this, inReal0, inReal1);
+         Core.multStepImpl(this, inReal0, inReal1);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -192817,9 +192049,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -192831,7 +192061,7 @@ public final class Core {
          return new MultStream(this);
       }
    }
-   private void multStepImpl( MultStream sp, double inReal0, double inReal1 )
+   private static void multStepImpl( MultStream sp, double inReal0, double inReal1 )
    {
       sp.cur_outReal = inReal0 * inReal1;
    }
@@ -192868,7 +192098,7 @@ public final class Core {
    /* multOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MultStream multOpenAndFillInternal( double inReal0[], double inReal1[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MultStream sp = new MultStream(this);
+      MultStream sp = new MultStream();
       RetCode retCode = multOpenImpl(sp, inReal0, inReal1, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -192883,7 +192113,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind multOpen (composition seam). */
    MultStream multOpenInternal( double inReal0[], double inReal1[], int startIdx )
    {
-      MultStream sp = new MultStream(this);
+      MultStream sp = new MultStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -193498,8 +192728,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class NatrStream {
-      private Core core;
-      private int optInTimePeriod;
       private double prevATR;
       private double wAlpha;
       private double wBeta;
@@ -193508,7 +192736,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private NatrStream( Core core ) { this.core = core; }
+      private NatrStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -193545,8 +192773,6 @@ public final class Core {
       }
 
       private NatrStream( NatrStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.prevATR = other.prevATR;
          this.wAlpha = other.wAlpha;
          this.wBeta = other.wBeta;
@@ -193579,7 +192805,7 @@ public final class Core {
             throw failure("NATR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("NATR update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.natrStepImpl(this, inHigh, inLow, inClose);
+         Core.natrStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -193641,9 +192867,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -193655,7 +192879,7 @@ public final class Core {
          return new NatrStream(this);
       }
    }
-   private void natrStepImpl( NatrStream sp, double inHigh, double inLow, double inClose )
+   private static void natrStepImpl( NatrStream sp, double inHigh, double inLow, double inClose )
    {
       double tempValue;
       double val2;
@@ -193883,7 +193107,6 @@ public final class Core {
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.prevATR = prevATR;
       sp.wAlpha = wAlpha;
       sp.wBeta = wBeta;
@@ -193894,7 +193117,7 @@ public final class Core {
    /* natrOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    NatrStream natrOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      NatrStream sp = new NatrStream(this);
+      NatrStream sp = new NatrStream();
       RetCode retCode = natrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -193909,7 +193132,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind natrOpen (composition seam). */
    NatrStream natrOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      NatrStream sp = new NatrStream(this);
+      NatrStream sp = new NatrStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -194274,7 +193497,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class NviStream {
-      private Core core;
       private double prevNVI;
       private double prevClose;
       private double prevVolume;
@@ -194282,7 +193504,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private NviStream( Core core ) { this.core = core; }
+      private NviStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -194319,7 +193541,6 @@ public final class Core {
       }
 
       private NviStream( NviStream other ) {
-         this.core = other.core;
          this.prevNVI = other.prevNVI;
          this.prevClose = other.prevClose;
          this.prevVolume = other.prevVolume;
@@ -194351,7 +193572,7 @@ public final class Core {
             throw failure("NVI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("NVI update", !Double.isFinite(inClose) ? "inClose" : "inVolume");
-         core.nviStepImpl(this, inClose, inVolume);
+         Core.nviStepImpl(this, inClose, inVolume);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -194413,9 +193634,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -194427,7 +193646,7 @@ public final class Core {
          return new NviStream(this);
       }
    }
-   private void nviStepImpl( NviStream sp, double inClose, double inVolume )
+   private static void nviStepImpl( NviStream sp, double inClose, double inVolume )
    {
       double tempClose;
       double tempVolume;
@@ -194531,7 +193750,7 @@ public final class Core {
    /* nviOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    NviStream nviOpenAndFillInternal( double inClose[], double inVolume[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      NviStream sp = new NviStream(this);
+      NviStream sp = new NviStream();
       RetCode retCode = nviOpenImpl(sp, inClose, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -194546,7 +193765,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind nviOpen (composition seam). */
    NviStream nviOpenInternal( double inClose[], double inVolume[], int startIdx )
    {
-      NviStream sp = new NviStream(this);
+      NviStream sp = new NviStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -194853,14 +194072,13 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class ObvStream {
-      private Core core;
       private double prevReal;
       private double prevOBV;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private ObvStream( Core core ) { this.core = core; }
+      private ObvStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -194897,7 +194115,6 @@ public final class Core {
       }
 
       private ObvStream( ObvStream other ) {
-         this.core = other.core;
          this.prevReal = other.prevReal;
          this.prevOBV = other.prevOBV;
          this.cur_outReal = other.cur_outReal;
@@ -194928,7 +194145,7 @@ public final class Core {
             throw failure("OBV update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("OBV update", !Double.isFinite(inReal) ? "inReal" : "inVolume");
-         core.obvStepImpl(this, inReal, inVolume);
+         Core.obvStepImpl(this, inReal, inVolume);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -194970,9 +194187,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -194984,7 +194199,7 @@ public final class Core {
          return new ObvStream(this);
       }
    }
-   private void obvStepImpl( ObvStream sp, double inReal, double inVolume )
+   private static void obvStepImpl( ObvStream sp, double inReal, double inVolume )
    {
       double tempReal;
       tempReal = inReal;
@@ -195032,7 +194247,7 @@ public final class Core {
    /* obvOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    ObvStream obvOpenAndFillInternal( double inReal[], double inVolume[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      ObvStream sp = new ObvStream(this);
+      ObvStream sp = new ObvStream();
       RetCode retCode = obvOpenImpl(sp, inReal, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -195047,7 +194262,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind obvOpen (composition seam). */
    ObvStream obvOpenInternal( double inReal[], double inVolume[], int startIdx )
    {
-      ObvStream sp = new ObvStream(this);
+      ObvStream sp = new ObvStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -195992,18 +195207,15 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class PercentbStream {
-      private Core core;
-      private int optInTimePeriod;
       private double optInNbDevUp;
       private double optInNbDevDn;
-      private MAType optInMAType;
       private double cur_outReal;
       private MaStream sub0;
       private VarStream sub1;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private PercentbStream( Core core ) { this.core = core; }
+      private PercentbStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -196040,11 +195252,8 @@ public final class Core {
       }
 
       private PercentbStream( PercentbStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInNbDevUp = other.optInNbDevUp;
          this.optInNbDevDn = other.optInNbDevDn;
-         this.optInMAType = other.optInMAType;
          this.cur_outReal = other.cur_outReal;
          this.sub0 = new MaStream(other.sub0);
          this.sub1 = new VarStream(other.sub1);
@@ -196075,7 +195284,7 @@ public final class Core {
             throw failure("PERCENTB update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("PERCENTB update", "inReal");
-         core.percentbStepImpl(this, inReal);
+         Core.percentbStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -196142,9 +195351,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -196156,7 +195363,7 @@ public final class Core {
          return new PercentbStream(this);
       }
    }
-   private void percentbStepImpl( PercentbStream sp, double inReal )
+   private static void percentbStepImpl( PercentbStream sp, double inReal )
    {
       double den = 0.0;
       double deviation = 0.0;
@@ -196320,10 +195527,8 @@ public final class Core {
          return RetCode.INSUFFICIENT_HISTORY;
       }
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInNbDevUp = optInNbDevUp;
       sp.optInNbDevDn = optInNbDevDn;
-      sp.optInMAType = optInMAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.cur_outReal = sc_outReal[outNBElement.value - 1];
@@ -196332,7 +195537,7 @@ public final class Core {
    /* percentbOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    PercentbStream percentbOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      PercentbStream sp = new PercentbStream(this);
+      PercentbStream sp = new PercentbStream();
       RetCode retCode = percentbOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -196347,7 +195552,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind percentbOpen (composition seam). */
    PercentbStream percentbOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType )
    {
-      PercentbStream sp = new PercentbStream(this);
+      PercentbStream sp = new PercentbStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -197006,22 +196211,17 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class PercentileStream {
-      private Core core;
-      private int optInTimePeriod;
-      private double optInPercentile;
       private int lookbackTotal;
       private int rank;
       private int ring_Idx;
       private int maxIdx_ring;
-      private int sorted_Idx;
-      private int maxIdx_sorted;
       private double[] cb_ring;
       private double[] cb_sorted;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private PercentileStream( Core core ) { this.core = core; }
+      private PercentileStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -197058,15 +196258,10 @@ public final class Core {
       }
 
       private PercentileStream( PercentileStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInPercentile = other.optInPercentile;
          this.lookbackTotal = other.lookbackTotal;
          this.rank = other.rank;
          this.ring_Idx = other.ring_Idx;
          this.maxIdx_ring = other.maxIdx_ring;
-         this.sorted_Idx = other.sorted_Idx;
-         this.maxIdx_sorted = other.maxIdx_sorted;
          this.cb_ring = other.cb_ring.clone();
          this.cb_sorted = other.cb_sorted.clone();
          this.cur_outReal = other.cur_outReal;
@@ -197097,7 +196292,7 @@ public final class Core {
             throw failure("PERCENTILE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("PERCENTILE update", "inReal");
-         core.percentileStepImpl(this, inReal);
+         Core.percentileStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -197147,9 +196342,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -197161,7 +196354,7 @@ public final class Core {
          return new PercentileStream(this);
       }
    }
-   private void percentileStepImpl( PercentileStream sp, double inReal )
+   private static void percentileStepImpl( PercentileStream sp, double inReal )
    {
       double newValue;
       double oldValue;
@@ -197466,14 +196659,10 @@ public final class Core {
       if( capCb_sorted > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInPercentile = optInPercentile;
       sp.lookbackTotal = lookbackTotal;
       sp.rank = rank;
       sp.ring_Idx = ring_Idx;
       sp.maxIdx_ring = maxIdx_ring;
-      sp.sorted_Idx = sorted_Idx;
-      sp.maxIdx_sorted = maxIdx_sorted;
       sp.cb_ring = ring;
       sp.cb_sorted = sorted;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -197772,14 +196961,10 @@ public final class Core {
       if( capCb_sorted > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInPercentile = optInPercentile;
       sp.lookbackTotal = lookbackTotal;
       sp.rank = rank;
       sp.ring_Idx = ring_Idx;
       sp.maxIdx_ring = maxIdx_ring;
-      sp.sorted_Idx = sorted_Idx;
-      sp.maxIdx_sorted = maxIdx_sorted;
       sp.cb_ring = ring;
       sp.cb_sorted = sorted;
       sp.cur_outReal = outReal[0];
@@ -197788,7 +196973,7 @@ public final class Core {
    /* percentileOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    PercentileStream percentileOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInPercentile, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      PercentileStream sp = new PercentileStream(this);
+      PercentileStream sp = new PercentileStream();
       RetCode retCode = percentileOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInPercentile, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -197803,7 +196988,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind percentileOpen (composition seam). */
    PercentileStream percentileOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInPercentile )
    {
-      PercentileStream sp = new PercentileStream(this);
+      PercentileStream sp = new PercentileStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -198194,7 +197379,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class PercentrankStream {
-      private Core core;
       private int optInTimePeriod;
       private int winPos_i;
       private int winCap_i;
@@ -198203,7 +197387,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private PercentrankStream( Core core ) { this.core = core; }
+      private PercentrankStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -198240,7 +197424,6 @@ public final class Core {
       }
 
       private PercentrankStream( PercentrankStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.winPos_i = other.winPos_i;
          this.winCap_i = other.winCap_i;
@@ -198273,7 +197456,7 @@ public final class Core {
             throw failure("PERCENTRANK update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("PERCENTRANK update", "inReal");
-         core.percentrankStepImpl(this, inReal);
+         Core.percentrankStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -198326,9 +197509,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -198340,7 +197521,7 @@ public final class Core {
          return new PercentrankStream(this);
       }
    }
-   private void percentrankStepImpl( PercentrankStream sp, double inReal )
+   private static void percentrankStepImpl( PercentrankStream sp, double inReal )
    {
       int i;
       int count;
@@ -198431,7 +197612,7 @@ public final class Core {
    /* percentrankOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    PercentrankStream percentrankOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      PercentrankStream sp = new PercentrankStream(this);
+      PercentrankStream sp = new PercentrankStream();
       RetCode retCode = percentrankOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -198446,7 +197627,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind percentrankOpen (composition seam). */
    PercentrankStream percentrankOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      PercentrankStream sp = new PercentrankStream(this);
+      PercentrankStream sp = new PercentrankStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -199270,7 +198451,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class PlusDiStream {
-      private Core core;
       private int optInTimePeriod;
       private double prevHigh;
       private double prevLow;
@@ -199282,7 +198462,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private PlusDiStream( Core core ) { this.core = core; }
+      private PlusDiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -199319,7 +198499,6 @@ public final class Core {
       }
 
       private PlusDiStream( PlusDiStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.prevHigh = other.prevHigh;
          this.prevLow = other.prevLow;
@@ -199355,7 +198534,7 @@ public final class Core {
             throw failure("PLUS_DI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("PLUS_DI update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.plusDiStepImpl(this, inHigh, inLow, inClose);
+         Core.plusDiStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -199469,9 +198648,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -199483,7 +198660,7 @@ public final class Core {
          return new PlusDiStream(this);
       }
    }
-   private void plusDiStepImpl( PlusDiStream sp, double inHigh, double inLow, double inClose )
+   private static void plusDiStepImpl( PlusDiStream sp, double inHigh, double inLow, double inClose )
    {
       if( sp.optInTimePeriod <= 1 ) {
          double tempReal;
@@ -200034,7 +199211,7 @@ public final class Core {
    /* plusDiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    PlusDiStream plusDiOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      PlusDiStream sp = new PlusDiStream(this);
+      PlusDiStream sp = new PlusDiStream();
       RetCode retCode = plusDiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -200049,7 +199226,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind plusDiOpen (composition seam). */
    PlusDiStream plusDiOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      PlusDiStream sp = new PlusDiStream(this);
+      PlusDiStream sp = new PlusDiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -200653,7 +199830,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class PlusDmStream {
-      private Core core;
       private int optInTimePeriod;
       private double prevHigh;
       private double prevLow;
@@ -200663,7 +199839,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private PlusDmStream( Core core ) { this.core = core; }
+      private PlusDmStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -200700,7 +199876,6 @@ public final class Core {
       }
 
       private PlusDmStream( PlusDmStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.prevHigh = other.prevHigh;
          this.prevLow = other.prevLow;
@@ -200734,7 +199909,7 @@ public final class Core {
             throw failure("PLUS_DM update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("PLUS_DM update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.plusDmStepImpl(this, inHigh, inLow);
+         Core.plusDmStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -200804,9 +199979,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -200818,7 +199991,7 @@ public final class Core {
          return new PlusDmStream(this);
       }
    }
-   private void plusDmStepImpl( PlusDmStream sp, double inHigh, double inLow )
+   private static void plusDmStepImpl( PlusDmStream sp, double inHigh, double inLow )
    {
       if( sp.optInTimePeriod <= 1 ) {
          double tempReal;
@@ -201172,7 +200345,7 @@ public final class Core {
    /* plusDmOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    PlusDmStream plusDmOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      PlusDmStream sp = new PlusDmStream(this);
+      PlusDmStream sp = new PlusDmStream();
       RetCode retCode = plusDmOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -201187,7 +200360,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind plusDmOpen (composition seam). */
    PlusDmStream plusDmOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod )
    {
-      PlusDmStream sp = new PlusDmStream(this);
+      PlusDmStream sp = new PlusDmStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -202377,10 +201550,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class PpoStream {
-      private Core core;
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
-      private MAType optInMAType;
       private double cur_outReal;
       private int slowLookback;
       private int windowed;
@@ -202391,7 +201560,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private PpoStream( Core core ) { this.core = core; }
+      private PpoStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -202428,10 +201597,6 @@ public final class Core {
       }
 
       private PpoStream( PpoStream other ) {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInMAType = other.optInMAType;
          this.cur_outReal = other.cur_outReal;
          this.slowLookback = other.slowLookback;
          this.windowed = other.windowed;
@@ -202467,10 +201632,10 @@ public final class Core {
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("PPO update", "inReal");
          if( this.arm != null ) {
-            core.ppoArmStepImpl(this.arm, inReal);
+            Core.ppoArmStepImpl(this.arm, inReal);
             this.cur_outReal = this.arm.cur_outReal;
          } else {
-            core.ppoStepImpl(this, inReal);
+            Core.ppoStepImpl(this, inReal);
          }
          this.outRangeCount++;
          return this.cur_outReal;
@@ -202536,9 +201701,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -202550,7 +201713,7 @@ public final class Core {
          return new PpoStream(this);
       }
    }
-   private void ppoStepImpl( PpoStream sp, double inReal )
+   private static void ppoStepImpl( PpoStream sp, double inReal )
    {
       double tempReal = 0.0;
       double cur_tempBuffer = 0.0;
@@ -202593,9 +201756,6 @@ public final class Core {
          return retCode;
       }
       sp.arm = arm;
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInMAType = optInMAType;
       sp.cur_outReal = arm.cur_outReal;
       return RetCode.SUCCESS;
    }
@@ -202726,9 +201886,6 @@ public final class Core {
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInMAType = optInMAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.slowLookback = slowLookback;
@@ -202740,7 +201897,7 @@ public final class Core {
    /* ppoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    PpoStream ppoOpenAndFillInternal( double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      PpoStream sp = new PpoStream(this);
+      PpoStream sp = new PpoStream();
       RetCode retCode = ppoOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -202755,7 +201912,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind ppoOpen (composition seam). */
    PpoStream ppoOpenInternal( double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType )
    {
-      PpoStream sp = new PpoStream(this);
+      PpoStream sp = new PpoStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -202814,9 +201971,6 @@ public final class Core {
       return ppoOpenAndFillInternal(inReal, 0, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal);
    }
    private static final class PpoArmStream {
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
-      private MAType optInMAType;
       private double _eFastK;
       private double _eSlowK;
       private double _eFast;
@@ -202828,9 +201982,6 @@ public final class Core {
       private PpoArmStream() {}
 
       private PpoArmStream( PpoArmStream other ) {
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInMAType = other.optInMAType;
          this._eFastK = other._eFastK;
          this._eSlowK = other._eSlowK;
          this._eFast = other._eFast;
@@ -202857,7 +202008,7 @@ public final class Core {
          return cur_outReal;
       }
    }
-   private void ppoArmStepImpl( PpoArmStream sp, double inReal )
+   private static void ppoArmStepImpl( PpoArmStream sp, double inReal )
    {
       double _eX;
       _eX = inReal;
@@ -203007,9 +202158,6 @@ public final class Core {
       outBegIdx.value = _eSlowStart;
       outNBElement.value = _eOutIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInMAType = optInMAType;
       sp._eFastK = _eFastK;
       sp._eSlowK = _eSlowK;
       sp._eFast = _eFast;
@@ -204266,9 +203414,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class PsoStream {
-      private Core core;
-      private int optInFastK_Period;
-      private int optInEMAPeriod;
       private double emaK;
       private double emaBeta;
       private double highest;
@@ -204288,7 +203433,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private PsoStream( Core core ) { this.core = core; }
+      private PsoStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -204325,9 +203470,6 @@ public final class Core {
       }
 
       private PsoStream( PsoStream other ) {
-         this.core = other.core;
-         this.optInFastK_Period = other.optInFastK_Period;
-         this.optInEMAPeriod = other.optInEMAPeriod;
          this.emaK = other.emaK;
          this.emaBeta = other.emaBeta;
          this.highest = other.highest;
@@ -204371,7 +203513,7 @@ public final class Core {
             throw failure("PSO update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("PSO update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.psoStepImpl(this, inHigh, inLow, inClose);
+         Core.psoStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -204463,9 +203605,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -204477,7 +203617,7 @@ public final class Core {
          return new PsoStream(this);
       }
    }
-   private void psoStepImpl( PsoStream sp, double inHigh, double inLow, double inClose )
+   private static void psoStepImpl( PsoStream sp, double inHigh, double inLow, double inClose )
    {
       double tmp;
       double fastK;
@@ -204847,8 +203987,6 @@ public final class Core {
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
          capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
-      sp.optInFastK_Period = optInFastK_Period;
-      sp.optInEMAPeriod = optInEMAPeriod;
       sp.emaK = emaK;
       sp.emaBeta = emaBeta;
       sp.highest = highest;
@@ -204870,7 +204008,7 @@ public final class Core {
    /* psoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    PsoStream psoOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInEMAPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      PsoStream sp = new PsoStream(this);
+      PsoStream sp = new PsoStream();
       RetCode retCode = psoOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInEMAPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -204885,7 +204023,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind psoOpen (composition seam). */
    PsoStream psoOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInEMAPeriod )
    {
-      PsoStream sp = new PsoStream(this);
+      PsoStream sp = new PsoStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -205300,8 +204438,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class PsyStream {
-      private Core core;
-      private int optInTimePeriod;
       private int count;
       private double period;
       private double prevValue;
@@ -205313,7 +204449,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private PsyStream( Core core ) { this.core = core; }
+      private PsyStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -205350,8 +204486,6 @@ public final class Core {
       }
 
       private PsyStream( PsyStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.count = other.count;
          this.period = other.period;
          this.prevValue = other.prevValue;
@@ -205387,7 +204521,7 @@ public final class Core {
             throw failure("PSY update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("PSY update", "inReal");
-         core.psyStepImpl(this, inReal);
+         Core.psyStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -205429,9 +204563,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -205443,7 +204575,7 @@ public final class Core {
          return new PsyStream(this);
       }
    }
-   private void psyStepImpl( PsyStream sp, double inReal )
+   private static void psyStepImpl( PsyStream sp, double inReal )
    {
       double tempReal;
       int ringPosL_trailingIdx;
@@ -205542,7 +204674,6 @@ public final class Core {
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
       double[] capRing_trailingIdx_inReal = new double[allocN_trailingIdx];
       System.arraycopy(inReal, historyLen - cap_trailingIdx, capRing_trailingIdx_inReal, 0, cap_trailingIdx);
-      sp.optInTimePeriod = optInTimePeriod;
       sp.count = count;
       sp.period = period;
       sp.prevValue = prevValue;
@@ -205556,7 +204687,7 @@ public final class Core {
    /* psyOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    PsyStream psyOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      PsyStream sp = new PsyStream(this);
+      PsyStream sp = new PsyStream();
       RetCode retCode = psyOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -205571,7 +204702,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind psyOpen (composition seam). */
    PsyStream psyOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      PsyStream sp = new PsyStream(this);
+      PsyStream sp = new PsyStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -205928,7 +205059,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class PviStream {
-      private Core core;
       private double prevPVI;
       private double prevClose;
       private double prevVolume;
@@ -205936,7 +205066,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private PviStream( Core core ) { this.core = core; }
+      private PviStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -205973,7 +205103,6 @@ public final class Core {
       }
 
       private PviStream( PviStream other ) {
-         this.core = other.core;
          this.prevPVI = other.prevPVI;
          this.prevClose = other.prevClose;
          this.prevVolume = other.prevVolume;
@@ -206005,7 +205134,7 @@ public final class Core {
             throw failure("PVI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("PVI update", !Double.isFinite(inClose) ? "inClose" : "inVolume");
-         core.pviStepImpl(this, inClose, inVolume);
+         Core.pviStepImpl(this, inClose, inVolume);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -206067,9 +205196,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -206081,7 +205208,7 @@ public final class Core {
          return new PviStream(this);
       }
    }
-   private void pviStepImpl( PviStream sp, double inClose, double inVolume )
+   private static void pviStepImpl( PviStream sp, double inClose, double inVolume )
    {
       double tempClose;
       double tempVolume;
@@ -206185,7 +205312,7 @@ public final class Core {
    /* pviOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    PviStream pviOpenAndFillInternal( double inClose[], double inVolume[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      PviStream sp = new PviStream(this);
+      PviStream sp = new PviStream();
       RetCode retCode = pviOpenImpl(sp, inClose, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -206200,7 +205327,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind pviOpen (composition seam). */
    PviStream pviOpenInternal( double inClose[], double inVolume[], int startIdx )
    {
-      PviStream sp = new PviStream(this);
+      PviStream sp = new PviStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -207384,10 +206511,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class PvoStream {
-      private Core core;
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
-      private MAType optInMAType;
       private double cur_outReal;
       private int slowLookback;
       private int windowed;
@@ -207398,7 +206521,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private PvoStream( Core core ) { this.core = core; }
+      private PvoStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -207435,10 +206558,6 @@ public final class Core {
       }
 
       private PvoStream( PvoStream other ) {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInMAType = other.optInMAType;
          this.cur_outReal = other.cur_outReal;
          this.slowLookback = other.slowLookback;
          this.windowed = other.windowed;
@@ -207474,10 +206593,10 @@ public final class Core {
          if( !Double.isFinite(inVolume) )
             throw nonFiniteBar("PVO update", "inVolume");
          if( this.arm != null ) {
-            core.pvoArmStepImpl(this.arm, inVolume);
+            Core.pvoArmStepImpl(this.arm, inVolume);
             this.cur_outReal = this.arm.cur_outReal;
          } else {
-            core.pvoStepImpl(this, inVolume);
+            Core.pvoStepImpl(this, inVolume);
          }
          this.outRangeCount++;
          return this.cur_outReal;
@@ -207543,9 +206662,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -207557,7 +206674,7 @@ public final class Core {
          return new PvoStream(this);
       }
    }
-   private void pvoStepImpl( PvoStream sp, double inVolume )
+   private static void pvoStepImpl( PvoStream sp, double inVolume )
    {
       double tempReal = 0.0;
       double cur_tempBuffer = 0.0;
@@ -207600,9 +206717,6 @@ public final class Core {
          return retCode;
       }
       sp.arm = arm;
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInMAType = optInMAType;
       sp.cur_outReal = arm.cur_outReal;
       return RetCode.SUCCESS;
    }
@@ -207733,9 +206847,6 @@ public final class Core {
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInMAType = optInMAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.slowLookback = slowLookback;
@@ -207747,7 +206858,7 @@ public final class Core {
    /* pvoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    PvoStream pvoOpenAndFillInternal( double inVolume[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      PvoStream sp = new PvoStream(this);
+      PvoStream sp = new PvoStream();
       RetCode retCode = pvoOpenImpl(sp, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -207762,7 +206873,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind pvoOpen (composition seam). */
    PvoStream pvoOpenInternal( double inVolume[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType )
    {
-      PvoStream sp = new PvoStream(this);
+      PvoStream sp = new PvoStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -207821,9 +206932,6 @@ public final class Core {
       return pvoOpenAndFillInternal(inVolume, 0, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal);
    }
    private static final class PvoArmStream {
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
-      private MAType optInMAType;
       private double _eFastK;
       private double _eSlowK;
       private double _eFast;
@@ -207835,9 +206943,6 @@ public final class Core {
       private PvoArmStream() {}
 
       private PvoArmStream( PvoArmStream other ) {
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInMAType = other.optInMAType;
          this._eFastK = other._eFastK;
          this._eSlowK = other._eSlowK;
          this._eFast = other._eFast;
@@ -207864,7 +206969,7 @@ public final class Core {
          return cur_outReal;
       }
    }
-   private void pvoArmStepImpl( PvoArmStream sp, double inVolume )
+   private static void pvoArmStepImpl( PvoArmStream sp, double inVolume )
    {
       double _eX;
       _eX = inVolume;
@@ -208014,9 +207119,6 @@ public final class Core {
       outBegIdx.value = _eSlowStart;
       outNBElement.value = _eOutIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInMAType = optInMAType;
       sp._eFastK = _eFastK;
       sp._eSlowK = _eSlowK;
       sp._eFast = _eFast;
@@ -208308,14 +207410,13 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class PvtStream {
-      private Core core;
       private double prevPVT;
       private double prevClose;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private PvtStream( Core core ) { this.core = core; }
+      private PvtStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -208352,7 +207453,6 @@ public final class Core {
       }
 
       private PvtStream( PvtStream other ) {
-         this.core = other.core;
          this.prevPVT = other.prevPVT;
          this.prevClose = other.prevClose;
          this.cur_outReal = other.cur_outReal;
@@ -208383,7 +207483,7 @@ public final class Core {
             throw failure("PVT update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("PVT update", !Double.isFinite(inClose) ? "inClose" : "inVolume");
-         core.pvtStepImpl(this, inClose, inVolume);
+         Core.pvtStepImpl(this, inClose, inVolume);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -208427,9 +207527,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -208441,7 +207539,7 @@ public final class Core {
          return new PvtStream(this);
       }
    }
-   private void pvtStepImpl( PvtStream sp, double inClose, double inVolume )
+   private static void pvtStepImpl( PvtStream sp, double inClose, double inVolume )
    {
       double tempClose;
       tempClose = inClose;
@@ -208501,7 +207599,7 @@ public final class Core {
    /* pvtOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    PvtStream pvtOpenAndFillInternal( double inClose[], double inVolume[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      PvtStream sp = new PvtStream(this);
+      PvtStream sp = new PvtStream();
       RetCode retCode = pvtOpenImpl(sp, inClose, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -208516,7 +207614,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind pvtOpen (composition seam). */
    PvtStream pvtOpenInternal( double inClose[], double inVolume[], int startIdx )
    {
-      PvtStream sp = new PvtStream(this);
+      PvtStream sp = new PvtStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -209059,7 +208157,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class QstickStream {
-      private Core core;
       private int optInTimePeriod;
       private double periodTotal;
       private double periodReal;
@@ -209076,7 +208173,7 @@ public final class Core {
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private QstickStream( Core core ) { this.core = core; }
+      private QstickStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -209116,7 +208213,6 @@ public final class Core {
       }
 
       private QstickStream( QstickStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
          this.periodReal = other.periodReal;
@@ -209152,7 +208248,7 @@ public final class Core {
        */
       public double update( double inOpen, double inClose ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inOpen) && Double.isFinite(inClose) ) {
-            core.qstickStepImpl(this, inOpen, inClose);
+            Core.qstickStepImpl(this, inOpen, inClose);
             this.outRangeCount++;
          } else {
             updateEvent(inOpen, inClose);
@@ -209175,7 +208271,7 @@ public final class Core {
             throw failure("QSTICK update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inClose) )
             throw nonFiniteBar("QSTICK update", !Double.isFinite(inOpen) ? "inOpen" : "inClose");
-         core.qstickStepImpl(this, inOpen, inClose);
+         Core.qstickStepImpl(this, inOpen, inClose);
          this.outRangeCount++;
          runEvents();
       }
@@ -209214,9 +208310,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -209250,7 +208344,7 @@ public final class Core {
       return t0 + t1 + (t2 + t3);
    }
 
-   private void qstickStepImpl( QstickStream sp, double inOpen, double inClose )
+   private static void qstickStepImpl( QstickStream sp, double inOpen, double inClose )
    {
       double sum;
       double body;
@@ -209387,7 +208481,7 @@ public final class Core {
    /* qstickOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    QstickStream qstickOpenAndFillInternal( double inOpen[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      QstickStream sp = new QstickStream(this);
+      QstickStream sp = new QstickStream();
       RetCode retCode = qstickOpenImpl(sp, inOpen, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -209403,7 +208497,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind qstickOpen (composition seam). */
    QstickStream qstickOpenInternal( double inOpen[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      QstickStream sp = new QstickStream(this);
+      QstickStream sp = new QstickStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -209867,8 +208961,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class RmaStream {
-      private Core core;
-      private int optInTimePeriod;
       private double prevRMA;
       private double wAlpha;
       private double wBeta;
@@ -209876,7 +208968,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private RmaStream( Core core ) { this.core = core; }
+      private RmaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -209913,8 +209005,6 @@ public final class Core {
       }
 
       private RmaStream( RmaStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.prevRMA = other.prevRMA;
          this.wAlpha = other.wAlpha;
          this.wBeta = other.wBeta;
@@ -209946,7 +209036,7 @@ public final class Core {
             throw failure("RMA update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("RMA update", "inReal");
-         core.rmaStepImpl(this, inReal);
+         Core.rmaStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -209982,9 +209072,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -209996,7 +209084,7 @@ public final class Core {
          return new RmaStream(this);
       }
    }
-   private void rmaStepImpl( RmaStream sp, double inReal )
+   private static void rmaStepImpl( RmaStream sp, double inReal )
    {
       sp.prevRMA = Math.fma(sp.wBeta, sp.prevRMA, sp.wAlpha * inReal);
       sp.cur_outReal = sp.prevRMA;
@@ -210086,7 +209174,6 @@ public final class Core {
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.prevRMA = prevRMA;
       sp.wAlpha = wAlpha;
       sp.wBeta = wBeta;
@@ -210096,7 +209183,7 @@ public final class Core {
    /* rmaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    RmaStream rmaOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      RmaStream sp = new RmaStream(this);
+      RmaStream sp = new RmaStream();
       RetCode retCode = rmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -210111,7 +209198,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind rmaOpen (composition seam). */
    RmaStream rmaOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      RmaStream sp = new RmaStream(this);
+      RmaStream sp = new RmaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -210518,8 +209605,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class RocStream {
-      private Core core;
-      private int optInTimePeriod;
       private int ringPos_trailingIdx;
       private int ringCap_trailingIdx;
       private double[] ring_trailingIdx_inReal;
@@ -210527,7 +209612,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private RocStream( Core core ) { this.core = core; }
+      private RocStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -210564,8 +209649,6 @@ public final class Core {
       }
 
       private RocStream( RocStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_inReal = other.ring_trailingIdx_inReal.clone();
@@ -210597,7 +209680,7 @@ public final class Core {
             throw failure("ROC update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ROC update", "inReal");
-         core.rocStepImpl(this, inReal);
+         Core.rocStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -210637,9 +209720,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -210651,7 +209732,7 @@ public final class Core {
          return new RocStream(this);
       }
    }
-   private void rocStepImpl( RocStream sp, double inReal )
+   private static void rocStepImpl( RocStream sp, double inReal )
    {
       double tempReal;
       int ringPosL_trailingIdx;
@@ -210757,7 +209838,6 @@ public final class Core {
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
       double[] capRing_trailingIdx_inReal = new double[allocN_trailingIdx];
       System.arraycopy(inReal, historyLen - cap_trailingIdx, capRing_trailingIdx_inReal, 0, cap_trailingIdx);
-      sp.optInTimePeriod = optInTimePeriod;
       sp.ringPos_trailingIdx = 0;
       sp.ringCap_trailingIdx = cap_trailingIdx;
       sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal;
@@ -210767,7 +209847,7 @@ public final class Core {
    /* rocOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    RocStream rocOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      RocStream sp = new RocStream(this);
+      RocStream sp = new RocStream();
       RetCode retCode = rocOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -210782,7 +209862,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind rocOpen (composition seam). */
    RocStream rocOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      RocStream sp = new RocStream(this);
+      RocStream sp = new RocStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -211175,8 +210255,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class RocpStream {
-      private Core core;
-      private int optInTimePeriod;
       private int ringPos_trailingIdx;
       private int ringCap_trailingIdx;
       private double[] ring_trailingIdx_inReal;
@@ -211184,7 +210262,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private RocpStream( Core core ) { this.core = core; }
+      private RocpStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -211221,8 +210299,6 @@ public final class Core {
       }
 
       private RocpStream( RocpStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_inReal = other.ring_trailingIdx_inReal.clone();
@@ -211254,7 +210330,7 @@ public final class Core {
             throw failure("ROCP update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ROCP update", "inReal");
-         core.rocpStepImpl(this, inReal);
+         Core.rocpStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -211294,9 +210370,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -211308,7 +210382,7 @@ public final class Core {
          return new RocpStream(this);
       }
    }
-   private void rocpStepImpl( RocpStream sp, double inReal )
+   private static void rocpStepImpl( RocpStream sp, double inReal )
    {
       double tempReal;
       int ringPosL_trailingIdx;
@@ -211414,7 +210488,6 @@ public final class Core {
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
       double[] capRing_trailingIdx_inReal = new double[allocN_trailingIdx];
       System.arraycopy(inReal, historyLen - cap_trailingIdx, capRing_trailingIdx_inReal, 0, cap_trailingIdx);
-      sp.optInTimePeriod = optInTimePeriod;
       sp.ringPos_trailingIdx = 0;
       sp.ringCap_trailingIdx = cap_trailingIdx;
       sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal;
@@ -211424,7 +210497,7 @@ public final class Core {
    /* rocpOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    RocpStream rocpOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      RocpStream sp = new RocpStream(this);
+      RocpStream sp = new RocpStream();
       RetCode retCode = rocpOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -211439,7 +210512,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind rocpOpen (composition seam). */
    RocpStream rocpOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      RocpStream sp = new RocpStream(this);
+      RocpStream sp = new RocpStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -211834,8 +210907,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class RocrStream {
-      private Core core;
-      private int optInTimePeriod;
       private int ringPos_trailingIdx;
       private int ringCap_trailingIdx;
       private double[] ring_trailingIdx_inReal;
@@ -211843,7 +210914,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private RocrStream( Core core ) { this.core = core; }
+      private RocrStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -211880,8 +210951,6 @@ public final class Core {
       }
 
       private RocrStream( RocrStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_inReal = other.ring_trailingIdx_inReal.clone();
@@ -211913,7 +210982,7 @@ public final class Core {
             throw failure("ROCR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ROCR update", "inReal");
-         core.rocrStepImpl(this, inReal);
+         Core.rocrStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -211953,9 +211022,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -211967,7 +211034,7 @@ public final class Core {
          return new RocrStream(this);
       }
    }
-   private void rocrStepImpl( RocrStream sp, double inReal )
+   private static void rocrStepImpl( RocrStream sp, double inReal )
    {
       double tempReal;
       int ringPosL_trailingIdx;
@@ -212073,7 +211140,6 @@ public final class Core {
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
       double[] capRing_trailingIdx_inReal = new double[allocN_trailingIdx];
       System.arraycopy(inReal, historyLen - cap_trailingIdx, capRing_trailingIdx_inReal, 0, cap_trailingIdx);
-      sp.optInTimePeriod = optInTimePeriod;
       sp.ringPos_trailingIdx = 0;
       sp.ringCap_trailingIdx = cap_trailingIdx;
       sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal;
@@ -212083,7 +211149,7 @@ public final class Core {
    /* rocrOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    RocrStream rocrOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      RocrStream sp = new RocrStream(this);
+      RocrStream sp = new RocrStream();
       RetCode retCode = rocrOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -212098,7 +211164,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind rocrOpen (composition seam). */
    RocrStream rocrOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      RocrStream sp = new RocrStream(this);
+      RocrStream sp = new RocrStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -212495,8 +211561,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class Rocr100Stream {
-      private Core core;
-      private int optInTimePeriod;
       private int ringPos_trailingIdx;
       private int ringCap_trailingIdx;
       private double[] ring_trailingIdx_inReal;
@@ -212504,7 +211568,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private Rocr100Stream( Core core ) { this.core = core; }
+      private Rocr100Stream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -212541,8 +211605,6 @@ public final class Core {
       }
 
       private Rocr100Stream( Rocr100Stream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_inReal = other.ring_trailingIdx_inReal.clone();
@@ -212574,7 +211636,7 @@ public final class Core {
             throw failure("ROCR100 update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ROCR100 update", "inReal");
-         core.rocr100StepImpl(this, inReal);
+         Core.rocr100StepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -212614,9 +211676,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -212628,7 +211688,7 @@ public final class Core {
          return new Rocr100Stream(this);
       }
    }
-   private void rocr100StepImpl( Rocr100Stream sp, double inReal )
+   private static void rocr100StepImpl( Rocr100Stream sp, double inReal )
    {
       double tempReal;
       int ringPosL_trailingIdx;
@@ -212734,7 +211794,6 @@ public final class Core {
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
       double[] capRing_trailingIdx_inReal = new double[allocN_trailingIdx];
       System.arraycopy(inReal, historyLen - cap_trailingIdx, capRing_trailingIdx_inReal, 0, cap_trailingIdx);
-      sp.optInTimePeriod = optInTimePeriod;
       sp.ringPos_trailingIdx = 0;
       sp.ringCap_trailingIdx = cap_trailingIdx;
       sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal;
@@ -212744,7 +211803,7 @@ public final class Core {
    /* rocr100OpenAndFill anchored at startIdx — the composed-open fusion seam. */
    Rocr100Stream rocr100OpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      Rocr100Stream sp = new Rocr100Stream(this);
+      Rocr100Stream sp = new Rocr100Stream();
       RetCode retCode = rocr100OpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -212759,7 +211818,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind rocr100Open (composition seam). */
    Rocr100Stream rocr100OpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      Rocr100Stream sp = new Rocr100Stream(this);
+      Rocr100Stream sp = new Rocr100Stream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -213375,9 +212434,7 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class RogerssatchellStream {
-      private Core core;
       private int optInTimePeriod;
-      private double optInAnnualization;
       private double periodTotal;
       private double peakTotal;
       private double sqrtA;
@@ -213389,7 +212446,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private RogerssatchellStream( Core core ) { this.core = core; }
+      private RogerssatchellStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -213426,9 +212483,7 @@ public final class Core {
       }
 
       private RogerssatchellStream( RogerssatchellStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
-         this.optInAnnualization = other.optInAnnualization;
          this.periodTotal = other.periodTotal;
          this.peakTotal = other.peakTotal;
          this.sqrtA = other.sqrtA;
@@ -213464,7 +212519,7 @@ public final class Core {
             throw failure("ROGERSSATCHELL update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("ROGERSSATCHELL update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.rogerssatchellStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.rogerssatchellStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -213576,9 +212631,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -213590,7 +212643,7 @@ public final class Core {
          return new RogerssatchellStream(this);
       }
    }
-   private void rogerssatchellStepImpl( RogerssatchellStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void rogerssatchellStepImpl( RogerssatchellStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double o;
       double h;
@@ -213844,7 +212897,6 @@ public final class Core {
          return RetCode.INTERNAL_ERROR;
       }
       sp.optInTimePeriod = optInTimePeriod;
-      sp.optInAnnualization = optInAnnualization;
       sp.periodTotal = periodTotal;
       sp.peakTotal = peakTotal;
       sp.sqrtA = sqrtA;
@@ -214086,7 +213138,6 @@ public final class Core {
          return RetCode.INTERNAL_ERROR;
       }
       sp.optInTimePeriod = optInTimePeriod;
-      sp.optInAnnualization = optInAnnualization;
       sp.periodTotal = periodTotal;
       sp.peakTotal = peakTotal;
       sp.sqrtA = sqrtA;
@@ -214100,7 +213151,7 @@ public final class Core {
    /* rogerssatchellOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    RogerssatchellStream rogerssatchellOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      RogerssatchellStream sp = new RogerssatchellStream(this);
+      RogerssatchellStream sp = new RogerssatchellStream();
       RetCode retCode = rogerssatchellOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -214115,7 +213166,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind rogerssatchellOpen (composition seam). */
    RogerssatchellStream rogerssatchellOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, double optInAnnualization )
    {
-      RogerssatchellStream sp = new RogerssatchellStream(this);
+      RogerssatchellStream sp = new RogerssatchellStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -214690,9 +213741,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class RoofingStream {
-      private Core core;
-      private int optInLPPeriod;
-      private int optInHPPeriod;
       private double c0;
       private double x1;
       private double x2;
@@ -214709,7 +213757,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private RoofingStream( Core core ) { this.core = core; }
+      private RoofingStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -214746,9 +213794,6 @@ public final class Core {
       }
 
       private RoofingStream( RoofingStream other ) {
-         this.core = other.core;
-         this.optInLPPeriod = other.optInLPPeriod;
-         this.optInHPPeriod = other.optInHPPeriod;
          this.c0 = other.c0;
          this.x1 = other.x1;
          this.x2 = other.x2;
@@ -214789,7 +213834,7 @@ public final class Core {
             throw failure("ROOFING update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ROOFING update", "inReal");
-         core.roofingStepImpl(this, inReal);
+         Core.roofingStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -214838,9 +213883,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -214852,7 +213895,7 @@ public final class Core {
          return new RoofingStream(this);
       }
    }
-   private void roofingStepImpl( RoofingStream sp, double inReal )
+   private static void roofingStepImpl( RoofingStream sp, double inReal )
    {
       double x0;
       double hp;
@@ -215002,8 +214045,6 @@ public final class Core {
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInLPPeriod = optInLPPeriod;
-      sp.optInHPPeriod = optInHPPeriod;
       sp.c0 = c0;
       sp.x1 = x1;
       sp.x2 = x2;
@@ -215022,7 +214063,7 @@ public final class Core {
    /* roofingOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    RoofingStream roofingOpenAndFillInternal( double inReal[], int startIdx, int optInLPPeriod, int optInHPPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      RoofingStream sp = new RoofingStream(this);
+      RoofingStream sp = new RoofingStream();
       RetCode retCode = roofingOpenImpl(sp, inReal, startIdx, optInLPPeriod, optInHPPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -215037,7 +214078,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind roofingOpen (composition seam). */
    RoofingStream roofingOpenInternal( double inReal[], int startIdx, int optInLPPeriod, int optInHPPeriod )
    {
-      RoofingStream sp = new RoofingStream(this);
+      RoofingStream sp = new RoofingStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -215567,7 +214608,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class RsiStream {
-      private Core core;
       private int optInTimePeriod;
       private double invPeriod;
       private double prevGain;
@@ -215577,7 +214617,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private RsiStream( Core core ) { this.core = core; }
+      private RsiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -215614,7 +214654,6 @@ public final class Core {
       }
 
       private RsiStream( RsiStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.invPeriod = other.invPeriod;
          this.prevGain = other.prevGain;
@@ -215648,7 +214687,7 @@ public final class Core {
             throw failure("RSI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("RSI update", "inReal");
-         core.rsiStepImpl(this, inReal);
+         Core.rsiStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -215702,9 +214741,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -215716,7 +214753,7 @@ public final class Core {
          return new RsiStream(this);
       }
    }
-   private void rsiStepImpl( RsiStream sp, double inReal )
+   private static void rsiStepImpl( RsiStream sp, double inReal )
    {
       double gainDelta;
       double tempValue1;
@@ -215897,7 +214934,7 @@ public final class Core {
    /* rsiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    RsiStream rsiOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      RsiStream sp = new RsiStream(this);
+      RsiStream sp = new RsiStream();
       RetCode retCode = rsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -215912,7 +214949,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind rsiOpen (composition seam). */
    RsiStream rsiOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      RsiStream sp = new RsiStream(this);
+      RsiStream sp = new RsiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -216819,8 +215856,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class RviStream {
-      private Core core;
-      private int optInTimePeriod;
       private int optInStdDevPeriod;
       private double shift;
       private double periodTotal1;
@@ -216837,14 +215872,13 @@ public final class Core {
       private int j;
       private int windowStart;
       private int today;
-      private double lag1_inReal;
       private int xMask;
       private double[] x_inReal;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private RviStream( Core core ) { this.core = core; }
+      private RviStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -216881,8 +215915,6 @@ public final class Core {
       }
 
       private RviStream( RviStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInStdDevPeriod = other.optInStdDevPeriod;
          this.shift = other.shift;
          this.periodTotal1 = other.periodTotal1;
@@ -216899,7 +215931,6 @@ public final class Core {
          this.j = other.j;
          this.windowStart = other.windowStart;
          this.today = other.today;
-         this.lag1_inReal = other.lag1_inReal;
          this.xMask = other.xMask;
          this.x_inReal = other.x_inReal.clone();
          this.cur_outReal = other.cur_outReal;
@@ -216930,7 +215961,7 @@ public final class Core {
             throw failure("RVI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("RVI update", "inReal");
-         core.rviStepImpl(this, inReal);
+         Core.rviStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -217049,9 +216080,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -217063,7 +216092,7 @@ public final class Core {
          return new RviStream(this);
       }
    }
-   private void rviStepImpl( RviStream sp, double inReal )
+   private static void rviStepImpl( RviStream sp, double inReal )
    {
       double tempReal;
       double meanValue1;
@@ -217141,7 +216170,6 @@ public final class Core {
       total = sp.prevUp + sp.prevDn;
       sp.cur_outReal = (total == 0.0) ? 50.0 : 100.0 * (sp.prevUp / total);
       sp.today += 1;
-      sp.lag1_inReal = inReal;
    }
    private RetCode rviOpenImpl( RviStream sp, double inReal[], int startIdx, int optInTimePeriod, int optInStdDevPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
@@ -217465,7 +216493,6 @@ public final class Core {
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInStdDevPeriod = optInStdDevPeriod;
       sp.shift = shift;
       sp.periodTotal1 = periodTotal1;
@@ -217482,7 +216509,6 @@ public final class Core {
       sp.j = j;
       sp.windowStart = windowStart;
       sp.today = today;
-      sp.lag1_inReal = inReal[historyLen - 1];
       sp.xMask = physX - 1;
       sp.x_inReal = capX_inReal;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -217491,7 +216517,7 @@ public final class Core {
    /* rviOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    RviStream rviOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, int optInStdDevPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      RviStream sp = new RviStream(this);
+      RviStream sp = new RviStream();
       RetCode retCode = rviOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -217506,7 +216532,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind rviOpen (composition seam). */
    RviStream rviOpenInternal( double inReal[], int startIdx, int optInTimePeriod, int optInStdDevPeriod )
    {
-      RviStream sp = new RviStream(this);
+      RviStream sp = new RviStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -217948,16 +216974,13 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class RvirStream {
-      private Core core;
-      private int optInTimePeriod;
-      private int optInStdDevPeriod;
       private double cur_outReal;
       private RviStream sub0;
       private RviStream sub1;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private RvirStream( Core core ) { this.core = core; }
+      private RvirStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -217994,9 +217017,6 @@ public final class Core {
       }
 
       private RvirStream( RvirStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInStdDevPeriod = other.optInStdDevPeriod;
          this.cur_outReal = other.cur_outReal;
          this.sub0 = new RviStream(other.sub0);
          this.sub1 = new RviStream(other.sub1);
@@ -218027,7 +217047,7 @@ public final class Core {
             throw failure("RVIR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("RVIR update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.rvirStepImpl(this, inHigh, inLow);
+         Core.rvirStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -218066,9 +217086,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -218080,7 +217098,7 @@ public final class Core {
          return new RvirStream(this);
       }
    }
-   private void rvirStepImpl( RvirStream sp, double inHigh, double inLow )
+   private static void rvirStepImpl( RvirStream sp, double inHigh, double inLow )
    {
       double cur_tempHigh = 0.0;
       double cur_outReal = 0.0;
@@ -218182,8 +217200,6 @@ public final class Core {
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInStdDevPeriod = optInStdDevPeriod;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.cur_outReal = sc_outReal[outNBElement.value - 1];
@@ -218192,7 +217208,7 @@ public final class Core {
    /* rvirOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    RvirStream rvirOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, int optInStdDevPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      RvirStream sp = new RvirStream(this);
+      RvirStream sp = new RvirStream();
       RetCode retCode = rvirOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -218207,7 +217223,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind rvirOpen (composition seam). */
    RvirStream rvirOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, int optInStdDevPeriod )
    {
-      RvirStream sp = new RvirStream(this);
+      RvirStream sp = new RvirStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -218792,7 +217808,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class RvolStream {
-      private Core core;
       private int optInTimePeriod;
       private double periodTotal;
       private double trailingVolume;
@@ -218811,7 +217826,7 @@ public final class Core {
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private RvolStream( Core core ) { this.core = core; }
+      private RvolStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -218851,7 +217866,6 @@ public final class Core {
       }
 
       private RvolStream( RvolStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
          this.trailingVolume = other.trailingVolume;
@@ -218889,7 +217903,7 @@ public final class Core {
        */
       public double update( double inVolume ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inVolume) ) {
-            core.rvolStepImpl(this, inVolume);
+            Core.rvolStepImpl(this, inVolume);
             this.outRangeCount++;
          } else {
             updateEvent(inVolume);
@@ -218912,7 +217926,7 @@ public final class Core {
             throw failure("RVOL update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inVolume) )
             throw nonFiniteBar("RVOL update", "inVolume");
-         core.rvolStepImpl(this, inVolume);
+         Core.rvolStepImpl(this, inVolume);
          this.outRangeCount++;
          runEvents();
       }
@@ -218953,9 +217967,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -218994,7 +218006,7 @@ public final class Core {
       return tempReal;
    }
 
-   private void rvolStepImpl( RvolStream sp, double inVolume )
+   private static void rvolStepImpl( RvolStream sp, double inVolume )
    {
       double baseline;
       double todayVolume;
@@ -219168,7 +218180,7 @@ public final class Core {
    /* rvolOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    RvolStream rvolOpenAndFillInternal( double inVolume[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      RvolStream sp = new RvolStream(this);
+      RvolStream sp = new RvolStream();
       RetCode retCode = rvolOpenImpl(sp, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -219184,7 +218196,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind rvolOpen (composition seam). */
    RvolStream rvolOpenInternal( double inVolume[], int startIdx, int optInTimePeriod )
    {
-      RvolStream sp = new RvolStream(this);
+      RvolStream sp = new RvolStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -219891,7 +218903,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class SarStream {
-      private Core core;
       private double optInAcceleration;
       private double optInMaximum;
       private int isLong;
@@ -219904,7 +218915,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SarStream( Core core ) { this.core = core; }
+      private SarStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -219941,7 +218952,6 @@ public final class Core {
       }
 
       private SarStream( SarStream other ) {
-         this.core = other.core;
          this.optInAcceleration = other.optInAcceleration;
          this.optInMaximum = other.optInMaximum;
          this.isLong = other.isLong;
@@ -219978,7 +218988,7 @@ public final class Core {
             throw failure("SAR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("SAR update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.sarStepImpl(this, inHigh, inLow);
+         Core.sarStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -220106,9 +219116,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -220120,7 +219128,7 @@ public final class Core {
          return new SarStream(this);
       }
    }
-   private void sarStepImpl( SarStream sp, double inHigh, double inLow )
+   private static void sarStepImpl( SarStream sp, double inHigh, double inLow )
    {
       double prevHigh;
       double prevLow;
@@ -220503,7 +219511,7 @@ public final class Core {
    /* sarOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SarStream sarOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, double optInAcceleration, double optInMaximum, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SarStream sp = new SarStream(this);
+      SarStream sp = new SarStream();
       RetCode retCode = sarOpenImpl(sp, inHigh, inLow, startIdx, optInAcceleration, optInMaximum, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -220518,7 +219526,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind sarOpen (composition seam). */
    SarStream sarOpenInternal( double inHigh[], double inLow[], int startIdx, double optInAcceleration, double optInMaximum )
    {
-      SarStream sp = new SarStream(this);
+      SarStream sp = new SarStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -221473,8 +220481,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class SarextStream {
-      private Core core;
-      private double optInStartValue;
       private double optInOffsetOnReverse;
       private double optInAccelerationInitLong;
       private double optInAccelerationLong;
@@ -221493,7 +220499,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SarextStream( Core core ) { this.core = core; }
+      private SarextStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -221530,8 +220536,6 @@ public final class Core {
       }
 
       private SarextStream( SarextStream other ) {
-         this.core = other.core;
-         this.optInStartValue = other.optInStartValue;
          this.optInOffsetOnReverse = other.optInOffsetOnReverse;
          this.optInAccelerationInitLong = other.optInAccelerationInitLong;
          this.optInAccelerationLong = other.optInAccelerationLong;
@@ -221574,7 +220578,7 @@ public final class Core {
             throw failure("SAREXT update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("SAREXT update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.sarextStepImpl(this, inHigh, inLow);
+         Core.sarextStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -221709,9 +220713,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -221723,7 +220725,7 @@ public final class Core {
          return new SarextStream(this);
       }
    }
-   private void sarextStepImpl( SarextStream sp, double inHigh, double inLow )
+   private static void sarextStepImpl( SarextStream sp, double inHigh, double inLow )
    {
       double prevHigh;
       double prevLow;
@@ -222186,7 +221188,6 @@ public final class Core {
       }
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInStartValue = optInStartValue;
       sp.optInOffsetOnReverse = optInOffsetOnReverse;
       sp.optInAccelerationInitLong = optInAccelerationInitLong;
       sp.optInAccelerationLong = optInAccelerationLong;
@@ -222207,7 +221208,7 @@ public final class Core {
    /* sarextOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SarextStream sarextOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, double optInStartValue, double optInOffsetOnReverse, double optInAccelerationInitLong, double optInAccelerationLong, double optInAccelerationMaxLong, double optInAccelerationInitShort, double optInAccelerationShort, double optInAccelerationMaxShort, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SarextStream sp = new SarextStream(this);
+      SarextStream sp = new SarextStream();
       RetCode retCode = sarextOpenImpl(sp, inHigh, inLow, startIdx, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -222222,7 +221223,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind sarextOpen (composition seam). */
    SarextStream sarextOpenInternal( double inHigh[], double inLow[], int startIdx, double optInStartValue, double optInOffsetOnReverse, double optInAccelerationInitLong, double optInAccelerationLong, double optInAccelerationMaxLong, double optInAccelerationInitShort, double optInAccelerationShort, double optInAccelerationMaxShort )
    {
-      SarextStream sp = new SarextStream(this);
+      SarextStream sp = new SarextStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -222938,10 +221939,8 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class SharpeStream {
-      private Core core;
       private int optInTimePeriod;
       private double optInRiskFreeRate;
-      private double optInAnnualization;
       private double shift;
       private double periodTotal1;
       private double periodTotal2;
@@ -222961,7 +221960,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SharpeStream( Core core ) { this.core = core; }
+      private SharpeStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -222998,10 +221997,8 @@ public final class Core {
       }
 
       private SharpeStream( SharpeStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.optInRiskFreeRate = other.optInRiskFreeRate;
-         this.optInAnnualization = other.optInAnnualization;
          this.shift = other.shift;
          this.periodTotal1 = other.periodTotal1;
          this.periodTotal2 = other.periodTotal2;
@@ -223045,7 +222042,7 @@ public final class Core {
             throw failure("SHARPE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SHARPE update", "inReal");
-         core.sharpeStepImpl(this, inReal);
+         Core.sharpeStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -223208,9 +222205,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -223222,7 +222217,7 @@ public final class Core {
          return new SharpeStream(this);
       }
    }
-   private void sharpeStepImpl( SharpeStream sp, double inReal )
+   private static void sharpeStepImpl( SharpeStream sp, double inReal )
    {
       double price;
       double trailingPrevPrice;
@@ -223576,7 +222571,6 @@ public final class Core {
       }
       sp.optInTimePeriod = optInTimePeriod;
       sp.optInRiskFreeRate = optInRiskFreeRate;
-      sp.optInAnnualization = optInAnnualization;
       sp.shift = shift;
       sp.periodTotal1 = periodTotal1;
       sp.periodTotal2 = periodTotal2;
@@ -223937,7 +222931,6 @@ public final class Core {
       }
       sp.optInTimePeriod = optInTimePeriod;
       sp.optInRiskFreeRate = optInRiskFreeRate;
-      sp.optInAnnualization = optInAnnualization;
       sp.shift = shift;
       sp.periodTotal1 = periodTotal1;
       sp.periodTotal2 = periodTotal2;
@@ -223959,7 +222952,7 @@ public final class Core {
    /* sharpeOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SharpeStream sharpeOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInRiskFreeRate, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SharpeStream sp = new SharpeStream(this);
+      SharpeStream sp = new SharpeStream();
       RetCode retCode = sharpeOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInRiskFreeRate, optInAnnualization, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -223974,7 +222967,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind sharpeOpen (composition seam). */
    SharpeStream sharpeOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInRiskFreeRate, double optInAnnualization )
    {
-      SharpeStream sp = new SharpeStream(this);
+      SharpeStream sp = new SharpeStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -224432,7 +223425,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class SiStream {
-      private Core core;
       private double optInLimitMove;
       private double prevClose;
       private double prevBody;
@@ -224440,7 +223432,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SiStream( Core core ) { this.core = core; }
+      private SiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -224477,7 +223469,6 @@ public final class Core {
       }
 
       private SiStream( SiStream other ) {
-         this.core = other.core;
          this.optInLimitMove = other.optInLimitMove;
          this.prevClose = other.prevClose;
          this.prevBody = other.prevBody;
@@ -224509,7 +223500,7 @@ public final class Core {
             throw failure("SI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("SI update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.siStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.siStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -224580,9 +223571,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -224594,7 +223583,7 @@ public final class Core {
          return new SiStream(this);
       }
    }
-   private void siStepImpl( SiStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void siStepImpl( SiStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double tempOpen;
       double tempHigh;
@@ -224729,7 +223718,7 @@ public final class Core {
    /* siOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SiStream siOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInLimitMove, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SiStream sp = new SiStream(this);
+      SiStream sp = new SiStream();
       RetCode retCode = siOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInLimitMove, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -224744,7 +223733,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind siOpen (composition seam). */
    SiStream siOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInLimitMove )
    {
-      SiStream sp = new SiStream(this);
+      SiStream sp = new SiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -225024,12 +224013,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class SinStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SinStream( Core core ) { this.core = core; }
+      private SinStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -225066,7 +224054,6 @@ public final class Core {
       }
 
       private SinStream( SinStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -225095,7 +224082,7 @@ public final class Core {
             throw failure("SIN update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SIN update", "inReal");
-         core.sinStepImpl(this, inReal);
+         Core.sinStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -225129,9 +224116,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -225143,7 +224128,7 @@ public final class Core {
          return new SinStream(this);
       }
    }
-   private void sinStepImpl( SinStream sp, double inReal )
+   private static void sinStepImpl( SinStream sp, double inReal )
    {
       sp.cur_outReal = Math.sin(inReal);
    }
@@ -225173,7 +224158,7 @@ public final class Core {
    /* sinOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SinStream sinOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SinStream sp = new SinStream(this);
+      SinStream sp = new SinStream();
       RetCode retCode = sinOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -225188,7 +224173,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind sinOpen (composition seam). */
    SinStream sinOpenInternal( double inReal[], int startIdx )
    {
-      SinStream sp = new SinStream(this);
+      SinStream sp = new SinStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -225460,12 +224445,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class SinhStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SinhStream( Core core ) { this.core = core; }
+      private SinhStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -225502,7 +224486,6 @@ public final class Core {
       }
 
       private SinhStream( SinhStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -225531,7 +224514,7 @@ public final class Core {
             throw failure("SINH update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SINH update", "inReal");
-         core.sinhStepImpl(this, inReal);
+         Core.sinhStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -225565,9 +224548,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -225579,7 +224560,7 @@ public final class Core {
          return new SinhStream(this);
       }
    }
-   private void sinhStepImpl( SinhStream sp, double inReal )
+   private static void sinhStepImpl( SinhStream sp, double inReal )
    {
       sp.cur_outReal = Math.sinh(inReal);
    }
@@ -225609,7 +224590,7 @@ public final class Core {
    /* sinhOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SinhStream sinhOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SinhStream sp = new SinhStream(this);
+      SinhStream sp = new SinhStream();
       RetCode retCode = sinhOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -225624,7 +224605,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind sinhOpen (composition seam). */
    SinhStream sinhOpenInternal( double inReal[], int startIdx )
    {
-      SinhStream sp = new SinhStream(this);
+      SinhStream sp = new SinhStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -226105,8 +225086,6 @@ public final class Core {
    public static final class SinwmaStream {
       private double cur_outReal;
       private int lookbackTotal;
-      private int weights_Idx;
-      private int maxIdx_weights;
       private int winPos_j;
       private int winCap_j;
       private double[] win_j_inReal;
@@ -226156,8 +225135,6 @@ public final class Core {
          this.left = other.left;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.lookbackTotal = other.lookbackTotal;
-         this.weights_Idx = other.weights_Idx;
-         this.maxIdx_weights = other.maxIdx_weights;
          this.winPos_j = other.winPos_j;
          this.winCap_j = other.winCap_j;
          this.win_j_inReal = other.win_j_inReal.clone();
@@ -226317,8 +225294,6 @@ public final class Core {
             return RetCode.INSUFFICIENT_HISTORY;
          }
          sp.lookbackTotal = 0;
-         sp.weights_Idx = 0;
-         sp.maxIdx_weights = 0;
          sp.winPos_j = 0;
          sp.winCap_j = 1;
          sp.win_j_inReal = new double[1];
@@ -226388,8 +225363,6 @@ public final class Core {
          return RetCode.INTERNAL_ERROR;
       }
       sp.lookbackTotal = lookbackTotal;
-      sp.weights_Idx = weights_Idx;
-      sp.maxIdx_weights = maxIdx_weights;
       sp.winPos_j = 0;
       sp.winCap_j = cap_j;
       sp.win_j_inReal = capWin_j_inReal;
@@ -227005,8 +225978,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class SkewStream {
-      private Core core;
-      private int optInTimePeriod;
       private double shift;
       private double total1;
       private double total2;
@@ -227027,7 +225998,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SkewStream( Core core ) { this.core = core; }
+      private SkewStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -227064,8 +226035,6 @@ public final class Core {
       }
 
       private SkewStream( SkewStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.shift = other.shift;
          this.total1 = other.total1;
          this.total2 = other.total2;
@@ -227110,7 +226079,7 @@ public final class Core {
             throw failure("SKEW update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SKEW update", "inReal");
-         core.skewStepImpl(this, inReal);
+         Core.skewStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -227248,9 +226217,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -227262,7 +226229,7 @@ public final class Core {
          return new SkewStream(this);
       }
    }
-   private void skewStepImpl( SkewStream sp, double inReal )
+   private static void skewStepImpl( SkewStream sp, double inReal )
    {
       double tempReal;
       double dev;
@@ -227545,7 +226512,6 @@ public final class Core {
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.shift = shift;
       sp.total1 = total1;
       sp.total2 = total2;
@@ -227835,7 +226801,6 @@ public final class Core {
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.shift = shift;
       sp.total1 = total1;
       sp.total2 = total2;
@@ -227858,7 +226823,7 @@ public final class Core {
    /* skewOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SkewStream skewOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SkewStream sp = new SkewStream(this);
+      SkewStream sp = new SkewStream();
       RetCode retCode = skewOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -227873,7 +226838,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind skewOpen (composition seam). */
    SkewStream skewOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      SkewStream sp = new SkewStream(this);
+      SkewStream sp = new SkewStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -228425,7 +227390,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class SmaStream {
-      private Core core;
       private int optInTimePeriod;
       private double periodTotal;
       private int lookbackTotal;
@@ -228441,7 +227405,7 @@ public final class Core {
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private SmaStream( Core core ) { this.core = core; }
+      private SmaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -228481,7 +227445,6 @@ public final class Core {
       }
 
       private SmaStream( SmaStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
          this.lookbackTotal = other.lookbackTotal;
@@ -228516,7 +227479,7 @@ public final class Core {
        */
       public double update( double inReal ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inReal) ) {
-            core.smaStepImpl(this, inReal);
+            Core.smaStepImpl(this, inReal);
             this.outRangeCount++;
          } else {
             updateEvent(inReal);
@@ -228541,7 +227504,7 @@ public final class Core {
             throw failure("SMA update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SMA update", "inReal");
-         core.smaStepImpl(this, inReal);
+         Core.smaStepImpl(this, inReal);
          this.outRangeCount++;
          runEvents();
       }
@@ -228582,9 +227545,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -228618,7 +227579,7 @@ public final class Core {
       return t0 + t1 + (t2 + t3);
    }
 
-   private void smaStepImpl( SmaStream sp, double inReal )
+   private static void smaStepImpl( SmaStream sp, double inReal )
    {
       double sum;
       int ringPosL_trailingIdx;
@@ -228773,7 +227734,7 @@ public final class Core {
    /* smaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SmaStream smaOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SmaStream sp = new SmaStream(this);
+      SmaStream sp = new SmaStream();
       RetCode retCode = smaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -228789,7 +227750,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind smaOpen (composition seam). */
    SmaStream smaOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      SmaStream sp = new SmaStream(this);
+      SmaStream sp = new SmaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -229931,11 +228892,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class SmiStream {
-      private Core core;
-      private int optInTimePeriod;
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
-      private int optInSignalPeriod;
       private double kSlow;
       private double kFast;
       private double kSignal;
@@ -229963,7 +228919,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SmiStream( Core core ) { this.core = core; }
+      private SmiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -230000,11 +228956,6 @@ public final class Core {
       }
 
       private SmiStream( SmiStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInSignalPeriod = other.optInSignalPeriod;
          this.kSlow = other.kSlow;
          this.kFast = other.kFast;
          this.kSignal = other.kSignal;
@@ -230057,7 +229008,7 @@ public final class Core {
          requireArgument("SMI update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("SMI update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.smiStepImpl(this, inHigh, inLow, inClose);
+         Core.smiStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.smi = this.cur_outSMI;
          out.smiSignal = this.cur_outSMISignal;
@@ -230174,9 +229125,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -230210,7 +229159,7 @@ public final class Core {
       /** Exponential average of the SMI line. */
       public double smiSignal;
    }
-   private void smiStepImpl( SmiStream sp, double inHigh, double inLow, double inClose )
+   private static void smiStepImpl( SmiStream sp, double inHigh, double inLow, double inClose )
    {
       double tmp;
       double num;
@@ -230678,10 +229627,6 @@ public final class Core {
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
          capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInSignalPeriod = optInSignalPeriod;
       sp.kSlow = kSlow;
       sp.kFast = kFast;
       sp.kSignal = kSignal;
@@ -230711,7 +229656,7 @@ public final class Core {
    /* smiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SmiStream smiOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outSMI[], double outSMISignal[] )
    {
-      SmiStream sp = new SmiStream(this);
+      SmiStream sp = new SmiStream();
       RetCode retCode = smiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outSMI, outSMISignal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -230726,7 +229671,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind smiOpen (composition seam). */
    SmiStream smiOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod )
    {
-      SmiStream sp = new SmiStream(this);
+      SmiStream sp = new SmiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outSMI = new double[1];
@@ -231450,10 +230395,8 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class SortinoStream {
-      private Core core;
       private int optInTimePeriod;
       private double optInMAR;
-      private double optInAnnualization;
       private double periodTotal;
       private double downTotal;
       private double absTotal;
@@ -231475,7 +230418,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SortinoStream( Core core ) { this.core = core; }
+      private SortinoStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -231512,10 +230455,8 @@ public final class Core {
       }
 
       private SortinoStream( SortinoStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.optInMAR = other.optInMAR;
-         this.optInAnnualization = other.optInAnnualization;
          this.periodTotal = other.periodTotal;
          this.downTotal = other.downTotal;
          this.absTotal = other.absTotal;
@@ -231561,7 +230502,7 @@ public final class Core {
             throw failure("SORTINO update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SORTINO update", "inReal");
-         core.sortinoStepImpl(this, inReal);
+         Core.sortinoStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -231719,9 +230660,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -231733,7 +230672,7 @@ public final class Core {
          return new SortinoStream(this);
       }
    }
-   private void sortinoStepImpl( SortinoStream sp, double inReal )
+   private static void sortinoStepImpl( SortinoStream sp, double inReal )
    {
       double windowTotal;
       double windowDown;
@@ -232075,7 +231014,6 @@ public final class Core {
       }
       sp.optInTimePeriod = optInTimePeriod;
       sp.optInMAR = optInMAR;
-      sp.optInAnnualization = optInAnnualization;
       sp.periodTotal = periodTotal;
       sp.downTotal = downTotal;
       sp.absTotal = absTotal;
@@ -232423,7 +231361,6 @@ public final class Core {
       }
       sp.optInTimePeriod = optInTimePeriod;
       sp.optInMAR = optInMAR;
-      sp.optInAnnualization = optInAnnualization;
       sp.periodTotal = periodTotal;
       sp.downTotal = downTotal;
       sp.absTotal = absTotal;
@@ -232447,7 +231384,7 @@ public final class Core {
    /* sortinoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SortinoStream sortinoOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInMAR, double optInAnnualization, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SortinoStream sp = new SortinoStream(this);
+      SortinoStream sp = new SortinoStream();
       RetCode retCode = sortinoOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAR, optInAnnualization, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -232462,7 +231399,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind sortinoOpen (composition seam). */
    SortinoStream sortinoOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInMAR, double optInAnnualization )
    {
-      SortinoStream sp = new SortinoStream(this);
+      SortinoStream sp = new SortinoStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -232736,12 +231673,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class SqrtStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SqrtStream( Core core ) { this.core = core; }
+      private SqrtStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -232778,7 +231714,6 @@ public final class Core {
       }
 
       private SqrtStream( SqrtStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -232807,7 +231742,7 @@ public final class Core {
             throw failure("SQRT update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SQRT update", "inReal");
-         core.sqrtStepImpl(this, inReal);
+         Core.sqrtStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -232841,9 +231776,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -232855,7 +231788,7 @@ public final class Core {
          return new SqrtStream(this);
       }
    }
-   private void sqrtStepImpl( SqrtStream sp, double inReal )
+   private static void sqrtStepImpl( SqrtStream sp, double inReal )
    {
       sp.cur_outReal = Math.sqrt(inReal);
    }
@@ -232885,7 +231818,7 @@ public final class Core {
    /* sqrtOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SqrtStream sqrtOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SqrtStream sp = new SqrtStream(this);
+      SqrtStream sp = new SqrtStream();
       RetCode retCode = sqrtOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -232900,7 +231833,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind sqrtOpen (composition seam). */
    SqrtStream sqrtOpenInternal( double inReal[], int startIdx )
    {
-      SqrtStream sp = new SqrtStream(this);
+      SqrtStream sp = new SqrtStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -233697,10 +232630,7 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class SqzmomStream {
-      private Core core;
-      private int optInBBPeriod;
       private double optInNbDev;
-      private int optInKCPeriod;
       private double optInFactorWide;
       private double optInFactorNormal;
       private double optInFactorNarrow;
@@ -233716,7 +232646,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SqzmomStream( Core core ) { this.core = core; }
+      private SqzmomStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -233753,10 +232683,7 @@ public final class Core {
       }
 
       private SqzmomStream( SqzmomStream other ) {
-         this.core = other.core;
-         this.optInBBPeriod = other.optInBBPeriod;
          this.optInNbDev = other.optInNbDev;
-         this.optInKCPeriod = other.optInKCPeriod;
          this.optInFactorWide = other.optInFactorWide;
          this.optInFactorNormal = other.optInFactorNormal;
          this.optInFactorNarrow = other.optInFactorNarrow;
@@ -233797,7 +232724,7 @@ public final class Core {
          requireArgument("SQZMOM update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("SQZMOM update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.sqzmomStepImpl(this, inHigh, inLow, inClose);
+         Core.sqzmomStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.momentum = this.cur_outMomentum;
          out.squeeze = this.cur_outSqueeze;
@@ -233873,9 +232800,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -233909,7 +232834,7 @@ public final class Core {
       /** Compression level: 3 narrow, 2 normal, 1 wide, -1 released, 0 otherwise. */
       public int squeeze;
    }
-   private void sqzmomStepImpl( SqzmomStream sp, double inHigh, double inLow, double inClose )
+   private static void sqzmomStepImpl( SqzmomStream sp, double inHigh, double inLow, double inClose )
    {
       double band = 0.0;
       double centre = 0.0;
@@ -234200,9 +233125,7 @@ public final class Core {
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInBBPeriod = optInBBPeriod;
       sp.optInNbDev = optInNbDev;
-      sp.optInKCPeriod = optInKCPeriod;
       sp.optInFactorWide = optInFactorWide;
       sp.optInFactorNormal = optInFactorNormal;
       sp.optInFactorNarrow = optInFactorNarrow;
@@ -234220,7 +233143,7 @@ public final class Core {
    /* sqzmomOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SqzmomStream sqzmomOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInBBPeriod, double optInNbDev, int optInKCPeriod, double optInFactorWide, double optInFactorNormal, double optInFactorNarrow, MInteger outBegIdx, MInteger outNBElement, double outMomentum[], int outSqueeze[] )
    {
-      SqzmomStream sp = new SqzmomStream(this);
+      SqzmomStream sp = new SqzmomStream();
       RetCode retCode = sqzmomOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outBegIdx, outNBElement, outMomentum, outSqueeze, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -234235,7 +233158,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind sqzmomOpen (composition seam). */
    SqzmomStream sqzmomOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInBBPeriod, double optInNbDev, int optInKCPeriod, double optInFactorWide, double optInFactorNormal, double optInFactorNarrow )
    {
-      SqzmomStream sp = new SqzmomStream(this);
+      SqzmomStream sp = new SqzmomStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outMomentum = new double[1];
@@ -236224,10 +235147,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class StcStream {
-      private Core core;
-      private int optInFastPeriod;
-      private int optInSlowPeriod;
-      private int optInCyclePeriod;
       private double prevFast;
       private double prevSlow;
       private double fastK;
@@ -236246,15 +235165,7 @@ public final class Core {
       private int lineRing_Idx;
       private int pfRing_Idx;
       private int maxIdx_lineRing;
-      private int lineSufHi_Idx;
-      private int maxIdx_lineSufHi;
-      private int lineSufLo_Idx;
-      private int maxIdx_lineSufLo;
       private int maxIdx_pfRing;
-      private int pfSufHi_Idx;
-      private int maxIdx_pfSufHi;
-      private int pfSufLo_Idx;
-      private int maxIdx_pfSufLo;
       private double[] cb_lineRing;
       private double[] cb_lineSufHi;
       private double[] cb_lineSufLo;
@@ -236265,7 +235176,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private StcStream( Core core ) { this.core = core; }
+      private StcStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -236302,10 +235213,6 @@ public final class Core {
       }
 
       private StcStream( StcStream other ) {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInCyclePeriod = other.optInCyclePeriod;
          this.prevFast = other.prevFast;
          this.prevSlow = other.prevSlow;
          this.fastK = other.fastK;
@@ -236324,15 +235231,7 @@ public final class Core {
          this.lineRing_Idx = other.lineRing_Idx;
          this.pfRing_Idx = other.pfRing_Idx;
          this.maxIdx_lineRing = other.maxIdx_lineRing;
-         this.lineSufHi_Idx = other.lineSufHi_Idx;
-         this.maxIdx_lineSufHi = other.maxIdx_lineSufHi;
-         this.lineSufLo_Idx = other.lineSufLo_Idx;
-         this.maxIdx_lineSufLo = other.maxIdx_lineSufLo;
          this.maxIdx_pfRing = other.maxIdx_pfRing;
-         this.pfSufHi_Idx = other.pfSufHi_Idx;
-         this.maxIdx_pfSufHi = other.maxIdx_pfSufHi;
-         this.pfSufLo_Idx = other.pfSufLo_Idx;
-         this.maxIdx_pfSufLo = other.maxIdx_pfSufLo;
          this.cb_lineRing = other.cb_lineRing.clone();
          this.cb_lineSufHi = other.cb_lineSufHi.clone();
          this.cb_lineSufLo = other.cb_lineSufLo.clone();
@@ -236367,7 +235266,7 @@ public final class Core {
             throw failure("STC update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("STC update", "inReal");
-         core.stcStepImpl(this, inReal);
+         Core.stcStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -236527,9 +235426,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -236541,7 +235438,7 @@ public final class Core {
          return new StcStream(this);
       }
    }
-   private void stcStepImpl( StcStream sp, double inReal )
+   private static void stcStepImpl( StcStream sp, double inReal )
    {
       double tempReal;
       double lineValue;
@@ -237114,9 +236011,6 @@ public final class Core {
       if( capCb_pfSufLo > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInCyclePeriod = optInCyclePeriod;
       sp.prevFast = prevFast;
       sp.prevSlow = prevSlow;
       sp.fastK = fastK;
@@ -237135,15 +236029,7 @@ public final class Core {
       sp.lineRing_Idx = lineRing_Idx;
       sp.pfRing_Idx = pfRing_Idx;
       sp.maxIdx_lineRing = maxIdx_lineRing;
-      sp.lineSufHi_Idx = lineSufHi_Idx;
-      sp.maxIdx_lineSufHi = maxIdx_lineSufHi;
-      sp.lineSufLo_Idx = lineSufLo_Idx;
-      sp.maxIdx_lineSufLo = maxIdx_lineSufLo;
       sp.maxIdx_pfRing = maxIdx_pfRing;
-      sp.pfSufHi_Idx = pfSufHi_Idx;
-      sp.maxIdx_pfSufHi = maxIdx_pfSufHi;
-      sp.pfSufLo_Idx = pfSufLo_Idx;
-      sp.maxIdx_pfSufLo = maxIdx_pfSufLo;
       sp.cb_lineRing = lineRing;
       sp.cb_lineSufHi = lineSufHi;
       sp.cb_lineSufLo = lineSufLo;
@@ -237156,7 +236042,7 @@ public final class Core {
    /* stcOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    StcStream stcOpenAndFillInternal( double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInCyclePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      StcStream sp = new StcStream(this);
+      StcStream sp = new StcStream();
       RetCode retCode = stcOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -237171,7 +236057,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind stcOpen (composition seam). */
    StcStream stcOpenInternal( double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInCyclePeriod )
    {
-      StcStream sp = new StcStream(this);
+      StcStream sp = new StcStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -237562,15 +236448,13 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class StddevStream {
-      private Core core;
-      private int optInTimePeriod;
       private double optInNbDev;
       private double cur_outReal;
       private VarStream sub0;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private StddevStream( Core core ) { this.core = core; }
+      private StddevStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -237607,8 +236491,6 @@ public final class Core {
       }
 
       private StddevStream( StddevStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInNbDev = other.optInNbDev;
          this.cur_outReal = other.cur_outReal;
          this.sub0 = new VarStream(other.sub0);
@@ -237639,7 +236521,7 @@ public final class Core {
             throw failure("STDDEV update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("STDDEV update", "inReal");
-         core.stddevStepImpl(this, inReal);
+         Core.stddevStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -237680,9 +236562,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -237694,7 +236574,7 @@ public final class Core {
          return new StddevStream(this);
       }
    }
-   private void stddevStepImpl( StddevStream sp, double inReal )
+   private static void stddevStepImpl( StddevStream sp, double inReal )
    {
       double cur_outReal = 0.0;
       /* Pipeline the new bar through the sub-streams (batch tail order). */
@@ -237781,7 +236661,6 @@ public final class Core {
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInNbDev = optInNbDev;
       sp.sub0 = sub0;
       sp.cur_outReal = sc_outReal[outNBElement.value - 1];
@@ -237790,7 +236669,7 @@ public final class Core {
    /* stddevOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    StddevStream stddevOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDev, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      StddevStream sp = new StddevStream(this);
+      StddevStream sp = new StddevStream();
       RetCode retCode = stddevOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -237805,7 +236684,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind stddevOpen (composition seam). */
    StddevStream stddevOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDev )
    {
-      StddevStream sp = new StddevStream(this);
+      StddevStream sp = new StddevStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -239083,12 +237962,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class StochStream {
-      private Core core;
-      private int optInFastK_Period;
-      private int optInSlowK_Period;
-      private MAType optInSlowK_MAType;
-      private int optInSlowD_Period;
-      private MAType optInSlowD_MAType;
       private double lowest;
       private double highest;
       private int lowestIdx;
@@ -239107,7 +237980,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private StochStream( Core core ) { this.core = core; }
+      private StochStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -239144,12 +238017,6 @@ public final class Core {
       }
 
       private StochStream( StochStream other ) {
-         this.core = other.core;
-         this.optInFastK_Period = other.optInFastK_Period;
-         this.optInSlowK_Period = other.optInSlowK_Period;
-         this.optInSlowK_MAType = other.optInSlowK_MAType;
-         this.optInSlowD_Period = other.optInSlowD_Period;
-         this.optInSlowD_MAType = other.optInSlowD_MAType;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.lowestIdx = other.lowestIdx;
@@ -239193,7 +238060,7 @@ public final class Core {
          requireArgument("STOCH update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("STOCH update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.stochStepImpl(this, inHigh, inLow, inClose);
+         Core.stochStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.slowK = this.cur_outSlowK;
          out.slowD = this.cur_outSlowD;
@@ -239298,9 +238165,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -239334,7 +238199,7 @@ public final class Core {
       /** Signal line: SlowK smoothed by SlowD_Period MA. */
       public double slowD;
    }
-   private void stochStepImpl( StochStream sp, double inHigh, double inLow, double inClose )
+   private static void stochStepImpl( StochStream sp, double inHigh, double inLow, double inClose )
    {
       double tmp = 0.0;
       double cur_tempBuffer = 0.0;
@@ -239641,11 +238506,6 @@ public final class Core {
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
          capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
-      sp.optInFastK_Period = optInFastK_Period;
-      sp.optInSlowK_Period = optInSlowK_Period;
-      sp.optInSlowK_MAType = optInSlowK_MAType;
-      sp.optInSlowD_Period = optInSlowD_Period;
-      sp.optInSlowD_MAType = optInSlowD_MAType;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.lowestIdx = lowestIdx;
@@ -239666,7 +238526,7 @@ public final class Core {
    /* stochOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    StochStream stochOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType, MInteger outBegIdx, MInteger outNBElement, double outSlowK[], double outSlowD[] )
    {
-      StochStream sp = new StochStream(this);
+      StochStream sp = new StochStream();
       RetCode retCode = stochOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outSlowK, outSlowD, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -239681,7 +238541,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind stochOpen (composition seam). */
    StochStream stochOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType )
    {
-      StochStream sp = new StochStream(this);
+      StochStream sp = new StochStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outSlowK = new double[1];
@@ -240414,10 +239274,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class StochfStream {
-      private Core core;
-      private int optInFastK_Period;
-      private int optInFastD_Period;
-      private MAType optInFastD_MAType;
       private double lowest;
       private double highest;
       private int lowestIdx;
@@ -240435,7 +239291,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private StochfStream( Core core ) { this.core = core; }
+      private StochfStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -240472,10 +239328,6 @@ public final class Core {
       }
 
       private StochfStream( StochfStream other ) {
-         this.core = other.core;
-         this.optInFastK_Period = other.optInFastK_Period;
-         this.optInFastD_Period = other.optInFastD_Period;
-         this.optInFastD_MAType = other.optInFastD_MAType;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.lowestIdx = other.lowestIdx;
@@ -240518,7 +239370,7 @@ public final class Core {
          requireArgument("STOCHF update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("STOCHF update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.stochfStepImpl(this, inHigh, inLow, inClose);
+         Core.stochfStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.fastK = this.cur_outFastK;
          out.fastD = this.cur_outFastD;
@@ -240622,9 +239474,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -240658,7 +239508,7 @@ public final class Core {
       /** MA-smoothed %K (signal line) */
       public double fastD;
    }
-   private void stochfStepImpl( StochfStream sp, double inHigh, double inLow, double inClose )
+   private static void stochfStepImpl( StochfStream sp, double inHigh, double inLow, double inClose )
    {
       double tmp = 0.0;
       double cur_tempBuffer = 0.0;
@@ -240970,9 +239820,6 @@ public final class Core {
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
          capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
-      sp.optInFastK_Period = optInFastK_Period;
-      sp.optInFastD_Period = optInFastD_Period;
-      sp.optInFastD_MAType = optInFastD_MAType;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.lowestIdx = lowestIdx;
@@ -240992,7 +239839,7 @@ public final class Core {
    /* stochfOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    StochfStream stochfOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInFastD_Period, MAType optInFastD_MAType, MInteger outBegIdx, MInteger outNBElement, double outFastK[], double outFastD[] )
    {
-      StochfStream sp = new StochfStream(this);
+      StochfStream sp = new StochfStream();
       RetCode retCode = stochfOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -241007,7 +239854,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind stochfOpen (composition seam). */
    StochfStream stochfOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInFastD_Period, MAType optInFastD_MAType )
    {
-      StochfStream sp = new StochfStream(this);
+      StochfStream sp = new StochfStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outFastK = new double[1];
@@ -241546,11 +240393,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class StochrsiStream {
-      private Core core;
-      private int optInTimePeriod;
-      private int optInFastK_Period;
-      private int optInFastD_Period;
-      private MAType optInFastD_MAType;
       private double cur_outFastK;
       private double cur_outFastD;
       private RsiStream sub0;
@@ -241558,7 +240400,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private StochrsiStream( Core core ) { this.core = core; }
+      private StochrsiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -241595,11 +240437,6 @@ public final class Core {
       }
 
       private StochrsiStream( StochrsiStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInFastK_Period = other.optInFastK_Period;
-         this.optInFastD_Period = other.optInFastD_Period;
-         this.optInFastD_MAType = other.optInFastD_MAType;
          this.cur_outFastK = other.cur_outFastK;
          this.cur_outFastD = other.cur_outFastD;
          this.sub0 = new RsiStream(other.sub0);
@@ -241632,7 +240469,7 @@ public final class Core {
          requireArgument("STOCHRSI update", "out", out);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("STOCHRSI update", "inReal");
-         core.stochrsiStepImpl(this, inReal);
+         Core.stochrsiStepImpl(this, inReal);
          this.outRangeCount++;
          out.fastK = this.cur_outFastK;
          out.fastD = this.cur_outFastD;
@@ -241680,9 +240517,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -241716,7 +240551,7 @@ public final class Core {
       /** %K smoothed over FastD_Period (signal line) */
       public double fastD;
    }
-   private void stochrsiStepImpl( StochrsiStream sp, double inReal )
+   private static void stochrsiStepImpl( StochrsiStream sp, double inReal )
    {
       double cur_tempRSIBuffer = 0.0;
       double cur_outFastK = 0.0;
@@ -241838,10 +240673,6 @@ public final class Core {
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInFastK_Period = optInFastK_Period;
-      sp.optInFastD_Period = optInFastD_Period;
-      sp.optInFastD_MAType = optInFastD_MAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.cur_outFastK = sc_outFastK[outNBElement.value - 1];
@@ -241851,7 +240682,7 @@ public final class Core {
    /* stochrsiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    StochrsiStream stochrsiOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, int optInFastK_Period, int optInFastD_Period, MAType optInFastD_MAType, MInteger outBegIdx, MInteger outNBElement, double outFastK[], double outFastD[] )
    {
-      StochrsiStream sp = new StochrsiStream(this);
+      StochrsiStream sp = new StochrsiStream();
       RetCode retCode = stochrsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -241866,7 +240697,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind stochrsiOpen (composition seam). */
    StochrsiStream stochrsiOpenInternal( double inReal[], int startIdx, int optInTimePeriod, int optInFastK_Period, int optInFastD_Period, MAType optInFastD_MAType )
    {
-      StochrsiStream sp = new StochrsiStream(this);
+      StochrsiStream sp = new StochrsiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outFastK = new double[1];
@@ -242147,12 +240978,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class SubStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SubStream( Core core ) { this.core = core; }
+      private SubStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -242189,7 +241019,6 @@ public final class Core {
       }
 
       private SubStream( SubStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -242218,7 +241047,7 @@ public final class Core {
             throw failure("SUB update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal0) || !Double.isFinite(inReal1) )
             throw nonFiniteBar("SUB update", !Double.isFinite(inReal0) ? "inReal0" : "inReal1");
-         core.subStepImpl(this, inReal0, inReal1);
+         Core.subStepImpl(this, inReal0, inReal1);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -242252,9 +241081,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -242266,7 +241093,7 @@ public final class Core {
          return new SubStream(this);
       }
    }
-   private void subStepImpl( SubStream sp, double inReal0, double inReal1 )
+   private static void subStepImpl( SubStream sp, double inReal0, double inReal1 )
    {
       sp.cur_outReal = inReal0 - inReal1;
    }
@@ -242300,7 +241127,7 @@ public final class Core {
    /* subOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SubStream subOpenAndFillInternal( double inReal0[], double inReal1[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SubStream sp = new SubStream(this);
+      SubStream sp = new SubStream();
       RetCode retCode = subOpenImpl(sp, inReal0, inReal1, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -242315,7 +241142,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind subOpen (composition seam). */
    SubStream subOpenInternal( double inReal0[], double inReal1[], int startIdx )
    {
-      SubStream sp = new SubStream(this);
+      SubStream sp = new SubStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -242678,8 +241505,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class SumStream {
-      private Core core;
-      private int optInTimePeriod;
       private double periodTotal;
       private int ringPos_trailingIdx;
       private int ringCap_trailingIdx;
@@ -242688,7 +241513,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SumStream( Core core ) { this.core = core; }
+      private SumStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -242725,8 +241550,6 @@ public final class Core {
       }
 
       private SumStream( SumStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
@@ -242759,7 +241582,7 @@ public final class Core {
             throw failure("SUM update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SUM update", "inReal");
-         core.sumStepImpl(this, inReal);
+         Core.sumStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -242798,9 +241621,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -242812,7 +241633,7 @@ public final class Core {
          return new SumStream(this);
       }
    }
-   private void sumStepImpl( SumStream sp, double inReal )
+   private static void sumStepImpl( SumStream sp, double inReal )
    {
       double tempReal;
       int ringPosL_trailingIdx;
@@ -242899,7 +241720,6 @@ public final class Core {
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
       double[] capRing_trailingIdx_inReal = new double[allocN_trailingIdx];
       System.arraycopy(inReal, historyLen - cap_trailingIdx, capRing_trailingIdx_inReal, 0, cap_trailingIdx);
-      sp.optInTimePeriod = optInTimePeriod;
       sp.periodTotal = periodTotal;
       sp.ringPos_trailingIdx = 0;
       sp.ringCap_trailingIdx = cap_trailingIdx;
@@ -242910,7 +241730,7 @@ public final class Core {
    /* sumOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SumStream sumOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SumStream sp = new SumStream(this);
+      SumStream sp = new SumStream();
       RetCode retCode = sumOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -242925,7 +241745,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind sumOpen (composition seam). */
    SumStream sumOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      SumStream sp = new SumStream(this);
+      SumStream sp = new SumStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -243601,8 +242421,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class SupertrendStream {
-      private Core core;
-      private int optInTimePeriod;
       private double optInMultiplier;
       private int isUptrend;
       private double prevATR;
@@ -243617,7 +242435,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SupertrendStream( Core core ) { this.core = core; }
+      private SupertrendStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -243654,8 +242472,6 @@ public final class Core {
       }
 
       private SupertrendStream( SupertrendStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInMultiplier = other.optInMultiplier;
          this.isUptrend = other.isUptrend;
          this.prevATR = other.prevATR;
@@ -243695,7 +242511,7 @@ public final class Core {
          requireArgument("SUPERTREND update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("SUPERTREND update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.supertrendStepImpl(this, inHigh, inLow, inClose);
+         Core.supertrendStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.supertrend = this.cur_outSupertrend;
          out.trend = this.cur_outTrend;
@@ -243803,9 +242619,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -243839,7 +242653,7 @@ public final class Core {
       /** Trend direction: +1 while the trend rides the lower band, -1 while it rides the upper one. */
       public int trend;
    }
-   private void supertrendStepImpl( SupertrendStream sp, double inHigh, double inLow, double inClose )
+   private static void supertrendStepImpl( SupertrendStream sp, double inHigh, double inLow, double inClose )
    {
       double val2;
       double val3;
@@ -244101,7 +242915,6 @@ public final class Core {
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInMultiplier = optInMultiplier;
       sp.isUptrend = isUptrend;
       sp.prevATR = prevATR;
@@ -244118,7 +242931,7 @@ public final class Core {
    /* supertrendOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SupertrendStream supertrendOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, double optInMultiplier, MInteger outBegIdx, MInteger outNBElement, double outSupertrend[], int outTrend[] )
    {
-      SupertrendStream sp = new SupertrendStream(this);
+      SupertrendStream sp = new SupertrendStream();
       RetCode retCode = supertrendOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outSupertrend, outTrend, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -244133,7 +242946,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind supertrendOpen (composition seam). */
    SupertrendStream supertrendOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, double optInMultiplier )
    {
-      SupertrendStream sp = new SupertrendStream(this);
+      SupertrendStream sp = new SupertrendStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outSupertrend = new double[1];
@@ -244611,8 +243424,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class Swak2phpStream {
-      private Core core;
-      private int optInTimePeriod;
       private double c0;
       private double a1;
       private double a2;
@@ -244624,7 +243435,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private Swak2phpStream( Core core ) { this.core = core; }
+      private Swak2phpStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -244661,8 +243472,6 @@ public final class Core {
       }
 
       private Swak2phpStream( Swak2phpStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.c0 = other.c0;
          this.a1 = other.a1;
          this.a2 = other.a2;
@@ -244698,7 +243507,7 @@ public final class Core {
             throw failure("SWAK_2PHP update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SWAK_2PHP update", "inReal");
-         core.swak2phpStepImpl(this, inReal);
+         Core.swak2phpStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -244745,9 +243554,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -244759,7 +243566,7 @@ public final class Core {
          return new Swak2phpStream(this);
       }
    }
-   private void swak2phpStepImpl( Swak2phpStream sp, double inReal )
+   private static void swak2phpStepImpl( Swak2phpStream sp, double inReal )
    {
       double x0;
       double y;
@@ -244882,7 +243689,6 @@ public final class Core {
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.c0 = c0;
       sp.a1 = a1;
       sp.a2 = a2;
@@ -244896,7 +243702,7 @@ public final class Core {
    /* swak2phpOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    Swak2phpStream swak2phpOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      Swak2phpStream sp = new Swak2phpStream(this);
+      Swak2phpStream sp = new Swak2phpStream();
       RetCode retCode = swak2phpOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -244911,7 +243717,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind swak2phpOpen (composition seam). */
    Swak2phpStream swak2phpOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      Swak2phpStream sp = new Swak2phpStream(this);
+      Swak2phpStream sp = new Swak2phpStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -245422,9 +244228,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class SwakBpStream {
-      private Core core;
-      private int optInTimePeriod;
-      private double optInDelta;
       private double c0;
       private double a1;
       private double a2;
@@ -245436,7 +244239,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SwakBpStream( Core core ) { this.core = core; }
+      private SwakBpStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -245473,9 +244276,6 @@ public final class Core {
       }
 
       private SwakBpStream( SwakBpStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInDelta = other.optInDelta;
          this.c0 = other.c0;
          this.a1 = other.a1;
          this.a2 = other.a2;
@@ -245511,7 +244311,7 @@ public final class Core {
             throw failure("SWAK_BP update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SWAK_BP update", "inReal");
-         core.swakBpStepImpl(this, inReal);
+         Core.swakBpStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -245557,9 +244357,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -245571,7 +244369,7 @@ public final class Core {
          return new SwakBpStream(this);
       }
    }
-   private void swakBpStepImpl( SwakBpStream sp, double inReal )
+   private static void swakBpStepImpl( SwakBpStream sp, double inReal )
    {
       double x0;
       double y;
@@ -245701,8 +244499,6 @@ public final class Core {
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInDelta = optInDelta;
       sp.c0 = c0;
       sp.a1 = a1;
       sp.a2 = a2;
@@ -245716,7 +244512,7 @@ public final class Core {
    /* swakBpOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SwakBpStream swakBpOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInDelta, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SwakBpStream sp = new SwakBpStream(this);
+      SwakBpStream sp = new SwakBpStream();
       RetCode retCode = swakBpOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInDelta, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -245731,7 +244527,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind swakBpOpen (composition seam). */
    SwakBpStream swakBpOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInDelta )
    {
-      SwakBpStream sp = new SwakBpStream(this);
+      SwakBpStream sp = new SwakBpStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -246207,8 +245003,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class SwakButterStream {
-      private Core core;
-      private int optInTimePeriod;
       private double c0;
       private double a1;
       private double a2;
@@ -246220,7 +245014,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SwakButterStream( Core core ) { this.core = core; }
+      private SwakButterStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -246257,8 +245051,6 @@ public final class Core {
       }
 
       private SwakButterStream( SwakButterStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.c0 = other.c0;
          this.a1 = other.a1;
          this.a2 = other.a2;
@@ -246294,7 +245086,7 @@ public final class Core {
             throw failure("SWAK_BUTTER update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SWAK_BUTTER update", "inReal");
-         core.swakButterStepImpl(this, inReal);
+         Core.swakButterStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -246341,9 +245133,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -246355,7 +245145,7 @@ public final class Core {
          return new SwakButterStream(this);
       }
    }
-   private void swakButterStepImpl( SwakButterStream sp, double inReal )
+   private static void swakButterStepImpl( SwakButterStream sp, double inReal )
    {
       double x0;
       double y;
@@ -246476,7 +245266,6 @@ public final class Core {
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.c0 = c0;
       sp.a1 = a1;
       sp.a2 = a2;
@@ -246490,7 +245279,7 @@ public final class Core {
    /* swakButterOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SwakButterStream swakButterOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SwakButterStream sp = new SwakButterStream(this);
+      SwakButterStream sp = new SwakButterStream();
       RetCode retCode = swakButterOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -246505,7 +245294,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind swakButterOpen (composition seam). */
    SwakButterStream swakButterOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      SwakButterStream sp = new SwakButterStream(this);
+      SwakButterStream sp = new SwakButterStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -246959,8 +245748,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class SwakGaussStream {
-      private Core core;
-      private int optInTimePeriod;
       private double c0;
       private double a1;
       private double a2;
@@ -246970,7 +245757,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SwakGaussStream( Core core ) { this.core = core; }
+      private SwakGaussStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -247007,8 +245794,6 @@ public final class Core {
       }
 
       private SwakGaussStream( SwakGaussStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.c0 = other.c0;
          this.a1 = other.a1;
          this.a2 = other.a2;
@@ -247042,7 +245827,7 @@ public final class Core {
             throw failure("SWAK_GAUSS update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SWAK_GAUSS update", "inReal");
-         core.swakGaussStepImpl(this, inReal);
+         Core.swakGaussStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -247085,9 +245870,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -247099,7 +245882,7 @@ public final class Core {
          return new SwakGaussStream(this);
       }
    }
-   private void swakGaussStepImpl( SwakGaussStream sp, double inReal )
+   private static void swakGaussStepImpl( SwakGaussStream sp, double inReal )
    {
       double y;
       /* a1*y1 stays the outermost term. y1 is the newest output, so the bar
@@ -247202,7 +245985,6 @@ public final class Core {
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.c0 = c0;
       sp.a1 = a1;
       sp.a2 = a2;
@@ -247214,7 +245996,7 @@ public final class Core {
    /* swakGaussOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SwakGaussStream swakGaussOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SwakGaussStream sp = new SwakGaussStream(this);
+      SwakGaussStream sp = new SwakGaussStream();
       RetCode retCode = swakGaussOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -247229,7 +246011,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind swakGaussOpen (composition seam). */
    SwakGaussStream swakGaussOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      SwakGaussStream sp = new SwakGaussStream(this);
+      SwakGaussStream sp = new SwakGaussStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -247683,8 +246465,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class SwakHpStream {
-      private Core core;
-      private int optInTimePeriod;
       private double c0;
       private double a1;
       private double x1;
@@ -247693,7 +246473,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SwakHpStream( Core core ) { this.core = core; }
+      private SwakHpStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -247730,8 +246510,6 @@ public final class Core {
       }
 
       private SwakHpStream( SwakHpStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.c0 = other.c0;
          this.a1 = other.a1;
          this.x1 = other.x1;
@@ -247764,7 +246542,7 @@ public final class Core {
             throw failure("SWAK_HP update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SWAK_HP update", "inReal");
-         core.swakHpStepImpl(this, inReal);
+         Core.swakHpStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -247809,9 +246587,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -247823,7 +246599,7 @@ public final class Core {
          return new SwakHpStream(this);
       }
    }
-   private void swakHpStepImpl( SwakHpStream sp, double inReal )
+   private static void swakHpStepImpl( SwakHpStream sp, double inReal )
    {
       double x0;
       double y;
@@ -247938,7 +246714,6 @@ public final class Core {
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.c0 = c0;
       sp.a1 = a1;
       sp.x1 = x1;
@@ -247949,7 +246724,7 @@ public final class Core {
    /* swakHpOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SwakHpStream swakHpOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SwakHpStream sp = new SwakHpStream(this);
+      SwakHpStream sp = new SwakHpStream();
       RetCode retCode = swakHpOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -247964,7 +246739,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind swakHpOpen (composition seam). */
    SwakHpStream swakHpOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      SwakHpStream sp = new SwakHpStream(this);
+      SwakHpStream sp = new SwakHpStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -248297,7 +247072,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class SwmaStream {
-      private Core core;
       private double lag1_inReal;
       private double lag2_inReal;
       private double lag3_inReal;
@@ -248305,7 +247079,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SwmaStream( Core core ) { this.core = core; }
+      private SwmaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -248342,7 +247116,6 @@ public final class Core {
       }
 
       private SwmaStream( SwmaStream other ) {
-         this.core = other.core;
          this.lag1_inReal = other.lag1_inReal;
          this.lag2_inReal = other.lag2_inReal;
          this.lag3_inReal = other.lag3_inReal;
@@ -248374,7 +247147,7 @@ public final class Core {
             throw failure("SWMA update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SWMA update", "inReal");
-         core.swmaStepImpl(this, inReal);
+         Core.swmaStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -248410,9 +247183,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -248424,7 +247195,7 @@ public final class Core {
          return new SwmaStream(this);
       }
    }
-   private void swmaStepImpl( SwmaStream sp, double inReal )
+   private static void swmaStepImpl( SwmaStream sp, double inReal )
    {
       double anchor;
       anchor = sp.lag1_inReal;
@@ -248478,7 +247249,7 @@ public final class Core {
    /* swmaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SwmaStream swmaOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SwmaStream sp = new SwmaStream(this);
+      SwmaStream sp = new SwmaStream();
       RetCode retCode = swmaOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -248493,7 +247264,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind swmaOpen (composition seam). */
    SwmaStream swmaOpenInternal( double inReal[], int startIdx )
    {
-      SwmaStream sp = new SwmaStream(this);
+      SwmaStream sp = new SwmaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -249782,12 +248553,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class TanStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private TanStream( Core core ) { this.core = core; }
+      private TanStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -249824,7 +248594,6 @@ public final class Core {
       }
 
       private TanStream( TanStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -249853,7 +248622,7 @@ public final class Core {
             throw failure("TAN update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("TAN update", "inReal");
-         core.tanStepImpl(this, inReal);
+         Core.tanStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -249887,9 +248656,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -249901,7 +248668,7 @@ public final class Core {
          return new TanStream(this);
       }
    }
-   private void tanStepImpl( TanStream sp, double inReal )
+   private static void tanStepImpl( TanStream sp, double inReal )
    {
       sp.cur_outReal = Math.tan(inReal);
    }
@@ -249931,7 +248698,7 @@ public final class Core {
    /* tanOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    TanStream tanOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      TanStream sp = new TanStream(this);
+      TanStream sp = new TanStream();
       RetCode retCode = tanOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -249946,7 +248713,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind tanOpen (composition seam). */
    TanStream tanOpenInternal( double inReal[], int startIdx )
    {
-      TanStream sp = new TanStream(this);
+      TanStream sp = new TanStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -250212,12 +248979,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class TanhStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private TanhStream( Core core ) { this.core = core; }
+      private TanhStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -250254,7 +249020,6 @@ public final class Core {
       }
 
       private TanhStream( TanhStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -250283,7 +249048,7 @@ public final class Core {
             throw failure("TANH update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("TANH update", "inReal");
-         core.tanhStepImpl(this, inReal);
+         Core.tanhStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -250317,9 +249082,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -250331,7 +249094,7 @@ public final class Core {
          return new TanhStream(this);
       }
    }
-   private void tanhStepImpl( TanhStream sp, double inReal )
+   private static void tanhStepImpl( TanhStream sp, double inReal )
    {
       sp.cur_outReal = Math.tanh(inReal);
    }
@@ -250361,7 +249124,7 @@ public final class Core {
    /* tanhOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    TanhStream tanhOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      TanhStream sp = new TanhStream(this);
+      TanhStream sp = new TanhStream();
       RetCode retCode = tanhOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -250376,7 +249139,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind tanhOpen (composition seam). */
    TanhStream tanhOpenInternal( double inReal[], int startIdx )
    {
-      TanhStream sp = new TanhStream(this);
+      TanhStream sp = new TanhStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -251769,13 +250532,12 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class TrangeStream {
-      private Core core;
       private double lag1_inClose;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private TrangeStream( Core core ) { this.core = core; }
+      private TrangeStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -251812,7 +250574,6 @@ public final class Core {
       }
 
       private TrangeStream( TrangeStream other ) {
-         this.core = other.core;
          this.lag1_inClose = other.lag1_inClose;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -251842,7 +250603,7 @@ public final class Core {
             throw failure("TRANGE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("TRANGE update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.trangeStepImpl(this, inHigh, inLow, inClose);
+         Core.trangeStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -251896,9 +250657,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -251910,7 +250669,7 @@ public final class Core {
          return new TrangeStream(this);
       }
    }
-   private void trangeStepImpl( TrangeStream sp, double inHigh, double inLow, double inClose )
+   private static void trangeStepImpl( TrangeStream sp, double inHigh, double inLow, double inClose )
    {
       double val2;
       double val3;
@@ -252013,7 +250772,7 @@ public final class Core {
    /* trangeOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    TrangeStream trangeOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      TrangeStream sp = new TrangeStream(this);
+      TrangeStream sp = new TrangeStream();
       RetCode retCode = trangeOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -252028,7 +250787,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind trangeOpen (composition seam). */
    TrangeStream trangeOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      TrangeStream sp = new TrangeStream(this);
+      TrangeStream sp = new TrangeStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -252703,7 +251462,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class TrimaStream {
-      private Core core;
       private int optInTimePeriod;
       private double numerator;
       private double numeratorSub;
@@ -252720,7 +251478,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private TrimaStream( Core core ) { this.core = core; }
+      private TrimaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -252757,7 +251515,6 @@ public final class Core {
       }
 
       private TrimaStream( TrimaStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.numerator = other.numerator;
          this.numeratorSub = other.numeratorSub;
@@ -252798,7 +251555,7 @@ public final class Core {
             throw failure("TRIMA update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("TRIMA update", "inReal");
-         core.trimaStepImpl(this, inReal);
+         Core.trimaStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -252878,9 +251635,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -252892,7 +251647,7 @@ public final class Core {
          return new TrimaStream(this);
       }
    }
-   private void trimaStepImpl( TrimaStream sp, double inReal )
+   private static void trimaStepImpl( TrimaStream sp, double inReal )
    {
       if( sp.optInTimePeriod % 2 == 1 ) {
          int ringPosL_middleIdx;
@@ -253411,7 +252166,7 @@ public final class Core {
    /* trimaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    TrimaStream trimaOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      TrimaStream sp = new TrimaStream(this);
+      TrimaStream sp = new TrimaStream();
       RetCode retCode = trimaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -253426,7 +252181,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind trimaOpen (composition seam). */
    TrimaStream trimaOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      TrimaStream sp = new TrimaStream(this);
+      TrimaStream sp = new TrimaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -254053,8 +252808,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class TrixStream {
-      private Core core;
-      private int optInTimePeriod;
       private double prevEMA1;
       private double emaBeta;
       private double prevEMA2;
@@ -254063,7 +252816,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private TrixStream( Core core ) { this.core = core; }
+      private TrixStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -254100,8 +252853,6 @@ public final class Core {
       }
 
       private TrixStream( TrixStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.prevEMA1 = other.prevEMA1;
          this.emaBeta = other.emaBeta;
          this.prevEMA2 = other.prevEMA2;
@@ -254134,7 +252885,7 @@ public final class Core {
             throw failure("TRIX update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("TRIX update", "inReal");
-         core.trixStepImpl(this, inReal);
+         Core.trixStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -254180,9 +252931,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -254194,7 +252943,7 @@ public final class Core {
          return new TrixStream(this);
       }
    }
-   private void trixStepImpl( TrixStream sp, double inReal )
+   private static void trixStepImpl( TrixStream sp, double inReal )
    {
       double tempReal;
       tempReal = sp.prevEMA3;
@@ -254350,7 +253099,6 @@ public final class Core {
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.prevEMA1 = prevEMA1;
       sp.emaBeta = emaBeta;
       sp.prevEMA2 = prevEMA2;
@@ -254361,7 +253109,7 @@ public final class Core {
    /* trixOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    TrixStream trixOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      TrixStream sp = new TrixStream(this);
+      TrixStream sp = new TrixStream();
       RetCode retCode = trixOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -254376,7 +253124,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind trixOpen (composition seam). */
    TrixStream trixOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      TrixStream sp = new TrixStream(this);
+      TrixStream sp = new TrixStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -254928,7 +253676,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class TsfStream {
-      private Core core;
       private int optInTimePeriod;
       private int lookbackTotal;
       private int trailingIdx;
@@ -254947,7 +253694,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private TsfStream( Core core ) { this.core = core; }
+      private TsfStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -254984,7 +253731,6 @@ public final class Core {
       }
 
       private TsfStream( TsfStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.trailingIdx = other.trailingIdx;
@@ -255027,7 +253773,7 @@ public final class Core {
             throw failure("TSF update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("TSF update", "inReal");
-         core.tsfStepImpl(this, inReal);
+         Core.tsfStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -255158,9 +253904,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -255172,7 +253916,7 @@ public final class Core {
          return new TsfStream(this);
       }
    }
-   private void tsfStepImpl( TsfStream sp, double inReal )
+   private static void tsfStepImpl( TsfStream sp, double inReal )
    {
       double m;
       double b;
@@ -255488,7 +254232,7 @@ public final class Core {
    /* tsfOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    TsfStream tsfOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      TsfStream sp = new TsfStream(this);
+      TsfStream sp = new TsfStream();
       RetCode retCode = tsfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -255503,7 +254247,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind tsfOpen (composition seam). */
    TsfStream tsfOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      TsfStream sp = new TsfStream(this);
+      TsfStream sp = new TsfStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -256187,9 +254931,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class TsiStream {
-      private Core core;
-      private int optInFirstPeriod;
-      private int optInSecondPeriod;
       private double betaFirst;
       private double betaSecond;
       private double emaFirstNum;
@@ -256201,7 +254942,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private TsiStream( Core core ) { this.core = core; }
+      private TsiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -256238,9 +254979,6 @@ public final class Core {
       }
 
       private TsiStream( TsiStream other ) {
-         this.core = other.core;
-         this.optInFirstPeriod = other.optInFirstPeriod;
-         this.optInSecondPeriod = other.optInSecondPeriod;
          this.betaFirst = other.betaFirst;
          this.betaSecond = other.betaSecond;
          this.emaFirstNum = other.emaFirstNum;
@@ -256276,7 +255014,7 @@ public final class Core {
             throw failure("TSI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("TSI update", "inReal");
-         core.tsiStepImpl(this, inReal);
+         Core.tsiStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -256330,9 +255068,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -256344,7 +255080,7 @@ public final class Core {
          return new TsiStream(this);
       }
    }
-   private void tsiStepImpl( TsiStream sp, double inReal )
+   private static void tsiStepImpl( TsiStream sp, double inReal )
    {
       double mom;
       double absMom;
@@ -256568,8 +255304,6 @@ public final class Core {
       }
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInFirstPeriod = optInFirstPeriod;
-      sp.optInSecondPeriod = optInSecondPeriod;
       sp.betaFirst = betaFirst;
       sp.betaSecond = betaSecond;
       sp.emaFirstNum = emaFirstNum;
@@ -256583,7 +255317,7 @@ public final class Core {
    /* tsiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    TsiStream tsiOpenAndFillInternal( double inReal[], int startIdx, int optInFirstPeriod, int optInSecondPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      TsiStream sp = new TsiStream(this);
+      TsiStream sp = new TsiStream();
       RetCode retCode = tsiOpenImpl(sp, inReal, startIdx, optInFirstPeriod, optInSecondPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -256598,7 +255332,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind tsiOpen (composition seam). */
    TsiStream tsiOpenInternal( double inReal[], int startIdx, int optInFirstPeriod, int optInSecondPeriod )
    {
-      TsiStream sp = new TsiStream(this);
+      TsiStream sp = new TsiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -256891,12 +255625,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class TyppriceStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private TyppriceStream( Core core ) { this.core = core; }
+      private TyppriceStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -256933,7 +255666,6 @@ public final class Core {
       }
 
       private TyppriceStream( TyppriceStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -256962,7 +255694,7 @@ public final class Core {
             throw failure("TYPPRICE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("TYPPRICE update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.typpriceStepImpl(this, inHigh, inLow, inClose);
+         Core.typpriceStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -256996,9 +255728,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -257010,7 +255740,7 @@ public final class Core {
          return new TyppriceStream(this);
       }
    }
-   private void typpriceStepImpl( TyppriceStream sp, double inHigh, double inLow, double inClose )
+   private static void typpriceStepImpl( TyppriceStream sp, double inHigh, double inLow, double inClose )
    {
       sp.cur_outReal = (inHigh + inLow + inClose) / 3.0;
    }
@@ -257045,7 +255775,7 @@ public final class Core {
    /* typpriceOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    TyppriceStream typpriceOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      TyppriceStream sp = new TyppriceStream(this);
+      TyppriceStream sp = new TyppriceStream();
       RetCode retCode = typpriceOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -257060,7 +255790,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind typpriceOpen (composition seam). */
    TyppriceStream typpriceOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      TyppriceStream sp = new TyppriceStream(this);
+      TyppriceStream sp = new TyppriceStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -257646,7 +256376,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class UlcerStream {
-      private Core core;
       private int optInTimePeriod;
       private int winPos_i;
       private int winCap_i;
@@ -257655,7 +256384,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private UlcerStream( Core core ) { this.core = core; }
+      private UlcerStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -257692,7 +256421,6 @@ public final class Core {
       }
 
       private UlcerStream( UlcerStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.winPos_i = other.winPos_i;
          this.winCap_i = other.winCap_i;
@@ -257725,7 +256453,7 @@ public final class Core {
             throw failure("ULCER update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ULCER update", "inReal");
-         core.ulcerStepImpl(this, inReal);
+         Core.ulcerStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -257786,9 +256514,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -257800,7 +256526,7 @@ public final class Core {
          return new UlcerStream(this);
       }
    }
-   private void ulcerStepImpl( UlcerStream sp, double inReal )
+   private static void ulcerStepImpl( UlcerStream sp, double inReal )
    {
       double peak;
       double scale;
@@ -257910,7 +256636,7 @@ public final class Core {
    /* ulcerOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    UlcerStream ulcerOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      UlcerStream sp = new UlcerStream(this);
+      UlcerStream sp = new UlcerStream();
       RetCode retCode = ulcerOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -257925,7 +256651,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind ulcerOpen (composition seam). */
    UlcerStream ulcerOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      UlcerStream sp = new UlcerStream(this);
+      UlcerStream sp = new UlcerStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -258397,7 +257123,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class UlcerRollStream {
-      private Core core;
       private int optInTimePeriod;
       private double highest;
       private int highestAge;
@@ -258411,7 +257136,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private UlcerRollStream( Core core ) { this.core = core; }
+      private UlcerRollStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -258448,7 +257173,6 @@ public final class Core {
       }
 
       private UlcerRollStream( UlcerRollStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.highest = other.highest;
          this.highestAge = other.highestAge;
@@ -258486,7 +257210,7 @@ public final class Core {
             throw failure("ULCER_ROLL update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ULCER_ROLL update", "inReal");
-         core.ulcerRollStepImpl(this, inReal);
+         Core.ulcerRollStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -258570,9 +257294,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -258584,7 +257306,7 @@ public final class Core {
          return new UlcerRollStream(this);
       }
    }
-   private void ulcerRollStepImpl( UlcerRollStream sp, double inReal )
+   private static void ulcerRollStepImpl( UlcerRollStream sp, double inReal )
    {
       double value;
       double tmp;
@@ -258766,7 +257488,7 @@ public final class Core {
    /* ulcerRollOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    UlcerRollStream ulcerRollOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      UlcerRollStream sp = new UlcerRollStream(this);
+      UlcerRollStream sp = new UlcerRollStream();
       RetCode retCode = ulcerRollOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -258781,7 +257503,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind ulcerRollOpen (composition seam). */
    UlcerRollStream ulcerRollOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      UlcerRollStream sp = new UlcerRollStream(this);
+      UlcerRollStream sp = new UlcerRollStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -259732,7 +258454,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class UltoscStream {
-      private Core core;
       private int optInTimePeriod1;
       private int optInTimePeriod2;
       private int optInTimePeriod3;
@@ -259748,7 +258469,6 @@ public final class Core {
       private int trailingPos3;
       private int nullRun;
       private int term_Idx;
-      private int maxIdx_term;
       private double lag1_inClose;
       private double[] cb_term_closeMinusTrueLow;
       private double[] cb_term_trueRange;
@@ -259756,7 +258476,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private UltoscStream( Core core ) { this.core = core; }
+      private UltoscStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -259793,7 +258513,6 @@ public final class Core {
       }
 
       private UltoscStream( UltoscStream other ) {
-         this.core = other.core;
          this.optInTimePeriod1 = other.optInTimePeriod1;
          this.optInTimePeriod2 = other.optInTimePeriod2;
          this.optInTimePeriod3 = other.optInTimePeriod3;
@@ -259809,7 +258528,6 @@ public final class Core {
          this.trailingPos3 = other.trailingPos3;
          this.nullRun = other.nullRun;
          this.term_Idx = other.term_Idx;
-         this.maxIdx_term = other.maxIdx_term;
          this.lag1_inClose = other.lag1_inClose;
          this.cb_term_closeMinusTrueLow = other.cb_term_closeMinusTrueLow.clone();
          this.cb_term_trueRange = other.cb_term_trueRange.clone();
@@ -259841,7 +258559,7 @@ public final class Core {
             throw failure("ULTOSC update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("ULTOSC update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.ultoscStepImpl(this, inHigh, inLow, inClose);
+         Core.ultoscStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -259976,9 +258694,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -259990,7 +258706,7 @@ public final class Core {
          return new UltoscStream(this);
       }
    }
-   private void ultoscStepImpl( UltoscStream sp, double inHigh, double inLow, double inClose )
+   private static void ultoscStepImpl( UltoscStream sp, double inHigh, double inLow, double inClose )
    {
       double trueLow;
       double trueRange;
@@ -260517,7 +259233,6 @@ public final class Core {
       sp.trailingPos3 = trailingPos3;
       sp.nullRun = nullRun;
       sp.term_Idx = term_Idx;
-      sp.maxIdx_term = maxIdx_term;
       sp.lag1_inClose = inClose[historyLen - 1];
       sp.cb_term_closeMinusTrueLow = term_closeMinusTrueLow;
       sp.cb_term_trueRange = term_trueRange;
@@ -260527,7 +259242,7 @@ public final class Core {
    /* ultoscOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    UltoscStream ultoscOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod1, int optInTimePeriod2, int optInTimePeriod3, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      UltoscStream sp = new UltoscStream(this);
+      UltoscStream sp = new UltoscStream();
       RetCode retCode = ultoscOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -260542,7 +259257,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind ultoscOpen (composition seam). */
    UltoscStream ultoscOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod1, int optInTimePeriod2, int optInTimePeriod3 )
    {
-      UltoscStream sp = new UltoscStream(this);
+      UltoscStream sp = new UltoscStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -261069,8 +259784,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class UnioscStream {
-      private Core core;
-      private int optInTimePeriod;
       private double y1;
       private double c2;
       private double y2;
@@ -261084,7 +259797,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private UnioscStream( Core core ) { this.core = core; }
+      private UnioscStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -261121,8 +259834,6 @@ public final class Core {
       }
 
       private UnioscStream( UnioscStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.y1 = other.y1;
          this.c2 = other.c2;
          this.y2 = other.y2;
@@ -261160,7 +259871,7 @@ public final class Core {
             throw failure("UNIOSC update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("UNIOSC update", "inReal");
-         core.unioscStepImpl(this, inReal);
+         Core.unioscStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -261221,9 +259932,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -261235,7 +259944,7 @@ public final class Core {
          return new UnioscStream(this);
       }
    }
-   private void unioscStepImpl( UnioscStream sp, double inReal )
+   private static void unioscStepImpl( UnioscStream sp, double inReal )
    {
       double x0;
       double diff;
@@ -261388,7 +260097,6 @@ public final class Core {
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.y1 = y1;
       sp.c2 = c2;
       sp.y2 = y2;
@@ -261404,7 +260112,7 @@ public final class Core {
    /* unioscOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    UnioscStream unioscOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      UnioscStream sp = new UnioscStream(this);
+      UnioscStream sp = new UnioscStream();
       RetCode retCode = unioscOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -261419,7 +260127,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind unioscOpen (composition seam). */
    UnioscStream unioscOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      UnioscStream sp = new UnioscStream(this);
+      UnioscStream sp = new UnioscStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -262817,9 +261525,7 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class VarStream {
-      private Core core;
       private int optInTimePeriod;
-      private double optInNbDev;
       private double shift;
       private double periodTotal1;
       private double periodTotal2;
@@ -262837,7 +261543,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private VarStream( Core core ) { this.core = core; }
+      private VarStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -262874,9 +261580,7 @@ public final class Core {
       }
 
       private VarStream( VarStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
-         this.optInNbDev = other.optInNbDev;
          this.shift = other.shift;
          this.periodTotal1 = other.periodTotal1;
          this.periodTotal2 = other.periodTotal2;
@@ -262918,7 +261622,7 @@ public final class Core {
             throw failure("VAR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("VAR update", "inReal");
-         core.varStepImpl(this, inReal);
+         Core.varStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -263044,9 +261748,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -263058,7 +261760,7 @@ public final class Core {
          return new VarStream(this);
       }
    }
-   private void varStepImpl( VarStream sp, double inReal )
+   private static void varStepImpl( VarStream sp, double inReal )
    {
       double tempReal;
       double meanValue1;
@@ -263321,7 +262023,6 @@ public final class Core {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
       sp.optInTimePeriod = optInTimePeriod;
-      sp.optInNbDev = optInNbDev;
       sp.shift = shift;
       sp.periodTotal1 = periodTotal1;
       sp.periodTotal2 = periodTotal2;
@@ -263595,7 +262296,6 @@ public final class Core {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
       sp.optInTimePeriod = optInTimePeriod;
-      sp.optInNbDev = optInNbDev;
       sp.shift = shift;
       sp.periodTotal1 = periodTotal1;
       sp.periodTotal2 = periodTotal2;
@@ -263615,7 +262315,7 @@ public final class Core {
    /* varOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    VarStream varOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDev, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      VarStream sp = new VarStream(this);
+      VarStream sp = new VarStream();
       RetCode retCode = varOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -263630,7 +262330,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind varOpen (composition seam). */
    VarStream varOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDev )
    {
-      VarStream sp = new VarStream(this);
+      VarStream sp = new VarStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -264050,7 +262750,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class VhfStream {
-      private Core core;
       private int optInTimePeriod;
       private int winPos_i;
       private int winCap_i;
@@ -264059,7 +262758,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private VhfStream( Core core ) { this.core = core; }
+      private VhfStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -264096,7 +262795,6 @@ public final class Core {
       }
 
       private VhfStream( VhfStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.winPos_i = other.winPos_i;
          this.winCap_i = other.winCap_i;
@@ -264129,7 +262827,7 @@ public final class Core {
             throw failure("VHF update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("VHF update", "inReal");
-         core.vhfStepImpl(this, inReal);
+         Core.vhfStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -264206,9 +262904,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -264220,7 +262916,7 @@ public final class Core {
          return new VhfStream(this);
       }
    }
-   private void vhfStepImpl( VhfStream sp, double inReal )
+   private static void vhfStepImpl( VhfStream sp, double inReal )
    {
       int i;
       double highest;
@@ -264359,7 +263055,7 @@ public final class Core {
    /* vhfOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    VhfStream vhfOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      VhfStream sp = new VhfStream(this);
+      VhfStream sp = new VhfStream();
       RetCode retCode = vhfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -264374,7 +263070,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind vhfOpen (composition seam). */
    VhfStream vhfOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      VhfStream sp = new VhfStream(this);
+      VhfStream sp = new VhfStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -266365,7 +265061,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class VortexStream {
-      private Core core;
       private int optInTimePeriod;
       private int nullRun;
       private double prevHigh;
@@ -266388,7 +265083,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private VortexStream( Core core ) { this.core = core; }
+      private VortexStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -266425,7 +265120,6 @@ public final class Core {
       }
 
       private VortexStream( VortexStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.nullRun = other.nullRun;
          this.prevHigh = other.prevHigh;
@@ -266473,7 +265167,7 @@ public final class Core {
          requireArgument("VORTEX update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("VORTEX update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.vortexStepImpl(this, inHigh, inLow, inClose);
+         Core.vortexStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.plusVI = this.cur_outPlusVI;
          out.minusVI = this.cur_outMinusVI;
@@ -266614,9 +265308,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -266650,7 +265342,7 @@ public final class Core {
       /** Negative vortex line (−VI) */
       public double minusVI;
    }
-   private void vortexStepImpl( VortexStream sp, double inHigh, double inLow, double inClose )
+   private static void vortexStepImpl( VortexStream sp, double inHigh, double inLow, double inClose )
    {
       int i;
       int live;
@@ -267079,7 +265771,7 @@ public final class Core {
    /* vortexOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    VortexStream vortexOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outPlusVI[], double outMinusVI[] )
    {
-      VortexStream sp = new VortexStream(this);
+      VortexStream sp = new VortexStream();
       RetCode retCode = vortexOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outPlusVI, outMinusVI, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -267094,7 +265786,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind vortexOpen (composition seam). */
    VortexStream vortexOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      VortexStream sp = new VortexStream(this);
+      VortexStream sp = new VortexStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outPlusVI = new double[1];
@@ -267565,7 +266257,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class VwapStream {
-      private Core core;
       private double sumPV;
       private double sumV;
       private double vwap;
@@ -267573,7 +266264,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private VwapStream( Core core ) { this.core = core; }
+      private VwapStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -267610,7 +266301,6 @@ public final class Core {
       }
 
       private VwapStream( VwapStream other ) {
-         this.core = other.core;
          this.sumPV = other.sumPV;
          this.sumV = other.sumV;
          this.vwap = other.vwap;
@@ -267642,7 +266332,7 @@ public final class Core {
             throw failure("VWAP update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("VWAP update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : !Double.isFinite(inClose) ? "inClose" : "inVolume");
-         core.vwapStepImpl(this, inHigh, inLow, inClose, inVolume);
+         Core.vwapStepImpl(this, inHigh, inLow, inClose, inVolume);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -267766,9 +266456,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -267780,7 +266468,7 @@ public final class Core {
          return new VwapStream(this);
       }
    }
-   private void vwapStepImpl( VwapStream sp, double inHigh, double inLow, double inClose, double inVolume )
+   private static void vwapStepImpl( VwapStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
       double typPrice;
       double volume;
@@ -268009,7 +266697,7 @@ public final class Core {
    /* vwapOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    VwapStream vwapOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      VwapStream sp = new VwapStream(this);
+      VwapStream sp = new VwapStream();
       RetCode retCode = vwapOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -268024,7 +266712,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind vwapOpen (composition seam). */
    VwapStream vwapOpenInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx )
    {
-      VwapStream sp = new VwapStream(this);
+      VwapStream sp = new VwapStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -268724,7 +267412,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class VwmaStream {
-      private Core core;
       private int optInTimePeriod;
       private double sumPV;
       private double sumV;
@@ -268743,7 +267430,7 @@ public final class Core {
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private VwmaStream( Core core ) { this.core = core; }
+      private VwmaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -268783,7 +267470,6 @@ public final class Core {
       }
 
       private VwmaStream( VwmaStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.sumPV = other.sumPV;
          this.sumV = other.sumV;
@@ -268821,7 +267507,7 @@ public final class Core {
        */
       public double update( double inReal, double inVolume ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inReal) && Double.isFinite(inVolume) ) {
-            core.vwmaStepImpl(this, inReal, inVolume);
+            Core.vwmaStepImpl(this, inReal, inVolume);
             this.outRangeCount++;
          } else {
             updateEvent(inReal, inVolume);
@@ -268848,7 +267534,7 @@ public final class Core {
             throw failure("VWMA update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("VWMA update", !Double.isFinite(inReal) ? "inReal" : "inVolume");
-         core.vwmaStepImpl(this, inReal, inVolume);
+         Core.vwmaStepImpl(this, inReal, inVolume);
          this.outRangeCount++;
          runEvents();
       }
@@ -268907,9 +267593,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -268995,7 +267679,7 @@ public final class Core {
       return u0 + u1 + (u2 + u3);
    }
 
-   private void vwmaStepImpl( VwmaStream sp, double inReal, double inVolume )
+   private static void vwmaStepImpl( VwmaStream sp, double inReal, double inVolume )
    {
       double tempReal;
       double pvSum;
@@ -269225,7 +267909,7 @@ public final class Core {
    /* vwmaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    VwmaStream vwmaOpenAndFillInternal( double inReal[], double inVolume[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      VwmaStream sp = new VwmaStream(this);
+      VwmaStream sp = new VwmaStream();
       RetCode retCode = vwmaOpenImpl(sp, inReal, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -269241,7 +267925,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind vwmaOpen (composition seam). */
    VwmaStream vwmaOpenInternal( double inReal[], double inVolume[], int startIdx, int optInTimePeriod )
    {
-      VwmaStream sp = new VwmaStream(this);
+      VwmaStream sp = new VwmaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -269652,14 +268336,13 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class WadStream {
-      private Core core;
       private double sum;
       private double prevClose;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private WadStream( Core core ) { this.core = core; }
+      private WadStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -269696,7 +268379,6 @@ public final class Core {
       }
 
       private WadStream( WadStream other ) {
-         this.core = other.core;
          this.sum = other.sum;
          this.prevClose = other.prevClose;
          this.cur_outReal = other.cur_outReal;
@@ -269727,7 +268409,7 @@ public final class Core {
             throw failure("WAD update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("WAD update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.wadStepImpl(this, inHigh, inLow, inClose);
+         Core.wadStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -269778,9 +268460,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -269792,7 +268472,7 @@ public final class Core {
          return new WadStream(this);
       }
    }
-   private void wadStepImpl( WadStream sp, double inHigh, double inLow, double inClose )
+   private static void wadStepImpl( WadStream sp, double inHigh, double inLow, double inClose )
    {
       double close;
       double trueExtreme;
@@ -269905,7 +268585,7 @@ public final class Core {
    /* wadOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    WadStream wadOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      WadStream sp = new WadStream(this);
+      WadStream sp = new WadStream();
       RetCode retCode = wadOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -269920,7 +268600,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind wadOpen (composition seam). */
    WadStream wadOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      WadStream sp = new WadStream(this);
+      WadStream sp = new WadStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -271040,9 +269720,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class WavetrendStream {
-      private Core core;
-      private int optInChannelPeriod;
-      private int optInAveragePeriod;
       private int optInSignalPeriod;
       private double k1;
       private double beta1;
@@ -271068,7 +269745,7 @@ public final class Core {
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private WavetrendStream( Core core ) { this.core = core; }
+      private WavetrendStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -271108,9 +269785,6 @@ public final class Core {
       }
 
       private WavetrendStream( WavetrendStream other ) {
-         this.core = other.core;
-         this.optInChannelPeriod = other.optInChannelPeriod;
-         this.optInAveragePeriod = other.optInAveragePeriod;
          this.optInSignalPeriod = other.optInSignalPeriod;
          this.k1 = other.k1;
          this.beta1 = other.beta1;
@@ -271156,7 +269830,7 @@ public final class Core {
       public void update( double inHigh, double inLow, double inClose, WavetrendOut out ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inHigh) && Double.isFinite(inLow) && Double.isFinite(inClose) ) {
             requireArgument("WAVETREND update", "out", out);
-            core.wavetrendStepImpl(this, inHigh, inLow, inClose);
+            Core.wavetrendStepImpl(this, inHigh, inLow, inClose);
             this.outRangeCount++;
          } else {
             updateEvent(inHigh, inLow, inClose, out);
@@ -271181,7 +269855,7 @@ public final class Core {
          requireArgument("WAVETREND update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("WAVETREND update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.wavetrendStepImpl(this, inHigh, inLow, inClose);
+         Core.wavetrendStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          runEvents();
       }
@@ -271249,9 +269923,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -271348,7 +270020,7 @@ public final class Core {
       return t0 + t1 + (t2 + t3);
    }
 
-   private void wavetrendStepImpl( WavetrendStream sp, double inHigh, double inLow, double inClose )
+   private static void wavetrendStepImpl( WavetrendStream sp, double inHigh, double inLow, double inClose )
    {
       double ap;
       double dev;
@@ -271704,8 +270376,6 @@ public final class Core {
       if( capCb_wtBuffer > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInChannelPeriod = optInChannelPeriod;
-      sp.optInAveragePeriod = optInAveragePeriod;
       sp.optInSignalPeriod = optInSignalPeriod;
       sp.k1 = k1;
       sp.beta1 = beta1;
@@ -271730,7 +270400,7 @@ public final class Core {
    /* wavetrendOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    WavetrendStream wavetrendOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInChannelPeriod, int optInAveragePeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outWT1[], double outWT2[] )
    {
-      WavetrendStream sp = new WavetrendStream(this);
+      WavetrendStream sp = new WavetrendStream();
       RetCode retCode = wavetrendOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, outWT1, outWT2, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -271746,7 +270416,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind wavetrendOpen (composition seam). */
    WavetrendStream wavetrendOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInChannelPeriod, int optInAveragePeriod, int optInSignalPeriod )
    {
-      WavetrendStream sp = new WavetrendStream(this);
+      WavetrendStream sp = new WavetrendStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outWT1 = new double[1];
@@ -272050,12 +270720,11 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class WclpriceStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private WclpriceStream( Core core ) { this.core = core; }
+      private WclpriceStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -272092,7 +270761,6 @@ public final class Core {
       }
 
       private WclpriceStream( WclpriceStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -272121,7 +270789,7 @@ public final class Core {
             throw failure("WCLPRICE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("WCLPRICE update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.wclpriceStepImpl(this, inHigh, inLow, inClose);
+         Core.wclpriceStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -272155,9 +270823,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -272169,7 +270835,7 @@ public final class Core {
          return new WclpriceStream(this);
       }
    }
-   private void wclpriceStepImpl( WclpriceStream sp, double inHigh, double inLow, double inClose )
+   private static void wclpriceStepImpl( WclpriceStream sp, double inHigh, double inLow, double inClose )
    {
       sp.cur_outReal = (Math.fma(inClose, 2.0, inHigh + inLow)) / 4.0;
    }
@@ -272204,7 +270870,7 @@ public final class Core {
    /* wclpriceOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    WclpriceStream wclpriceOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      WclpriceStream sp = new WclpriceStream(this);
+      WclpriceStream sp = new WclpriceStream();
       RetCode retCode = wclpriceOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -272219,7 +270885,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind wclpriceOpen (composition seam). */
    WclpriceStream wclpriceOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      WclpriceStream sp = new WclpriceStream(this);
+      WclpriceStream sp = new WclpriceStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -273191,8 +271857,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class WillrStream {
-      private Core core;
-      private int optInTimePeriod;
       private double lowest;
       private double highest;
       private int trailingIdx;
@@ -273208,7 +271872,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private WillrStream( Core core ) { this.core = core; }
+      private WillrStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -273245,8 +271909,6 @@ public final class Core {
       }
 
       private WillrStream( WillrStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.trailingIdx = other.trailingIdx;
@@ -273286,7 +271948,7 @@ public final class Core {
             throw failure("WILLR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("WILLR update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.willrStepImpl(this, inHigh, inLow, inClose);
+         Core.willrStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -273378,9 +272040,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -273392,7 +272052,7 @@ public final class Core {
          return new WillrStream(this);
       }
    }
-   private void willrStepImpl( WillrStream sp, double inHigh, double inLow, double inClose )
+   private static void willrStepImpl( WillrStream sp, double inHigh, double inLow, double inClose )
    {
       double tmp;
       double tempReal;
@@ -273596,7 +272256,6 @@ public final class Core {
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
          capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.trailingIdx = trailingIdx;
@@ -273614,7 +272273,7 @@ public final class Core {
    /* willrOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    WillrStream willrOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      WillrStream sp = new WillrStream(this);
+      WillrStream sp = new WillrStream();
       RetCode retCode = willrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -273629,7 +272288,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind willrOpen (composition seam). */
    WillrStream willrOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      WillrStream sp = new WillrStream(this);
+      WillrStream sp = new WillrStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];
@@ -275211,8 +273870,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class ZigzagStream {
-      private Core core;
-      private double optInSensitivity;
       private int optInMinTrendLength;
       private int trend;
       private int barsSincePivot;
@@ -275226,7 +273883,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private ZigzagStream( Core core ) { this.core = core; }
+      private ZigzagStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -275263,8 +273920,6 @@ public final class Core {
       }
 
       private ZigzagStream( ZigzagStream other ) {
-         this.core = other.core;
-         this.optInSensitivity = other.optInSensitivity;
          this.optInMinTrendLength = other.optInMinTrendLength;
          this.trend = other.trend;
          this.barsSincePivot = other.barsSincePivot;
@@ -275303,7 +273958,7 @@ public final class Core {
          requireArgument("ZIGZAG update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("ZIGZAG update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.zigzagStepImpl(this, inHigh, inLow);
+         Core.zigzagStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          out.zigZag = this.cur_outZigZag;
          out.trend = this.cur_outTrend;
@@ -275390,9 +274045,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -275428,7 +274081,7 @@ public final class Core {
       /** Absolute index, into the input, of the bar that extreme sits on. */
       public int pivotIdx;
    }
-   private void zigzagStepImpl( ZigzagStream sp, double inHigh, double inLow )
+   private static void zigzagStepImpl( ZigzagStream sp, double inHigh, double inLow )
    {
       int isExt;
       /* The pivot's bar is barIdx - barsSincePivot. Both are carried: a stream
@@ -275583,7 +274236,6 @@ public final class Core {
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInSensitivity = optInSensitivity;
       sp.optInMinTrendLength = optInMinTrendLength;
       sp.trend = trend;
       sp.barsSincePivot = barsSincePivot;
@@ -275599,7 +274251,7 @@ public final class Core {
    /* zigzagOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    ZigzagStream zigzagOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, double optInSensitivity, int optInMinTrendLength, MInteger outBegIdx, MInteger outNBElement, double outZigZag[], int outTrend[], int outPivotIdx[] )
    {
-      ZigzagStream sp = new ZigzagStream(this);
+      ZigzagStream sp = new ZigzagStream();
       RetCode retCode = zigzagOpenImpl(sp, inHigh, inLow, startIdx, optInSensitivity, optInMinTrendLength, outBegIdx, outNBElement, outZigZag, outTrend, outPivotIdx, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -275614,7 +274266,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind zigzagOpen (composition seam). */
    ZigzagStream zigzagOpenInternal( double inHigh[], double inLow[], int startIdx, double optInSensitivity, int optInMinTrendLength )
    {
-      ZigzagStream sp = new ZigzagStream(this);
+      ZigzagStream sp = new ZigzagStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outZigZag = new double[1];
@@ -277137,7 +275789,6 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class ZscoreStream {
-      private Core core;
       private int optInTimePeriod;
       private double shift;
       private double periodTotal1;
@@ -277156,7 +275807,7 @@ public final class Core {
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private ZscoreStream( Core core ) { this.core = core; }
+      private ZscoreStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -277193,7 +275844,6 @@ public final class Core {
       }
 
       private ZscoreStream( ZscoreStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.shift = other.shift;
          this.periodTotal1 = other.periodTotal1;
@@ -277236,7 +275886,7 @@ public final class Core {
             throw failure("ZSCORE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ZSCORE update", "inReal");
-         core.zscoreStepImpl(this, inReal);
+         Core.zscoreStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -277375,9 +276025,7 @@ public final class Core {
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -277389,7 +276037,7 @@ public final class Core {
          return new ZscoreStream(this);
       }
    }
-   private void zscoreStepImpl( ZscoreStream sp, double inReal )
+   private static void zscoreStepImpl( ZscoreStream sp, double inReal )
    {
       double x;
       double numer;
@@ -277978,7 +276626,7 @@ public final class Core {
    /* zscoreOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    ZscoreStream zscoreOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      ZscoreStream sp = new ZscoreStream(this);
+      ZscoreStream sp = new ZscoreStream();
       RetCode retCode = zscoreOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -277993,7 +276641,7 @@ public final class Core {
    /* Internal startIdx-anchored open behind zscoreOpen (composition seam). */
    ZscoreStream zscoreOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      ZscoreStream sp = new ZscoreStream(this);
+      ZscoreStream sp = new ZscoreStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

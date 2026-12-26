@@ -346,12 +346,11 @@ public partial class Core
    /// </remarks>
    public sealed class AvgpriceStream
    {
-      internal Core core;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal AvgpriceStream( Core core ) { this.core = core; }
+      internal AvgpriceStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -388,7 +387,6 @@ public partial class Core
 
       internal AvgpriceStream( AvgpriceStream other )
       {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -420,7 +418,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("AVGPRICE", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("AVGPRICE", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.AvgpriceStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.AvgpriceStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outReal;
       }
@@ -465,7 +463,7 @@ public partial class Core
       }
    }
 
-   private void AvgpriceStepImpl( AvgpriceStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void AvgpriceStepImpl( AvgpriceStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       sp.cur_outReal = (inHigh + inLow + inClose + inOpen) / 4;
    }
@@ -504,7 +502,7 @@ public partial class Core
    /* AvgpriceOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal AvgpriceStream AvgpriceOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      AvgpriceStream sp = new AvgpriceStream(this);
+      AvgpriceStream sp = new AvgpriceStream();
       RetCode retCode = AvgpriceOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -520,7 +518,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind AvgpriceOpen (composition seam). */
    internal AvgpriceStream AvgpriceOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      AvgpriceStream sp = new AvgpriceStream(this);
+      AvgpriceStream sp = new AvgpriceStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = AvgpriceOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx + 1 < inOpen.Length ? inOpen.Length - 1 : startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       if( retCode == RetCode.Success ) {

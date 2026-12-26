@@ -493,7 +493,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class LinearregAngleStream {
-      private Core core;
       private int optInTimePeriod;
       private int lookbackTotal;
       private int trailingIdx;
@@ -512,7 +511,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private LinearregAngleStream( Core core ) { this.core = core; }
+      private LinearregAngleStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -549,7 +548,6 @@
       }
 
       private LinearregAngleStream( LinearregAngleStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.trailingIdx = other.trailingIdx;
@@ -592,7 +590,7 @@
             throw failure("LINEARREG_ANGLE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("LINEARREG_ANGLE update", "inReal");
-         core.linearregAngleStepImpl(this, inReal);
+         Core.linearregAngleStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -721,9 +719,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -735,7 +731,7 @@
          return new LinearregAngleStream(this);
       }
    }
-   private void linearregAngleStepImpl( LinearregAngleStream sp, double inReal )
+   private static void linearregAngleStepImpl( LinearregAngleStream sp, double inReal )
    {
       double m;
       int windowStart;
@@ -1046,7 +1042,7 @@
    /* linearregAngleOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    LinearregAngleStream linearregAngleOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      LinearregAngleStream sp = new LinearregAngleStream(this);
+      LinearregAngleStream sp = new LinearregAngleStream();
       RetCode retCode = linearregAngleOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1061,7 +1057,7 @@
    /* Internal startIdx-anchored open behind linearregAngleOpen (composition seam). */
    LinearregAngleStream linearregAngleOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      LinearregAngleStream sp = new LinearregAngleStream(this);
+      LinearregAngleStream sp = new LinearregAngleStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

@@ -11,6 +11,7 @@
  *  -------------------------------------------------------------------
  *  083126 MF,CC  First version (issue #273).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  122426 MF,CC  Fix #762. A price that has not moved is on all three bands.
  */
 
    /**
@@ -103,14 +104,20 @@
    {
       RetCode retCode;
       int i;
+      int j;
+      int nbElement;
+      int rangeStep;
       int lookbackTotal;
       int emaLookback;
       int tpStartIdx;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
+      MInteger atrBegIdx = new MInteger();
       double tempReal;
       double middle;
+      double nbDev;
       double[] tempTP;
+      double[] tempMid;
       double[] tempATR;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -171,17 +178,22 @@
       tempBegIdx.value = _xr0.begIdx();
       tempNbElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      /* The ATR consumes the price inputs before the moving average below writes
-       * the middle band, which may be aliased onto one of them.
-       */
       OutRange _xr1 = atr(startIdx, endIdx, inHigh, inLow, inClose, optInATRPeriod, tempATR);
-      tempBegIdx.value = _xr1.begIdx();
+      atrBegIdx.value = _xr1.begIdx();
       tempNbElement.value = _xr1.count();
       retCode = RetCode.SUCCESS;
+      /* The search below reads the close, so the average does not go into the output
+       * that is it.
+       */
+      if( inClose == outRealMiddleBand ) {
+         tempMid = tempTP;
+      } else {
+         tempMid = outRealMiddleBand;
+      }
       /* tempTP is bar-tpStartIdx relative, where startIdx is emaLookback under
        * either seed: the moving average's first output lands where the ATR's is.
        */
-      OutRange _xr2 = ema(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, outRealMiddleBand);
+      OutRange _xr2 = ema(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, tempMid);
       outBegIdx.value = _xr2.begIdx();
       outNBElement.value = _xr2.count();
       retCode = RetCode.SUCCESS;
@@ -190,9 +202,40 @@
          return retCode ;
       }
       outBegIdx.value = startIdx;
-      for( i = 0; i < outNBElement.value; i += 1 ) {
+      /* Bands of no width, no range left and the average within rounding of the
+       * close: the price has not moved, and the bands are on it (#762). An average
+       * still catching up is not within rounding, and stays. The range fades by at
+       * most half a bar from a period of 2 up, so one bar in 16 tells whether the
+       * next 15 can be there.
+       */
+      rangeStep = (optInATRPeriod > 1) ? 16 : 1;
+      i = 0;
+      while( i < outNBElement.value ) {
+         if( tempATR[i] <= 0.000000001 * Math.abs(tempMid[i]) ) {
+            for( j = i; j < outNBElement.value && (j < i + rangeStep || tempATR[j] <= 0.00000000000001 * Math.abs(tempMid[j])); j += 1 ) {
+               if( tempATR[j] <= 0.00000000000001 * Math.abs(tempMid[j]) ) {
+                  middle = tempMid[j];
+                  tempReal = tempATR[j] * optInNbDev;
+                  if( middle + tempReal == middle - tempReal && Math.abs(middle - inClose[atrBegIdx.value + j]) <= 0.000000000004 * Math.abs(inClose[atrBegIdx.value + j]) ) {
+                     tempMid[j] = inClose[atrBegIdx.value + j];
+                     tempATR[j] = 0.0;
+                  }
+               }
+            }
+            i = j;
+         } else {
+            i += rangeStep;
+         }
+      }
+      if( tempMid != outRealMiddleBand ) {
+         System.arraycopy(tempMid, 0, outRealMiddleBand, 0, outNBElement.value * 1);
+      }
+      /* Read once: RyuJIT otherwise reloads both from the stack on every bar. */
+      nbElement = outNBElement.value;
+      nbDev = optInNbDev;
+      for( i = 0; i < nbElement; i += 1 ) {
          middle = outRealMiddleBand[i];
-         tempReal = tempATR[i] * optInNbDev;
+         tempReal = tempATR[i] * nbDev;
          outRealUpperBand[i] = middle + tempReal;
          outRealLowerBand[i] = middle - tempReal;
       }
@@ -214,14 +257,20 @@
    {
       RetCode retCode;
       int i;
+      int j;
+      int nbElement;
+      int rangeStep;
       int lookbackTotal;
       int emaLookback;
       int tpStartIdx;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
+      MInteger atrBegIdx = new MInteger();
       double tempReal;
       double middle;
+      double nbDev;
       double[] tempTP;
+      double[] tempMid;
       double[] tempATR;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -270,10 +319,15 @@
       tempNbElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
       OutRange _xr1 = atr(startIdx, endIdx, inHigh, inLow, inClose, optInATRPeriod, tempATR);
-      tempBegIdx.value = _xr1.begIdx();
+      atrBegIdx.value = _xr1.begIdx();
       tempNbElement.value = _xr1.count();
       retCode = RetCode.SUCCESS;
-      OutRange _xr2 = ema(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, outRealMiddleBand);
+      if( false ) {
+         tempMid = tempTP;
+      } else {
+         tempMid = outRealMiddleBand;
+      }
+      OutRange _xr2 = ema(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, tempMid);
       outBegIdx.value = _xr2.begIdx();
       outNBElement.value = _xr2.count();
       retCode = RetCode.SUCCESS;
@@ -282,9 +336,33 @@
          return retCode ;
       }
       outBegIdx.value = startIdx;
-      for( i = 0; i < outNBElement.value; i += 1 ) {
+      rangeStep = (optInATRPeriod > 1) ? 16 : 1;
+      i = 0;
+      while( i < outNBElement.value ) {
+         if( tempATR[i] <= 0.000000001 * Math.abs(tempMid[i]) ) {
+            for( j = i; j < outNBElement.value && (j < i + rangeStep || tempATR[j] <= 0.00000000000001 * Math.abs(tempMid[j])); j += 1 ) {
+               if( tempATR[j] <= 0.00000000000001 * Math.abs(tempMid[j]) ) {
+                  middle = tempMid[j];
+                  tempReal = tempATR[j] * optInNbDev;
+                  if( middle + tempReal == middle - tempReal && Math.abs(middle - (double)inClose[atrBegIdx.value + j]) <= 0.000000000004 * Math.abs((double)inClose[atrBegIdx.value + j]) ) {
+                     tempMid[j] = (double)inClose[atrBegIdx.value + j];
+                     tempATR[j] = 0.0;
+                  }
+               }
+            }
+            i = j;
+         } else {
+            i += rangeStep;
+         }
+      }
+      if( tempMid != outRealMiddleBand ) {
+         System.arraycopy(tempMid, 0, outRealMiddleBand, 0, outNBElement.value * 1);
+      }
+      nbElement = outNBElement.value;
+      nbDev = optInNbDev;
+      for( i = 0; i < nbElement; i += 1 ) {
          middle = outRealMiddleBand[i];
-         tempReal = tempATR[i] * optInNbDev;
+         tempReal = tempATR[i] * nbDev;
          outRealUpperBand[i] = middle + tempReal;
          outRealLowerBand[i] = middle - tempReal;
       }
@@ -477,6 +555,8 @@
    }
 /**** Streaming API *****/
 
+/* Using kc_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live KC stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#kc} over the same series.
@@ -492,9 +572,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class KcStream {
-      private Core core;
-      private int optInTimePeriod;
-      private int optInATRPeriod;
       private double optInNbDev;
       private double cur_outRealUpperBand;
       private double cur_outRealMiddleBand;
@@ -505,7 +582,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private KcStream( Core core ) { this.core = core; }
+      private KcStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -542,9 +619,6 @@
       }
 
       private KcStream( KcStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInATRPeriod = other.optInATRPeriod;
          this.optInNbDev = other.optInNbDev;
          this.cur_outRealUpperBand = other.cur_outRealUpperBand;
          this.cur_outRealMiddleBand = other.cur_outRealMiddleBand;
@@ -580,7 +654,7 @@
          requireArgument("KC update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("KC update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.kcStepImpl(this, inHigh, inLow, inClose);
+         Core.kcStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.realUpperBand = this.cur_outRealUpperBand;
          out.realMiddleBand = this.cur_outRealMiddleBand;
@@ -616,6 +690,12 @@
          tempReal = cur_tempATR * sp.optInNbDev;
          cur_outRealUpperBand = middle + tempReal;
          cur_outRealLowerBand = middle - tempReal;
+         /* Combine map (batch tail, per bar). */
+         if( cur_outRealUpperBand == cur_outRealLowerBand && cur_tempATR <= 0.00000000000001 * Math.abs(cur_outRealMiddleBand) && Math.abs(cur_outRealMiddleBand - inClose) <= 0.000000000004 * Math.abs(inClose) ) {
+            cur_outRealUpperBand = inClose;
+            cur_outRealMiddleBand = inClose;
+            cur_outRealLowerBand = inClose;
+         }
          out.realUpperBand = cur_outRealUpperBand;
          out.realMiddleBand = cur_outRealMiddleBand;
          out.realLowerBand = cur_outRealLowerBand;
@@ -636,9 +716,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -674,7 +752,7 @@
       /** Centre line minus the scaled Average True Range. */
       public double realLowerBand;
    }
-   private void kcStepImpl( KcStream sp, double inHigh, double inLow, double inClose )
+   private static void kcStepImpl( KcStream sp, double inHigh, double inLow, double inClose )
    {
       double middle = 0.0;
       double tempReal = 0.0;
@@ -692,6 +770,12 @@
       tempReal = cur_tempATR * sp.optInNbDev;
       cur_outRealUpperBand = middle + tempReal;
       cur_outRealLowerBand = middle - tempReal;
+      /* Combine map (batch tail, per bar). */
+      if( cur_outRealUpperBand == cur_outRealLowerBand && cur_tempATR <= 0.00000000000001 * Math.abs(cur_outRealMiddleBand) && Math.abs(cur_outRealMiddleBand - inClose) <= 0.000000000004 * Math.abs(inClose) ) {
+         cur_outRealUpperBand = inClose;
+         cur_outRealMiddleBand = inClose;
+         cur_outRealLowerBand = inClose;
+      }
       sp.cur_outRealUpperBand = cur_outRealUpperBand;
       sp.cur_outRealMiddleBand = cur_outRealMiddleBand;
       sp.cur_outRealLowerBand = cur_outRealLowerBand;
@@ -705,6 +789,7 @@
       int tpStartIdx;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
+      MInteger atrBegIdx = new MInteger();
       double tempReal = 0;
       double middle = 0;
       double[] tempTP;
@@ -745,6 +830,7 @@
       double[] sc_outRealLowerBand = outStride == 1 ? outRealLowerBand : new double[historyLen];
       int lagNb0 = 0;
       int lagNb1 = 0;
+      int lagNb2 = 0;
       emaLookback = emaLookback(optInTimePeriod);
       lookbackTotal = kcLookback(optInTimePeriod, optInATRPeriod, optInNbDev);
       /* Nothing to produce: the range ends before the lookback. Return before
@@ -776,19 +862,17 @@
       }
       tempTP = new double[(int)((endIdx - tpStartIdx + 1) * 1)];
       tempATR = new double[(int)((endIdx - startIdx + 1) * 1)];
+      lagNb0 = endIdx + 1;
       /* Sub-stream 0: typprice over `inHigh, inLow, inClose`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       TyppriceStream sub0 = typpriceOpenAndFillInternal(inHigh, inLow, inClose, tpStartIdx, tempBegIdx, tempNbElement, tempTP);
       retCode = RetCode.SUCCESS;
-      lagNb0 = tempNbElement.value;
-      /* The ATR consumes the price inputs before the moving average below writes
-       * the middle band, which may be aliased onto one of them.
-       */
+      lagNb1 = tempNbElement.value;
       /* Sub-stream 1: atr over `inHigh, inLow, inClose`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
-      AtrStream sub1 = atrOpenAndFillInternal(inHigh, inLow, inClose, startIdx, optInATRPeriod, tempBegIdx, tempNbElement, tempATR);
+      AtrStream sub1 = atrOpenAndFillInternal(inHigh, inLow, inClose, startIdx, optInATRPeriod, atrBegIdx, tempNbElement, tempATR);
       retCode = RetCode.SUCCESS;
-      lagNb1 = tempNbElement.value;
+      lagNb2 = tempNbElement.value;
       /* tempTP is bar-tpStartIdx relative, where startIdx is emaLookback under
        * either seed: the moving average's first output lands where the ATR's is.
        */
@@ -796,7 +880,7 @@
        * sub-call's own startIdx (the seeding point). */
       EmaStream sub2 = emaOpenAndFillInternal(java.util.Arrays.copyOfRange(tempTP, 0, (endIdx - tpStartIdx) + 1), emaLookback, optInTimePeriod, outBegIdx, outNBElement, sc_outRealMiddleBand);
       retCode = RetCode.SUCCESS;
-      if( lagNb0 - 1 - (endIdx - tpStartIdx) != 0 ) {
+      if( lagNb1 - 1 - (endIdx - tpStartIdx) != 0 ) {
          return RetCode.INTERNAL_ERROR;
       }
       if( outNBElement.value == 0 ) {
@@ -807,7 +891,7 @@
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      if( lagNb1 - outNBElement.value != 0 ) {
+      if( lagNb2 - outNBElement.value != 0 ) {
          return RetCode.INTERNAL_ERROR;
       }
       for( i = 0; i < outNBElement.value; i += 1 ) {
@@ -816,12 +900,27 @@
          sc_outRealUpperBand[i] = middle + tempReal;
          sc_outRealLowerBand[i] = middle - tempReal;
       }
+      /* The base's test, the width first: it costs a bar of a moving price least. */
+      if( outNBElement.value < 1 ) {
+         return RetCode.INSUFFICIENT_HISTORY;
+      }
+      if( lagNb2 - outNBElement.value != 0 ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      if( lagNb0 - outNBElement.value - atrBegIdx.value != 0 ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      for( i = 0; i < outNBElement.value; i += 1 ) {
+         if( sc_outRealUpperBand[i] == sc_outRealLowerBand[i] && tempATR[i] <= 0.00000000000001 * Math.abs(sc_outRealMiddleBand[i]) && Math.abs(sc_outRealMiddleBand[i] - inClose[atrBegIdx.value + i]) <= 0.000000000004 * Math.abs(inClose[atrBegIdx.value + i]) ) {
+            sc_outRealUpperBand[i] = inClose[atrBegIdx.value + i];
+            sc_outRealMiddleBand[i] = inClose[atrBegIdx.value + i];
+            sc_outRealLowerBand[i] = inClose[atrBegIdx.value + i];
+         }
+      }
       /* Capture the live producer state + sub handles. */
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInATRPeriod = optInATRPeriod;
       sp.optInNbDev = optInNbDev;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
@@ -834,7 +933,7 @@
    /* kcOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    KcStream kcOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, int optInATRPeriod, double optInNbDev, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
    {
-      KcStream sp = new KcStream(this);
+      KcStream sp = new KcStream();
       RetCode retCode = kcOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInATRPeriod, optInNbDev, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -849,7 +948,7 @@
    /* Internal startIdx-anchored open behind kcOpen (composition seam). */
    KcStream kcOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, int optInATRPeriod, double optInNbDev )
    {
-      KcStream sp = new KcStream(this);
+      KcStream sp = new KcStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outRealUpperBand = new double[1];

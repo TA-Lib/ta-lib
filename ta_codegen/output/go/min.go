@@ -239,18 +239,16 @@ func (c *Core) MIN(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [MINStream.Clone] forks it.
 type MINStream struct {
-	core            *Core
-	optInTimePeriod int32
-	lowest          float64
-	trailingIdx     int32
-	lowestIdx       int32
-	i               int32
-	today           int32
-	xMask           int32
-	x_inReal        []float64
-	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	lowest         float64
+	trailingIdx    int32
+	lowestIdx      int32
+	i              int32
+	today          int32
+	xMask          int32
+	x_inReal       []float64
+	cur_outReal    float64
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.MIN] reports
@@ -483,7 +481,6 @@ func (c *Core) minOpenImpl(sp *MINStream, inReal []float64, startIdx, optInTimeP
 	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
 		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.lowest = lowest
 	sp.trailingIdx = trailingIdx
 	sp.lowestIdx = lowestIdx
@@ -496,7 +493,7 @@ func (c *Core) minOpenImpl(sp *MINStream, inReal []float64, startIdx, optInTimeP
 }
 
 func (c *Core) minOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*MINStream, error) {
-	sp := &MINStream{core: c}
+	sp := &MINStream{}
 	if retCode := c.minOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -506,7 +503,7 @@ func (c *Core) minOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 }
 
 func (c *Core) minOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*MINStream, error) {
-	sp := &MINStream{core: c}
+	sp := &MINStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.minOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

@@ -576,8 +576,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class KurtosisStream {
-      private Core core;
-      private int optInTimePeriod;
       private double shift;
       private double total1;
       private double total2;
@@ -601,7 +599,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private KurtosisStream( Core core ) { this.core = core; }
+      private KurtosisStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -638,8 +636,6 @@
       }
 
       private KurtosisStream( KurtosisStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.shift = other.shift;
          this.total1 = other.total1;
          this.total2 = other.total2;
@@ -687,7 +683,7 @@
             throw failure("KURTOSIS update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("KURTOSIS update", "inReal");
-         core.kurtosisStepImpl(this, inReal);
+         Core.kurtosisStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -837,9 +833,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -851,7 +845,7 @@
          return new KurtosisStream(this);
       }
    }
-   private void kurtosisStepImpl( KurtosisStream sp, double inReal )
+   private static void kurtosisStepImpl( KurtosisStream sp, double inReal )
    {
       double tempReal;
       double dev;
@@ -1170,7 +1164,6 @@
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.shift = shift;
       sp.total1 = total1;
       sp.total2 = total2;
@@ -1498,7 +1491,6 @@
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.shift = shift;
       sp.total1 = total1;
       sp.total2 = total2;
@@ -1524,7 +1516,7 @@
    /* kurtosisOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    KurtosisStream kurtosisOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      KurtosisStream sp = new KurtosisStream(this);
+      KurtosisStream sp = new KurtosisStream();
       RetCode retCode = kurtosisOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1539,7 +1531,7 @@
    /* Internal startIdx-anchored open behind kurtosisOpen (composition seam). */
    KurtosisStream kurtosisOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      KurtosisStream sp = new KurtosisStream(this);
+      KurtosisStream sp = new KurtosisStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

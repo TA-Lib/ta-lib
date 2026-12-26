@@ -485,7 +485,6 @@ func (c *Core) HMA(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [HMAStream.Clone] forks it.
 type HMAStream struct {
-	core                        *Core
 	optInTimePeriod             int32
 	dividerFull                 float64
 	periodSubFull               float64
@@ -1476,7 +1475,7 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 }
 
 func (c *Core) hmaOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*HMAStream, error) {
-	sp := &HMAStream{core: c}
+	sp := &HMAStream{}
 	if retCode := c.hmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1486,7 +1485,7 @@ func (c *Core) hmaOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 }
 
 func (c *Core) hmaOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*HMAStream, error) {
-	sp := &HMAStream{core: c}
+	sp := &HMAStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.hmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

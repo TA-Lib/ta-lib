@@ -715,11 +715,11 @@ struct CdlthrustingStreamState {
     ringCap_BodyLongTrailingIdx: usize,
     BodyLongPeriodTotal: f64,
     ringLag_BodyLongTrailingIdx: usize,
-    ring_BodyLongTrailingIdx_derived: Vec<f64>,
+    ring_BodyLongTrailingIdx_derived: Box<[f64]>,
     ringPos_EqualTrailingIdx: usize,
     ringCap_EqualTrailingIdx: usize,
     ringLag_EqualTrailingIdx: usize,
-    ring_EqualTrailingIdx_derived: Vec<f64>,
+    ring_EqualTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -735,11 +735,11 @@ struct CdlthrustingStreamState {
     ringPos_BodyLongTrailingIdx: usize,
     ringCap_BodyLongTrailingIdx: usize,
     ringLag_BodyLongTrailingIdx: usize,
-    ring_BodyLongTrailingIdx_derived: Vec<f64>,
+    ring_BodyLongTrailingIdx_derived: Box<[f64]>,
     ringPos_EqualTrailingIdx: usize,
     ringCap_EqualTrailingIdx: usize,
     ringLag_EqualTrailingIdx: usize,
-    ring_EqualTrailingIdx_derived: Vec<f64>,
+    ring_EqualTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -1150,11 +1150,11 @@ impl Core {
                 ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
                 ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
                 ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
                 ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
                 ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
-                ring_EqualTrailingIdx_derived,
+                ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlthrustingStream { cs_body_long: self.candle_settings.body_long, cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1369,11 +1369,11 @@ impl Core {
                 ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
                 ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
                 ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
                 ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
                 ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
-                ring_EqualTrailingIdx_derived,
+                ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlthrustingStream { cs_body_long: self.candle_settings.body_long, cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }
@@ -1674,11 +1674,11 @@ impl Core {
                 ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
                 ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
                 ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
                 ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
                 ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
-                ring_EqualTrailingIdx_derived,
+                ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlthrustingStream { cs_body_long: self.candle_settings.body_long, cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1920,11 +1920,11 @@ impl Core {
                 ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
                 ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
                 ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
                 ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
                 ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
-                ring_EqualTrailingIdx_derived,
+                ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlthrustingStream { cs_body_long: self.candle_settings.body_long, cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }

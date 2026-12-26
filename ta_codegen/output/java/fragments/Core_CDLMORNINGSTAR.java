@@ -431,7 +431,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlmorningstarStream {
-      private Core core;
       private double optInPenetration;
       private double BodyShortPeriodTotal;
       private double BodyLongPeriodTotal;
@@ -461,7 +460,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlmorningstarStream( Core core ) { this.core = core; }
+      private CdlmorningstarStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -498,7 +497,6 @@
       }
 
       private CdlmorningstarStream( CdlmorningstarStream other ) {
-         this.core = other.core;
          this.optInPenetration = other.optInPenetration;
          this.BodyShortPeriodTotal = other.BodyShortPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
@@ -552,7 +550,7 @@
             throw failure("CDLMORNINGSTAR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLMORNINGSTAR update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlmorningstarStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlmorningstarStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -603,9 +601,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -617,7 +613,7 @@
          return new CdlmorningstarStream(this);
       }
    }
-   private void cdlmorningstarStepImpl( CdlmorningstarStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlmorningstarStepImpl( CdlmorningstarStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_BodyShortTrailingIdx;
@@ -990,7 +986,7 @@
    /* cdlmorningstarOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlmorningstarStream cdlmorningstarOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlmorningstarStream sp = new CdlmorningstarStream(this);
+      CdlmorningstarStream sp = new CdlmorningstarStream();
       RetCode retCode = cdlmorningstarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1005,7 +1001,7 @@
    /* Internal startIdx-anchored open behind cdlmorningstarOpen (composition seam). */
    CdlmorningstarStream cdlmorningstarOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration )
    {
-      CdlmorningstarStream sp = new CdlmorningstarStream(this);
+      CdlmorningstarStream sp = new CdlmorningstarStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];

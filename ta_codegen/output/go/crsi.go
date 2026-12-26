@@ -267,19 +267,15 @@ func (c *Core) CRSI(startIdx, endIdx int, inReal []float64, optInTimePeriod, opt
 //
 // A stream belongs to one goroutine; [CRSIStream.Clone] forks it.
 type CRSIStream struct {
-	core              *Core
-	optInTimePeriod   int32
-	optInStreakPeriod int32
-	optInRankPeriod   int32
-	prevClose         float64
-	streak            float64
-	cur_outReal       float64
-	sub0              *RSIStream
-	sub1              *RSIStream
-	sub2              *ROCPStream
-	sub3              *PERCENTRANKStream
-	outRangeBegIdx    int
-	outRangeCount     int
+	prevClose      float64
+	streak         float64
+	cur_outReal    float64
+	sub0           *RSIStream
+	sub1           *RSIStream
+	sub2           *ROCPStream
+	sub3           *PERCENTRANKStream
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CRSI] reports
@@ -525,9 +521,6 @@ func (c *Core) crsiOpenImpl(sp *CRSIStream, inReal []float64, startIdx, optInTim
 	if *outNBElement < 1 {
 		return InsufficientHistory
 	}
-	sp.optInTimePeriod = optInTimePeriod
-	sp.optInStreakPeriod = optInStreakPeriod
-	sp.optInRankPeriod = optInRankPeriod
 	sp.prevClose = prevClose
 	sp.streak = streak
 	sp.sub0 = sub0
@@ -539,7 +532,7 @@ func (c *Core) crsiOpenImpl(sp *CRSIStream, inReal []float64, startIdx, optInTim
 }
 
 func (c *Core) crsiOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod, optInStreakPeriod, optInRankPeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*CRSIStream, error) {
-	sp := &CRSIStream{core: c}
+	sp := &CRSIStream{}
 	if retCode := c.crsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInStreakPeriod, optInRankPeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -549,7 +542,7 @@ func (c *Core) crsiOpenAndFillInternal(inReal []float64, startIdx, optInTimePeri
 }
 
 func (c *Core) crsiOpenInternal(inReal []float64, startIdx, optInTimePeriod, optInStreakPeriod, optInRankPeriod int32) (*CRSIStream, error) {
-	sp := &CRSIStream{core: c}
+	sp := &CRSIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.crsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInStreakPeriod, optInRankPeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

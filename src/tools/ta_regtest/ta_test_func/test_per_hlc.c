@@ -531,6 +531,221 @@ static ErrorNumber test_cci_long_flat( void )
    return TA_TEST_PASS;
 }
 
+/* Issue #762: on a window of one price the three ACCBANDS are that price,
+ * after any realistic move before it. One flat bar in a moving window changes
+ * nothing. */
+static ErrorNumber test_accbands_flat_price( void )
+{
+   enum { NB = 400, FLAT = 130, ONE = 60 };
+   static const double prices[] = { 0.0001, 0.07, 1.1, 10.1, 4321.07 };
+   static const int periods[] = { 5, 14, 20, 50 };
+   static TA_Real h[NB], l[NB], c[NB], up[NB], mid[NB], lo[NB], sma[NB];
+   TA_ACCBANDS_Stream *stream;
+   TA_Integer b, nb, sb, snb;
+   TA_Real u, m, d, pu, pm, pd;
+   TA_RetCode rc;
+   ErrorNumber e;
+   int p, q, i, moved, nbRounded[2] = { 0, 0 };
+
+   for( p = 0; p < (int)( sizeof(prices)/sizeof(prices[0]) ); p++ )
+   for( q = 0; q < (int)( sizeof(periods)/sizeof(periods[0]) ); q++ )
+   for( moved = 0; moved < 2; moved++ )
+   {
+      const double x = prices[p];
+      const int period = periods[q], first = moved ? FLAT : 0;
+      for( i = 0; i < NB; i++ )
+      {
+         c[i] = i < first ? x*( 1.0 + 0.01*( (i*37)%11 - 4 ) ) : x;
+         h[i] = i < first && i != ONE ? c[i]*1.01 : c[i];
+         l[i] = i < first && i != ONE ? c[i]*0.99 : c[i];
+      }
+      rc = TA_ACCBANDS( 0, NB-1, h, l, c, period, &b, &nb, up, mid, lo );
+      if( rc == TA_SUCCESS )
+         rc = TA_SMA( 0, NB-1, c, period, &sb, &snb, sma );
+      if( rc != TA_SUCCESS || sb != b || snb != nb )
+         return TA_TESTUTIL_TFRR_BAD_RETCODE;
+      for( i = 0; i < nb; i++ )
+      {
+         if( b+i < first+period-1 )
+         {
+            if( mid[i] != sma[i] || up[i] <= mid[i] || lo[i] >= mid[i] )
+               break;
+            continue;
+         }
+         if( sma[i] != x )
+            nbRounded[moved]++;
+         if( up[i] != x || mid[i] != x || lo[i] != x )
+            break;
+      }
+      if( i < nb )
+      {
+         printf( "Fail: ACCBANDS flat price %g period %d moved %d bar %d: bands %.17g %.17g %.17g\n",
+                 x, period, moved, b+i, up[i], mid[i], lo[i] );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+
+      rc = TA_ACCBANDS_Open( &stream, h, l, c, b+1, period, &u, &m, &d );
+      if( rc != TA_SUCCESS )
+         return TA_TESTUTIL_TFRR_BAD_RETCODE;
+      for( i = 0; i < nb; i++ )
+      {
+         if( i > 0 )
+         {
+            rc = TA_ACCBANDS_Peek( stream, h[b+i], l[b+i], c[b+i], &pu, &pm, &pd );
+            if( rc == TA_SUCCESS )
+               rc = TA_ACCBANDS_Update( stream, h[b+i], l[b+i], c[b+i], &u, &m, &d );
+            if( rc != TA_SUCCESS || pu != u || pm != m || pd != d )
+               break;
+         }
+         if( u != up[i] || m != mid[i] || d != lo[i] )
+            break;
+      }
+      TA_ACCBANDS_Close( stream );
+      if( i < nb )
+      {
+         printf( "Fail: ACCBANDS flat price %g period %d bar %d: stream %.17g batch %.17g\n",
+                 x, period, b+i, m, mid[i] );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+
+      if( server_verify_active() )
+      {
+         e = server_verify( "ACCBANDS", 0, NB-1, NB, TA_SUCCESS, b, nb,
+                            (const TA_Real*[]){ h, l, c, NULL },
+                            (double[]){ (double)period }, 1,
+                            (const TA_Real*[]){ up, mid, lo, NULL }, NULL );
+         if( e != TA_TEST_PASS )
+            return e;
+      }
+   }
+   if( nbRounded[0] == 0 || nbRounded[1] == 0 )
+   {
+      printf( "Fail: ACCBANDS flat price: the average never left the price\n" );
+      return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+   }
+   return TA_TEST_PASS;
+}
+
+/* Issue #762 on flat runs that start and end at every distance from the bars the
+ * batch search samples: the fill, the stream, TA_S_ and a call into its own
+ * inputs all answer batch's bits. */
+static ErrorNumber test_accbands_flat_runs( void )
+{
+   enum { NB = 6000 };
+   static float fh[NB], fl[NB], fc[NB];
+   static TA_Real in[3][NB], o[3][NB], f[3][NB], a[3][NB];
+   static const int sets[] = { 2, 3, 7, 20 };
+   unsigned int seed = 762;
+   int s, i, k, t, left = 0, flat = 0, nbFlat = 0;
+   float x = 10.1f, w = 0.0f;
+   TA_ACCBANDS_Stream *stream;
+   TA_Integer b, nb, b2, nb2;
+   TA_Real u, m, d;
+   TA_RetCode rc;
+
+   for( s = 0; s < (int)( sizeof(sets)/sizeof(sets[0]) ); s++ )
+   {
+      for( i = 0; i < NB; i++ )
+      {
+         seed = seed*1103515245u + 12345u;
+         if( left-- <= 0 )
+         {
+            flat = !flat;
+            left = flat ? sets[s] + (int)( (seed>>16)%5 ) : (int)( (seed>>16)%7 );
+         }
+         if( !flat || i == 0 )
+         {
+            x = 10.1f + 0.01f*(float)( (seed>>16)%100 );
+            w = 0.01f*(float)( 1 + (seed>>8)%5 );
+         }
+         fc[i] = x;
+         fh[i] = flat ? x : x+w;
+         fl[i] = flat ? x : x-w;
+         in[0][i] = fh[i];
+         in[1][i] = fl[i];
+         in[2][i] = fc[i];
+      }
+      rc = TA_ACCBANDS( 0, NB-1, in[0], in[1], in[2], sets[s], &b, &nb, o[0], o[1], o[2] );
+      if( rc != TA_SUCCESS || nb < NB/2 )
+         return TA_TESTUTIL_TFRR_BAD_RETCODE;
+      for( i = 0; i < nb; i++ )
+         nbFlat += o[0][i] == in[2][b+i] && o[1][i] == in[2][b+i] && o[2][i] == in[2][b+i];
+
+      rc = TA_S_ACCBANDS( 0, NB-1, fh, fl, fc, sets[s], &b2, &nb2, f[0], f[1], f[2] );
+      for( k = 0; k < 3; k++ )
+         if( rc != TA_SUCCESS || nb2 != nb || memcmp( f[k], o[k], nb*sizeof(TA_Real) ) != 0 )
+         {
+            printf( "Fail: ACCBANDS flat runs period %d: TA_S_ differs from batch\n", sets[s] );
+            return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+         }
+
+      stream = NULL;
+      rc = TA_ACCBANDS_OpenAndFill( &stream, in[0], in[1], in[2], NB, sets[s], &b2, &nb2, f[0], f[1], f[2] );
+      TA_ACCBANDS_Close( stream );
+      for( k = 0; k < 3; k++ )
+         if( rc != TA_SUCCESS || nb2 != nb || memcmp( f[k], o[k], nb*sizeof(TA_Real) ) != 0 )
+         {
+            printf( "Fail: ACCBANDS flat runs period %d: OpenAndFill differs from batch\n", sets[s] );
+            return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+         }
+
+      stream = NULL;
+      rc = TA_ACCBANDS_Open( &stream, in[0], in[1], in[2], b+1, sets[s], &u, &m, &d );
+      for( i = 0; rc == TA_SUCCESS && i < nb; i++ )
+      {
+         if( i > 0 )
+            rc = TA_ACCBANDS_Update( stream, in[0][b+i], in[1][b+i], in[2][b+i], &u, &m, &d );
+         if( u != o[0][i] || m != o[1][i] || d != o[2][i] )
+            break;
+      }
+      TA_ACCBANDS_Close( stream );
+      if( i < nb )
+      {
+         printf( "Fail: ACCBANDS flat runs period %d bar %d: stream %.17g batch %.17g rc=%d\n", sets[s], (int)b+i, m, o[1][i], (int)rc );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+
+      /* Output k lands on input (k+t)%3. */
+      for( t = 0; t < 3; t++ )
+      {
+         memcpy( a, in, sizeof(a) );
+         rc = TA_ACCBANDS( 0, NB-1, a[0], a[1], a[2], sets[s], &b2, &nb2, a[t], a[(1+t)%3], a[(2+t)%3] );
+         for( k = 0; k < 3; k++ )
+            if( rc != TA_SUCCESS || nb2 != nb || memcmp( a[(k+t)%3], o[k], nb*sizeof(TA_Real) ) != 0 )
+            {
+               printf( "Fail: ACCBANDS flat runs period %d: output %d on input %d differs\n", sets[s], k, (k+t)%3 );
+               return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+            }
+      }
+   }
+   /* One flat window alone, at every distance from the sampled bars. */
+   for( s = 40; s < 60; s++ )
+   {
+      enum { SHORT = 100, PERIOD = 7 };
+      for( i = 0; i < SHORT; i++ )
+      {
+         flat = i >= s && i < s+PERIOD;
+         in[2][i] = flat ? 10.1 : 10.0 + 0.01*(double)( (i*37)%23 );
+         in[0][i] = in[2][i] + ( flat ? 0.0 : 0.02 );
+         in[1][i] = in[2][i] - ( flat ? 0.0 : 0.03 );
+      }
+      rc = TA_ACCBANDS( 0, SHORT-1, in[0], in[1], in[2], PERIOD, &b, &nb, o[0], o[1], o[2] );
+      i = s+PERIOD-1-b;
+      if( rc != TA_SUCCESS || o[0][i] != 10.1 || o[1][i] != 10.1 || o[2][i] != 10.1 )
+      {
+         printf( "Fail: ACCBANDS flat runs: a lone flat window at bar %d has bands %.17g %.17g %.17g\n",
+                 s, o[0][i], o[1][i], o[2][i] );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+   }
+   if( nbFlat < NB/20 )
+   {
+      printf( "Fail: ACCBANDS flat runs: only %d bars on their price\n", nbFlat );
+      return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+   }
+   return TA_TEST_PASS;
+}
+
 
 /* Typical prices equal on paper but an ulp apart, at a long period: a bar of
  * one price alternating with a bar whose high and low straddle it. Keep the
@@ -1370,6 +1585,14 @@ ErrorNumber test_func_per_hlc( TA_History *history )
       printf( "Failed CCI long flat-window test (Code=%d)\n", retValue );
       return retValue;
    }
+
+   retValue = test_accbands_flat_price();
+   if( retValue != TA_TEST_PASS )
+      return retValue;
+
+   retValue = test_accbands_flat_runs();
+   if( retValue != TA_TEST_PASS )
+      return retValue;
 
    retValue = test_cci_near_flat();
    if( retValue != TA_TEST_PASS )

@@ -557,7 +557,6 @@ public partial class Core
    /// </remarks>
    public sealed class TsfStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal int lookbackTotal;
       internal int trailingIdx;
@@ -576,7 +575,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal TsfStream( Core core ) { this.core = core; }
+      internal TsfStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -613,7 +612,6 @@ public partial class Core
 
       internal TsfStream( TsfStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.trailingIdx = other.trailingIdx;
@@ -657,7 +655,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("TSF", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("TSF", "update", nameof(inReal));
-         core.TsfStepImpl(this, inReal);
+         Core.TsfStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -797,7 +795,7 @@ public partial class Core
       }
    }
 
-   private void TsfStepImpl( TsfStream sp, double inReal )
+   private static void TsfStepImpl( TsfStream sp, double inReal )
    {
       double m;
       double b;
@@ -1117,7 +1115,7 @@ public partial class Core
    /* TsfOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal TsfStream TsfOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      TsfStream sp = new TsfStream(this);
+      TsfStream sp = new TsfStream();
       RetCode retCode = TsfOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1133,7 +1131,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind TsfOpen (composition seam). */
    internal TsfStream TsfOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      TsfStream sp = new TsfStream(this);
+      TsfStream sp = new TsfStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = TsfOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

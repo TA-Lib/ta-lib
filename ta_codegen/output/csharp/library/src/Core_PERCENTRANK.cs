@@ -388,7 +388,6 @@ public partial class Core
    /// </remarks>
    public sealed class PercentrankStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal int winPos_i;
       internal int winCap_i;
@@ -397,7 +396,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal PercentrankStream( Core core ) { this.core = core; }
+      internal PercentrankStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -434,7 +433,6 @@ public partial class Core
 
       internal PercentrankStream( PercentrankStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.winPos_i = other.winPos_i;
          this.winCap_i = other.winCap_i;
@@ -468,7 +466,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("PERCENTRANK", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("PERCENTRANK", "update", nameof(inReal));
-         core.PercentrankStepImpl(this, inReal);
+         Core.PercentrankStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -528,7 +526,7 @@ public partial class Core
       }
    }
 
-   private void PercentrankStepImpl( PercentrankStream sp, double inReal )
+   private static void PercentrankStepImpl( PercentrankStream sp, double inReal )
    {
       int i;
       int count;
@@ -619,7 +617,7 @@ public partial class Core
    /* PercentrankOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal PercentrankStream PercentrankOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      PercentrankStream sp = new PercentrankStream(this);
+      PercentrankStream sp = new PercentrankStream();
       RetCode retCode = PercentrankOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -635,7 +633,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind PercentrankOpen (composition seam). */
    internal PercentrankStream PercentrankOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      PercentrankStream sp = new PercentrankStream(this);
+      PercentrankStream sp = new PercentrankStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = PercentrankOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

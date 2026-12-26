@@ -289,7 +289,6 @@ func (c *Core) CDLGRAVESTONEDOJI(startIdx, endIdx int, inOpen, inHigh, inLow, in
 //
 // A stream belongs to one goroutine; [CDLGRAVESTONEDOJIStream.Clone] forks it.
 type CDLGRAVESTONEDOJIStream struct {
-	core                                    *Core
 	BodyDojiPeriodTotal                     float64
 	ShadowVeryShortPeriodTotal              float64
 	ringPos_BodyDojiTrailingIdx             int32
@@ -1012,7 +1011,7 @@ func (c *Core) cdlgravestonedojiOpenSinkFrame(sp *CDLGRAVESTONEDOJIStream, inOpe
 }
 
 func (c *Core) cdlgravestonedojiOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLGRAVESTONEDOJIStream, error) {
-	sp := &CDLGRAVESTONEDOJIStream{core: c}
+	sp := &CDLGRAVESTONEDOJIStream{}
 	if retCode := c.cdlgravestonedojiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1022,7 +1021,7 @@ func (c *Core) cdlgravestonedojiOpenAndFillInternal(inOpen, inHigh, inLow, inClo
 }
 
 func (c *Core) cdlgravestonedojiOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLGRAVESTONEDOJIStream, error) {
-	sp := &CDLGRAVESTONEDOJIStream{core: c}
+	sp := &CDLGRAVESTONEDOJIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlgravestonedojiOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

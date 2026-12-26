@@ -170,7 +170,6 @@ func (c *Core) MARKETFI(startIdx, endIdx int, inHigh, inLow, inVolume, outReal [
 //
 // A stream belongs to one goroutine; [MARKETFIStream.Clone] forks it.
 type MARKETFIStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -275,7 +274,7 @@ func (c *Core) marketfiOpenImpl(sp *MARKETFIStream, inHigh, inLow, inVolume []fl
 }
 
 func (c *Core) marketfiOpenAndFillInternal(inHigh, inLow, inVolume []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*MARKETFIStream, error) {
-	sp := &MARKETFIStream{core: c}
+	sp := &MARKETFIStream{}
 	if retCode := c.marketfiOpenImpl(sp, inHigh, inLow, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -285,7 +284,7 @@ func (c *Core) marketfiOpenAndFillInternal(inHigh, inLow, inVolume []float64, st
 }
 
 func (c *Core) marketfiOpenInternal(inHigh, inLow, inVolume []float64, startIdx int32) (*MARKETFIStream, error) {
-	sp := &MARKETFIStream{core: c}
+	sp := &MARKETFIStream{}
 	anchor := startIdx
 	if n := len(inHigh); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

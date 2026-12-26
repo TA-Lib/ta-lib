@@ -461,8 +461,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class UnioscStream {
-      private Core core;
-      private int optInTimePeriod;
       private double y1;
       private double c2;
       private double y2;
@@ -476,7 +474,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private UnioscStream( Core core ) { this.core = core; }
+      private UnioscStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -513,8 +511,6 @@
       }
 
       private UnioscStream( UnioscStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.y1 = other.y1;
          this.c2 = other.c2;
          this.y2 = other.y2;
@@ -552,7 +548,7 @@
             throw failure("UNIOSC update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("UNIOSC update", "inReal");
-         core.unioscStepImpl(this, inReal);
+         Core.unioscStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -613,9 +609,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -627,7 +621,7 @@
          return new UnioscStream(this);
       }
    }
-   private void unioscStepImpl( UnioscStream sp, double inReal )
+   private static void unioscStepImpl( UnioscStream sp, double inReal )
    {
       double x0;
       double diff;
@@ -780,7 +774,6 @@
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.y1 = y1;
       sp.c2 = c2;
       sp.y2 = y2;
@@ -796,7 +789,7 @@
    /* unioscOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    UnioscStream unioscOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      UnioscStream sp = new UnioscStream(this);
+      UnioscStream sp = new UnioscStream();
       RetCode retCode = unioscOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -811,7 +804,7 @@
    /* Internal startIdx-anchored open behind unioscOpen (composition seam). */
    UnioscStream unioscOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      UnioscStream sp = new UnioscStream(this);
+      UnioscStream sp = new UnioscStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

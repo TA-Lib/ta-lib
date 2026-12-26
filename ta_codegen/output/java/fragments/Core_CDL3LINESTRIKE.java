@@ -393,7 +393,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class Cdl3linestrikeStream {
-      private Core core;
       private double[] NearPeriodTotal;
       private double NearPeriodTotalRange3;
       private double NearPeriodTotalTrailRange3;
@@ -420,7 +419,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private Cdl3linestrikeStream( Core core ) { this.core = core; }
+      private Cdl3linestrikeStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -457,7 +456,6 @@
       }
 
       private Cdl3linestrikeStream( Cdl3linestrikeStream other ) {
-         this.core = other.core;
          this.NearPeriodTotal = other.NearPeriodTotal.clone();
          this.NearPeriodTotalRange3 = other.NearPeriodTotalRange3;
          this.NearPeriodTotalTrailRange3 = other.NearPeriodTotalTrailRange3;
@@ -508,7 +506,7 @@
             throw failure("CDL3LINESTRIKE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDL3LINESTRIKE update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdl3linestrikeStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdl3linestrikeStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -566,9 +564,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -580,7 +576,7 @@
          return new Cdl3linestrikeStream(this);
       }
    }
-   private void cdl3linestrikeStepImpl( Cdl3linestrikeStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdl3linestrikeStepImpl( Cdl3linestrikeStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double NearPeriodTotalRange2;
       double NearPeriodTotalTrailRange2;
@@ -934,7 +930,7 @@
    /* cdl3linestrikeOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    Cdl3linestrikeStream cdl3linestrikeOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      Cdl3linestrikeStream sp = new Cdl3linestrikeStream(this);
+      Cdl3linestrikeStream sp = new Cdl3linestrikeStream();
       RetCode retCode = cdl3linestrikeOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -949,7 +945,7 @@
    /* Internal startIdx-anchored open behind cdl3linestrikeOpen (composition seam). */
    Cdl3linestrikeStream cdl3linestrikeOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      Cdl3linestrikeStream sp = new Cdl3linestrikeStream(this);
+      Cdl3linestrikeStream sp = new Cdl3linestrikeStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];

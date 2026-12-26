@@ -259,13 +259,12 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CumsumStream {
-      private Core core;
       private double total;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CumsumStream( Core core ) { this.core = core; }
+      private CumsumStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -302,7 +301,6 @@
       }
 
       private CumsumStream( CumsumStream other ) {
-         this.core = other.core;
          this.total = other.total;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -332,7 +330,7 @@
             throw failure("CUMSUM update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("CUMSUM update", "inReal");
-         core.cumsumStepImpl(this, inReal);
+         Core.cumsumStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -368,9 +366,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -382,7 +378,7 @@
          return new CumsumStream(this);
       }
    }
-   private void cumsumStepImpl( CumsumStream sp, double inReal )
+   private static void cumsumStepImpl( CumsumStream sp, double inReal )
    {
       sp.total += inReal;
       sp.cur_outReal = sp.total;
@@ -432,7 +428,7 @@
    /* cumsumOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CumsumStream cumsumOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CumsumStream sp = new CumsumStream(this);
+      CumsumStream sp = new CumsumStream();
       RetCode retCode = cumsumOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -447,7 +443,7 @@
    /* Internal startIdx-anchored open behind cumsumOpen (composition seam). */
    CumsumStream cumsumOpenInternal( double inReal[], int startIdx )
    {
-      CumsumStream sp = new CumsumStream(this);
+      CumsumStream sp = new CumsumStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

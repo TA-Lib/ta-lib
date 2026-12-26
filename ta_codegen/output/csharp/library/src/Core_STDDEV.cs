@@ -392,15 +392,13 @@ public partial class Core
    /// </remarks>
    public sealed class StddevStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double optInNbDev;
       internal double cur_outReal;
       internal VarStream sub0 = null!;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal StddevStream( Core core ) { this.core = core; }
+      internal StddevStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -437,8 +435,6 @@ public partial class Core
 
       internal StddevStream( StddevStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInNbDev = other.optInNbDev;
          this.cur_outReal = other.cur_outReal;
          this.sub0 = new VarStream(other.sub0);
@@ -469,7 +465,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("STDDEV", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("STDDEV", "update", nameof(inReal));
-         core.StddevStepImpl(this, inReal);
+         Core.StddevStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -519,7 +515,7 @@ public partial class Core
       }
    }
 
-   private void StddevStepImpl( StddevStream sp, double inReal )
+   private static void StddevStepImpl( StddevStream sp, double inReal )
    {
       double cur_outReal = 0.0;
       /* Pipeline the new bar through the sub-streams (batch tail order). */
@@ -609,7 +605,6 @@ public partial class Core
       if( outNBElement < 1 ) {
          return RetCode.InsufficientHistory;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInNbDev = optInNbDev;
       sp.sub0 = sub0;
       sp.cur_outReal = sc_outReal[outNBElement - 1];
@@ -619,7 +614,7 @@ public partial class Core
    /* StddevOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal StddevStream StddevOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInNbDev, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      StddevStream sp = new StddevStream(this);
+      StddevStream sp = new StddevStream();
       RetCode retCode = StddevOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDev, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -635,7 +630,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind StddevOpen (composition seam). */
    internal StddevStream StddevOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInNbDev )
    {
-      StddevStream sp = new StddevStream(this);
+      StddevStream sp = new StddevStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = StddevOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDev, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

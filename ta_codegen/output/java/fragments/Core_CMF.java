@@ -529,7 +529,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CmfStream {
-      private Core core;
       private int optInTimePeriod;
       private double sumMFV;
       private double sumVol;
@@ -542,7 +541,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CmfStream( Core core ) { this.core = core; }
+      private CmfStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -579,7 +578,6 @@
       }
 
       private CmfStream( CmfStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.sumMFV = other.sumMFV;
          this.sumVol = other.sumVol;
@@ -616,7 +614,7 @@
             throw failure("CMF update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("CMF update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : !Double.isFinite(inClose) ? "inClose" : "inVolume");
-         core.cmfStepImpl(this, inHigh, inLow, inClose, inVolume);
+         Core.cmfStepImpl(this, inHigh, inLow, inClose, inVolume);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -680,9 +678,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -694,7 +690,7 @@
          return new CmfStream(this);
       }
    }
-   private void cmfStepImpl( CmfStream sp, double inHigh, double inLow, double inClose, double inVolume )
+   private static void cmfStepImpl( CmfStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
       double high;
       double low;
@@ -901,7 +897,7 @@
    /* cmfOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CmfStream cmfOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CmfStream sp = new CmfStream(this);
+      CmfStream sp = new CmfStream();
       RetCode retCode = cmfOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -916,7 +912,7 @@
    /* Internal startIdx-anchored open behind cmfOpen (composition seam). */
    CmfStream cmfOpenInternal( double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInTimePeriod )
    {
-      CmfStream sp = new CmfStream(this);
+      CmfStream sp = new CmfStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

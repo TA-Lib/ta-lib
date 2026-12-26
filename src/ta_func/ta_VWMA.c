@@ -654,7 +654,7 @@ static TA_COLD void TA_VWMA_RunEvents( struct TA_VWMA_Stream *sp )
 }
 
 /* Private function, not in public API. */
-static void TA_VWMA_StepImpl( struct TA_VWMA_Stream *sp, double inReal, double inVolume, double *outReal )
+static TA_STEP_INLINE void TA_VWMA_StepImpl( struct TA_VWMA_Stream *sp, double inReal, double inVolume, double *outReal )
 {
    double tempReal;
    double pvSum;

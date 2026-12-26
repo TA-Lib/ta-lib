@@ -275,7 +275,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class SwmaStream {
-      private Core core;
       private double lag1_inReal;
       private double lag2_inReal;
       private double lag3_inReal;
@@ -283,7 +282,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SwmaStream( Core core ) { this.core = core; }
+      private SwmaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -320,7 +319,6 @@
       }
 
       private SwmaStream( SwmaStream other ) {
-         this.core = other.core;
          this.lag1_inReal = other.lag1_inReal;
          this.lag2_inReal = other.lag2_inReal;
          this.lag3_inReal = other.lag3_inReal;
@@ -352,7 +350,7 @@
             throw failure("SWMA update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SWMA update", "inReal");
-         core.swmaStepImpl(this, inReal);
+         Core.swmaStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -388,9 +386,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -402,7 +398,7 @@
          return new SwmaStream(this);
       }
    }
-   private void swmaStepImpl( SwmaStream sp, double inReal )
+   private static void swmaStepImpl( SwmaStream sp, double inReal )
    {
       double anchor;
       anchor = sp.lag1_inReal;
@@ -456,7 +452,7 @@
    /* swmaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SwmaStream swmaOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SwmaStream sp = new SwmaStream(this);
+      SwmaStream sp = new SwmaStream();
       RetCode retCode = swmaOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -471,7 +467,7 @@
    /* Internal startIdx-anchored open behind swmaOpen (composition seam). */
    SwmaStream swmaOpenInternal( double inReal[], int startIdx )
    {
-      SwmaStream sp = new SwmaStream(this);
+      SwmaStream sp = new SwmaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

@@ -486,7 +486,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class LinearregInterceptStream {
-      private Core core;
       private int optInTimePeriod;
       private int lookbackTotal;
       private int trailingIdx;
@@ -505,7 +504,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private LinearregInterceptStream( Core core ) { this.core = core; }
+      private LinearregInterceptStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -542,7 +541,6 @@
       }
 
       private LinearregInterceptStream( LinearregInterceptStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.trailingIdx = other.trailingIdx;
@@ -585,7 +583,7 @@
             throw failure("LINEARREG_INTERCEPT update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("LINEARREG_INTERCEPT update", "inReal");
-         core.linearregInterceptStepImpl(this, inReal);
+         Core.linearregInterceptStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -714,9 +712,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -728,7 +724,7 @@
          return new LinearregInterceptStream(this);
       }
    }
-   private void linearregInterceptStepImpl( LinearregInterceptStream sp, double inReal )
+   private static void linearregInterceptStepImpl( LinearregInterceptStream sp, double inReal )
    {
       double m;
       int windowStart;
@@ -1039,7 +1035,7 @@
    /* linearregInterceptOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    LinearregInterceptStream linearregInterceptOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      LinearregInterceptStream sp = new LinearregInterceptStream(this);
+      LinearregInterceptStream sp = new LinearregInterceptStream();
       RetCode retCode = linearregInterceptOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1054,7 +1050,7 @@
    /* Internal startIdx-anchored open behind linearregInterceptOpen (composition seam). */
    LinearregInterceptStream linearregInterceptOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      LinearregInterceptStream sp = new LinearregInterceptStream(this);
+      LinearregInterceptStream sp = new LinearregInterceptStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

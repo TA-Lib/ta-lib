@@ -733,7 +733,6 @@ func (c *Core) CDLHIKKAKEMOD(startIdx, endIdx int, inOpen, inHigh, inLow, inClos
 //
 // A stream belongs to one goroutine; [CDLHIKKAKEMODStream.Clone] forks it.
 type CDLHIKKAKEMODStream struct {
-	core                         *Core
 	patternHigh                  float64
 	patternLow                   float64
 	lag1_inOpen                  float64
@@ -1648,7 +1647,7 @@ func (c *Core) cdlhikkakemodOpenImpl(sp *CDLHIKKAKEMODStream, inOpen, inHigh, in
 }
 
 func (c *Core) cdlhikkakemodOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLHIKKAKEMODStream, error) {
-	sp := &CDLHIKKAKEMODStream{core: c}
+	sp := &CDLHIKKAKEMODStream{}
 	if retCode := c.cdlhikkakemodOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1658,7 +1657,7 @@ func (c *Core) cdlhikkakemodOpenAndFillInternal(inOpen, inHigh, inLow, inClose [
 }
 
 func (c *Core) cdlhikkakemodOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLHIKKAKEMODStream, error) {
-	sp := &CDLHIKKAKEMODStream{core: c}
+	sp := &CDLHIKKAKEMODStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlhikkakemodOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:], 0); retCode != Success {

@@ -1545,13 +1545,13 @@ struct Cdlidentical3crowsStreamState {
     EqualPeriodTotal: [f64; 3 as usize],
     ringLag_EqualTrailingIdx: usize,
     ShadowVeryShortPeriodTotalRange1: f64,
-    ring_EqualTrailingIdx_derived: Vec<f64>,
+    ring_EqualTrailingIdx_derived: Box<[f64]>,
     ShadowVeryShortPeriodTotalTrailRange1: f64,
     ringPos_ShadowVeryShortTrailingIdx: usize,
     ShadowVeryShortPeriodTotalRange2: f64,
     ringCap_ShadowVeryShortTrailingIdx: usize,
     ShadowVeryShortPeriodTotalTrailRange2: f64,
-    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
+    ring_ShadowVeryShortTrailingIdx_derived: Box<[f64]>,
     EqualPeriodTotalRange2: f64,
     _pad0: u64,
     EqualPeriodTotalTrailRange2: f64,
@@ -1580,10 +1580,10 @@ struct Cdlidentical3crowsStreamState {
     ringPos_EqualTrailingIdx: usize,
     ringCap_EqualTrailingIdx: usize,
     ringLag_EqualTrailingIdx: usize,
-    ring_EqualTrailingIdx_derived: Vec<f64>,
+    ring_EqualTrailingIdx_derived: Box<[f64]>,
     ringPos_ShadowVeryShortTrailingIdx: usize,
     ringCap_ShadowVeryShortTrailingIdx: usize,
-    ring_ShadowVeryShortTrailingIdx_derived: Vec<f64>,
+    ring_ShadowVeryShortTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -2444,10 +2444,10 @@ impl Core {
                 ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
                 ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
                 ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
-                ring_EqualTrailingIdx_derived,
+                ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
             };
@@ -3092,10 +3092,10 @@ impl Core {
                 ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
                 ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
                 ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
-                ring_EqualTrailingIdx_derived,
+                ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
             };
@@ -3824,10 +3824,10 @@ impl Core {
                 ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
                 ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
                 ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
-                ring_EqualTrailingIdx_derived,
+                ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
             };
@@ -4505,10 +4505,10 @@ impl Core {
                 ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
                 ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
                 ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
-                ring_EqualTrailingIdx_derived,
+                ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
                 ringPos_ShadowVeryShortTrailingIdx: 0_usize,
                 ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ring_ShadowVeryShortTrailingIdx_derived,
+                ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
             };

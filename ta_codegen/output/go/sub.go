@@ -141,7 +141,6 @@ func (c *Core) SUB(startIdx, endIdx int, inReal0, inReal1, outReal []float64) (O
 //
 // A stream belongs to one goroutine; [SUBStream.Clone] forks it.
 type SUBStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -231,7 +230,7 @@ func (c *Core) subOpenImpl(sp *SUBStream, inReal0, inReal1 []float64, startIdx i
 }
 
 func (c *Core) subOpenAndFillInternal(inReal0, inReal1 []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*SUBStream, error) {
-	sp := &SUBStream{core: c}
+	sp := &SUBStream{}
 	if retCode := c.subOpenImpl(sp, inReal0, inReal1, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -241,7 +240,7 @@ func (c *Core) subOpenAndFillInternal(inReal0, inReal1 []float64, startIdx int32
 }
 
 func (c *Core) subOpenInternal(inReal0, inReal1 []float64, startIdx int32) (*SUBStream, error) {
-	sp := &SUBStream{core: c}
+	sp := &SUBStream{}
 	anchor := startIdx
 	if n := len(inReal0); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

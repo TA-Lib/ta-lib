@@ -41,6 +41,7 @@
  *                var.c. Bit-identical.
  *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
  *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
+ *  122426 MF,CC  Fix #762. A window of one price has all three bands on it.
  *
  */
 
@@ -83,7 +84,8 @@ TA_RetCode bbands(int startIdx, int endIdx,
    TA_RetCode retCode;
    int i;
    int maBegIdx;
-   int shiftIdx;
+   int shiftIdx, firstIdx;
+   int j, pairStep;
    double tempReal, tempReal2;
    double *tempBuffer1;
    double *tempBuffer2;
@@ -258,7 +260,16 @@ TA_RetCode bbands(int startIdx, int endIdx,
                 * (|x| ~ 1.3e154, far outside TA_REAL_MAX), so nothing in the
                 * declared domain can tell the two apart -- but there is no reason
                 * to buy the disagreement, and `!= 0.0` is what this is for. */
-               tempBuffer2[_outIdx] = ( variance != 0.0 ) ? sqrt(variance) : 0.0;
+               if( variance != 0.0 )
+                  tempBuffer2[_outIdx] = sqrt(variance);
+               else
+               {
+                  /* Every bar of the window is this price. The running sum's
+                   * mean is a rounding away from it, which would leave the
+                   * price outside its own bands (#762). */
+                  tempBuffer2[_outIdx] = 0.0;
+                  tempBuffer1[_outIdx] = inReal[_i];
+               }
                _outIdx++;
                _i++;
             } while( _i <= _runEndIdx );
@@ -365,53 +376,78 @@ TA_RetCode bbands(int startIdx, int endIdx,
       return TA_SUCCESS;
    }
 
+   /* A deviation of 0 is a window of one price. An average that has settled on
+    * it is a rounding away, which would leave the price outside its own bands
+    * (#762): take the price. A recursive average still catching up is not
+    * within rounding, and stays. Such a window holds an equal pair at any step
+    * below the period, so testing one pair per step misses none.
+    */
+
    /* The moving average begins no earlier than the deviation, so both fit the
-    * outputs and are computed straight into them. Both read the input before
-    * anything writes the output that may be it: the lower band is written last,
-    * and the upper band is the deviation's own in-place call.
+    * outputs and are computed straight into them. Neither goes into the output
+    * that is the input: the search reads the price.
     */
    if( startIdx >= stddev_lookback( optInTimePeriod, 1.0 )
       || ma_lookback( optInTimePeriod, optInMAType ) >= stddev_lookback( optInTimePeriod, 1.0 ) )
    {
-      if( inReal == outRealMiddleBand )
+      if( inReal == outRealUpperBand )
       {
-         retCode = ma( startIdx, endIdx, inReal,
-            optInTimePeriod, optInMAType,
-            outBegIdx, outNBElement, outRealLowerBand );
-         if( (retCode != TA_SUCCESS ) || (*outNBElement == 0) )
-         {
-            *outNBElement = 0;
-            return retCode;
-         }
-         retCode = stddev( *outBegIdx, endIdx, inReal,
-            optInTimePeriod, 1.0,
-            outBegIdx, outNBElement, outRealUpperBand );
-         if( retCode != TA_SUCCESS )
-         {
-            *outNBElement = 0;
-            return retCode;
-         }
-         memmove( outRealMiddleBand, outRealLowerBand, (*outNBElement) * sizeof(double) );
+         tempBuffer1 = outRealMiddleBand;
+         tempBuffer2 = outRealLowerBand;
+      }
+      else if( inReal == outRealMiddleBand )
+      {
+         tempBuffer1 = outRealLowerBand;
+         tempBuffer2 = outRealUpperBand;
       }
       else
       {
-         retCode = ma( startIdx, endIdx, inReal,
-            optInTimePeriod, optInMAType,
-            outBegIdx, outNBElement, outRealMiddleBand );
-         if( (retCode != TA_SUCCESS ) || (*outNBElement == 0) )
-         {
-            *outNBElement = 0;
-            return retCode;
-         }
-         retCode = stddev( *outBegIdx, endIdx, inReal,
-            optInTimePeriod, 1.0,
-            outBegIdx, outNBElement, outRealUpperBand );
-         if( retCode != TA_SUCCESS )
-         {
-            *outNBElement = 0;
-            return retCode;
-         }
+         tempBuffer1 = outRealMiddleBand;
+         tempBuffer2 = outRealUpperBand;
       }
+
+      retCode = ma( startIdx, endIdx, inReal,
+         optInTimePeriod, optInMAType,
+         outBegIdx, outNBElement, tempBuffer1 );
+      if( (retCode != TA_SUCCESS ) || (*outNBElement == 0) )
+      {
+         *outNBElement = 0;
+         return retCode;
+      }
+      retCode = stddev( *outBegIdx, endIdx, inReal,
+         optInTimePeriod, 1.0,
+         outBegIdx, outNBElement, tempBuffer2 );
+      if( retCode != TA_SUCCESS )
+      {
+         *outNBElement = 0;
+         return retCode;
+      }
+
+      firstIdx = *outBegIdx;
+      pairStep = optInTimePeriod-1;
+      i = 0;
+      while( i < *outNBElement )
+      {
+         if( inReal[firstIdx+i] == inReal[firstIdx+i-1] )
+         {
+            for( j=i; (j < *outNBElement) && (j < i+pairStep || tempBuffer2[j] <= 0.0); j++ )
+            {
+               if( tempBuffer2[j] <= 0.0 )
+               {
+                  if( fabs(tempBuffer1[j]-inReal[firstIdx+j]) <= 4e-12*fabs(inReal[firstIdx+j]) )
+                     tempBuffer1[j] = inReal[firstIdx+j];
+               }
+            }
+            i = j;
+         }
+         else
+            i += pairStep;
+      }
+
+      if( tempBuffer1 != outRealMiddleBand )
+         memmove( outRealMiddleBand, tempBuffer1, (*outNBElement) * sizeof(double) );
+      if( tempBuffer2 != outRealUpperBand )
+         memmove( outRealUpperBand, tempBuffer2, (*outNBElement) * sizeof(double) );
 
       if( optInNbDevUp == optInNbDevDn )
       {
@@ -437,9 +473,13 @@ TA_RetCode bbands(int startIdx, int endIdx,
    }
 
    /* The moving average begins earlier and has more values than the outputs
-    * hold, so it alone gets a buffer. The middle band is written only after
-    * the deviation has read the input it may be.
+    * hold, so it alone gets a buffer.
     */
+   if( inReal == outRealUpperBand )
+      tempBuffer2 = outRealLowerBand;
+   else
+      tempBuffer2 = outRealUpperBand;
+
    tempBuffer1 = malloc((endIdx-startIdx+1) * sizeof(double));
    if( !tempBuffer1 )
    {
@@ -464,7 +504,7 @@ TA_RetCode bbands(int startIdx, int endIdx,
 
    retCode = stddev( *outBegIdx, endIdx, inReal,
       optInTimePeriod, 1.0,
-      outBegIdx, outNBElement, outRealUpperBand );
+      outBegIdx, outNBElement, tempBuffer2 );
 
    if( retCode != TA_SUCCESS )
    {
@@ -475,21 +515,41 @@ TA_RetCode bbands(int startIdx, int endIdx,
 
    /* The standard deviation (lookback optInTimePeriod-1) clamps to a later
     * begIdx than the moving average did - as with TA_MAType_MAMA (constant
-    * lookback 32) and optInTimePeriod >= 34 - so copy the moving average forward
-    * from that shift, pairing each band value's moving average and standard
-    * deviation at the same bar. The guarded subtraction keeps shiftIdx
-    * non-negative even when the standard deviation produced no output (an empty
-    * range leaves *outBegIdx at 0), which the unconditional copy below then
-    * handles as a zero-length move.
+    * lookback 32) and optInTimePeriod >= 34 - so read the moving average from
+    * that shift, pairing both at the same bar. The guarded subtraction keeps
+    * shiftIdx non-negative even when the standard deviation produced no output
+    * (an empty range leaves *outBegIdx at 0).
     */
    if( *outBegIdx > maBegIdx )
       shiftIdx = *outBegIdx - maBegIdx;
    else
       shiftIdx = 0;
-   memmove( outRealMiddleBand, &tempBuffer1[shiftIdx], (*outNBElement) * sizeof(double) );
 
-   /* The deviation is read before either band is written: it is the upper
-    * band. */
+   firstIdx = *outBegIdx;
+   pairStep = optInTimePeriod-1;
+   i = 0;
+   while( i < *outNBElement )
+   {
+      if( inReal[firstIdx+i] == inReal[firstIdx+i-1] )
+      {
+         for( j=i; (j < *outNBElement) && (j < i+pairStep || tempBuffer2[j] <= 0.0); j++ )
+         {
+            if( tempBuffer2[j] <= 0.0 )
+            {
+               if( fabs(tempBuffer1[j+shiftIdx]-inReal[firstIdx+j]) <= 4e-12*fabs(inReal[firstIdx+j]) )
+                  tempBuffer1[j+shiftIdx] = inReal[firstIdx+j];
+            }
+         }
+         i = j;
+      }
+      else
+         i += pairStep;
+   }
+
+   memmove( outRealMiddleBand, &tempBuffer1[shiftIdx], (*outNBElement) * sizeof(double) );
+   if( tempBuffer2 != outRealUpperBand )
+      memmove( outRealUpperBand, tempBuffer2, (*outNBElement) * sizeof(double) );
+
    if( optInNbDevUp == optInNbDevDn )
    {
       for( i=0; i < *outNBElement; i++ )
@@ -533,7 +593,8 @@ TA_RetCode bbands_ALT1(int startIdx, int endIdx,
    TA_RetCode retCode;
    int i;
    int maBegIdx;
-   int shiftIdx;
+   int shiftIdx, firstIdx;
+   int nbFlat, j, pairStep;
    double tempReal, tempReal2;
    double *tempBuffer1;
    double *tempBuffer2;
@@ -620,6 +681,9 @@ TA_RetCode bbands_ALT1(int startIdx, int endIdx,
          _runEndIdx = startIdx + _resumInterval - 1;
          _barsSinceReseed = 32 * optInTimePeriod;
          _peakMeanValue2 = varTotal2 * _invPeriod;
+         /* Every window of one price passes here or through the rebuild below:
+          * its variance is 0, which only a peak of 0 keeps out of the rebuild. */
+         nbFlat = ( varTotal2 <= 0.0 ) ? 1 : 0;
          while( _i <= endIdx )
          {
             if( _runEndIdx > endIdx )
@@ -686,6 +750,8 @@ TA_RetCode bbands_ALT1(int startIdx, int endIdx,
                    * band pass roots the variance with no sign test. */
                   if( variance < 0.000000000001 * ( varTotal2 * _invPeriod ) )
                      variance = 0.0;
+                  if( variance <= 0.0 )
+                     nbFlat = 1;
                   _tempReal = inReal[_windowStart] - shift;
                   varTotal1 -= _tempReal;
                   _tempReal *= _tempReal;
@@ -737,10 +803,63 @@ TA_RetCode bbands_ALT1(int startIdx, int endIdx,
       }
 
       /* tempBuffer1 and tempBuffer2 may be any two of the outputs: each element
-       * is read before any output at its index is written. The select differs
-       * from a bare root only on a -0.0 variance, which it returns as +0.0.
+       * is read before any output at its index is written.
+       * The select differs from a bare root only on a -0.0 variance, which it
+       * returns as +0.0.
        */
-      if( optInNbDevUp == optInNbDevDn )
+      if( nbFlat > 0 )
+      {
+         /* A window of one price is its own average: the running sum's mean is
+          * a rounding away, which would leave the price outside its bands
+          * (#762). An equal pair of bars per step finds every such window.
+          */
+         for( i=0; i < *outNBElement; i++ )
+            tempBuffer1[i] = tempBuffer1[i] / optInTimePeriod;
+
+         pairStep = optInTimePeriod-1;
+         i = 0;
+         while( i < *outNBElement )
+         {
+            if( inReal[startIdx+i] == inReal[startIdx+i-1] )
+            {
+               for( j=i; (j < *outNBElement) && (j < i+pairStep || tempBuffer2[j] <= 0.0); j++ )
+               {
+                  if( tempBuffer2[j] <= 0.0 )
+                     tempBuffer1[j] = inReal[startIdx+j];
+               }
+               i = j;
+            }
+            else
+               i += pairStep;
+         }
+
+         if( optInNbDevUp == optInNbDevDn )
+         {
+            for( i=0; i < *outNBElement; i++ )
+            {
+               tempReal2 = tempBuffer1[i];
+               tempReal  = tempBuffer2[i];
+               tempReal  = ( tempReal != 0.0 ) ? sqrt(tempReal) : 0.0;
+               tempReal  = tempReal * optInNbDevUp;
+               outRealMiddleBand[i] = tempReal2;
+               outRealUpperBand[i] = tempReal2 + tempReal;
+               outRealLowerBand[i] = tempReal2 - tempReal;
+            }
+         }
+         else
+         {
+            for( i=0; i < *outNBElement; i++ )
+            {
+               tempReal2 = tempBuffer1[i];
+               tempReal  = tempBuffer2[i];
+               tempReal  = ( tempReal != 0.0 ) ? sqrt(tempReal) : 0.0;
+               outRealMiddleBand[i] = tempReal2;
+               outRealUpperBand[i] = tempReal2 + (tempReal * optInNbDevUp);
+               outRealLowerBand[i] = tempReal2 - (tempReal * optInNbDevDn);
+            }
+         }
+      }
+      else if( optInNbDevUp == optInNbDevDn )
       {
          for( i=0; i < *outNBElement; i++ )
          {
@@ -796,53 +915,78 @@ TA_RetCode bbands_ALT1(int startIdx, int endIdx,
       return TA_SUCCESS;
    }
 
+   /* A deviation of 0 is a window of one price. An average that has settled on
+    * it is a rounding away, which would leave the price outside its own bands
+    * (#762): take the price. A recursive average still catching up is not
+    * within rounding, and stays. Such a window holds an equal pair at any step
+    * below the period, so testing one pair per step misses none.
+    */
+
    /* The moving average begins no earlier than the deviation, so both fit the
-    * outputs and are computed straight into them. Both read the input before
-    * anything writes the output that may be it: the lower band is written last,
-    * and the upper band is the deviation's own in-place call.
+    * outputs and are computed straight into them. Neither goes into the output
+    * that is the input: the search reads the price.
     */
    if( startIdx >= stddev_lookback( optInTimePeriod, 1.0 )
       || ma_lookback( optInTimePeriod, optInMAType ) >= stddev_lookback( optInTimePeriod, 1.0 ) )
    {
-      if( inReal == outRealMiddleBand )
+      if( inReal == outRealUpperBand )
       {
-         retCode = ma( startIdx, endIdx, inReal,
-            optInTimePeriod, optInMAType,
-            outBegIdx, outNBElement, outRealLowerBand );
-         if( (retCode != TA_SUCCESS ) || (*outNBElement == 0) )
-         {
-            *outNBElement = 0;
-            return retCode;
-         }
-         retCode = stddev( *outBegIdx, endIdx, inReal,
-            optInTimePeriod, 1.0,
-            outBegIdx, outNBElement, outRealUpperBand );
-         if( retCode != TA_SUCCESS )
-         {
-            *outNBElement = 0;
-            return retCode;
-         }
-         memmove( outRealMiddleBand, outRealLowerBand, (*outNBElement) * sizeof(double) );
+         tempBuffer1 = outRealMiddleBand;
+         tempBuffer2 = outRealLowerBand;
+      }
+      else if( inReal == outRealMiddleBand )
+      {
+         tempBuffer1 = outRealLowerBand;
+         tempBuffer2 = outRealUpperBand;
       }
       else
       {
-         retCode = ma( startIdx, endIdx, inReal,
-            optInTimePeriod, optInMAType,
-            outBegIdx, outNBElement, outRealMiddleBand );
-         if( (retCode != TA_SUCCESS ) || (*outNBElement == 0) )
-         {
-            *outNBElement = 0;
-            return retCode;
-         }
-         retCode = stddev( *outBegIdx, endIdx, inReal,
-            optInTimePeriod, 1.0,
-            outBegIdx, outNBElement, outRealUpperBand );
-         if( retCode != TA_SUCCESS )
-         {
-            *outNBElement = 0;
-            return retCode;
-         }
+         tempBuffer1 = outRealMiddleBand;
+         tempBuffer2 = outRealUpperBand;
       }
+
+      retCode = ma( startIdx, endIdx, inReal,
+         optInTimePeriod, optInMAType,
+         outBegIdx, outNBElement, tempBuffer1 );
+      if( (retCode != TA_SUCCESS ) || (*outNBElement == 0) )
+      {
+         *outNBElement = 0;
+         return retCode;
+      }
+      retCode = stddev( *outBegIdx, endIdx, inReal,
+         optInTimePeriod, 1.0,
+         outBegIdx, outNBElement, tempBuffer2 );
+      if( retCode != TA_SUCCESS )
+      {
+         *outNBElement = 0;
+         return retCode;
+      }
+
+      firstIdx = *outBegIdx;
+      pairStep = optInTimePeriod-1;
+      i = 0;
+      while( i < *outNBElement )
+      {
+         if( inReal[firstIdx+i] == inReal[firstIdx+i-1] )
+         {
+            for( j=i; (j < *outNBElement) && (j < i+pairStep || tempBuffer2[j] <= 0.0); j++ )
+            {
+               if( tempBuffer2[j] <= 0.0 )
+               {
+                  if( fabs(tempBuffer1[j]-inReal[firstIdx+j]) <= 4e-12*fabs(inReal[firstIdx+j]) )
+                     tempBuffer1[j] = inReal[firstIdx+j];
+               }
+            }
+            i = j;
+         }
+         else
+            i += pairStep;
+      }
+
+      if( tempBuffer1 != outRealMiddleBand )
+         memmove( outRealMiddleBand, tempBuffer1, (*outNBElement) * sizeof(double) );
+      if( tempBuffer2 != outRealUpperBand )
+         memmove( outRealUpperBand, tempBuffer2, (*outNBElement) * sizeof(double) );
 
       if( optInNbDevUp == optInNbDevDn )
       {
@@ -868,9 +1012,13 @@ TA_RetCode bbands_ALT1(int startIdx, int endIdx,
    }
 
    /* The moving average begins earlier and has more values than the outputs
-    * hold, so it alone gets a buffer. The middle band is written only after
-    * the deviation has read the input it may be.
+    * hold, so it alone gets a buffer.
     */
+   if( inReal == outRealUpperBand )
+      tempBuffer2 = outRealLowerBand;
+   else
+      tempBuffer2 = outRealUpperBand;
+
    tempBuffer1 = malloc((endIdx-startIdx+1) * sizeof(double));
    if( !tempBuffer1 )
    {
@@ -895,7 +1043,7 @@ TA_RetCode bbands_ALT1(int startIdx, int endIdx,
 
    retCode = stddev( *outBegIdx, endIdx, inReal,
       optInTimePeriod, 1.0,
-      outBegIdx, outNBElement, outRealUpperBand );
+      outBegIdx, outNBElement, tempBuffer2 );
 
    if( retCode != TA_SUCCESS )
    {
@@ -906,21 +1054,41 @@ TA_RetCode bbands_ALT1(int startIdx, int endIdx,
 
    /* The standard deviation (lookback optInTimePeriod-1) clamps to a later
     * begIdx than the moving average did - as with TA_MAType_MAMA (constant
-    * lookback 32) and optInTimePeriod >= 34 - so copy the moving average forward
-    * from that shift, pairing each band value's moving average and standard
-    * deviation at the same bar. The guarded subtraction keeps shiftIdx
-    * non-negative even when the standard deviation produced no output (an empty
-    * range leaves *outBegIdx at 0), which the unconditional copy below then
-    * handles as a zero-length move.
+    * lookback 32) and optInTimePeriod >= 34 - so read the moving average from
+    * that shift, pairing both at the same bar. The guarded subtraction keeps
+    * shiftIdx non-negative even when the standard deviation produced no output
+    * (an empty range leaves *outBegIdx at 0).
     */
    if( *outBegIdx > maBegIdx )
       shiftIdx = *outBegIdx - maBegIdx;
    else
       shiftIdx = 0;
-   memmove( outRealMiddleBand, &tempBuffer1[shiftIdx], (*outNBElement) * sizeof(double) );
 
-   /* The deviation is read before either band is written: it is the upper
-    * band. */
+   firstIdx = *outBegIdx;
+   pairStep = optInTimePeriod-1;
+   i = 0;
+   while( i < *outNBElement )
+   {
+      if( inReal[firstIdx+i] == inReal[firstIdx+i-1] )
+      {
+         for( j=i; (j < *outNBElement) && (j < i+pairStep || tempBuffer2[j] <= 0.0); j++ )
+         {
+            if( tempBuffer2[j] <= 0.0 )
+            {
+               if( fabs(tempBuffer1[j+shiftIdx]-inReal[firstIdx+j]) <= 4e-12*fabs(inReal[firstIdx+j]) )
+                  tempBuffer1[j+shiftIdx] = inReal[firstIdx+j];
+            }
+         }
+         i = j;
+      }
+      else
+         i += pairStep;
+   }
+
+   memmove( outRealMiddleBand, &tempBuffer1[shiftIdx], (*outNBElement) * sizeof(double) );
+   if( tempBuffer2 != outRealUpperBand )
+      memmove( outRealUpperBand, tempBuffer2, (*outNBElement) * sizeof(double) );
+
    if( optInNbDevUp == optInNbDevDn )
    {
       for( i=0; i < *outNBElement; i++ )
@@ -943,6 +1111,102 @@ TA_RetCode bbands_ALT1(int startIdx, int endIdx,
    }
 
    free( tempBuffer1 );
+
+   return TA_SUCCESS;
+}
+
+/* PRAGMA TA_ALT={STREAM,ALL_LANGUAGES} the price from the bar, for a window of one price */
+TA_RetCode bbands_ALT2(int startIdx, int endIdx,
+   const double inReal[],
+   int optInTimePeriod,
+   double optInNbDevUp,
+   double optInNbDevDn,
+   TA_MAType optInMAType,
+   int *outBegIdx, int *outNBElement,
+   double outRealUpperBand[],
+   double outRealMiddleBand[],
+   double outRealLowerBand[])
+{
+   TA_RetCode retCode;
+   int i, firstIdx, maBegIdx, maNbElement, offset, isSma;
+   double tempReal, tempReal2;
+   double *tempMA;
+
+   if( bbands_lookback( optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType ) > endIdx )
+   {
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return TA_SUCCESS;
+   }
+
+   tempMA = malloc((endIdx-startIdx+1) * sizeof(double));
+   if( !tempMA )
+   {
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return TA_ALLOC_ERR;
+   }
+
+   retCode = ma( startIdx, endIdx, inReal,
+      optInTimePeriod, optInMAType,
+      &maBegIdx, &maNbElement, tempMA );
+   if( retCode != TA_SUCCESS )
+   {
+      free( tempMA );
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return retCode;
+   }
+
+   retCode = stddev( maBegIdx, endIdx, inReal,
+      optInTimePeriod, 1.0,
+      outBegIdx, outNBElement, outRealUpperBand );
+   if( retCode != TA_SUCCESS )
+   {
+      free( tempMA );
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return retCode;
+   }
+
+   offset = maNbElement - *outNBElement;
+   firstIdx = *outBegIdx;
+
+   /* As the batch bodies: on a window of one price the band is the price. */
+   isSma = ( optInMAType == TA_MAType_SMA ) ? 1 : 0;
+   for( i=0; i < *outNBElement; i++ )
+   {
+      tempReal2 = tempMA[i+offset];
+      if( outRealUpperBand[i] <= 0.0 )
+      {
+         if( isSma != 0 || fabs(tempReal2-inReal[firstIdx+i]) <= 4e-12*fabs(inReal[firstIdx+i]) )
+            tempReal2 = inReal[firstIdx+i];
+      }
+      outRealMiddleBand[i] = tempReal2;
+   }
+
+   if( optInNbDevUp == optInNbDevDn )
+   {
+      for( i=0; i < *outNBElement; i++ )
+      {
+         tempReal  = outRealUpperBand[i] * optInNbDevUp;
+         tempReal2 = outRealMiddleBand[i];
+         outRealUpperBand[i] = tempReal2 + tempReal;
+         outRealLowerBand[i] = tempReal2 - tempReal;
+      }
+   }
+   else
+   {
+      for( i=0; i < *outNBElement; i++ )
+      {
+         tempReal  = outRealUpperBand[i];
+         tempReal2 = outRealMiddleBand[i];
+         outRealUpperBand[i] = tempReal2 + (tempReal * optInNbDevUp);
+         outRealLowerBand[i] = tempReal2 - (tempReal * optInNbDevDn);
+      }
+   }
+
+   free( tempMA );
 
    return TA_SUCCESS;
 }

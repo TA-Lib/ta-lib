@@ -1396,8 +1396,8 @@ pub struct PercentileStream {
 #[derive(Debug, Clone)]
 struct PercentileStreamState {
     scalars: PercentileStreamScalars,
-    cb_ring: Vec<f64>,
-    cb_sorted: Vec<f64>,
+    cb_ring: Box<[f64]>,
+    cb_sorted: Box<[f64]>,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -3101,8 +3101,8 @@ impl Core {
                 maxIdx_ring,
                 cur_outReal: outReal[0],
             },
-            cb_ring: ring,
-            cb_sorted: sorted,
+            cb_ring: ring.into_boxed_slice(),
+            cb_sorted: sorted.into_boxed_slice(),
         };
         Ok(PercentileStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }
@@ -4276,8 +4276,8 @@ impl Core {
                 maxIdx_ring,
                 cur_outReal: outReal[*outNBElement - 1],
             },
-            cb_ring: ring,
-            cb_sorted: sorted,
+            cb_ring: ring.into_boxed_slice(),
+            cb_sorted: sorted.into_boxed_slice(),
         };
         Ok(PercentileStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

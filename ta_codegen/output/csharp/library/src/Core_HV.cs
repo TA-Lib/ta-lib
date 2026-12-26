@@ -635,9 +635,7 @@ public partial class Core
    /// </remarks>
    public sealed class HvStream
    {
-      internal Core core;
       internal int optInTimePeriod;
-      internal double optInAnnualization;
       internal double shift;
       internal double periodTotal1;
       internal double periodTotal2;
@@ -655,7 +653,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal HvStream( Core core ) { this.core = core; }
+      internal HvStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -692,9 +690,7 @@ public partial class Core
 
       internal HvStream( HvStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
-         this.optInAnnualization = other.optInAnnualization;
          this.shift = other.shift;
          this.periodTotal1 = other.periodTotal1;
          this.periodTotal2 = other.periodTotal2;
@@ -737,7 +733,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("HV", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("HV", "update", nameof(inReal));
-         core.HvStepImpl(this, inReal);
+         Core.HvStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -849,7 +845,7 @@ public partial class Core
       }
    }
 
-   private void HvStepImpl( HvStream sp, double inReal )
+   private static void HvStepImpl( HvStream sp, double inReal )
    {
       double price;
       double ret;
@@ -1094,7 +1090,6 @@ public partial class Core
          return RetCode.InternalError;
       }
       sp.optInTimePeriod = optInTimePeriod;
-      sp.optInAnnualization = optInAnnualization;
       sp.shift = shift;
       sp.periodTotal1 = periodTotal1;
       sp.periodTotal2 = periodTotal2;
@@ -1347,7 +1342,6 @@ public partial class Core
          return RetCode.InternalError;
       }
       sp.optInTimePeriod = optInTimePeriod;
-      sp.optInAnnualization = optInAnnualization;
       sp.shift = shift;
       sp.periodTotal1 = periodTotal1;
       sp.periodTotal2 = periodTotal2;
@@ -1368,7 +1362,7 @@ public partial class Core
    /* HvOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal HvStream HvOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInAnnualization, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      HvStream sp = new HvStream(this);
+      HvStream sp = new HvStream();
       RetCode retCode = HvOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInAnnualization, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1384,7 +1378,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind HvOpen (composition seam). */
    internal HvStream HvOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInAnnualization )
    {
-      HvStream sp = new HvStream(this);
+      HvStream sp = new HvStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = HvOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInAnnualization, out int outBegIdx, out int outNBElement, sink_outReal);
       sp.outRangeBegIdx = outBegIdx;

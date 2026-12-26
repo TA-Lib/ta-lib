@@ -431,7 +431,7 @@ struct HvStreamState {
     periodTotal1: f64,
     maxIdx_retRing: usize,
     periodTotal2: f64,
-    cb_retRing: Vec<f64>,
+    cb_retRing: Box<[f64]>,
     peakTotal2: f64,
     _pad0: u64,
     cur_outReal: f64,
@@ -454,7 +454,7 @@ struct HvStreamState {
     barsSinceReseed: usize,
     retRing_Idx: usize,
     maxIdx_retRing: usize,
-    cb_retRing: Vec<f64>,
+    cb_retRing: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -900,7 +900,7 @@ impl Core {
             retRing_Idx,
             maxIdx_retRing,
             cur_outReal: outReal[0],
-            cb_retRing: retRing,
+            cb_retRing: retRing.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
         };
@@ -1118,7 +1118,7 @@ impl Core {
             retRing_Idx,
             maxIdx_retRing,
             cur_outReal: outReal[*outNBElement - 1],
-            cb_retRing: retRing,
+            cb_retRing: retRing.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
         };

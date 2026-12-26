@@ -754,10 +754,10 @@ pub struct CkspStream {
 #[derive(Debug, Clone)]
 struct CkspStreamState {
     scalars: CkspStreamScalars,
-    cb_hhBuf: Vec<f64>,
-    cb_llBuf: Vec<f64>,
-    cb_hsBuf: Vec<f64>,
-    cb_lsBuf: Vec<f64>,
+    cb_hhBuf: Box<[f64]>,
+    cb_llBuf: Box<[f64]>,
+    cb_hsBuf: Box<[f64]>,
+    cb_lsBuf: Box<[f64]>,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -1343,10 +1343,10 @@ impl Core {
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
             },
-            cb_hhBuf: hhBuf,
-            cb_llBuf: llBuf,
-            cb_hsBuf: hsBuf,
-            cb_lsBuf: lsBuf,
+            cb_hhBuf: hhBuf.into_boxed_slice(),
+            cb_llBuf: llBuf.into_boxed_slice(),
+            cb_hsBuf: hsBuf.into_boxed_slice(),
+            cb_lsBuf: lsBuf.into_boxed_slice(),
         };
         Ok(CkspStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

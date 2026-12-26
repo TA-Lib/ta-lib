@@ -319,25 +319,23 @@ func (c *Core) HV(startIdx, endIdx int, inReal []float64, optInTimePeriod int, o
 //
 // A stream belongs to one goroutine; [HVStream.Clone] forks it.
 type HVStream struct {
-	core               *Core
-	prevPrice          float64
-	outRangeBegIdx     int
-	outRangeCount      int
-	optInTimePeriod    int32
-	optInAnnualization float64
-	shift              float64
-	periodTotal1       float64
-	periodTotal2       float64
-	peakTotal2         float64
-	dPeriod            float64
-	invPeriod          float64
-	sqrtAnnual         float64
-	ringSize           int32
-	barsSinceReseed    int32
-	retRing_Idx        int32
-	maxIdx_retRing     int32
-	cb_retRing         []float64
-	cur_outReal        float64
+	prevPrice       float64
+	outRangeBegIdx  int
+	outRangeCount   int
+	optInTimePeriod int32
+	shift           float64
+	periodTotal1    float64
+	periodTotal2    float64
+	peakTotal2      float64
+	dPeriod         float64
+	invPeriod       float64
+	sqrtAnnual      float64
+	ringSize        int32
+	barsSinceReseed int32
+	retRing_Idx     int32
+	maxIdx_retRing  int32
+	cb_retRing      []float64
+	cur_outReal     float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.HV] reports
@@ -790,7 +788,6 @@ func (c *Core) hvOpenImpl(sp *HVStream, inReal []float64, startIdx, optInTimePer
 		return InternalError
 	}
 	sp.optInTimePeriod = optInTimePeriod
-	sp.optInAnnualization = optInAnnualization
 	sp.shift = shift
 	sp.periodTotal1 = periodTotal1
 	sp.periodTotal2 = periodTotal2
@@ -1067,7 +1064,6 @@ func (c *Core) hvOpenSinkFrame(sp *HVStream, inReal []float64, startIdx, optInTi
 		return InternalError
 	}
 	sp.optInTimePeriod = optInTimePeriod
-	sp.optInAnnualization = optInAnnualization
 	sp.shift = shift
 	sp.periodTotal1 = periodTotal1
 	sp.periodTotal2 = periodTotal2
@@ -1086,7 +1082,7 @@ func (c *Core) hvOpenSinkFrame(sp *HVStream, inReal []float64, startIdx, optInTi
 }
 
 func (c *Core) hvOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, optInAnnualization float64, outBegIdx, outNBElement *int32, outReal []float64) (*HVStream, error) {
-	sp := &HVStream{core: c}
+	sp := &HVStream{}
 	if retCode := c.hvOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1096,7 +1092,7 @@ func (c *Core) hvOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod
 }
 
 func (c *Core) hvOpenInternal(inReal []float64, startIdx, optInTimePeriod int32, optInAnnualization float64) (*HVStream, error) {
-	sp := &HVStream{core: c}
+	sp := &HVStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.hvOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInAnnualization, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {

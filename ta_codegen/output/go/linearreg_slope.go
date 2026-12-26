@@ -228,7 +228,6 @@ func (c *Core) LINEARREG_SLOPE(startIdx, endIdx int, inReal []float64, optInTime
 //
 // A stream belongs to one goroutine; [LINEARREG_SLOPEStream.Clone] forks it.
 type LINEARREG_SLOPEStream struct {
-	core            *Core
 	optInTimePeriod int32
 	lookbackTotal   int32
 	trailingIdx     int32
@@ -537,7 +536,7 @@ func (c *Core) linearregSlopeOpenImpl(sp *LINEARREG_SLOPEStream, inReal []float6
 }
 
 func (c *Core) linearregSlopeOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*LINEARREG_SLOPEStream, error) {
-	sp := &LINEARREG_SLOPEStream{core: c}
+	sp := &LINEARREG_SLOPEStream{}
 	if retCode := c.linearregSlopeOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -547,7 +546,7 @@ func (c *Core) linearregSlopeOpenAndFillInternal(inReal []float64, startIdx, opt
 }
 
 func (c *Core) linearregSlopeOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*LINEARREG_SLOPEStream, error) {
-	sp := &LINEARREG_SLOPEStream{core: c}
+	sp := &LINEARREG_SLOPEStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.linearregSlopeOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

@@ -333,7 +333,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class PercentrankStream {
-      private Core core;
       private int optInTimePeriod;
       private int winPos_i;
       private int winCap_i;
@@ -342,7 +341,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private PercentrankStream( Core core ) { this.core = core; }
+      private PercentrankStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -379,7 +378,6 @@
       }
 
       private PercentrankStream( PercentrankStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.winPos_i = other.winPos_i;
          this.winCap_i = other.winCap_i;
@@ -412,7 +410,7 @@
             throw failure("PERCENTRANK update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("PERCENTRANK update", "inReal");
-         core.percentrankStepImpl(this, inReal);
+         Core.percentrankStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -465,9 +463,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -479,7 +475,7 @@
          return new PercentrankStream(this);
       }
    }
-   private void percentrankStepImpl( PercentrankStream sp, double inReal )
+   private static void percentrankStepImpl( PercentrankStream sp, double inReal )
    {
       int i;
       int count;
@@ -570,7 +566,7 @@
    /* percentrankOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    PercentrankStream percentrankOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      PercentrankStream sp = new PercentrankStream(this);
+      PercentrankStream sp = new PercentrankStream();
       RetCode retCode = percentrankOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -585,7 +581,7 @@
    /* Internal startIdx-anchored open behind percentrankOpen (composition seam). */
    PercentrankStream percentrankOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      PercentrankStream sp = new PercentrankStream(this);
+      PercentrankStream sp = new PercentrankStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

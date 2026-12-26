@@ -535,10 +535,7 @@ func (c *Core) DOSC(startIdx, endIdx int, inReal []float64, optInTimePeriod, opt
 //
 // A stream belongs to one goroutine; [DOSCStream.Clone] forks it.
 type DOSCStream struct {
-	core              *Core
 	optInTimePeriod   int32
-	optInFirstPeriod  int32
-	optInSecondPeriod int32
 	optInSignalPeriod int32
 	k1                float64
 	beta1             float64
@@ -1153,8 +1150,6 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 		return InternalError
 	}
 	sp.optInTimePeriod = optInTimePeriod
-	sp.optInFirstPeriod = optInFirstPeriod
-	sp.optInSecondPeriod = optInSecondPeriod
 	sp.optInSignalPeriod = optInSignalPeriod
 	sp.k1 = k1
 	sp.beta1 = beta1
@@ -1178,7 +1173,7 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 }
 
 func (c *Core) doscOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*DOSCStream, error) {
-	sp := &DOSCStream{core: c}
+	sp := &DOSCStream{}
 	if retCode := c.doscOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1189,7 +1184,7 @@ func (c *Core) doscOpenAndFillInternal(inReal []float64, startIdx, optInTimePeri
 }
 
 func (c *Core) doscOpenInternal(inReal []float64, startIdx, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod int32) (*DOSCStream, error) {
-	sp := &DOSCStream{core: c}
+	sp := &DOSCStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.doscOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

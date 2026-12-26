@@ -401,8 +401,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class RmaStream {
-      private Core core;
-      private int optInTimePeriod;
       private double prevRMA;
       private double wAlpha;
       private double wBeta;
@@ -410,7 +408,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private RmaStream( Core core ) { this.core = core; }
+      private RmaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -447,8 +445,6 @@
       }
 
       private RmaStream( RmaStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.prevRMA = other.prevRMA;
          this.wAlpha = other.wAlpha;
          this.wBeta = other.wBeta;
@@ -480,7 +476,7 @@
             throw failure("RMA update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("RMA update", "inReal");
-         core.rmaStepImpl(this, inReal);
+         Core.rmaStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -516,9 +512,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -530,7 +524,7 @@
          return new RmaStream(this);
       }
    }
-   private void rmaStepImpl( RmaStream sp, double inReal )
+   private static void rmaStepImpl( RmaStream sp, double inReal )
    {
       sp.prevRMA = Math.fma(sp.wBeta, sp.prevRMA, sp.wAlpha * inReal);
       sp.cur_outReal = sp.prevRMA;
@@ -620,7 +614,6 @@
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.prevRMA = prevRMA;
       sp.wAlpha = wAlpha;
       sp.wBeta = wBeta;
@@ -630,7 +623,7 @@
    /* rmaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    RmaStream rmaOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      RmaStream sp = new RmaStream(this);
+      RmaStream sp = new RmaStream();
       RetCode retCode = rmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -645,7 +638,7 @@
    /* Internal startIdx-anchored open behind rmaOpen (composition seam). */
    RmaStream rmaOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      RmaStream sp = new RmaStream(this);
+      RmaStream sp = new RmaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

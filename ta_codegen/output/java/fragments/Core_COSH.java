@@ -218,12 +218,11 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CoshStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CoshStream( Core core ) { this.core = core; }
+      private CoshStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -260,7 +259,6 @@
       }
 
       private CoshStream( CoshStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -289,7 +287,7 @@
             throw failure("COSH update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("COSH update", "inReal");
-         core.coshStepImpl(this, inReal);
+         Core.coshStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -323,9 +321,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -337,7 +333,7 @@
          return new CoshStream(this);
       }
    }
-   private void coshStepImpl( CoshStream sp, double inReal )
+   private static void coshStepImpl( CoshStream sp, double inReal )
    {
       sp.cur_outReal = Math.cosh(inReal);
    }
@@ -367,7 +363,7 @@
    /* coshOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CoshStream coshOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CoshStream sp = new CoshStream(this);
+      CoshStream sp = new CoshStream();
       RetCode retCode = coshOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -382,7 +378,7 @@
    /* Internal startIdx-anchored open behind coshOpen (composition seam). */
    CoshStream coshOpenInternal( double inReal[], int startIdx )
    {
-      CoshStream sp = new CoshStream(this);
+      CoshStream sp = new CoshStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

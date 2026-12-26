@@ -1035,10 +1035,6 @@ public partial class Core
    /// </remarks>
    public sealed class StcStream
    {
-      internal Core core;
-      internal int optInFastPeriod;
-      internal int optInSlowPeriod;
-      internal int optInCyclePeriod;
       internal double prevFast;
       internal double prevSlow;
       internal double fastK;
@@ -1057,15 +1053,7 @@ public partial class Core
       internal int lineRing_Idx;
       internal int pfRing_Idx;
       internal int maxIdx_lineRing;
-      internal int lineSufHi_Idx;
-      internal int maxIdx_lineSufHi;
-      internal int lineSufLo_Idx;
-      internal int maxIdx_lineSufLo;
       internal int maxIdx_pfRing;
-      internal int pfSufHi_Idx;
-      internal int maxIdx_pfSufHi;
-      internal int pfSufLo_Idx;
-      internal int maxIdx_pfSufLo;
       internal double[] cb_lineRing = [];
       internal double[] cb_lineSufHi = [];
       internal double[] cb_lineSufLo = [];
@@ -1076,7 +1064,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal StcStream( Core core ) { this.core = core; }
+      internal StcStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1113,10 +1101,6 @@ public partial class Core
 
       internal StcStream( StcStream other )
       {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInCyclePeriod = other.optInCyclePeriod;
          this.prevFast = other.prevFast;
          this.prevSlow = other.prevSlow;
          this.fastK = other.fastK;
@@ -1135,15 +1119,7 @@ public partial class Core
          this.lineRing_Idx = other.lineRing_Idx;
          this.pfRing_Idx = other.pfRing_Idx;
          this.maxIdx_lineRing = other.maxIdx_lineRing;
-         this.lineSufHi_Idx = other.lineSufHi_Idx;
-         this.maxIdx_lineSufHi = other.maxIdx_lineSufHi;
-         this.lineSufLo_Idx = other.lineSufLo_Idx;
-         this.maxIdx_lineSufLo = other.maxIdx_lineSufLo;
          this.maxIdx_pfRing = other.maxIdx_pfRing;
-         this.pfSufHi_Idx = other.pfSufHi_Idx;
-         this.maxIdx_pfSufHi = other.maxIdx_pfSufHi;
-         this.pfSufLo_Idx = other.pfSufLo_Idx;
-         this.maxIdx_pfSufLo = other.maxIdx_pfSufLo;
          this.cb_lineRing = new double[other.cb_lineRing.Length];
          Array.Copy( other.cb_lineRing, this.cb_lineRing, other.cb_lineRing.Length );
          this.cb_lineSufHi = new double[other.cb_lineSufHi.Length];
@@ -1184,7 +1160,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("STC", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("STC", "update", nameof(inReal));
-         core.StcStepImpl(this, inReal);
+         Core.StcStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1329,7 +1305,7 @@ public partial class Core
       }
    }
 
-   private void StcStepImpl( StcStream sp, double inReal )
+   private static void StcStepImpl( StcStream sp, double inReal )
    {
       double tempReal;
       double lineValue;
@@ -1434,19 +1410,15 @@ public partial class Core
       int lineRing_Idx = 0;
       int maxIdx_lineRing = 0;
       double[] lineSufHi = [];
-      int lineSufHi_Idx = 0;
       int maxIdx_lineSufHi = 0;
       double[] lineSufLo = [];
-      int lineSufLo_Idx = 0;
       int maxIdx_lineSufLo = 0;
       double[] pfRing = [];
       int pfRing_Idx = 0;
       int maxIdx_pfRing = 0;
       double[] pfSufHi = [];
-      int pfSufHi_Idx = 0;
       int maxIdx_pfSufHi = 0;
       double[] pfSufLo = [];
-      int pfSufLo_Idx = 0;
       int maxIdx_pfSufLo = 0;
       double prevFast;
       double prevSlow;
@@ -1542,11 +1514,9 @@ public partial class Core
       if( optInCyclePeriod < 1 ) return RetCode.InternalError;
       lineSufHi = new double[optInCyclePeriod];
       maxIdx_lineSufHi = (optInCyclePeriod)-1;
-      lineSufHi_Idx = 0;
       if( optInCyclePeriod < 1 ) return RetCode.InternalError;
       lineSufLo = new double[optInCyclePeriod];
       maxIdx_lineSufLo = (optInCyclePeriod)-1;
-      lineSufLo_Idx = 0;
       if( optInCyclePeriod < 1 ) return RetCode.InternalError;
       pfRing = new double[optInCyclePeriod];
       maxIdx_pfRing = (optInCyclePeriod)-1;
@@ -1554,11 +1524,9 @@ public partial class Core
       if( optInCyclePeriod < 1 ) return RetCode.InternalError;
       pfSufHi = new double[optInCyclePeriod];
       maxIdx_pfSufHi = (optInCyclePeriod)-1;
-      pfSufHi_Idx = 0;
       if( optInCyclePeriod < 1 ) return RetCode.InternalError;
       pfSufLo = new double[optInCyclePeriod];
       maxIdx_pfSufLo = (optInCyclePeriod)-1;
-      pfSufLo_Idx = 0;
       lastIdx = optInCyclePeriod - 1;
       /* The line is TA_MACD's: each SMA seed placed by its own EMA lookback, then
        * both EMAs advanced to lineStart, so that from lineStart on it is
@@ -1833,9 +1801,6 @@ public partial class Core
       if( capCb_pfSufLo > historyLen + 1 ) {
          return RetCode.InternalError;
       }
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInCyclePeriod = optInCyclePeriod;
       sp.prevFast = prevFast;
       sp.prevSlow = prevSlow;
       sp.fastK = fastK;
@@ -1854,15 +1819,7 @@ public partial class Core
       sp.lineRing_Idx = lineRing_Idx;
       sp.pfRing_Idx = pfRing_Idx;
       sp.maxIdx_lineRing = maxIdx_lineRing;
-      sp.lineSufHi_Idx = lineSufHi_Idx;
-      sp.maxIdx_lineSufHi = maxIdx_lineSufHi;
-      sp.lineSufLo_Idx = lineSufLo_Idx;
-      sp.maxIdx_lineSufLo = maxIdx_lineSufLo;
       sp.maxIdx_pfRing = maxIdx_pfRing;
-      sp.pfSufHi_Idx = pfSufHi_Idx;
-      sp.maxIdx_pfSufHi = maxIdx_pfSufHi;
-      sp.pfSufLo_Idx = pfSufLo_Idx;
-      sp.maxIdx_pfSufLo = maxIdx_pfSufLo;
       sp.cb_lineRing = lineRing;
       sp.cb_lineSufHi = lineSufHi;
       sp.cb_lineSufLo = lineSufLo;
@@ -1876,7 +1833,7 @@ public partial class Core
    /* StcOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal StcStream StcOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInCyclePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      StcStream sp = new StcStream(this);
+      StcStream sp = new StcStream();
       RetCode retCode = StcOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1892,7 +1849,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind StcOpen (composition seam). */
    internal StcStream StcOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInCyclePeriod )
    {
-      StcStream sp = new StcStream(this);
+      StcStream sp = new StcStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = StcOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

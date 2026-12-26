@@ -163,6 +163,9 @@ static ErrorNumber test_kc_oracle_corpus( const char *corpusName,
                                           int *outNbCompared );
 static ErrorNumber test_kc_composition( const TA_History *history );
 static ErrorNumber test_kc_zero_dev( const TA_History *history );
+static ErrorNumber test_kc_flat_price( void );
+static ErrorNumber test_kc_flat_runs( void );
+static ErrorNumber test_kc_flat_lag( void );
 
 /**** Global functions definitions. ****/
 ErrorNumber test_func_kc( TA_History *history )
@@ -194,6 +197,15 @@ ErrorNumber test_func_kc( TA_History *history )
    if( e != TA_TEST_PASS ) return e;
 
    e = test_kc_zero_dev( history );
+   if( e != TA_TEST_PASS ) return e;
+
+   e = test_kc_flat_price();
+   if( e != TA_TEST_PASS ) return e;
+
+   e = test_kc_flat_runs();
+   if( e != TA_TEST_PASS ) return e;
+
+   e = test_kc_flat_lag();
    if( e != TA_TEST_PASS ) return e;
 
    return TA_TEST_PASS;
@@ -302,6 +314,252 @@ static ErrorNumber test_kc_oracle_corpus( const char *corpusName,
       }
    }
 
+   return TA_TEST_PASS;
+}
+
+/* (5) Issue #762: a price that has not moved is on all three bands, from a flat
+ * start and after a halt long enough for the average and the range to settle.
+ * Before that the average lags, and stays TA_EMA bit for bit. */
+#define KC_FLAT_NB 3000
+static ErrorNumber test_kc_flat_price( void )
+{
+   static const double prices[] = { 0.0001, 0.07, 1.1, 10.1, 4321.07 };
+   static TA_Real h[KC_FLAT_NB], l[KC_FLAT_NB], c[KC_FLAT_NB];
+   static TA_Real up[KC_FLAT_NB], mid[KC_FLAT_NB], lo[KC_FLAT_NB], tp[KC_FLAT_NB], ema[KC_FLAT_NB];
+   TA_KC_Stream *stream;
+   TA_Integer b, nb, tb, tnb;
+   TA_Real u, m, d, pu, pm, pd;
+   TA_RetCode rc;
+   ErrorNumber e;
+   int p, i, moved, nbRounded[2] = { 0, 0 };
+
+   for( p = 0; p < (int)( sizeof(prices)/sizeof(prices[0]) ); p++ )
+   for( moved = 0; moved < 2; moved++ )
+   {
+      const double x = prices[p];
+      for( i = 0; i < KC_FLAT_NB; i++ )
+      {
+         c[i] = moved && i < 100 ? x*( 1.0 + 0.01*( (i*37)%11 - 4 ) ) : x;
+         h[i] = moved && i < 100 ? c[i]*1.01 : x;
+         l[i] = moved && i < 100 ? c[i]*0.99 : x;
+      }
+      rc = TA_KC( 0, KC_FLAT_NB-1, h, l, c, 20, 10, 2.0, &b, &nb, up, mid, lo );
+      if( rc == TA_SUCCESS )
+         rc = TA_TYPPRICE( 0, KC_FLAT_NB-1, h, l, c, &tb, &tnb, tp );
+      if( rc == TA_SUCCESS )
+         rc = TA_EMA( b, KC_FLAT_NB-1, tp, 20, &tb, &tnb, ema );
+      if( rc != TA_SUCCESS || tb != b || tnb != nb )
+         return TA_TESTUTIL_TFRR_BAD_RETCODE;
+      for( i = 0; i < nb; i++ )
+      {
+         if( moved && b+i < 1500 )
+         {
+            if( fabs( ema[i]-x ) > 4e-12*x && mid[i] != ema[i] )
+               break;
+            continue;
+         }
+         if( ema[i] != x )
+            nbRounded[moved]++;
+         if( up[i] < x || lo[i] > x || mid[i] != x )
+            break;
+      }
+      if( i < nb )
+      {
+         printf( "KC flat price Fail [%g moved %d] bar %d: bands %.17g %.17g %.17g TA_EMA %.17g\n",
+                 x, moved, b+i, up[i], mid[i], lo[i], ema[i] );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+
+      rc = TA_KC_Open( &stream, h, l, c, b+1, 20, 10, 2.0, &u, &m, &d );
+      if( rc != TA_SUCCESS )
+         return TA_TESTUTIL_TFRR_BAD_RETCODE;
+      for( i = 0; i < nb; i++ )
+      {
+         if( i > 0 )
+         {
+            rc = TA_KC_Peek( stream, h[b+i], l[b+i], c[b+i], &pu, &pm, &pd );
+            if( rc == TA_SUCCESS )
+               rc = TA_KC_Update( stream, h[b+i], l[b+i], c[b+i], &u, &m, &d );
+            if( rc != TA_SUCCESS || pu != u || pm != m || pd != d )
+               break;
+         }
+         if( u != up[i] || m != mid[i] || d != lo[i] )
+            break;
+      }
+      TA_KC_Close( stream );
+      if( i < nb )
+      {
+         printf( "KC flat price Fail [%g moved %d] bar %d: stream %.17g batch %.17g\n",
+                 x, moved, b+i, m, mid[i] );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+
+      if( server_verify_active() )
+      {
+         e = server_verify( "KC", 0, KC_FLAT_NB-1, KC_FLAT_NB, TA_SUCCESS, b, nb,
+                            (const TA_Real*[]){ h, l, c, NULL },
+                            (double[]){ 20.0, 10.0, 2.0 }, 3,
+                            (const TA_Real*[]){ up, mid, lo, NULL }, NULL );
+         if( e != TA_TEST_PASS )
+            return e;
+      }
+   }
+   if( nbRounded[0] == 0 || nbRounded[1] == 0 )
+   {
+      printf( "KC flat price Fail: the average never left the price (%d, %d)\n",
+              nbRounded[0], nbRounded[1] );
+      return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+   }
+   return TA_TEST_PASS;
+}
+
+/* Issue #762 on flat runs that start and end at every distance from the bars the
+ * batch search samples: the fill, the stream, TA_S_ and a call into its own
+ * inputs all answer batch's bits. */
+static ErrorNumber test_kc_flat_runs( void )
+{
+   enum { NB = 6000 };
+   static float fh[NB], fl[NB], fc[NB];
+   static TA_Real in[3][NB], o[3][NB], f[3][NB], a[3][NB];
+   static const struct { int period, atrPeriod; double nbDev; } sets[] = {
+      { 2, 1, 2.0 }, { 2, 2, 2.0 }, { 3, 2, 1.5 }, { 2, 3, 2.0 }, { 2, 2, 0.0 } };
+   unsigned int seed = 762;
+   int s, i, k, t, left = 0, flat = 0, hold = 0, nbFlat = 0;
+   float x = 10.1f, w = 0.0f;
+   TA_KC_Stream *stream;
+   TA_Integer b, nb, b2, nb2;
+   TA_Real u, m, d;
+   TA_RetCode rc;
+
+   for( s = 0; s < (int)( sizeof(sets)/sizeof(sets[0]) ); s++ )
+   {
+      for( i = 0; i < NB; i++ )
+      {
+         seed = seed*1103515245u + 12345u;
+         if( left-- <= 0 )
+         {
+            flat = !flat;
+            hold = (seed>>20) & 1;   /* only the range moves: the average is close from the first flat bar */
+            left = flat ? 30 + (int)( (seed>>16)%90 ) : (int)( (seed>>16)%7 );
+         }
+         if( !flat || i == 0 )
+         {
+            if( !hold )
+               x = 10.1f + 0.01f*(float)( (seed>>16)%100 );
+            w = 0.01f*(float)( 1 + (seed>>8)%5 );
+         }
+         fc[i] = x;
+         fh[i] = flat ? x : x+w;
+         fl[i] = flat ? x : x-w;
+         in[0][i] = fh[i];
+         in[1][i] = fl[i];
+         in[2][i] = fc[i];
+      }
+      rc = TA_KC( 0, NB-1, in[0], in[1], in[2], sets[s].period, sets[s].atrPeriod, sets[s].nbDev, &b, &nb, o[0], o[1], o[2] );
+      if( rc != TA_SUCCESS || nb < NB/2 )
+         return TA_TESTUTIL_TFRR_BAD_RETCODE;
+      for( i = 0; i < nb; i++ )
+         nbFlat += o[0][i] == in[2][b+i] && o[1][i] == in[2][b+i] && o[2][i] == in[2][b+i];
+
+      rc = TA_S_KC( 0, NB-1, fh, fl, fc, sets[s].period, sets[s].atrPeriod, sets[s].nbDev, &b2, &nb2, f[0], f[1], f[2] );
+      for( k = 0; k < 3; k++ )
+         if( rc != TA_SUCCESS || nb2 != nb || memcmp( f[k], o[k], nb*sizeof(TA_Real) ) != 0 )
+         {
+            printf( "Fail: KC flat runs (%d,%d,%g): TA_S_ differs from batch\n", sets[s].period, sets[s].atrPeriod, sets[s].nbDev );
+            return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+         }
+
+      stream = NULL;
+      rc = TA_KC_OpenAndFill( &stream, in[0], in[1], in[2], NB, sets[s].period, sets[s].atrPeriod, sets[s].nbDev, &b2, &nb2, f[0], f[1], f[2] );
+      TA_KC_Close( stream );
+      for( k = 0; k < 3; k++ )
+         if( rc != TA_SUCCESS || nb2 != nb || memcmp( f[k], o[k], nb*sizeof(TA_Real) ) != 0 )
+         {
+            printf( "Fail: KC flat runs (%d,%d,%g): OpenAndFill differs from batch\n", sets[s].period, sets[s].atrPeriod, sets[s].nbDev );
+            return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+         }
+
+      stream = NULL;
+      rc = TA_KC_Open( &stream, in[0], in[1], in[2], b+1, sets[s].period, sets[s].atrPeriod, sets[s].nbDev, &u, &m, &d );
+      for( i = 0; rc == TA_SUCCESS && i < nb; i++ )
+      {
+         if( i > 0 )
+            rc = TA_KC_Update( stream, in[0][b+i], in[1][b+i], in[2][b+i], &u, &m, &d );
+         if( u != o[0][i] || m != o[1][i] || d != o[2][i] )
+            break;
+      }
+      TA_KC_Close( stream );
+      if( i < nb )
+      {
+         printf( "Fail: KC flat runs (%d,%d,%g) bar %d: stream %.17g batch %.17g rc=%d\n", sets[s].period, sets[s].atrPeriod, sets[s].nbDev, (int)b+i, m, o[1][i], (int)rc );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+
+      /* Output k lands on input (k+t)%3. */
+      for( t = 0; t < 3; t++ )
+      {
+         memcpy( a, in, sizeof(a) );
+         rc = TA_KC( 0, NB-1, a[0], a[1], a[2], sets[s].period, sets[s].atrPeriod, sets[s].nbDev, &b2, &nb2, a[t], a[(1+t)%3], a[(2+t)%3] );
+         for( k = 0; k < 3; k++ )
+            if( rc != TA_SUCCESS || nb2 != nb || memcmp( a[(k+t)%3], o[k], nb*sizeof(TA_Real) ) != 0 )
+            {
+               printf( "Fail: KC flat runs (%d,%d,%g): output %d on input %d differs\n", sets[s].period, sets[s].atrPeriod, sets[s].nbDev, k, (k+t)%3 );
+               return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+            }
+      }
+   }
+   if( nbFlat < NB/20 )
+   {
+      printf( "Fail: KC flat runs: only %d bars on their price\n", nbFlat );
+      return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+   }
+   return TA_TEST_PASS;
+}
+
+/* (6) A fast range settles long before a slow average does: the middle band
+ * is then still TA_EMA, however far the close is from it. */
+static ErrorNumber test_kc_flat_lag( void )
+{
+   enum { NB = 700, STEP = 300 };
+   static TA_Real x[NB], up[NB], mid[NB], lo[NB], tp[NB], ema[NB];
+   TA_KC_Stream *stream;
+   TA_Integer b, nb, tb, tnb;
+   TA_Real u, m, d;
+   TA_RetCode rc;
+   int i, nbSettled = 0;
+
+   for( i = 0; i < NB; i++ )
+      x[i] = i < STEP ? 10.0 : 11.0;
+   rc = TA_KC( 0, NB-1, x, x, x, 200, 2, 2.0, &b, &nb, up, mid, lo );
+   if( rc == TA_SUCCESS )
+      rc = TA_TYPPRICE( 0, NB-1, x, x, x, &tb, &tnb, tp );
+   if( rc == TA_SUCCESS )
+      rc = TA_EMA( b, NB-1, tp, 200, &tb, &tnb, ema );
+   if( rc == TA_SUCCESS )
+      rc = TA_KC_Open( &stream, x, x, x, b+1, 200, 2, 2.0, &u, &m, &d );
+   if( rc != TA_SUCCESS || tb != b || tnb != nb )
+      return TA_TESTUTIL_TFRR_BAD_RETCODE;
+   for( i = STEP-b; i < nb; i++ )
+   {
+      if( up[i] == lo[i] )
+         nbSettled++;
+      if( mid[i] != ema[i] || mid[i] > 10.99 )
+         break;
+   }
+   if( i == nb )
+      for( i = 1; i < nb; i++ )
+      {
+         rc = TA_KC_Update( stream, x[b+i], x[b+i], x[b+i], &u, &m, &d );
+         if( rc != TA_SUCCESS || m != mid[i] || u != up[i] || d != lo[i] )
+            break;
+      }
+   TA_KC_Close( stream );
+   if( i < nb || nbSettled == 0 )
+   {
+      printf( "KC flat lag Fail bar %d: middle %.17g stream %.17g TA_EMA %.17g, %d bars settled\n",
+              b+i, i < nb ? mid[i] : 0.0, m, i < nb ? ema[i] : 0.0, nbSettled );
+      return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+   }
    return TA_TEST_PASS;
 }
 

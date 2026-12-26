@@ -1056,9 +1056,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class WavetrendStream {
-      private Core core;
-      private int optInChannelPeriod;
-      private int optInAveragePeriod;
       private int optInSignalPeriod;
       private double k1;
       private double beta1;
@@ -1084,7 +1081,7 @@
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private WavetrendStream( Core core ) { this.core = core; }
+      private WavetrendStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -1124,9 +1121,6 @@
       }
 
       private WavetrendStream( WavetrendStream other ) {
-         this.core = other.core;
-         this.optInChannelPeriod = other.optInChannelPeriod;
-         this.optInAveragePeriod = other.optInAveragePeriod;
          this.optInSignalPeriod = other.optInSignalPeriod;
          this.k1 = other.k1;
          this.beta1 = other.beta1;
@@ -1172,7 +1166,7 @@
       public void update( double inHigh, double inLow, double inClose, WavetrendOut out ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inHigh) && Double.isFinite(inLow) && Double.isFinite(inClose) ) {
             requireArgument("WAVETREND update", "out", out);
-            core.wavetrendStepImpl(this, inHigh, inLow, inClose);
+            Core.wavetrendStepImpl(this, inHigh, inLow, inClose);
             this.outRangeCount++;
          } else {
             updateEvent(inHigh, inLow, inClose, out);
@@ -1197,7 +1191,7 @@
          requireArgument("WAVETREND update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("WAVETREND update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.wavetrendStepImpl(this, inHigh, inLow, inClose);
+         Core.wavetrendStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          runEvents();
       }
@@ -1265,9 +1259,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1364,7 +1356,7 @@
       return t0 + t1 + (t2 + t3);
    }
 
-   private void wavetrendStepImpl( WavetrendStream sp, double inHigh, double inLow, double inClose )
+   private static void wavetrendStepImpl( WavetrendStream sp, double inHigh, double inLow, double inClose )
    {
       double ap;
       double dev;
@@ -1720,8 +1712,6 @@
       if( capCb_wtBuffer > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInChannelPeriod = optInChannelPeriod;
-      sp.optInAveragePeriod = optInAveragePeriod;
       sp.optInSignalPeriod = optInSignalPeriod;
       sp.k1 = k1;
       sp.beta1 = beta1;
@@ -1746,7 +1736,7 @@
    /* wavetrendOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    WavetrendStream wavetrendOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInChannelPeriod, int optInAveragePeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outWT1[], double outWT2[] )
    {
-      WavetrendStream sp = new WavetrendStream(this);
+      WavetrendStream sp = new WavetrendStream();
       RetCode retCode = wavetrendOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, outWT1, outWT2, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1762,7 +1752,7 @@
    /* Internal startIdx-anchored open behind wavetrendOpen (composition seam). */
    WavetrendStream wavetrendOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInChannelPeriod, int optInAveragePeriod, int optInSignalPeriod )
    {
-      WavetrendStream sp = new WavetrendStream(this);
+      WavetrendStream sp = new WavetrendStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outWT1 = new double[1];

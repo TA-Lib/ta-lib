@@ -174,7 +174,7 @@ fn rust_step_access(src: &str) -> (BTreeSet<String>, BTreeSet<String>) {
     (stored, read)
 }
 
-/// The fields `<N>Stream` declares between `core` and the range counts,
+/// The fields `<N>Stream` declares before the range counts, `core` aside,
 /// which close a handle with none, a limit on them aside.
 fn go_lead(name: &str, src: &str) -> BTreeSet<String> {
     let Some(at) = src.find("Stream struct {\n") else { return BTreeSet::new() };
@@ -186,7 +186,7 @@ fn go_lead(name: &str, src: &str) -> BTreeSet<String> {
     if fields[counts + 2..].iter().all(|f| *f == "nextEvent") {
         return BTreeSet::new();
     }
-    fields[1..counts].iter().map(|f| (*f).to_string()).collect()
+    fields[usize::from(fields[0] == "core")..counts].iter().map(|f| (*f).to_string()).collect()
 }
 
 fn pinned(name: &str, lead: &BTreeSet<String>, all: &[&str]) {
@@ -501,7 +501,7 @@ fn order_pinned(name: &str) -> Option<&'static [&'static str]> {
 #[test]
 fn a_rust_state_keeps_every_carried_real_apart_on_aarch64() {
     let (registry, helpers) = (common::make_registry(), common::make_helpers());
-    let separator = |t: &str| matches!(t, "usize" | "u64") || t.starts_with("Vec<");
+    let separator = |t: &str| matches!(t, "usize" | "u64") || t.starts_with("Vec<") || t.starts_with("Box<[");
     let (mut twins, mut singles, mut led, mut carried, mut constant_pairs, mut echo_pairs) = (0usize, 0usize, 0usize, 0usize, 0usize, 0usize);
     let (mut padded, mut exhausted, mut ints, mut ordered, mut pinned_orders) = (0usize, 0usize, 0usize, 0usize, 0usize);
     let (mut padded_literals, mut padded_scalars) = (0usize, 0usize);
@@ -615,18 +615,22 @@ fn a_rust_state_keeps_every_carried_real_apart_on_aarch64() {
 #[test]
 fn every_backend_keeps_the_same_input_copies_apart() {
     let (registry, helpers) = (common::make_registry(), common::make_helpers());
-    let mut compared = 0usize;
+    let (mut compared, mut unread) = (0usize, 0usize);
     for name in common::discover_indicators() {
         let (func, enums) = common::load_indicator(&name);
         let c = backends::c::generate(&func, &enums, registry, helpers);
         let Some(members) = c_members(&c).filter(|_| !LAG_PAIRS.contains(&name.as_str())) else { continue };
         let lead = c_lead(&name, &members);
-        let go = go_lead(&name, &backends::go::generate(&func, &enums, registry, helpers));
+        let go_src = backends::go::generate(&func, &enums, registry, helpers);
+        let go = go_lead(&name, &go_src);
+        // Go's handle leaves out a copy no step reads.
+        let held: BTreeSet<String> = lead.iter().filter(|f| go_src.contains(&format!("sp.{f}"))).cloned().collect();
+        unread += lead.len() - held.len();
         let rust = rust_repr_c_members(&name, &backends::rust_lang::generate(&func, &enums, registry, helpers)).map(|(arm, _)| rust_first_run(&arm));
         // With no lead the first run is another group.
         let rust_agrees = rust.as_ref().map_or(lead.is_empty(), |first| lead.is_empty() || *first == lead);
-        assert!(lead == go && rust_agrees, "{name}: C {lead:?}, Go {go:?}, Rust {rust:?}");
+        assert!(held == go && rust_agrees, "{name}: C {lead:?}, Go {go:?}, Rust {rust:?}");
         compared += usize::from(!lead.is_empty());
     }
-    assert!(common::sweep_filtered() || compared >= 80, "only {compared} handles compared");
+    assert!(common::sweep_filtered() || (compared >= 80 && unread <= 2), "{compared} handles compared, {unread} copies no Go step reads");
 }

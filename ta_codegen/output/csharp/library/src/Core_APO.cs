@@ -977,10 +977,6 @@ public partial class Core
 
    internal sealed class ApoArmStream
    {
-      internal Core core;
-      internal int optInFastPeriod;
-      internal int optInSlowPeriod;
-      internal MAType optInMAType;
       internal double _eFastK;
       internal double _eSlowK;
       internal double _eFast;
@@ -991,14 +987,10 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal ApoArmStream( Core core ) { this.core = core; }
+      internal ApoArmStream() { }
 
       internal ApoArmStream( ApoArmStream other )
       {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInMAType = other.optInMAType;
          this._eFastK = other._eFastK;
          this._eSlowK = other._eSlowK;
          this._eFast = other._eFast;
@@ -1015,7 +1007,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("APO", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("APO", "update", nameof(inReal));
-         core.ApoArmStepImpl(this, inReal);
+         Core.ApoArmStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1036,7 +1028,7 @@ public partial class Core
       }
    }
 
-   private void ApoArmStepImpl( ApoArmStream sp, double inReal )
+   private static void ApoArmStepImpl( ApoArmStream sp, double inReal )
    {
       double _eX;
       _eX = inReal;
@@ -1179,9 +1171,6 @@ public partial class Core
       outBegIdx = _eSlowStart;
       outNBElement = _eOutIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInMAType = optInMAType;
       sp._eFastK = _eFastK;
       sp._eSlowK = _eSlowK;
       sp._eFast = _eFast;
@@ -1194,7 +1183,7 @@ public partial class Core
 
    internal ApoArmStream ApoArmOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      ApoArmStream sp = new ApoArmStream(this);
+      ApoArmStream sp = new ApoArmStream();
       RetCode retCode = ApoArmOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1209,7 +1198,7 @@ public partial class Core
 
    internal ApoArmStream ApoArmOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType )
    {
-      ApoArmStream sp = new ApoArmStream(this);
+      ApoArmStream sp = new ApoArmStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = ApoArmOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;
@@ -1241,10 +1230,6 @@ public partial class Core
    /// </remarks>
    public sealed class ApoStream
    {
-      internal Core core;
-      internal int optInFastPeriod;
-      internal int optInSlowPeriod;
-      internal MAType optInMAType;
       internal double cur_outReal;
       internal MaStream sub0 = null!;
       internal MaStream sub1 = null!;
@@ -1252,7 +1237,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal ApoStream( Core core ) { this.core = core; }
+      internal ApoStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1289,10 +1274,6 @@ public partial class Core
 
       internal ApoStream( ApoStream other )
       {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInMAType = other.optInMAType;
          this.cur_outReal = other.cur_outReal;
          if( other.arm != null ) {
             this.arm = new ApoArmStream(other.arm);
@@ -1330,7 +1311,7 @@ public partial class Core
          if( arm != null ) {
             cur_outReal = arm.Update(inReal);
          } else {
-            core.ApoStepImpl(this, inReal);
+            Core.ApoStepImpl(this, inReal);
          }
          outRangeCount++;
          return cur_outReal;
@@ -1382,7 +1363,7 @@ public partial class Core
       }
    }
 
-   private void ApoStepImpl( ApoStream sp, double inReal )
+   private static void ApoStepImpl( ApoStream sp, double inReal )
    {
       double cur_tempBuffer = 0.0;
       double cur_outReal = 0.0;
@@ -1438,9 +1419,6 @@ public partial class Core
             : ApoArmOpenInternal(inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType);
          outBegIdx = arm.outRangeBegIdx;
          outNBElement = arm.outRangeCount;
-         sp.optInFastPeriod = optInFastPeriod;
-         sp.optInSlowPeriod = optInSlowPeriod;
-         sp.optInMAType = optInMAType;
          sp.arm = arm;
          sp.cur_outReal = arm.cur_outReal;
          return RetCode.Success;
@@ -1495,9 +1473,6 @@ public partial class Core
       if( outNBElement < 1 ) {
          return RetCode.InsufficientHistory;
       }
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInMAType = optInMAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.cur_outReal = sc_outReal[outNBElement - 1];
@@ -1507,7 +1482,7 @@ public partial class Core
    /* ApoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal ApoStream ApoOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      ApoStream sp = new ApoStream(this);
+      ApoStream sp = new ApoStream();
       RetCode retCode = ApoOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1523,7 +1498,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind ApoOpen (composition seam). */
    internal ApoStream ApoOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType )
    {
-      ApoStream sp = new ApoStream(this);
+      ApoStream sp = new ApoStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = ApoOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

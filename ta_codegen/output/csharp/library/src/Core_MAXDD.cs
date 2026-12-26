@@ -698,7 +698,6 @@ public partial class Core
    /// </remarks>
    public sealed class MaxddStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal int winPos_i;
       internal int winCap_i;
@@ -707,7 +706,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal MaxddStream( Core core ) { this.core = core; }
+      internal MaxddStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -744,7 +743,6 @@ public partial class Core
 
       internal MaxddStream( MaxddStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.winPos_i = other.winPos_i;
          this.winCap_i = other.winCap_i;
@@ -778,7 +776,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("MAXDD", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MAXDD", "update", nameof(inReal));
-         core.MaxddStepImpl(this, inReal);
+         Core.MaxddStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -853,7 +851,7 @@ public partial class Core
       }
    }
 
-   private void MaxddStepImpl( MaxddStream sp, double inReal )
+   private static void MaxddStepImpl( MaxddStream sp, double inReal )
    {
       double peak;
       double trough;
@@ -978,7 +976,7 @@ public partial class Core
    /* MaxddOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal MaxddStream MaxddOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      MaxddStream sp = new MaxddStream(this);
+      MaxddStream sp = new MaxddStream();
       RetCode retCode = MaxddOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -994,7 +992,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind MaxddOpen (composition seam). */
    internal MaxddStream MaxddOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      MaxddStream sp = new MaxddStream(this);
+      MaxddStream sp = new MaxddStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = MaxddOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

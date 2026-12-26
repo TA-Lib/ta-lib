@@ -427,7 +427,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class AroonStream {
-      private Core core;
       private int optInTimePeriod;
       private double lowest;
       private double highest;
@@ -445,7 +444,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private AroonStream( Core core ) { this.core = core; }
+      private AroonStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -482,7 +481,6 @@
       }
 
       private AroonStream( AroonStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.highest = other.highest;
@@ -525,7 +523,7 @@
          requireArgument("AROON update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("AROON update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.aroonStepImpl(this, inHigh, inLow);
+         Core.aroonStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          out.aroonDown = this.cur_outAroonDown;
          out.aroonUp = this.cur_outAroonUp;
@@ -613,9 +611,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -649,7 +645,7 @@
       /** Recency of the highest high (100 = it is the current bar, decaying as it ages) */
       public double aroonUp;
    }
-   private void aroonStepImpl( AroonStream sp, double inHigh, double inLow )
+   private static void aroonStepImpl( AroonStream sp, double inHigh, double inLow )
    {
       double tmp;
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
@@ -839,7 +835,7 @@
    /* aroonOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AroonStream aroonOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outAroonDown[], double outAroonUp[] )
    {
-      AroonStream sp = new AroonStream(this);
+      AroonStream sp = new AroonStream();
       RetCode retCode = aroonOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outAroonDown, outAroonUp, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -854,7 +850,7 @@
    /* Internal startIdx-anchored open behind aroonOpen (composition seam). */
    AroonStream aroonOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod )
    {
-      AroonStream sp = new AroonStream(this);
+      AroonStream sp = new AroonStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outAroonDown = new double[1];

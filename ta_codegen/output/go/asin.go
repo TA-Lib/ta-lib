@@ -130,7 +130,6 @@ func (c *Core) ASIN(startIdx, endIdx int, inReal, outReal []float64) (OutRange, 
 //
 // A stream belongs to one goroutine; [ASINStream.Clone] forks it.
 type ASINStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -216,7 +215,7 @@ func (c *Core) asinOpenImpl(sp *ASINStream, inReal []float64, startIdx int32, ou
 }
 
 func (c *Core) asinOpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*ASINStream, error) {
-	sp := &ASINStream{core: c}
+	sp := &ASINStream{}
 	if retCode := c.asinOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -226,7 +225,7 @@ func (c *Core) asinOpenAndFillInternal(inReal []float64, startIdx int32, outBegI
 }
 
 func (c *Core) asinOpenInternal(inReal []float64, startIdx int32) (*ASINStream, error) {
-	sp := &ASINStream{core: c}
+	sp := &ASINStream{}
 	anchor := startIdx
 	if n := len(inReal); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

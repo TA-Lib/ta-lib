@@ -1005,10 +1005,6 @@ public partial class Core
    /// </remarks>
    public sealed class MacdvStream
    {
-      internal Core core;
-      internal int optInFastPeriod;
-      internal int optInSlowPeriod;
-      internal int optInSignalPeriod;
       internal double prevFast;
       internal double prevSlow;
       internal double prevATR;
@@ -1029,7 +1025,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal MacdvStream( Core core ) { this.core = core; }
+      internal MacdvStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1066,10 +1062,6 @@ public partial class Core
 
       internal MacdvStream( MacdvStream other )
       {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInSignalPeriod = other.optInSignalPeriod;
          this.prevFast = other.prevFast;
          this.prevSlow = other.prevSlow;
          this.prevATR = other.prevATR;
@@ -1116,7 +1108,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("MACDV", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("MACDV", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.MacdvStepImpl(this, inHigh, inLow, inClose);
+         Core.MacdvStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return new MacdvValue(cur_outMACDV, cur_outMACDVSignal, cur_outMACDVHist);
       }
@@ -1201,7 +1193,7 @@ public partial class Core
       }
    }
 
-   private void MacdvStepImpl( MacdvStream sp, double inHigh, double inLow, double inClose )
+   private static void MacdvStepImpl( MacdvStream sp, double inHigh, double inLow, double inClose )
    {
       double lineValue;
       double tempReal;
@@ -1581,9 +1573,6 @@ public partial class Core
       outBegIdx = startIdx;
       outNBElement = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInSignalPeriod = optInSignalPeriod;
       sp.prevFast = prevFast;
       sp.prevSlow = prevSlow;
       sp.prevATR = prevATR;
@@ -1607,7 +1596,7 @@ public partial class Core
    /* MacdvOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal MacdvStream MacdvOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, out int outBegIdx, out int outNBElement, Span<double> outMACDV, Span<double> outMACDVSignal, Span<double> outMACDVHist )
    {
-      MacdvStream sp = new MacdvStream(this);
+      MacdvStream sp = new MacdvStream();
       RetCode retCode = MacdvOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out outBegIdx, out outNBElement, outMACDV, outMACDVSignal, outMACDVHist, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1623,7 +1612,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind MacdvOpen (composition seam). */
    internal MacdvStream MacdvOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod )
    {
-      MacdvStream sp = new MacdvStream(this);
+      MacdvStream sp = new MacdvStream();
       double[] sink_outMACDV = new double[1];
       double[] sink_outMACDVSignal = new double[1];
       double[] sink_outMACDVHist = new double[1];

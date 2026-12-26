@@ -227,7 +227,6 @@ func (c *Core) ER(startIdx, endIdx int, inReal []float64, optInTimePeriod int, o
 //
 // A stream belongs to one goroutine; [ERStream.Clone] forks it.
 type ERStream struct {
-	core                    *Core
 	lag1_inReal             float64
 	outRangeBegIdx          int
 	outRangeCount           int
@@ -479,7 +478,7 @@ func (c *Core) erOpenImpl(sp *ERStream, inReal []float64, startIdx, optInTimePer
 }
 
 func (c *Core) erOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*ERStream, error) {
-	sp := &ERStream{core: c}
+	sp := &ERStream{}
 	if retCode := c.erOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -489,7 +488,7 @@ func (c *Core) erOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod
 }
 
 func (c *Core) erOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*ERStream, error) {
-	sp := &ERStream{core: c}
+	sp := &ERStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.erOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

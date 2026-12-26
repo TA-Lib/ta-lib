@@ -222,7 +222,6 @@ func (c *Core) TRANGE(startIdx, endIdx int, inHigh, inLow, inClose, outReal []fl
 //
 // A stream belongs to one goroutine; [TRANGEStream.Clone] forks it.
 type TRANGEStream struct {
-	core           *Core
 	lag1_inClose   float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -377,7 +376,7 @@ func (c *Core) trangeOpenImpl(sp *TRANGEStream, inHigh, inLow, inClose []float64
 }
 
 func (c *Core) trangeOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*TRANGEStream, error) {
-	sp := &TRANGEStream{core: c}
+	sp := &TRANGEStream{}
 	if retCode := c.trangeOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -387,7 +386,7 @@ func (c *Core) trangeOpenAndFillInternal(inHigh, inLow, inClose []float64, start
 }
 
 func (c *Core) trangeOpenInternal(inHigh, inLow, inClose []float64, startIdx int32) (*TRANGEStream, error) {
-	sp := &TRANGEStream{core: c}
+	sp := &TRANGEStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.trangeOpenImpl(sp, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

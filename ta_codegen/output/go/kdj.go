@@ -269,18 +269,12 @@ func (c *Core) KDJ(startIdx, endIdx int, inHigh, inLow, inClose []float64, optIn
 //
 // A stream belongs to one goroutine; [KDJStream.Clone] forks it.
 type KDJStream struct {
-	core              *Core
-	optInFastK_Period int32
-	optInSlowK_Period int32
-	optInSlowK_MAType int32
-	optInSlowD_Period int32
-	optInSlowD_MAType int32
-	cur_outK          float64
-	cur_outD          float64
-	cur_outJ          float64
-	sub0              *STOCHStream
-	outRangeBegIdx    int
-	outRangeCount     int
+	cur_outK       float64
+	cur_outD       float64
+	cur_outJ       float64
+	sub0           *STOCHStream
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.KDJ] reports
@@ -443,11 +437,6 @@ func (c *Core) kdjOpenImpl(sp *KDJStream, inHigh, inLow, inClose []float64, star
 	if *outNBElement < 1 {
 		return InsufficientHistory
 	}
-	sp.optInFastK_Period = optInFastK_Period
-	sp.optInSlowK_Period = optInSlowK_Period
-	sp.optInSlowK_MAType = optInSlowK_MAType
-	sp.optInSlowD_Period = optInSlowD_Period
-	sp.optInSlowD_MAType = optInSlowD_MAType
 	sp.sub0 = sub0
 	sp.cur_outK = sc_outK[*outNBElement-1]
 	sp.cur_outD = sc_outD[*outNBElement-1]
@@ -456,7 +445,7 @@ func (c *Core) kdjOpenImpl(sp *KDJStream, inHigh, inLow, inClose []float64, star
 }
 
 func (c *Core) kdjOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType int32, outBegIdx, outNBElement *int32, outK, outD, outJ []float64) (*KDJStream, error) {
-	sp := &KDJStream{core: c}
+	sp := &KDJStream{}
 	if retCode := c.kdjOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outK, outD, outJ, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -466,7 +455,7 @@ func (c *Core) kdjOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx
 }
 
 func (c *Core) kdjOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType int32) (*KDJStream, error) {
-	sp := &KDJStream{core: c}
+	sp := &KDJStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outK [1]float64
 	var sink_outD [1]float64

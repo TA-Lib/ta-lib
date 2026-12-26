@@ -603,22 +603,18 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class MedianStream {
-      private Core core;
-      private int optInTimePeriod;
       private int lookbackTotal;
       private int lowerIdx;
       private int upperIdx;
       private int ring_Idx;
       private int maxIdx_ring;
-      private int sorted_Idx;
-      private int maxIdx_sorted;
       private double[] cb_ring;
       private double[] cb_sorted;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MedianStream( Core core ) { this.core = core; }
+      private MedianStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -655,15 +651,11 @@
       }
 
       private MedianStream( MedianStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.lowerIdx = other.lowerIdx;
          this.upperIdx = other.upperIdx;
          this.ring_Idx = other.ring_Idx;
          this.maxIdx_ring = other.maxIdx_ring;
-         this.sorted_Idx = other.sorted_Idx;
-         this.maxIdx_sorted = other.maxIdx_sorted;
          this.cb_ring = other.cb_ring.clone();
          this.cb_sorted = other.cb_sorted.clone();
          this.cur_outReal = other.cur_outReal;
@@ -694,7 +686,7 @@
             throw failure("MEDIAN update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MEDIAN update", "inReal");
-         core.medianStepImpl(this, inReal);
+         Core.medianStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -780,9 +772,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -794,7 +784,7 @@
          return new MedianStream(this);
       }
    }
-   private void medianStepImpl( MedianStream sp, double inReal )
+   private static void medianStepImpl( MedianStream sp, double inReal )
    {
       double newValue;
       double oldValue;
@@ -1111,14 +1101,11 @@
       if( capCb_sorted > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lookbackTotal = lookbackTotal;
       sp.lowerIdx = lowerIdx;
       sp.upperIdx = upperIdx;
       sp.ring_Idx = ring_Idx;
       sp.maxIdx_ring = maxIdx_ring;
-      sp.sorted_Idx = sorted_Idx;
-      sp.maxIdx_sorted = maxIdx_sorted;
       sp.cb_ring = ring;
       sp.cb_sorted = sorted;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -1427,14 +1414,11 @@
       if( capCb_sorted > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lookbackTotal = lookbackTotal;
       sp.lowerIdx = lowerIdx;
       sp.upperIdx = upperIdx;
       sp.ring_Idx = ring_Idx;
       sp.maxIdx_ring = maxIdx_ring;
-      sp.sorted_Idx = sorted_Idx;
-      sp.maxIdx_sorted = maxIdx_sorted;
       sp.cb_ring = ring;
       sp.cb_sorted = sorted;
       sp.cur_outReal = outReal[0];
@@ -1443,7 +1427,7 @@
    /* medianOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MedianStream medianOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MedianStream sp = new MedianStream(this);
+      MedianStream sp = new MedianStream();
       RetCode retCode = medianOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1458,7 +1442,7 @@
    /* Internal startIdx-anchored open behind medianOpen (composition seam). */
    MedianStream medianOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      MedianStream sp = new MedianStream(this);
+      MedianStream sp = new MedianStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

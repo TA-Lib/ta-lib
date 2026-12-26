@@ -374,7 +374,6 @@ func (c *Core) CDLMATHOLD(startIdx, endIdx int, inOpen, inHigh, inLow, inClose [
 //
 // A stream belongs to one goroutine; [CDLMATHOLDStream.Clone] forks it.
 type CDLMATHOLDStream struct {
-	core                              *Core
 	lag1_inOpen                       float64
 	lag2_inOpen                       float64
 	lag3_inOpen                       float64
@@ -1395,7 +1394,7 @@ func (c *Core) cdlmatholdOpenSinkFrame(sp *CDLMATHOLDStream, inOpen, inHigh, inL
 }
 
 func (c *Core) cdlmatholdOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, optInPenetration float64, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLMATHOLDStream, error) {
-	sp := &CDLMATHOLDStream{core: c}
+	sp := &CDLMATHOLDStream{}
 	if retCode := c.cdlmatholdOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1405,7 +1404,7 @@ func (c *Core) cdlmatholdOpenAndFillInternal(inOpen, inHigh, inLow, inClose []fl
 }
 
 func (c *Core) cdlmatholdOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, optInPenetration float64) (*CDLMATHOLDStream, error) {
-	sp := &CDLMATHOLDStream{core: c}
+	sp := &CDLMATHOLDStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlmatholdOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

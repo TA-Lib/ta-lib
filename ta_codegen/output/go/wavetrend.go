@@ -558,31 +558,28 @@ func (c *Core) WAVETREND(startIdx, endIdx int, inHigh, inLow, inClose []float64,
 //
 // A stream belongs to one goroutine; [WAVETRENDStream.Clone] forks it.
 type WAVETRENDStream struct {
-	core               *Core
-	prevAp             float64
-	outRangeBegIdx     int
-	outRangeCount      int
-	optInChannelPeriod int32
-	optInAveragePeriod int32
-	optInSignalPeriod  int32
-	k1                 float64
-	beta1              float64
-	k2                 float64
-	beta2              float64
-	devScale           float64
-	wt1Sum             float64
-	esa                float64
-	d                  float64
-	prevEsa            float64
-	sumSignal          float64
-	wtBuffer_Idx       int32
-	maxIdx_wtBuffer    int32
-	resumIntervalMask  int
-	advancedCount      int
-	cb_wtBuffer        []float64
-	cur_outWT1         float64
-	cur_outWT2         float64
-	nextEvent          int
+	prevAp            float64
+	outRangeBegIdx    int
+	outRangeCount     int
+	optInSignalPeriod int32
+	k1                float64
+	beta1             float64
+	k2                float64
+	beta2             float64
+	devScale          float64
+	wt1Sum            float64
+	esa               float64
+	d                 float64
+	prevEsa           float64
+	sumSignal         float64
+	wtBuffer_Idx      int32
+	maxIdx_wtBuffer   int32
+	resumIntervalMask int
+	advancedCount     int
+	cb_wtBuffer       []float64
+	cur_outWT1        float64
+	cur_outWT2        float64
+	nextEvent         int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.WAVETREND]
@@ -1186,8 +1183,6 @@ func (c *Core) wavetrendOpenImpl(sp *WAVETRENDStream, inHigh, inLow, inClose []f
 	if capCb_wtBuffer > historyLen+1 {
 		return InternalError
 	}
-	sp.optInChannelPeriod = optInChannelPeriod
-	sp.optInAveragePeriod = optInAveragePeriod
 	sp.optInSignalPeriod = optInSignalPeriod
 	sp.k1 = k1
 	sp.beta1 = beta1
@@ -1211,7 +1206,7 @@ func (c *Core) wavetrendOpenImpl(sp *WAVETRENDStream, inHigh, inLow, inClose []f
 }
 
 func (c *Core) wavetrendOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod int32, outBegIdx, outNBElement *int32, outWT1, outWT2 []float64) (*WAVETRENDStream, error) {
-	sp := &WAVETRENDStream{core: c}
+	sp := &WAVETRENDStream{}
 	if retCode := c.wavetrendOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, outWT1, outWT2, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1222,7 +1217,7 @@ func (c *Core) wavetrendOpenAndFillInternal(inHigh, inLow, inClose []float64, st
 }
 
 func (c *Core) wavetrendOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod int32) (*WAVETRENDStream, error) {
-	sp := &WAVETRENDStream{core: c}
+	sp := &WAVETRENDStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outWT1 [1]float64
 	var sink_outWT2 [1]float64

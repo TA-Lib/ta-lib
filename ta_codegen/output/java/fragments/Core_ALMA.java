@@ -519,8 +519,6 @@
    public static final class AlmaStream {
       private double cur_outReal;
       private int lookbackTotal;
-      private int weights_Idx;
-      private int maxIdx_weights;
       private int winPos_j;
       private int winCap_j;
       private double[] win_j_inReal;
@@ -570,8 +568,6 @@
          this.left = other.left;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.lookbackTotal = other.lookbackTotal;
-         this.weights_Idx = other.weights_Idx;
-         this.maxIdx_weights = other.maxIdx_weights;
          this.winPos_j = other.winPos_j;
          this.winCap_j = other.winCap_j;
          this.win_j_inReal = other.win_j_inReal.clone();
@@ -745,8 +741,6 @@
             return RetCode.INSUFFICIENT_HISTORY;
          }
          sp.lookbackTotal = 0;
-         sp.weights_Idx = 0;
-         sp.maxIdx_weights = 0;
          sp.winPos_j = 0;
          sp.winCap_j = 1;
          sp.win_j_inReal = new double[1];
@@ -823,8 +817,6 @@
          return RetCode.INTERNAL_ERROR;
       }
       sp.lookbackTotal = lookbackTotal;
-      sp.weights_Idx = weights_Idx;
-      sp.maxIdx_weights = maxIdx_weights;
       sp.winPos_j = 0;
       sp.winCap_j = cap_j;
       sp.win_j_inReal = capWin_j_inReal;

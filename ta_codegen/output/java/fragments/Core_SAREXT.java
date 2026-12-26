@@ -893,8 +893,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class SarextStream {
-      private Core core;
-      private double optInStartValue;
       private double optInOffsetOnReverse;
       private double optInAccelerationInitLong;
       private double optInAccelerationLong;
@@ -913,7 +911,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SarextStream( Core core ) { this.core = core; }
+      private SarextStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -950,8 +948,6 @@
       }
 
       private SarextStream( SarextStream other ) {
-         this.core = other.core;
-         this.optInStartValue = other.optInStartValue;
          this.optInOffsetOnReverse = other.optInOffsetOnReverse;
          this.optInAccelerationInitLong = other.optInAccelerationInitLong;
          this.optInAccelerationLong = other.optInAccelerationLong;
@@ -994,7 +990,7 @@
             throw failure("SAREXT update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("SAREXT update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.sarextStepImpl(this, inHigh, inLow);
+         Core.sarextStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -1129,9 +1125,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1143,7 +1137,7 @@
          return new SarextStream(this);
       }
    }
-   private void sarextStepImpl( SarextStream sp, double inHigh, double inLow )
+   private static void sarextStepImpl( SarextStream sp, double inHigh, double inLow )
    {
       double prevHigh;
       double prevLow;
@@ -1606,7 +1600,6 @@
       }
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInStartValue = optInStartValue;
       sp.optInOffsetOnReverse = optInOffsetOnReverse;
       sp.optInAccelerationInitLong = optInAccelerationInitLong;
       sp.optInAccelerationLong = optInAccelerationLong;
@@ -1627,7 +1620,7 @@
    /* sarextOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SarextStream sarextOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, double optInStartValue, double optInOffsetOnReverse, double optInAccelerationInitLong, double optInAccelerationLong, double optInAccelerationMaxLong, double optInAccelerationInitShort, double optInAccelerationShort, double optInAccelerationMaxShort, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SarextStream sp = new SarextStream(this);
+      SarextStream sp = new SarextStream();
       RetCode retCode = sarextOpenImpl(sp, inHigh, inLow, startIdx, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1642,7 +1635,7 @@
    /* Internal startIdx-anchored open behind sarextOpen (composition seam). */
    SarextStream sarextOpenInternal( double inHigh[], double inLow[], int startIdx, double optInStartValue, double optInOffsetOnReverse, double optInAccelerationInitLong, double optInAccelerationLong, double optInAccelerationMaxLong, double optInAccelerationInitShort, double optInAccelerationShort, double optInAccelerationMaxShort )
    {
-      SarextStream sp = new SarextStream(this);
+      SarextStream sp = new SarextStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

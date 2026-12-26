@@ -5610,7 +5610,7 @@ pub fn composed_tuple_subs(
     set
 }
 
-fn load_resolved(base_dir: &std::path::Path, dir: &str, lang: crate::ir::Lang) -> Option<FuncDef> {
+pub(crate) fn load_resolved(base_dir: &std::path::Path, dir: &str, lang: crate::ir::Lang) -> Option<FuncDef> {
     let yaml = base_dir.join(dir).join(format!("{dir}.yaml"));
     let src = base_dir.join(dir).join(format!("{dir}.c"));
     if !yaml.exists() || !src.exists() {

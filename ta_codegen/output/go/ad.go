@@ -154,7 +154,6 @@ func (c *Core) AD(startIdx, endIdx int, inHigh, inLow, inClose, inVolume, outRea
 //
 // A stream belongs to one goroutine; [ADStream.Clone] forks it.
 type ADStream struct {
-	core           *Core
 	ad             float64
 	cur_outReal    float64
 	outRangeBegIdx int
@@ -288,7 +287,7 @@ func (c *Core) adOpenImpl(sp *ADStream, inHigh, inLow, inClose, inVolume []float
 }
 
 func (c *Core) adOpenAndFillInternal(inHigh, inLow, inClose, inVolume []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*ADStream, error) {
-	sp := &ADStream{core: c}
+	sp := &ADStream{}
 	if retCode := c.adOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -298,7 +297,7 @@ func (c *Core) adOpenAndFillInternal(inHigh, inLow, inClose, inVolume []float64,
 }
 
 func (c *Core) adOpenInternal(inHigh, inLow, inClose, inVolume []float64, startIdx int32) (*ADStream, error) {
-	sp := &ADStream{core: c}
+	sp := &ADStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.adOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

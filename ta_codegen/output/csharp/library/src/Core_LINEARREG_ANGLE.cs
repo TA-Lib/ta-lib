@@ -556,7 +556,6 @@ public partial class Core
    /// </remarks>
    public sealed class LinearregAngleStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal int lookbackTotal;
       internal int trailingIdx;
@@ -575,7 +574,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal LinearregAngleStream( Core core ) { this.core = core; }
+      internal LinearregAngleStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -612,7 +611,6 @@ public partial class Core
 
       internal LinearregAngleStream( LinearregAngleStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.trailingIdx = other.trailingIdx;
@@ -656,7 +654,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("LINEARREG_ANGLE", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("LINEARREG_ANGLE", "update", nameof(inReal));
-         core.LinearregAngleStepImpl(this, inReal);
+         Core.LinearregAngleStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -794,7 +792,7 @@ public partial class Core
       }
    }
 
-   private void LinearregAngleStepImpl( LinearregAngleStream sp, double inReal )
+   private static void LinearregAngleStepImpl( LinearregAngleStream sp, double inReal )
    {
       double m;
       int windowStart;
@@ -1109,7 +1107,7 @@ public partial class Core
    /* LinearregAngleOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal LinearregAngleStream LinearregAngleOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      LinearregAngleStream sp = new LinearregAngleStream(this);
+      LinearregAngleStream sp = new LinearregAngleStream();
       RetCode retCode = LinearregAngleOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1125,7 +1123,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind LinearregAngleOpen (composition seam). */
    internal LinearregAngleStream LinearregAngleOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      LinearregAngleStream sp = new LinearregAngleStream(this);
+      LinearregAngleStream sp = new LinearregAngleStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = LinearregAngleOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

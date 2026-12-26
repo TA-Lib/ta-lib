@@ -174,8 +174,6 @@ func (c *Core) SUM(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [SUMStream.Clone] forks it.
 type SUMStream struct {
-	core                    *Core
-	optInTimePeriod         int32
 	periodTotal             float64
 	ringPos_trailingIdx     int32
 	ringCap_trailingIdx     int32
@@ -321,7 +319,6 @@ func (c *Core) sumOpenImpl(sp *SUMStream, inReal []float64, startIdx, optInTimeP
 	}
 	capRing_trailingIdx_inReal := make([]float64, max(cap_trailingIdx, 1))
 	copy(capRing_trailingIdx_inReal, inReal[historyLen-cap_trailingIdx:historyLen])
-	sp.optInTimePeriod = optInTimePeriod
 	sp.periodTotal = periodTotal
 	sp.ringPos_trailingIdx = 0
 	sp.ringCap_trailingIdx = cap_trailingIdx
@@ -331,7 +328,7 @@ func (c *Core) sumOpenImpl(sp *SUMStream, inReal []float64, startIdx, optInTimeP
 }
 
 func (c *Core) sumOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*SUMStream, error) {
-	sp := &SUMStream{core: c}
+	sp := &SUMStream{}
 	if retCode := c.sumOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -341,7 +338,7 @@ func (c *Core) sumOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 }
 
 func (c *Core) sumOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*SUMStream, error) {
-	sp := &SUMStream{core: c}
+	sp := &SUMStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.sumOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

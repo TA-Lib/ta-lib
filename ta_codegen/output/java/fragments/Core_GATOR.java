@@ -818,13 +818,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class GatorStream {
-      private Core core;
-      private int optInJawPeriod;
-      private int optInJawShift;
-      private int optInTeethPeriod;
-      private int optInTeethShift;
-      private int optInLipsPeriod;
-      private int optInLipsShift;
       private double lateUpper;
       private double lateUpperAlpha;
       private double lateUpperBeta;
@@ -848,7 +841,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private GatorStream( Core core ) { this.core = core; }
+      private GatorStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -885,13 +878,6 @@
       }
 
       private GatorStream( GatorStream other ) {
-         this.core = other.core;
-         this.optInJawPeriod = other.optInJawPeriod;
-         this.optInJawShift = other.optInJawShift;
-         this.optInTeethPeriod = other.optInTeethPeriod;
-         this.optInTeethShift = other.optInTeethShift;
-         this.optInLipsPeriod = other.optInLipsPeriod;
-         this.optInLipsShift = other.optInLipsShift;
          this.lateUpper = other.lateUpper;
          this.lateUpperAlpha = other.lateUpperAlpha;
          this.lateUpperBeta = other.lateUpperBeta;
@@ -940,7 +926,7 @@
          requireArgument("GATOR update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("GATOR update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.gatorStepImpl(this, inHigh, inLow);
+         Core.gatorStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          out.upper = this.cur_outUpper;
          out.lower = this.cur_outLower;
@@ -1009,9 +995,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1045,7 +1029,7 @@
       /** Gap between the Teeth and the Lips, zero or below. */
       public double lower;
    }
-   private void gatorStepImpl( GatorStream sp, double inHigh, double inLow )
+   private static void gatorStepImpl( GatorStream sp, double inHigh, double inLow )
    {
       double medianPrice;
       double spread;
@@ -1305,12 +1289,6 @@
       for( int fillJ = historyLen - cap_lateUpperIdx; fillJ < historyLen; fillJ++ ) {
          capRing_lateUpperIdx_derived[fillJ - (historyLen - cap_lateUpperIdx)] = (inHigh[fillJ] + inLow[fillJ]) / 2.0;
       }
-      sp.optInJawPeriod = optInJawPeriod;
-      sp.optInJawShift = optInJawShift;
-      sp.optInTeethPeriod = optInTeethPeriod;
-      sp.optInTeethShift = optInTeethShift;
-      sp.optInLipsPeriod = optInLipsPeriod;
-      sp.optInLipsShift = optInLipsShift;
       sp.lateUpper = lateUpper;
       sp.lateUpperAlpha = lateUpperAlpha;
       sp.lateUpperBeta = lateUpperBeta;
@@ -1336,7 +1314,7 @@
    /* gatorOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    GatorStream gatorOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, MInteger outBegIdx, MInteger outNBElement, double outUpper[], double outLower[] )
    {
-      GatorStream sp = new GatorStream(this);
+      GatorStream sp = new GatorStream();
       RetCode retCode = gatorOpenImpl(sp, inHigh, inLow, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outUpper, outLower, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1351,7 +1329,7 @@
    /* Internal startIdx-anchored open behind gatorOpen (composition seam). */
    GatorStream gatorOpenInternal( double inHigh[], double inLow[], int startIdx, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift )
    {
-      GatorStream sp = new GatorStream(this);
+      GatorStream sp = new GatorStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outUpper = new double[1];

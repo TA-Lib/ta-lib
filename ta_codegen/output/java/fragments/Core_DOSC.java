@@ -1007,10 +1007,7 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class DoscStream {
-      private Core core;
       private int optInTimePeriod;
-      private int optInFirstPeriod;
-      private int optInSecondPeriod;
       private int optInSignalPeriod;
       private double k1;
       private double beta1;
@@ -1036,7 +1033,7 @@
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private DoscStream( Core core ) { this.core = core; }
+      private DoscStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -1076,10 +1073,7 @@
       }
 
       private DoscStream( DoscStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
-         this.optInFirstPeriod = other.optInFirstPeriod;
-         this.optInSecondPeriod = other.optInSecondPeriod;
          this.optInSignalPeriod = other.optInSignalPeriod;
          this.k1 = other.k1;
          this.beta1 = other.beta1;
@@ -1124,7 +1118,7 @@
        */
       public double update( double inReal ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inReal) ) {
-            core.doscStepImpl(this, inReal);
+            Core.doscStepImpl(this, inReal);
             this.outRangeCount++;
          } else {
             updateEvent(inReal);
@@ -1147,7 +1141,7 @@
             throw failure("DOSC update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("DOSC update", "inReal");
-         core.doscStepImpl(this, inReal);
+         Core.doscStepImpl(this, inReal);
          this.outRangeCount++;
          runEvents();
       }
@@ -1210,9 +1204,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1287,7 +1279,7 @@
       return t0 + t1 + (t2 + t3);
    }
 
-   private void doscStepImpl( DoscStream sp, double inReal )
+   private static void doscStepImpl( DoscStream sp, double inReal )
    {
       double gainDelta;
       double tempValue1;
@@ -1654,8 +1646,6 @@
          return RetCode.INTERNAL_ERROR;
       }
       sp.optInTimePeriod = optInTimePeriod;
-      sp.optInFirstPeriod = optInFirstPeriod;
-      sp.optInSecondPeriod = optInSecondPeriod;
       sp.optInSignalPeriod = optInSignalPeriod;
       sp.k1 = k1;
       sp.beta1 = beta1;
@@ -1680,7 +1670,7 @@
    /* doscOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    DoscStream doscOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, int optInFirstPeriod, int optInSecondPeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      DoscStream sp = new DoscStream(this);
+      DoscStream sp = new DoscStream();
       RetCode retCode = doscOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1696,7 +1686,7 @@
    /* Internal startIdx-anchored open behind doscOpen (composition seam). */
    DoscStream doscOpenInternal( double inReal[], int startIdx, int optInTimePeriod, int optInFirstPeriod, int optInSecondPeriod, int optInSignalPeriod )
    {
-      DoscStream sp = new DoscStream(this);
+      DoscStream sp = new DoscStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

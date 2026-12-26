@@ -568,9 +568,7 @@ public partial class Core
    /// </remarks>
    public sealed class VarStream
    {
-      internal Core core;
       internal int optInTimePeriod;
-      internal double optInNbDev;
       internal double shift;
       internal double periodTotal1;
       internal double periodTotal2;
@@ -588,7 +586,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal VarStream( Core core ) { this.core = core; }
+      internal VarStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -625,9 +623,7 @@ public partial class Core
 
       internal VarStream( VarStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
-         this.optInNbDev = other.optInNbDev;
          this.shift = other.shift;
          this.periodTotal1 = other.periodTotal1;
          this.periodTotal2 = other.periodTotal2;
@@ -670,7 +666,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("VAR", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("VAR", "update", nameof(inReal));
-         core.VarStepImpl(this, inReal);
+         Core.VarStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -803,7 +799,7 @@ public partial class Core
       }
    }
 
-   private void VarStepImpl( VarStream sp, double inReal )
+   private static void VarStepImpl( VarStream sp, double inReal )
    {
       double tempReal;
       double meanValue1;
@@ -1065,7 +1061,6 @@ public partial class Core
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
       sp.optInTimePeriod = optInTimePeriod;
-      sp.optInNbDev = optInNbDev;
       sp.shift = shift;
       sp.periodTotal1 = periodTotal1;
       sp.periodTotal2 = periodTotal2;
@@ -1338,7 +1333,6 @@ public partial class Core
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
       sp.optInTimePeriod = optInTimePeriod;
-      sp.optInNbDev = optInNbDev;
       sp.shift = shift;
       sp.periodTotal1 = periodTotal1;
       sp.periodTotal2 = periodTotal2;
@@ -1359,7 +1353,7 @@ public partial class Core
    /* VarOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal VarStream VarOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInNbDev, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      VarStream sp = new VarStream(this);
+      VarStream sp = new VarStream();
       RetCode retCode = VarOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDev, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1375,7 +1369,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind VarOpen (composition seam). */
    internal VarStream VarOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInNbDev )
    {
-      VarStream sp = new VarStream(this);
+      VarStream sp = new VarStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = VarOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInNbDev, out int outBegIdx, out int outNBElement, sink_outReal);
       sp.outRangeBegIdx = outBegIdx;

@@ -283,8 +283,6 @@ type SINWMAStream struct {
 	outRangeBegIdx  int32
 	optInTimePeriod int32
 	lookbackTotal   int32
-	weights_Idx     int32
-	maxIdx_weights  int32
 	winPos_j        int32
 	winCap_j        int32
 	win_j_inReal    []float64
@@ -443,7 +441,6 @@ func (c *Core) sinwmaOpenImpl(sp *SINWMAStream, inReal []float64, startIdx, optI
 	var j int32
 	var w int32
 	var weights []float64
-	var weights_Idx int32
 	var maxIdx_weights int32
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
@@ -470,8 +467,6 @@ func (c *Core) sinwmaOpenImpl(sp *SINWMAStream, inReal []float64, startIdx, optI
 		}
 		sp.optInTimePeriod = optInTimePeriod
 		sp.lookbackTotal = 0
-		sp.weights_Idx = 0
-		sp.maxIdx_weights = 0
 		sp.winPos_j = 0
 		sp.winCap_j = 1
 		sp.win_j_inReal = make([]float64, 1)
@@ -502,7 +497,6 @@ func (c *Core) sinwmaOpenImpl(sp *SINWMAStream, inReal []float64, startIdx, optI
 	}
 	weights = make([]float64, optInTimePeriod)
 	maxIdx_weights = optInTimePeriod - 1
-	weights_Idx = 0
 	norm = 0.0
 	for j = 0; j < optInTimePeriod; j += 1 {
 		weights[j] = math.Sin(float64(float64(j+1)*3.141592653589793) / float64(optInTimePeriod+1))
@@ -538,8 +532,6 @@ func (c *Core) sinwmaOpenImpl(sp *SINWMAStream, inReal []float64, startIdx, optI
 	}
 	sp.optInTimePeriod = optInTimePeriod
 	sp.lookbackTotal = lookbackTotal
-	sp.weights_Idx = weights_Idx
-	sp.maxIdx_weights = maxIdx_weights
 	sp.winPos_j = 0
 	sp.winCap_j = cap_j
 	sp.win_j_inReal = capWin_j_inReal

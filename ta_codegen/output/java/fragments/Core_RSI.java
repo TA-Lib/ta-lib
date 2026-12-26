@@ -472,7 +472,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class RsiStream {
-      private Core core;
       private int optInTimePeriod;
       private double invPeriod;
       private double prevGain;
@@ -482,7 +481,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private RsiStream( Core core ) { this.core = core; }
+      private RsiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -519,7 +518,6 @@
       }
 
       private RsiStream( RsiStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.invPeriod = other.invPeriod;
          this.prevGain = other.prevGain;
@@ -553,7 +551,7 @@
             throw failure("RSI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("RSI update", "inReal");
-         core.rsiStepImpl(this, inReal);
+         Core.rsiStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -607,9 +605,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -621,7 +617,7 @@
          return new RsiStream(this);
       }
    }
-   private void rsiStepImpl( RsiStream sp, double inReal )
+   private static void rsiStepImpl( RsiStream sp, double inReal )
    {
       double gainDelta;
       double tempValue1;
@@ -802,7 +798,7 @@
    /* rsiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    RsiStream rsiOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      RsiStream sp = new RsiStream(this);
+      RsiStream sp = new RsiStream();
       RetCode retCode = rsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -817,7 +813,7 @@
    /* Internal startIdx-anchored open behind rsiOpen (composition seam). */
    RsiStream rsiOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      RsiStream sp = new RsiStream(this);
+      RsiStream sp = new RsiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

@@ -642,8 +642,6 @@ public partial class Core
    /// </remarks>
    public sealed class FisherStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double highest;
       internal double lowest;
       internal double smoothed;
@@ -661,7 +659,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal FisherStream( Core core ) { this.core = core; }
+      internal FisherStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -698,8 +696,6 @@ public partial class Core
 
       internal FisherStream( FisherStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.highest = other.highest;
          this.lowest = other.lowest;
          this.smoothed = other.smoothed;
@@ -744,7 +740,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("FISHER", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("FISHER", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.FisherStepImpl(this, inHigh, inLow);
+         Core.FisherStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return new FisherValue(cur_outFisher, cur_outTrigger);
       }
@@ -883,7 +879,7 @@ public partial class Core
       }
    }
 
-   private void FisherStepImpl( FisherStream sp, double inHigh, double inLow )
+   private static void FisherStepImpl( FisherStream sp, double inHigh, double inLow )
    {
       double price;
       double ratio;
@@ -1157,7 +1153,6 @@ public partial class Core
          capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.highest = highest;
       sp.lowest = lowest;
       sp.smoothed = smoothed;
@@ -1178,7 +1173,7 @@ public partial class Core
    /* FisherOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal FisherStream FisherOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outFisher, Span<double> outTrigger )
    {
-      FisherStream sp = new FisherStream(this);
+      FisherStream sp = new FisherStream();
       RetCode retCode = FisherOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outFisher, outTrigger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1194,7 +1189,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind FisherOpen (composition seam). */
    internal FisherStream FisherOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod )
    {
-      FisherStream sp = new FisherStream(this);
+      FisherStream sp = new FisherStream();
       double[] sink_outFisher = new double[1];
       double[] sink_outTrigger = new double[1];
       RetCode retCode = FisherOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outFisher, sink_outTrigger, 0);

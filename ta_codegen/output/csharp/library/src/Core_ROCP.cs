@@ -396,8 +396,6 @@ public partial class Core
    /// </remarks>
    public sealed class RocpStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal int ringPos_trailingIdx;
       internal int ringCap_trailingIdx;
       internal double[] ring_trailingIdx_inReal = [];
@@ -405,7 +403,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal RocpStream( Core core ) { this.core = core; }
+      internal RocpStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -442,8 +440,6 @@ public partial class Core
 
       internal RocpStream( RocpStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_inReal = new double[other.ring_trailingIdx_inReal.Length];
@@ -476,7 +472,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("ROCP", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("ROCP", "update", nameof(inReal));
-         core.RocpStepImpl(this, inReal);
+         Core.RocpStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -525,7 +521,7 @@ public partial class Core
       }
    }
 
-   private void RocpStepImpl( RocpStream sp, double inReal )
+   private static void RocpStepImpl( RocpStream sp, double inReal )
    {
       double tempReal;
       int ringPosL_trailingIdx;
@@ -636,7 +632,6 @@ public partial class Core
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
       double[] capRing_trailingIdx_inReal = new double[allocN_trailingIdx];
       inReal.Slice(historyLen - cap_trailingIdx, cap_trailingIdx).CopyTo(capRing_trailingIdx_inReal);
-      sp.optInTimePeriod = optInTimePeriod;
       sp.ringPos_trailingIdx = 0;
       sp.ringCap_trailingIdx = cap_trailingIdx;
       sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal;
@@ -647,7 +642,7 @@ public partial class Core
    /* RocpOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal RocpStream RocpOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      RocpStream sp = new RocpStream(this);
+      RocpStream sp = new RocpStream();
       RetCode retCode = RocpOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -663,7 +658,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind RocpOpen (composition seam). */
    internal RocpStream RocpOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      RocpStream sp = new RocpStream(this);
+      RocpStream sp = new RocpStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = RocpOpenImpl(sp, inReal, startIdx + 1 < inReal.Length ? inReal.Length - 1 : startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       if( retCode == RetCode.Success ) {

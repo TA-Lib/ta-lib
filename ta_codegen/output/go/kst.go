@@ -1757,11 +1757,6 @@ func (c *Core) KST(startIdx, endIdx int, inReal []float64, optInROC1Period, optI
 //
 // A stream belongs to one goroutine; [KSTStream.Clone] forks it.
 type KSTStream struct {
-	core              *Core
-	optInROC1Period   int32
-	optInROC2Period   int32
-	optInROC3Period   int32
-	optInROC4Period   int32
 	optInSMA1Period   int32
 	optInSMA2Period   int32
 	optInSMA3Period   int32
@@ -3813,10 +3808,6 @@ func (c *Core) kstOpenImpl(sp *KSTStream, inReal []float64, startIdx, optInROC1P
 	if capCb_sigRing > historyLen+1 {
 		return InternalError
 	}
-	sp.optInROC1Period = optInROC1Period
-	sp.optInROC2Period = optInROC2Period
-	sp.optInROC3Period = optInROC3Period
-	sp.optInROC4Period = optInROC4Period
 	sp.optInSMA1Period = optInSMA1Period
 	sp.optInSMA2Period = optInSMA2Period
 	sp.optInSMA3Period = optInSMA3Period
@@ -3870,7 +3861,7 @@ func (c *Core) kstOpenImpl(sp *KSTStream, inReal []float64, startIdx, optInROC1P
 }
 
 func (c *Core) kstOpenAndFillInternal(inReal []float64, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod int32, outBegIdx, outNBElement *int32, outKST, outKSTSignal []float64) (*KSTStream, error) {
-	sp := &KSTStream{core: c}
+	sp := &KSTStream{}
 	if retCode := c.kstOpenImpl(sp, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, outKST, outKSTSignal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -3881,7 +3872,7 @@ func (c *Core) kstOpenAndFillInternal(inReal []float64, startIdx, optInROC1Perio
 }
 
 func (c *Core) kstOpenInternal(inReal []float64, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod int32) (*KSTStream, error) {
-	sp := &KSTStream{core: c}
+	sp := &KSTStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outKST [1]float64
 	var sink_outKSTSignal [1]float64

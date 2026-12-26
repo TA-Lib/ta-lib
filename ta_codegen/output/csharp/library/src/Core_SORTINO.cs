@@ -711,10 +711,8 @@ public partial class Core
    /// </remarks>
    public sealed class SortinoStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double optInMAR;
-      internal double optInAnnualization;
       internal double periodTotal;
       internal double downTotal;
       internal double absTotal;
@@ -736,7 +734,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal SortinoStream( Core core ) { this.core = core; }
+      internal SortinoStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -773,10 +771,8 @@ public partial class Core
 
       internal SortinoStream( SortinoStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.optInMAR = other.optInMAR;
-         this.optInAnnualization = other.optInAnnualization;
          this.periodTotal = other.periodTotal;
          this.downTotal = other.downTotal;
          this.absTotal = other.absTotal;
@@ -823,7 +819,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("SORTINO", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("SORTINO", "update", nameof(inReal));
-         core.SortinoStepImpl(this, inReal);
+         Core.SortinoStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -990,7 +986,7 @@ public partial class Core
       }
    }
 
-   private void SortinoStepImpl( SortinoStream sp, double inReal )
+   private static void SortinoStepImpl( SortinoStream sp, double inReal )
    {
       double windowTotal;
       double windowDown;
@@ -1335,7 +1331,6 @@ public partial class Core
       }
       sp.optInTimePeriod = optInTimePeriod;
       sp.optInMAR = optInMAR;
-      sp.optInAnnualization = optInAnnualization;
       sp.periodTotal = periodTotal;
       sp.downTotal = downTotal;
       sp.absTotal = absTotal;
@@ -1686,7 +1681,6 @@ public partial class Core
       }
       sp.optInTimePeriod = optInTimePeriod;
       sp.optInMAR = optInMAR;
-      sp.optInAnnualization = optInAnnualization;
       sp.periodTotal = periodTotal;
       sp.downTotal = downTotal;
       sp.absTotal = absTotal;
@@ -1711,7 +1705,7 @@ public partial class Core
    /* SortinoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal SortinoStream SortinoOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInMAR, double optInAnnualization, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      SortinoStream sp = new SortinoStream(this);
+      SortinoStream sp = new SortinoStream();
       RetCode retCode = SortinoOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAR, optInAnnualization, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1727,7 +1721,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind SortinoOpen (composition seam). */
    internal SortinoStream SortinoOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInMAR, double optInAnnualization )
    {
-      SortinoStream sp = new SortinoStream(this);
+      SortinoStream sp = new SortinoStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = SortinoOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInMAR, optInAnnualization, out int outBegIdx, out int outNBElement, sink_outReal);
       sp.outRangeBegIdx = outBegIdx;

@@ -513,7 +513,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class AdrStream {
-      private Core core;
       private int optInTimePeriod;
       private double periodTotal;
       private double periodReal;
@@ -530,7 +529,7 @@
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private AdrStream( Core core ) { this.core = core; }
+      private AdrStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -570,7 +569,6 @@
       }
 
       private AdrStream( AdrStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
          this.periodReal = other.periodReal;
@@ -606,7 +604,7 @@
        */
       public double update( double inHigh, double inLow ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inHigh) && Double.isFinite(inLow) ) {
-            core.adrStepImpl(this, inHigh, inLow);
+            Core.adrStepImpl(this, inHigh, inLow);
             this.outRangeCount++;
          } else {
             updateEvent(inHigh, inLow);
@@ -629,7 +627,7 @@
             throw failure("ADR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("ADR update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.adrStepImpl(this, inHigh, inLow);
+         Core.adrStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          runEvents();
       }
@@ -668,9 +666,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -704,7 +700,7 @@
       return t0 + t1 + (t2 + t3);
    }
 
-   private void adrStepImpl( AdrStream sp, double inHigh, double inLow )
+   private static void adrStepImpl( AdrStream sp, double inHigh, double inLow )
    {
       double sum;
       double range;
@@ -841,7 +837,7 @@
    /* adrOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AdrStream adrOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AdrStream sp = new AdrStream(this);
+      AdrStream sp = new AdrStream();
       RetCode retCode = adrOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -857,7 +853,7 @@
    /* Internal startIdx-anchored open behind adrOpen (composition seam). */
    AdrStream adrOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod )
    {
-      AdrStream sp = new AdrStream(this);
+      AdrStream sp = new AdrStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

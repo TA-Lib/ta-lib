@@ -457,31 +457,19 @@ func (c *Core) KSTEXT(startIdx, endIdx int, inReal []float64, optInROC1Period, o
 //
 // A stream belongs to one goroutine; [KSTEXTStream.Clone] forks it.
 type KSTEXTStream struct {
-	core              *Core
-	optInROC1Period   int32
-	optInROC2Period   int32
-	optInROC3Period   int32
-	optInROC4Period   int32
-	optInMA1Period    int32
-	optInMA2Period    int32
-	optInMA3Period    int32
-	optInMA4Period    int32
-	optInSignalPeriod int32
-	optInROCMAType    int32
-	optInSignalMAType int32
-	cur_outKST        float64
-	cur_outKSTSignal  float64
-	sub0              *ROCStream
-	sub1              *MAStream
-	sub2              *ROCStream
-	sub3              *MAStream
-	sub4              *ROCStream
-	sub5              *MAStream
-	sub6              *ROCStream
-	sub7              *MAStream
-	sub8              *MAStream
-	outRangeBegIdx    int
-	outRangeCount     int
+	cur_outKST       float64
+	cur_outKSTSignal float64
+	sub0             *ROCStream
+	sub1             *MAStream
+	sub2             *ROCStream
+	sub3             *MAStream
+	sub4             *ROCStream
+	sub5             *MAStream
+	sub6             *ROCStream
+	sub7             *MAStream
+	sub8             *MAStream
+	outRangeBegIdx   int
+	outRangeCount    int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.KSTEXT]
@@ -905,17 +893,6 @@ func (c *Core) kstextOpenImpl(sp *KSTEXTStream, inReal []float64, startIdx, optI
 	if lagNb4-*outNBElement != 0 {
 		return InternalError
 	}
-	sp.optInROC1Period = optInROC1Period
-	sp.optInROC2Period = optInROC2Period
-	sp.optInROC3Period = optInROC3Period
-	sp.optInROC4Period = optInROC4Period
-	sp.optInMA1Period = optInMA1Period
-	sp.optInMA2Period = optInMA2Period
-	sp.optInMA3Period = optInMA3Period
-	sp.optInMA4Period = optInMA4Period
-	sp.optInSignalPeriod = optInSignalPeriod
-	sp.optInROCMAType = optInROCMAType
-	sp.optInSignalMAType = optInSignalMAType
 	sp.sub0 = sub0
 	sp.sub1 = sub1
 	sp.sub2 = sub2
@@ -931,7 +908,7 @@ func (c *Core) kstextOpenImpl(sp *KSTEXTStream, inReal []float64, startIdx, optI
 }
 
 func (c *Core) kstextOpenAndFillInternal(inReal []float64, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType int32, outBegIdx, outNBElement *int32, outKST, outKSTSignal []float64) (*KSTEXTStream, error) {
-	sp := &KSTEXTStream{core: c}
+	sp := &KSTEXTStream{}
 	if retCode := c.kstextOpenImpl(sp, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outBegIdx, outNBElement, outKST, outKSTSignal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -941,7 +918,7 @@ func (c *Core) kstextOpenAndFillInternal(inReal []float64, startIdx, optInROC1Pe
 }
 
 func (c *Core) kstextOpenInternal(inReal []float64, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType int32) (*KSTEXTStream, error) {
-	sp := &KSTEXTStream{core: c}
+	sp := &KSTEXTStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outKST [1]float64
 	var sink_outKSTSignal [1]float64

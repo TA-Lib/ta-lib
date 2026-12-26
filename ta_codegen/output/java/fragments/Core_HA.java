@@ -498,7 +498,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class HaStream {
-      private Core core;
       private double haOpen;
       private double haClose;
       private double cur_outHAOpen;
@@ -508,7 +507,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private HaStream( Core core ) { this.core = core; }
+      private HaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -545,7 +544,6 @@
       }
 
       private HaStream( HaStream other ) {
-         this.core = other.core;
          this.haOpen = other.haOpen;
          this.haClose = other.haClose;
          this.cur_outHAOpen = other.cur_outHAOpen;
@@ -580,7 +578,7 @@
          requireArgument("HA update", "out", out);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("HA update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.haStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.haStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.haOpen = this.cur_outHAOpen;
          out.haHigh = this.cur_outHAHigh;
@@ -663,9 +661,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -703,7 +699,7 @@
       /** Heikin-Ashi close. */
       public double haClose;
    }
-   private void haStepImpl( HaStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void haStepImpl( HaStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double haHigh;
       double haLow;
@@ -871,7 +867,7 @@
    /* haOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    HaStream haOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outHAOpen[], double outHAHigh[], double outHALow[], double outHAClose[] )
    {
-      HaStream sp = new HaStream(this);
+      HaStream sp = new HaStream();
       RetCode retCode = haOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outHAOpen, outHAHigh, outHALow, outHAClose, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -886,7 +882,7 @@
    /* Internal startIdx-anchored open behind haOpen (composition seam). */
    HaStream haOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      HaStream sp = new HaStream(this);
+      HaStream sp = new HaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outHAOpen = new double[1];

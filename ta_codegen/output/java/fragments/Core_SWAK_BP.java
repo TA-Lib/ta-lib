@@ -453,9 +453,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class SwakBpStream {
-      private Core core;
-      private int optInTimePeriod;
-      private double optInDelta;
       private double c0;
       private double a1;
       private double a2;
@@ -467,7 +464,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SwakBpStream( Core core ) { this.core = core; }
+      private SwakBpStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -504,9 +501,6 @@
       }
 
       private SwakBpStream( SwakBpStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInDelta = other.optInDelta;
          this.c0 = other.c0;
          this.a1 = other.a1;
          this.a2 = other.a2;
@@ -542,7 +536,7 @@
             throw failure("SWAK_BP update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SWAK_BP update", "inReal");
-         core.swakBpStepImpl(this, inReal);
+         Core.swakBpStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -588,9 +582,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -602,7 +594,7 @@
          return new SwakBpStream(this);
       }
    }
-   private void swakBpStepImpl( SwakBpStream sp, double inReal )
+   private static void swakBpStepImpl( SwakBpStream sp, double inReal )
    {
       double x0;
       double y;
@@ -732,8 +724,6 @@
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInDelta = optInDelta;
       sp.c0 = c0;
       sp.a1 = a1;
       sp.a2 = a2;
@@ -747,7 +737,7 @@
    /* swakBpOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SwakBpStream swakBpOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInDelta, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SwakBpStream sp = new SwakBpStream(this);
+      SwakBpStream sp = new SwakBpStream();
       RetCode retCode = swakBpOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInDelta, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -762,7 +752,7 @@
    /* Internal startIdx-anchored open behind swakBpOpen (composition seam). */
    SwakBpStream swakBpOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInDelta )
    {
-      SwakBpStream sp = new SwakBpStream(this);
+      SwakBpStream sp = new SwakBpStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

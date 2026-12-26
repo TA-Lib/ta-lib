@@ -141,7 +141,6 @@ func (c *Core) PVT(startIdx, endIdx int, inClose, inVolume, outReal []float64) (
 //
 // A stream belongs to one goroutine; [PVTStream.Clone] forks it.
 type PVTStream struct {
-	core           *Core
 	prevClose      float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -257,7 +256,7 @@ func (c *Core) pvtOpenImpl(sp *PVTStream, inClose, inVolume []float64, startIdx 
 }
 
 func (c *Core) pvtOpenAndFillInternal(inClose, inVolume []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*PVTStream, error) {
-	sp := &PVTStream{core: c}
+	sp := &PVTStream{}
 	if retCode := c.pvtOpenImpl(sp, inClose, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -267,7 +266,7 @@ func (c *Core) pvtOpenAndFillInternal(inClose, inVolume []float64, startIdx int3
 }
 
 func (c *Core) pvtOpenInternal(inClose, inVolume []float64, startIdx int32) (*PVTStream, error) {
-	sp := &PVTStream{core: c}
+	sp := &PVTStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.pvtOpenImpl(sp, inClose, inVolume, startIdx, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

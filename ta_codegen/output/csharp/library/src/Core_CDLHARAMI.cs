@@ -567,7 +567,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdlharamiStream
    {
-      internal Core core;
       internal double BodyShortPeriodTotal;
       internal double BodyLongPeriodTotal;
       internal double lag1_inOpen;
@@ -590,7 +589,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdlharamiStream( Core core ) { this.core = core; }
+      internal CdlharamiStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -627,7 +626,6 @@ public partial class Core
 
       internal CdlharamiStream( CdlharamiStream other )
       {
-         this.core = other.core;
          this.BodyShortPeriodTotal = other.BodyShortPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
@@ -679,7 +677,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLHARAMI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLHARAMI", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdlharamiStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdlharamiStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -752,7 +750,7 @@ public partial class Core
       }
    }
 
-   private void CdlharamiStepImpl( CdlharamiStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdlharamiStepImpl( CdlharamiStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_BodyShortTrailingIdx;
@@ -1338,7 +1336,7 @@ public partial class Core
    /* CdlharamiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdlharamiStream CdlharamiOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdlharamiStream sp = new CdlharamiStream(this);
+      CdlharamiStream sp = new CdlharamiStream();
       RetCode retCode = CdlharamiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1354,7 +1352,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdlharamiOpen (composition seam). */
    internal CdlharamiStream CdlharamiOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdlharamiStream sp = new CdlharamiStream(this);
+      CdlharamiStream sp = new CdlharamiStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdlharamiOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

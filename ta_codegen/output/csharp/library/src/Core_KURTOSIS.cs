@@ -631,8 +631,6 @@ public partial class Core
    /// </remarks>
    public sealed class KurtosisStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double shift;
       internal double total1;
       internal double total2;
@@ -656,7 +654,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal KurtosisStream( Core core ) { this.core = core; }
+      internal KurtosisStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -693,8 +691,6 @@ public partial class Core
 
       internal KurtosisStream( KurtosisStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.shift = other.shift;
          this.total1 = other.total1;
          this.total2 = other.total2;
@@ -743,7 +739,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("KURTOSIS", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("KURTOSIS", "update", nameof(inReal));
-         core.KurtosisStepImpl(this, inReal);
+         Core.KurtosisStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -898,7 +894,7 @@ public partial class Core
       }
    }
 
-   private void KurtosisStepImpl( KurtosisStream sp, double inReal )
+   private static void KurtosisStepImpl( KurtosisStream sp, double inReal )
    {
       double tempReal;
       double dev;
@@ -1212,7 +1208,6 @@ public partial class Core
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.shift = shift;
       sp.total1 = total1;
       sp.total2 = total2;
@@ -1535,7 +1530,6 @@ public partial class Core
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.shift = shift;
       sp.total1 = total1;
       sp.total2 = total2;
@@ -1562,7 +1556,7 @@ public partial class Core
    /* KurtosisOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal KurtosisStream KurtosisOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      KurtosisStream sp = new KurtosisStream(this);
+      KurtosisStream sp = new KurtosisStream();
       RetCode retCode = KurtosisOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1578,7 +1572,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind KurtosisOpen (composition seam). */
    internal KurtosisStream KurtosisOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      KurtosisStream sp = new KurtosisStream(this);
+      KurtosisStream sp = new KurtosisStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = KurtosisOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal);
       sp.outRangeBegIdx = outBegIdx;

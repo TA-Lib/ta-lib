@@ -541,7 +541,7 @@ static void TA_COPPOCK_ReleaseImpl( struct TA_COPPOCK_Stream *sp )
 }
 
 /* Private function, not in public API. */
-static void TA_COPPOCK_StepImpl( struct TA_COPPOCK_Stream *sp, double inReal, double *outReal )
+static TA_STEP_INLINE void TA_COPPOCK_StepImpl( struct TA_COPPOCK_Stream *sp, double inReal, double *outReal )
 {
    int q;
    int ringWalk;

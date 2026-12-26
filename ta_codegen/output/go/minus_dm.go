@@ -293,7 +293,6 @@ func (c *Core) MINUS_DM(startIdx, endIdx int, inHigh, inLow []float64, optInTime
 //
 // A stream belongs to one goroutine; [MINUS_DMStream.Clone] forks it.
 type MINUS_DMStream struct {
-	core            *Core
 	optInTimePeriod int32
 	prevHigh        float64
 	prevLow         float64
@@ -595,7 +594,7 @@ func (c *Core) minusDmOpenImpl(sp *MINUS_DMStream, inHigh, inLow []float64, star
 }
 
 func (c *Core) minusDmOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*MINUS_DMStream, error) {
-	sp := &MINUS_DMStream{core: c}
+	sp := &MINUS_DMStream{}
 	if retCode := c.minusDmOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -605,7 +604,7 @@ func (c *Core) minusDmOpenAndFillInternal(inHigh, inLow []float64, startIdx, opt
 }
 
 func (c *Core) minusDmOpenInternal(inHigh, inLow []float64, startIdx, optInTimePeriod int32) (*MINUS_DMStream, error) {
-	sp := &MINUS_DMStream{core: c}
+	sp := &MINUS_DMStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.minusDmOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

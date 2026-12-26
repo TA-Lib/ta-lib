@@ -375,11 +375,9 @@ func (c *Core) CE(startIdx, endIdx int, inHigh, inLow, inClose []float64, optInT
 //
 // A stream belongs to one goroutine; [CEStream.Clone] forks it.
 type CEStream struct {
-	core             *Core
 	lag1_inClose     float64
 	outRangeBegIdx   int
 	outRangeCount    int
-	optInTimePeriod  int32
 	optInMultiplier  float64
 	lastP            int32
 	prevATR          float64
@@ -389,8 +387,6 @@ type CEStream struct {
 	llPre            float64
 	hhBuf_Idx        int32
 	maxIdx_hhBuf     int32
-	llBuf_Idx        int32
-	maxIdx_llBuf     int32
 	cb_hhBuf         []float64
 	cb_llBuf         []float64
 	cur_outRealLong  float64
@@ -575,7 +571,6 @@ func (c *Core) ceOpenImpl(sp *CEStream, inHigh, inLow, inClose []float64, startI
 	var hhBuf_Idx int32
 	var maxIdx_hhBuf int32
 	var llBuf []float64
-	var llBuf_Idx int32
 	var maxIdx_llBuf int32
 	var i int32
 	var ip int32
@@ -644,7 +639,6 @@ func (c *Core) ceOpenImpl(sp *CEStream, inHigh, inLow, inClose []float64, startI
 	}
 	llBuf = make([]float64, optInTimePeriod)
 	maxIdx_llBuf = optInTimePeriod - 1
-	llBuf_Idx = 0
 	lastP = optInTimePeriod - 1
 	wBeta = float64(optInTimePeriod-1) / float64(optInTimePeriod)
 	wAlpha = 1.0 - wBeta
@@ -785,7 +779,6 @@ func (c *Core) ceOpenImpl(sp *CEStream, inHigh, inLow, inClose []float64, startI
 	if capCb_llBuf > historyLen+1 {
 		return InternalError
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.optInMultiplier = optInMultiplier
 	sp.lastP = lastP
 	sp.prevATR = prevATR
@@ -795,8 +788,6 @@ func (c *Core) ceOpenImpl(sp *CEStream, inHigh, inLow, inClose []float64, startI
 	sp.llPre = llPre
 	sp.hhBuf_Idx = hhBuf_Idx
 	sp.maxIdx_hhBuf = maxIdx_hhBuf
-	sp.llBuf_Idx = llBuf_Idx
-	sp.maxIdx_llBuf = maxIdx_llBuf
 	sp.lag1_inClose = inClose[historyLen-1]
 	sp.cb_hhBuf = hhBuf
 	sp.cb_llBuf = llBuf
@@ -806,7 +797,7 @@ func (c *Core) ceOpenImpl(sp *CEStream, inHigh, inLow, inClose []float64, startI
 }
 
 func (c *Core) ceOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, optInMultiplier float64, outBegIdx, outNBElement *int32, outRealLong, outRealShort []float64) (*CEStream, error) {
-	sp := &CEStream{core: c}
+	sp := &CEStream{}
 	if retCode := c.ceOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outRealLong, outRealShort, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -816,7 +807,7 @@ func (c *Core) ceOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx,
 }
 
 func (c *Core) ceOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, optInMultiplier float64) (*CEStream, error) {
-	sp := &CEStream{core: c}
+	sp := &CEStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outRealLong [1]float64
 	var sink_outRealShort [1]float64

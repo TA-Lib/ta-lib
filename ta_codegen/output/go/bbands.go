@@ -51,6 +51,9 @@ func (c *Core) bbandsImpl(startIdx, endIdx int32, inReal []float64, optInTimePer
 	var i int32
 	var maBegIdx int32
 	var shiftIdx int32
+	var firstIdx int32
+	var j int32
+	var pairStep int32
 	var tempReal float64
 	var tempReal2 float64
 	var tempBuffer1 []float64
@@ -203,24 +206,24 @@ func (c *Core) bbandsImpl(startIdx, endIdx int32, inReal []float64, optInTimePer
 		}
 		if optInNbDevUp == optInNbDevDn {
 			i = 0
-			if _n5 := int(*outNBElement) - int(i); _n5 > 0 {
-				_r7 := outRealUpperBand[i:][:_n5]
-				for _k6 := range _r7 {
-					tempReal = float64(tempBuffer2[i+int32(_k6)] * optInNbDevUp)
-					tempReal2 = outRealMiddleBand[i+int32(_k6)]
-					outRealLowerBand[i+int32(_k6)] = tempReal2 - tempReal
-					_r7[_k6] = tempReal2 + tempReal
+			if _n4 := int(*outNBElement) - int(i); _n4 > 0 {
+				_r6 := outRealLowerBand[i:][:_n4]
+				for _k5 := range _r6 {
+					tempReal = float64(tempBuffer2[i+int32(_k5)] * optInNbDevUp)
+					tempReal2 = outRealMiddleBand[i+int32(_k5)]
+					_r6[_k5] = tempReal2 - tempReal
+					outRealUpperBand[i+int32(_k5)] = tempReal2 + tempReal
 				}
 			}
 		} else {
 			i = 0
-			if _n8 := int(*outNBElement) - int(i); _n8 > 0 {
-				_r10 := outRealUpperBand[i:][:_n8]
-				for _k9 := range _r10 {
-					tempReal = tempBuffer2[i+int32(_k9)]
-					tempReal2 = outRealMiddleBand[i+int32(_k9)]
-					outRealLowerBand[i+int32(_k9)] = tempReal2 - float64(tempReal*optInNbDevDn)
-					_r10[_k9] = math.FMA(tempReal, optInNbDevUp, tempReal2)
+			if _n7 := int(*outNBElement) - int(i); _n7 > 0 {
+				_r9 := outRealLowerBand[i:][:_n7]
+				for _k8 := range _r9 {
+					tempReal = tempBuffer2[i+int32(_k8)]
+					tempReal2 = outRealMiddleBand[i+int32(_k8)]
+					_r9[_k8] = tempReal2 - float64(tempReal*optInNbDevDn)
+					outRealUpperBand[i+int32(_k8)] = math.FMA(tempReal, optInNbDevUp, tempReal2)
 				}
 			}
 		}
@@ -232,117 +235,149 @@ func (c *Core) bbandsImpl(startIdx, endIdx int32, inReal []float64, optInTimePer
 		return Success
 	}
 	if startIdx >= c.stddevLookback(optInTimePeriod, 1.0) || c.maLookback(optInTimePeriod, optInMAType) >= c.stddevLookback(optInTimePeriod, 1.0) {
-		if sameStart(inReal, outRealMiddleBand) {
-			_X11, _E11 := c.MA(int(startIdx), int(endIdx), inReal, int(optInTimePeriod), MAType(optInMAType), outRealLowerBand)
-			if _E11 != nil {
-				return _E11.(RetCode)
-			}
-			*outBegIdx = int32(_X11.BegIdx)
-			*outNBElement = int32(_X11.NBElement)
-			retCode = Success
-			if *outNBElement == 0 {
-				*outNBElement = 0
-				return retCode
-			}
-			_X12, _E12 := c.STDDEV(int(*outBegIdx), int(endIdx), inReal, int(optInTimePeriod), 1.0, outRealUpperBand)
-			if _E12 != nil {
-				return _E12.(RetCode)
-			}
-			*outBegIdx = int32(_X12.BegIdx)
-			*outNBElement = int32(_X12.NBElement)
-			retCode = Success
-			copy(outRealMiddleBand, outRealLowerBand[:*outNBElement])
+		if sameStart(inReal, outRealUpperBand) {
+			tempBuffer1 = outRealMiddleBand
+			tempBuffer2 = outRealLowerBand
+		} else if sameStart(inReal, outRealMiddleBand) {
+			tempBuffer1 = outRealLowerBand
+			tempBuffer2 = outRealUpperBand
 		} else {
-			_X13, _E13 := c.MA(int(startIdx), int(endIdx), inReal, int(optInTimePeriod), MAType(optInMAType), outRealMiddleBand)
-			if _E13 != nil {
-				return _E13.(RetCode)
+			tempBuffer1 = outRealMiddleBand
+			tempBuffer2 = outRealUpperBand
+		}
+		_X10, _E10 := c.MA(int(startIdx), int(endIdx), inReal, int(optInTimePeriod), MAType(optInMAType), tempBuffer1)
+		if _E10 != nil {
+			return _E10.(RetCode)
+		}
+		*outBegIdx = int32(_X10.BegIdx)
+		*outNBElement = int32(_X10.NBElement)
+		retCode = Success
+		if *outNBElement == 0 {
+			*outNBElement = 0
+			return retCode
+		}
+		_X11, _E11 := c.STDDEV(int(*outBegIdx), int(endIdx), inReal, int(optInTimePeriod), 1.0, tempBuffer2)
+		if _E11 != nil {
+			return _E11.(RetCode)
+		}
+		*outBegIdx = int32(_X11.BegIdx)
+		*outNBElement = int32(_X11.NBElement)
+		retCode = Success
+		firstIdx = *outBegIdx
+		pairStep = optInTimePeriod - 1
+		i = 0
+		for i < *outNBElement {
+			if inReal[firstIdx+i] == inReal[firstIdx+i-1] {
+				for j = i; j < *outNBElement && (j < i+pairStep || tempBuffer2[j] <= 0.0); j += 1 {
+					if tempBuffer2[j] <= 0.0 && math.Abs(tempBuffer1[j]-inReal[firstIdx+j]) <= float64(4e-12*math.Abs(inReal[firstIdx+j])) {
+						tempBuffer1[j] = inReal[firstIdx+j]
+					}
+				}
+				i = j
+			} else {
+				i += pairStep
 			}
-			*outBegIdx = int32(_X13.BegIdx)
-			*outNBElement = int32(_X13.NBElement)
-			retCode = Success
-			if *outNBElement == 0 {
-				*outNBElement = 0
-				return retCode
-			}
-			_X14, _E14 := c.STDDEV(int(*outBegIdx), int(endIdx), inReal, int(optInTimePeriod), 1.0, outRealUpperBand)
-			if _E14 != nil {
-				return _E14.(RetCode)
-			}
-			*outBegIdx = int32(_X14.BegIdx)
-			*outNBElement = int32(_X14.NBElement)
-			retCode = Success
+		}
+		if !sameStart(tempBuffer1, outRealMiddleBand) {
+			copy(outRealMiddleBand, tempBuffer1[:*outNBElement])
+		}
+		if !sameStart(tempBuffer2, outRealUpperBand) {
+			copy(outRealUpperBand, tempBuffer2[:*outNBElement])
 		}
 		if optInNbDevUp == optInNbDevDn {
 			i = 0
-			if _n15 := int(*outNBElement) - int(i); _n15 > 0 {
-				_r17 := outRealUpperBand[i:][:_n15]
-				for _k16 := range _r17 {
-					tempReal = float64(_r17[_k16] * optInNbDevUp)
-					tempReal2 = outRealMiddleBand[i+int32(_k16)]
-					_r17[_k16] = tempReal2 + tempReal
-					outRealLowerBand[i+int32(_k16)] = tempReal2 - tempReal
+			if _n12 := int(*outNBElement) - int(i); _n12 > 0 {
+				_r14 := outRealLowerBand[i:][:_n12]
+				for _k13 := range _r14 {
+					tempReal = float64(outRealUpperBand[i+int32(_k13)] * optInNbDevUp)
+					tempReal2 = outRealMiddleBand[i+int32(_k13)]
+					outRealUpperBand[i+int32(_k13)] = tempReal2 + tempReal
+					_r14[_k13] = tempReal2 - tempReal
 				}
 			}
 		} else {
 			i = 0
-			if _n18 := int(*outNBElement) - int(i); _n18 > 0 {
-				_r20 := outRealUpperBand[i:][:_n18]
-				for _k19 := range _r20 {
-					tempReal = _r20[_k19]
-					tempReal2 = outRealMiddleBand[i+int32(_k19)]
-					_r20[_k19] = math.FMA(tempReal, optInNbDevUp, tempReal2)
-					outRealLowerBand[i+int32(_k19)] = tempReal2 - float64(tempReal*optInNbDevDn)
+			if _n15 := int(*outNBElement) - int(i); _n15 > 0 {
+				_r17 := outRealLowerBand[i:][:_n15]
+				for _k16 := range _r17 {
+					tempReal = outRealUpperBand[i+int32(_k16)]
+					tempReal2 = outRealMiddleBand[i+int32(_k16)]
+					outRealUpperBand[i+int32(_k16)] = math.FMA(tempReal, optInNbDevUp, tempReal2)
+					_r17[_k16] = tempReal2 - float64(tempReal*optInNbDevDn)
 				}
 			}
 		}
 		return Success
 	}
-	tempBuffer1 = make([]float64, endIdx-startIdx+1)
-	_X21, _E21 := c.MA(int(startIdx), int(endIdx), inReal, int(optInTimePeriod), MAType(optInMAType), tempBuffer1)
-	if _E21 != nil {
-		return _E21.(RetCode)
+	if sameStart(inReal, outRealUpperBand) {
+		tempBuffer2 = outRealLowerBand
+	} else {
+		tempBuffer2 = outRealUpperBand
 	}
-	*outBegIdx = int32(_X21.BegIdx)
-	*outNBElement = int32(_X21.NBElement)
+	tempBuffer1 = make([]float64, endIdx-startIdx+1)
+	_X18, _E18 := c.MA(int(startIdx), int(endIdx), inReal, int(optInTimePeriod), MAType(optInMAType), tempBuffer1)
+	if _E18 != nil {
+		return _E18.(RetCode)
+	}
+	*outBegIdx = int32(_X18.BegIdx)
+	*outNBElement = int32(_X18.NBElement)
 	retCode = Success
 	if *outNBElement == 0 {
 		*outNBElement = 0
 		return retCode
 	}
 	maBegIdx = *outBegIdx
-	_X22, _E22 := c.STDDEV(int(*outBegIdx), int(endIdx), inReal, int(optInTimePeriod), 1.0, outRealUpperBand)
-	if _E22 != nil {
-		return _E22.(RetCode)
+	_X19, _E19 := c.STDDEV(int(*outBegIdx), int(endIdx), inReal, int(optInTimePeriod), 1.0, tempBuffer2)
+	if _E19 != nil {
+		return _E19.(RetCode)
 	}
-	*outBegIdx = int32(_X22.BegIdx)
-	*outNBElement = int32(_X22.NBElement)
+	*outBegIdx = int32(_X19.BegIdx)
+	*outNBElement = int32(_X19.NBElement)
 	retCode = Success
 	if *outBegIdx > maBegIdx {
 		shiftIdx = *outBegIdx - maBegIdx
 	} else {
 		shiftIdx = 0
 	}
+	firstIdx = *outBegIdx
+	pairStep = optInTimePeriod - 1
+	i = 0
+	for i < *outNBElement {
+		if inReal[firstIdx+i] == inReal[firstIdx+i-1] {
+			for j = i; j < *outNBElement && (j < i+pairStep || tempBuffer2[j] <= 0.0); j += 1 {
+				if tempBuffer2[j] <= 0.0 && math.Abs(tempBuffer1[j+shiftIdx]-inReal[firstIdx+j]) <= float64(4e-12*math.Abs(inReal[firstIdx+j])) {
+					tempBuffer1[j+shiftIdx] = inReal[firstIdx+j]
+				}
+			}
+			i = j
+		} else {
+			i += pairStep
+		}
+	}
 	copy(outRealMiddleBand, tempBuffer1[shiftIdx:shiftIdx+*outNBElement])
+	if !sameStart(tempBuffer2, outRealUpperBand) {
+		copy(outRealUpperBand, tempBuffer2[:*outNBElement])
+	}
 	if optInNbDevUp == optInNbDevDn {
 		i = 0
-		if _n23 := int(*outNBElement) - int(i); _n23 > 0 {
-			_r25 := outRealUpperBand[i:][:_n23]
-			for _k24 := range _r25 {
-				tempReal = float64(_r25[_k24] * optInNbDevUp)
-				tempReal2 = outRealMiddleBand[i+int32(_k24)]
-				_r25[_k24] = tempReal2 + tempReal
-				outRealLowerBand[i+int32(_k24)] = tempReal2 - tempReal
+		if _n20 := int(*outNBElement) - int(i); _n20 > 0 {
+			_r22 := outRealLowerBand[i:][:_n20]
+			for _k21 := range _r22 {
+				tempReal = float64(outRealUpperBand[i+int32(_k21)] * optInNbDevUp)
+				tempReal2 = outRealMiddleBand[i+int32(_k21)]
+				outRealUpperBand[i+int32(_k21)] = tempReal2 + tempReal
+				_r22[_k21] = tempReal2 - tempReal
 			}
 		}
 	} else {
 		i = 0
-		if _n26 := int(*outNBElement) - int(i); _n26 > 0 {
-			_r28 := outRealUpperBand[i:][:_n26]
-			for _k27 := range _r28 {
-				tempReal = _r28[_k27]
-				tempReal2 = outRealMiddleBand[i+int32(_k27)]
-				_r28[_k27] = math.FMA(tempReal, optInNbDevUp, tempReal2)
-				outRealLowerBand[i+int32(_k27)] = tempReal2 - float64(tempReal*optInNbDevDn)
+		if _n23 := int(*outNBElement) - int(i); _n23 > 0 {
+			_r25 := outRealLowerBand[i:][:_n23]
+			for _k24 := range _r25 {
+				tempReal = outRealUpperBand[i+int32(_k24)]
+				tempReal2 = outRealMiddleBand[i+int32(_k24)]
+				outRealUpperBand[i+int32(_k24)] = math.FMA(tempReal, optInNbDevUp, tempReal2)
+				_r25[_k24] = tempReal2 - float64(tempReal*optInNbDevDn)
 			}
 		}
 	}
@@ -418,13 +453,12 @@ func bbandsImplRun1(inReal []float64, _invPeriod float64, tempBuffer1 []float64,
 			_tempReal = float64(_tempReal * _tempReal)
 			varTotal2 -= _tempReal
 		}
-		var _T4 float64
 		if variance != 0.0 {
-			_T4 = math.Sqrt(variance)
+			tempBuffer2[_outIdx] = math.Sqrt(variance)
 		} else {
-			_T4 = 0.0
+			tempBuffer2[_outIdx] = 0.0
+			tempBuffer1[_outIdx] = inReal[_i]
 		}
-		tempBuffer2[_outIdx] = _T4
 		_outIdx += 1
 		_i += 1
 		if !(_i <= _runEndIdx) {
@@ -545,6 +579,8 @@ func (c *Core) BBANDS(startIdx, endIdx int, inReal []float64, optInTimePeriod in
 	return OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }
 
+// Using bbands_ALT2 for TA_ALT={STREAM,ALL_LANGUAGES}
+
 // BBANDSStream is a live BBANDS over a growing series: [BBANDSStream.Update]
 // takes each new closed bar and returns the values [Core.BBANDS] computes at
 // that bar over the same series. Open one with [Core.BBANDSOpen] or
@@ -552,14 +588,12 @@ func (c *Core) BBANDS(startIdx, endIdx int, inReal []float64, optInTimePeriod in
 //
 // A stream belongs to one goroutine; [BBANDSStream.Clone] forks it.
 type BBANDSStream struct {
-	core                  *Core
-	optInTimePeriod       int32
 	optInNbDevUp          float64
 	optInNbDevDn          float64
-	optInMAType           int32
 	cur_outRealUpperBand  float64
 	cur_outRealMiddleBand float64
 	cur_outRealLowerBand  float64
+	isSma                 int32
 	sub0                  *MAStream
 	sub1                  *STDDEVStream
 	outRangeBegIdx        int
@@ -597,11 +631,12 @@ func (sp *BBANDSStream) Update(inReal float64) (float64, float64, float64, error
 	}
 	var tempReal float64
 	var tempReal2 float64
-	var cur_tempBuffer1 float64
+	var cur_tempMA float64
 	var cur_outRealUpperBand float64
+	var cur_outRealMiddleBand float64
 	var cur_outRealLowerBand float64
 	var subErr error
-	cur_tempBuffer1, subErr = sp.sub0.Update(inReal)
+	cur_tempMA, subErr = sp.sub0.Update(inReal)
 	if subErr != nil {
 		return 0, 0, 0, subErr
 	}
@@ -609,19 +644,25 @@ func (sp *BBANDSStream) Update(inReal float64) (float64, float64, float64, error
 	if subErr != nil {
 		return 0, 0, 0, subErr
 	}
+	isSma := sp.isSma
+	tempReal2 = cur_tempMA
+	if cur_outRealUpperBand <= 0.0 && (isSma != 0 || math.Abs(tempReal2-inReal) <= float64(4e-12*math.Abs(inReal))) {
+		tempReal2 = inReal
+	}
+	cur_outRealMiddleBand = tempReal2
 	if sp.optInNbDevUp == sp.optInNbDevDn {
 		tempReal = float64(cur_outRealUpperBand * sp.optInNbDevUp)
-		tempReal2 = cur_tempBuffer1
+		tempReal2 = cur_outRealMiddleBand
 		cur_outRealUpperBand = tempReal2 + tempReal
 		cur_outRealLowerBand = tempReal2 - tempReal
 	} else {
 		tempReal = cur_outRealUpperBand
-		tempReal2 = cur_tempBuffer1
+		tempReal2 = cur_outRealMiddleBand
 		cur_outRealUpperBand = math.FMA(tempReal, sp.optInNbDevUp, tempReal2)
 		cur_outRealLowerBand = tempReal2 - float64(tempReal*sp.optInNbDevDn)
 	}
 	sp.cur_outRealUpperBand = cur_outRealUpperBand
-	sp.cur_outRealMiddleBand = cur_tempBuffer1
+	sp.cur_outRealMiddleBand = cur_outRealMiddleBand
 	sp.cur_outRealLowerBand = cur_outRealLowerBand
 	sp.outRangeCount++
 	return sp.cur_outRealUpperBand, sp.cur_outRealMiddleBand, sp.cur_outRealLowerBand, nil
@@ -635,12 +676,12 @@ func (sp *BBANDSStream) Peek(inReal float64) (float64, float64, float64, error) 
 	}
 	var tempReal float64
 	var tempReal2 float64
-	var cur_tempBuffer1 float64
+	var cur_tempMA float64
 	var cur_outRealUpperBand float64
-	var cur_outRealLowerBand float64
 	var cur_outRealMiddleBand float64
+	var cur_outRealLowerBand float64
 	var subErr error
-	cur_tempBuffer1, subErr = sp.sub0.Peek(inReal)
+	cur_tempMA, subErr = sp.sub0.Peek(inReal)
 	if subErr != nil {
 		return 0, 0, 0, subErr
 	}
@@ -648,18 +689,23 @@ func (sp *BBANDSStream) Peek(inReal float64) (float64, float64, float64, error) 
 	if subErr != nil {
 		return 0, 0, 0, subErr
 	}
+	isSma := sp.isSma
+	tempReal2 = cur_tempMA
+	if cur_outRealUpperBand <= 0.0 && (isSma != 0 || math.Abs(tempReal2-inReal) <= float64(4e-12*math.Abs(inReal))) {
+		tempReal2 = inReal
+	}
+	cur_outRealMiddleBand = tempReal2
 	if sp.optInNbDevUp == sp.optInNbDevDn {
 		tempReal = float64(cur_outRealUpperBand * sp.optInNbDevUp)
-		tempReal2 = cur_tempBuffer1
+		tempReal2 = cur_outRealMiddleBand
 		cur_outRealUpperBand = tempReal2 + tempReal
 		cur_outRealLowerBand = tempReal2 - tempReal
 	} else {
 		tempReal = cur_outRealUpperBand
-		tempReal2 = cur_tempBuffer1
+		tempReal2 = cur_outRealMiddleBand
 		cur_outRealUpperBand = math.FMA(tempReal, sp.optInNbDevUp, tempReal2)
 		cur_outRealLowerBand = tempReal2 - float64(tempReal*sp.optInNbDevDn)
 	}
-	cur_outRealMiddleBand = cur_tempBuffer1
 	return cur_outRealUpperBand, cur_outRealMiddleBand, cur_outRealLowerBand, nil
 }
 
@@ -680,11 +726,14 @@ func (sp *BBANDSStream) Clone() *BBANDSStream {
 
 func (c *Core) bbandsOpenImpl(sp *BBANDSStream, inReal []float64, startIdx, optInTimePeriod int32, optInNbDevUp, optInNbDevDn float64, optInMAType int32, outBegIdx, outNBElement *int32, outRealUpperBand, outRealMiddleBand, outRealLowerBand []float64, outStride int32) RetCode {
 	var i int32
+	var firstIdx int32
 	var maBegIdx int32
-	var shiftIdx int32
+	var maNbElement int32
+	var offset int32
+	var isSma int32
 	var tempReal float64
 	var tempReal2 float64
-	var tempBuffer1 []float64
+	var tempMA []float64
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -736,39 +785,30 @@ func (c *Core) bbandsOpenImpl(sp *BBANDSStream, inReal []float64, startIdx, optI
 	} else {
 		sc_outRealLowerBand = make([]float64, historyLen)
 	}
-	lagNb0 := int32(0)
 	if c.bbandsLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType) > endIdx {
 		*outBegIdx = 0
 		*outNBElement = 0
 		return InsufficientHistory
 	}
-	tempBuffer1 = make([]float64, endIdx-startIdx+1)
-	sub0, _E0 := c.maOpenAndFillInternal(inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, tempBuffer1)
+	tempMA = make([]float64, endIdx-startIdx+1)
+	sub0, _E0 := c.maOpenAndFillInternal(inReal, startIdx, optInTimePeriod, optInMAType, &maBegIdx, &maNbElement, tempMA)
 	if _E0 != nil {
 		return _E0.(RetCode)
 	}
-	if *outNBElement == 0 {
-		*outNBElement = 0
-		return InsufficientHistory
-	}
-	lagNb0 = *outNBElement
-	maBegIdx = *outBegIdx
-	sub1, _E1 := c.stddevOpenAndFillInternal(inReal, *outBegIdx, optInTimePeriod, 1.0, outBegIdx, outNBElement, sc_outRealUpperBand)
+	sub1, _E1 := c.stddevOpenAndFillInternal(inReal, maBegIdx, optInTimePeriod, 1.0, outBegIdx, outNBElement, sc_outRealUpperBand)
 	if _E1 != nil {
 		return _E1.(RetCode)
 	}
-	if *outBegIdx > maBegIdx {
-		shiftIdx = *outBegIdx - maBegIdx
-	} else {
-		shiftIdx = 0
+	offset = maNbElement - *outNBElement
+	firstIdx = *outBegIdx
+	isSma = b2i(optInMAType == int32(MATypeSMA))
+	for i = 0; i < *outNBElement; i += 1 {
+		tempReal2 = tempMA[i+offset]
+		if sc_outRealUpperBand[i] <= 0.0 && (isSma != 0 || math.Abs(tempReal2-inReal[firstIdx+i]) <= float64(4e-12*math.Abs(inReal[firstIdx+i]))) {
+			tempReal2 = inReal[firstIdx+i]
+		}
+		sc_outRealMiddleBand[i] = tempReal2
 	}
-	if *outNBElement < 1 {
-		return InsufficientHistory
-	}
-	if lagNb0-shiftIdx-*outNBElement != 0 {
-		return InternalError
-	}
-	copy(sc_outRealMiddleBand, tempBuffer1[shiftIdx:shiftIdx+*outNBElement])
 	if optInNbDevUp == optInNbDevDn {
 		for i = 0; i < *outNBElement; i += 1 {
 			tempReal = float64(sc_outRealUpperBand[i] * optInNbDevUp)
@@ -787,12 +827,11 @@ func (c *Core) bbandsOpenImpl(sp *BBANDSStream, inReal []float64, startIdx, optI
 	if *outNBElement < 1 {
 		return InsufficientHistory
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.optInNbDevUp = optInNbDevUp
 	sp.optInNbDevDn = optInNbDevDn
-	sp.optInMAType = optInMAType
 	sp.sub0 = sub0
 	sp.sub1 = sub1
+	sp.isSma = isSma
 	sp.cur_outRealUpperBand = sc_outRealUpperBand[*outNBElement-1]
 	sp.cur_outRealMiddleBand = sc_outRealMiddleBand[*outNBElement-1]
 	sp.cur_outRealLowerBand = sc_outRealLowerBand[*outNBElement-1]
@@ -800,7 +839,7 @@ func (c *Core) bbandsOpenImpl(sp *BBANDSStream, inReal []float64, startIdx, optI
 }
 
 func (c *Core) bbandsOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, optInNbDevUp, optInNbDevDn float64, optInMAType int32, outBegIdx, outNBElement *int32, outRealUpperBand, outRealMiddleBand, outRealLowerBand []float64) (*BBANDSStream, error) {
-	sp := &BBANDSStream{core: c}
+	sp := &BBANDSStream{}
 	if retCode := c.bbandsOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -810,7 +849,7 @@ func (c *Core) bbandsOpenAndFillInternal(inReal []float64, startIdx, optInTimePe
 }
 
 func (c *Core) bbandsOpenInternal(inReal []float64, startIdx, optInTimePeriod int32, optInNbDevUp, optInNbDevDn float64, optInMAType int32) (*BBANDSStream, error) {
-	sp := &BBANDSStream{core: c}
+	sp := &BBANDSStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outRealUpperBand [1]float64
 	var sink_outRealMiddleBand [1]float64

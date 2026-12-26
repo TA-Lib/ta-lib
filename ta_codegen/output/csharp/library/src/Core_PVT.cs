@@ -343,14 +343,13 @@ public partial class Core
    /// </remarks>
    public sealed class PvtStream
    {
-      internal Core core;
       internal double prevPVT;
       internal double prevClose;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal PvtStream( Core core ) { this.core = core; }
+      internal PvtStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -387,7 +386,6 @@ public partial class Core
 
       internal PvtStream( PvtStream other )
       {
-         this.core = other.core;
          this.prevPVT = other.prevPVT;
          this.prevClose = other.prevClose;
          this.cur_outReal = other.cur_outReal;
@@ -419,7 +417,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("PVT", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inClose) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("PVT", "update", !double.IsFinite(inClose) ? nameof(inClose) : nameof(inVolume));
-         core.PvtStepImpl(this, inClose, inVolume);
+         Core.PvtStepImpl(this, inClose, inVolume);
          outRangeCount++;
          return cur_outReal;
       }
@@ -473,7 +471,7 @@ public partial class Core
       }
    }
 
-   private void PvtStepImpl( PvtStream sp, double inClose, double inVolume )
+   private static void PvtStepImpl( PvtStream sp, double inClose, double inVolume )
    {
       double tempClose;
       tempClose = inClose;
@@ -537,7 +535,7 @@ public partial class Core
    /* PvtOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal PvtStream PvtOpenAndFillInternal( ReadOnlySpan<double> inClose, ReadOnlySpan<double> inVolume, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      PvtStream sp = new PvtStream(this);
+      PvtStream sp = new PvtStream();
       RetCode retCode = PvtOpenImpl(sp, inClose, inVolume, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -553,7 +551,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind PvtOpen (composition seam). */
    internal PvtStream PvtOpenInternal( ReadOnlySpan<double> inClose, ReadOnlySpan<double> inVolume, int startIdx )
    {
-      PvtStream sp = new PvtStream(this);
+      PvtStream sp = new PvtStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = PvtOpenImpl(sp, inClose, inVolume, startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

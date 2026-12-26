@@ -960,7 +960,6 @@ public partial class Core
    /// </remarks>
    public sealed class HtTrendlineStream
    {
-      internal Core core;
       internal double period;
       internal double periodWMASum;
       internal double periodWMASub;
@@ -1016,7 +1015,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal HtTrendlineStream( Core core ) { this.core = core; }
+      internal HtTrendlineStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1053,7 +1052,6 @@ public partial class Core
 
       internal HtTrendlineStream( HtTrendlineStream other )
       {
-         this.core = other.core;
          this.period = other.period;
          this.periodWMASum = other.periodWMASum;
          this.periodWMASub = other.periodWMASub;
@@ -1143,7 +1141,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("HT_TRENDLINE", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("HT_TRENDLINE", "update", nameof(inReal));
-         core.HtTrendlineStepImpl(this, inReal);
+         Core.HtTrendlineStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1366,7 +1364,7 @@ public partial class Core
       }
    }
 
-   private void HtTrendlineStepImpl( HtTrendlineStream sp, double inReal )
+   private static void HtTrendlineStepImpl( HtTrendlineStream sp, double inReal )
    {
       int i;
       double tempReal;
@@ -2008,7 +2006,7 @@ public partial class Core
    /* HtTrendlineOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal HtTrendlineStream HtTrendlineOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      HtTrendlineStream sp = new HtTrendlineStream(this);
+      HtTrendlineStream sp = new HtTrendlineStream();
       RetCode retCode = HtTrendlineOpenImpl(sp, inReal, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -2024,7 +2022,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind HtTrendlineOpen (composition seam). */
    internal HtTrendlineStream HtTrendlineOpenInternal( ReadOnlySpan<double> inReal, int startIdx )
    {
-      HtTrendlineStream sp = new HtTrendlineStream(this);
+      HtTrendlineStream sp = new HtTrendlineStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = HtTrendlineOpenImpl(sp, inReal, startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

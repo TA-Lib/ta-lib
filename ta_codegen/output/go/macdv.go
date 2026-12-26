@@ -523,13 +523,9 @@ func (c *Core) MACDV(startIdx, endIdx int, inHigh, inLow, inClose []float64, opt
 //
 // A stream belongs to one goroutine; [MACDVStream.Clone] forks it.
 type MACDVStream struct {
-	core               *Core
 	lag1_inClose       float64
 	outRangeBegIdx     int
 	outRangeCount      int
-	optInFastPeriod    int32
-	optInSlowPeriod    int32
-	optInSignalPeriod  int32
 	prevFast           float64
 	prevSlow           float64
 	prevATR            float64
@@ -999,9 +995,6 @@ func (c *Core) macdvOpenImpl(sp *MACDVStream, inHigh, inLow, inClose []float64, 
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
-	sp.optInFastPeriod = optInFastPeriod
-	sp.optInSlowPeriod = optInSlowPeriod
-	sp.optInSignalPeriod = optInSignalPeriod
 	sp.prevFast = prevFast
 	sp.prevSlow = prevSlow
 	sp.prevATR = prevATR
@@ -1023,7 +1016,7 @@ func (c *Core) macdvOpenImpl(sp *MACDVStream, inHigh, inLow, inClose []float64, 
 }
 
 func (c *Core) macdvOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod int32, outBegIdx, outNBElement *int32, outMACDV, outMACDVSignal, outMACDVHist []float64) (*MACDVStream, error) {
-	sp := &MACDVStream{core: c}
+	sp := &MACDVStream{}
 	if retCode := c.macdvOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACDV, outMACDVSignal, outMACDVHist, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1033,7 +1026,7 @@ func (c *Core) macdvOpenAndFillInternal(inHigh, inLow, inClose []float64, startI
 }
 
 func (c *Core) macdvOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod int32) (*MACDVStream, error) {
-	sp := &MACDVStream{core: c}
+	sp := &MACDVStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outMACDV [1]float64
 	var sink_outMACDVSignal [1]float64

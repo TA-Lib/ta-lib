@@ -464,10 +464,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CrsiStream {
-      private Core core;
-      private int optInTimePeriod;
-      private int optInStreakPeriod;
-      private int optInRankPeriod;
       private double prevClose;
       private double streak;
       private double cur_outReal;
@@ -478,7 +474,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CrsiStream( Core core ) { this.core = core; }
+      private CrsiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -515,10 +511,6 @@
       }
 
       private CrsiStream( CrsiStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInStreakPeriod = other.optInStreakPeriod;
-         this.optInRankPeriod = other.optInRankPeriod;
          this.prevClose = other.prevClose;
          this.streak = other.streak;
          this.cur_outReal = other.cur_outReal;
@@ -553,7 +545,7 @@
             throw failure("CRSI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("CRSI update", "inReal");
-         core.crsiStepImpl(this, inReal);
+         Core.crsiStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -607,9 +599,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -621,7 +611,7 @@
          return new CrsiStream(this);
       }
    }
-   private void crsiStepImpl( CrsiStream sp, double inReal )
+   private static void crsiStepImpl( CrsiStream sp, double inReal )
    {
       double close = 0.0;
       double cur_tempStreak = 0.0;
@@ -758,9 +748,6 @@
          return RetCode.INSUFFICIENT_HISTORY;
       }
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInStreakPeriod = optInStreakPeriod;
-      sp.optInRankPeriod = optInRankPeriod;
       sp.prevClose = prevClose;
       sp.streak = streak;
       sp.sub0 = sub0;
@@ -773,7 +760,7 @@
    /* crsiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CrsiStream crsiOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, int optInStreakPeriod, int optInRankPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CrsiStream sp = new CrsiStream(this);
+      CrsiStream sp = new CrsiStream();
       RetCode retCode = crsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInStreakPeriod, optInRankPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -788,7 +775,7 @@
    /* Internal startIdx-anchored open behind crsiOpen (composition seam). */
    CrsiStream crsiOpenInternal( double inReal[], int startIdx, int optInTimePeriod, int optInStreakPeriod, int optInRankPeriod )
    {
-      CrsiStream sp = new CrsiStream(this);
+      CrsiStream sp = new CrsiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

@@ -1024,8 +1024,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CgStream {
-      private Core core;
-      private int optInTimePeriod;
       private int lookbackTotal;
       private int limbs;
       private int stickyBars;
@@ -1062,7 +1060,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CgStream( Core core ) { this.core = core; }
+      private CgStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -1099,8 +1097,6 @@
       }
 
       private CgStream( CgStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.limbs = other.limbs;
          this.stickyBars = other.stickyBars;
@@ -1161,7 +1157,7 @@
             throw failure("CG update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("CG update", "inReal");
-         core.cgStepImpl(this, inReal);
+         Core.cgStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -1521,9 +1517,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1535,7 +1529,7 @@
          return new CgStream(this);
       }
    }
-   private void cgStepImpl( CgStream sp, double inReal )
+   private static void cgStepImpl( CgStream sp, double inReal )
    {
       int j;
       int k;
@@ -2295,7 +2289,6 @@
       }
       double[] capWin_j_inReal = new double[cap_j];
       System.arraycopy(inReal, historyLen - cap_j, capWin_j_inReal, 0, cap_j);
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lookbackTotal = lookbackTotal;
       sp.limbs = limbs;
       sp.stickyBars = stickyBars;
@@ -2334,7 +2327,7 @@
    /* cgOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CgStream cgOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      CgStream sp = new CgStream(this);
+      CgStream sp = new CgStream();
       RetCode retCode = cgOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -2349,7 +2342,7 @@
    /* Internal startIdx-anchored open behind cgOpen (composition seam). */
    CgStream cgOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      CgStream sp = new CgStream(this);
+      CgStream sp = new CgStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

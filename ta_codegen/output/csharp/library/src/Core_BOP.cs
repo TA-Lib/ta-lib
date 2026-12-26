@@ -353,12 +353,11 @@ public partial class Core
    /// </remarks>
    public sealed class BopStream
    {
-      internal Core core;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal BopStream( Core core ) { this.core = core; }
+      internal BopStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -395,7 +394,6 @@ public partial class Core
 
       internal BopStream( BopStream other )
       {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -427,7 +425,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("BOP", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("BOP", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.BopStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.BopStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outReal;
       }
@@ -484,7 +482,7 @@ public partial class Core
       }
    }
 
-   private void BopStepImpl( BopStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void BopStepImpl( BopStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double tempReal;
       /* BOP is a fraction of the bar's own range, so it is scale-free and the
@@ -547,7 +545,7 @@ public partial class Core
    /* BopOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal BopStream BopOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      BopStream sp = new BopStream(this);
+      BopStream sp = new BopStream();
       RetCode retCode = BopOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -563,7 +561,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind BopOpen (composition seam). */
    internal BopStream BopOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      BopStream sp = new BopStream(this);
+      BopStream sp = new BopStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = BopOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx + 1 < inOpen.Length ? inOpen.Length - 1 : startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       if( retCode == RetCode.Success ) {

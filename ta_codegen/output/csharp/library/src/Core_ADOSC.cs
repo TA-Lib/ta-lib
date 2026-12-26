@@ -545,9 +545,6 @@ public partial class Core
    /// </remarks>
    public sealed class AdoscStream
    {
-      internal Core core;
-      internal int optInFastPeriod;
-      internal int optInSlowPeriod;
       internal double slowEMA;
       internal double slowk;
       internal double one_minus_slowk;
@@ -559,7 +556,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal AdoscStream( Core core ) { this.core = core; }
+      internal AdoscStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -596,9 +593,6 @@ public partial class Core
 
       internal AdoscStream( AdoscStream other )
       {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
          this.slowEMA = other.slowEMA;
          this.slowk = other.slowk;
          this.one_minus_slowk = other.one_minus_slowk;
@@ -637,7 +631,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("ADOSC", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("ADOSC", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : !double.IsFinite(inClose) ? nameof(inClose) : nameof(inVolume));
-         core.AdoscStepImpl(this, inHigh, inLow, inClose, inVolume);
+         Core.AdoscStepImpl(this, inHigh, inLow, inClose, inVolume);
          outRangeCount++;
          return cur_outReal;
       }
@@ -699,7 +693,7 @@ public partial class Core
       }
    }
 
-   private void AdoscStepImpl( AdoscStream sp, double inHigh, double inLow, double inClose, double inVolume )
+   private static void AdoscStepImpl( AdoscStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
       double high;
       double low;
@@ -857,8 +851,6 @@ public partial class Core
       }
       outNBElement = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
       sp.slowEMA = slowEMA;
       sp.slowk = slowk;
       sp.one_minus_slowk = one_minus_slowk;
@@ -873,7 +865,7 @@ public partial class Core
    /* AdoscOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal AdoscStream AdoscOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, ReadOnlySpan<double> inVolume, int startIdx, int optInFastPeriod, int optInSlowPeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      AdoscStream sp = new AdoscStream(this);
+      AdoscStream sp = new AdoscStream();
       RetCode retCode = AdoscOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -889,7 +881,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind AdoscOpen (composition seam). */
    internal AdoscStream AdoscOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, ReadOnlySpan<double> inVolume, int startIdx, int optInFastPeriod, int optInSlowPeriod )
    {
-      AdoscStream sp = new AdoscStream(this);
+      AdoscStream sp = new AdoscStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = AdoscOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

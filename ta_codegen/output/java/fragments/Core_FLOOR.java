@@ -208,12 +208,11 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class FloorStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private FloorStream( Core core ) { this.core = core; }
+      private FloorStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -250,7 +249,6 @@
       }
 
       private FloorStream( FloorStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -279,7 +277,7 @@
             throw failure("FLOOR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("FLOOR update", "inReal");
-         core.floorStepImpl(this, inReal);
+         Core.floorStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -313,9 +311,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -327,7 +323,7 @@
          return new FloorStream(this);
       }
    }
-   private void floorStepImpl( FloorStream sp, double inReal )
+   private static void floorStepImpl( FloorStream sp, double inReal )
    {
       sp.cur_outReal = Math.floor(inReal);
    }
@@ -357,7 +353,7 @@
    /* floorOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    FloorStream floorOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      FloorStream sp = new FloorStream(this);
+      FloorStream sp = new FloorStream();
       RetCode retCode = floorOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -372,7 +368,7 @@
    /* Internal startIdx-anchored open behind floorOpen (composition seam). */
    FloorStream floorOpenInternal( double inReal[], int startIdx )
    {
-      FloorStream sp = new FloorStream(this);
+      FloorStream sp = new FloorStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

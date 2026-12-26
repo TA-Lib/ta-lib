@@ -340,7 +340,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlmatchinglowStream {
-      private Core core;
       private double EqualPeriodTotal;
       private double lag1_inOpen;
       private double lag1_inHigh;
@@ -357,7 +356,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlmatchinglowStream( Core core ) { this.core = core; }
+      private CdlmatchinglowStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -394,7 +393,6 @@
       }
 
       private CdlmatchinglowStream( CdlmatchinglowStream other ) {
-         this.core = other.core;
          this.EqualPeriodTotal = other.EqualPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
          this.lag1_inHigh = other.lag1_inHigh;
@@ -435,7 +433,7 @@
             throw failure("CDLMATCHINGLOW update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLMATCHINGLOW update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlmatchinglowStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlmatchinglowStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -480,9 +478,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -494,7 +490,7 @@
          return new CdlmatchinglowStream(this);
       }
    }
-   private void cdlmatchinglowStepImpl( CdlmatchinglowStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlmatchinglowStepImpl( CdlmatchinglowStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_EqualTrailingIdx;
       int Equal_rangeType = sp.cs_Equal_rangeType;
@@ -739,7 +735,7 @@
    /* cdlmatchinglowOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlmatchinglowStream cdlmatchinglowOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlmatchinglowStream sp = new CdlmatchinglowStream(this);
+      CdlmatchinglowStream sp = new CdlmatchinglowStream();
       RetCode retCode = cdlmatchinglowOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -754,7 +750,7 @@
    /* Internal startIdx-anchored open behind cdlmatchinglowOpen (composition seam). */
    CdlmatchinglowStream cdlmatchinglowOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlmatchinglowStream sp = new CdlmatchinglowStream(this);
+      CdlmatchinglowStream sp = new CdlmatchinglowStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];

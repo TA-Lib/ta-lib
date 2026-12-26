@@ -893,7 +893,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class UltoscStream {
-      private Core core;
       private int optInTimePeriod1;
       private int optInTimePeriod2;
       private int optInTimePeriod3;
@@ -909,7 +908,6 @@
       private int trailingPos3;
       private int nullRun;
       private int term_Idx;
-      private int maxIdx_term;
       private double lag1_inClose;
       private double[] cb_term_closeMinusTrueLow;
       private double[] cb_term_trueRange;
@@ -917,7 +915,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private UltoscStream( Core core ) { this.core = core; }
+      private UltoscStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -954,7 +952,6 @@
       }
 
       private UltoscStream( UltoscStream other ) {
-         this.core = other.core;
          this.optInTimePeriod1 = other.optInTimePeriod1;
          this.optInTimePeriod2 = other.optInTimePeriod2;
          this.optInTimePeriod3 = other.optInTimePeriod3;
@@ -970,7 +967,6 @@
          this.trailingPos3 = other.trailingPos3;
          this.nullRun = other.nullRun;
          this.term_Idx = other.term_Idx;
-         this.maxIdx_term = other.maxIdx_term;
          this.lag1_inClose = other.lag1_inClose;
          this.cb_term_closeMinusTrueLow = other.cb_term_closeMinusTrueLow.clone();
          this.cb_term_trueRange = other.cb_term_trueRange.clone();
@@ -1002,7 +998,7 @@
             throw failure("ULTOSC update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("ULTOSC update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.ultoscStepImpl(this, inHigh, inLow, inClose);
+         Core.ultoscStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -1137,9 +1133,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1151,7 +1145,7 @@
          return new UltoscStream(this);
       }
    }
-   private void ultoscStepImpl( UltoscStream sp, double inHigh, double inLow, double inClose )
+   private static void ultoscStepImpl( UltoscStream sp, double inHigh, double inLow, double inClose )
    {
       double trueLow;
       double trueRange;
@@ -1678,7 +1672,6 @@
       sp.trailingPos3 = trailingPos3;
       sp.nullRun = nullRun;
       sp.term_Idx = term_Idx;
-      sp.maxIdx_term = maxIdx_term;
       sp.lag1_inClose = inClose[historyLen - 1];
       sp.cb_term_closeMinusTrueLow = term_closeMinusTrueLow;
       sp.cb_term_trueRange = term_trueRange;
@@ -1688,7 +1681,7 @@
    /* ultoscOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    UltoscStream ultoscOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod1, int optInTimePeriod2, int optInTimePeriod3, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      UltoscStream sp = new UltoscStream(this);
+      UltoscStream sp = new UltoscStream();
       RetCode retCode = ultoscOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1703,7 +1696,7 @@
    /* Internal startIdx-anchored open behind ultoscOpen (composition seam). */
    UltoscStream ultoscOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod1, int optInTimePeriod2, int optInTimePeriod3 )
    {
-      UltoscStream sp = new UltoscStream(this);
+      UltoscStream sp = new UltoscStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

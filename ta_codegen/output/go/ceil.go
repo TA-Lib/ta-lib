@@ -123,7 +123,6 @@ func (c *Core) CEIL(startIdx, endIdx int, inReal, outReal []float64) (OutRange, 
 //
 // A stream belongs to one goroutine; [CEILStream.Clone] forks it.
 type CEILStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -209,7 +208,7 @@ func (c *Core) ceilOpenImpl(sp *CEILStream, inReal []float64, startIdx int32, ou
 }
 
 func (c *Core) ceilOpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*CEILStream, error) {
-	sp := &CEILStream{core: c}
+	sp := &CEILStream{}
 	if retCode := c.ceilOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -219,7 +218,7 @@ func (c *Core) ceilOpenAndFillInternal(inReal []float64, startIdx int32, outBegI
 }
 
 func (c *Core) ceilOpenInternal(inReal []float64, startIdx int32) (*CEILStream, error) {
-	sp := &CEILStream{core: c}
+	sp := &CEILStream{}
 	anchor := startIdx
 	if n := len(inReal); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

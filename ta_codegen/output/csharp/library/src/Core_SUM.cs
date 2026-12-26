@@ -368,8 +368,6 @@ public partial class Core
    /// </remarks>
    public sealed class SumStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double periodTotal;
       internal int ringPos_trailingIdx;
       internal int ringCap_trailingIdx;
@@ -378,7 +376,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal SumStream( Core core ) { this.core = core; }
+      internal SumStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -415,8 +413,6 @@ public partial class Core
 
       internal SumStream( SumStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.periodTotal = other.periodTotal;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
@@ -450,7 +446,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("SUM", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("SUM", "update", nameof(inReal));
-         core.SumStepImpl(this, inReal);
+         Core.SumStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -498,7 +494,7 @@ public partial class Core
       }
    }
 
-   private void SumStepImpl( SumStream sp, double inReal )
+   private static void SumStepImpl( SumStream sp, double inReal )
    {
       double tempReal;
       int ringPosL_trailingIdx;
@@ -590,7 +586,6 @@ public partial class Core
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
       double[] capRing_trailingIdx_inReal = new double[allocN_trailingIdx];
       inReal.Slice(historyLen - cap_trailingIdx, cap_trailingIdx).CopyTo(capRing_trailingIdx_inReal);
-      sp.optInTimePeriod = optInTimePeriod;
       sp.periodTotal = periodTotal;
       sp.ringPos_trailingIdx = 0;
       sp.ringCap_trailingIdx = cap_trailingIdx;
@@ -602,7 +597,7 @@ public partial class Core
    /* SumOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal SumStream SumOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      SumStream sp = new SumStream(this);
+      SumStream sp = new SumStream();
       RetCode retCode = SumOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -618,7 +613,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind SumOpen (composition seam). */
    internal SumStream SumOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      SumStream sp = new SumStream(this);
+      SumStream sp = new SumStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = SumOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

@@ -480,7 +480,6 @@ func (c *Core) CDL3LINESTRIKE(startIdx, endIdx int, inOpen, inHigh, inLow, inClo
 //
 // A stream belongs to one goroutine; [CDL3LINESTRIKEStream.Clone] forks it.
 type CDL3LINESTRIKEStream struct {
-	core                         *Core
 	lag1_inOpen                  float64
 	lag2_inOpen                  float64
 	lag3_inOpen                  float64
@@ -1652,7 +1651,7 @@ func (c *Core) cdl3linestrikeOpenSinkFrame(sp *CDL3LINESTRIKEStream, inOpen, inH
 }
 
 func (c *Core) cdl3linestrikeOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDL3LINESTRIKEStream, error) {
-	sp := &CDL3LINESTRIKEStream{core: c}
+	sp := &CDL3LINESTRIKEStream{}
 	if retCode := c.cdl3linestrikeOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1662,7 +1661,7 @@ func (c *Core) cdl3linestrikeOpenAndFillInternal(inOpen, inHigh, inLow, inClose 
 }
 
 func (c *Core) cdl3linestrikeOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDL3LINESTRIKEStream, error) {
-	sp := &CDL3LINESTRIKEStream{core: c}
+	sp := &CDL3LINESTRIKEStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdl3linestrikeOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

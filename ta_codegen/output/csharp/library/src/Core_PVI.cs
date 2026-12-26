@@ -362,7 +362,6 @@ public partial class Core
    /// </remarks>
    public sealed class PviStream
    {
-      internal Core core;
       internal double prevPVI;
       internal double prevClose;
       internal double prevVolume;
@@ -370,7 +369,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal PviStream( Core core ) { this.core = core; }
+      internal PviStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -407,7 +406,6 @@ public partial class Core
 
       internal PviStream( PviStream other )
       {
-         this.core = other.core;
          this.prevPVI = other.prevPVI;
          this.prevClose = other.prevClose;
          this.prevVolume = other.prevVolume;
@@ -440,7 +438,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("PVI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inClose) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("PVI", "update", !double.IsFinite(inClose) ? nameof(inClose) : nameof(inVolume));
-         core.PviStepImpl(this, inClose, inVolume);
+         Core.PviStepImpl(this, inClose, inVolume);
          outRangeCount++;
          return cur_outReal;
       }
@@ -512,7 +510,7 @@ public partial class Core
       }
    }
 
-   private void PviStepImpl( PviStream sp, double inClose, double inVolume )
+   private static void PviStepImpl( PviStream sp, double inClose, double inVolume )
    {
       double tempClose;
       double tempVolume;
@@ -620,7 +618,7 @@ public partial class Core
    /* PviOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal PviStream PviOpenAndFillInternal( ReadOnlySpan<double> inClose, ReadOnlySpan<double> inVolume, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      PviStream sp = new PviStream(this);
+      PviStream sp = new PviStream();
       RetCode retCode = PviOpenImpl(sp, inClose, inVolume, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -636,7 +634,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind PviOpen (composition seam). */
    internal PviStream PviOpenInternal( ReadOnlySpan<double> inClose, ReadOnlySpan<double> inVolume, int startIdx )
    {
-      PviStream sp = new PviStream(this);
+      PviStream sp = new PviStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = PviOpenImpl(sp, inClose, inVolume, startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

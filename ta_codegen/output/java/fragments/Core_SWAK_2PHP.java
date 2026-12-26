@@ -410,8 +410,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class Swak2phpStream {
-      private Core core;
-      private int optInTimePeriod;
       private double c0;
       private double a1;
       private double a2;
@@ -423,7 +421,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private Swak2phpStream( Core core ) { this.core = core; }
+      private Swak2phpStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -460,8 +458,6 @@
       }
 
       private Swak2phpStream( Swak2phpStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.c0 = other.c0;
          this.a1 = other.a1;
          this.a2 = other.a2;
@@ -497,7 +493,7 @@
             throw failure("SWAK_2PHP update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SWAK_2PHP update", "inReal");
-         core.swak2phpStepImpl(this, inReal);
+         Core.swak2phpStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -544,9 +540,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -558,7 +552,7 @@
          return new Swak2phpStream(this);
       }
    }
-   private void swak2phpStepImpl( Swak2phpStream sp, double inReal )
+   private static void swak2phpStepImpl( Swak2phpStream sp, double inReal )
    {
       double x0;
       double y;
@@ -681,7 +675,6 @@
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.c0 = c0;
       sp.a1 = a1;
       sp.a2 = a2;
@@ -695,7 +688,7 @@
    /* swak2phpOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    Swak2phpStream swak2phpOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      Swak2phpStream sp = new Swak2phpStream(this);
+      Swak2phpStream sp = new Swak2phpStream();
       RetCode retCode = swak2phpOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -710,7 +703,7 @@
    /* Internal startIdx-anchored open behind swak2phpOpen (composition seam). */
    Swak2phpStream swak2phpOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      Swak2phpStream sp = new Swak2phpStream(this);
+      Swak2phpStream sp = new Swak2phpStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

@@ -646,19 +646,15 @@ func (c *Core) PPO(startIdx, endIdx int, inReal []float64, optInFastPeriod, optI
 //
 // A stream belongs to one goroutine; [PPOStream.Clone] forks it.
 type PPOStream struct {
-	core            *Core
-	optInFastPeriod int32
-	optInSlowPeriod int32
-	optInMAType     int32
-	cur_outReal     float64
-	slowLookback    int32
-	windowed        int32
-	zeroRun         int32
-	sub0            *MAStream
-	sub1            *MAStream
-	arm             *ppoArmStream
-	outRangeBegIdx  int
-	outRangeCount   int
+	cur_outReal    float64
+	slowLookback   int32
+	windowed       int32
+	zeroRun        int32
+	sub0           *MAStream
+	sub1           *MAStream
+	arm            *ppoArmStream
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.PPO] reports
@@ -830,9 +826,6 @@ func (c *Core) ppoOpenArm(sp *PPOStream, inReal []float64, startIdx, optInFastPe
 		outReal[0] = arm.cur_outReal
 	}
 	sp.arm = arm
-	sp.optInFastPeriod = optInFastPeriod
-	sp.optInSlowPeriod = optInSlowPeriod
-	sp.optInMAType = optInMAType
 	sp.cur_outReal = arm.cur_outReal
 	return Success
 }
@@ -949,9 +942,6 @@ func (c *Core) ppoOpenImpl(sp *PPOStream, inReal []float64, startIdx, optInFastP
 	if *outNBElement < 1 {
 		return InsufficientHistory
 	}
-	sp.optInFastPeriod = optInFastPeriod
-	sp.optInSlowPeriod = optInSlowPeriod
-	sp.optInMAType = optInMAType
 	sp.sub0 = sub0
 	sp.sub1 = sub1
 	sp.slowLookback = slowLookback
@@ -962,7 +952,7 @@ func (c *Core) ppoOpenImpl(sp *PPOStream, inReal []float64, startIdx, optInFastP
 }
 
 func (c *Core) ppoOpenAndFillInternal(inReal []float64, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType int32, outBegIdx, outNBElement *int32, outReal []float64) (*PPOStream, error) {
-	sp := &PPOStream{core: c}
+	sp := &PPOStream{}
 	if retCode := c.ppoOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -972,7 +962,7 @@ func (c *Core) ppoOpenAndFillInternal(inReal []float64, startIdx, optInFastPerio
 }
 
 func (c *Core) ppoOpenInternal(inReal []float64, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType int32) (*PPOStream, error) {
-	sp := &PPOStream{core: c}
+	sp := &PPOStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.ppoOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
@@ -1049,19 +1039,15 @@ func (c *Core) PPOOpenAndFill(inReal []float64, optInFastPeriod, optInSlowPeriod
 }
 
 type ppoArmStream struct {
-	core            *Core
-	optInFastPeriod int32
-	optInSlowPeriod int32
-	optInMAType     int32
-	_eFastK         float64
-	_eSlowK         float64
-	_eFast          float64
-	_eSlow          float64
-	_eFastBeta      float64
-	_eSlowBeta      float64
-	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	_eFastK        float64
+	_eSlowK        float64
+	_eFast         float64
+	_eSlow         float64
+	_eFastBeta     float64
+	_eSlowBeta     float64
+	cur_outReal    float64
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 func (sp *ppoArmStream) Update(inReal float64) (float64, error) {
@@ -1232,9 +1218,6 @@ func (c *Core) ppoArmOpenImpl(sp *ppoArmStream, inReal []float64, startIdx, optI
 	}
 	*outBegIdx = _eSlowStart
 	*outNBElement = _eOutIdx
-	sp.optInFastPeriod = optInFastPeriod
-	sp.optInSlowPeriod = optInSlowPeriod
-	sp.optInMAType = optInMAType
 	sp._eFastK = _eFastK
 	sp._eSlowK = _eSlowK
 	sp._eFast = _eFast
@@ -1246,7 +1229,7 @@ func (c *Core) ppoArmOpenImpl(sp *ppoArmStream, inReal []float64, startIdx, optI
 }
 
 func (c *Core) ppoArmOpenAndFillInternal(inReal []float64, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType int32, outBegIdx, outNBElement *int32, outReal []float64) (*ppoArmStream, error) {
-	sp := &ppoArmStream{core: c}
+	sp := &ppoArmStream{}
 	if retCode := c.ppoArmOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1256,7 +1239,7 @@ func (c *Core) ppoArmOpenAndFillInternal(inReal []float64, startIdx, optInFastPe
 }
 
 func (c *Core) ppoArmOpenInternal(inReal []float64, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType int32) (*ppoArmStream, error) {
-	sp := &ppoArmStream{core: c}
+	sp := &ppoArmStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.ppoArmOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

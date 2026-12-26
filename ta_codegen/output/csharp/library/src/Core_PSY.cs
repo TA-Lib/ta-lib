@@ -408,8 +408,6 @@ public partial class Core
    /// </remarks>
    public sealed class PsyStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal int count;
       internal double period;
       internal double prevValue;
@@ -421,7 +419,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal PsyStream( Core core ) { this.core = core; }
+      internal PsyStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -458,8 +456,6 @@ public partial class Core
 
       internal PsyStream( PsyStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.count = other.count;
          this.period = other.period;
          this.prevValue = other.prevValue;
@@ -496,7 +492,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("PSY", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("PSY", "update", nameof(inReal));
-         core.PsyStepImpl(this, inReal);
+         Core.PsyStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -547,7 +543,7 @@ public partial class Core
       }
    }
 
-   private void PsyStepImpl( PsyStream sp, double inReal )
+   private static void PsyStepImpl( PsyStream sp, double inReal )
    {
       double tempReal;
       int ringPosL_trailingIdx;
@@ -651,7 +647,6 @@ public partial class Core
       int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
       double[] capRing_trailingIdx_inReal = new double[allocN_trailingIdx];
       inReal.Slice(historyLen - cap_trailingIdx, cap_trailingIdx).CopyTo(capRing_trailingIdx_inReal);
-      sp.optInTimePeriod = optInTimePeriod;
       sp.count = count;
       sp.period = period;
       sp.prevValue = prevValue;
@@ -666,7 +661,7 @@ public partial class Core
    /* PsyOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal PsyStream PsyOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      PsyStream sp = new PsyStream(this);
+      PsyStream sp = new PsyStream();
       RetCode retCode = PsyOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -682,7 +677,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind PsyOpen (composition seam). */
    internal PsyStream PsyOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      PsyStream sp = new PsyStream(this);
+      PsyStream sp = new PsyStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = PsyOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

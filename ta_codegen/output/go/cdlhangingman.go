@@ -358,7 +358,6 @@ func (c *Core) CDLHANGINGMAN(startIdx, endIdx int, inOpen, inHigh, inLow, inClos
 //
 // A stream belongs to one goroutine; [CDLHANGINGMANStream.Clone] forks it.
 type CDLHANGINGMANStream struct {
-	core                                    *Core
 	lag1_inOpen                             float64
 	lag1_inHigh                             float64
 	lag1_inLow                              float64
@@ -1439,7 +1438,7 @@ func (c *Core) cdlhangingmanOpenSinkFrame(sp *CDLHANGINGMANStream, inOpen, inHig
 }
 
 func (c *Core) cdlhangingmanOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLHANGINGMANStream, error) {
-	sp := &CDLHANGINGMANStream{core: c}
+	sp := &CDLHANGINGMANStream{}
 	if retCode := c.cdlhangingmanOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1449,7 +1448,7 @@ func (c *Core) cdlhangingmanOpenAndFillInternal(inOpen, inHigh, inLow, inClose [
 }
 
 func (c *Core) cdlhangingmanOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLHANGINGMANStream, error) {
-	sp := &CDLHANGINGMANStream{core: c}
+	sp := &CDLHANGINGMANStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlhangingmanOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

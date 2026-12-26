@@ -140,7 +140,6 @@ func (c *Core) ADD(startIdx, endIdx int, inReal0, inReal1, outReal []float64) (O
 //
 // A stream belongs to one goroutine; [ADDStream.Clone] forks it.
 type ADDStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -230,7 +229,7 @@ func (c *Core) addOpenImpl(sp *ADDStream, inReal0, inReal1 []float64, startIdx i
 }
 
 func (c *Core) addOpenAndFillInternal(inReal0, inReal1 []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*ADDStream, error) {
-	sp := &ADDStream{core: c}
+	sp := &ADDStream{}
 	if retCode := c.addOpenImpl(sp, inReal0, inReal1, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -240,7 +239,7 @@ func (c *Core) addOpenAndFillInternal(inReal0, inReal1 []float64, startIdx int32
 }
 
 func (c *Core) addOpenInternal(inReal0, inReal1 []float64, startIdx int32) (*ADDStream, error) {
-	sp := &ADDStream{core: c}
+	sp := &ADDStream{}
 	anchor := startIdx
 	if n := len(inReal0); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

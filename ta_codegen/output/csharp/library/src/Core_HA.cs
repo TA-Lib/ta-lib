@@ -551,7 +551,6 @@ public partial class Core
    /// </remarks>
    public sealed class HaStream
    {
-      internal Core core;
       internal double haOpen;
       internal double haClose;
       internal double cur_outHAOpen;
@@ -561,7 +560,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal HaStream( Core core ) { this.core = core; }
+      internal HaStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -598,7 +597,6 @@ public partial class Core
 
       internal HaStream( HaStream other )
       {
-         this.core = other.core;
          this.haOpen = other.haOpen;
          this.haClose = other.haClose;
          this.cur_outHAOpen = other.cur_outHAOpen;
@@ -635,7 +633,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("HA", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("HA", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.HaStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.HaStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return new HaValue(cur_outHAOpen, cur_outHAHigh, cur_outHALow, cur_outHAClose);
       }
@@ -711,7 +709,7 @@ public partial class Core
       }
    }
 
-   private void HaStepImpl( HaStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void HaStepImpl( HaStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double haHigh;
       double haLow;
@@ -859,7 +857,7 @@ public partial class Core
    /* HaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal HaStream HaOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outHAOpen, Span<double> outHAHigh, Span<double> outHALow, Span<double> outHAClose )
    {
-      HaStream sp = new HaStream(this);
+      HaStream sp = new HaStream();
       RetCode retCode = HaOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outHAOpen, outHAHigh, outHALow, outHAClose, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -875,7 +873,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind HaOpen (composition seam). */
    internal HaStream HaOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      HaStream sp = new HaStream(this);
+      HaStream sp = new HaStream();
       double[] sink_outHAOpen = new double[1];
       double[] sink_outHAHigh = new double[1];
       double[] sink_outHALow = new double[1];

@@ -179,7 +179,6 @@ func (c *Core) BOP(startIdx, endIdx int, inOpen, inHigh, inLow, inClose, outReal
 //
 // A stream belongs to one goroutine; [BOPStream.Clone] forks it.
 type BOPStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -289,7 +288,7 @@ func (c *Core) bopOpenImpl(sp *BOPStream, inOpen, inHigh, inLow, inClose []float
 }
 
 func (c *Core) bopOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*BOPStream, error) {
-	sp := &BOPStream{core: c}
+	sp := &BOPStream{}
 	if retCode := c.bopOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -299,7 +298,7 @@ func (c *Core) bopOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, 
 }
 
 func (c *Core) bopOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*BOPStream, error) {
-	sp := &BOPStream{core: c}
+	sp := &BOPStream{}
 	anchor := startIdx
 	if n := len(inOpen); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

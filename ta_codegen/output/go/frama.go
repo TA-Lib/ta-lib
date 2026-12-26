@@ -369,12 +369,10 @@ func (c *Core) FRAMA(startIdx, endIdx int, inHigh, inLow []float64, optInTimePer
 //
 // A stream belongs to one goroutine; [FRAMAStream.Clone] forks it.
 type FRAMAStream struct {
-	core            *Core
 	preHigh         float64
 	preLow          float64
 	outRangeBegIdx  int
 	outRangeCount   int
-	optInTimePeriod int32
 	expScale        float64
 	prevFRAMA       float64
 	lastSlot        int32
@@ -754,7 +752,6 @@ func (c *Core) framaOpenImpl(sp *FRAMAStream, inHigh, inLow []float64, startIdx,
 	if capCb_slot > historyLen+1 {
 		return InternalError
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.expScale = expScale
 	sp.preHigh = preHigh
 	sp.preLow = preLow
@@ -771,7 +768,7 @@ func (c *Core) framaOpenImpl(sp *FRAMAStream, inHigh, inLow []float64, startIdx,
 }
 
 func (c *Core) framaOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*FRAMAStream, error) {
-	sp := &FRAMAStream{core: c}
+	sp := &FRAMAStream{}
 	if retCode := c.framaOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -781,7 +778,7 @@ func (c *Core) framaOpenAndFillInternal(inHigh, inLow []float64, startIdx, optIn
 }
 
 func (c *Core) framaOpenInternal(inHigh, inLow []float64, startIdx, optInTimePeriod int32) (*FRAMAStream, error) {
-	sp := &FRAMAStream{core: c}
+	sp := &FRAMAStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.framaOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

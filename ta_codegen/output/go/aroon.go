@@ -240,7 +240,6 @@ func (c *Core) AROON(startIdx, endIdx int, inHigh, inLow []float64, optInTimePer
 //
 // A stream belongs to one goroutine; [AROONStream.Clone] forks it.
 type AROONStream struct {
-	core             *Core
 	optInTimePeriod  int32
 	lowest           float64
 	highest          float64
@@ -627,7 +626,7 @@ func (c *Core) aroonOpenImpl(sp *AROONStream, inHigh, inLow []float64, startIdx,
 }
 
 func (c *Core) aroonOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outAroonDown, outAroonUp []float64) (*AROONStream, error) {
-	sp := &AROONStream{core: c}
+	sp := &AROONStream{}
 	if retCode := c.aroonOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outAroonDown, outAroonUp, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -637,7 +636,7 @@ func (c *Core) aroonOpenAndFillInternal(inHigh, inLow []float64, startIdx, optIn
 }
 
 func (c *Core) aroonOpenInternal(inHigh, inLow []float64, startIdx, optInTimePeriod int32) (*AROONStream, error) {
-	sp := &AROONStream{core: c}
+	sp := &AROONStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outAroonDown [1]float64
 	var sink_outAroonUp [1]float64

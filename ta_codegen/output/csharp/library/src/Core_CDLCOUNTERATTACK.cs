@@ -569,7 +569,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdlcounterattackStream
    {
-      internal Core core;
       internal double EqualPeriodTotal;
       internal double[] BodyLongPeriodTotal = [];
       internal double BodyLongPeriodTotalRange1;
@@ -595,7 +594,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdlcounterattackStream( Core core ) { this.core = core; }
+      internal CdlcounterattackStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -632,7 +631,6 @@ public partial class Core
 
       internal CdlcounterattackStream( CdlcounterattackStream other )
       {
-         this.core = other.core;
          this.EqualPeriodTotal = other.EqualPeriodTotal;
          this.BodyLongPeriodTotal = new double[other.BodyLongPeriodTotal.Length];
          Array.Copy( other.BodyLongPeriodTotal, this.BodyLongPeriodTotal, other.BodyLongPeriodTotal.Length );
@@ -688,7 +686,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLCOUNTERATTACK", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLCOUNTERATTACK", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdlcounterattackStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdlcounterattackStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -749,7 +747,7 @@ public partial class Core
       }
    }
 
-   private void CdlcounterattackStepImpl( CdlcounterattackStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdlcounterattackStepImpl( CdlcounterattackStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double BodyLongPeriodTotalRange0;
       double BodyLongPeriodTotalTrailRange0;
@@ -1343,7 +1341,7 @@ public partial class Core
    /* CdlcounterattackOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdlcounterattackStream CdlcounterattackOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdlcounterattackStream sp = new CdlcounterattackStream(this);
+      CdlcounterattackStream sp = new CdlcounterattackStream();
       RetCode retCode = CdlcounterattackOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1359,7 +1357,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdlcounterattackOpen (composition seam). */
    internal CdlcounterattackStream CdlcounterattackOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdlcounterattackStream sp = new CdlcounterattackStream(this);
+      CdlcounterattackStream sp = new CdlcounterattackStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdlcounterattackOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

@@ -360,7 +360,7 @@ func (c *Core) htDcphaseImpl(startIdx, endIdx int32, inReal []float64, outBegIdx
 		if row > lastRow {
 			row = lastRow
 		}
-		rowStart = row * (row - 1)
+		rowStart = row*row - row
 		if rowPeriod[row] != DCPeriodInt {
 			rowPeriod[row] = DCPeriodInt
 			k = rowStart
@@ -504,7 +504,6 @@ func (c *Core) HT_DCPHASE(startIdx, endIdx int, inReal, outReal []float64) (OutR
 //
 // A stream belongs to one goroutine; [HT_DCPHASEStream.Clone] forks it.
 type HT_DCPHASEStream struct {
-	core                       *Core
 	period                     float64
 	periodWMASum               float64
 	periodWMASub               float64
@@ -1482,7 +1481,7 @@ func (c *Core) htDcphaseOpenImpl(sp *HT_DCPHASEStream, inReal []float64, startId
 }
 
 func (c *Core) htDcphaseOpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*HT_DCPHASEStream, error) {
-	sp := &HT_DCPHASEStream{core: c}
+	sp := &HT_DCPHASEStream{}
 	if retCode := c.htDcphaseOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1492,7 +1491,7 @@ func (c *Core) htDcphaseOpenAndFillInternal(inReal []float64, startIdx int32, ou
 }
 
 func (c *Core) htDcphaseOpenInternal(inReal []float64, startIdx int32) (*HT_DCPHASEStream, error) {
-	sp := &HT_DCPHASEStream{core: c}
+	sp := &HT_DCPHASEStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.htDcphaseOpenImpl(sp, inReal, startIdx, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

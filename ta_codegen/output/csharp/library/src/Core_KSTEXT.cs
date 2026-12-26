@@ -978,18 +978,6 @@ public partial class Core
    /// </remarks>
    public sealed class KstextStream
    {
-      internal Core core;
-      internal int optInROC1Period;
-      internal int optInROC2Period;
-      internal int optInROC3Period;
-      internal int optInROC4Period;
-      internal int optInMA1Period;
-      internal int optInMA2Period;
-      internal int optInMA3Period;
-      internal int optInMA4Period;
-      internal int optInSignalPeriod;
-      internal MAType optInROCMAType;
-      internal MAType optInSignalMAType;
       internal double cur_outKST;
       internal double cur_outKSTSignal;
       internal RocStream sub0 = null!;
@@ -1004,7 +992,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal KstextStream( Core core ) { this.core = core; }
+      internal KstextStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1041,18 +1029,6 @@ public partial class Core
 
       internal KstextStream( KstextStream other )
       {
-         this.core = other.core;
-         this.optInROC1Period = other.optInROC1Period;
-         this.optInROC2Period = other.optInROC2Period;
-         this.optInROC3Period = other.optInROC3Period;
-         this.optInROC4Period = other.optInROC4Period;
-         this.optInMA1Period = other.optInMA1Period;
-         this.optInMA2Period = other.optInMA2Period;
-         this.optInMA3Period = other.optInMA3Period;
-         this.optInMA4Period = other.optInMA4Period;
-         this.optInSignalPeriod = other.optInSignalPeriod;
-         this.optInROCMAType = other.optInROCMAType;
-         this.optInSignalMAType = other.optInSignalMAType;
          this.cur_outKST = other.cur_outKST;
          this.cur_outKSTSignal = other.cur_outKSTSignal;
          this.sub0 = new RocStream(other.sub0);
@@ -1091,7 +1067,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("KSTEXT", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("KSTEXT", "update", nameof(inReal));
-         core.KstextStepImpl(this, inReal);
+         Core.KstextStepImpl(this, inReal);
          outRangeCount++;
          return new KstextValue(cur_outKST, cur_outKSTSignal);
       }
@@ -1153,7 +1129,7 @@ public partial class Core
       }
    }
 
-   private void KstextStepImpl( KstextStream sp, double inReal )
+   private static void KstextStepImpl( KstextStream sp, double inReal )
    {
       double cur_kstBuffer = 0.0;
       double cur_tempBuffer = 0.0;
@@ -1445,17 +1421,6 @@ public partial class Core
       if( lagNb4 - outNBElement != 0 ) {
          return RetCode.InternalError;
       }
-      sp.optInROC1Period = optInROC1Period;
-      sp.optInROC2Period = optInROC2Period;
-      sp.optInROC3Period = optInROC3Period;
-      sp.optInROC4Period = optInROC4Period;
-      sp.optInMA1Period = optInMA1Period;
-      sp.optInMA2Period = optInMA2Period;
-      sp.optInMA3Period = optInMA3Period;
-      sp.optInMA4Period = optInMA4Period;
-      sp.optInSignalPeriod = optInSignalPeriod;
-      sp.optInROCMAType = optInROCMAType;
-      sp.optInSignalMAType = optInSignalMAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.sub2 = sub2;
@@ -1473,7 +1438,7 @@ public partial class Core
    /* KstextOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal KstextStream KstextOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInROC1Period, int optInROC2Period, int optInROC3Period, int optInROC4Period, int optInMA1Period, int optInMA2Period, int optInMA3Period, int optInMA4Period, int optInSignalPeriod, MAType optInROCMAType, MAType optInSignalMAType, out int outBegIdx, out int outNBElement, Span<double> outKST, Span<double> outKSTSignal )
    {
-      KstextStream sp = new KstextStream(this);
+      KstextStream sp = new KstextStream();
       RetCode retCode = KstextOpenImpl(sp, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, out outBegIdx, out outNBElement, outKST, outKSTSignal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1489,7 +1454,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind KstextOpen (composition seam). */
    internal KstextStream KstextOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInROC1Period, int optInROC2Period, int optInROC3Period, int optInROC4Period, int optInMA1Period, int optInMA2Period, int optInMA3Period, int optInMA4Period, int optInSignalPeriod, MAType optInROCMAType, MAType optInSignalMAType )
    {
-      KstextStream sp = new KstextStream(this);
+      KstextStream sp = new KstextStream();
       double[] sink_outKST = new double[1];
       double[] sink_outKSTSignal = new double[1];
       RetCode retCode = KstextOpenImpl(sp, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, out int outBegIdx, out int outNBElement, sink_outKST, sink_outKSTSignal, 0);

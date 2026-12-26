@@ -267,9 +267,6 @@ func (c *Core) ADOSC(startIdx, endIdx int, inHigh, inLow, inClose, inVolume []fl
 //
 // A stream belongs to one goroutine; [ADOSCStream.Clone] forks it.
 type ADOSCStream struct {
-	core            *Core
-	optInFastPeriod int32
-	optInSlowPeriod int32
 	slowEMA         float64
 	slowk           float64
 	one_minus_slowk float64
@@ -466,8 +463,6 @@ func (c *Core) adoscOpenImpl(sp *ADOSCStream, inHigh, inLow, inClose, inVolume [
 		outIdx++
 	}
 	*outNBElement = outIdx
-	sp.optInFastPeriod = optInFastPeriod
-	sp.optInSlowPeriod = optInSlowPeriod
 	sp.slowEMA = slowEMA
 	sp.slowk = slowk
 	sp.one_minus_slowk = one_minus_slowk
@@ -480,7 +475,7 @@ func (c *Core) adoscOpenImpl(sp *ADOSCStream, inHigh, inLow, inClose, inVolume [
 }
 
 func (c *Core) adoscOpenAndFillInternal(inHigh, inLow, inClose, inVolume []float64, startIdx, optInFastPeriod, optInSlowPeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*ADOSCStream, error) {
-	sp := &ADOSCStream{core: c}
+	sp := &ADOSCStream{}
 	if retCode := c.adoscOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -490,7 +485,7 @@ func (c *Core) adoscOpenAndFillInternal(inHigh, inLow, inClose, inVolume []float
 }
 
 func (c *Core) adoscOpenInternal(inHigh, inLow, inClose, inVolume []float64, startIdx, optInFastPeriod, optInSlowPeriod int32) (*ADOSCStream, error) {
-	sp := &ADOSCStream{core: c}
+	sp := &ADOSCStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.adoscOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

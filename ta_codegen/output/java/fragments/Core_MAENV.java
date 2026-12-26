@@ -415,11 +415,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class MaenvStream {
-      private Core core;
-      private int optInTimePeriod;
-      private double optInPercentUp;
-      private double optInPercentDn;
-      private MAType optInMAType;
       private double cur_outRealUpperBand;
       private double cur_outRealMiddleBand;
       private double cur_outRealLowerBand;
@@ -429,7 +424,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MaenvStream( Core core ) { this.core = core; }
+      private MaenvStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -466,11 +461,6 @@
       }
 
       private MaenvStream( MaenvStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInPercentUp = other.optInPercentUp;
-         this.optInPercentDn = other.optInPercentDn;
-         this.optInMAType = other.optInMAType;
          this.cur_outRealUpperBand = other.cur_outRealUpperBand;
          this.cur_outRealMiddleBand = other.cur_outRealMiddleBand;
          this.cur_outRealLowerBand = other.cur_outRealLowerBand;
@@ -505,7 +495,7 @@
          requireArgument("MAENV update", "out", out);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MAENV update", "inReal");
-         core.maenvStepImpl(this, inReal);
+         Core.maenvStepImpl(this, inReal);
          this.outRangeCount++;
          out.realUpperBand = this.cur_outRealUpperBand;
          out.realMiddleBand = this.cur_outRealMiddleBand;
@@ -557,9 +547,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -595,7 +583,7 @@
       /** The moving average minus the lower percentage of it. */
       public double realLowerBand;
    }
-   private void maenvStepImpl( MaenvStream sp, double inReal )
+   private static void maenvStepImpl( MaenvStream sp, double inReal )
    {
       double middle = 0.0;
       double cur_outRealMiddleBand = 0.0;
@@ -674,10 +662,6 @@
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInPercentUp = optInPercentUp;
-      sp.optInPercentDn = optInPercentDn;
-      sp.optInMAType = optInMAType;
       sp.sub0 = sub0;
       sp.dnFactor = dnFactor;
       sp.upFactor = upFactor;
@@ -689,7 +673,7 @@
    /* maenvOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MaenvStream maenvOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInPercentUp, double optInPercentDn, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
    {
-      MaenvStream sp = new MaenvStream(this);
+      MaenvStream sp = new MaenvStream();
       RetCode retCode = maenvOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -704,7 +688,7 @@
    /* Internal startIdx-anchored open behind maenvOpen (composition seam). */
    MaenvStream maenvOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInPercentUp, double optInPercentDn, MAType optInMAType )
    {
-      MaenvStream sp = new MaenvStream(this);
+      MaenvStream sp = new MaenvStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outRealUpperBand = new double[1];

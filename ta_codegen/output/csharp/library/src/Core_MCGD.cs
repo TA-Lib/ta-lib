@@ -429,15 +429,13 @@ public partial class Core
    /// </remarks>
    public sealed class McgdStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double prevMD;
       internal double period;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal McgdStream( Core core ) { this.core = core; }
+      internal McgdStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -474,8 +472,6 @@ public partial class Core
 
       internal McgdStream( McgdStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.prevMD = other.prevMD;
          this.period = other.period;
          this.cur_outReal = other.cur_outReal;
@@ -506,7 +502,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("MCGD", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MCGD", "update", nameof(inReal));
-         core.McgdStepImpl(this, inReal);
+         Core.McgdStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -559,7 +555,7 @@ public partial class Core
       }
    }
 
-   private void McgdStepImpl( McgdStream sp, double inReal )
+   private static void McgdStepImpl( McgdStream sp, double inReal )
    {
       double tempMD;
       double tempReal;
@@ -649,7 +645,6 @@ public partial class Core
       outBegIdx = startIdx;
       outNBElement = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.prevMD = prevMD;
       sp.period = period;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
@@ -659,7 +654,7 @@ public partial class Core
    /* McgdOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal McgdStream McgdOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      McgdStream sp = new McgdStream(this);
+      McgdStream sp = new McgdStream();
       RetCode retCode = McgdOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -675,7 +670,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind McgdOpen (composition seam). */
    internal McgdStream McgdOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      McgdStream sp = new McgdStream(this);
+      McgdStream sp = new McgdStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = McgdOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

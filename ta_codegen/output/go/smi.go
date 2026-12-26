@@ -544,37 +544,32 @@ func (c *Core) SMI(startIdx, endIdx int, inHigh, inLow, inClose []float64, optIn
 //
 // A stream belongs to one goroutine; [SMIStream.Clone] forks it.
 type SMIStream struct {
-	core              *Core
-	optInTimePeriod   int32
-	optInFastPeriod   int32
-	optInSlowPeriod   int32
-	optInSignalPeriod int32
-	kSlow             float64
-	kFast             float64
-	kSignal           float64
-	betaSlow          float64
-	betaFast          float64
-	betaSignal        float64
-	highest           float64
-	lowest            float64
-	emaSlowNum        float64
-	emaFastNum        float64
-	emaSlowDen        float64
-	emaFastDen        float64
-	prevSignal        float64
-	trailingIdx       int32
-	highestIdx        int32
-	lowestIdx         int32
-	i                 int32
-	today             int32
-	xMask             int32
-	x_inHigh          []float64
-	x_inLow           []float64
-	x_inClose         []float64
-	cur_outSMI        float64
-	cur_outSMISignal  float64
-	outRangeBegIdx    int
-	outRangeCount     int
+	kSlow            float64
+	kFast            float64
+	kSignal          float64
+	betaSlow         float64
+	betaFast         float64
+	betaSignal       float64
+	highest          float64
+	lowest           float64
+	emaSlowNum       float64
+	emaFastNum       float64
+	emaSlowDen       float64
+	emaFastDen       float64
+	prevSignal       float64
+	trailingIdx      int32
+	highestIdx       int32
+	lowestIdx        int32
+	i                int32
+	today            int32
+	xMask            int32
+	x_inHigh         []float64
+	x_inLow          []float64
+	x_inClose        []float64
+	cur_outSMI       float64
+	cur_outSMISignal float64
+	outRangeBegIdx   int
+	outRangeCount    int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.SMI] reports
@@ -1242,10 +1237,6 @@ func (c *Core) smiOpenImpl(sp *SMIStream, inHigh, inLow, inClose []float64, star
 		capX_inLow[fillJ&(physX-1)] = inLow[fillJ]
 		capX_inClose[fillJ&(physX-1)] = inClose[fillJ]
 	}
-	sp.optInTimePeriod = optInTimePeriod
-	sp.optInFastPeriod = optInFastPeriod
-	sp.optInSlowPeriod = optInSlowPeriod
-	sp.optInSignalPeriod = optInSignalPeriod
 	sp.kSlow = kSlow
 	sp.kFast = kFast
 	sp.kSignal = kSignal
@@ -1274,7 +1265,7 @@ func (c *Core) smiOpenImpl(sp *SMIStream, inHigh, inLow, inClose []float64, star
 }
 
 func (c *Core) smiOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod int32, outBegIdx, outNBElement *int32, outSMI, outSMISignal []float64) (*SMIStream, error) {
-	sp := &SMIStream{core: c}
+	sp := &SMIStream{}
 	if retCode := c.smiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outSMI, outSMISignal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1284,7 +1275,7 @@ func (c *Core) smiOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx
 }
 
 func (c *Core) smiOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod int32) (*SMIStream, error) {
-	sp := &SMIStream{core: c}
+	sp := &SMIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outSMI [1]float64
 	var sink_outSMISignal [1]float64

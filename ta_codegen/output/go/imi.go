@@ -181,7 +181,6 @@ func (c *Core) IMI(startIdx, endIdx int, inOpen, inClose []float64, optInTimePer
 //
 // A stream belongs to one goroutine; [IMIStream.Clone] forks it.
 type IMIStream struct {
-	core            *Core
 	optInTimePeriod int32
 	winPos_i        int32
 	winCap_i        int32
@@ -443,7 +442,7 @@ func (c *Core) imiOpenImpl(sp *IMIStream, inOpen, inClose []float64, startIdx, o
 }
 
 func (c *Core) imiOpenAndFillInternal(inOpen, inClose []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*IMIStream, error) {
-	sp := &IMIStream{core: c}
+	sp := &IMIStream{}
 	if retCode := c.imiOpenImpl(sp, inOpen, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -453,7 +452,7 @@ func (c *Core) imiOpenAndFillInternal(inOpen, inClose []float64, startIdx, optIn
 }
 
 func (c *Core) imiOpenInternal(inOpen, inClose []float64, startIdx, optInTimePeriod int32) (*IMIStream, error) {
-	sp := &IMIStream{core: c}
+	sp := &IMIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.imiOpenImpl(sp, inOpen, inClose, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

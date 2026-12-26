@@ -916,18 +916,15 @@ public partial class Core
    /// </remarks>
    public sealed class BbwStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double optInNbDevUp;
       internal double optInNbDevDn;
-      internal MAType optInMAType;
       internal double cur_outReal;
       internal MaStream sub0 = null!;
       internal VarStream sub1 = null!;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal BbwStream( Core core ) { this.core = core; }
+      internal BbwStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -964,11 +961,8 @@ public partial class Core
 
       internal BbwStream( BbwStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInNbDevUp = other.optInNbDevUp;
          this.optInNbDevDn = other.optInNbDevDn;
-         this.optInMAType = other.optInMAType;
          this.cur_outReal = other.cur_outReal;
          this.sub0 = new MaStream(other.sub0);
          this.sub1 = new VarStream(other.sub1);
@@ -999,7 +993,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("BBW", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("BBW", "update", nameof(inReal));
-         core.BbwStepImpl(this, inReal);
+         Core.BbwStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1070,7 +1064,7 @@ public partial class Core
       }
    }
 
-   private void BbwStepImpl( BbwStream sp, double inReal )
+   private static void BbwStepImpl( BbwStream sp, double inReal )
    {
       double deviation = 0.0;
       double lower = 0.0;
@@ -1199,10 +1193,8 @@ public partial class Core
       if( outNBElement < 1 ) {
          return RetCode.InsufficientHistory;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInNbDevUp = optInNbDevUp;
       sp.optInNbDevDn = optInNbDevDn;
-      sp.optInMAType = optInMAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.cur_outReal = sc_outReal[outNBElement - 1];
@@ -1212,7 +1204,7 @@ public partial class Core
    /* BbwOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal BbwStream BbwOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      BbwStream sp = new BbwStream(this);
+      BbwStream sp = new BbwStream();
       RetCode retCode = BbwOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1228,7 +1220,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind BbwOpen (composition seam). */
    internal BbwStream BbwOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType )
    {
-      BbwStream sp = new BbwStream(this);
+      BbwStream sp = new BbwStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = BbwOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

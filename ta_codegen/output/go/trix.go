@@ -269,15 +269,13 @@ func (c *Core) TRIX(startIdx, endIdx int, inReal []float64, optInTimePeriod int,
 //
 // A stream belongs to one goroutine; [TRIXStream.Clone] forks it.
 type TRIXStream struct {
-	core            *Core
-	optInTimePeriod int32
-	prevEMA1        float64
-	emaBeta         float64
-	prevEMA2        float64
-	prevEMA3        float64
-	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	prevEMA1       float64
+	emaBeta        float64
+	prevEMA2       float64
+	prevEMA3       float64
+	cur_outReal    float64
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.TRIX] reports
@@ -483,7 +481,6 @@ func (c *Core) trixOpenImpl(sp *TRIXStream, inReal []float64, startIdx, optInTim
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
-	sp.optInTimePeriod = optInTimePeriod
 	sp.prevEMA1 = prevEMA1
 	sp.emaBeta = emaBeta
 	sp.prevEMA2 = prevEMA2
@@ -493,7 +490,7 @@ func (c *Core) trixOpenImpl(sp *TRIXStream, inReal []float64, startIdx, optInTim
 }
 
 func (c *Core) trixOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*TRIXStream, error) {
-	sp := &TRIXStream{core: c}
+	sp := &TRIXStream{}
 	if retCode := c.trixOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -503,7 +500,7 @@ func (c *Core) trixOpenAndFillInternal(inReal []float64, startIdx, optInTimePeri
 }
 
 func (c *Core) trixOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*TRIXStream, error) {
-	sp := &TRIXStream{core: c}
+	sp := &TRIXStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.trixOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

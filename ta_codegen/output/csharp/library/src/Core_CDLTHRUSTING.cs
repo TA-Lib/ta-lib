@@ -533,7 +533,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdlthrustingStream
    {
-      internal Core core;
       internal double EqualPeriodTotal;
       internal double BodyLongPeriodTotal;
       internal double lag1_inOpen;
@@ -558,7 +557,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdlthrustingStream( Core core ) { this.core = core; }
+      internal CdlthrustingStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -595,7 +594,6 @@ public partial class Core
 
       internal CdlthrustingStream( CdlthrustingStream other )
       {
-         this.core = other.core;
          this.EqualPeriodTotal = other.EqualPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
@@ -649,7 +647,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLTHRUSTING", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLTHRUSTING", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdlthrustingStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdlthrustingStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -711,7 +709,7 @@ public partial class Core
       }
    }
 
-   private void CdlthrustingStepImpl( CdlthrustingStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdlthrustingStepImpl( CdlthrustingStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyLongTrailingIdx;
       int ringPosL_EqualTrailingIdx;
@@ -1250,7 +1248,7 @@ public partial class Core
    /* CdlthrustingOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdlthrustingStream CdlthrustingOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdlthrustingStream sp = new CdlthrustingStream(this);
+      CdlthrustingStream sp = new CdlthrustingStream();
       RetCode retCode = CdlthrustingOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1266,7 +1264,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdlthrustingOpen (composition seam). */
    internal CdlthrustingStream CdlthrustingOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdlthrustingStream sp = new CdlthrustingStream(this);
+      CdlthrustingStream sp = new CdlthrustingStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdlthrustingOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

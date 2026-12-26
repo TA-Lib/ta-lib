@@ -534,7 +534,6 @@ public partial class Core
    /// </remarks>
    public sealed class RsiStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double invPeriod;
       internal double prevGain;
@@ -544,7 +543,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal RsiStream( Core core ) { this.core = core; }
+      internal RsiStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -581,7 +580,6 @@ public partial class Core
 
       internal RsiStream( RsiStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.invPeriod = other.invPeriod;
          this.prevGain = other.prevGain;
@@ -615,7 +613,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("RSI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("RSI", "update", nameof(inReal));
-         core.RsiStepImpl(this, inReal);
+         Core.RsiStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -678,7 +676,7 @@ public partial class Core
       }
    }
 
-   private void RsiStepImpl( RsiStream sp, double inReal )
+   private static void RsiStepImpl( RsiStream sp, double inReal )
    {
       double gainDelta;
       double tempValue1;
@@ -863,7 +861,7 @@ public partial class Core
    /* RsiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal RsiStream RsiOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      RsiStream sp = new RsiStream(this);
+      RsiStream sp = new RsiStream();
       RetCode retCode = RsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -879,7 +877,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind RsiOpen (composition seam). */
    internal RsiStream RsiOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      RsiStream sp = new RsiStream(this);
+      RsiStream sp = new RsiStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = RsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

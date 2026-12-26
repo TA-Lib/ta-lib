@@ -670,7 +670,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdltristarStream
    {
-      internal Core core;
       internal double BodyPeriodTotal;
       internal double lag1_inOpen;
       internal double lag2_inOpen;
@@ -690,7 +689,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdltristarStream( Core core ) { this.core = core; }
+      internal CdltristarStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -727,7 +726,6 @@ public partial class Core
 
       internal CdltristarStream( CdltristarStream other )
       {
-         this.core = other.core;
          this.BodyPeriodTotal = other.BodyPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
          this.lag2_inOpen = other.lag2_inOpen;
@@ -775,7 +773,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLTRISTAR", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLTRISTAR", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdltristarStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdltristarStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -841,7 +839,7 @@ public partial class Core
       }
    }
 
-   private void CdltristarStepImpl( CdltristarStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdltristarStepImpl( CdltristarStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyTrailingIdx;
       int BodyDoji_rangeType = sp.cs_BodyDoji_rangeType;
@@ -1606,7 +1604,7 @@ public partial class Core
    /* CdltristarOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdltristarStream CdltristarOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdltristarStream sp = new CdltristarStream(this);
+      CdltristarStream sp = new CdltristarStream();
       RetCode retCode = CdltristarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1622,7 +1620,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdltristarOpen (composition seam). */
    internal CdltristarStream CdltristarOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdltristarStream sp = new CdltristarStream(this);
+      CdltristarStream sp = new CdltristarStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdltristarOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

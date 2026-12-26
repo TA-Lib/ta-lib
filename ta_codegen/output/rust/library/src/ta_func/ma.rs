@@ -491,7 +491,7 @@ enum MaSub {
     Tema(TemaStream),
     Trima(TrimaStream),
     Kama(KamaStream),
-    Mama(MamaStream),
+    Mama(Box<MamaStream>),
     T3(T3Stream),
     Hma(HmaStream),
     Zlema(ZlemaStream),
@@ -698,7 +698,7 @@ impl Core {
             MAType::MAMA => {
                 let (sub, subValue) = self.mama_open_internal(inReal, startIdx, 0.5, 0.05)?;
                 let subRange = sub.out_range();
-                (MaSub::Mama(sub), subValue.0, subRange)
+                (MaSub::Mama(sub.into()), subValue.0, subRange)
             }
             MAType::T3 => {
                 let (sub, subValue) = self.t3_open_internal(inReal, startIdx, optInTimePeriod, 0.7)?;
@@ -873,7 +873,7 @@ impl Core {
             }
             MAType::MAMA => {
                 let (sub, fillRange) = self.mama_open_and_fill(inReal, 0.5, 0.05, outReal, &mut vec![0.0_f64; historyLen])?;
-                (MaSub::Mama(sub), fillRange)
+                (MaSub::Mama(sub.into()), fillRange)
             }
             MAType::T3 => {
                 let (sub, fillRange) = self.t3_open_and_fill(inReal, optInTimePeriod, 0.7, outReal)?;
@@ -972,7 +972,7 @@ impl Core {
                 self.kama_open_and_fill_internal(inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal)?,
             ),
             MAType::MAMA => MaSub::Mama(
-                self.mama_open_and_fill_internal(inReal, startIdx, 0.5, 0.05, outBegIdx, outNBElement, outReal, &mut vec![0.0_f64; historyLen])?,
+                self.mama_open_and_fill_internal(inReal, startIdx, 0.5, 0.05, outBegIdx, outNBElement, outReal, &mut vec![0.0_f64; historyLen])?.into(),
             ),
             MAType::T3 => MaSub::T3(
                 self.t3_open_and_fill_internal(inReal, startIdx, optInTimePeriod, 0.7, outBegIdx, outNBElement, outReal)?,

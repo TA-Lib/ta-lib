@@ -318,12 +318,11 @@ public partial class Core
    /// </remarks>
    public sealed class SubStream
    {
-      internal Core core;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal SubStream( Core core ) { this.core = core; }
+      internal SubStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -360,7 +359,6 @@ public partial class Core
 
       internal SubStream( SubStream other )
       {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -390,7 +388,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("SUB", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal0) || !double.IsFinite(inReal1) ) throw Core.NonFiniteBar("SUB", "update", !double.IsFinite(inReal0) ? nameof(inReal0) : nameof(inReal1));
-         core.SubStepImpl(this, inReal0, inReal1);
+         Core.SubStepImpl(this, inReal0, inReal1);
          outRangeCount++;
          return cur_outReal;
       }
@@ -433,7 +431,7 @@ public partial class Core
       }
    }
 
-   private void SubStepImpl( SubStream sp, double inReal0, double inReal1 )
+   private static void SubStepImpl( SubStream sp, double inReal0, double inReal1 )
    {
       sp.cur_outReal = inReal0 - inReal1;
    }
@@ -471,7 +469,7 @@ public partial class Core
    /* SubOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal SubStream SubOpenAndFillInternal( ReadOnlySpan<double> inReal0, ReadOnlySpan<double> inReal1, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      SubStream sp = new SubStream(this);
+      SubStream sp = new SubStream();
       RetCode retCode = SubOpenImpl(sp, inReal0, inReal1, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -487,7 +485,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind SubOpen (composition seam). */
    internal SubStream SubOpenInternal( ReadOnlySpan<double> inReal0, ReadOnlySpan<double> inReal1, int startIdx )
    {
-      SubStream sp = new SubStream(this);
+      SubStream sp = new SubStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = SubOpenImpl(sp, inReal0, inReal1, startIdx + 1 < inReal0.Length ? inReal0.Length - 1 : startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       if( retCode == RetCode.Success ) {

@@ -114,7 +114,7 @@ TA_LIB_API TA_RetCode TA_SINWMA( int    startIdx,
       }
       return TA_SUCCESS;
    }
-   if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(607);
+   if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(609);
    if( (int)optInTimePeriod > (int)(sizeof(local_weights)/sizeof(double)) )
    {
       weights = TA_Malloc( sizeof(double)*optInTimePeriod );
@@ -250,7 +250,7 @@ TA_RetCode TA_S_SINWMA( int    startIdx,
       }
       return TA_SUCCESS;
    }
-   if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(607);
+   if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(609);
    if( (int)optInTimePeriod > (int)(sizeof(local_weights)/sizeof(double)) )
    {
       weights = TA_Malloc( sizeof(double)*optInTimePeriod );
@@ -397,7 +397,7 @@ static TA_OPEN_INLINE TA_RetCode TA_SINWMA_OpenBody( struct TA_SINWMA_Stream **s
       memset( sp, 0, sizeof(*sp) );
       sp->optInTimePeriod = optInTimePeriod;
       sp->winCap_j = 1;
-      if( sp->winCap_j < 1 || sp->winCap_j > historyLen ) { TA_SINWMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(608); }
+      if( sp->winCap_j < 1 || sp->winCap_j > historyLen ) { TA_SINWMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(610); }
       sp->win_j_inReal = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_j );
       if( !sp->win_j_inReal ) { TA_SINWMA_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       sp->win_j_inReal[0] = 0.0;
@@ -445,7 +445,7 @@ static TA_OPEN_INLINE TA_RetCode TA_SINWMA_OpenBody( struct TA_SINWMA_Stream **s
          *outNBElement= 0;
          return TA_INSUFFICIENT_HISTORY;
       }
-      if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(607);
+      if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(609);
       if( (int)optInTimePeriod > (int)(sizeof(local_weights)/sizeof(double)) )
       {
          weights = TA_Malloc( sizeof(double)*optInTimePeriod );
@@ -501,13 +501,13 @@ static TA_OPEN_INLINE TA_RetCode TA_SINWMA_OpenBody( struct TA_SINWMA_Stream **s
       sp->weights_Idx = weights_Idx;
       sp->maxIdx_weights = maxIdx_weights;
       sp->winCap_j = (int)(lookbackTotal + 1);
-      if( sp->winCap_j < 1 || sp->winCap_j > historyLen ) { if( weights != &local_weights[0] ) { TA_Free( weights ); } TA_SINWMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(608); }
+      if( sp->winCap_j < 1 || sp->winCap_j > historyLen ) { if( weights != &local_weights[0] ) { TA_Free( weights ); } TA_SINWMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(610); }
       sp->win_j_inReal = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_j );
       if( !sp->win_j_inReal ) { if( weights != &local_weights[0] ) { TA_Free( weights ); } TA_SINWMA_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       memcpy( sp->win_j_inReal, inReal + (historyLen - sp->winCap_j), sizeof(double) * (size_t)sp->winCap_j );
       sp->winPos_j = 0;
       sp->cbSize_weights = maxIdx_weights + 1;
-      if( sp->cbSize_weights < 1 || sp->cbSize_weights > historyLen + 1 ) { if( weights != &local_weights[0] ) { TA_Free( weights ); } TA_SINWMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(609); }
+      if( sp->cbSize_weights < 1 || sp->cbSize_weights > historyLen + 1 ) { if( weights != &local_weights[0] ) { TA_Free( weights ); } TA_SINWMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(611); }
       sp->cb_weights = (double *)TA_Malloc( sizeof(double) * (size_t)sp->cbSize_weights );
       if( !sp->cb_weights ) { if( weights != &local_weights[0] ) { TA_Free( weights ); } TA_SINWMA_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       memcpy( sp->cb_weights, weights, sizeof(double) * (size_t)sp->cbSize_weights );

@@ -405,7 +405,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlcounterattackStream {
-      private Core core;
       private double EqualPeriodTotal;
       private double[] BodyLongPeriodTotal;
       private double BodyLongPeriodTotalRange1;
@@ -431,7 +430,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlcounterattackStream( Core core ) { this.core = core; }
+      private CdlcounterattackStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -468,7 +467,6 @@
       }
 
       private CdlcounterattackStream( CdlcounterattackStream other ) {
-         this.core = other.core;
          this.EqualPeriodTotal = other.EqualPeriodTotal;
          this.BodyLongPeriodTotal = other.BodyLongPeriodTotal.clone();
          this.BodyLongPeriodTotalRange1 = other.BodyLongPeriodTotalRange1;
@@ -518,7 +516,7 @@
             throw failure("CDLCOUNTERATTACK update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLCOUNTERATTACK update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlcounterattackStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlcounterattackStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -567,9 +565,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -581,7 +577,7 @@
          return new CdlcounterattackStream(this);
       }
    }
-   private void cdlcounterattackStepImpl( CdlcounterattackStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlcounterattackStepImpl( CdlcounterattackStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double BodyLongPeriodTotalRange0;
       double BodyLongPeriodTotalTrailRange0;
@@ -946,7 +942,7 @@
    /* cdlcounterattackOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlcounterattackStream cdlcounterattackOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlcounterattackStream sp = new CdlcounterattackStream(this);
+      CdlcounterattackStream sp = new CdlcounterattackStream();
       RetCode retCode = cdlcounterattackOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -961,7 +957,7 @@
    /* Internal startIdx-anchored open behind cdlcounterattackOpen (composition seam). */
    CdlcounterattackStream cdlcounterattackOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlcounterattackStream sp = new CdlcounterattackStream(this);
+      CdlcounterattackStream sp = new CdlcounterattackStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];

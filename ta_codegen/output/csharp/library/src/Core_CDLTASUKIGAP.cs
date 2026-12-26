@@ -738,7 +738,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdltasukigapStream
    {
-      internal Core core;
       internal double NearPeriodTotal;
       internal double lag1_inOpen;
       internal double lag2_inOpen;
@@ -757,7 +756,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdltasukigapStream( Core core ) { this.core = core; }
+      internal CdltasukigapStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -794,7 +793,6 @@ public partial class Core
 
       internal CdltasukigapStream( CdltasukigapStream other )
       {
-         this.core = other.core;
          this.NearPeriodTotal = other.NearPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
          this.lag2_inOpen = other.lag2_inOpen;
@@ -841,7 +839,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLTASUKIGAP", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLTASUKIGAP", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdltasukigapStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdltasukigapStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -920,7 +918,7 @@ public partial class Core
       }
    }
 
-   private void CdltasukigapStepImpl( CdltasukigapStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdltasukigapStepImpl( CdltasukigapStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_NearTrailingIdx;
       int Near_rangeType = sp.cs_Near_rangeType;
@@ -1829,7 +1827,7 @@ public partial class Core
    /* CdltasukigapOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdltasukigapStream CdltasukigapOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdltasukigapStream sp = new CdltasukigapStream(this);
+      CdltasukigapStream sp = new CdltasukigapStream();
       RetCode retCode = CdltasukigapOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1845,7 +1843,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdltasukigapOpen (composition seam). */
    internal CdltasukigapStream CdltasukigapOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdltasukigapStream sp = new CdltasukigapStream(this);
+      CdltasukigapStream sp = new CdltasukigapStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdltasukigapOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

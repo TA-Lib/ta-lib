@@ -226,12 +226,11 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class MultStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MultStream( Core core ) { this.core = core; }
+      private MultStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -268,7 +267,6 @@
       }
 
       private MultStream( MultStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -297,7 +295,7 @@
             throw failure("MULT update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal0) || !Double.isFinite(inReal1) )
             throw nonFiniteBar("MULT update", !Double.isFinite(inReal0) ? "inReal0" : "inReal1");
-         core.multStepImpl(this, inReal0, inReal1);
+         Core.multStepImpl(this, inReal0, inReal1);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -331,9 +329,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -345,7 +341,7 @@
          return new MultStream(this);
       }
    }
-   private void multStepImpl( MultStream sp, double inReal0, double inReal1 )
+   private static void multStepImpl( MultStream sp, double inReal0, double inReal1 )
    {
       sp.cur_outReal = inReal0 * inReal1;
    }
@@ -382,7 +378,7 @@
    /* multOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MultStream multOpenAndFillInternal( double inReal0[], double inReal1[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MultStream sp = new MultStream(this);
+      MultStream sp = new MultStream();
       RetCode retCode = multOpenImpl(sp, inReal0, inReal1, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -397,7 +393,7 @@
    /* Internal startIdx-anchored open behind multOpen (composition seam). */
    MultStream multOpenInternal( double inReal0[], double inReal1[], int startIdx )
    {
-      MultStream sp = new MultStream(this);
+      MultStream sp = new MultStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

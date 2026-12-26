@@ -29,8 +29,7 @@
 //!   is re-opening from retained history.
 //! - `peek` runs a non-committing frame against the live handle: what it
 //!   allocates per call is bounded by the indicator, never by the period. `clone()` exposes the copy constructor as
-//!   an independent stream — arrays clone, sub-streams clone recursively, and
-//!   only the `Core` reference is shared (settings identity is the contract).
+//!   an independent stream: arrays clone, sub-streams clone recursively.
 //! - Multi-output functions write a per-function `<N>Out` the CALLER owns and
 //!   passes in (mutable public fields, batch output order, no equality), so a
 //!   reused sink costs nothing per bar. Single-output functions return the
@@ -50,7 +49,7 @@ use crate::streaming::periodic::{self, EventFrame};
 use crate::streaming::{self, ArmBody, StreamModel, StreamPlan, StreamedArm};
 
 use super::common;
-use super::countdown;
+use super::{countdown, handle_trim};
 use super::fma::{self, FmaVarSets};
 use super::java::{
     build_matype_map, collect_address_of_vars, collect_double_address_of_vars, collect_matype_vars,
@@ -495,10 +494,16 @@ pub fn generate(
         }
     }
 
-    if matches!(plan, StreamPlan::Dispatch(_)) {
-        return countdown::java_dispatch(&o, &stream_class_name(func));
+    if leaves {
+        return countdown::managed(&o, &stream_class_name(func), &countdown::JAVA, countdown::lag_pair_of(&plan).is_some());
     }
-    if leaves { countdown::managed(&o, &stream_class_name(func), &countdown::JAVA, countdown::lag_pair_of(&plan).is_some()) } else { o }
+    let o = match &plan {
+        StreamPlan::Dispatch(_) => countdown::java_dispatch(&o, &stream_class_name(func)),
+        // Its window arm calls the batch tier.
+        StreamPlan::PeriodBank(_) => return handle_trim::unread(&o, &handle_trim::JAVA),
+        _ => o,
+    };
+    handle_trim::unread(&handle_trim::without_core(&o), &handle_trim::JAVA)
 }
 
 /// The arm a period of 1 takes, where `update` leaves its step for it.
@@ -1051,8 +1056,7 @@ fn emit_handle_class_with_members(
     );
 
     // Deep-copy constructor: scalars assign, arrays clone (element-wise for
-    // sub-handle arrays via copy_extra), sub-handles copy recursively; the
-    // Core reference is shared (settings identity is the contract).
+    // sub-handle arrays via copy_extra), sub-handles copy recursively.
     let _ = writeln!(o, "\n      private {class}( {class} other ) {{");
     let _ = writeln!(o, "         this.core = other.core;");
     emit_field_copies(o, fields);

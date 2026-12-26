@@ -908,12 +908,6 @@ public partial class Core
    /// </remarks>
    public sealed class StochStream
    {
-      internal Core core;
-      internal int optInFastK_Period;
-      internal int optInSlowK_Period;
-      internal MAType optInSlowK_MAType;
-      internal int optInSlowD_Period;
-      internal MAType optInSlowD_MAType;
       internal double lowest;
       internal double highest;
       internal int lowestIdx;
@@ -932,7 +926,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal StochStream( Core core ) { this.core = core; }
+      internal StochStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -969,12 +963,6 @@ public partial class Core
 
       internal StochStream( StochStream other )
       {
-         this.core = other.core;
-         this.optInFastK_Period = other.optInFastK_Period;
-         this.optInSlowK_Period = other.optInSlowK_Period;
-         this.optInSlowK_MAType = other.optInSlowK_MAType;
-         this.optInSlowD_Period = other.optInSlowD_Period;
-         this.optInSlowD_MAType = other.optInSlowD_MAType;
          this.lowest = other.lowest;
          this.highest = other.highest;
          this.lowestIdx = other.lowestIdx;
@@ -1022,7 +1010,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("STOCH", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("STOCH", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.StochStepImpl(this, inHigh, inLow, inClose);
+         Core.StochStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return new StochValue(cur_outSlowK, cur_outSlowD);
       }
@@ -1133,7 +1121,7 @@ public partial class Core
       }
    }
 
-   private void StochStepImpl( StochStream sp, double inHigh, double inLow, double inClose )
+   private static void StochStepImpl( StochStream sp, double inHigh, double inLow, double inClose )
    {
       double tmp = 0.0;
       double cur_tempBuffer = 0.0;
@@ -1447,11 +1435,6 @@ public partial class Core
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
          capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
-      sp.optInFastK_Period = optInFastK_Period;
-      sp.optInSlowK_Period = optInSlowK_Period;
-      sp.optInSlowK_MAType = optInSlowK_MAType;
-      sp.optInSlowD_Period = optInSlowD_Period;
-      sp.optInSlowD_MAType = optInSlowD_MAType;
       sp.lowest = lowest;
       sp.highest = highest;
       sp.lowestIdx = lowestIdx;
@@ -1473,7 +1456,7 @@ public partial class Core
    /* StochOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal StochStream StochOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType, out int outBegIdx, out int outNBElement, Span<double> outSlowK, Span<double> outSlowD )
    {
-      StochStream sp = new StochStream(this);
+      StochStream sp = new StochStream();
       RetCode retCode = StochOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, out outBegIdx, out outNBElement, outSlowK, outSlowD, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1489,7 +1472,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind StochOpen (composition seam). */
    internal StochStream StochOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType )
    {
-      StochStream sp = new StochStream(this);
+      StochStream sp = new StochStream();
       double[] sink_outSlowK = new double[1];
       double[] sink_outSlowD = new double[1];
       RetCode retCode = StochOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, out int outBegIdx, out int outNBElement, sink_outSlowK, sink_outSlowD, 0);

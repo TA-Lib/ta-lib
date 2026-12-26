@@ -841,7 +841,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class HtPhasorStream {
-      private Core core;
       private double period;
       private double periodWMASum;
       private double periodWMASub;
@@ -891,7 +890,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private HtPhasorStream( Core core ) { this.core = core; }
+      private HtPhasorStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -928,7 +927,6 @@
       }
 
       private HtPhasorStream( HtPhasorStream other ) {
-         this.core = other.core;
          this.period = other.period;
          this.periodWMASum = other.periodWMASum;
          this.periodWMASub = other.periodWMASub;
@@ -1003,7 +1001,7 @@
          requireArgument("HT_PHASOR update", "out", out);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("HT_PHASOR update", "inReal");
-         core.htPhasorStepImpl(this, inReal);
+         Core.htPhasorStepImpl(this, inReal);
          this.outRangeCount++;
          out.inPhase = this.cur_outInPhase;
          out.quadrature = this.cur_outQuadrature;
@@ -1118,9 +1116,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1154,7 +1150,7 @@
       /** Quadrature component (Q1 of the Hilbert Transform) */
       public double quadrature;
    }
-   private void htPhasorStepImpl( HtPhasorStream sp, double inReal )
+   private static void htPhasorStepImpl( HtPhasorStream sp, double inReal )
    {
       double tempReal;
       double tempReal2;
@@ -1713,7 +1709,7 @@
    /* htPhasorOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    HtPhasorStream htPhasorOpenAndFillInternal( double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outInPhase[], double outQuadrature[] )
    {
-      HtPhasorStream sp = new HtPhasorStream(this);
+      HtPhasorStream sp = new HtPhasorStream();
       RetCode retCode = htPhasorOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outInPhase, outQuadrature, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1728,7 +1724,7 @@
    /* Internal startIdx-anchored open behind htPhasorOpen (composition seam). */
    HtPhasorStream htPhasorOpenInternal( double inReal[], int startIdx )
    {
-      HtPhasorStream sp = new HtPhasorStream(this);
+      HtPhasorStream sp = new HtPhasorStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outInPhase = new double[1];

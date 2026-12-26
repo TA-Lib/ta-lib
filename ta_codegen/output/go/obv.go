@@ -135,7 +135,6 @@ func (c *Core) OBV(startIdx, endIdx int, inReal, inVolume, outReal []float64) (O
 //
 // A stream belongs to one goroutine; [OBVStream.Clone] forks it.
 type OBVStream struct {
-	core           *Core
 	prevReal       float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -245,7 +244,7 @@ func (c *Core) obvOpenImpl(sp *OBVStream, inReal, inVolume []float64, startIdx i
 }
 
 func (c *Core) obvOpenAndFillInternal(inReal, inVolume []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*OBVStream, error) {
-	sp := &OBVStream{core: c}
+	sp := &OBVStream{}
 	if retCode := c.obvOpenImpl(sp, inReal, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -255,7 +254,7 @@ func (c *Core) obvOpenAndFillInternal(inReal, inVolume []float64, startIdx int32
 }
 
 func (c *Core) obvOpenInternal(inReal, inVolume []float64, startIdx int32) (*OBVStream, error) {
-	sp := &OBVStream{core: c}
+	sp := &OBVStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.obvOpenImpl(sp, inReal, inVolume, startIdx, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

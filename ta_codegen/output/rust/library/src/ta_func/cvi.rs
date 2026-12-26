@@ -427,7 +427,7 @@ struct CviStreamState {
     prevEMA: f64,
     maxIdx_emaRing: usize,
     cur_outReal: f64,
-    cb_emaRing: Vec<f64>,
+    cb_emaRing: Box<[f64]>,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -438,7 +438,7 @@ struct CviStreamState {
     emaBeta: f64,
     emaRing_Idx: usize,
     maxIdx_emaRing: usize,
-    cb_emaRing: Vec<f64>,
+    cb_emaRing: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -620,7 +620,7 @@ impl Core {
             emaRing_Idx,
             maxIdx_emaRing,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            cb_emaRing: emaRing,
+            cb_emaRing: emaRing.into_boxed_slice(),
         };
         Ok(CviStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

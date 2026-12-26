@@ -298,7 +298,6 @@ func (c *Core) CDL2CROWS(startIdx, endIdx int, inOpen, inHigh, inLow, inClose []
 //
 // A stream belongs to one goroutine; [CDL2CROWSStream.Clone] forks it.
 type CDL2CROWSStream struct {
-	core                             *Core
 	lag1_inOpen                      float64
 	lag2_inOpen                      float64
 	lag1_inHigh                      float64
@@ -913,7 +912,7 @@ func (c *Core) cdl2crowsOpenSinkFrame(sp *CDL2CROWSStream, inOpen, inHigh, inLow
 }
 
 func (c *Core) cdl2crowsOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDL2CROWSStream, error) {
-	sp := &CDL2CROWSStream{core: c}
+	sp := &CDL2CROWSStream{}
 	if retCode := c.cdl2crowsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -923,7 +922,7 @@ func (c *Core) cdl2crowsOpenAndFillInternal(inOpen, inHigh, inLow, inClose []flo
 }
 
 func (c *Core) cdl2crowsOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDL2CROWSStream, error) {
-	sp := &CDL2CROWSStream{core: c}
+	sp := &CDL2CROWSStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdl2crowsOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

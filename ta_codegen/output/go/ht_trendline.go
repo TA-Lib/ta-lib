@@ -432,7 +432,6 @@ func (c *Core) HT_TRENDLINE(startIdx, endIdx int, inReal, outReal []float64) (Ou
 //
 // A stream belongs to one goroutine; [HT_TRENDLINEStream.Clone] forks it.
 type HT_TRENDLINEStream struct {
-	core                       *Core
 	period                     float64
 	periodWMASum               float64
 	periodWMASub               float64
@@ -1294,7 +1293,7 @@ func (c *Core) htTrendlineOpenImpl(sp *HT_TRENDLINEStream, inReal []float64, sta
 }
 
 func (c *Core) htTrendlineOpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*HT_TRENDLINEStream, error) {
-	sp := &HT_TRENDLINEStream{core: c}
+	sp := &HT_TRENDLINEStream{}
 	if retCode := c.htTrendlineOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1304,7 +1303,7 @@ func (c *Core) htTrendlineOpenAndFillInternal(inReal []float64, startIdx int32, 
 }
 
 func (c *Core) htTrendlineOpenInternal(inReal []float64, startIdx int32) (*HT_TRENDLINEStream, error) {
-	sp := &HT_TRENDLINEStream{core: c}
+	sp := &HT_TRENDLINEStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.htTrendlineOpenImpl(sp, inReal, startIdx, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

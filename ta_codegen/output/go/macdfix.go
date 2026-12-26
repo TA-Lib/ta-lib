@@ -322,7 +322,6 @@ func (c *Core) MACDFIX(startIdx, endIdx int, inReal []float64, optInSignalPeriod
 //
 // A stream belongs to one goroutine; [MACDFIXStream.Clone] forks it.
 type MACDFIXStream struct {
-	core              *Core
 	optInSignalPeriod int32
 	prevFast          float64
 	prevSlow          float64
@@ -605,7 +604,7 @@ func (c *Core) macdfixOpenImpl(sp *MACDFIXStream, inReal []float64, startIdx, op
 }
 
 func (c *Core) macdfixOpenAndFillInternal(inReal []float64, startIdx, optInSignalPeriod int32, outBegIdx, outNBElement *int32, outMACD, outMACDSignal, outMACDHist []float64) (*MACDFIXStream, error) {
-	sp := &MACDFIXStream{core: c}
+	sp := &MACDFIXStream{}
 	if retCode := c.macdfixOpenImpl(sp, inReal, startIdx, optInSignalPeriod, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -615,7 +614,7 @@ func (c *Core) macdfixOpenAndFillInternal(inReal []float64, startIdx, optInSigna
 }
 
 func (c *Core) macdfixOpenInternal(inReal []float64, startIdx, optInSignalPeriod int32) (*MACDFIXStream, error) {
-	sp := &MACDFIXStream{core: c}
+	sp := &MACDFIXStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outMACD [1]float64
 	var sink_outMACDSignal [1]float64

@@ -849,18 +849,15 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class BbwStream {
-      private Core core;
-      private int optInTimePeriod;
       private double optInNbDevUp;
       private double optInNbDevDn;
-      private MAType optInMAType;
       private double cur_outReal;
       private MaStream sub0;
       private VarStream sub1;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private BbwStream( Core core ) { this.core = core; }
+      private BbwStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -897,11 +894,8 @@
       }
 
       private BbwStream( BbwStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInNbDevUp = other.optInNbDevUp;
          this.optInNbDevDn = other.optInNbDevDn;
-         this.optInMAType = other.optInMAType;
          this.cur_outReal = other.cur_outReal;
          this.sub0 = new MaStream(other.sub0);
          this.sub1 = new VarStream(other.sub1);
@@ -932,7 +926,7 @@
             throw failure("BBW update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("BBW update", "inReal");
-         core.bbwStepImpl(this, inReal);
+         Core.bbwStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -994,9 +988,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1008,7 +1000,7 @@
          return new BbwStream(this);
       }
    }
-   private void bbwStepImpl( BbwStream sp, double inReal )
+   private static void bbwStepImpl( BbwStream sp, double inReal )
    {
       double deviation = 0.0;
       double lower = 0.0;
@@ -1133,10 +1125,8 @@
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInNbDevUp = optInNbDevUp;
       sp.optInNbDevDn = optInNbDevDn;
-      sp.optInMAType = optInMAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.cur_outReal = sc_outReal[outNBElement.value - 1];
@@ -1145,7 +1135,7 @@
    /* bbwOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    BbwStream bbwOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      BbwStream sp = new BbwStream(this);
+      BbwStream sp = new BbwStream();
       RetCode retCode = bbwOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1160,7 +1150,7 @@
    /* Internal startIdx-anchored open behind bbwOpen (composition seam). */
    BbwStream bbwOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType )
    {
-      BbwStream sp = new BbwStream(this);
+      BbwStream sp = new BbwStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

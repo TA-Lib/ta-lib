@@ -532,8 +532,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class SkewStream {
-      private Core core;
-      private int optInTimePeriod;
       private double shift;
       private double total1;
       private double total2;
@@ -554,7 +552,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private SkewStream( Core core ) { this.core = core; }
+      private SkewStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -591,8 +589,6 @@
       }
 
       private SkewStream( SkewStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.shift = other.shift;
          this.total1 = other.total1;
          this.total2 = other.total2;
@@ -637,7 +633,7 @@
             throw failure("SKEW update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SKEW update", "inReal");
-         core.skewStepImpl(this, inReal);
+         Core.skewStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -775,9 +771,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -789,7 +783,7 @@
          return new SkewStream(this);
       }
    }
-   private void skewStepImpl( SkewStream sp, double inReal )
+   private static void skewStepImpl( SkewStream sp, double inReal )
    {
       double tempReal;
       double dev;
@@ -1072,7 +1066,6 @@
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.shift = shift;
       sp.total1 = total1;
       sp.total2 = total2;
@@ -1362,7 +1355,6 @@
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.shift = shift;
       sp.total1 = total1;
       sp.total2 = total2;
@@ -1385,7 +1377,7 @@
    /* skewOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    SkewStream skewOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      SkewStream sp = new SkewStream(this);
+      SkewStream sp = new SkewStream();
       RetCode retCode = skewOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1400,7 +1392,7 @@
    /* Internal startIdx-anchored open behind skewOpen (composition seam). */
    SkewStream skewOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      SkewStream sp = new SkewStream(this);
+      SkewStream sp = new SkewStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

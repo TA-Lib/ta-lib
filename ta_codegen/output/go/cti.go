@@ -262,7 +262,6 @@ func (c *Core) CTI(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [CTIStream.Clone] forks it.
 type CTIStream struct {
-	core            *Core
 	optInTimePeriod int32
 	sumX            float64
 	sumX2           float64
@@ -712,7 +711,7 @@ func (c *Core) ctiOpenImpl(sp *CTIStream, inReal []float64, startIdx, optInTimeP
 }
 
 func (c *Core) ctiOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*CTIStream, error) {
-	sp := &CTIStream{core: c}
+	sp := &CTIStream{}
 	if retCode := c.ctiOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -722,7 +721,7 @@ func (c *Core) ctiOpenAndFillInternal(inReal []float64, startIdx, optInTimePerio
 }
 
 func (c *Core) ctiOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*CTIStream, error) {
-	sp := &CTIStream{core: c}
+	sp := &CTIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.ctiOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

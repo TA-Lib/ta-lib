@@ -265,15 +265,13 @@ func (c *Core) ATR(startIdx, endIdx int, inHigh, inLow, inClose []float64, optIn
 //
 // A stream belongs to one goroutine; [ATRStream.Clone] forks it.
 type ATRStream struct {
-	core            *Core
-	lag1_inClose    float64
-	outRangeBegIdx  int
-	outRangeCount   int
-	optInTimePeriod int32
-	prevATR         float64
-	wAlpha          float64
-	wBeta           float64
-	cur_outReal     float64
+	lag1_inClose   float64
+	outRangeBegIdx int
+	outRangeCount  int
+	prevATR        float64
+	wAlpha         float64
+	wBeta          float64
+	cur_outReal    float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.ATR] reports
@@ -484,7 +482,6 @@ func (c *Core) atrOpenImpl(sp *ATRStream, inHigh, inLow, inClose []float64, star
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
-	sp.optInTimePeriod = optInTimePeriod
 	sp.prevATR = prevATR
 	sp.wAlpha = wAlpha
 	sp.wBeta = wBeta
@@ -494,7 +491,7 @@ func (c *Core) atrOpenImpl(sp *ATRStream, inHigh, inLow, inClose []float64, star
 }
 
 func (c *Core) atrOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*ATRStream, error) {
-	sp := &ATRStream{core: c}
+	sp := &ATRStream{}
 	if retCode := c.atrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -504,7 +501,7 @@ func (c *Core) atrOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx
 }
 
 func (c *Core) atrOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32) (*ATRStream, error) {
-	sp := &ATRStream{core: c}
+	sp := &ATRStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.atrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

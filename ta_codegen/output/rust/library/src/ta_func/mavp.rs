@@ -530,7 +530,7 @@ struct MavpStreamState {
     bank: Vec<MaStream>,
     tapeMask: usize,
     tapePos: usize,
-    tape: Vec<f64>,
+    tape: Box<[f64]>,
     // Bank steps left before one lands on a `tape_event`; 0 is always safe.
     bankEventCountdown: usize,
     cur_outReal: f64,
@@ -692,7 +692,7 @@ impl Core {
             }
             let mut out1 = [0.0_f64; 1];
             self.ma(historyLen - 1, historyLen - 1, inReal, cp, optInMAType, &mut out1)?;
-            let state = MavpStreamState { optInMinPeriod, optInMaxPeriod, optInMAType, bank: Vec::new(), tapeMask, tapePos, tape, bankEventCountdown: 0, cur_outReal: out1[0] };
+            let state = MavpStreamState { optInMinPeriod, optInMaxPeriod, optInMAType, bank: Vec::new(), tapeMask, tapePos, tape: tape.into_boxed_slice(), bankEventCountdown: 0, cur_outReal: out1[0] };
             return Ok((MavpStream { state, out: OutRange { beg_idx: subStart, count: historyLen - subStart } }, out1[0]));
         }
         let mut bank: Vec<MaStream> = Vec::with_capacity(nBank);
@@ -715,7 +715,7 @@ impl Core {
             cp = optInMaxPeriod;
         }
         let lastValue_outReal: f64 = scratch[(cp - optInMinPeriod) as usize];
-        let state = MavpStreamState { optInMinPeriod, optInMaxPeriod, optInMAType, bank, tapeMask, tapePos, tape, bankEventCountdown: 0, cur_outReal: lastValue_outReal };
+        let state = MavpStreamState { optInMinPeriod, optInMaxPeriod, optInMAType, bank, tapeMask, tapePos, tape: tape.into_boxed_slice(), bankEventCountdown: 0, cur_outReal: lastValue_outReal };
         Ok((MavpStream { state, out: OutRange { beg_idx: subStart, count: historyLen - subStart } }, lastValue_outReal))
     }
 
@@ -863,7 +863,7 @@ impl Core {
                 t = t1 + 1;
             }
             let (tape, tapeMask, tapePos) = Core::mavp_tape_open(inReal, lookbackTotal);
-            let state = MavpStreamState { optInMinPeriod, optInMaxPeriod, optInMAType, bank: Vec::new(), tapeMask, tapePos, tape, bankEventCountdown: 0, cur_outReal: outReal[historyLen - 1 - lookbackTotal] };
+            let state = MavpStreamState { optInMinPeriod, optInMaxPeriod, optInMAType, bank: Vec::new(), tapeMask, tapePos, tape: tape.into_boxed_slice(), bankEventCountdown: 0, cur_outReal: outReal[historyLen - 1 - lookbackTotal] };
             return Ok((MavpStream { state, out: OutRange { beg_idx: lookbackTotal, count: historyLen - lookbackTotal } }, OutRange { beg_idx: lookbackTotal, count: historyLen - lookbackTotal }));
         }
         // Seed each sub-MA at the first output bar (lookbackTotal), NOT the last.
@@ -888,7 +888,7 @@ impl Core {
             cp = optInMaxPeriod;
         }
         outReal[0] = scratch[(cp - optInMinPeriod) as usize];
-        let mut state = MavpStreamState { optInMinPeriod, optInMaxPeriod, optInMAType, bank, tapeMask, tapePos, tape, bankEventCountdown: 0, cur_outReal: outReal[0] };
+        let mut state = MavpStreamState { optInMinPeriod, optInMaxPeriod, optInMAType, bank, tapeMask, tapePos, tape: tape.into_boxed_slice(), bankEventCountdown: 0, cur_outReal: outReal[0] };
         let mut t: usize = lookbackTotal + 1;
         while t < historyLen {
             outReal[t - lookbackTotal] = Core::mavp_step_impl(&mut state, inReal[t], inPeriods[t]);

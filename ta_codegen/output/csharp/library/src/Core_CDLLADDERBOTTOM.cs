@@ -638,7 +638,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdlladderbottomStream
    {
-      internal Core core;
       internal double ShadowVeryShortPeriodTotal;
       internal double lag1_inOpen;
       internal double lag2_inOpen;
@@ -661,7 +660,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CdlladderbottomStream( Core core ) { this.core = core; }
+      internal CdlladderbottomStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -698,7 +697,6 @@ public partial class Core
 
       internal CdlladderbottomStream( CdlladderbottomStream other )
       {
-         this.core = other.core;
          this.ShadowVeryShortPeriodTotal = other.ShadowVeryShortPeriodTotal;
          this.lag1_inOpen = other.lag1_inOpen;
          this.lag2_inOpen = other.lag2_inOpen;
@@ -749,7 +747,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLLADDERBOTTOM", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLLADDERBOTTOM", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.CdlladderbottomStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.CdlladderbottomStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -814,7 +812,7 @@ public partial class Core
       }
    }
 
-   private void CdlladderbottomStepImpl( CdlladderbottomStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void CdlladderbottomStepImpl( CdlladderbottomStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_ShadowVeryShortTrailingIdx;
       int ShadowVeryShort_rangeType = sp.cs_ShadowVeryShort_rangeType;
@@ -1605,7 +1603,7 @@ public partial class Core
    /* CdlladderbottomOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CdlladderbottomStream CdlladderbottomOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      CdlladderbottomStream sp = new CdlladderbottomStream(this);
+      CdlladderbottomStream sp = new CdlladderbottomStream();
       RetCode retCode = CdlladderbottomOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1621,7 +1619,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CdlladderbottomOpen (composition seam). */
    internal CdlladderbottomStream CdlladderbottomOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      CdlladderbottomStream sp = new CdlladderbottomStream(this);
+      CdlladderbottomStream sp = new CdlladderbottomStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = CdlladderbottomOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

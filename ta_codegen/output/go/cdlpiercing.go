@@ -354,7 +354,6 @@ func (c *Core) CDLPIERCING(startIdx, endIdx int, inOpen, inHigh, inLow, inClose 
 //
 // A stream belongs to one goroutine; [CDLPIERCINGStream.Clone] forks it.
 type CDLPIERCINGStream struct {
-	core                             *Core
 	BodyLongPeriodTotal              [2]float64
 	lag1_inOpen                      float64
 	lag1_inHigh                      float64
@@ -1127,7 +1126,7 @@ func (c *Core) cdlpiercingOpenSinkFrame(sp *CDLPIERCINGStream, inOpen, inHigh, i
 }
 
 func (c *Core) cdlpiercingOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLPIERCINGStream, error) {
-	sp := &CDLPIERCINGStream{core: c}
+	sp := &CDLPIERCINGStream{}
 	if retCode := c.cdlpiercingOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1137,7 +1136,7 @@ func (c *Core) cdlpiercingOpenAndFillInternal(inOpen, inHigh, inLow, inClose []f
 }
 
 func (c *Core) cdlpiercingOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLPIERCINGStream, error) {
-	sp := &CDLPIERCINGStream{core: c}
+	sp := &CDLPIERCINGStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlpiercingOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

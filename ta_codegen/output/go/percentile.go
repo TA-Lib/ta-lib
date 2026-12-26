@@ -1182,12 +1182,10 @@ func (c *Core) PERCENTILE(startIdx, endIdx int, inReal []float64, optInTimePerio
 //
 // A stream belongs to one goroutine; [PERCENTILEStream.Clone] forks it.
 type PERCENTILEStream struct {
-	core            *Core
 	last            float64
 	outRangeBegIdx  int
 	outRangeCount   int
 	optInTimePeriod int32
-	optInPercentile float64
 	loV             float64
 	hiV             float64
 	pendNew         float64
@@ -1209,8 +1207,6 @@ type PERCENTILEStream struct {
 	saving          int32
 	ring_Idx        int32
 	maxIdx_ring     int32
-	sorted_Idx      int32
-	maxIdx_sorted   int32
 	cb_ring         []float64
 	cb_sorted       []float64
 	cur_outReal     float64
@@ -2158,7 +2154,6 @@ func (c *Core) percentileOpenImpl(sp *PERCENTILEStream, inReal []float64, startI
 	var ring_Idx int32
 	var maxIdx_ring int32
 	var sorted []float64
-	var sorted_Idx int32
 	var maxIdx_sorted int32
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
@@ -2200,7 +2195,6 @@ func (c *Core) percentileOpenImpl(sp *PERCENTILEStream, inReal []float64, startI
 	}
 	sorted = make([]float64, optInTimePeriod)
 	maxIdx_sorted = optInTimePeriod - 1
-	sorted_Idx = 0
 	sorted[lookbackTotal] = 0.0
 	rank = f2i(math.Ceil(float64(optInPercentile*float64(optInTimePeriod)) / 100.0))
 	if rank < 1 {
@@ -3102,7 +3096,6 @@ func (c *Core) percentileOpenImpl(sp *PERCENTILEStream, inReal []float64, startI
 		return InternalError
 	}
 	sp.optInTimePeriod = optInTimePeriod
-	sp.optInPercentile = optInPercentile
 	sp.loV = loV
 	sp.hiV = hiV
 	sp.last = last
@@ -3125,8 +3118,6 @@ func (c *Core) percentileOpenImpl(sp *PERCENTILEStream, inReal []float64, startI
 	sp.saving = saving
 	sp.ring_Idx = ring_Idx
 	sp.maxIdx_ring = maxIdx_ring
-	sp.sorted_Idx = sorted_Idx
-	sp.maxIdx_sorted = maxIdx_sorted
 	sp.cb_ring = ring
 	sp.cb_sorted = sorted
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
@@ -3223,7 +3214,6 @@ func (c *Core) percentileOpenSinkFrame(sp *PERCENTILEStream, inReal []float64, s
 	var ring_Idx int32
 	var maxIdx_ring int32
 	var sorted []float64
-	var sorted_Idx int32
 	var maxIdx_sorted int32
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
@@ -3265,7 +3255,6 @@ func (c *Core) percentileOpenSinkFrame(sp *PERCENTILEStream, inReal []float64, s
 	}
 	sorted = make([]float64, optInTimePeriod)
 	maxIdx_sorted = optInTimePeriod - 1
-	sorted_Idx = 0
 	sorted[lookbackTotal] = 0.0
 	rank = f2i(math.Ceil(float64(optInPercentile*float64(optInTimePeriod)) / 100.0))
 	if rank < 1 {
@@ -4843,7 +4832,6 @@ func (c *Core) percentileOpenSinkFrame(sp *PERCENTILEStream, inReal []float64, s
 		return InternalError
 	}
 	sp.optInTimePeriod = optInTimePeriod
-	sp.optInPercentile = optInPercentile
 	sp.loV = loV
 	sp.hiV = hiV
 	sp.last = last
@@ -4866,8 +4854,6 @@ func (c *Core) percentileOpenSinkFrame(sp *PERCENTILEStream, inReal []float64, s
 	sp.saving = saving
 	sp.ring_Idx = ring_Idx
 	sp.maxIdx_ring = maxIdx_ring
-	sp.sorted_Idx = sorted_Idx
-	sp.maxIdx_sorted = maxIdx_sorted
 	sp.cb_ring = ring
 	sp.cb_sorted = sorted
 	sp.cur_outReal = outReal[0]
@@ -4875,7 +4861,7 @@ func (c *Core) percentileOpenSinkFrame(sp *PERCENTILEStream, inReal []float64, s
 }
 
 func (c *Core) percentileOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, optInPercentile float64, outBegIdx, outNBElement *int32, outReal []float64) (*PERCENTILEStream, error) {
-	sp := &PERCENTILEStream{core: c}
+	sp := &PERCENTILEStream{}
 	if retCode := c.percentileOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInPercentile, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -4885,7 +4871,7 @@ func (c *Core) percentileOpenAndFillInternal(inReal []float64, startIdx, optInTi
 }
 
 func (c *Core) percentileOpenInternal(inReal []float64, startIdx, optInTimePeriod int32, optInPercentile float64) (*PERCENTILEStream, error) {
-	sp := &PERCENTILEStream{core: c}
+	sp := &PERCENTILEStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.percentileOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInPercentile, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {

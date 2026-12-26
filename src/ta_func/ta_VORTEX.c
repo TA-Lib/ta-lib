@@ -562,7 +562,7 @@ static void TA_VORTEX_ReleaseImpl( struct TA_VORTEX_Stream *sp )
 }
 
 /* Private function, not in public API. */
-static void TA_VORTEX_StepImpl( struct TA_VORTEX_Stream *sp, double inHigh, double inLow, double inClose, double *outPlusVI, double *outMinusVI )
+static TA_STEP_INLINE void TA_VORTEX_StepImpl( struct TA_VORTEX_Stream *sp, double inHigh, double inLow, double inClose, double *outPlusVI, double *outMinusVI )
 {
    int i;
    int live;

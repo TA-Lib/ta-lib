@@ -1059,7 +1059,7 @@ struct CdlpiercingStreamState {
     lag1_inHigh: f64,
     ringLag_BodyLongTrailingIdx: usize,
     lag1_inLow: f64,
-    ring_BodyLongTrailingIdx_derived: Vec<f64>,
+    ring_BodyLongTrailingIdx_derived: Box<[f64]>,
     lag1_inClose: f64,
     cur_outInteger: i32,
 }
@@ -1075,7 +1075,7 @@ struct CdlpiercingStreamState {
     ringPos_BodyLongTrailingIdx: usize,
     ringCap_BodyLongTrailingIdx: usize,
     ringLag_BodyLongTrailingIdx: usize,
-    ring_BodyLongTrailingIdx_derived: Vec<f64>,
+    ring_BodyLongTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -1405,7 +1405,7 @@ impl Core {
                 ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
                 ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlpiercingStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if BodyLong_rangeType == 1 && BodyLong_avgPeriod != 0 {
@@ -1592,7 +1592,7 @@ impl Core {
                 ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
                 ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlpiercingStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if BodyLong_rangeType == 2 && BodyLong_avgPeriod != 0 {
@@ -1779,7 +1779,7 @@ impl Core {
                 ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
                 ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlpiercingStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -1966,7 +1966,7 @@ impl Core {
                 ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
                 ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlpiercingStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }
@@ -2237,7 +2237,7 @@ impl Core {
                 ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
                 ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlpiercingStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if BodyLong_rangeType == 1 && BodyLong_avgPeriod != 0 {
@@ -2453,7 +2453,7 @@ impl Core {
                 ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
                 ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlpiercingStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else if BodyLong_rangeType == 2 && BodyLong_avgPeriod != 0 {
@@ -2669,7 +2669,7 @@ impl Core {
                 ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
                 ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlpiercingStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         } else {
@@ -2885,7 +2885,7 @@ impl Core {
                 ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
                 ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
                 ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
-                ring_BodyLongTrailingIdx_derived,
+                ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
             Ok(CdlpiercingStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
         }

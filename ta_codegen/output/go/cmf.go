@@ -278,7 +278,6 @@ func (c *Core) CMF(startIdx, endIdx int, inHigh, inLow, inClose, inVolume []floa
 //
 // A stream belongs to one goroutine; [CMFStream.Clone] forks it.
 type CMFStream struct {
-	core            *Core
 	optInTimePeriod int32
 	sumMFV          float64
 	sumVol          float64
@@ -559,7 +558,7 @@ func (c *Core) cmfOpenImpl(sp *CMFStream, inHigh, inLow, inClose, inVolume []flo
 }
 
 func (c *Core) cmfOpenAndFillInternal(inHigh, inLow, inClose, inVolume []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*CMFStream, error) {
-	sp := &CMFStream{core: c}
+	sp := &CMFStream{}
 	if retCode := c.cmfOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -569,7 +568,7 @@ func (c *Core) cmfOpenAndFillInternal(inHigh, inLow, inClose, inVolume []float64
 }
 
 func (c *Core) cmfOpenInternal(inHigh, inLow, inClose, inVolume []float64, startIdx, optInTimePeriod int32) (*CMFStream, error) {
-	sp := &CMFStream{core: c}
+	sp := &CMFStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.cmfOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

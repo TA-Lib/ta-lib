@@ -753,10 +753,6 @@ public partial class Core
    /// </remarks>
    public sealed class KvoStream
    {
-      internal Core core;
-      internal int optInFastPeriod;
-      internal int optInSlowPeriod;
-      internal int optInSignalPeriod;
       internal double kFast;
       internal double kSlow;
       internal double kSignal;
@@ -775,7 +771,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal KvoStream( Core core ) { this.core = core; }
+      internal KvoStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -812,10 +808,6 @@ public partial class Core
 
       internal KvoStream( KvoStream other )
       {
-         this.core = other.core;
-         this.optInFastPeriod = other.optInFastPeriod;
-         this.optInSlowPeriod = other.optInSlowPeriod;
-         this.optInSignalPeriod = other.optInSignalPeriod;
          this.kFast = other.kFast;
          this.kSlow = other.kSlow;
          this.kSignal = other.kSignal;
@@ -861,7 +853,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("KVO", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("KVO", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : !double.IsFinite(inClose) ? nameof(inClose) : nameof(inVolume));
-         core.KvoStepImpl(this, inHigh, inLow, inClose, inVolume);
+         Core.KvoStepImpl(this, inHigh, inLow, inClose, inVolume);
          outRangeCount++;
          return new KvoValue(cur_outKVO, cur_outKVOSignal);
       }
@@ -941,7 +933,7 @@ public partial class Core
       }
    }
 
-   private void KvoStepImpl( KvoStream sp, double inHigh, double inLow, double inClose, double inVolume )
+   private static void KvoStepImpl( KvoStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
       double hlc;
       double dmToday;
@@ -1181,9 +1173,6 @@ public partial class Core
       outNBElement = outIdx;
       outBegIdx = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInFastPeriod = optInFastPeriod;
-      sp.optInSlowPeriod = optInSlowPeriod;
-      sp.optInSignalPeriod = optInSignalPeriod;
       sp.kFast = kFast;
       sp.kSlow = kSlow;
       sp.kSignal = kSignal;
@@ -1205,7 +1194,7 @@ public partial class Core
    /* KvoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal KvoStream KvoOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, ReadOnlySpan<double> inVolume, int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, out int outBegIdx, out int outNBElement, Span<double> outKVO, Span<double> outKVOSignal )
    {
-      KvoStream sp = new KvoStream(this);
+      KvoStream sp = new KvoStream();
       RetCode retCode = KvoOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out outBegIdx, out outNBElement, outKVO, outKVOSignal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1221,7 +1210,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind KvoOpen (composition seam). */
    internal KvoStream KvoOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, ReadOnlySpan<double> inVolume, int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod )
    {
-      KvoStream sp = new KvoStream(this);
+      KvoStream sp = new KvoStream();
       double[] sink_outKVO = new double[1];
       double[] sink_outKVOSignal = new double[1];
       RetCode retCode = KvoOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out int outBegIdx, out int outNBElement, sink_outKVO, sink_outKVOSignal, 0);

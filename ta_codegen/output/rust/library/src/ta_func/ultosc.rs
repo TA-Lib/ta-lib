@@ -652,9 +652,9 @@ struct UltoscStreamState {
     a3Total: f64,
     term_Idx: usize,
     b3Total: f64,
-    cb_term_closeMinusTrueLow: Vec<f64>,
+    cb_term_closeMinusTrueLow: Box<[f64]>,
     cur_outReal: f64,
-    cb_term_trueRange: Vec<f64>,
+    cb_term_trueRange: Box<[f64]>,
     optInTimePeriod1: i32,
     optInTimePeriod2: i32,
     optInTimePeriod3: i32,
@@ -679,8 +679,8 @@ struct UltoscStreamState {
     nullRun: usize,
     term_Idx: usize,
     lag1_inClose: f64,
-    cb_term_closeMinusTrueLow: Vec<f64>,
-    cb_term_trueRange: Vec<f64>,
+    cb_term_closeMinusTrueLow: Box<[f64]>,
+    cb_term_trueRange: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -1228,8 +1228,8 @@ impl Core {
             term_Idx,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             lag1_inClose: inClose[historyLen - 1],
-            cb_term_closeMinusTrueLow: term_closeMinusTrueLow,
-            cb_term_trueRange: term_trueRange,
+            cb_term_closeMinusTrueLow: term_closeMinusTrueLow.into_boxed_slice(),
+            cb_term_trueRange: term_trueRange.into_boxed_slice(),
         };
         Ok(UltoscStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

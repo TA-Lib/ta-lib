@@ -299,7 +299,6 @@ func (c *Core) CDLLADDERBOTTOM(startIdx, endIdx int, inOpen, inHigh, inLow, inCl
 //
 // A stream belongs to one goroutine; [CDLLADDERBOTTOMStream.Clone] forks it.
 type CDLLADDERBOTTOMStream struct {
-	core                                    *Core
 	lag1_inOpen                             float64
 	lag2_inOpen                             float64
 	lag3_inOpen                             float64
@@ -915,7 +914,7 @@ func (c *Core) cdlladderbottomOpenSinkFrame(sp *CDLLADDERBOTTOMStream, inOpen, i
 }
 
 func (c *Core) cdlladderbottomOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLLADDERBOTTOMStream, error) {
-	sp := &CDLLADDERBOTTOMStream{core: c}
+	sp := &CDLLADDERBOTTOMStream{}
 	if retCode := c.cdlladderbottomOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -925,7 +924,7 @@ func (c *Core) cdlladderbottomOpenAndFillInternal(inOpen, inHigh, inLow, inClose
 }
 
 func (c *Core) cdlladderbottomOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLLADDERBOTTOMStream, error) {
-	sp := &CDLLADDERBOTTOMStream{core: c}
+	sp := &CDLLADDERBOTTOMStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlladderbottomOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

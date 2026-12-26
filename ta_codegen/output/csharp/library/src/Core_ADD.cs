@@ -317,12 +317,11 @@ public partial class Core
    /// </remarks>
    public sealed class AddStream
    {
-      internal Core core;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal AddStream( Core core ) { this.core = core; }
+      internal AddStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -359,7 +358,6 @@ public partial class Core
 
       internal AddStream( AddStream other )
       {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -389,7 +387,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("ADD", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal0) || !double.IsFinite(inReal1) ) throw Core.NonFiniteBar("ADD", "update", !double.IsFinite(inReal0) ? nameof(inReal0) : nameof(inReal1));
-         core.AddStepImpl(this, inReal0, inReal1);
+         Core.AddStepImpl(this, inReal0, inReal1);
          outRangeCount++;
          return cur_outReal;
       }
@@ -432,7 +430,7 @@ public partial class Core
       }
    }
 
-   private void AddStepImpl( AddStream sp, double inReal0, double inReal1 )
+   private static void AddStepImpl( AddStream sp, double inReal0, double inReal1 )
    {
       sp.cur_outReal = inReal0 + inReal1;
    }
@@ -469,7 +467,7 @@ public partial class Core
    /* AddOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal AddStream AddOpenAndFillInternal( ReadOnlySpan<double> inReal0, ReadOnlySpan<double> inReal1, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      AddStream sp = new AddStream(this);
+      AddStream sp = new AddStream();
       RetCode retCode = AddOpenImpl(sp, inReal0, inReal1, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -485,7 +483,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind AddOpen (composition seam). */
    internal AddStream AddOpenInternal( ReadOnlySpan<double> inReal0, ReadOnlySpan<double> inReal1, int startIdx )
    {
-      AddStream sp = new AddStream(this);
+      AddStream sp = new AddStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = AddOpenImpl(sp, inReal0, inReal1, startIdx + 1 < inReal0.Length ? inReal0.Length - 1 : startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       if( retCode == RetCode.Success ) {

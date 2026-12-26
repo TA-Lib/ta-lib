@@ -290,7 +290,6 @@ func (c *Core) ULCER(startIdx, endIdx int, inReal []float64, optInTimePeriod int
 //
 // A stream belongs to one goroutine; [ULCERStream.Clone] forks it.
 type ULCERStream struct {
-	core            *Core
 	optInTimePeriod int32
 	winPos_i        int32
 	winCap_i        int32
@@ -535,7 +534,7 @@ func (c *Core) ulcerOpenImpl(sp *ULCERStream, inReal []float64, startIdx, optInT
 }
 
 func (c *Core) ulcerOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*ULCERStream, error) {
-	sp := &ULCERStream{core: c}
+	sp := &ULCERStream{}
 	if retCode := c.ulcerOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -545,7 +544,7 @@ func (c *Core) ulcerOpenAndFillInternal(inReal []float64, startIdx, optInTimePer
 }
 
 func (c *Core) ulcerOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*ULCERStream, error) {
-	sp := &ULCERStream{core: c}
+	sp := &ULCERStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.ulcerOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

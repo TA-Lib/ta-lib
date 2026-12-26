@@ -373,7 +373,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CdlhighwaveStream {
-      private Core core;
       private double BodyPeriodTotal;
       private double ShadowPeriodTotal;
       private int ringPos_BodyTrailingIdx;
@@ -392,7 +391,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CdlhighwaveStream( Core core ) { this.core = core; }
+      private CdlhighwaveStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -429,7 +428,6 @@
       }
 
       private CdlhighwaveStream( CdlhighwaveStream other ) {
-         this.core = other.core;
          this.BodyPeriodTotal = other.BodyPeriodTotal;
          this.ShadowPeriodTotal = other.ShadowPeriodTotal;
          this.ringPos_BodyTrailingIdx = other.ringPos_BodyTrailingIdx;
@@ -472,7 +470,7 @@
             throw failure("CDLHIGHWAVE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLHIGHWAVE update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlhighwaveStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlhighwaveStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -516,9 +514,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -530,7 +526,7 @@
          return new CdlhighwaveStream(this);
       }
    }
-   private void cdlhighwaveStepImpl( CdlhighwaveStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlhighwaveStepImpl( CdlhighwaveStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       int ringPosL_BodyTrailingIdx;
       int ringPosL_ShadowTrailingIdx;
@@ -823,7 +819,7 @@
    /* cdlhighwaveOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CdlhighwaveStream cdlhighwaveOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      CdlhighwaveStream sp = new CdlhighwaveStream(this);
+      CdlhighwaveStream sp = new CdlhighwaveStream();
       RetCode retCode = cdlhighwaveOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -838,7 +834,7 @@
    /* Internal startIdx-anchored open behind cdlhighwaveOpen (composition seam). */
    CdlhighwaveStream cdlhighwaveOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CdlhighwaveStream sp = new CdlhighwaveStream(this);
+      CdlhighwaveStream sp = new CdlhighwaveStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];

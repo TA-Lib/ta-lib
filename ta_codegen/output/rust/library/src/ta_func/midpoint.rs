@@ -413,7 +413,7 @@ pub struct MidpointStream {
 #[derive(Debug, Clone)]
 struct MidpointStreamState {
     lowest: f64,
-    x_inReal: Vec<f64>,
+    x_inReal: Box<[f64]>,
     highest: f64,
     _pad0: u64,
     cur_outReal: f64,
@@ -436,7 +436,7 @@ struct MidpointStreamState {
     i: i32,
     today: i32,
     xMask: i32,
-    x_inReal: Vec<f64>,
+    x_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -635,7 +635,7 @@ impl Core {
             today: today as i32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
-            x_inReal,
+            x_inReal: x_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
         };

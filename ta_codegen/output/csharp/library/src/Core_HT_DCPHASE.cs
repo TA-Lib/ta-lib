@@ -175,7 +175,7 @@ public partial class Core
        */
       smoothPrice = new double[maxIdx_smoothPrice+1];
       /* Variable used to calculate the dominant cycle phase */
-      /* The sine and cosine of the i-th of N angles, at sinCos[row*(row-1) + 2*i],
+      /* The sine and cosine of the i-th of N angles, at sinCos[row*row - row + 2*i],
        * filled when a bar first needs them. A long call gives each N a row of its
        * own. A short one holds a single row: a buffer for all of them would cost it
        * more than it saves.
@@ -473,7 +473,7 @@ public partial class Core
          if( row > lastRow ) {
             row = lastRow;
          }
-         rowStart = row * (row - 1);
+         rowStart = row * row - row;
          if( rowPeriod[row] != DCPeriodInt ) {
             rowPeriod[row] = DCPeriodInt;
             k = rowStart;
@@ -863,7 +863,7 @@ public partial class Core
          if( row > lastRow ) {
             row = lastRow;
          }
-         rowStart = row * (row - 1);
+         rowStart = row * row - row;
          if( rowPeriod[row] != DCPeriodInt ) {
             rowPeriod[row] = DCPeriodInt;
             k = rowStart;
@@ -1097,7 +1097,6 @@ public partial class Core
    /// </remarks>
    public sealed class HtDcphaseStream
    {
-      internal Core core;
       internal double period;
       internal double periodWMASum;
       internal double periodWMASub;
@@ -1155,7 +1154,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal HtDcphaseStream( Core core ) { this.core = core; }
+      internal HtDcphaseStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1192,7 +1191,6 @@ public partial class Core
 
       internal HtDcphaseStream( HtDcphaseStream other )
       {
-         this.core = other.core;
          this.period = other.period;
          this.periodWMASum = other.periodWMASum;
          this.periodWMASub = other.periodWMASub;
@@ -1286,7 +1284,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("HT_DCPHASE", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("HT_DCPHASE", "update", nameof(inReal));
-         core.HtDcphaseStepImpl(this, inReal);
+         Core.HtDcphaseStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1551,7 +1549,7 @@ public partial class Core
       }
    }
 
-   private void HtDcphaseStepImpl( HtDcphaseStream sp, double inReal )
+   private static void HtDcphaseStepImpl( HtDcphaseStream sp, double inReal )
    {
       int i;
       double tempReal;
@@ -2299,7 +2297,7 @@ public partial class Core
    /* HtDcphaseOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal HtDcphaseStream HtDcphaseOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      HtDcphaseStream sp = new HtDcphaseStream(this);
+      HtDcphaseStream sp = new HtDcphaseStream();
       RetCode retCode = HtDcphaseOpenImpl(sp, inReal, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -2315,7 +2313,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind HtDcphaseOpen (composition seam). */
    internal HtDcphaseStream HtDcphaseOpenInternal( ReadOnlySpan<double> inReal, int startIdx )
    {
-      HtDcphaseStream sp = new HtDcphaseStream(this);
+      HtDcphaseStream sp = new HtDcphaseStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = HtDcphaseOpenImpl(sp, inReal, startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

@@ -370,7 +370,7 @@ pub struct MaxStream {
 #[derive(Debug, Clone)]
 struct MaxStreamState {
     highest: f64,
-    x_inReal: Vec<f64>,
+    x_inReal: Box<[f64]>,
     cur_outReal: f64,
     trailingIdx: i32,
     highestIdx: i32,
@@ -388,7 +388,7 @@ struct MaxStreamState {
     i: i32,
     today: i32,
     xMask: i32,
-    x_inReal: Vec<f64>,
+    x_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -534,7 +534,7 @@ impl Core {
             today: today as i32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
-            x_inReal,
+            x_inReal: x_inReal.into_boxed_slice(),
         };
         Ok(MaxStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

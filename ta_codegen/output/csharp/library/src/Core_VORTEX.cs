@@ -695,7 +695,6 @@ public partial class Core
    /// </remarks>
    public sealed class VortexStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal int nullRun;
       internal double prevHigh;
@@ -718,7 +717,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal VortexStream( Core core ) { this.core = core; }
+      internal VortexStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -755,7 +754,6 @@ public partial class Core
 
       internal VortexStream( VortexStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.nullRun = other.nullRun;
          this.prevHigh = other.prevHigh;
@@ -807,7 +805,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("VORTEX", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("VORTEX", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.VortexStepImpl(this, inHigh, inLow, inClose);
+         Core.VortexStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return new VortexValue(cur_outPlusVI, cur_outMinusVI);
       }
@@ -946,7 +944,7 @@ public partial class Core
       }
    }
 
-   private void VortexStepImpl( VortexStream sp, double inHigh, double inLow, double inClose )
+   private static void VortexStepImpl( VortexStream sp, double inHigh, double inLow, double inClose )
    {
       int i;
       int live;
@@ -1353,7 +1351,7 @@ public partial class Core
    /* VortexOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal VortexStream VortexOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outPlusVI, Span<double> outMinusVI )
    {
-      VortexStream sp = new VortexStream(this);
+      VortexStream sp = new VortexStream();
       RetCode retCode = VortexOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outPlusVI, outMinusVI, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1369,7 +1367,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind VortexOpen (composition seam). */
    internal VortexStream VortexOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod )
    {
-      VortexStream sp = new VortexStream(this);
+      VortexStream sp = new VortexStream();
       double[] sink_outPlusVI = new double[1];
       double[] sink_outMinusVI = new double[1];
       RetCode retCode = VortexOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outPlusVI, sink_outMinusVI, 0);

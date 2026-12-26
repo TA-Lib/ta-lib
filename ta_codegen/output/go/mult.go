@@ -145,7 +145,6 @@ func (c *Core) MULT(startIdx, endIdx int, inReal0, inReal1, outReal []float64) (
 //
 // A stream belongs to one goroutine; [MULTStream.Clone] forks it.
 type MULTStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -237,7 +236,7 @@ func (c *Core) multOpenImpl(sp *MULTStream, inReal0, inReal1 []float64, startIdx
 }
 
 func (c *Core) multOpenAndFillInternal(inReal0, inReal1 []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*MULTStream, error) {
-	sp := &MULTStream{core: c}
+	sp := &MULTStream{}
 	if retCode := c.multOpenImpl(sp, inReal0, inReal1, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -247,7 +246,7 @@ func (c *Core) multOpenAndFillInternal(inReal0, inReal1 []float64, startIdx int3
 }
 
 func (c *Core) multOpenInternal(inReal0, inReal1 []float64, startIdx int32) (*MULTStream, error) {
-	sp := &MULTStream{core: c}
+	sp := &MULTStream{}
 	anchor := startIdx
 	if n := len(inReal0); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

@@ -142,7 +142,6 @@ func (c *Core) SQRT(startIdx, endIdx int, inReal, outReal []float64) (OutRange, 
 //
 // A stream belongs to one goroutine; [SQRTStream.Clone] forks it.
 type SQRTStream struct {
-	core           *Core
 	cur_outReal    float64
 	outRangeBegIdx int
 	outRangeCount  int
@@ -228,7 +227,7 @@ func (c *Core) sqrtOpenImpl(sp *SQRTStream, inReal []float64, startIdx int32, ou
 }
 
 func (c *Core) sqrtOpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*SQRTStream, error) {
-	sp := &SQRTStream{core: c}
+	sp := &SQRTStream{}
 	if retCode := c.sqrtOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -238,7 +237,7 @@ func (c *Core) sqrtOpenAndFillInternal(inReal []float64, startIdx int32, outBegI
 }
 
 func (c *Core) sqrtOpenInternal(inReal []float64, startIdx int32) (*SQRTStream, error) {
-	sp := &SQRTStream{core: c}
+	sp := &SQRTStream{}
 	anchor := startIdx
 	if n := len(inReal); n <= IndexMax+1 && int(startIdx)+1 < n {
 		anchor = int32(n - 1)

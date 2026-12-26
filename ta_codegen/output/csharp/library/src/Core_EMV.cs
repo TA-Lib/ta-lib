@@ -560,7 +560,6 @@ public partial class Core
    /// </remarks>
    public sealed class EmvStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double optInVolumeDivisor;
       internal double periodTotal;
@@ -573,7 +572,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal EmvStream( Core core ) { this.core = core; }
+      internal EmvStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -610,7 +609,6 @@ public partial class Core
 
       internal EmvStream( EmvStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.optInVolumeDivisor = other.optInVolumeDivisor;
          this.periodTotal = other.periodTotal;
@@ -650,7 +648,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("EMV", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("EMV", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inVolume));
-         core.EmvStepImpl(this, inHigh, inLow, inVolume);
+         Core.EmvStepImpl(this, inHigh, inLow, inVolume);
          outRangeCount++;
          return cur_outReal;
       }
@@ -717,7 +715,7 @@ public partial class Core
       }
    }
 
-   private void EmvStepImpl( EmvStream sp, double inHigh, double inLow, double inVolume )
+   private static void EmvStepImpl( EmvStream sp, double inHigh, double inLow, double inVolume )
    {
       double mid;
       double range;
@@ -902,7 +900,7 @@ public partial class Core
    /* EmvOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal EmvStream EmvOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inVolume, int startIdx, int optInTimePeriod, double optInVolumeDivisor, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      EmvStream sp = new EmvStream(this);
+      EmvStream sp = new EmvStream();
       RetCode retCode = EmvOpenImpl(sp, inHigh, inLow, inVolume, startIdx, optInTimePeriod, optInVolumeDivisor, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -918,7 +916,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind EmvOpen (composition seam). */
    internal EmvStream EmvOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inVolume, int startIdx, int optInTimePeriod, double optInVolumeDivisor )
    {
-      EmvStream sp = new EmvStream(this);
+      EmvStream sp = new EmvStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = EmvOpenImpl(sp, inHigh, inLow, inVolume, startIdx, optInTimePeriod, optInVolumeDivisor, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

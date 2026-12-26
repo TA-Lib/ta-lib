@@ -603,7 +603,6 @@ public partial class Core
    /// </remarks>
    public sealed class MfiStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double posSumMF;
       internal double negSumMF;
@@ -617,7 +616,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal MfiStream( Core core ) { this.core = core; }
+      internal MfiStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -654,7 +653,6 @@ public partial class Core
 
       internal MfiStream( MfiStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.posSumMF = other.posSumMF;
          this.negSumMF = other.negSumMF;
@@ -697,7 +695,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("MFI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("MFI", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : !double.IsFinite(inClose) ? nameof(inClose) : nameof(inVolume));
-         core.MfiStepImpl(this, inHigh, inLow, inClose, inVolume);
+         Core.MfiStepImpl(this, inHigh, inLow, inClose, inVolume);
          outRangeCount++;
          return cur_outReal;
       }
@@ -780,7 +778,7 @@ public partial class Core
       }
    }
 
-   private void MfiStepImpl( MfiStream sp, double inHigh, double inLow, double inClose, double inVolume )
+   private static void MfiStepImpl( MfiStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
       double tempValue1;
       double tempValue2;
@@ -1021,7 +1019,7 @@ public partial class Core
    /* MfiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal MfiStream MfiOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, ReadOnlySpan<double> inVolume, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      MfiStream sp = new MfiStream(this);
+      MfiStream sp = new MfiStream();
       RetCode retCode = MfiOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1037,7 +1035,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind MfiOpen (composition seam). */
    internal MfiStream MfiOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, ReadOnlySpan<double> inVolume, int startIdx, int optInTimePeriod )
    {
-      MfiStream sp = new MfiStream(this);
+      MfiStream sp = new MfiStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = MfiOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

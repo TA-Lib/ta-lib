@@ -611,7 +611,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class TrimaStream {
-      private Core core;
       private int optInTimePeriod;
       private double numerator;
       private double numeratorSub;
@@ -628,7 +627,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private TrimaStream( Core core ) { this.core = core; }
+      private TrimaStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -665,7 +664,6 @@
       }
 
       private TrimaStream( TrimaStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.numerator = other.numerator;
          this.numeratorSub = other.numeratorSub;
@@ -706,7 +704,7 @@
             throw failure("TRIMA update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("TRIMA update", "inReal");
-         core.trimaStepImpl(this, inReal);
+         Core.trimaStepImpl(this, inReal);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -786,9 +784,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -800,7 +796,7 @@
          return new TrimaStream(this);
       }
    }
-   private void trimaStepImpl( TrimaStream sp, double inReal )
+   private static void trimaStepImpl( TrimaStream sp, double inReal )
    {
       if( sp.optInTimePeriod % 2 == 1 ) {
          int ringPosL_middleIdx;
@@ -1319,7 +1315,7 @@
    /* trimaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    TrimaStream trimaOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      TrimaStream sp = new TrimaStream(this);
+      TrimaStream sp = new TrimaStream();
       RetCode retCode = trimaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1334,7 +1330,7 @@
    /* Internal startIdx-anchored open behind trimaOpen (composition seam). */
    TrimaStream trimaOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
    {
-      TrimaStream sp = new TrimaStream(this);
+      TrimaStream sp = new TrimaStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

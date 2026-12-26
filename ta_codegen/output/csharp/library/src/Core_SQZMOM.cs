@@ -833,10 +833,7 @@ public partial class Core
    /// </remarks>
    public sealed class SqzmomStream
    {
-      internal Core core;
-      internal int optInBBPeriod;
       internal double optInNbDev;
-      internal int optInKCPeriod;
       internal double optInFactorWide;
       internal double optInFactorNormal;
       internal double optInFactorNarrow;
@@ -852,7 +849,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal SqzmomStream( Core core ) { this.core = core; }
+      internal SqzmomStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -889,10 +886,7 @@ public partial class Core
 
       internal SqzmomStream( SqzmomStream other )
       {
-         this.core = other.core;
-         this.optInBBPeriod = other.optInBBPeriod;
          this.optInNbDev = other.optInNbDev;
-         this.optInKCPeriod = other.optInKCPeriod;
          this.optInFactorWide = other.optInFactorWide;
          this.optInFactorNormal = other.optInFactorNormal;
          this.optInFactorNarrow = other.optInFactorNarrow;
@@ -934,7 +928,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("SQZMOM", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("SQZMOM", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.SqzmomStepImpl(this, inHigh, inLow, inClose);
+         Core.SqzmomStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return new SqzmomValue(cur_outMomentum, cur_outSqueeze);
       }
@@ -1016,7 +1010,7 @@ public partial class Core
       }
    }
 
-   private void SqzmomStepImpl( SqzmomStream sp, double inHigh, double inLow, double inClose )
+   private static void SqzmomStepImpl( SqzmomStream sp, double inHigh, double inLow, double inClose )
    {
       double band = 0.0;
       double centre = 0.0;
@@ -1308,9 +1302,7 @@ public partial class Core
       if( outNBElement < 1 ) {
          return RetCode.InsufficientHistory;
       }
-      sp.optInBBPeriod = optInBBPeriod;
       sp.optInNbDev = optInNbDev;
-      sp.optInKCPeriod = optInKCPeriod;
       sp.optInFactorWide = optInFactorWide;
       sp.optInFactorNormal = optInFactorNormal;
       sp.optInFactorNarrow = optInFactorNarrow;
@@ -1329,7 +1321,7 @@ public partial class Core
    /* SqzmomOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal SqzmomStream SqzmomOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInBBPeriod, double optInNbDev, int optInKCPeriod, double optInFactorWide, double optInFactorNormal, double optInFactorNarrow, out int outBegIdx, out int outNBElement, Span<double> outMomentum, Span<int> outSqueeze )
    {
-      SqzmomStream sp = new SqzmomStream(this);
+      SqzmomStream sp = new SqzmomStream();
       RetCode retCode = SqzmomOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, out outBegIdx, out outNBElement, outMomentum, outSqueeze, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1345,7 +1337,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind SqzmomOpen (composition seam). */
    internal SqzmomStream SqzmomOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInBBPeriod, double optInNbDev, int optInKCPeriod, double optInFactorWide, double optInFactorNormal, double optInFactorNarrow )
    {
-      SqzmomStream sp = new SqzmomStream(this);
+      SqzmomStream sp = new SqzmomStream();
       double[] sink_outMomentum = new double[1];
       int[] sink_outSqueeze = new int[1];
       RetCode retCode = SqzmomOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, out int outBegIdx, out int outNBElement, sink_outMomentum, sink_outSqueeze, 0);

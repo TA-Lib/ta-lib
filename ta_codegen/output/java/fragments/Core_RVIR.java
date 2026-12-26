@@ -384,16 +384,13 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class RvirStream {
-      private Core core;
-      private int optInTimePeriod;
-      private int optInStdDevPeriod;
       private double cur_outReal;
       private RviStream sub0;
       private RviStream sub1;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private RvirStream( Core core ) { this.core = core; }
+      private RvirStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -430,9 +427,6 @@
       }
 
       private RvirStream( RvirStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInStdDevPeriod = other.optInStdDevPeriod;
          this.cur_outReal = other.cur_outReal;
          this.sub0 = new RviStream(other.sub0);
          this.sub1 = new RviStream(other.sub1);
@@ -463,7 +457,7 @@
             throw failure("RVIR update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("RVIR update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.rvirStepImpl(this, inHigh, inLow);
+         Core.rvirStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -502,9 +496,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -516,7 +508,7 @@
          return new RvirStream(this);
       }
    }
-   private void rvirStepImpl( RvirStream sp, double inHigh, double inLow )
+   private static void rvirStepImpl( RvirStream sp, double inHigh, double inLow )
    {
       double cur_tempHigh = 0.0;
       double cur_outReal = 0.0;
@@ -618,8 +610,6 @@
       if( outNBElement.value < 1 ) {
          return RetCode.INSUFFICIENT_HISTORY;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInStdDevPeriod = optInStdDevPeriod;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.cur_outReal = sc_outReal[outNBElement.value - 1];
@@ -628,7 +618,7 @@
    /* rvirOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    RvirStream rvirOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, int optInStdDevPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      RvirStream sp = new RvirStream(this);
+      RvirStream sp = new RvirStream();
       RetCode retCode = rvirOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -643,7 +633,7 @@
    /* Internal startIdx-anchored open behind rvirOpen (composition seam). */
    RvirStream rvirOpenInternal( double inHigh[], double inLow[], int startIdx, int optInTimePeriod, int optInStdDevPeriod )
    {
-      RvirStream sp = new RvirStream(this);
+      RvirStream sp = new RvirStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

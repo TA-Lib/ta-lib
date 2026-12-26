@@ -482,8 +482,6 @@ public partial class Core
    /// </remarks>
    public sealed class MinStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double lowest;
       internal int trailingIdx;
       internal int lowestIdx;
@@ -495,7 +493,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal MinStream( Core core ) { this.core = core; }
+      internal MinStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -532,8 +530,6 @@ public partial class Core
 
       internal MinStream( MinStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lowest = other.lowest;
          this.trailingIdx = other.trailingIdx;
          this.lowestIdx = other.lowestIdx;
@@ -570,7 +566,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("MIN", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MIN", "update", nameof(inReal));
-         core.MinStepImpl(this, inReal);
+         Core.MinStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -636,7 +632,7 @@ public partial class Core
       }
    }
 
-   private void MinStepImpl( MinStream sp, double inReal )
+   private static void MinStepImpl( MinStream sp, double inReal )
    {
       double tmp;
       sp.x_inReal[sp.today & sp.xMask] = inReal;
@@ -761,7 +757,6 @@ public partial class Core
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lowest = lowest;
       sp.trailingIdx = trailingIdx;
       sp.lowestIdx = lowestIdx;
@@ -776,7 +771,7 @@ public partial class Core
    /* MinOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal MinStream MinOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      MinStream sp = new MinStream(this);
+      MinStream sp = new MinStream();
       RetCode retCode = MinOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -792,7 +787,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind MinOpen (composition seam). */
    internal MinStream MinOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      MinStream sp = new MinStream(this);
+      MinStream sp = new MinStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = MinOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

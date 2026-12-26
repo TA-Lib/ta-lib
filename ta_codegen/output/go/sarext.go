@@ -392,13 +392,11 @@ func (c *Core) SAREXT(startIdx, endIdx int, inHigh, inLow []float64, optInStartV
 //
 // A stream belongs to one goroutine; [SAREXTStream.Clone] forks it.
 type SAREXTStream struct {
-	core                       *Core
 	newHigh                    float64
 	newLow                     float64
 	ep                         float64
 	outRangeBegIdx             int
 	outRangeCount              int
-	optInStartValue            float64
 	optInOffsetOnReverse       float64
 	optInAccelerationInitLong  float64
 	optInAccelerationLong      float64
@@ -837,7 +835,6 @@ func (c *Core) sarextOpenImpl(sp *SAREXTStream, inHigh, inLow []float64, startId
 		}
 	}
 	*outNBElement = outIdx
-	sp.optInStartValue = optInStartValue
 	sp.optInOffsetOnReverse = optInOffsetOnReverse
 	sp.optInAccelerationInitLong = optInAccelerationInitLong
 	sp.optInAccelerationLong = optInAccelerationLong
@@ -857,7 +854,7 @@ func (c *Core) sarextOpenImpl(sp *SAREXTStream, inHigh, inLow []float64, startId
 }
 
 func (c *Core) sarextOpenAndFillInternal(inHigh, inLow []float64, startIdx int32, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort float64, outBegIdx, outNBElement *int32, outReal []float64) (*SAREXTStream, error) {
-	sp := &SAREXTStream{core: c}
+	sp := &SAREXTStream{}
 	if retCode := c.sarextOpenImpl(sp, inHigh, inLow, startIdx, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -867,7 +864,7 @@ func (c *Core) sarextOpenAndFillInternal(inHigh, inLow []float64, startIdx int32
 }
 
 func (c *Core) sarextOpenInternal(inHigh, inLow []float64, startIdx int32, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort float64) (*SAREXTStream, error) {
-	sp := &SAREXTStream{core: c}
+	sp := &SAREXTStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.sarextOpenImpl(sp, inHigh, inLow, startIdx, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

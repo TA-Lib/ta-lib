@@ -548,11 +548,6 @@ public partial class Core
    /// </remarks>
    public sealed class StochrsiStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
-      internal int optInFastK_Period;
-      internal int optInFastD_Period;
-      internal MAType optInFastD_MAType;
       internal double cur_outFastK;
       internal double cur_outFastD;
       internal RsiStream sub0 = null!;
@@ -560,7 +555,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal StochrsiStream( Core core ) { this.core = core; }
+      internal StochrsiStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -597,11 +592,6 @@ public partial class Core
 
       internal StochrsiStream( StochrsiStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInFastK_Period = other.optInFastK_Period;
-         this.optInFastD_Period = other.optInFastD_Period;
-         this.optInFastD_MAType = other.optInFastD_MAType;
          this.cur_outFastK = other.cur_outFastK;
          this.cur_outFastD = other.cur_outFastD;
          this.sub0 = new RsiStream(other.sub0);
@@ -633,7 +623,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("STOCHRSI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("STOCHRSI", "update", nameof(inReal));
-         core.StochrsiStepImpl(this, inReal);
+         Core.StochrsiStepImpl(this, inReal);
          outRangeCount++;
          return new StochrsiValue(cur_outFastK, cur_outFastD);
       }
@@ -684,7 +674,7 @@ public partial class Core
       }
    }
 
-   private void StochrsiStepImpl( StochrsiStream sp, double inReal )
+   private static void StochrsiStepImpl( StochrsiStream sp, double inReal )
    {
       double cur_tempRSIBuffer = 0.0;
       double cur_outFastK = 0.0;
@@ -810,10 +800,6 @@ public partial class Core
       if( outNBElement < 1 ) {
          return RetCode.InsufficientHistory;
       }
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInFastK_Period = optInFastK_Period;
-      sp.optInFastD_Period = optInFastD_Period;
-      sp.optInFastD_MAType = optInFastD_MAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.cur_outFastK = sc_outFastK[outNBElement - 1];
@@ -824,7 +810,7 @@ public partial class Core
    /* StochrsiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal StochrsiStream StochrsiOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, int optInFastK_Period, int optInFastD_Period, MAType optInFastD_MAType, out int outBegIdx, out int outNBElement, Span<double> outFastK, Span<double> outFastD )
    {
-      StochrsiStream sp = new StochrsiStream(this);
+      StochrsiStream sp = new StochrsiStream();
       RetCode retCode = StochrsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, out outBegIdx, out outNBElement, outFastK, outFastD, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -840,7 +826,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind StochrsiOpen (composition seam). */
    internal StochrsiStream StochrsiOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, int optInFastK_Period, int optInFastD_Period, MAType optInFastD_MAType )
    {
-      StochrsiStream sp = new StochrsiStream(this);
+      StochrsiStream sp = new StochrsiStream();
       double[] sink_outFastK = new double[1];
       double[] sink_outFastD = new double[1];
       RetCode retCode = StochrsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, out int outBegIdx, out int outNBElement, sink_outFastK, sink_outFastD, 0);

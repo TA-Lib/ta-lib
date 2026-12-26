@@ -793,7 +793,7 @@ struct WavetrendStreamState {
     esa: f64,
     advancedCount: usize,
     d: f64,
-    cb_wtBuffer: Vec<f64>,
+    cb_wtBuffer: Box<[f64]>,
     prevEsa: f64,
     _pad0: u64,
     sumSignal: f64,
@@ -822,7 +822,7 @@ struct WavetrendStreamState {
     maxIdx_wtBuffer: usize,
     resumIntervalMask: usize,
     advancedCount: usize,
-    cb_wtBuffer: Vec<f64>,
+    cb_wtBuffer: Box<[f64]>,
     cur_outWT1: f64,
     cur_outWT2: f64,
 }
@@ -1332,7 +1332,7 @@ impl Core {
             advancedCount: 0,
             cur_outWT1: outWT1[(*outNBElement - 1) * outStride],
             cur_outWT2: outWT2[(*outNBElement - 1) * outStride],
-            cb_wtBuffer: wtBuffer,
+            cb_wtBuffer: wtBuffer.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]

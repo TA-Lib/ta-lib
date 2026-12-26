@@ -515,9 +515,6 @@ public partial class Core
    /// </remarks>
    public sealed class SwakBpStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
-      internal double optInDelta;
       internal double c0;
       internal double a1;
       internal double a2;
@@ -529,7 +526,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal SwakBpStream( Core core ) { this.core = core; }
+      internal SwakBpStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -566,9 +563,6 @@ public partial class Core
 
       internal SwakBpStream( SwakBpStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
-         this.optInDelta = other.optInDelta;
          this.c0 = other.c0;
          this.a1 = other.a1;
          this.a2 = other.a2;
@@ -604,7 +598,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("SWAK_BP", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("SWAK_BP", "update", nameof(inReal));
-         core.SwakBpStepImpl(this, inReal);
+         Core.SwakBpStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -659,7 +653,7 @@ public partial class Core
       }
    }
 
-   private void SwakBpStepImpl( SwakBpStream sp, double inReal )
+   private static void SwakBpStepImpl( SwakBpStream sp, double inReal )
    {
       double x0;
       double y;
@@ -792,8 +786,6 @@ public partial class Core
       outNBElement = outIdx;
       outBegIdx = startIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
-      sp.optInDelta = optInDelta;
       sp.c0 = c0;
       sp.a1 = a1;
       sp.a2 = a2;
@@ -808,7 +800,7 @@ public partial class Core
    /* SwakBpOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal SwakBpStream SwakBpOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInDelta, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      SwakBpStream sp = new SwakBpStream(this);
+      SwakBpStream sp = new SwakBpStream();
       RetCode retCode = SwakBpOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInDelta, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -824,7 +816,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind SwakBpOpen (composition seam). */
    internal SwakBpStream SwakBpOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInDelta )
    {
-      SwakBpStream sp = new SwakBpStream(this);
+      SwakBpStream sp = new SwakBpStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = SwakBpOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInDelta, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

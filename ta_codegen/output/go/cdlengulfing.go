@@ -163,7 +163,6 @@ func (c *Core) CDLENGULFING(startIdx, endIdx int, inOpen, inHigh, inLow, inClose
 //
 // A stream belongs to one goroutine; [CDLENGULFINGStream.Clone] forks it.
 type CDLENGULFINGStream struct {
-	core           *Core
 	lag1_inOpen    float64
 	lag1_inClose   float64
 	cur_outInteger int32
@@ -403,7 +402,7 @@ func (c *Core) cdlengulfingOpenSinkFrame(sp *CDLENGULFINGStream, inOpen, inHigh,
 }
 
 func (c *Core) cdlengulfingOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLENGULFINGStream, error) {
-	sp := &CDLENGULFINGStream{core: c}
+	sp := &CDLENGULFINGStream{}
 	if retCode := c.cdlengulfingOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -413,7 +412,7 @@ func (c *Core) cdlengulfingOpenAndFillInternal(inOpen, inHigh, inLow, inClose []
 }
 
 func (c *Core) cdlengulfingOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLENGULFINGStream, error) {
-	sp := &CDLENGULFINGStream{core: c}
+	sp := &CDLENGULFINGStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlengulfingOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

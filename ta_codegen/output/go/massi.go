@@ -334,9 +334,6 @@ func (c *Core) MASSI(startIdx, endIdx int, inHigh, inLow []float64, optInFastPer
 //
 // A stream belongs to one goroutine; [MASSIStream.Clone] forks it.
 type MASSIStream struct {
-	core             *Core
-	optInFastPeriod  int32
-	optInSlowPeriod  int32
 	optInK_1         float64
 	emaBeta          float64
 	ema1             float64
@@ -623,8 +620,6 @@ func (c *Core) massiOpenImpl(sp *MASSIStream, inHigh, inLow []float64, startIdx,
 	if capCb_ratioRing > historyLen+1 {
 		return InternalError
 	}
-	sp.optInFastPeriod = optInFastPeriod
-	sp.optInSlowPeriod = optInSlowPeriod
 	sp.optInK_1 = optInK_1
 	sp.emaBeta = emaBeta
 	sp.ema1 = ema1
@@ -638,7 +633,7 @@ func (c *Core) massiOpenImpl(sp *MASSIStream, inHigh, inLow []float64, startIdx,
 }
 
 func (c *Core) massiOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInFastPeriod, optInSlowPeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*MASSIStream, error) {
-	sp := &MASSIStream{core: c}
+	sp := &MASSIStream{}
 	if retCode := c.massiOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -648,7 +643,7 @@ func (c *Core) massiOpenAndFillInternal(inHigh, inLow []float64, startIdx, optIn
 }
 
 func (c *Core) massiOpenInternal(inHigh, inLow []float64, startIdx, optInFastPeriod, optInSlowPeriod int32) (*MASSIStream, error) {
-	sp := &MASSIStream{core: c}
+	sp := &MASSIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.massiOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

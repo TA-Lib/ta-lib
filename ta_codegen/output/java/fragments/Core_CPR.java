@@ -328,7 +328,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CprStream {
-      private Core core;
       private double lag1_inHigh;
       private double lag1_inLow;
       private double lag1_inClose;
@@ -338,7 +337,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CprStream( Core core ) { this.core = core; }
+      private CprStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -375,7 +374,6 @@
       }
 
       private CprStream( CprStream other ) {
-         this.core = other.core;
          this.lag1_inHigh = other.lag1_inHigh;
          this.lag1_inLow = other.lag1_inLow;
          this.lag1_inClose = other.lag1_inClose;
@@ -410,7 +408,7 @@
          requireArgument("CPR update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CPR update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cprStepImpl(this, inHigh, inLow, inClose);
+         Core.cprStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.realUpperBand = this.cur_outRealUpperBand;
          out.realMiddleBand = this.cur_outRealMiddleBand;
@@ -471,9 +469,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -509,7 +505,7 @@
       /** The lower of the two outer lines. */
       public double realLowerBand;
    }
-   private void cprStepImpl( CprStream sp, double inHigh, double inLow, double inClose )
+   private static void cprStepImpl( CprStream sp, double inHigh, double inLow, double inClose )
    {
       double h;
       double l;
@@ -594,7 +590,7 @@
    /* cprOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CprStream cprOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
    {
-      CprStream sp = new CprStream(this);
+      CprStream sp = new CprStream();
       RetCode retCode = cprOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -609,7 +605,7 @@
    /* Internal startIdx-anchored open behind cprOpen (composition seam). */
    CprStream cprOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      CprStream sp = new CprStream(this);
+      CprStream sp = new CprStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outRealUpperBand = new double[1];

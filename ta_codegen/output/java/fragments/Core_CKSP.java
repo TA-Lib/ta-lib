@@ -1125,10 +1125,7 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class CkspStream {
-      private Core core;
-      private int optInTimePeriod;
       private double optInMultiplier;
-      private int optInStopPeriod;
       private int lastP;
       private int lastQ;
       private double prevATR;
@@ -1141,11 +1138,7 @@
       private int hhBuf_Idx;
       private int hsBuf_Idx;
       private int maxIdx_hhBuf;
-      private int llBuf_Idx;
-      private int maxIdx_llBuf;
       private int maxIdx_hsBuf;
-      private int lsBuf_Idx;
-      private int maxIdx_lsBuf;
       private double lag1_inClose;
       private double[] cb_hhBuf;
       private double[] cb_llBuf;
@@ -1156,7 +1149,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private CkspStream( Core core ) { this.core = core; }
+      private CkspStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -1193,10 +1186,7 @@
       }
 
       private CkspStream( CkspStream other ) {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInMultiplier = other.optInMultiplier;
-         this.optInStopPeriod = other.optInStopPeriod;
          this.lastP = other.lastP;
          this.lastQ = other.lastQ;
          this.prevATR = other.prevATR;
@@ -1209,11 +1199,7 @@
          this.hhBuf_Idx = other.hhBuf_Idx;
          this.hsBuf_Idx = other.hsBuf_Idx;
          this.maxIdx_hhBuf = other.maxIdx_hhBuf;
-         this.llBuf_Idx = other.llBuf_Idx;
-         this.maxIdx_llBuf = other.maxIdx_llBuf;
          this.maxIdx_hsBuf = other.maxIdx_hsBuf;
-         this.lsBuf_Idx = other.lsBuf_Idx;
-         this.maxIdx_lsBuf = other.maxIdx_lsBuf;
          this.lag1_inClose = other.lag1_inClose;
          this.cb_hhBuf = other.cb_hhBuf.clone();
          this.cb_llBuf = other.cb_llBuf.clone();
@@ -1249,7 +1235,7 @@
          requireArgument("CKSP update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CKSP update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.ckspStepImpl(this, inHigh, inLow, inClose);
+         Core.ckspStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          out.highStop = this.cur_outHighStop;
          out.lowStop = this.cur_outLowStop;
@@ -1370,9 +1356,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1406,7 +1390,7 @@
       /** Lowest of the recent first low stops; usually plotted as the long stop. */
       public double lowStop;
    }
-   private void ckspStepImpl( CkspStream sp, double inHigh, double inLow, double inClose )
+   private static void ckspStepImpl( CkspStream sp, double inHigh, double inLow, double inClose )
    {
       int ip;
       int iq;
@@ -1992,9 +1976,7 @@
       if( capCb_lsBuf > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInMultiplier = optInMultiplier;
-      sp.optInStopPeriod = optInStopPeriod;
       sp.lastP = lastP;
       sp.lastQ = lastQ;
       sp.prevATR = prevATR;
@@ -2007,11 +1989,7 @@
       sp.hhBuf_Idx = hhBuf_Idx;
       sp.hsBuf_Idx = hsBuf_Idx;
       sp.maxIdx_hhBuf = maxIdx_hhBuf;
-      sp.llBuf_Idx = llBuf_Idx;
-      sp.maxIdx_llBuf = maxIdx_llBuf;
       sp.maxIdx_hsBuf = maxIdx_hsBuf;
-      sp.lsBuf_Idx = lsBuf_Idx;
-      sp.maxIdx_lsBuf = maxIdx_lsBuf;
       sp.lag1_inClose = inClose[historyLen - 1];
       sp.cb_hhBuf = hhBuf;
       sp.cb_llBuf = llBuf;
@@ -2024,7 +2002,7 @@
    /* ckspOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    CkspStream ckspOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, double optInMultiplier, int optInStopPeriod, MInteger outBegIdx, MInteger outNBElement, double outHighStop[], double outLowStop[] )
    {
-      CkspStream sp = new CkspStream(this);
+      CkspStream sp = new CkspStream();
       RetCode retCode = ckspOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, optInStopPeriod, outBegIdx, outNBElement, outHighStop, outLowStop, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -2039,7 +2017,7 @@
    /* Internal startIdx-anchored open behind ckspOpen (composition seam). */
    CkspStream ckspOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, double optInMultiplier, int optInStopPeriod )
    {
-      CkspStream sp = new CkspStream(this);
+      CkspStream sp = new CkspStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outHighStop = new double[1];

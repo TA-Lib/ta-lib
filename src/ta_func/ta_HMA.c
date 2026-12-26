@@ -900,7 +900,7 @@ static void TA_HMA_ReleaseImpl( struct TA_HMA_Stream *sp )
 }
 
 /* Private function, not in public API. */
-static void TA_HMA_StepImpl( struct TA_HMA_Stream *sp, double inReal, double *outReal )
+static TA_STEP_INLINE void TA_HMA_StepImpl( struct TA_HMA_Stream *sp, double inReal, double *outReal )
 {
    if( sp->optInTimePeriod == 1 )
    {

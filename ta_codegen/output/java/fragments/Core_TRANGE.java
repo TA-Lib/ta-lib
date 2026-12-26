@@ -317,13 +317,12 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class TrangeStream {
-      private Core core;
       private double lag1_inClose;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private TrangeStream( Core core ) { this.core = core; }
+      private TrangeStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -360,7 +359,6 @@
       }
 
       private TrangeStream( TrangeStream other ) {
-         this.core = other.core;
          this.lag1_inClose = other.lag1_inClose;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -390,7 +388,7 @@
             throw failure("TRANGE update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("TRANGE update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.trangeStepImpl(this, inHigh, inLow, inClose);
+         Core.trangeStepImpl(this, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -444,9 +442,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -458,7 +454,7 @@
          return new TrangeStream(this);
       }
    }
-   private void trangeStepImpl( TrangeStream sp, double inHigh, double inLow, double inClose )
+   private static void trangeStepImpl( TrangeStream sp, double inHigh, double inLow, double inClose )
    {
       double val2;
       double val3;
@@ -561,7 +557,7 @@
    /* trangeOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    TrangeStream trangeOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      TrangeStream sp = new TrangeStream(this);
+      TrangeStream sp = new TrangeStream();
       RetCode retCode = trangeOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -576,7 +572,7 @@
    /* Internal startIdx-anchored open behind trangeOpen (composition seam). */
    TrangeStream trangeOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      TrangeStream sp = new TrangeStream(this);
+      TrangeStream sp = new TrangeStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

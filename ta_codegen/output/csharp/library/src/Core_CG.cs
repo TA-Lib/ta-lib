@@ -1075,8 +1075,6 @@ public partial class Core
    /// </remarks>
    public sealed class CgStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal int lookbackTotal;
       internal int limbs;
       internal int stickyBars;
@@ -1113,7 +1111,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal CgStream( Core core ) { this.core = core; }
+      internal CgStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1150,8 +1148,6 @@ public partial class Core
 
       internal CgStream( CgStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.lookbackTotal = other.lookbackTotal;
          this.limbs = other.limbs;
          this.stickyBars = other.stickyBars;
@@ -1214,7 +1210,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CG", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("CG", "update", nameof(inReal));
-         core.CgStepImpl(this, inReal);
+         Core.CgStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1576,7 +1572,7 @@ public partial class Core
       }
    }
 
-   private void CgStepImpl( CgStream sp, double inReal )
+   private static void CgStepImpl( CgStream sp, double inReal )
    {
       int j;
       int k;
@@ -2331,7 +2327,6 @@ public partial class Core
       }
       double[] capWin_j_inReal = new double[cap_j];
       inReal.Slice(historyLen - cap_j, cap_j).CopyTo(capWin_j_inReal);
-      sp.optInTimePeriod = optInTimePeriod;
       sp.lookbackTotal = lookbackTotal;
       sp.limbs = limbs;
       sp.stickyBars = stickyBars;
@@ -2371,7 +2366,7 @@ public partial class Core
    /* CgOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal CgStream CgOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      CgStream sp = new CgStream(this);
+      CgStream sp = new CgStream();
       RetCode retCode = CgOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -2387,7 +2382,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind CgOpen (composition seam). */
    internal CgStream CgOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod )
    {
-      CgStream sp = new CgStream(this);
+      CgStream sp = new CgStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = CgOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

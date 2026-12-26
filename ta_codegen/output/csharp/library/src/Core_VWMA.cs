@@ -696,7 +696,6 @@ public partial class Core
    /// </remarks>
    public sealed class VwmaStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double sumPV;
       internal double sumV;
@@ -715,7 +714,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal VwmaStream( Core core ) { this.core = core; }
+      internal VwmaStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -755,7 +754,6 @@ public partial class Core
 
       internal VwmaStream( VwmaStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.sumPV = other.sumPV;
          this.sumV = other.sumV;
@@ -799,7 +797,7 @@ public partial class Core
          if( outRangeCount >= nextEvent )
             return UpdateEvent(inReal, inVolume);
          if( !double.IsFinite(inReal) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("VWMA", "update", !double.IsFinite(inReal) ? nameof(inReal) : nameof(inVolume));
-         core.VwmaStepImpl(this, inReal, inVolume);
+         Core.VwmaStepImpl(this, inReal, inVolume);
          outRangeCount++;
          return cur_outReal;
       }
@@ -827,7 +825,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("VWMA", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("VWMA", "update", !double.IsFinite(inReal) ? nameof(inReal) : nameof(inVolume));
-         core.VwmaStepImpl(this, inReal, inVolume);
+         Core.VwmaStepImpl(this, inReal, inVolume);
          outRangeCount++;
          RunEvents();
          return cur_outReal;
@@ -973,7 +971,7 @@ public partial class Core
       return u0 + u1 + (u2 + u3);
    }
 
-   private void VwmaStepImpl( VwmaStream sp, double inReal, double inVolume )
+   private static void VwmaStepImpl( VwmaStream sp, double inReal, double inVolume )
    {
       double tempReal;
       double pvSum;
@@ -1209,7 +1207,7 @@ public partial class Core
    /* VwmaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal VwmaStream VwmaOpenAndFillInternal( ReadOnlySpan<double> inReal, ReadOnlySpan<double> inVolume, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      VwmaStream sp = new VwmaStream(this);
+      VwmaStream sp = new VwmaStream();
       RetCode retCode = VwmaOpenImpl(sp, inReal, inVolume, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1226,7 +1224,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind VwmaOpen (composition seam). */
    internal VwmaStream VwmaOpenInternal( ReadOnlySpan<double> inReal, ReadOnlySpan<double> inVolume, int startIdx, int optInTimePeriod )
    {
-      VwmaStream sp = new VwmaStream(this);
+      VwmaStream sp = new VwmaStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = VwmaOpenImpl(sp, inReal, inVolume, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

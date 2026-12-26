@@ -333,7 +333,6 @@ func (c *Core) AO(startIdx, endIdx int, inHigh, inLow []float64, optInFastPeriod
 //
 // A stream belongs to one goroutine; [AOStream.Clone] forks it.
 type AOStream struct {
-	core                         *Core
 	optInFastPeriod              int32
 	optInSlowPeriod              int32
 	sumFast                      float64
@@ -745,7 +744,7 @@ func (c *Core) aoOpenImpl(sp *AOStream, inHigh, inLow []float64, startIdx, optIn
 }
 
 func (c *Core) aoOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInFastPeriod, optInSlowPeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*AOStream, error) {
-	sp := &AOStream{core: c}
+	sp := &AOStream{}
 	if retCode := c.aoOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -756,7 +755,7 @@ func (c *Core) aoOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInFas
 }
 
 func (c *Core) aoOpenInternal(inHigh, inLow []float64, startIdx, optInFastPeriod, optInSlowPeriod int32) (*AOStream, error) {
-	sp := &AOStream{core: c}
+	sp := &AOStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.aoOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

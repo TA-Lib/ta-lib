@@ -269,7 +269,6 @@ func (c *Core) CDLINNECK(startIdx, endIdx int, inOpen, inHigh, inLow, inClose []
 //
 // A stream belongs to one goroutine; [CDLINNECKStream.Clone] forks it.
 type CDLINNECKStream struct {
-	core                             *Core
 	lag1_inOpen                      float64
 	lag1_inHigh                      float64
 	lag1_inLow                       float64
@@ -918,7 +917,7 @@ func (c *Core) cdlinneckOpenSinkFrame(sp *CDLINNECKStream, inOpen, inHigh, inLow
 }
 
 func (c *Core) cdlinneckOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLINNECKStream, error) {
-	sp := &CDLINNECKStream{core: c}
+	sp := &CDLINNECKStream{}
 	if retCode := c.cdlinneckOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -928,7 +927,7 @@ func (c *Core) cdlinneckOpenAndFillInternal(inOpen, inHigh, inLow, inClose []flo
 }
 
 func (c *Core) cdlinneckOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLINNECKStream, error) {
-	sp := &CDLINNECKStream{core: c}
+	sp := &CDLINNECKStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlinneckOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

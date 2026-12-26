@@ -514,7 +514,6 @@ public partial class Core
    /// </remarks>
    public sealed class Cdlrisefall3methodsStream
    {
-      internal Core core;
       internal double[] BodyPeriodTotal = [];
       internal double BodyPeriodTotalRange2;
       internal double BodyPeriodTotalTrailRange2;
@@ -554,7 +553,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal Cdlrisefall3methodsStream( Core core ) { this.core = core; }
+      internal Cdlrisefall3methodsStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -591,7 +590,6 @@ public partial class Core
 
       internal Cdlrisefall3methodsStream( Cdlrisefall3methodsStream other )
       {
-         this.core = other.core;
          this.BodyPeriodTotal = new double[other.BodyPeriodTotal.Length];
          Array.Copy( other.BodyPeriodTotal, this.BodyPeriodTotal, other.BodyPeriodTotal.Length );
          this.BodyPeriodTotalRange2 = other.BodyPeriodTotalRange2;
@@ -661,7 +659,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDLRISEFALL3METHODS", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLRISEFALL3METHODS", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.Cdlrisefall3methodsStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.Cdlrisefall3methodsStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -736,7 +734,7 @@ public partial class Core
       }
    }
 
-   private void Cdlrisefall3methodsStepImpl( Cdlrisefall3methodsStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void Cdlrisefall3methodsStepImpl( Cdlrisefall3methodsStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double BodyPeriodTotalRange1;
       double BodyPeriodTotalTrailRange1;
@@ -1231,7 +1229,7 @@ public partial class Core
    /* Cdlrisefall3methodsOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal Cdlrisefall3methodsStream Cdlrisefall3methodsOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      Cdlrisefall3methodsStream sp = new Cdlrisefall3methodsStream(this);
+      Cdlrisefall3methodsStream sp = new Cdlrisefall3methodsStream();
       RetCode retCode = Cdlrisefall3methodsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1247,7 +1245,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind Cdlrisefall3methodsOpen (composition seam). */
    internal Cdlrisefall3methodsStream Cdlrisefall3methodsOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      Cdlrisefall3methodsStream sp = new Cdlrisefall3methodsStream(this);
+      Cdlrisefall3methodsStream sp = new Cdlrisefall3methodsStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = Cdlrisefall3methodsOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

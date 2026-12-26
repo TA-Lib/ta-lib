@@ -489,7 +489,6 @@ func (c *Core) MAMA(startIdx, endIdx int, inReal []float64, optInFastLimit, optI
 //
 // A stream belongs to one goroutine; [MAMAStream.Clone] forks it.
 type MAMAStream struct {
-	core                       *Core
 	optInFastLimit             float64
 	optInSlowLimit             float64
 	period                     float64
@@ -1257,7 +1256,7 @@ func (c *Core) mamaOpenImpl(sp *MAMAStream, inReal []float64, startIdx int32, op
 }
 
 func (c *Core) mamaOpenAndFillInternal(inReal []float64, startIdx int32, optInFastLimit, optInSlowLimit float64, outBegIdx, outNBElement *int32, outMAMA, outFAMA []float64) (*MAMAStream, error) {
-	sp := &MAMAStream{core: c}
+	sp := &MAMAStream{}
 	if retCode := c.mamaOpenImpl(sp, inReal, startIdx, optInFastLimit, optInSlowLimit, outBegIdx, outNBElement, outMAMA, outFAMA, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1267,7 +1266,7 @@ func (c *Core) mamaOpenAndFillInternal(inReal []float64, startIdx int32, optInFa
 }
 
 func (c *Core) mamaOpenInternal(inReal []float64, startIdx int32, optInFastLimit, optInSlowLimit float64) (*MAMAStream, error) {
-	sp := &MAMAStream{core: c}
+	sp := &MAMAStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outMAMA [1]float64
 	var sink_outFAMA [1]float64

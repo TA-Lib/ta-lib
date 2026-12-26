@@ -314,7 +314,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class ImiStream {
-      private Core core;
       private int optInTimePeriod;
       private int winPos_i;
       private int winCap_i;
@@ -324,7 +323,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private ImiStream( Core core ) { this.core = core; }
+      private ImiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -361,7 +360,6 @@
       }
 
       private ImiStream( ImiStream other ) {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.winPos_i = other.winPos_i;
          this.winCap_i = other.winCap_i;
@@ -395,7 +393,7 @@
             throw failure("IMI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inClose) )
             throw nonFiniteBar("IMI update", !Double.isFinite(inOpen) ? "inOpen" : "inClose");
-         core.imiStepImpl(this, inOpen, inClose);
+         Core.imiStepImpl(this, inOpen, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -458,9 +456,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -472,7 +468,7 @@
          return new ImiStream(this);
       }
    }
-   private void imiStepImpl( ImiStream sp, double inOpen, double inClose )
+   private static void imiStepImpl( ImiStream sp, double inOpen, double inClose )
    {
       double upsum;
       double downsum;
@@ -580,7 +576,7 @@
    /* imiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    ImiStream imiOpenAndFillInternal( double inOpen[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      ImiStream sp = new ImiStream(this);
+      ImiStream sp = new ImiStream();
       RetCode retCode = imiOpenImpl(sp, inOpen, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -595,7 +591,7 @@
    /* Internal startIdx-anchored open behind imiOpen (composition seam). */
    ImiStream imiOpenInternal( double inOpen[], double inClose[], int startIdx, int optInTimePeriod )
    {
-      ImiStream sp = new ImiStream(this);
+      ImiStream sp = new ImiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

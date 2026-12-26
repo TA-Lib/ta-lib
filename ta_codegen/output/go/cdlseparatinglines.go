@@ -393,7 +393,6 @@ func (c *Core) CDLSEPARATINGLINES(startIdx, endIdx int, inOpen, inHigh, inLow, i
 //
 // A stream belongs to one goroutine; [CDLSEPARATINGLINESStream.Clone] forks it.
 type CDLSEPARATINGLINESStream struct {
-	core                                    *Core
 	lag1_inOpen                             float64
 	lag1_inHigh                             float64
 	lag1_inLow                              float64
@@ -1539,7 +1538,7 @@ func (c *Core) cdlseparatinglinesOpenSinkFrame(sp *CDLSEPARATINGLINESStream, inO
 }
 
 func (c *Core) cdlseparatinglinesOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLSEPARATINGLINESStream, error) {
-	sp := &CDLSEPARATINGLINESStream{core: c}
+	sp := &CDLSEPARATINGLINESStream{}
 	if retCode := c.cdlseparatinglinesOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1549,7 +1548,7 @@ func (c *Core) cdlseparatinglinesOpenAndFillInternal(inOpen, inHigh, inLow, inCl
 }
 
 func (c *Core) cdlseparatinglinesOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLSEPARATINGLINESStream, error) {
-	sp := &CDLSEPARATINGLINESStream{core: c}
+	sp := &CDLSEPARATINGLINESStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlseparatinglinesOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

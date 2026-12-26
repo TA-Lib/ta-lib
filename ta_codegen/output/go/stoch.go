@@ -352,29 +352,23 @@ func (c *Core) STOCH(startIdx, endIdx int, inHigh, inLow, inClose []float64, opt
 //
 // A stream belongs to one goroutine; [STOCHStream.Clone] forks it.
 type STOCHStream struct {
-	core              *Core
-	optInFastK_Period int32
-	optInSlowK_Period int32
-	optInSlowK_MAType int32
-	optInSlowD_Period int32
-	optInSlowD_MAType int32
-	lowest            float64
-	highest           float64
-	lowestIdx         int32
-	highestIdx        int32
-	trailingIdx       int32
-	i                 int32
-	today             int32
-	xMask             int32
-	x_inHigh          []float64
-	x_inLow           []float64
-	x_inClose         []float64
-	cur_outSlowK      float64
-	cur_outSlowD      float64
-	sub0              *MAStream
-	sub1              *MAStream
-	outRangeBegIdx    int
-	outRangeCount     int
+	lowest         float64
+	highest        float64
+	lowestIdx      int32
+	highestIdx     int32
+	trailingIdx    int32
+	i              int32
+	today          int32
+	xMask          int32
+	x_inHigh       []float64
+	x_inLow        []float64
+	x_inClose      []float64
+	cur_outSlowK   float64
+	cur_outSlowD   float64
+	sub0           *MAStream
+	sub1           *MAStream
+	outRangeBegIdx int
+	outRangeCount  int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.STOCH] reports
@@ -853,11 +847,6 @@ func (c *Core) stochOpenImpl(sp *STOCHStream, inHigh, inLow, inClose []float64, 
 		capX_inLow[fillJ&(physX-1)] = inLow[fillJ]
 		capX_inClose[fillJ&(physX-1)] = inClose[fillJ]
 	}
-	sp.optInFastK_Period = optInFastK_Period
-	sp.optInSlowK_Period = optInSlowK_Period
-	sp.optInSlowK_MAType = optInSlowK_MAType
-	sp.optInSlowD_Period = optInSlowD_Period
-	sp.optInSlowD_MAType = optInSlowD_MAType
 	sp.lowest = lowest
 	sp.highest = highest
 	sp.lowestIdx = lowestIdx
@@ -877,7 +866,7 @@ func (c *Core) stochOpenImpl(sp *STOCHStream, inHigh, inLow, inClose []float64, 
 }
 
 func (c *Core) stochOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType int32, outBegIdx, outNBElement *int32, outSlowK, outSlowD []float64) (*STOCHStream, error) {
-	sp := &STOCHStream{core: c}
+	sp := &STOCHStream{}
 	if retCode := c.stochOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outSlowK, outSlowD, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -887,7 +876,7 @@ func (c *Core) stochOpenAndFillInternal(inHigh, inLow, inClose []float64, startI
 }
 
 func (c *Core) stochOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType int32) (*STOCHStream, error) {
-	sp := &STOCHStream{core: c}
+	sp := &STOCHStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outSlowK [1]float64
 	var sink_outSlowD [1]float64

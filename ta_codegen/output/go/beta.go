@@ -355,7 +355,6 @@ func (c *Core) BETA(startIdx, endIdx int, inReal0, inReal1 []float64, optInTimeP
 //
 // A stream belongs to one goroutine; [BETAStream.Clone] forks it.
 type BETAStream struct {
-	core                  *Core
 	optInTimePeriod       int32
 	S_xx                  float64
 	S_xy                  float64
@@ -1033,7 +1032,7 @@ func (c *Core) betaOpenImpl(sp *BETAStream, inReal0, inReal1 []float64, startIdx
 }
 
 func (c *Core) betaOpenAndFillInternal(inReal0, inReal1 []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*BETAStream, error) {
-	sp := &BETAStream{core: c}
+	sp := &BETAStream{}
 	if retCode := c.betaOpenImpl(sp, inReal0, inReal1, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1043,7 +1042,7 @@ func (c *Core) betaOpenAndFillInternal(inReal0, inReal1 []float64, startIdx, opt
 }
 
 func (c *Core) betaOpenInternal(inReal0, inReal1 []float64, startIdx, optInTimePeriod int32) (*BETAStream, error) {
-	sp := &BETAStream{core: c}
+	sp := &BETAStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.betaOpenImpl(sp, inReal0, inReal1, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

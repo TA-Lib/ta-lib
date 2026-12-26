@@ -646,7 +646,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class AoStream {
-      private Core core;
       private int optInFastPeriod;
       private int optInSlowPeriod;
       private double sumFast;
@@ -667,7 +666,7 @@
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private AoStream( Core core ) { this.core = core; }
+      private AoStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -707,7 +706,6 @@
       }
 
       private AoStream( AoStream other ) {
-         this.core = other.core;
          this.optInFastPeriod = other.optInFastPeriod;
          this.optInSlowPeriod = other.optInSlowPeriod;
          this.sumFast = other.sumFast;
@@ -747,7 +745,7 @@
        */
       public double update( double inHigh, double inLow ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inHigh) && Double.isFinite(inLow) ) {
-            core.aoStepImpl(this, inHigh, inLow);
+            Core.aoStepImpl(this, inHigh, inLow);
             this.outRangeCount++;
          } else {
             updateEvent(inHigh, inLow);
@@ -775,7 +773,7 @@
             throw failure("AO update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("AO update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.aoStepImpl(this, inHigh, inLow);
+         Core.aoStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          runEvents();
       }
@@ -817,9 +815,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -875,7 +871,7 @@
       return t0 + t1 + (t2 + t3);
    }
 
-   private void aoStepImpl( AoStream sp, double inHigh, double inLow )
+   private static void aoStepImpl( AoStream sp, double inHigh, double inLow )
    {
       double fast;
       double slow;
@@ -1079,7 +1075,7 @@
    /* aoOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AoStream aoOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AoStream sp = new AoStream(this);
+      AoStream sp = new AoStream();
       RetCode retCode = aoOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1095,7 +1091,7 @@
    /* Internal startIdx-anchored open behind aoOpen (composition seam). */
    AoStream aoOpenInternal( double inHigh[], double inLow[], int startIdx, int optInFastPeriod, int optInSlowPeriod )
    {
-      AoStream sp = new AoStream(this);
+      AoStream sp = new AoStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

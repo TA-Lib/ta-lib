@@ -47,6 +47,7 @@ pub mod csharp_prune;
 pub mod go_select;
 pub mod go_stream;
 pub mod handle_layout;
+mod handle_trim;
 pub mod java;
 pub mod java_abstract;
 pub mod java_stream;

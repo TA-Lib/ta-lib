@@ -354,12 +354,11 @@ public partial class Core
    /// </remarks>
    public sealed class MarketfiStream
    {
-      internal Core core;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal MarketfiStream( Core core ) { this.core = core; }
+      internal MarketfiStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -396,7 +395,6 @@ public partial class Core
 
       internal MarketfiStream( MarketfiStream other )
       {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -427,7 +425,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("MARKETFI", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("MARKETFI", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inVolume));
-         core.MarketfiStepImpl(this, inHigh, inLow, inVolume);
+         Core.MarketfiStepImpl(this, inHigh, inLow, inVolume);
          outRangeCount++;
          return cur_outReal;
       }
@@ -485,7 +483,7 @@ public partial class Core
       }
    }
 
-   private void MarketfiStepImpl( MarketfiStream sp, double inHigh, double inLow, double inVolume )
+   private static void MarketfiStepImpl( MarketfiStream sp, double inHigh, double inLow, double inVolume )
    {
       /* A zero-volume bar would divide by zero. Neither reference guards
        * it -- they emit +/-Inf, or NaN when the range is zero too -- but
@@ -565,7 +563,7 @@ public partial class Core
    /* MarketfiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal MarketfiStream MarketfiOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inVolume, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      MarketfiStream sp = new MarketfiStream(this);
+      MarketfiStream sp = new MarketfiStream();
       RetCode retCode = MarketfiOpenImpl(sp, inHigh, inLow, inVolume, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -581,7 +579,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind MarketfiOpen (composition seam). */
    internal MarketfiStream MarketfiOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inVolume, int startIdx )
    {
-      MarketfiStream sp = new MarketfiStream(this);
+      MarketfiStream sp = new MarketfiStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = MarketfiOpenImpl(sp, inHigh, inLow, inVolume, startIdx + 1 < inHigh.Length ? inHigh.Length - 1 : startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       if( retCode == RetCode.Success ) {

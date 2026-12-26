@@ -378,7 +378,6 @@ public partial class Core
    /// </remarks>
    public sealed class SwmaStream
    {
-      internal Core core;
       internal double lag1_inReal;
       internal double lag2_inReal;
       internal double lag3_inReal;
@@ -386,7 +385,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal SwmaStream( Core core ) { this.core = core; }
+      internal SwmaStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -423,7 +422,6 @@ public partial class Core
 
       internal SwmaStream( SwmaStream other )
       {
-         this.core = other.core;
          this.lag1_inReal = other.lag1_inReal;
          this.lag2_inReal = other.lag2_inReal;
          this.lag3_inReal = other.lag3_inReal;
@@ -455,7 +453,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("SWMA", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("SWMA", "update", nameof(inReal));
-         core.SwmaStepImpl(this, inReal);
+         Core.SwmaStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -500,7 +498,7 @@ public partial class Core
       }
    }
 
-   private void SwmaStepImpl( SwmaStream sp, double inReal )
+   private static void SwmaStepImpl( SwmaStream sp, double inReal )
    {
       double anchor;
       anchor = sp.lag1_inReal;
@@ -558,7 +556,7 @@ public partial class Core
    /* SwmaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal SwmaStream SwmaOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      SwmaStream sp = new SwmaStream(this);
+      SwmaStream sp = new SwmaStream();
       RetCode retCode = SwmaOpenImpl(sp, inReal, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -574,7 +572,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind SwmaOpen (composition seam). */
    internal SwmaStream SwmaOpenInternal( ReadOnlySpan<double> inReal, int startIdx )
    {
-      SwmaStream sp = new SwmaStream(this);
+      SwmaStream sp = new SwmaStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = SwmaOpenImpl(sp, inReal, startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

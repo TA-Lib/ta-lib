@@ -525,7 +525,7 @@ struct CciStreamState {
     periodTotal: f64,
     maxIdx_circBuffer: usize,
     periodPeak: f64,
-    cb_circBuffer: Vec<f64>,
+    cb_circBuffer: Box<[f64]>,
     cur_outReal: f64,
     optInTimePeriod: i32,
 }
@@ -541,7 +541,7 @@ struct CciStreamState {
     flatRun: usize,
     circBuffer_Idx: usize,
     maxIdx_circBuffer: usize,
-    cb_circBuffer: Vec<f64>,
+    cb_circBuffer: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -926,7 +926,7 @@ impl Core {
             circBuffer_Idx,
             maxIdx_circBuffer,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            cb_circBuffer: circBuffer,
+            cb_circBuffer: circBuffer.into_boxed_slice(),
         };
         Ok(CciStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
     }

@@ -523,7 +523,6 @@ func (c *Core) CDLCONCEALBABYSWALL(startIdx, endIdx int, inOpen, inHigh, inLow, 
 // A stream belongs to one goroutine; [CDLCONCEALBABYSWALLStream.Clone] forks
 // it.
 type CDLCONCEALBABYSWALLStream struct {
-	core                                    *Core
 	lag1_inOpen                             float64
 	lag2_inOpen                             float64
 	lag3_inOpen                             float64
@@ -1838,7 +1837,7 @@ func (c *Core) cdlconcealbabyswallOpenSinkFrame(sp *CDLCONCEALBABYSWALLStream, i
 }
 
 func (c *Core) cdlconcealbabyswallOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLCONCEALBABYSWALLStream, error) {
-	sp := &CDLCONCEALBABYSWALLStream{core: c}
+	sp := &CDLCONCEALBABYSWALLStream{}
 	if retCode := c.cdlconcealbabyswallOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1848,7 +1847,7 @@ func (c *Core) cdlconcealbabyswallOpenAndFillInternal(inOpen, inHigh, inLow, inC
 }
 
 func (c *Core) cdlconcealbabyswallOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLCONCEALBABYSWALLStream, error) {
-	sp := &CDLCONCEALBABYSWALLStream{core: c}
+	sp := &CDLCONCEALBABYSWALLStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlconcealbabyswallOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

@@ -453,7 +453,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class Cdlrisefall3methodsStream {
-      private Core core;
       private double[] BodyPeriodTotal;
       private double BodyPeriodTotalRange2;
       private double BodyPeriodTotalTrailRange2;
@@ -493,7 +492,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private Cdlrisefall3methodsStream( Core core ) { this.core = core; }
+      private Cdlrisefall3methodsStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -530,7 +529,6 @@
       }
 
       private Cdlrisefall3methodsStream( Cdlrisefall3methodsStream other ) {
-         this.core = other.core;
          this.BodyPeriodTotal = other.BodyPeriodTotal.clone();
          this.BodyPeriodTotalRange2 = other.BodyPeriodTotalRange2;
          this.BodyPeriodTotalTrailRange2 = other.BodyPeriodTotalTrailRange2;
@@ -594,7 +592,7 @@
             throw failure("CDLRISEFALL3METHODS update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLRISEFALL3METHODS update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.cdlrisefall3methodsStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.cdlrisefall3methodsStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outInteger;
       }
@@ -657,9 +655,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -671,7 +667,7 @@
          return new Cdlrisefall3methodsStream(this);
       }
    }
-   private void cdlrisefall3methodsStepImpl( Cdlrisefall3methodsStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void cdlrisefall3methodsStepImpl( Cdlrisefall3methodsStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double BodyPeriodTotalRange1;
       double BodyPeriodTotalTrailRange1;
@@ -1155,7 +1151,7 @@
    /* cdlrisefall3methodsOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    Cdlrisefall3methodsStream cdlrisefall3methodsOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      Cdlrisefall3methodsStream sp = new Cdlrisefall3methodsStream(this);
+      Cdlrisefall3methodsStream sp = new Cdlrisefall3methodsStream();
       RetCode retCode = cdlrisefall3methodsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1170,7 +1166,7 @@
    /* Internal startIdx-anchored open behind cdlrisefall3methodsOpen (composition seam). */
    Cdlrisefall3methodsStream cdlrisefall3methodsOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      Cdlrisefall3methodsStream sp = new Cdlrisefall3methodsStream(this);
+      Cdlrisefall3methodsStream sp = new Cdlrisefall3methodsStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       int[] sink_outInteger = new int[1];

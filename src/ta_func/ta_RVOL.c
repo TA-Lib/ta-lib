@@ -476,7 +476,7 @@ static TA_COLD void TA_RVOL_RunEvents( struct TA_RVOL_Stream *sp )
 }
 
 /* Private function, not in public API. */
-static void TA_RVOL_StepImpl( struct TA_RVOL_Stream *sp, double inVolume, double *outReal )
+static TA_STEP_INLINE void TA_RVOL_StepImpl( struct TA_RVOL_Stream *sp, double inVolume, double *outReal )
 {
    double baseline;
    double todayVolume;

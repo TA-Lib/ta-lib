@@ -593,10 +593,6 @@ public partial class Core
    /// </remarks>
    public sealed class IchimokuStream
    {
-      internal Core core;
-      internal int optInTenkanPeriod;
-      internal int optInKijunPeriod;
-      internal int optInSenkouBPeriod;
       internal double cur_outTenkanSen;
       internal double cur_outKijunSen;
       internal double cur_outSenkouSpanA;
@@ -608,7 +604,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal IchimokuStream( Core core ) { this.core = core; }
+      internal IchimokuStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -645,10 +641,6 @@ public partial class Core
 
       internal IchimokuStream( IchimokuStream other )
       {
-         this.core = other.core;
-         this.optInTenkanPeriod = other.optInTenkanPeriod;
-         this.optInKijunPeriod = other.optInKijunPeriod;
-         this.optInSenkouBPeriod = other.optInSenkouBPeriod;
          this.cur_outTenkanSen = other.cur_outTenkanSen;
          this.cur_outKijunSen = other.cur_outKijunSen;
          this.cur_outSenkouSpanA = other.cur_outSenkouSpanA;
@@ -685,7 +677,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("ICHIMOKU", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("ICHIMOKU", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.IchimokuStepImpl(this, inHigh, inLow);
+         Core.IchimokuStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return new IchimokuValue(cur_outTenkanSen, cur_outKijunSen, cur_outSenkouSpanA, cur_outSenkouSpanB);
       }
@@ -741,7 +733,7 @@ public partial class Core
       }
    }
 
-   private void IchimokuStepImpl( IchimokuStream sp, double inHigh, double inLow )
+   private static void IchimokuStepImpl( IchimokuStream sp, double inHigh, double inLow )
    {
       double cur_tempT = 0.0;
       double cur_tempK = 0.0;
@@ -878,9 +870,6 @@ public partial class Core
       if( lagNb2 - outNBElement != 0 ) {
          return RetCode.InternalError;
       }
-      sp.optInTenkanPeriod = optInTenkanPeriod;
-      sp.optInKijunPeriod = optInKijunPeriod;
-      sp.optInSenkouBPeriod = optInSenkouBPeriod;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.sub2 = sub2;
@@ -895,7 +884,7 @@ public partial class Core
    /* IchimokuOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal IchimokuStream IchimokuOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTenkanPeriod, int optInKijunPeriod, int optInSenkouBPeriod, out int outBegIdx, out int outNBElement, Span<double> outTenkanSen, Span<double> outKijunSen, Span<double> outSenkouSpanA, Span<double> outSenkouSpanB )
    {
-      IchimokuStream sp = new IchimokuStream(this);
+      IchimokuStream sp = new IchimokuStream();
       RetCode retCode = IchimokuOpenImpl(sp, inHigh, inLow, startIdx, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, out outBegIdx, out outNBElement, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -911,7 +900,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind IchimokuOpen (composition seam). */
    internal IchimokuStream IchimokuOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTenkanPeriod, int optInKijunPeriod, int optInSenkouBPeriod )
    {
-      IchimokuStream sp = new IchimokuStream(this);
+      IchimokuStream sp = new IchimokuStream();
       double[] sink_outTenkanSen = new double[1];
       double[] sink_outKijunSen = new double[1];
       double[] sink_outSenkouSpanA = new double[1];

@@ -499,7 +499,7 @@ struct KamaStreamState {
     sumROC1: f64,
     ringCap_trailingIdx: usize,
     prevKAMA: f64,
-    ring_trailingIdx_inReal: Vec<f64>,
+    ring_trailingIdx_inReal: Box<[f64]>,
     trailingValue: f64,
     _pad0: u64,
     cur_outReal: f64,
@@ -527,7 +527,7 @@ struct KamaStreamState {
     lag1_inReal: f64,
     ringPos_trailingIdx: usize,
     ringCap_trailingIdx: usize,
-    ring_trailingIdx_inReal: Vec<f64>,
+    ring_trailingIdx_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -711,7 +711,7 @@ impl Core {
                 lag1_inReal: 0.0_f64,
                 ringPos_trailingIdx: 0_usize,
                 ringCap_trailingIdx: 0_usize,
-                ring_trailingIdx_inReal: vec![0.0_f64; 1],
+                ring_trailingIdx_inReal: vec![0.0_f64; 1].into_boxed_slice(),
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
             };
@@ -931,7 +931,7 @@ impl Core {
             lag1_inReal: inReal[historyLen - 1],
             ringPos_trailingIdx: 0_usize,
             ringCap_trailingIdx: cap_trailingIdx as usize,
-            ring_trailingIdx_inReal,
+            ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
         };
@@ -1277,7 +1277,7 @@ impl KamaStream {
 
     pub(crate) fn tape_detach(&mut self) -> usize {
         let mut reach: usize = 0;
-        self.state.ring_trailingIdx_inReal = Vec::new();
+        self.state.ring_trailingIdx_inReal = Box::default();
         if self.state.ringCap_trailingIdx > reach {
             reach = self.state.ringCap_trailingIdx;
         }

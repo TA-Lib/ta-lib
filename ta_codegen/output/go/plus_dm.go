@@ -292,7 +292,6 @@ func (c *Core) PLUS_DM(startIdx, endIdx int, inHigh, inLow []float64, optInTimeP
 //
 // A stream belongs to one goroutine; [PLUS_DMStream.Clone] forks it.
 type PLUS_DMStream struct {
-	core            *Core
 	optInTimePeriod int32
 	prevHigh        float64
 	prevLow         float64
@@ -594,7 +593,7 @@ func (c *Core) plusDmOpenImpl(sp *PLUS_DMStream, inHigh, inLow []float64, startI
 }
 
 func (c *Core) plusDmOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*PLUS_DMStream, error) {
-	sp := &PLUS_DMStream{core: c}
+	sp := &PLUS_DMStream{}
 	if retCode := c.plusDmOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -604,7 +603,7 @@ func (c *Core) plusDmOpenAndFillInternal(inHigh, inLow []float64, startIdx, optI
 }
 
 func (c *Core) plusDmOpenInternal(inHigh, inLow []float64, startIdx, optInTimePeriod int32) (*PLUS_DMStream, error) {
-	sp := &PLUS_DMStream{core: c}
+	sp := &PLUS_DMStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.plusDmOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

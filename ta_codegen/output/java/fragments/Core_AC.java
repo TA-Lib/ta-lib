@@ -927,7 +927,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class AcStream {
-      private Core core;
       private int optInFastPeriod;
       private int optInSlowPeriod;
       private int optInSignalPeriod;
@@ -956,7 +955,7 @@
          to it lands on a re-sum, or it is the ceiling. */
       private int nextEvent;
 
-      private AcStream( Core core ) { this.core = core; }
+      private AcStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -996,7 +995,6 @@
       }
 
       private AcStream( AcStream other ) {
-         this.core = other.core;
          this.optInFastPeriod = other.optInFastPeriod;
          this.optInSlowPeriod = other.optInSlowPeriod;
          this.optInSignalPeriod = other.optInSignalPeriod;
@@ -1044,7 +1042,7 @@
        */
       public double update( double inHigh, double inLow ) {
          if( this.outRangeCount < this.nextEvent && Double.isFinite(inHigh) && Double.isFinite(inLow) ) {
-            core.acStepImpl(this, inHigh, inLow);
+            Core.acStepImpl(this, inHigh, inLow);
             this.outRangeCount++;
          } else {
             updateEvent(inHigh, inLow);
@@ -1077,7 +1075,7 @@
             throw failure("AC update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("AC update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.acStepImpl(this, inHigh, inLow);
+         Core.acStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          runEvents();
       }
@@ -1128,9 +1126,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -1249,7 +1245,7 @@
       return t0 + t1 + (t2 + t3);
    }
 
-   private void acStepImpl( AcStream sp, double inHigh, double inLow )
+   private static void acStepImpl( AcStream sp, double inHigh, double inLow )
    {
       double fast;
       double slow;
@@ -1623,7 +1619,7 @@
    /* acOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    AcStream acOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      AcStream sp = new AcStream(this);
+      AcStream sp = new AcStream();
       RetCode retCode = acOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -1639,7 +1635,7 @@
    /* Internal startIdx-anchored open behind acOpen (composition seam). */
    AcStream acOpenInternal( double inHigh[], double inLow[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod )
    {
-      AcStream sp = new AcStream(this);
+      AcStream sp = new AcStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

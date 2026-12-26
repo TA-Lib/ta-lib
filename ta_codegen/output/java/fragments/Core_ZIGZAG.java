@@ -522,8 +522,6 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class ZigzagStream {
-      private Core core;
-      private double optInSensitivity;
       private int optInMinTrendLength;
       private int trend;
       private int barsSincePivot;
@@ -537,7 +535,7 @@
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private ZigzagStream( Core core ) { this.core = core; }
+      private ZigzagStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -574,8 +572,6 @@
       }
 
       private ZigzagStream( ZigzagStream other ) {
-         this.core = other.core;
-         this.optInSensitivity = other.optInSensitivity;
          this.optInMinTrendLength = other.optInMinTrendLength;
          this.trend = other.trend;
          this.barsSincePivot = other.barsSincePivot;
@@ -614,7 +610,7 @@
          requireArgument("ZIGZAG update", "out", out);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("ZIGZAG update", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
-         core.zigzagStepImpl(this, inHigh, inLow);
+         Core.zigzagStepImpl(this, inHigh, inLow);
          this.outRangeCount++;
          out.zigZag = this.cur_outZigZag;
          out.trend = this.cur_outTrend;
@@ -701,9 +697,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -739,7 +733,7 @@
       /** Absolute index, into the input, of the bar that extreme sits on. */
       public int pivotIdx;
    }
-   private void zigzagStepImpl( ZigzagStream sp, double inHigh, double inLow )
+   private static void zigzagStepImpl( ZigzagStream sp, double inHigh, double inLow )
    {
       int isExt;
       /* The pivot's bar is barIdx - barsSincePivot. Both are carried: a stream
@@ -894,7 +888,6 @@
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInSensitivity = optInSensitivity;
       sp.optInMinTrendLength = optInMinTrendLength;
       sp.trend = trend;
       sp.barsSincePivot = barsSincePivot;
@@ -910,7 +903,7 @@
    /* zigzagOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    ZigzagStream zigzagOpenAndFillInternal( double inHigh[], double inLow[], int startIdx, double optInSensitivity, int optInMinTrendLength, MInteger outBegIdx, MInteger outNBElement, double outZigZag[], int outTrend[], int outPivotIdx[] )
    {
-      ZigzagStream sp = new ZigzagStream(this);
+      ZigzagStream sp = new ZigzagStream();
       RetCode retCode = zigzagOpenImpl(sp, inHigh, inLow, startIdx, optInSensitivity, optInMinTrendLength, outBegIdx, outNBElement, outZigZag, outTrend, outPivotIdx, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -925,7 +918,7 @@
    /* Internal startIdx-anchored open behind zigzagOpen (composition seam). */
    ZigzagStream zigzagOpenInternal( double inHigh[], double inLow[], int startIdx, double optInSensitivity, int optInMinTrendLength )
    {
-      ZigzagStream sp = new ZigzagStream(this);
+      ZigzagStream sp = new ZigzagStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outZigZag = new double[1];

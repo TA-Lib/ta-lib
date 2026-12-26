@@ -352,7 +352,6 @@ func (c *Core) VWMA(startIdx, endIdx int, inReal, inVolume []float64, optInTimeP
 //
 // A stream belongs to one goroutine; [VWMAStream.Clone] forks it.
 type VWMAStream struct {
-	core                      *Core
 	optInTimePeriod           int32
 	sumPV                     float64
 	sumV                      float64
@@ -874,7 +873,7 @@ func (c *Core) vwmaOpenImpl(sp *VWMAStream, inReal, inVolume []float64, startIdx
 }
 
 func (c *Core) vwmaOpenAndFillInternal(inReal, inVolume []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*VWMAStream, error) {
-	sp := &VWMAStream{core: c}
+	sp := &VWMAStream{}
 	if retCode := c.vwmaOpenImpl(sp, inReal, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -885,7 +884,7 @@ func (c *Core) vwmaOpenAndFillInternal(inReal, inVolume []float64, startIdx, opt
 }
 
 func (c *Core) vwmaOpenInternal(inReal, inVolume []float64, startIdx, optInTimePeriod int32) (*VWMAStream, error) {
-	sp := &VWMAStream{core: c}
+	sp := &VWMAStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.vwmaOpenImpl(sp, inReal, inVolume, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

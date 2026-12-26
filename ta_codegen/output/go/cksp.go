@@ -574,13 +574,10 @@ func (c *Core) CKSP(startIdx, endIdx int, inHigh, inLow, inClose []float64, optI
 //
 // A stream belongs to one goroutine; [CKSPStream.Clone] forks it.
 type CKSPStream struct {
-	core            *Core
 	lag1_inClose    float64
 	outRangeBegIdx  int
 	outRangeCount   int
-	optInTimePeriod int32
 	optInMultiplier float64
-	optInStopPeriod int32
 	lastP           int32
 	lastQ           int32
 	prevATR         float64
@@ -593,11 +590,7 @@ type CKSPStream struct {
 	hhBuf_Idx       int32
 	hsBuf_Idx       int32
 	maxIdx_hhBuf    int32
-	llBuf_Idx       int32
-	maxIdx_llBuf    int32
 	maxIdx_hsBuf    int32
-	lsBuf_Idx       int32
-	maxIdx_lsBuf    int32
 	cb_hhBuf        []float64
 	cb_llBuf        []float64
 	cb_hsBuf        []float64
@@ -856,13 +849,11 @@ func (c *Core) ckspOpenImpl(sp *CKSPStream, inHigh, inLow, inClose []float64, st
 	var hhBuf_Idx int32
 	var maxIdx_hhBuf int32
 	var llBuf []float64
-	var llBuf_Idx int32
 	var maxIdx_llBuf int32
 	var hsBuf []float64
 	var hsBuf_Idx int32
 	var maxIdx_hsBuf int32
 	var lsBuf []float64
-	var lsBuf_Idx int32
 	var maxIdx_lsBuf int32
 	var i int32
 	var ip int32
@@ -942,7 +933,6 @@ func (c *Core) ckspOpenImpl(sp *CKSPStream, inHigh, inLow, inClose []float64, st
 	}
 	llBuf = make([]float64, optInTimePeriod)
 	maxIdx_llBuf = optInTimePeriod - 1
-	llBuf_Idx = 0
 	if optInStopPeriod < 1 {
 		return InternalError
 	}
@@ -954,7 +944,6 @@ func (c *Core) ckspOpenImpl(sp *CKSPStream, inHigh, inLow, inClose []float64, st
 	}
 	lsBuf = make([]float64, optInStopPeriod)
 	maxIdx_lsBuf = optInStopPeriod - 1
-	lsBuf_Idx = 0
 	lastP = optInTimePeriod - 1
 	lastQ = optInStopPeriod - 1
 	wBeta = float64(optInTimePeriod-1) / float64(optInTimePeriod)
@@ -1243,9 +1232,7 @@ func (c *Core) ckspOpenImpl(sp *CKSPStream, inHigh, inLow, inClose []float64, st
 	if capCb_lsBuf > historyLen+1 {
 		return InternalError
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.optInMultiplier = optInMultiplier
-	sp.optInStopPeriod = optInStopPeriod
 	sp.lastP = lastP
 	sp.lastQ = lastQ
 	sp.prevATR = prevATR
@@ -1258,11 +1245,7 @@ func (c *Core) ckspOpenImpl(sp *CKSPStream, inHigh, inLow, inClose []float64, st
 	sp.hhBuf_Idx = hhBuf_Idx
 	sp.hsBuf_Idx = hsBuf_Idx
 	sp.maxIdx_hhBuf = maxIdx_hhBuf
-	sp.llBuf_Idx = llBuf_Idx
-	sp.maxIdx_llBuf = maxIdx_llBuf
 	sp.maxIdx_hsBuf = maxIdx_hsBuf
-	sp.lsBuf_Idx = lsBuf_Idx
-	sp.maxIdx_lsBuf = maxIdx_lsBuf
 	sp.lag1_inClose = inClose[historyLen-1]
 	sp.cb_hhBuf = hhBuf
 	sp.cb_llBuf = llBuf
@@ -1274,7 +1257,7 @@ func (c *Core) ckspOpenImpl(sp *CKSPStream, inHigh, inLow, inClose []float64, st
 }
 
 func (c *Core) ckspOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, optInMultiplier float64, optInStopPeriod int32, outBegIdx, outNBElement *int32, outHighStop, outLowStop []float64) (*CKSPStream, error) {
-	sp := &CKSPStream{core: c}
+	sp := &CKSPStream{}
 	if retCode := c.ckspOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, optInStopPeriod, outBegIdx, outNBElement, outHighStop, outLowStop, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1284,7 +1267,7 @@ func (c *Core) ckspOpenAndFillInternal(inHigh, inLow, inClose []float64, startId
 }
 
 func (c *Core) ckspOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, optInMultiplier float64, optInStopPeriod int32) (*CKSPStream, error) {
-	sp := &CKSPStream{core: c}
+	sp := &CKSPStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outHighStop [1]float64
 	var sink_outLowStop [1]float64

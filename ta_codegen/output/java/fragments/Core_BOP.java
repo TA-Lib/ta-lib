@@ -267,12 +267,11 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class BopStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private BopStream( Core core ) { this.core = core; }
+      private BopStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -309,7 +308,6 @@
       }
 
       private BopStream( BopStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -338,7 +336,7 @@
             throw failure("BOP update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("BOP update", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
-         core.bopStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.bopStepImpl(this, inOpen, inHigh, inLow, inClose);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -384,9 +382,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -398,7 +394,7 @@
          return new BopStream(this);
       }
    }
-   private void bopStepImpl( BopStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void bopStepImpl( BopStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double tempReal;
       /* BOP is a fraction of the bar's own range, so it is scale-free and the
@@ -457,7 +453,7 @@
    /* bopOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    BopStream bopOpenAndFillInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      BopStream sp = new BopStream(this);
+      BopStream sp = new BopStream();
       RetCode retCode = bopOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -472,7 +468,7 @@
    /* Internal startIdx-anchored open behind bopOpen (composition seam). */
    BopStream bopOpenInternal( double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx )
    {
-      BopStream sp = new BopStream(this);
+      BopStream sp = new BopStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

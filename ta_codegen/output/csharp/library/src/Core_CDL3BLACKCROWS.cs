@@ -789,7 +789,6 @@ public partial class Core
    /// </remarks>
    public sealed class Cdl3blackcrowsStream
    {
-      internal Core core;
       internal double[] ShadowVeryShortPeriodTotal = [];
       internal double range1;
       internal double range2;
@@ -816,7 +815,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal Cdl3blackcrowsStream( Core core ) { this.core = core; }
+      internal Cdl3blackcrowsStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -853,7 +852,6 @@ public partial class Core
 
       internal Cdl3blackcrowsStream( Cdl3blackcrowsStream other )
       {
-         this.core = other.core;
          this.ShadowVeryShortPeriodTotal = new double[other.ShadowVeryShortPeriodTotal.Length];
          Array.Copy( other.ShadowVeryShortPeriodTotal, this.ShadowVeryShortPeriodTotal, other.ShadowVeryShortPeriodTotal.Length );
          this.range1 = other.range1;
@@ -909,7 +907,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("CDL3BLACKCROWS", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDL3BLACKCROWS", "update", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.Cdl3blackcrowsStepImpl(this, inOpen, inHigh, inLow, inClose);
+         Core.Cdl3blackcrowsStepImpl(this, inOpen, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outInteger;
       }
@@ -976,7 +974,7 @@ public partial class Core
       }
    }
 
-   private void Cdl3blackcrowsStepImpl( Cdl3blackcrowsStream sp, double inOpen, double inHigh, double inLow, double inClose )
+   private static void Cdl3blackcrowsStepImpl( Cdl3blackcrowsStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
       double range0;
       double trailRange0;
@@ -2016,7 +2014,7 @@ public partial class Core
    /* Cdl3blackcrowsOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal Cdl3blackcrowsStream Cdl3blackcrowsOpenAndFillInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, out int outBegIdx, out int outNBElement, Span<int> outInteger )
    {
-      Cdl3blackcrowsStream sp = new Cdl3blackcrowsStream(this);
+      Cdl3blackcrowsStream sp = new Cdl3blackcrowsStream();
       RetCode retCode = Cdl3blackcrowsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, out outBegIdx, out outNBElement, outInteger, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -2032,7 +2030,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind Cdl3blackcrowsOpen (composition seam). */
    internal Cdl3blackcrowsStream Cdl3blackcrowsOpenInternal( ReadOnlySpan<double> inOpen, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx )
    {
-      Cdl3blackcrowsStream sp = new Cdl3blackcrowsStream(this);
+      Cdl3blackcrowsStream sp = new Cdl3blackcrowsStream();
       int[] sink_outInteger = new int[1];
       RetCode retCode = Cdl3blackcrowsOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, out int outBegIdx, out int outNBElement, sink_outInteger);
       sp.outRangeBegIdx = outBegIdx;

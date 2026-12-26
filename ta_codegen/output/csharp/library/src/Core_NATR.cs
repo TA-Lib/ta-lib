@@ -591,8 +591,6 @@ public partial class Core
    /// </remarks>
    public sealed class NatrStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double prevATR;
       internal double wAlpha;
       internal double wBeta;
@@ -601,7 +599,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal NatrStream( Core core ) { this.core = core; }
+      internal NatrStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -638,8 +636,6 @@ public partial class Core
 
       internal NatrStream( NatrStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.prevATR = other.prevATR;
          this.wAlpha = other.wAlpha;
          this.wBeta = other.wBeta;
@@ -674,7 +670,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("NATR", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("NATR", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         core.NatrStepImpl(this, inHigh, inLow, inClose);
+         Core.NatrStepImpl(this, inHigh, inLow, inClose);
          outRangeCount++;
          return cur_outReal;
       }
@@ -743,7 +739,7 @@ public partial class Core
       }
    }
 
-   private void NatrStepImpl( NatrStream sp, double inHigh, double inLow, double inClose )
+   private static void NatrStepImpl( NatrStream sp, double inHigh, double inLow, double inClose )
    {
       double tempValue;
       double val2;
@@ -958,7 +954,6 @@ public partial class Core
       outBegIdx = startIdx;
       outNBElement = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.prevATR = prevATR;
       sp.wAlpha = wAlpha;
       sp.wBeta = wBeta;
@@ -970,7 +965,7 @@ public partial class Core
    /* NatrOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal NatrStream NatrOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      NatrStream sp = new NatrStream(this);
+      NatrStream sp = new NatrStream();
       RetCode retCode = NatrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -986,7 +981,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind NatrOpen (composition seam). */
    internal NatrStream NatrOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, ReadOnlySpan<double> inClose, int startIdx, int optInTimePeriod )
    {
-      NatrStream sp = new NatrStream(this);
+      NatrStream sp = new NatrStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = NatrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

@@ -243,7 +243,6 @@ func (c *Core) CMOU(startIdx, endIdx int, inReal []float64, optInTimePeriod int,
 //
 // A stream belongs to one goroutine; [CMOUStream.Clone] forks it.
 type CMOUStream struct {
-	core                    *Core
 	optInTimePeriod         int32
 	nullRun                 int32
 	upSum                   float64
@@ -515,7 +514,7 @@ func (c *Core) cmouOpenImpl(sp *CMOUStream, inReal []float64, startIdx, optInTim
 }
 
 func (c *Core) cmouOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) (*CMOUStream, error) {
-	sp := &CMOUStream{core: c}
+	sp := &CMOUStream{}
 	if retCode := c.cmouOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -525,7 +524,7 @@ func (c *Core) cmouOpenAndFillInternal(inReal []float64, startIdx, optInTimePeri
 }
 
 func (c *Core) cmouOpenInternal(inReal []float64, startIdx, optInTimePeriod int32) (*CMOUStream, error) {
-	sp := &CMOUStream{core: c}
+	sp := &CMOUStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.cmouOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

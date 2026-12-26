@@ -936,8 +936,6 @@ public partial class Core
    /// </remarks>
    public sealed class SarextStream
    {
-      internal Core core;
-      internal double optInStartValue;
       internal double optInOffsetOnReverse;
       internal double optInAccelerationInitLong;
       internal double optInAccelerationLong;
@@ -956,7 +954,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal SarextStream( Core core ) { this.core = core; }
+      internal SarextStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -993,8 +991,6 @@ public partial class Core
 
       internal SarextStream( SarextStream other )
       {
-         this.core = other.core;
-         this.optInStartValue = other.optInStartValue;
          this.optInOffsetOnReverse = other.optInOffsetOnReverse;
          this.optInAccelerationInitLong = other.optInAccelerationInitLong;
          this.optInAccelerationLong = other.optInAccelerationLong;
@@ -1038,7 +1034,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("SAREXT", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("SAREXT", "update", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         core.SarextStepImpl(this, inHigh, inLow);
+         Core.SarextStepImpl(this, inHigh, inLow);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1183,7 +1179,7 @@ public partial class Core
       }
    }
 
-   private void SarextStepImpl( SarextStream sp, double inHigh, double inLow )
+   private static void SarextStepImpl( SarextStream sp, double inHigh, double inLow )
    {
       double prevHigh;
       double prevLow;
@@ -1640,7 +1636,6 @@ public partial class Core
       }
       outNBElement = outIdx;
       /* Capture the live batch state into the handle. */
-      sp.optInStartValue = optInStartValue;
       sp.optInOffsetOnReverse = optInOffsetOnReverse;
       sp.optInAccelerationInitLong = optInAccelerationInitLong;
       sp.optInAccelerationLong = optInAccelerationLong;
@@ -1662,7 +1657,7 @@ public partial class Core
    /* SarextOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal SarextStream SarextOpenAndFillInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, double optInStartValue, double optInOffsetOnReverse, double optInAccelerationInitLong, double optInAccelerationLong, double optInAccelerationMaxLong, double optInAccelerationInitShort, double optInAccelerationShort, double optInAccelerationMaxShort, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      SarextStream sp = new SarextStream(this);
+      SarextStream sp = new SarextStream();
       RetCode retCode = SarextOpenImpl(sp, inHigh, inLow, startIdx, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1678,7 +1673,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind SarextOpen (composition seam). */
    internal SarextStream SarextOpenInternal( ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, double optInStartValue, double optInOffsetOnReverse, double optInAccelerationInitLong, double optInAccelerationLong, double optInAccelerationMaxLong, double optInAccelerationInitShort, double optInAccelerationShort, double optInAccelerationMaxShort )
    {
-      SarextStream sp = new SarextStream(this);
+      SarextStream sp = new SarextStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = SarextOpenImpl(sp, inHigh, inLow, startIdx, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

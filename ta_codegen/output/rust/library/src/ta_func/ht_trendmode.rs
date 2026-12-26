@@ -230,7 +230,7 @@ impl Core {
         smoothPrice = &mut local_smoothPrice;
         smoothPrice_Idx = 0;
         // Variable used to calculate the dominant cycle phase
-        // The sine and cosine of the i-th of N angles, at sinCos[row*(row-1) + 2*i],
+        // The sine and cosine of the i-th of N angles, at sinCos[row*row - row + 2*i],
         // filled when a bar first needs them. A long call gives each N a row of its
         // own. A short one holds a single row: a buffer for all of them would cost it
         // more than it saves.
@@ -546,7 +546,7 @@ impl Core {
             if row > lastRow {
                 row = lastRow;
             }
-            rowStart = row * (row - 1);
+            rowStart = row * row - row;
             if (rowPeriod[row] as i32) != DCPeriodInt {
                 rowPeriod[row] = DCPeriodInt;
                 k = rowStart;
@@ -808,15 +808,15 @@ struct HtTrendmodeStreamState {
     iTrend3: f64,
     ringCap_trailingWMAIdx: usize,
     detrender_Odd: [f64; 3 as usize],
-    ring_trailingWMAIdx_inReal: Vec<f64>,
+    ring_trailingWMAIdx_inReal: Box<[f64]>,
     detrender_Even: [f64; 3 as usize],
     winPos_j: usize,
     prev_detrender_Odd: f64,
     winCap_j: usize,
     prev_detrender_Even: f64,
-    win_j_inReal: Vec<f64>,
+    win_j_inReal: Box<[f64]>,
     prev_detrender_input_Odd: f64,
-    cb_smoothPrice: Vec<f64>,
+    cb_smoothPrice: Box<[f64]>,
     prev_detrender_input_Even: f64,
     _pad0: u64,
     Q1_Odd: [f64; 3 as usize],
@@ -946,11 +946,11 @@ struct HtTrendmodeStreamState {
     streamParity: usize,
     ringPos_trailingWMAIdx: usize,
     ringCap_trailingWMAIdx: usize,
-    ring_trailingWMAIdx_inReal: Vec<f64>,
+    ring_trailingWMAIdx_inReal: Box<[f64]>,
     winPos_j: usize,
     winCap_j: usize,
-    win_j_inReal: Vec<f64>,
-    cb_smoothPrice: Vec<f64>,
+    win_j_inReal: Box<[f64]>,
+    cb_smoothPrice: Box<[f64]>,
     cur_outInteger: i32,
 }
 
@@ -1865,11 +1865,11 @@ impl Core {
             cur_outInteger: outInteger[(*outNBElement - 1) * outStride],
             ringPos_trailingWMAIdx: 0_usize,
             ringCap_trailingWMAIdx: cap_trailingWMAIdx as usize,
-            ring_trailingWMAIdx_inReal,
+            ring_trailingWMAIdx_inReal: ring_trailingWMAIdx_inReal.into_boxed_slice(),
             winPos_j: 0_usize,
             winCap_j: cap_j as usize,
-            win_j_inReal,
-            cb_smoothPrice: smoothPrice,
+            win_j_inReal: win_j_inReal.into_boxed_slice(),
+            cb_smoothPrice: smoothPrice.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]

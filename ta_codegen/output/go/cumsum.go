@@ -128,7 +128,6 @@ func (c *Core) CUMSUM(startIdx, endIdx int, inReal, outReal []float64) (OutRange
 //
 // A stream belongs to one goroutine; [CUMSUMStream.Clone] forks it.
 type CUMSUMStream struct {
-	core           *Core
 	total          float64
 	cur_outReal    float64
 	outRangeBegIdx int
@@ -223,7 +222,7 @@ func (c *Core) cumsumOpenImpl(sp *CUMSUMStream, inReal []float64, startIdx int32
 }
 
 func (c *Core) cumsumOpenAndFillInternal(inReal []float64, startIdx int32, outBegIdx, outNBElement *int32, outReal []float64) (*CUMSUMStream, error) {
-	sp := &CUMSUMStream{core: c}
+	sp := &CUMSUMStream{}
 	if retCode := c.cumsumOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -233,7 +232,7 @@ func (c *Core) cumsumOpenAndFillInternal(inReal []float64, startIdx int32, outBe
 }
 
 func (c *Core) cumsumOpenInternal(inReal []float64, startIdx int32) (*CUMSUMStream, error) {
-	sp := &CUMSUMStream{core: c}
+	sp := &CUMSUMStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outReal [1]float64
 	if retCode := c.cumsumOpenImpl(sp, inReal, startIdx, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {

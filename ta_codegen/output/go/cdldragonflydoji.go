@@ -289,7 +289,6 @@ func (c *Core) CDLDRAGONFLYDOJI(startIdx, endIdx int, inOpen, inHigh, inLow, inC
 //
 // A stream belongs to one goroutine; [CDLDRAGONFLYDOJIStream.Clone] forks it.
 type CDLDRAGONFLYDOJIStream struct {
-	core                                    *Core
 	BodyDojiPeriodTotal                     float64
 	ShadowVeryShortPeriodTotal              float64
 	ringPos_BodyDojiTrailingIdx             int32
@@ -1012,7 +1011,7 @@ func (c *Core) cdldragonflydojiOpenSinkFrame(sp *CDLDRAGONFLYDOJIStream, inOpen,
 }
 
 func (c *Core) cdldragonflydojiOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLDRAGONFLYDOJIStream, error) {
-	sp := &CDLDRAGONFLYDOJIStream{core: c}
+	sp := &CDLDRAGONFLYDOJIStream{}
 	if retCode := c.cdldragonflydojiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1022,7 +1021,7 @@ func (c *Core) cdldragonflydojiOpenAndFillInternal(inOpen, inHigh, inLow, inClos
 }
 
 func (c *Core) cdldragonflydojiOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLDRAGONFLYDOJIStream, error) {
-	sp := &CDLDRAGONFLYDOJIStream{core: c}
+	sp := &CDLDRAGONFLYDOJIStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdldragonflydojiOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

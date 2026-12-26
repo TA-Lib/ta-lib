@@ -289,12 +289,11 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class MarketfiStream {
-      private Core core;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
 
-      private MarketfiStream( Core core ) { this.core = core; }
+      private MarketfiStream() { }
 
       /**
        * The bars this stream has an output for, in the input series'
@@ -331,7 +330,6 @@
       }
 
       private MarketfiStream( MarketfiStream other ) {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -360,7 +358,7 @@
             throw failure("MARKETFI update", RetCode.OUT_OF_RANGE_END_INDEX);
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("MARKETFI update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inVolume");
-         core.marketfiStepImpl(this, inHigh, inLow, inVolume);
+         Core.marketfiStepImpl(this, inHigh, inLow, inVolume);
          this.outRangeCount++;
          return this.cur_outReal;
       }
@@ -408,9 +406,7 @@
 
       /**
        * An independent fork of this stream: both evolve separately from here
-       * on. Buffers are copied and sub-streams cloned recursively; the
-       * {@link Core} reference is shared, since a {@code Core} is immutable
-       * for a stream's lifetime.
+       * on. Buffers are copied and sub-streams cloned recursively.
        *
        * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
        * never {@code super.clone()}, so it throws nothing.
@@ -422,7 +418,7 @@
          return new MarketfiStream(this);
       }
    }
-   private void marketfiStepImpl( MarketfiStream sp, double inHigh, double inLow, double inVolume )
+   private static void marketfiStepImpl( MarketfiStream sp, double inHigh, double inLow, double inVolume )
    {
       /* A zero-volume bar would divide by zero. Neither reference guards
        * it -- they emit +/-Inf, or NaN when the range is zero too -- but
@@ -498,7 +494,7 @@
    /* marketfiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    MarketfiStream marketfiOpenAndFillInternal( double inHigh[], double inLow[], double inVolume[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
    {
-      MarketfiStream sp = new MarketfiStream(this);
+      MarketfiStream sp = new MarketfiStream();
       RetCode retCode = marketfiOpenImpl(sp, inHigh, inLow, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx.value;
       sp.outRangeCount = outNBElement.value;
@@ -513,7 +509,7 @@
    /* Internal startIdx-anchored open behind marketfiOpen (composition seam). */
    MarketfiStream marketfiOpenInternal( double inHigh[], double inLow[], double inVolume[], int startIdx )
    {
-      MarketfiStream sp = new MarketfiStream(this);
+      MarketfiStream sp = new MarketfiStream();
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       double[] sink_outReal = new double[1];

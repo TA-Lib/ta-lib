@@ -920,7 +920,6 @@ public partial class Core
    /// </remarks>
    public sealed class HtPhasorStream
    {
-      internal Core core;
       internal double period;
       internal double periodWMASum;
       internal double periodWMASub;
@@ -970,7 +969,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal HtPhasorStream( Core core ) { this.core = core; }
+      internal HtPhasorStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1007,7 +1006,6 @@ public partial class Core
 
       internal HtPhasorStream( HtPhasorStream other )
       {
-         this.core = other.core;
          this.period = other.period;
          this.periodWMASum = other.periodWMASum;
          this.periodWMASub = other.periodWMASub;
@@ -1090,7 +1088,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("HT_PHASOR", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("HT_PHASOR", "update", nameof(inReal));
-         core.HtPhasorStepImpl(this, inReal);
+         Core.HtPhasorStepImpl(this, inReal);
          outRangeCount++;
          return new HtPhasorValue(cur_outInPhase, cur_outQuadrature);
       }
@@ -1209,7 +1207,7 @@ public partial class Core
       }
    }
 
-   private void HtPhasorStepImpl( HtPhasorStream sp, double inReal )
+   private static void HtPhasorStepImpl( HtPhasorStream sp, double inReal )
    {
       double tempReal;
       double tempReal2;
@@ -1774,7 +1772,7 @@ public partial class Core
    /* HtPhasorOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal HtPhasorStream HtPhasorOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outInPhase, Span<double> outQuadrature )
    {
-      HtPhasorStream sp = new HtPhasorStream(this);
+      HtPhasorStream sp = new HtPhasorStream();
       RetCode retCode = HtPhasorOpenImpl(sp, inReal, startIdx, out outBegIdx, out outNBElement, outInPhase, outQuadrature, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1790,7 +1788,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind HtPhasorOpen (composition seam). */
    internal HtPhasorStream HtPhasorOpenInternal( ReadOnlySpan<double> inReal, int startIdx )
    {
-      HtPhasorStream sp = new HtPhasorStream(this);
+      HtPhasorStream sp = new HtPhasorStream();
       double[] sink_outInPhase = new double[1];
       double[] sink_outQuadrature = new double[1];
       RetCode retCode = HtPhasorOpenImpl(sp, inReal, startIdx, out int outBegIdx, out int outNBElement, sink_outInPhase, sink_outQuadrature, 0);

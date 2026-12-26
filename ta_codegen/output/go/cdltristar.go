@@ -388,7 +388,6 @@ func (c *Core) CDLTRISTAR(startIdx, endIdx int, inOpen, inHigh, inLow, inClose [
 //
 // A stream belongs to one goroutine; [CDLTRISTARStream.Clone] forks it.
 type CDLTRISTARStream struct {
-	core                         *Core
 	lag1_inOpen                  float64
 	lag2_inOpen                  float64
 	lag1_inHigh                  float64
@@ -1287,7 +1286,7 @@ func (c *Core) cdltristarOpenSinkFrame(sp *CDLTRISTARStream, inOpen, inHigh, inL
 }
 
 func (c *Core) cdltristarOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLTRISTARStream, error) {
-	sp := &CDLTRISTARStream{core: c}
+	sp := &CDLTRISTARStream{}
 	if retCode := c.cdltristarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1297,7 +1296,7 @@ func (c *Core) cdltristarOpenAndFillInternal(inOpen, inHigh, inLow, inClose []fl
 }
 
 func (c *Core) cdltristarOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLTRISTARStream, error) {
-	sp := &CDLTRISTARStream{core: c}
+	sp := &CDLTRISTARStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdltristarOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

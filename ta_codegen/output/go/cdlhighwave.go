@@ -299,7 +299,6 @@ func (c *Core) CDLHIGHWAVE(startIdx, endIdx int, inOpen, inHigh, inLow, inClose 
 //
 // A stream belongs to one goroutine; [CDLHIGHWAVEStream.Clone] forks it.
 type CDLHIGHWAVEStream struct {
-	core                           *Core
 	BodyPeriodTotal                float64
 	ShadowPeriodTotal              float64
 	ringPos_BodyTrailingIdx        int32
@@ -1058,7 +1057,7 @@ func (c *Core) cdlhighwaveOpenSinkFrame(sp *CDLHIGHWAVEStream, inOpen, inHigh, i
 }
 
 func (c *Core) cdlhighwaveOpenAndFillInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32, outBegIdx, outNBElement *int32, outInteger []int32) (*CDLHIGHWAVEStream, error) {
-	sp := &CDLHIGHWAVEStream{core: c}
+	sp := &CDLHIGHWAVEStream{}
 	if retCode := c.cdlhighwaveOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
@@ -1068,7 +1067,7 @@ func (c *Core) cdlhighwaveOpenAndFillInternal(inOpen, inHigh, inLow, inClose []f
 }
 
 func (c *Core) cdlhighwaveOpenInternal(inOpen, inHigh, inLow, inClose []float64, startIdx int32) (*CDLHIGHWAVEStream, error) {
-	sp := &CDLHIGHWAVEStream{core: c}
+	sp := &CDLHIGHWAVEStream{}
 	var outBegIdx, outNBElement int32
 	var sink_outInteger [1]int32
 	if retCode := c.cdlhighwaveOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {

@@ -315,12 +315,11 @@ public partial class Core
    /// </remarks>
    public sealed class FloorStream
    {
-      internal Core core;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal FloorStream( Core core ) { this.core = core; }
+      internal FloorStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -357,7 +356,6 @@ public partial class Core
 
       internal FloorStream( FloorStream other )
       {
-         this.core = other.core;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -386,7 +384,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("FLOOR", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("FLOOR", "update", nameof(inReal));
-         core.FloorStepImpl(this, inReal);
+         Core.FloorStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -428,7 +426,7 @@ public partial class Core
       }
    }
 
-   private void FloorStepImpl( FloorStream sp, double inReal )
+   private static void FloorStepImpl( FloorStream sp, double inReal )
    {
       sp.cur_outReal = Math.Floor(inReal);
    }
@@ -463,7 +461,7 @@ public partial class Core
    /* FloorOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal FloorStream FloorOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      FloorStream sp = new FloorStream(this);
+      FloorStream sp = new FloorStream();
       RetCode retCode = FloorOpenImpl(sp, inReal, startIdx, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -479,7 +477,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind FloorOpen (composition seam). */
    internal FloorStream FloorOpenInternal( ReadOnlySpan<double> inReal, int startIdx )
    {
-      FloorStream sp = new FloorStream(this);
+      FloorStream sp = new FloorStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = FloorOpenImpl(sp, inReal, startIdx + 1 < inReal.Length ? inReal.Length - 1 : startIdx, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       if( retCode == RetCode.Success ) {

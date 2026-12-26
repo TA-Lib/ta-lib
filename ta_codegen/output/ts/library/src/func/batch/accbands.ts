@@ -27,6 +27,7 @@
  *                under it.
  *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
  *  122026 MF,CC  TA_SMA's periodic re-sum, in batch and stream (#690).
+ *  122426 MF,CC  Fix #762. A window of one price has all three bands on it.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -63,6 +64,7 @@ export function accbandsImpl(
   let trailingMiddle = 0;
   let trailingLower = 0;
   let tempReal = 0;
+  let flatTotal = 0;
   let u0 = 0;
   let u1 = 0;
   let u2 = 0;
@@ -81,7 +83,9 @@ export function accbandsImpl(
   let trailingIdx = 0;
   let lookbackTotal = 0;
   let runEndIdx = 0;
+  let blockEndIdx = 0;
   let resumInterval = 0;
+  let nbFlat = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -173,35 +177,63 @@ export function accbandsImpl(
       runEndIdx = endIdx;
     }
     while (i <= runEndIdx) {
-      tempReal = inHigh[i] + inLow[i];
-      if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i])))) {
-        tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
-        tempUpper = inHigh[i] * (1 + tempReal);
-        tempLower = inLow[i] * (1 - tempReal);
-      } else {
-        tempUpper = inHigh[i];
-        tempLower = inLow[i];
+      /* A window the test below corrects has next to no range on any of its
+       * bars: one bar per window finds it, and a moving price skips the test.
+       * By short blocks, so the bars are still in the cache when the loop
+       * reads them.
+       */
+      blockEndIdx = i + 511;
+      if (blockEndIdx > runEndIdx) {
+        blockEndIdx = runEndIdx;
       }
-      periodTotalUpper += tempUpper - trailingUpper;
-      periodTotalMiddle += inClose[i] - trailingMiddle;
-      periodTotalLower += tempLower - trailingLower;
-      i = i + 1;
-      /* The bar that leaves the window on the next step. */
-      tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
-      if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[trailingIdx]) + Math.abs(inLow[trailingIdx])))) {
-        tempReal = 4 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
-        trailingUpper = inHigh[trailingIdx] * (1 + tempReal);
-        trailingLower = inLow[trailingIdx] * (1 - tempReal);
-      } else {
-        trailingUpper = inHigh[trailingIdx];
-        trailingLower = inLow[trailingIdx];
+      nbFlat = 0;
+      for (j = i - lookbackTotal; j <= blockEndIdx; j += optInTimePeriod) {
+        nbFlat += +(inHigh[j] - inLow[j] <= 1e-6 * Math.abs(inHigh[j]));
       }
-      trailingMiddle = inClose[trailingIdx];
-      trailingIdx = trailingIdx + 1;
-      outRealUpperBand[outIdx] = periodTotalUpper / optInTimePeriod;
-      outRealMiddleBand[outIdx] = periodTotalMiddle / optInTimePeriod;
-      outRealLowerBand[outIdx] = periodTotalLower / optInTimePeriod;
-      outIdx = outIdx + 1;
+      while (i <= blockEndIdx) {
+        tempReal = inHigh[i] + inLow[i];
+        if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[i]) + Math.abs(inLow[i])))) {
+          tempReal = 4 * (inHigh[i] - inLow[i]) / tempReal;
+          tempUpper = inHigh[i] * (1 + tempReal);
+          tempLower = inLow[i] * (1 - tempReal);
+        } else {
+          tempUpper = inHigh[i];
+          tempLower = inLow[i];
+        }
+        periodTotalUpper += tempUpper - trailingUpper;
+        periodTotalMiddle += inClose[i] - trailingMiddle;
+        periodTotalLower += tempLower - trailingLower;
+        i = i + 1;
+        /* The bar that leaves the window on the next step. */
+        tempReal = inHigh[trailingIdx] + inLow[trailingIdx];
+        if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh[trailingIdx]) + Math.abs(inLow[trailingIdx])))) {
+          tempReal = 4 * (inHigh[trailingIdx] - inLow[trailingIdx]) / tempReal;
+          trailingUpper = inHigh[trailingIdx] * (1 + tempReal);
+          trailingLower = inLow[trailingIdx] * (1 - tempReal);
+        } else {
+          trailingUpper = inHigh[trailingIdx];
+          trailingLower = inLow[trailingIdx];
+        }
+        trailingMiddle = inClose[trailingIdx];
+        trailingIdx = trailingIdx + 1;
+        outRealUpperBand[outIdx] = periodTotalUpper / optInTimePeriod;
+        outRealMiddleBand[outIdx] = periodTotalMiddle / optInTimePeriod;
+        outRealLowerBand[outIdx] = periodTotalLower / optInTimePeriod;
+        /* A window of one price has all three bands on it (#762): the means of the
+         * running sums are a rounding away, which would leave the price outside.
+         */
+        if (nbFlat > 0) {
+          if (tempUpper <= tempLower) {
+            flatTotal = tempUpper * optInTimePeriod;
+            if (Math.abs(periodTotalUpper - flatTotal) + Math.abs(periodTotalMiddle - flatTotal) + Math.abs(periodTotalLower - flatTotal) <= 4e-12 * Math.abs(flatTotal)) {
+              outRealUpperBand[outIdx] = tempUpper;
+              outRealMiddleBand[outIdx] = tempUpper;
+              outRealLowerBand[outIdx] = tempUpper;
+            }
+          }
+        }
+        outIdx = outIdx + 1;
+      }
     }
     /* sma.c's re-sum of the window each total covers, in the stream's
      * order. The oldest bar comes from the trailing values: at an output

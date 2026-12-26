@@ -988,18 +988,15 @@ public partial class Core
    /// </remarks>
    public sealed class PercentbStream
    {
-      internal Core core;
-      internal int optInTimePeriod;
       internal double optInNbDevUp;
       internal double optInNbDevDn;
-      internal MAType optInMAType;
       internal double cur_outReal;
       internal MaStream sub0 = null!;
       internal VarStream sub1 = null!;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal PercentbStream( Core core ) { this.core = core; }
+      internal PercentbStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -1036,11 +1033,8 @@ public partial class Core
 
       internal PercentbStream( PercentbStream other )
       {
-         this.core = other.core;
-         this.optInTimePeriod = other.optInTimePeriod;
          this.optInNbDevUp = other.optInNbDevUp;
          this.optInNbDevDn = other.optInNbDevDn;
-         this.optInMAType = other.optInMAType;
          this.cur_outReal = other.cur_outReal;
          this.sub0 = new MaStream(other.sub0);
          this.sub1 = new VarStream(other.sub1);
@@ -1071,7 +1065,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("PERCENTB", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("PERCENTB", "update", nameof(inReal));
-         core.PercentbStepImpl(this, inReal);
+         Core.PercentbStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -1147,7 +1141,7 @@ public partial class Core
       }
    }
 
-   private void PercentbStepImpl( PercentbStream sp, double inReal )
+   private static void PercentbStepImpl( PercentbStream sp, double inReal )
    {
       double den = 0.0;
       double deviation = 0.0;
@@ -1315,10 +1309,8 @@ public partial class Core
          return RetCode.InsufficientHistory;
       }
       /* Capture the live batch state into the handle. */
-      sp.optInTimePeriod = optInTimePeriod;
       sp.optInNbDevUp = optInNbDevUp;
       sp.optInNbDevDn = optInNbDevDn;
-      sp.optInMAType = optInMAType;
       sp.sub0 = sub0;
       sp.sub1 = sub1;
       sp.cur_outReal = sc_outReal[outNBElement - 1];
@@ -1328,7 +1320,7 @@ public partial class Core
    /* PercentbOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal PercentbStream PercentbOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      PercentbStream sp = new PercentbStream(this);
+      PercentbStream sp = new PercentbStream();
       RetCode retCode = PercentbOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1344,7 +1336,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind PercentbOpen (composition seam). */
    internal PercentbStream PercentbOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType )
    {
-      PercentbStream sp = new PercentbStream(this);
+      PercentbStream sp = new PercentbStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = PercentbOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;

@@ -709,10 +709,8 @@ public partial class Core
    /// </remarks>
    public sealed class SharpeStream
    {
-      internal Core core;
       internal int optInTimePeriod;
       internal double optInRiskFreeRate;
-      internal double optInAnnualization;
       internal double shift;
       internal double periodTotal1;
       internal double periodTotal2;
@@ -732,7 +730,7 @@ public partial class Core
       internal int outRangeBegIdx;
       internal int outRangeCount;
 
-      internal SharpeStream( Core core ) { this.core = core; }
+      internal SharpeStream() { }
 
       /// <summary>The bars this stream has an output for, in the input series' coordinates:
       /// <c>[BegIdx, BegIdx + Count)</c>.</summary>
@@ -769,10 +767,8 @@ public partial class Core
 
       internal SharpeStream( SharpeStream other )
       {
-         this.core = other.core;
          this.optInTimePeriod = other.optInTimePeriod;
          this.optInRiskFreeRate = other.optInRiskFreeRate;
-         this.optInAnnualization = other.optInAnnualization;
          this.shift = other.shift;
          this.periodTotal1 = other.periodTotal1;
          this.periodTotal2 = other.periodTotal2;
@@ -817,7 +813,7 @@ public partial class Core
          if( outRangeBegIdx + outRangeCount > Core.IndexMax )
             throw Core.StreamFailure("SHARPE", "update", RetCode.OutOfRangeEndIndex);
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("SHARPE", "update", nameof(inReal));
-         core.SharpeStepImpl(this, inReal);
+         Core.SharpeStepImpl(this, inReal);
          outRangeCount++;
          return cur_outReal;
       }
@@ -989,7 +985,7 @@ public partial class Core
       }
    }
 
-   private void SharpeStepImpl( SharpeStream sp, double inReal )
+   private static void SharpeStepImpl( SharpeStream sp, double inReal )
    {
       double price;
       double trailingPrevPrice;
@@ -1346,7 +1342,6 @@ public partial class Core
       }
       sp.optInTimePeriod = optInTimePeriod;
       sp.optInRiskFreeRate = optInRiskFreeRate;
-      sp.optInAnnualization = optInAnnualization;
       sp.shift = shift;
       sp.periodTotal1 = periodTotal1;
       sp.periodTotal2 = periodTotal2;
@@ -1710,7 +1705,6 @@ public partial class Core
       }
       sp.optInTimePeriod = optInTimePeriod;
       sp.optInRiskFreeRate = optInRiskFreeRate;
-      sp.optInAnnualization = optInAnnualization;
       sp.shift = shift;
       sp.periodTotal1 = periodTotal1;
       sp.periodTotal2 = periodTotal2;
@@ -1733,7 +1727,7 @@ public partial class Core
    /* SharpeOpenAndFill anchored at startIdx — the composed-open fusion seam. */
    internal SharpeStream SharpeOpenAndFillInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInRiskFreeRate, double optInAnnualization, out int outBegIdx, out int outNBElement, Span<double> outReal )
    {
-      SharpeStream sp = new SharpeStream(this);
+      SharpeStream sp = new SharpeStream();
       RetCode retCode = SharpeOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInRiskFreeRate, optInAnnualization, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
       sp.outRangeCount = outNBElement;
@@ -1749,7 +1743,7 @@ public partial class Core
    /* Internal startIdx-anchored open behind SharpeOpen (composition seam). */
    internal SharpeStream SharpeOpenInternal( ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, double optInRiskFreeRate, double optInAnnualization )
    {
-      SharpeStream sp = new SharpeStream(this);
+      SharpeStream sp = new SharpeStream();
       double[] sink_outReal = new double[1];
       RetCode retCode = SharpeOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInRiskFreeRate, optInAnnualization, out int outBegIdx, out int outNBElement, sink_outReal);
       sp.outRangeBegIdx = outBegIdx;
