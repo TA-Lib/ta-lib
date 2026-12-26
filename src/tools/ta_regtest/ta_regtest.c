@@ -264,7 +264,19 @@ static ErrorNumber regtest_main( int argc, char **argv )
          }
          else if( strncmp(argv[i], "--seed=", 7) == 0 )
          {
-            randSeed = (unsigned int)strtoul( argv[i] + 7, NULL, 10 );
+            /* Digits only: strtoul alone would take "abc" or "-5" and quietly
+             * run with another seed than the one asked for. */
+            const char *seedStr = argv[i] + 7;
+            char *seedEnd = NULL;
+            unsigned long long seedVal = 0;
+            if( seedStr[0] >= '0' && seedStr[0] <= '9' )
+               seedVal = strtoull( seedStr, &seedEnd, 10 );
+            if( seedEnd == NULL || *seedEnd != '\0' || seedVal < 1 || seedVal > 4294967295ULL )
+            {
+               printf( "Error: --seed must be a whole number from 1 to 4294967295.\n" );
+               return TA_REGTEST_BAD_USER_PARAM;
+            }
+            randSeed = (unsigned int)seedVal;
          }
          else if( strcmp(argv[i], "--no-guarded") == 0 )
          {
@@ -298,6 +310,11 @@ static ErrorNumber regtest_main( int argc, char **argv )
    if( doSpikeReport && codegenLanguageFilter != NULL )
    {
       printf( "Error: --spike-report measures the C library only; --language does not apply.\n" );
+      return TA_REGTEST_BAD_USER_PARAM;
+   }
+   if( codegenLanguageFilter != NULL && !doCodegenTest && !doXlangHash )
+   {
+      printf( "Error: --language only applies to --codegen or --xlang-hash.\n" );
       return TA_REGTEST_BAD_USER_PARAM;
    }
 
@@ -1224,6 +1241,7 @@ static void printUsage(void)
       printf( "       Valid values: rust, c, java, csharp, ts, tswasm, go (default: all)\n" );
       printf( "       tswasm is the TypeScript server with the WASM engine forced.\n" );
       printf( "       Example: --language=c,rust\n" );
+      printf( "       Needs --codegen or --xlang-hash; it is an error without them.\n" );
       printf( "\n" );
       printf( "       Requires language server binaries in the bin directory.\n" );
       printf( "       Build with: ta_codegen build\n" );
@@ -1253,6 +1271,7 @@ static void printUsage(void)
       printf( "    --seed=N\n" );
       printf( "       Seed the range sweeps, replaying a previous run. Each run\n" );
       printf( "       otherwise picks its own seed and prints it.\n" );
+      printf( "       N is a whole number from 1 to 4294967295; anything else is an error.\n" );
       printf( "\n" );
       printf( "   On success, the exit code is 0. On failure it is 1, and the\n" );
       printf( "   last line names the ErrorNumber, found in\n" );
