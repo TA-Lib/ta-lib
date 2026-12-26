@@ -59,4 +59,4 @@ outputs:
     flags: [histogram, zero, positive, negative]
   - name: outSqueeze
     type: integer
-    flags: [line]
+    flags: [line, zero, positive, negative]
