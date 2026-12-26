@@ -4167,7 +4167,7 @@ public final class Functions {
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outMomentum", 0x00000710),
-            new OutputInfo(OutputType.INTEGER, "outSqueeze", 0x00000001)
+            new OutputInfo(OutputType.INTEGER, "outSqueeze", 0x00000701)
          ));
    }
 
