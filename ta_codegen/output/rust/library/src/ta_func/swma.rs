@@ -208,7 +208,8 @@ impl Core {
     /// * John F. Ehlers, "Relative Vigor Index", Technical Analysis of Stocks & Commodities, volume
     ///   20 number 1, January 2002.
     #[doc(alias = "TA_SWMA")]
-    #[doc(alias = "SymmetricallyWeightedMovingAverage4-barSymmetricFIRFilter")]
+    #[doc(alias = "SymmetricallyWeightedMovingAverage")]
+    #[doc(alias = "4-barSymmetricFIRFilter")]
     pub fn swma(
         &self,
         startIdx: usize,

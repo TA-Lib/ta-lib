@@ -318,7 +318,9 @@ impl Core {
     /// * Perry Kaufman, *Trading Systems and Methods*, 6th ed. (Wiley, 2019), the "Efficiency
     ///   Ratio" section
     #[doc(alias = "TA_ER")]
-    #[doc(alias = "EfficiencyRatioKaufmanEfficiencyRatioKER")]
+    #[doc(alias = "EfficiencyRatio")]
+    #[doc(alias = "KaufmanEfficiencyRatio")]
+    #[doc(alias = "KER")]
     pub fn er(
         &self,
         startIdx: usize,

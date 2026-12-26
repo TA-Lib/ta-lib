@@ -237,7 +237,7 @@ TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 
 ## Aliases
 
-Elder-Ray Index · Bull Power / Bear Power
+Elder-Ray Index, Bull Power / Bear Power
 
 ## See Also
 

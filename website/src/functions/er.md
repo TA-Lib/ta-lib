@@ -205,7 +205,7 @@ TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 
 ## Aliases
 
-Efficiency Ratio · Kaufman Efficiency Ratio · KER
+Efficiency Ratio, Kaufman Efficiency Ratio, KER
 
 ## See Also
 

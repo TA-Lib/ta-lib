@@ -345,7 +345,8 @@ impl Core {
     ///
     /// * Alexander Elder, *Trading for a Living* (Wiley, 1993), the Elder-Ray chapter
     #[doc(alias = "TA_ERI")]
-    #[doc(alias = "Elder-RayIndexBullPowerBearPower")]
+    #[doc(alias = "Elder-RayIndex")]
+    #[doc(alias = "BullPowerBearPower")]
     pub fn eri(
         &self,
         startIdx: usize,

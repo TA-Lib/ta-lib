@@ -34,7 +34,7 @@ TC2000 documents a signed ×100 variant (−100..+100); the absolute 0..1 form h
 
 ## Aliases
 
-Efficiency Ratio · Kaufman Efficiency Ratio · KER
+Efficiency Ratio, Kaufman Efficiency Ratio, KER
 
 ## See Also
 

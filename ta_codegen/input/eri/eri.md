@@ -32,7 +32,7 @@ Because the underlying average is an [`EMA`](/functions/ema), ERI inherits its u
 
 ## Aliases
 
-Elder-Ray Index · Bull Power / Bear Power
+Elder-Ray Index, Bull Power / Bear Power
 
 ## See Also
 

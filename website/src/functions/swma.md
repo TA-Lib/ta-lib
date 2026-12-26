@@ -198,7 +198,7 @@ TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 
 ## Aliases
 
-Symmetrically Weighted Moving Average · 4-bar Symmetric FIR Filter
+Symmetrically Weighted Moving Average, 4-bar Symmetric FIR Filter
 
 ## See Also
 

@@ -29,7 +29,7 @@ The first output is at bar 3.
 
 ## Aliases
 
-Symmetrically Weighted Moving Average · 4-bar Symmetric FIR Filter
+Symmetrically Weighted Moving Average, 4-bar Symmetric FIR Filter
 
 ## See Also
 
