@@ -280,15 +280,17 @@ pub(crate) fn emit_go_ridealong_fn(func: &FuncDef) -> String {
     l.guard("lbErr == nil && m < lb+2", &["r.skip = 3", "return r.emit()"]);
     let finite: Vec<String> = input_names.iter().map(|n| format!("!rideFinite({n}[:m])")).collect();
     l.guard(finite.join(" || "), &["r.skip = 4", "return r.emit()"]);
+    // Both offsets are bounded by rideMaxBars. Parse as i32 so a larger value
+    // cannot wrap into the window when converted to a 32-bit Go int.
     // ride_open_at: how many bars both stream legs open on, so a request can land
     // an Open on a chosen output count. Out of range means the defaults.
-    l.line("at := int(p.i64(\"ride_open_at\", 0))");
+    l.line("at := int(p.i32(\"ride_open_at\", 0))");
     l.guard("lbErr != nil || at < lb+1 || at > m", &["at = 0"]);
     l.guard("lbErr == nil", &["r.at = lb + 1"]);
     l.guard("at > 0", &["r.at = at"]);
     // ride_advance_at: the bar before which the Open leg counts two bars it is
     // not fed. Every value after must still be batch's, bit for bit.
-    l.line("adv := int(p.i64(\"ride_advance_at\", 0))");
+    l.line("adv := int(p.i32(\"ride_advance_at\", 0))");
     l.guard("r.at <= 0 || adv < r.at || adv >= m", &["adv = 0"]);
     // ride_peek: every Update follows a Peek of the same bar, whose outputs must
     // be the Update's bit for bit. The cache keeps no Peek count, so such a
