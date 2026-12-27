@@ -2319,7 +2319,7 @@ impl StatementEmitter for CsStmt<'_> {
         cond_comments: &[Option<Vec<String>>],
         indent: usize,
     ) -> String {
-        let (condition, _) = super::builtins::strip_unlikely(condition);
+        let (condition, unlikely) = super::builtins::strip_unlikely(condition);
         let pad = " ".repeat(indent);
         // Skip post-allocation null-check blocks (dead code — `new` never returns null)
         if contains_alloc_err_return(then_body) {
@@ -2359,8 +2359,8 @@ impl StatementEmitter for CsStmt<'_> {
                 return self.assign(&target, &value, false, indent);
             }
         }
-        if let Some((max, [fresh, bound, x])) = super::select_rule::released_clamp(condition, then_body, else_body) {
-            if compares_reals(fresh, bound, self.ctx) {
+        if let Some((max, [fresh, bound, x])) = super::select_rule::released_clamp(condition, then_body, else_body, self.ctx.loop_depth.get() > 0) {
+            if cond_comments.is_empty() && !unlikely && compares_reals(fresh, bound, self.ctx) && compares_reals(x, bound, self.ctx) {
                 let (b, op) = (Box::new(bound.clone()), if max { BinOp::Less } else { BinOp::Greater });
                 let pick = Expr::Ternary(Box::new(Expr::BinOp(Box::new(x.clone()), op, b.clone())), Box::new(fresh.clone()), b);
                 let helper = if max { "MaxGt" } else { "MinLt" };

@@ -1439,6 +1439,7 @@ fn a_released_clamp_is_a_pick_in_c_rust_and_csharp() {
         (&out.rust, "finalUpper = released_min!(basicUpper, finalUpper, prevClose);"),
         (&out.rust, "sp.finalLower = released_max!(basicLower, sp.finalLower, sp.prevClose);"),
         (&csharp, "finalUpper = MinLt(basicUpper, (prevClose > finalUpper) ? basicUpper : finalUpper);"),
+        (&csharp, "sp.finalLower = MaxGt(basicLower, (sp.prevClose < sp.finalLower) ? basicLower : sp.finalLower);"),
     ] {
         assert!(src.contains(want), "{want}");
     }

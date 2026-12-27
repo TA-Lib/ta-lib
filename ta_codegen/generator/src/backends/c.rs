@@ -1923,9 +1923,9 @@ impl StatementEmitter for CStmt<'_> {
                 return format!("{pad}{target}= {step}({});\n", args.join(", "));
             }
         }
-        if let (Some(sets), Some((max, args))) = (self.ctx.fma, super::select_rule::released_clamp(condition, then_body, else_body)) {
+        if let (Some(sets), Some((max, args))) = (self.ctx.fma, super::select_rule::released_clamp(condition, then_body, else_body, self.ctx.looped)) {
             let fs = sets.view();
-            if args.iter().all(|e| !fma::is_definitely_integer(e, &fs) && fma::expr_is_float_typed(e, Some(&fs))) {
+            if cond_comments.is_empty() && args.iter().all(|e| !fma::is_definitely_integer(e, &fs) && fma::expr_is_float_typed(e, Some(&fs))) {
                 let target = render_assign_target(args[1], self.ctx, self.registry, self.helpers);
                 let args = args.map(|e| render_expr(e, self.ctx, self.registry, self.helpers));
                 let name = if max { "TA_RELEASED_MAX" } else { "TA_RELEASED_MIN" };

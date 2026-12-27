@@ -97,11 +97,11 @@ fn domain_names(e: &Expr, out: &mut BTreeSet<String>) {
 
 /// `if( fresh < bound || x > bound ) bound = fresh;` over plain names, or its
 /// mirror (`true`), as `[fresh, bound, x]`: a bound that only tightens until
-/// `x` crosses it. The bar's data decides it, so a batch loop and a stream step
-/// render it as a pick. A peek is refused, a local bound tested against a
-/// handle field: its handle stands still from one call to the next, so its
-/// branches predict and the pick only adds work.
-pub(super) fn released_clamp<'e>(cond: &'e Expr, then_body: &'e [Statement], else_body: &[Statement]) -> Option<(bool, [&'e Expr; 3])> {
+/// `x` crosses it. The bar's data decides it, so it is a pick where the bound is
+/// carried to the next bar: `in_loop`, or a handle field. A peek carries nothing:
+/// its handle stands still from one call to the next, so its branches predict
+/// and the pick only adds work.
+pub(super) fn released_clamp<'e>(cond: &'e Expr, then_body: &'e [Statement], else_body: &[Statement], in_loop: bool) -> Option<(bool, [&'e Expr; 3])> {
     let [Statement::Assign { target, value, compound: false }] = then_body else { return None };
     let Expr::BinOp(tighter, BinOp::Or, crossed) = cond else { return None };
     let (Expr::BinOp(f, op, b), Expr::BinOp(x, against, b2)) = (tighter.as_ref(), crossed.as_ref()) else { return None };
@@ -113,8 +113,7 @@ pub(super) fn released_clamp<'e>(cond: &'e Expr, then_body: &'e [Statement], els
     let same = crate::streaming::exprs_equal;
     let held = |e: &Expr| matches!(e, Expr::Var(n) if n.starts_with("sp.") || n.starts_with("sp->"));
     let plain = [f, b, x].into_iter().all(|e| matches!(e.as_ref(), Expr::Var(_)));
-    let peek = !held(target) && (held(x) || held(f));
-    (else_body.is_empty() && plain && !peek && same(f, value) && same(b, target) && same(b2, target)).then_some((max, [value, target, x.as_ref()]))
+    (else_body.is_empty() && plain && (in_loop || held(target)) && same(f, value) && same(b, target) && same(b2, target)).then_some((max, [value, target, x.as_ref()]))
 }
 
 pub(super) fn definition(s: &Statement) -> Option<(&str, &Expr)> {
