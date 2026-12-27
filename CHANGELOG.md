@@ -34,7 +34,7 @@ Batch calls, with factors measured in C:
 - ~1.9x: SMA (#690)
 - ~1.5x: EMA, EFI and ZLEMA (#690)
 - STOCH, OBV, VAR, STDDEV and BBANDS (#691)
-- WMA, HMA and COPPOCK (#692)
+- WMA: ~2.3x on Apple Silicon, about level on Intel. Also HMA and COPPOCK. (#692)
 - C built with gcc 11 to 13: CPR (#629). Thanks @Kartikmaheshwari080205 !
 
 ### Numerical Changes
@@ -44,6 +44,13 @@ Values move in the last digits, from floating-point re-ordering (#692):
 - COPPOCK
 - With an MAType set to `TA_MAType_WMA` or `TA_MAType_HMA`: MA, MAVP, MAENV, BBANDS, BBW,
   PERCENTB, APO, PPO, PVO, MACDEXT, STOCH, STOCHF, STOCHRSI, KDJ and KSTEXT.
+
+SMA and EMA use a faster running arithmetic, so values also move in the last digits (#690):
+- SMA, AC, ACCBANDS, ADR, AO, APO, BBANDS, BBW, DOSC, DPO, KST, MA, MAVP, PERCENTB, PPO, PVO,
+  QSTICK, RVOL, VWMA and WAVETREND. More accurate on long series.
+- EMA, EFI, KC, TEMA, TRIX, TSI and ZLEMA.
+- With an MAType set to `TA_MAType_SMA`, `TA_MAType_EMA`, `TA_MAType_TEMA` or `TA_MAType_ZLEMA`:
+  the functions listed above for WMA. APO, PPO, PVO and MACDEXT are unchanged at `TA_MAType_EMA`.
 
 Rust on Apple Silicon: batch SIN, COS, TAN, ASIN, ACOS, ATAN, SINH, COSH, TANH, EXP, LN and LOG10
 now use Apple's vForce, as C does. Values can differ in the last digits. (#701)
