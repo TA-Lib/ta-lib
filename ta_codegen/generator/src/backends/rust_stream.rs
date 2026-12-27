@@ -3610,7 +3610,8 @@ fn emit_capture(
         let _ = writeln!(o, "        let cbSize_{id}: usize = maxIdx_{id} + 1;");
         let _ = writeln!(
             o,
-            "        if cbSize_{id} > historyLen + 1 {{\n            return Err(RetCode::InternalError);\n        }}"
+            "        if {} > historyLen + 1 {{\n            return Err(RetCode::InternalError);\n        }}",
+            circ.bars(&format!("cbSize_{id}"))
         );
     }
 

@@ -1,8 +1,7 @@
 // TA-LIB Copyright (c) 1999-2027, Mario Fortier
 // SPDX-License-Identifier: BSD-3-Clause
 
-/* Sine Weighted Moving Average. The kernel and summation order follow
- * pandas-ta-classic 0.9.0. Window traversal adapted from TA_ALMA.
+/* Sine Weighted Moving Average.
  *
  * List of contributors:
  *
@@ -16,6 +15,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  122526 TJ,CX  First version (issue #743).
+ *  122626 MF,CC  Symmetric pairs, from the middle out (#743).
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -27,7 +27,7 @@ import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.t
 import { PARAM_RANGES, sinwmaLookbackPositional, sinwmaOptionsOf } from '../shared/sinwma.ts';
 import type { SinwmaOptions, SinwmaResult, sinwmaLookback } from '../shared/sinwma.ts';
 
-/* Using sinwma_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
+/* Using sinwma_ALT3 for TA_ALT={BATCH,TS} */
 
 let sinwma_weights_slot: Float64Array | null = null;
 
@@ -44,17 +44,28 @@ export function sinwmaImpl(
 ): RetCode {
   let sum = 0;
   let norm = 0;
+  let midWeight = 0;
   let wj = 0;
   let s0 = 0;
   let s1 = 0;
   let s2 = 0;
   let s3 = 0;
+  let a0 = 0;
+  let a1 = 0;
+  let a2 = 0;
+  let a3 = 0;
+  let b0 = 0;
+  let b1 = 0;
+  let b2 = 0;
+  let b3 = 0;
   let lookbackTotal = 0;
+  let halfPeriod = 0;
+  let midOffset = 0;
   let outIdx = 0;
   let i = 0;
   let j = 0;
-  let w = 0;
-  let b = 0;
+  let oldIdx = 0;
+  let newIdx = 0;
   let weights!: Float64Array;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
@@ -67,7 +78,7 @@ export function sinwmaImpl(
   } else if (optInTimePeriod < 1 || optInTimePeriod > 100000) {
     return RetCode.BAD_PARAM;
   }
-  /* Filled once and read as a plain array. */
+  /* Half of the symmetric kernel, the weight nearest the middle first. */
   lookbackTotal = optInTimePeriod - 1;
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
@@ -77,7 +88,7 @@ export function sinwmaImpl(
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
-  /* A dot product seeded with 0.0 would turn a -0.0 input into +0.0. */
+  /* A window of one bar has no pair. */
   if (optInTimePeriod === 1) {
     outBegIdx.value = startIdx;
     outNBElement.value = endIdx - startIdx + 1;
@@ -101,70 +112,103 @@ export function sinwmaImpl(
     }
     return RetCode.SUCCESS;
   }
-  if (optInTimePeriod < 1) {
+  halfPeriod = ((optInTimePeriod / 2) | 0);
+  midOffset = lookbackTotal - ((lookbackTotal / 2) | 0);
+  if (halfPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    weights = sinwma_weights_slot ?? new Float64Array(30);
+  if (halfPeriod <= 15) {
+    weights = sinwma_weights_slot ?? new Float64Array(15);
     sinwma_weights_slot = null;
   } else {
-    weights = new Float64Array(optInTimePeriod);
+    weights = new Float64Array(halfPeriod);
   }
-  if (weights.length < optInTimePeriod) {
+  if (weights.length < halfPeriod) {
     return RetCode.INTERNAL_ERROR;
   }
-  /* Evaluate both halves independently before normalization. */
   norm = 0.0;
-  for (j = 0; j < optInTimePeriod; j += 1) {
-    weights[j] = Math.sin((j + 1) * 3.141592653589793 / (optInTimePeriod + 1));
+  for (j = 0; j < halfPeriod; j += 1) {
+    weights[j] = Math.sin((halfPeriod - j) * 3.141592653589793 / (optInTimePeriod + 1));
     norm += weights[j];
   }
-  for (j = 0; j < optInTimePeriod; j += 1) {
+  norm = norm + norm;
+  if (((optInTimePeriod % 2) | 0) === 1) {
+    norm += 1.0;
+  }
+  for (j = 0; j < halfPeriod; j += 1) {
     weights[j] = weights[j] / norm;
   }
-  /* 4 bars per pass, each with its own accumulator summed in the same
-   * order as the base: the same bits, with 4 independent add chains in
-   * flight instead of one. Every window of a pass is read before any of its
-   * outputs is written, and the next pass reads past them, so outReal may
-   * alias inReal.
+  midWeight = 0.0;
+  if (((optInTimePeriod % 2) | 0) === 1) {
+    midWeight = 1.0 / norm;
+  }
+  /* 4 bars per pass, each with its own accumulator summed in the same order
+   * as the base: the same bits, with 4 independent add chains in flight
+   * instead of one. Every window of a pass is read before any of its outputs
+   * is written, and the next pass reads past them, so outReal may alias
+   * inReal. A bar that starts and ends its window on one price goes alone.
    */
   outIdx = 0;
   i = startIdx;
-  while (i + 3 <= endIdx) {
-    s0 = 0.0;
-    s1 = 0.0;
-    s2 = 0.0;
-    s3 = 0.0;
-    b = i - lookbackTotal;
-    for (j = 0; j < optInTimePeriod; j += 1) {
-      wj = weights[j];
-      s0 += wj * inReal[b];
-      s1 += wj * inReal[b + 1];
-      s2 += wj * inReal[b + 2];
-      s3 += wj * inReal[b + 3];
-      b += 1;
-    }
-    outReal[outIdx] = s0;
-    outReal[outIdx + 1] = s1;
-    outReal[outIdx + 2] = s2;
-    outReal[outIdx + 3] = s3;
-    outIdx += 4;
-    i += 4;
-  }
   while (i <= endIdx) {
-    sum = 0.0;
-    w = 0;
-    for (j = i - lookbackTotal; j <= i; j += 1) {
-      sum += weights[w] * inReal[j];
-      w += 1;
+    oldIdx = i - lookbackTotal;
+    if (i + 3 <= endIdx && inReal[oldIdx] !== inReal[i] && inReal[oldIdx + 1] !== inReal[i + 1] && inReal[oldIdx + 2] !== inReal[i + 2] && inReal[oldIdx + 3] !== inReal[i + 3]) {
+      oldIdx += halfPeriod - 1;
+      newIdx = i - halfPeriod + 1;
+      s0 = midWeight * inReal[i - midOffset];
+      s1 = midWeight * inReal[i - midOffset + 1];
+      s2 = midWeight * inReal[i - midOffset + 2];
+      s3 = midWeight * inReal[i - midOffset + 3];
+      a1 = inReal[oldIdx + 1];
+      a2 = inReal[oldIdx + 2];
+      a3 = inReal[oldIdx + 3];
+      b0 = inReal[newIdx];
+      b1 = inReal[newIdx + 1];
+      b2 = inReal[newIdx + 2];
+      for (j = 0; j < halfPeriod; j += 1) {
+        wj = weights[j];
+        a0 = inReal[oldIdx - j];
+        b3 = inReal[newIdx + 3 + j];
+        s0 += wj * (a0 + b0);
+        s1 += wj * (a1 + b1);
+        s2 += wj * (a2 + b2);
+        s3 += wj * (a3 + b3);
+        a3 = a2;
+        a2 = a1;
+        a1 = a0;
+        b0 = b1;
+        b1 = b2;
+        b2 = b3;
+      }
+      outReal[outIdx] = s0;
+      outReal[outIdx + 1] = s1;
+      outReal[outIdx + 2] = s2;
+      outReal[outIdx + 3] = s3;
+      outIdx += 4;
+      i += 4;
+    } else {
+      sum = midWeight * inReal[i - midOffset];
+      newIdx = i - halfPeriod + 1;
+      for (j = 0; j < halfPeriod; j += 1) {
+        sum += weights[j] * (inReal[oldIdx + halfPeriod - 1 - j] + inReal[newIdx + j]);
+      }
+      if (inReal[oldIdx] === inReal[i]) {
+        j = oldIdx + 1;
+        while (j < i && inReal[j] === inReal[i]) {
+          j += 1;
+        }
+        if (j === i) {
+          sum = inReal[i];
+        }
+      }
+      outReal[outIdx] = sum;
+      outIdx += 1;
+      i += 1;
     }
-    outReal[outIdx] = sum;
-    outIdx += 1;
-    i += 1;
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
-  if (weights.length === 30) {
+  if (weights.length === 15) {
     sinwma_weights_slot = weights;
   }
   return RetCode.SUCCESS;
@@ -242,6 +286,7 @@ export function sinwmaPositional(
  * **Notes**
  * - At period 1 the output copies the input. At period 2 it agrees with the
  *   two-bar simple moving average up to rounding.
+ * - When every price in the window is the same, the output is that price exactly.
  * - Some charting tools call this average SWMA. In TA-Lib, SWMA uses the fixed
  *   four-bar weights 1, 2, 2, 1.
  *

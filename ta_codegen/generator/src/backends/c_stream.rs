@@ -5863,7 +5863,8 @@ fn emit_circ_capture(o: &mut String, model: &StreamModel, n: &str) {
         let _ = writeln!(o, "      sp->cbSize_{id} = maxIdx_{id} + 1;");
         let _ = writeln!(
             o,
-            "      if( sp->cbSize_{id} < 1 || sp->cbSize_{id} > historyLen + 1 ) {{ {free_batch}TA_{n}_ReleaseImpl( sp ); return TA_INTERNAL_ERROR({eid}); }}",
+            "      if( sp->cbSize_{id} < 1 || {bars} > historyLen + 1 ) {{ {free_batch}TA_{n}_ReleaseImpl( sp ); return TA_INTERNAL_ERROR({eid}); }}",
+            bars = circ.bars(&format!("sp->cbSize_{id}")),
             eid = crate::internal_error_ids::site(&format!("cbsize.{id}"))
         );
         for (storage, ty) in circ_storages(circ) {

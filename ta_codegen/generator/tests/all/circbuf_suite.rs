@@ -51,8 +51,7 @@ fn rust_circbuf_batch_is_hybrid_and_stream_stays_vec() {
         // rendering bug cannot hide a function from this sweep. Per tier,
         // because the two tiers need not run the same algorithm: the six
         // rolling-extremum functions carry the block scan's scratch in the
-        // batch body only, and their `PRAGMA TA_ALT={STREAM,...}` alternate
-        // declares no CIRCBUF at all.
+        // batch body only, and SINWMA its window in the stream body only.
         let prolog_ids = |body: &[ir::Statement]| -> Vec<String> {
             body.iter()
                 .filter_map(|s| match s {
@@ -61,8 +60,9 @@ fn rust_circbuf_batch_is_hybrid_and_stream_stays_vec() {
                 })
                 .collect()
         };
-        let ids = prolog_ids(&func.body);
-        let stream_ids = prolog_ids(func.resolved_for(ir::Lang::Rust).stream_source());
+        let resolved = func.resolved_for(ir::Lang::Rust);
+        let ids = prolog_ids(&resolved.body);
+        let stream_ids = prolog_ids(resolved.stream_source());
         if ids.is_empty() {
             continue;
         }

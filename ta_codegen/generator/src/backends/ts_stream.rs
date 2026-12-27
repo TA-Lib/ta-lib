@@ -1822,7 +1822,7 @@ fn emit_capture_buffers(o: &mut String, model: &StreamModel, ctx: &TsCtx) {
     for circ in model.circs() {
         let id = &circ.id;
         let _ = writeln!(o, "  const capCb_{id} = maxIdx_{id} + 1;");
-        let _ = writeln!(o, "  if (capCb_{id} > historyLen + 1) {{\n    return RetCode.INTERNAL_ERROR;\n  }}");
+        let _ = writeln!(o, "  if ({} > historyLen + 1) {{\n    return RetCode.INTERNAL_ERROR;\n  }}", circ.bars(&format!("capCb_{id}")));
     }
 }
 

@@ -226095,8 +226095,7 @@ public final class Core {
       MInteger outNBElement = new MInteger();
       return sinhOpenAndFillInternal(inReal, 0, outBegIdx, outNBElement, outReal);
    }
-/* Sine Weighted Moving Average. The kernel and summation order follow
- * pandas-ta-classic 0.9.0. Window traversal adapted from TA_ALMA.
+/* Sine Weighted Moving Average.
  *
  * List of contributors:
  *
@@ -226110,9 +226109,10 @@ public final class Core {
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  122526 TJ,CX  First version (issue #743).
+ *  122626 MF,CC  Symmetric pairs, from the middle out (#743).
  */
 
-/* Using sinwma_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
+/* Using sinwma_ALT2 for TA_ALT={BATCH,JAVA} */
 
    /**
     * Number of leading input bars {@link Core#sinwma} consumes before it can
@@ -226167,17 +226167,30 @@ public final class Core {
    {
       double sum;
       double norm;
-      double wj;
-      double s0;
-      double s1;
-      double s2;
-      double s3;
+      double midWeight;
+      double w0;
+      double w1;
+      double w2;
+      double w3;
+      double a0;
+      double a1;
+      double a2;
+      double a3;
+      double b0;
+      double b1;
+      double b2;
+      double b3;
       int lookbackTotal;
+      int halfPeriod;
+      int midOffset;
+      int nbBar;
       int outIdx;
       int i;
       int j;
       int w;
-      int b;
+      int old0;
+      int new0;
+      double[] sums = new double[128];
       double[] weights;
       int weights_Idx = 0;
       int maxIdx_weights;
@@ -226192,7 +226205,7 @@ public final class Core {
       } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
          return RetCode.BAD_PARAM;
       }
-      /* Filled once and read as a plain array. */
+      /* Half of the symmetric kernel, the weight nearest the middle first. */
       lookbackTotal = optInTimePeriod - 1;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -226202,7 +226215,7 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      /* A dot product seeded with 0.0 would turn a -0.0 input into +0.0. */
+      /* A window of one bar has no pair. */
       if( optInTimePeriod == 1 ) {
          outBegIdx.value = startIdx;
          outNBElement.value = endIdx - startIdx + 1;
@@ -226212,58 +226225,149 @@ public final class Core {
          }
          return RetCode.SUCCESS ;
       }
-      if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
-      weights = new double[optInTimePeriod];
-      maxIdx_weights = (optInTimePeriod)-1;
+      halfPeriod = optInTimePeriod / 2;
+      midOffset = lookbackTotal - lookbackTotal / 2;
+      if( halfPeriod < 1 ) return RetCode.INTERNAL_ERROR;
+      weights = new double[halfPeriod];
+      maxIdx_weights = (halfPeriod)-1;
       weights_Idx = 0;
-      /* Evaluate both halves independently before normalization. */
       norm = 0.0;
-      for( j = 0; j < optInTimePeriod; j += 1 ) {
-         weights[j] = Math.sin((double)(j + 1) * 3.141592653589793 / (double)(optInTimePeriod + 1));
+      for( j = 0; j < halfPeriod; j += 1 ) {
+         weights[j] = Math.sin((double)(halfPeriod - j) * 3.141592653589793 / (double)(optInTimePeriod + 1));
          norm += weights[j];
       }
-      for( j = 0; j < optInTimePeriod; j += 1 ) {
+      norm = norm + norm;
+      if( optInTimePeriod % 2 == 1 ) {
+         norm += 1.0;
+      }
+      for( j = 0; j < halfPeriod; j += 1 ) {
          weights[j] = weights[j] / norm;
       }
-      /* 4 bars per pass, each with its own accumulator summed in the same
-       * order as the base: the same bits, with 4 independent add chains in
-       * flight instead of one. Every window of a pass is read before any of its
-       * outputs is written, and the next pass reads past them, so outReal may
-       * alias inReal.
+      midWeight = 0.0;
+      if( optInTimePeriod % 2 == 1 ) {
+         midWeight = 1.0 / norm;
+      }
+      /* The first alternate for a compiler that does not vectorize it: each
+       * price moves on from pair to pair and is read once per side and pass.
        */
       outIdx = 0;
       i = startIdx;
-      while( i + 3 <= endIdx ) {
-         s0 = 0.0;
-         s1 = 0.0;
-         s2 = 0.0;
-         s3 = 0.0;
-         b = i - lookbackTotal;
-         for( j = 0; j < optInTimePeriod; j += 1 ) {
-            wj = weights[j];
-            s0 += wj * inReal[b];
-            s1 += wj * inReal[b + 1];
-            s2 += wj * inReal[b + 2];
-            s3 += wj * inReal[b + 3];
-            b += 1;
-         }
-         outReal[outIdx] = s0;
-         outReal[outIdx + 1] = s1;
-         outReal[outIdx + 2] = s2;
-         outReal[outIdx + 3] = s3;
-         outIdx += 4;
-         i += 4;
-      }
       while( i <= endIdx ) {
-         sum = 0.0;
-         w = 0;
-         for( j = i - lookbackTotal; j <= i; j += 1 ) {
-            sum += weights[w] * inReal[j];
-            w += 1;
+         nbBar = endIdx - i + 1;
+         if( nbBar > 128 ) {
+            nbBar = 128;
          }
-         outReal[outIdx] = sum;
-         outIdx += 1;
-         i += 1;
+         for( j = 0; j < nbBar; j += 1 ) {
+            sums[j] = midWeight * inReal[i - midOffset + j];
+         }
+         w = 0;
+         while( w + 4 <= halfPeriod ) {
+            old0 = i - lookbackTotal + halfPeriod - 1 - w;
+            new0 = i - halfPeriod + 4 + w;
+            w0 = weights[w];
+            w1 = weights[w + 1];
+            w2 = weights[w + 2];
+            w3 = weights[w + 3];
+            a1 = inReal[old0 - 1];
+            a2 = inReal[old0 - 2];
+            a3 = inReal[old0 - 3];
+            b0 = inReal[new0 - 3];
+            b1 = inReal[new0 - 2];
+            b2 = inReal[new0 - 1];
+            for( j = 0; j < nbBar; j += 1 ) {
+               a0 = inReal[old0 + j];
+               b3 = inReal[new0 + j];
+               sum = sums[j];
+               sum += w0 * (a0 + b0);
+               sum += w1 * (a1 + b1);
+               sum += w2 * (a2 + b2);
+               sum += w3 * (a3 + b3);
+               sums[j] = sum;
+               a3 = a2;
+               a2 = a1;
+               a1 = a0;
+               b0 = b1;
+               b1 = b2;
+               b2 = b3;
+            }
+            w += 4;
+         }
+         if( w + 3 == halfPeriod ) {
+            old0 = i - lookbackTotal + halfPeriod - 1 - w;
+            new0 = i - halfPeriod + 3 + w;
+            w0 = weights[w];
+            w1 = weights[w + 1];
+            w2 = weights[w + 2];
+            a1 = inReal[old0 - 1];
+            a2 = inReal[old0 - 2];
+            b0 = inReal[new0 - 2];
+            b1 = inReal[new0 - 1];
+            for( j = 0; j < nbBar; j += 1 ) {
+               a0 = inReal[old0 + j];
+               b2 = inReal[new0 + j];
+               sum = sums[j];
+               sum += w0 * (a0 + b0);
+               sum += w1 * (a1 + b1);
+               sum += w2 * (a2 + b2);
+               sums[j] = sum;
+               a2 = a1;
+               a1 = a0;
+               b0 = b1;
+               b1 = b2;
+            }
+         } else if( w + 2 == halfPeriod ) {
+            old0 = i - lookbackTotal + halfPeriod - 1 - w;
+            new0 = i - halfPeriod + 2 + w;
+            w0 = weights[w];
+            w1 = weights[w + 1];
+            a1 = inReal[old0 - 1];
+            b0 = inReal[new0 - 1];
+            for( j = 0; j < nbBar; j += 1 ) {
+               a0 = inReal[old0 + j];
+               b1 = inReal[new0 + j];
+               sum = sums[j];
+               sum += w0 * (a0 + b0);
+               sum += w1 * (a1 + b1);
+               sums[j] = sum;
+               a1 = a0;
+               b0 = b1;
+            }
+         } else if( w + 1 == halfPeriod ) {
+            old0 = i - lookbackTotal + halfPeriod - 1 - w;
+            new0 = i - halfPeriod + 1 + w;
+            w0 = weights[w];
+            for( j = 0; j < nbBar; j += 1 ) {
+               a0 = inReal[old0 + j];
+               b0 = inReal[new0 + j];
+               sum = sums[j];
+               sum += w0 * (a0 + b0);
+               sums[j] = sum;
+            }
+         }
+         /* A window of one price outputs that price, as in the base. Each holds
+          * lookbackTotal pairs of equal neighbors, so looking at one pair in
+          * every lookbackTotal finds them all.
+          */
+         for( w = i; w < i + nbBar; w += lookbackTotal ) {
+            if( inReal[w] == inReal[w - 1] ) {
+               old0 = w - 1;
+               while( old0 > w - lookbackTotal && inReal[old0 - 1] == inReal[w] ) {
+                  old0 -= 1;
+               }
+               new0 = w + 1;
+               while( new0 < w + lookbackTotal && new0 < i + nbBar && inReal[new0] == inReal[w] ) {
+                  new0 += 1;
+               }
+               for( j = old0 + lookbackTotal; j < new0; j += 1 ) {
+                  sums[j - i] = inReal[j];
+               }
+            }
+         }
+         for( j = 0; j < nbBar; j += 1 ) {
+            outReal[outIdx + j] = sums[j];
+         }
+         outIdx += nbBar;
+         i += nbBar;
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -226279,17 +226383,30 @@ public final class Core {
    {
       double sum;
       double norm;
-      double wj;
-      double s0;
-      double s1;
-      double s2;
-      double s3;
+      double midWeight;
+      double w0;
+      double w1;
+      double w2;
+      double w3;
+      double a0;
+      double a1;
+      double a2;
+      double a3;
+      double b0;
+      double b1;
+      double b2;
+      double b3;
       int lookbackTotal;
+      int halfPeriod;
+      int midOffset;
+      int nbBar;
       int outIdx;
       int i;
       int j;
       int w;
-      int b;
+      int old0;
+      int new0;
+      double[] sums = new double[128];
       double[] weights;
       int weights_Idx = 0;
       int maxIdx_weights;
@@ -226322,51 +226439,142 @@ public final class Core {
          }
          return RetCode.SUCCESS ;
       }
-      if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
-      weights = new double[optInTimePeriod];
-      maxIdx_weights = (optInTimePeriod)-1;
+      halfPeriod = optInTimePeriod / 2;
+      midOffset = lookbackTotal - lookbackTotal / 2;
+      if( halfPeriod < 1 ) return RetCode.INTERNAL_ERROR;
+      weights = new double[halfPeriod];
+      maxIdx_weights = (halfPeriod)-1;
       weights_Idx = 0;
       norm = 0.0;
-      for( j = 0; j < optInTimePeriod; j += 1 ) {
-         weights[j] = Math.sin((double)(j + 1) * 3.141592653589793 / (double)(optInTimePeriod + 1));
+      for( j = 0; j < halfPeriod; j += 1 ) {
+         weights[j] = Math.sin((double)(halfPeriod - j) * 3.141592653589793 / (double)(optInTimePeriod + 1));
          norm += weights[j];
       }
-      for( j = 0; j < optInTimePeriod; j += 1 ) {
+      norm = norm + norm;
+      if( optInTimePeriod % 2 == 1 ) {
+         norm += 1.0;
+      }
+      for( j = 0; j < halfPeriod; j += 1 ) {
          weights[j] = weights[j] / norm;
+      }
+      midWeight = 0.0;
+      if( optInTimePeriod % 2 == 1 ) {
+         midWeight = 1.0 / norm;
       }
       outIdx = 0;
       i = startIdx;
-      while( i + 3 <= endIdx ) {
-         s0 = 0.0;
-         s1 = 0.0;
-         s2 = 0.0;
-         s3 = 0.0;
-         b = i - lookbackTotal;
-         for( j = 0; j < optInTimePeriod; j += 1 ) {
-            wj = weights[j];
-            s0 += wj * (double)inReal[b];
-            s1 += wj * (double)inReal[b + 1];
-            s2 += wj * (double)inReal[b + 2];
-            s3 += wj * (double)inReal[b + 3];
-            b += 1;
-         }
-         outReal[outIdx] = s0;
-         outReal[outIdx + 1] = s1;
-         outReal[outIdx + 2] = s2;
-         outReal[outIdx + 3] = s3;
-         outIdx += 4;
-         i += 4;
-      }
       while( i <= endIdx ) {
-         sum = 0.0;
-         w = 0;
-         for( j = i - lookbackTotal; j <= i; j += 1 ) {
-            sum += weights[w] * (double)inReal[j];
-            w += 1;
+         nbBar = endIdx - i + 1;
+         if( nbBar > 128 ) {
+            nbBar = 128;
          }
-         outReal[outIdx] = sum;
-         outIdx += 1;
-         i += 1;
+         for( j = 0; j < nbBar; j += 1 ) {
+            sums[j] = midWeight * (double)inReal[i - midOffset + j];
+         }
+         w = 0;
+         while( w + 4 <= halfPeriod ) {
+            old0 = i - lookbackTotal + halfPeriod - 1 - w;
+            new0 = i - halfPeriod + 4 + w;
+            w0 = weights[w];
+            w1 = weights[w + 1];
+            w2 = weights[w + 2];
+            w3 = weights[w + 3];
+            a1 = (double)inReal[old0 - 1];
+            a2 = (double)inReal[old0 - 2];
+            a3 = (double)inReal[old0 - 3];
+            b0 = (double)inReal[new0 - 3];
+            b1 = (double)inReal[new0 - 2];
+            b2 = (double)inReal[new0 - 1];
+            for( j = 0; j < nbBar; j += 1 ) {
+               a0 = (double)inReal[old0 + j];
+               b3 = (double)inReal[new0 + j];
+               sum = sums[j];
+               sum += w0 * (a0 + b0);
+               sum += w1 * (a1 + b1);
+               sum += w2 * (a2 + b2);
+               sum += w3 * (a3 + b3);
+               sums[j] = sum;
+               a3 = a2;
+               a2 = a1;
+               a1 = a0;
+               b0 = b1;
+               b1 = b2;
+               b2 = b3;
+            }
+            w += 4;
+         }
+         if( w + 3 == halfPeriod ) {
+            old0 = i - lookbackTotal + halfPeriod - 1 - w;
+            new0 = i - halfPeriod + 3 + w;
+            w0 = weights[w];
+            w1 = weights[w + 1];
+            w2 = weights[w + 2];
+            a1 = (double)inReal[old0 - 1];
+            a2 = (double)inReal[old0 - 2];
+            b0 = (double)inReal[new0 - 2];
+            b1 = (double)inReal[new0 - 1];
+            for( j = 0; j < nbBar; j += 1 ) {
+               a0 = (double)inReal[old0 + j];
+               b2 = (double)inReal[new0 + j];
+               sum = sums[j];
+               sum += w0 * (a0 + b0);
+               sum += w1 * (a1 + b1);
+               sum += w2 * (a2 + b2);
+               sums[j] = sum;
+               a2 = a1;
+               a1 = a0;
+               b0 = b1;
+               b1 = b2;
+            }
+         } else if( w + 2 == halfPeriod ) {
+            old0 = i - lookbackTotal + halfPeriod - 1 - w;
+            new0 = i - halfPeriod + 2 + w;
+            w0 = weights[w];
+            w1 = weights[w + 1];
+            a1 = (double)inReal[old0 - 1];
+            b0 = (double)inReal[new0 - 1];
+            for( j = 0; j < nbBar; j += 1 ) {
+               a0 = (double)inReal[old0 + j];
+               b1 = (double)inReal[new0 + j];
+               sum = sums[j];
+               sum += w0 * (a0 + b0);
+               sum += w1 * (a1 + b1);
+               sums[j] = sum;
+               a1 = a0;
+               b0 = b1;
+            }
+         } else if( w + 1 == halfPeriod ) {
+            old0 = i - lookbackTotal + halfPeriod - 1 - w;
+            new0 = i - halfPeriod + 1 + w;
+            w0 = weights[w];
+            for( j = 0; j < nbBar; j += 1 ) {
+               a0 = (double)inReal[old0 + j];
+               b0 = (double)inReal[new0 + j];
+               sum = sums[j];
+               sum += w0 * (a0 + b0);
+               sums[j] = sum;
+            }
+         }
+         for( w = i; w < i + nbBar; w += lookbackTotal ) {
+            if( (double)inReal[w] == (double)inReal[w - 1] ) {
+               old0 = w - 1;
+               while( old0 > w - lookbackTotal && (double)inReal[old0 - 1] == (double)inReal[w] ) {
+                  old0 -= 1;
+               }
+               new0 = w + 1;
+               while( new0 < w + lookbackTotal && new0 < i + nbBar && (double)inReal[new0] == (double)inReal[w] ) {
+                  new0 += 1;
+               }
+               for( j = old0 + lookbackTotal; j < new0; j += 1 ) {
+                  sums[j - i] = (double)inReal[j];
+               }
+            }
+         }
+         for( j = 0; j < nbBar; j += 1 ) {
+            outReal[outIdx + j] = sums[j];
+         }
+         outIdx += nbBar;
+         i += nbBar;
       }
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
@@ -226382,6 +226590,7 @@ public final class Core {
     * <p><b>Notes</b>
     * <ul>
     * <li>At period 1 the output copies the input. At period 2 it agrees with the two-bar simple moving average up to rounding.</li>
+    * <li>When every price in the window is the same, the output is that price exactly.</li>
     * <li>Some charting tools call this average SWMA. In TA-Lib, SWMA uses the fixed four-bar weights 1, 2, 2, 1.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
@@ -226446,6 +226655,7 @@ public final class Core {
     * <p><b>Notes</b>
     * <ul>
     * <li>At period 1 the output copies the input. At period 2 it agrees with the two-bar simple moving average up to rounding.</li>
+    * <li>When every price in the window is the same, the output is that price exactly.</li>
     * <li>Some charting tools call this average SWMA. In TA-Lib, SWMA uses the fixed four-bar weights 1, 2, 2, 1.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -226520,12 +226730,14 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class SinwmaStream {
+      private double midWeight;
       private double cur_outReal;
       private int lookbackTotal;
-      private int winPos_j;
-      private int winCap_j;
-      private double[] win_j_inReal;
+      private int halfPeriod;
+      private int midOffset;
+      private int oldest;
       private double[] cb_weights;
+      private double[] cb_window;
       /* The bars before the range ends at the last index in the low 31 bits, below 0 at a
          period of 1: update's fast path tests this alone. */
       private int left;
@@ -226570,11 +226782,13 @@ public final class Core {
       private SinwmaStream( SinwmaStream other ) {
          this.left = other.left;
          this.outRangeBegIdx = other.outRangeBegIdx;
+         this.midWeight = other.midWeight;
          this.lookbackTotal = other.lookbackTotal;
-         this.winPos_j = other.winPos_j;
-         this.winCap_j = other.winCap_j;
-         this.win_j_inReal = other.win_j_inReal.clone();
+         this.halfPeriod = other.halfPeriod;
+         this.midOffset = other.midOffset;
+         this.oldest = other.oldest;
          this.cb_weights = other.cb_weights.clone();
+         this.cb_window = other.cb_window.clone();
          this.cur_outReal = other.cur_outReal;
       }
 
@@ -226627,25 +226841,30 @@ public final class Core {
             throw nonFiniteBar("SINWMA peek", "inReal");
          SinwmaStream sp = this;
          double sum;
+         double newest;
          int j;
-         int w;
          double cur_outReal;
-         int pkSlot0;
-         double pkVal0;
-         int pkIdx0;
+         int oldest = sp.oldest;
          if( sp.left < 0 ) {
             cur_outReal = inReal;
             return cur_outReal ;
          }
-         pkSlot0 = sp.winPos_j;
-         pkVal0 = inReal;
-         sum = 0.0;
-         w = 0;
-         for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
-            pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
-            sum += sp.cb_weights[w] * ((pkIdx0 != pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0);
-            w += 1;
+         newest = inReal;
+         sum = sp.midWeight * sp.cb_window[oldest + sp.midOffset];
+         for( j = 0; j < sp.halfPeriod - 1; j += 1 ) {
+            sum += sp.cb_weights[j] * (sp.cb_window[oldest + sp.halfPeriod - 1 - j] + sp.cb_window[oldest + sp.midOffset + 1 + j]);
          }
+         sum += sp.cb_weights[sp.halfPeriod - 1] * (sp.cb_window[oldest] + newest);
+         if( sp.cb_window[oldest] == newest ) {
+            j = 1;
+            while( j < sp.lookbackTotal && sp.cb_window[oldest + j] == newest ) {
+               j += 1;
+            }
+            if( j == sp.lookbackTotal ) {
+               sum = newest;
+            }
+         }
+         oldest += 1;
          cur_outReal = sum;
          return cur_outReal;
       }
@@ -226677,20 +226896,30 @@ public final class Core {
    private static void sinwmaStepImpl( SinwmaStream sp, double inReal )
    {
       double sum;
+      double newest;
       int j;
-      int w;
-      sp.win_j_inReal[sp.winPos_j] = inReal;
-      sum = 0.0;
-      w = 0;
-      for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
-         sum += sp.cb_weights[w] * sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
-         w += 1;
+      newest = inReal;
+      sum = sp.midWeight * sp.cb_window[sp.oldest + sp.midOffset];
+      for( j = 0; j < sp.halfPeriod - 1; j += 1 ) {
+         sum += sp.cb_weights[j] * (sp.cb_window[sp.oldest + sp.halfPeriod - 1 - j] + sp.cb_window[sp.oldest + sp.midOffset + 1 + j]);
+      }
+      sum += sp.cb_weights[sp.halfPeriod - 1] * (sp.cb_window[sp.oldest] + newest);
+      if( sp.cb_window[sp.oldest] == newest ) {
+         j = 1;
+         while( j < sp.lookbackTotal && sp.cb_window[sp.oldest + j] == newest ) {
+            j += 1;
+         }
+         if( j == sp.lookbackTotal ) {
+            sum = newest;
+         }
+      }
+      sp.cb_window[sp.oldest] = newest;
+      sp.cb_window[sp.oldest + sp.lookbackTotal] = newest;
+      sp.oldest += 1;
+      if( sp.oldest >= sp.lookbackTotal ) {
+         sp.oldest = 0;
       }
       sp.cur_outReal = sum;
-      sp.winPos_j = sp.winPos_j + 1;
-      if( sp.winPos_j >= sp.winCap_j ) {
-         sp.winPos_j = 0;
-      }
    }
    private static void sinwmaRareStepImpl( SinwmaStream sp, double inReal )
    {
@@ -226700,14 +226929,21 @@ public final class Core {
    {
       double sum = 0;
       double norm;
+      double midWeight;
+      double newest = 0;
       int lookbackTotal;
+      int halfPeriod;
+      int midOffset;
       int outIdx;
       int i;
       int j;
-      int w = 0;
+      int oldest;
       double[] weights;
       int weights_Idx = 0;
       int maxIdx_weights = 0;
+      double[] window;
+      int window_Idx = 0;
+      int maxIdx_window = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -226729,11 +226965,13 @@ public final class Core {
          if( historyLen < fillLb + 1 ) {
             return RetCode.INSUFFICIENT_HISTORY;
          }
+         sp.midWeight = 0.0;
          sp.lookbackTotal = 0;
-         sp.winPos_j = 0;
-         sp.winCap_j = 1;
-         sp.win_j_inReal = new double[1];
+         sp.halfPeriod = 0;
+         sp.midOffset = 0;
+         sp.oldest = 0;
          sp.cb_weights = new double[1];
+         sp.cb_window = new double[1];
          outBegIdx.value = fillLb;
          outNBElement.value = historyLen - fillLb;
          if( outStride == 0 ) {
@@ -226746,7 +226984,10 @@ public final class Core {
          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
          return RetCode.SUCCESS;
       }
-      /* Filled once and read as a plain array. */
+      /* Half of the symmetric kernel, the weight nearest the middle first. */
+      /* The bars before the current one, each stored twice, lookbackTotal apart:
+       * from `oldest` on they are contiguous, oldest first.
+       */
       lookbackTotal = optInTimePeriod - 1;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -226756,30 +226997,66 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
-      if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
-      weights = new double[optInTimePeriod];
-      maxIdx_weights = (optInTimePeriod)-1;
+      halfPeriod = optInTimePeriod / 2;
+      if( halfPeriod < 1 ) return RetCode.INTERNAL_ERROR;
+      weights = new double[halfPeriod];
+      maxIdx_weights = (halfPeriod)-1;
       weights_Idx = 0;
-      /* Evaluate both halves independently before normalization. */
+      if( 2 * lookbackTotal < 1 ) return RetCode.INTERNAL_ERROR;
+      window = new double[2 * lookbackTotal];
+      maxIdx_window = (2 * lookbackTotal)-1;
+      window_Idx = 0;
       norm = 0.0;
-      for( j = 0; j < optInTimePeriod; j += 1 ) {
-         weights[j] = Math.sin((double)(j + 1) * 3.141592653589793 / (double)(optInTimePeriod + 1));
+      for( j = 0; j < halfPeriod; j += 1 ) {
+         weights[j] = Math.sin((double)(halfPeriod - j) * 3.141592653589793 / (double)(optInTimePeriod + 1));
          norm += weights[j];
       }
-      for( j = 0; j < optInTimePeriod; j += 1 ) {
+      norm = norm + norm;
+      if( optInTimePeriod % 2 == 1 ) {
+         norm += 1.0;
+      }
+      for( j = 0; j < halfPeriod; j += 1 ) {
          weights[j] = weights[j] / norm;
       }
-      /* Weight 0 is the oldest bar. Each output is written after its window is
-       * read, and the next window starts past it, so outReal may alias inReal.
+      midWeight = 0.0;
+      if( optInTimePeriod % 2 == 1 ) {
+         midWeight = 1.0 / norm;
+      }
+      /* The pairs go from the middle out: a stream then reads the bar it stored
+       * last at the end of the sum, where the wait for that store costs nothing.
+       * A window of one price outputs that price, which the rounded sum can miss
+       * by a last digit; only a window that starts and ends on one price is
+       * checked for it.
        */
+      midOffset = lookbackTotal / 2;
+      for( j = 0; j < lookbackTotal; j += 1 ) {
+         window[j] = inReal[startIdx - lookbackTotal + j];
+         window[j + lookbackTotal] = inReal[startIdx - lookbackTotal + j];
+      }
+      oldest = 0;
       outIdx = 0;
       i = startIdx;
       while( i <= endIdx ) {
-         sum = 0.0;
-         w = 0;
-         for( j = i - lookbackTotal; j <= i; j += 1 ) {
-            sum += weights[w] * inReal[j];
-            w += 1;
+         newest = inReal[i];
+         sum = midWeight * window[oldest + midOffset];
+         for( j = 0; j < halfPeriod - 1; j += 1 ) {
+            sum += weights[j] * (window[oldest + halfPeriod - 1 - j] + window[oldest + midOffset + 1 + j]);
+         }
+         sum += weights[halfPeriod - 1] * (window[oldest] + newest);
+         if( window[oldest] == newest ) {
+            j = 1;
+            while( j < lookbackTotal && window[oldest + j] == newest ) {
+               j += 1;
+            }
+            if( j == lookbackTotal ) {
+               sum = newest;
+            }
+         }
+         window[oldest] = newest;
+         window[oldest + lookbackTotal] = newest;
+         oldest += 1;
+         if( oldest >= lookbackTotal ) {
+            oldest = 0;
          }
          outReal[outIdx * outStride] = sum;
          outIdx += 1;
@@ -226788,21 +227065,21 @@ public final class Core {
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
-      int cap_j = (int)(lookbackTotal + 1);
-      if( cap_j < 1 || cap_j > historyLen ) {
-         return RetCode.INTERNAL_ERROR;
-      }
-      double[] capWin_j_inReal = new double[cap_j];
-      System.arraycopy(inReal, historyLen - cap_j, capWin_j_inReal, 0, cap_j);
       int capCb_weights = maxIdx_weights + 1;
       if( capCb_weights > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
+      int capCb_window = maxIdx_window + 1;
+      if( capCb_window / 2 > historyLen + 1 ) {
+         return RetCode.INTERNAL_ERROR;
+      }
+      sp.midWeight = midWeight;
       sp.lookbackTotal = lookbackTotal;
-      sp.winPos_j = 0;
-      sp.winCap_j = cap_j;
-      sp.win_j_inReal = capWin_j_inReal;
+      sp.halfPeriod = halfPeriod;
+      sp.midOffset = midOffset;
+      sp.oldest = oldest;
       sp.cb_weights = weights;
+      sp.cb_window = window;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
    }

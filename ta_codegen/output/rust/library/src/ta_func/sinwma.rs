@@ -11,8 +11,7 @@
  *  generated C, not the source of truth.
  */
 
-/* Sine Weighted Moving Average. The kernel and summation order follow
- * pandas-ta-classic 0.9.0. Window traversal adapted from TA_ALMA.
+/* Sine Weighted Moving Average.
  *
  * List of contributors:
  *
@@ -26,6 +25,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  122526 TJ,CX  First version (issue #743).
+ *  122626 MF,CC  Symmetric pairs, from the middle out (#743).
  */
 
 // Import types from parent module
@@ -109,21 +109,32 @@ impl Core {
         let mut startIdx = startIdx;
         let mut sum: f64 = 0.0_f64;
         let mut norm: f64 = 0.0_f64;
-        let mut wj: f64 = 0.0_f64;
-        let mut s0: f64 = 0.0_f64;
-        let mut s1: f64 = 0.0_f64;
-        let mut s2: f64 = 0.0_f64;
-        let mut s3: f64 = 0.0_f64;
+        let mut midWeight: f64 = 0.0_f64;
+        let mut w0: f64 = 0.0_f64;
+        let mut w1: f64 = 0.0_f64;
+        let mut w2: f64 = 0.0_f64;
+        let mut w3: f64 = 0.0_f64;
         let mut lookbackTotal: usize = 0_usize;
+        let mut halfPeriod: usize = 0_usize;
+        let mut midOffset: usize = 0_usize;
+        let mut nbBar: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut i: usize = 0_usize;
         let mut j: usize = 0_usize;
         let mut w: usize = 0_usize;
-        let mut b: usize = 0_usize;
-        let mut local_weights: [f64; 30] = [0.0_f64; 30];
+        let mut old0: usize = 0_usize;
+        let mut old1: usize = 0_usize;
+        let mut old2: usize = 0_usize;
+        let mut old3: usize = 0_usize;
+        let mut new0: usize = 0_usize;
+        let mut new1: usize = 0_usize;
+        let mut new2: usize = 0_usize;
+        let mut new3: usize = 0_usize;
+        let mut sums: [f64; 256 as usize] = [0.0_f64; 256 as usize];
+        let mut local_weights: [f64; 15] = [0.0_f64; 15];
         let mut heap_weights: Vec<f64> = Vec::new();
         let mut weights: &mut [f64] = &mut [];
-        // Filled once and read as a plain array.
+        // Half of the symmetric kernel, the weight nearest the middle first.
         lookbackTotal = (optInTimePeriod - 1) as usize;
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
@@ -134,7 +145,7 @@ impl Core {
             return RetCode::Success;
         }
         let inReal = &inReal[..=endIdx];
-        // A dot product seeded with 0.0 would turn a -0.0 input into +0.0.
+        // A window of one bar has no pair.
         if optInTimePeriod == 1 {
             *outBegIdx = startIdx;
             *outNBElement = endIdx - startIdx + 1;
@@ -150,86 +161,203 @@ impl Core {
             }
             return RetCode::Success;
         }
-        if optInTimePeriod < 1 { return RetCode::InternalError; }
-        if optInTimePeriod as usize <= 30usize {
-            weights = &mut local_weights[..optInTimePeriod as usize];
+        halfPeriod = (optInTimePeriod / 2) as usize;
+        midOffset = lookbackTotal - lookbackTotal / 2;
+        if halfPeriod < 1 { return RetCode::InternalError; }
+        if halfPeriod as usize <= 15usize {
+            weights = &mut local_weights[..halfPeriod as usize];
         } else {
-            heap_weights = vec![0.0_f64; (optInTimePeriod) as usize];
+            heap_weights = vec![0.0_f64; (halfPeriod) as usize];
             weights = &mut heap_weights;
         }
-        // Evaluate both halves independently before normalization.
         norm = 0.0;
         j = 0;
-        if j < (optInTimePeriod as usize) {
-            let _wn: usize = (optInTimePeriod as usize) - j;
+        if j < halfPeriod {
+            let _wn: usize = halfPeriod - j;
             let _w0 = &mut weights[j..][.._wn];
             for _wk in 0.._wn {
-                _w0[_wk] = (((j + 1) as f64) * 3.141592653589793 / ((optInTimePeriod + 1) as f64)).sin();
+                _w0[_wk] = (((halfPeriod - j) as f64) * 3.141592653589793 / ((optInTimePeriod + 1) as f64)).sin();
                 norm += _w0[_wk];
                 j += 1;
             }
         }
+        norm = norm + norm;
+        if optInTimePeriod % 2 == 1 {
+            norm += 1.0;
+        }
         j = 0;
-        if j < (optInTimePeriod as usize) {
-            let _wn: usize = (optInTimePeriod as usize) - j;
+        if j < halfPeriod {
+            let _wn: usize = halfPeriod - j;
             let _w0 = &mut weights[j..][.._wn];
             for _wk in 0.._wn {
                 _w0[_wk] = _w0[_wk] / norm;
                 j += 1;
             }
         }
-        // 4 bars per pass, each with its own accumulator summed in the same
-        // order as the base: the same bits, with 4 independent add chains in
-        // flight instead of one. Every window of a pass is read before any of its
-        // outputs is written, and the next pass reads past them, so outReal may
-        // alias inReal.
+        midWeight = 0.0;
+        if optInTimePeriod % 2 == 1 {
+            midWeight = 1.0 / norm;
+        }
+        // The base's sum, one block of bars at a time and four pairs per pass over
+        // the block: the same operations in the same order for each bar, so the
+        // same bits, with no bar waiting on another. outReal may alias inReal, so
+        // the sums stay in their own array until every pair has been read; an
+        // output is written behind every window still to be read.
         outIdx = 0;
         i = startIdx;
-        while i + 3 <= endIdx {
-            s0 = 0.0;
-            s1 = 0.0;
-            s2 = 0.0;
-            s3 = 0.0;
-            b = i - lookbackTotal;
-            j = 0;
-            if j < (optInTimePeriod as usize) {
-                let _wn: usize = (optInTimePeriod as usize) - j;
-                let _w0 = &inReal[b..][.._wn + 3];
-                let _w1 = &weights[j..][.._wn];
-                for _wk in 0.._wn {
-                    wj = _w1[_wk];
-                    s0 += wj * _w0[_wk];
-                    s1 += wj * _w0[_wk + 1];
-                    s2 += wj * _w0[_wk + 2];
-                    s3 += wj * _w0[_wk + 3];
-                    b += 1;
-                    j += 1;
-                }
-            }
-            outReal[outIdx] = s0;
-            outReal[outIdx + 1] = s1;
-            outReal[outIdx + 2] = s2;
-            outReal[outIdx + 3] = s3;
-            outIdx += 4;
-            i += 4;
-        }
         while i <= endIdx {
-            sum = 0.0;
-            w = 0;
-            j = i - lookbackTotal;
-            if j <= i {
-                let _wn: usize = i - j + 1;
-                let _w0 = &inReal[j..][.._wn];
-                let _w1 = &weights[w..][.._wn];
+            nbBar = endIdx - i + 1;
+            if nbBar > 256 {
+                nbBar = 256;
+            }
+            j = 0;
+            if j < nbBar {
+                let _wn: usize = nbBar - j;
+                let _w0 = &inReal[i - midOffset + j..][.._wn];
                 for _wk in 0.._wn {
-                    sum += _w1[_wk] * _w0[_wk];
-                    w += 1;
+                    sums[j] = midWeight * _w0[_wk];
                     j += 1;
                 }
             }
-            outReal[outIdx] = sum;
-            outIdx += 1;
-            i += 1;
+            w = 0;
+            while w + 4 <= halfPeriod {
+                old0 = i - lookbackTotal + halfPeriod - 1 - w;
+                new0 = i - halfPeriod + 1 + w;
+                old1 = old0 - 1;
+                new1 = new0 + 1;
+                old2 = old0 - 2;
+                new2 = new0 + 2;
+                old3 = old0 - 3;
+                new3 = new0 + 3;
+                w0 = weights[w];
+                w1 = weights[w + 1];
+                w2 = weights[w + 2];
+                w3 = weights[w + 3];
+                j = 0;
+                if j < nbBar {
+                    let _wn: usize = nbBar - j;
+                    let _w0 = &inReal[new0 + j..][.._wn];
+                    let _w1 = &inReal[new1 + j..][.._wn];
+                    let _w2 = &inReal[new2 + j..][.._wn];
+                    let _w3 = &inReal[new3 + j..][.._wn];
+                    let _w4 = &inReal[old0 + j..][.._wn];
+                    let _w5 = &inReal[old1 + j..][.._wn];
+                    let _w6 = &inReal[old2 + j..][.._wn];
+                    let _w7 = &inReal[old3 + j..][.._wn];
+                    for _wk in 0.._wn {
+                        sum = sums[j];
+                        sum += w0 * (_w4[_wk] + _w0[_wk]);
+                        sum += w1 * (_w5[_wk] + _w1[_wk]);
+                        sum += w2 * (_w6[_wk] + _w2[_wk]);
+                        sum += w3 * (_w7[_wk] + _w3[_wk]);
+                        sums[j] = sum;
+                        j += 1;
+                    }
+                }
+                w += 4;
+            }
+            if w + 3 == halfPeriod {
+                old0 = i - lookbackTotal + halfPeriod - 1 - w;
+                new0 = i - halfPeriod + 1 + w;
+                old1 = old0 - 1;
+                new1 = new0 + 1;
+                old2 = old0 - 2;
+                new2 = new0 + 2;
+                w0 = weights[w];
+                w1 = weights[w + 1];
+                w2 = weights[w + 2];
+                j = 0;
+                if j < nbBar {
+                    let _wn: usize = nbBar - j;
+                    let _w0 = &inReal[new0 + j..][.._wn];
+                    let _w1 = &inReal[new1 + j..][.._wn];
+                    let _w2 = &inReal[new2 + j..][.._wn];
+                    let _w3 = &inReal[old0 + j..][.._wn];
+                    let _w4 = &inReal[old1 + j..][.._wn];
+                    let _w5 = &inReal[old2 + j..][.._wn];
+                    for _wk in 0.._wn {
+                        sum = sums[j];
+                        sum += w0 * (_w3[_wk] + _w0[_wk]);
+                        sum += w1 * (_w4[_wk] + _w1[_wk]);
+                        sum += w2 * (_w5[_wk] + _w2[_wk]);
+                        sums[j] = sum;
+                        j += 1;
+                    }
+                }
+            } else if w + 2 == halfPeriod {
+                old0 = i - lookbackTotal + halfPeriod - 1 - w;
+                new0 = i - halfPeriod + 1 + w;
+                old1 = old0 - 1;
+                new1 = new0 + 1;
+                w0 = weights[w];
+                w1 = weights[w + 1];
+                j = 0;
+                if j < nbBar {
+                    let _wn: usize = nbBar - j;
+                    let _w0 = &inReal[new0 + j..][.._wn];
+                    let _w1 = &inReal[new1 + j..][.._wn];
+                    let _w2 = &inReal[old0 + j..][.._wn];
+                    let _w3 = &inReal[old1 + j..][.._wn];
+                    for _wk in 0.._wn {
+                        sum = sums[j];
+                        sum += w0 * (_w2[_wk] + _w0[_wk]);
+                        sum += w1 * (_w3[_wk] + _w1[_wk]);
+                        sums[j] = sum;
+                        j += 1;
+                    }
+                }
+            } else if w + 1 == halfPeriod {
+                old0 = i - lookbackTotal + halfPeriod - 1 - w;
+                new0 = i - halfPeriod + 1 + w;
+                w0 = weights[w];
+                j = 0;
+                if j < nbBar {
+                    let _wn: usize = nbBar - j;
+                    let _w0 = &inReal[new0 + j..][.._wn];
+                    let _w1 = &inReal[old0 + j..][.._wn];
+                    for _wk in 0.._wn {
+                        sum = sums[j];
+                        sum += w0 * (_w1[_wk] + _w0[_wk]);
+                        sums[j] = sum;
+                        j += 1;
+                    }
+                }
+            }
+            // A window of one price outputs that price, as in the base. Each holds
+            // lookbackTotal pairs of equal neighbors, so looking at one pair in
+            // every lookbackTotal finds them all.
+            // for( w = i; w < i + nbBar; w += lookbackTotal )
+            w = i;
+            while w < i + nbBar {
+                if inReal[w] == inReal[w - 1] {
+                    old0 = w - 1;
+                    while old0 > w - lookbackTotal && inReal[old0 - 1] == inReal[w] {
+                        old0 -= 1;
+                    }
+                    new0 = w + 1;
+                    while new0 < w + lookbackTotal && new0 < i + nbBar && inReal[new0] == inReal[w] {
+                        new0 += 1;
+                    }
+                    // for( j = old0 + lookbackTotal; j < new0; j += 1 )
+                    j = old0 + lookbackTotal;
+                    while j < new0 {
+                        sums[j - i] = inReal[j];
+                        j += 1;
+                    }
+                }
+                w += lookbackTotal;
+            }
+            j = 0;
+            if j < nbBar {
+                let _wn: usize = nbBar - j;
+                let _w0 = &mut outReal[outIdx + j..][.._wn];
+                for _wk in 0.._wn {
+                    _w0[_wk] = sums[j] as f64;
+                    j += 1;
+                }
+            }
+            outIdx += nbBar;
+            i += nbBar;
         }
         *outNBElement = outIdx;
         *outBegIdx = startIdx;
@@ -298,7 +426,9 @@ impl Core {
     /// * pandas-ta-classic 0.9.0, `pandas_ta_classic/overlap/sinwma.py`, sine weights normalized
     ///   before the dot product.
     #[doc(alias = "TA_SINWMA")]
-    #[doc(alias = "SineWeightedMovingAverageSineWMASineWaveWeightedMovingAverage")]
+    #[doc(alias = "SineWeightedMovingAverage")]
+    #[doc(alias = "SineWMA")]
+    #[doc(alias = "SineWaveWeightedMovingAverage")]
     pub fn sinwma(
         &self,
         startIdx: usize,
@@ -354,6 +484,26 @@ pub struct SinwmaStream {
     state: SinwmaStreamState,
 }
 
+#[cfg(target_arch = "aarch64")]
+#[repr(C)]
+#[derive(Debug, Clone)]
+struct SinwmaStreamState {
+    midWeight: f64,
+    lookbackTotal: usize,
+    cur_outReal: f64,
+    halfPeriod: usize,
+    midOffset: usize,
+    oldest: usize,
+    cb_weights: Box<[f64]>,
+    cb_window: Box<[f64]>,
+    /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
+    /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
+    left: i32,
+    beg_idx: i32,
+    optInTimePeriod: i32,
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct SinwmaStreamState {
     /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
@@ -361,11 +511,13 @@ struct SinwmaStreamState {
     left: i32,
     beg_idx: i32,
     optInTimePeriod: i32,
+    midWeight: f64,
     lookbackTotal: usize,
-    winPos_j: usize,
-    winCap_j: usize,
-    win_j_inReal: Box<[f64]>,
+    halfPeriod: usize,
+    midOffset: usize,
+    oldest: usize,
     cb_weights: Box<[f64]>,
+    cb_window: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -374,25 +526,34 @@ impl Core {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
         let mut sum: f64 = 0.0_f64;
+        let mut newest: f64 = 0.0_f64;
         let mut j: usize = 0_usize;
-        let mut w: usize = 0_usize;
-        sp.win_j_inReal[sp.winPos_j] = inReal;
-        sum = 0.0;
-        w = 0;
-        // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
-        j = sp.lookbackTotal;
-        loop {
-            sum += sp.cb_weights[w] * sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize];
-            w += 1;
-            if j == 0 { break; }
-            j -= 1;
+        newest = inReal;
+        sum = sp.midWeight * sp.cb_window[sp.oldest + sp.midOffset];
+        // for( j = 0; j < sp.halfPeriod - 1; j += 1 )
+        j = 0;
+        while j < sp.halfPeriod - 1 {
+            sum += sp.cb_weights[j] * (sp.cb_window[sp.oldest + sp.halfPeriod - 1 - j] + sp.cb_window[sp.oldest + sp.midOffset + 1 + j]);
+            j += 1;
+        }
+        sum += sp.cb_weights[sp.halfPeriod - 1] * (sp.cb_window[sp.oldest] + newest);
+        if sp.cb_window[sp.oldest] == newest {
+            j = 1;
+            while j < sp.lookbackTotal && sp.cb_window[sp.oldest + j] == newest {
+                j += 1;
+            }
+            if j == sp.lookbackTotal {
+                sum = newest;
+            }
+        }
+        sp.cb_window[sp.oldest] = newest;
+        sp.cb_window[sp.oldest + sp.lookbackTotal] = newest;
+        sp.oldest += 1;
+        if sp.oldest >= sp.lookbackTotal {
+            sp.oldest = 0;
         }
         *outReal = sum;
         sp.cur_outReal = *outReal;
-        sp.winPos_j = sp.winPos_j + 1;
-        if sp.winPos_j >= sp.winCap_j {
-            sp.winPos_j = 0;
-        }
         *outReal
     }
 
@@ -437,11 +598,13 @@ impl Core {
                 beg_idx: 0,
                 cur_outReal: inReal[historyLen - 1],
                 optInTimePeriod: optInTimePeriod,
+                midWeight: 0.0_f64,
                 lookbackTotal: 0_usize,
-                winPos_j: 0_usize,
-                winCap_j: 1_usize,
-                win_j_inReal: vec![0.0_f64; 1].into_boxed_slice(),
+                halfPeriod: 0_usize,
+                midOffset: 0_usize,
+                oldest: 0_usize,
                 cb_weights: Box::default(),
+                cb_window: Box::default(),
             };
             *outBegIdx = fillLb;
             *outNBElement = historyLen - fillLb;
@@ -458,14 +621,22 @@ impl Core {
         }
         let mut sum: f64 = 0.0_f64;
         let mut norm: f64 = 0.0_f64;
+        let mut midWeight: f64 = 0.0_f64;
+        let mut newest: f64 = 0.0_f64;
         let mut lookbackTotal: usize = 0_usize;
+        let mut halfPeriod: usize = 0_usize;
+        let mut midOffset: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut i: usize = 0_usize;
         let mut j: usize = 0_usize;
-        let mut w: usize = 0_usize;
+        let mut oldest: usize = 0_usize;
         let mut weights: Vec<f64> = Vec::new();
-        let mut maxIdx_weights: usize = 29;
-        // Filled once and read as a plain array.
+        let mut maxIdx_weights: usize = 14;
+        let mut window: Vec<f64> = Vec::new();
+        let mut maxIdx_window: usize = 57;
+        // Half of the symmetric kernel, the weight nearest the middle first.
+        // The bars before the current one, each stored twice, lookbackTotal apart:
+        // from `oldest` on they are contiguous, oldest first.
         lookbackTotal = (optInTimePeriod - 1) as usize;
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
@@ -475,34 +646,75 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        if optInTimePeriod < 1 { return Err(RetCode::InternalError); }
-        weights = vec![0.0_f64; (optInTimePeriod) as usize];
-        maxIdx_weights = (optInTimePeriod as usize) - 1;
-        // Evaluate both halves independently before normalization.
+        halfPeriod = (optInTimePeriod / 2) as usize;
+        if halfPeriod < 1 { return Err(RetCode::InternalError); }
+        weights = vec![0.0_f64; (halfPeriod) as usize];
+        maxIdx_weights = (halfPeriod as usize) - 1;
+        if 2 * lookbackTotal < 1 { return Err(RetCode::InternalError); }
+        window = vec![0.0_f64; (2 * lookbackTotal) as usize];
+        maxIdx_window = ((2 * lookbackTotal) as usize) - 1;
         norm = 0.0;
-        // for( j = 0; j < ((optInTimePeriod) as usize); j += 1 )
+        // for( j = 0; j < halfPeriod; j += 1 )
         j = 0;
-        while j < (optInTimePeriod as usize) {
-            weights[j] = (((j + 1) as f64) * 3.141592653589793 / ((optInTimePeriod + 1) as f64)).sin();
+        while j < halfPeriod {
+            weights[j] = (((halfPeriod - j) as f64) * 3.141592653589793 / ((optInTimePeriod + 1) as f64)).sin();
             norm += weights[j];
             j += 1;
         }
-        // for( j = 0; j < ((optInTimePeriod) as usize); j += 1 )
+        norm = norm + norm;
+        if optInTimePeriod % 2 == 1 {
+            norm += 1.0;
+        }
+        // for( j = 0; j < halfPeriod; j += 1 )
         j = 0;
-        while j < (optInTimePeriod as usize) {
+        while j < halfPeriod {
             weights[j] = weights[j] / norm;
             j += 1;
         }
-        // Weight 0 is the oldest bar. Each output is written after its window is
-        // read, and the next window starts past it, so outReal may alias inReal.
+        midWeight = 0.0;
+        if optInTimePeriod % 2 == 1 {
+            midWeight = 1.0 / norm;
+        }
+        // The pairs go from the middle out: a stream then reads the bar it stored
+        // last at the end of the sum, where the wait for that store costs nothing.
+        // A window of one price outputs that price, which the rounded sum can miss
+        // by a last digit; only a window that starts and ends on one price is
+        // checked for it.
+        midOffset = lookbackTotal / 2;
+        // for( j = 0; j < lookbackTotal; j += 1 )
+        j = 0;
+        while j < lookbackTotal {
+            window[j] = inReal[startIdx - lookbackTotal + j];
+            window[j + lookbackTotal] = inReal[startIdx - lookbackTotal + j];
+            j += 1;
+        }
+        oldest = 0;
         outIdx = 0;
         i = startIdx;
         while i <= endIdx {
-            sum = 0.0;
-            w = 0;
-            for j in i - lookbackTotal..i + 1 {
-                sum += weights[w] * inReal[j];
-                w += 1;
+            newest = inReal[i];
+            sum = midWeight * window[oldest + midOffset];
+            // for( j = 0; j < halfPeriod - 1; j += 1 )
+            j = 0;
+            while j < halfPeriod - 1 {
+                sum += weights[j] * (window[oldest + halfPeriod - 1 - j] + window[oldest + midOffset + 1 + j]);
+                j += 1;
+            }
+            sum += weights[halfPeriod - 1] * (window[oldest] + newest);
+            if window[oldest] == newest {
+                j = 1;
+                while j < lookbackTotal && window[oldest + j] == newest {
+                    j += 1;
+                }
+                if j == lookbackTotal {
+                    sum = newest;
+                }
+            }
+            window[oldest] = newest;
+            window[oldest + lookbackTotal] = newest;
+            oldest += 1;
+            if oldest >= lookbackTotal {
+                oldest = 0;
             }
             outReal[outIdx * outStride] = sum;
             outIdx += 1;
@@ -512,26 +724,26 @@ impl Core {
         *outBegIdx = startIdx;
 
         // Capture the live batch state into the handle.
-        let cap_j: i64 = (lookbackTotal + 1) as i64;
-        if cap_j < 1 || cap_j > historyLen as i64 {
-            return Err(RetCode::InternalError);
-        }
-        let mut win_j_inReal: Vec<f64> = vec![0.0_f64; cap_j as usize];
-        win_j_inReal.copy_from_slice(&inReal[historyLen - cap_j as usize..]);
         let cbSize_weights: usize = maxIdx_weights + 1;
         if cbSize_weights > historyLen + 1 {
+            return Err(RetCode::InternalError);
+        }
+        let cbSize_window: usize = maxIdx_window + 1;
+        if cbSize_window / 2 > historyLen + 1 {
             return Err(RetCode::InternalError);
         }
         let state = SinwmaStreamState {
             left: 0,
             beg_idx: 0,
             optInTimePeriod,
+            midWeight,
             lookbackTotal,
+            halfPeriod,
+            midOffset,
+            oldest,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            winPos_j: 0_usize,
-            winCap_j: cap_j as usize,
-            win_j_inReal: win_j_inReal.into_boxed_slice(),
             cb_weights: weights.into_boxed_slice(),
+            cb_window: window.into_boxed_slice(),
         };
         Ok(SinwmaStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }
@@ -702,25 +914,30 @@ impl SinwmaStream {
             let sp = &self.state;
             let outReal = &mut outReal;
             let mut sum: f64 = 0.0_f64;
+            let mut newest: f64 = 0.0_f64;
             let mut j: usize = 0_usize;
-            let mut w: usize = 0_usize;
-            let mut pkSlot0: usize = usize::MAX;
-            let mut pkVal0: f64 = 0.0_f64;
+            let oldest = sp.oldest;
             if sp.optInTimePeriod == 1 {
                 *outReal = inReal;
                 return Ok(*outReal);
             }
-            pkSlot0 = sp.winPos_j as usize;
-            pkVal0 = inReal;
-            sum = 0.0;
-            w = 0;
-            // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
-            j = sp.lookbackTotal;
-            loop {
-                sum += sp.cb_weights[w] * (if ((if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize] } else { pkVal0 });
-                w += 1;
-                if j == 0 { break; }
-                j -= 1;
+            newest = inReal;
+            sum = sp.midWeight * sp.cb_window[oldest + sp.midOffset];
+            // for( j = 0; j < sp.halfPeriod - 1; j += 1 )
+            j = 0;
+            while j < sp.halfPeriod - 1 {
+                sum += sp.cb_weights[j] * (sp.cb_window[oldest + sp.halfPeriod - 1 - j] + sp.cb_window[oldest + sp.midOffset + 1 + j]);
+                j += 1;
+            }
+            sum += sp.cb_weights[sp.halfPeriod - 1] * (sp.cb_window[oldest] + newest);
+            if sp.cb_window[oldest] == newest {
+                j = 1;
+                while j < sp.lookbackTotal && sp.cb_window[oldest + j] == newest {
+                    j += 1;
+                }
+                if j == sp.lookbackTotal {
+                    sum = newest;
+                }
             }
             *outReal = sum;
         }

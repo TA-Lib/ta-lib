@@ -8,7 +8,7 @@ package talib
 
 import "math"
 
-// Using sinwma_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES}
+// Using sinwma_ALT2 for TA_ALT={BATCH,GO}
 
 // float64(x*y) and float64(<literal>) round where C rounds: without the
 // conversion Go may fuse a product into a multiply-add, or fold a constant
@@ -26,19 +26,32 @@ func (c *Core) sinwmaLookback(optInTimePeriod int32) int32 {
 func (c *Core) sinwmaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) RetCode {
 	var sum float64
 	var norm float64
-	var wj float64
-	var s0 float64
-	var s1 float64
-	var s2 float64
-	var s3 float64
+	var midWeight float64
+	var w0 float64
+	var w1 float64
+	var w2 float64
+	var w3 float64
+	var a0 float64
+	var a1 float64
+	var a2 float64
+	var a3 float64
+	var b0 float64
+	var b1 float64
+	var b2 float64
+	var b3 float64
 	var lookbackTotal int32
+	var halfPeriod int32
+	var midOffset int32
+	var nbBar int32
 	var outIdx int32
 	var i int32
 	var j int32
 	var w int32
-	var b int32
+	var old0 int32
+	var new0 int32
+	var sums [128]float64
 	var weights []float64
-	var local_weights [30]float64
+	var local_weights [15]float64
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -88,25 +101,31 @@ func (c *Core) sinwmaImpl(startIdx, endIdx int32, inReal []float64, optInTimePer
 		}
 		return Success
 	}
-	if optInTimePeriod < 1 {
+	halfPeriod = optInTimePeriod / 2
+	midOffset = lookbackTotal - lookbackTotal/2
+	if halfPeriod < 1 {
 		return InternalError
 	}
-	if optInTimePeriod <= 30 {
-		weights = local_weights[:optInTimePeriod]
+	if halfPeriod <= 15 {
+		weights = local_weights[:halfPeriod]
 	} else {
-		weights = make([]float64, optInTimePeriod)
+		weights = make([]float64, halfPeriod)
 	}
 	norm = 0.0
 	j = 0
-	if _n9 := int(optInTimePeriod) - int(j); _n9 > 0 {
+	if _n9 := int(halfPeriod) - int(j); _n9 > 0 {
 		_r11 := weights[j:][:_n9]
 		for _k10 := range _r11 {
-			_r11[_k10] = math.Sin(float64(float64(j+int32(_k10)+1)*3.141592653589793) / float64(optInTimePeriod+1))
+			_r11[_k10] = math.Sin(float64(float64(halfPeriod-(j+int32(_k10)))*3.141592653589793) / float64(optInTimePeriod+1))
 			norm += _r11[_k10]
 		}
 	}
+	norm = norm + norm
+	if optInTimePeriod%2 == 1 {
+		norm += 1.0
+	}
 	j = 0
-	if _n12 := int(optInTimePeriod) - int(j); _n12 > 0 {
+	if _n12 := int(halfPeriod) - int(j); _n12 > 0 {
 		_r14 := weights[j:][:_n12:_n12]
 		_k13 := 0
 		for ; _k13+8 <= _n12; _k13 += 8 {
@@ -125,48 +144,156 @@ func (c *Core) sinwmaImpl(startIdx, endIdx int32, inReal []float64, optInTimePer
 			_t16[_j17] = _t16[_j17] / norm
 		}
 	}
+	midWeight = 0.0
+	if optInTimePeriod%2 == 1 {
+		midWeight = 1.0 / norm
+	}
 	outIdx = 0
 	i = startIdx
-	for i+3 <= endIdx {
-		s0 = 0.0
-		s1 = 0.0
-		s2 = 0.0
-		s3 = 0.0
-		b = i - lookbackTotal
+	for i <= endIdx {
+		nbBar = endIdx - i + 1
+		if nbBar > 128 {
+			nbBar = 128
+		}
 		j = 0
-		if _n18 := int(optInTimePeriod) - int(j); _n18 > 0 {
-			_r20 := weights[j:][:_n18]
-			_r21 := inReal[b:][:_n18]
-			_r22 := inReal[b+1:][:_n18]
-			_r23 := inReal[b+2:][:_n18]
-			_r24 := inReal[b+3:][:_n18]
+		if _n18 := int(nbBar) - int(j); _n18 > 0 {
+			_r20 := inReal[i-midOffset+j:][:_n18]
 			for _k19 := range _r20 {
-				wj = _r20[_k19]
-				s0 += float64(wj * _r21[_k19])
-				s1 += float64(wj * _r22[_k19])
-				s2 += float64(wj * _r23[_k19])
-				s3 += float64(wj * _r24[_k19])
+				sums[j+int32(_k19)] = float64(midWeight * _r20[_k19])
 			}
 		}
-		outReal[outIdx] = s0
-		outReal[outIdx+1] = s1
-		outReal[outIdx+2] = s2
-		outReal[outIdx+3] = s3
-		outIdx += 4
-		i += 4
-	}
-	if _n25 := int(endIdx) - int(i) + 1; _n25 > 0 {
-		_r27 := outReal[outIdx:][:_n25]
-		for _k26 := range _r27 {
-			sum = 0.0
-			w = 0
-			for j = i + int32(_k26) - lookbackTotal; j <= i+int32(_k26); j += 1 {
-				sum += float64(weights[w] * inReal[j])
-				w += 1
+		w = 0
+		for w+4 <= halfPeriod {
+			old0 = i - lookbackTotal + halfPeriod - 1 - w
+			new0 = i - halfPeriod + 4 + w
+			w0 = weights[w]
+			w1 = weights[w+1]
+			w2 = weights[w+2]
+			w3 = weights[w+3]
+			a1 = inReal[old0-1]
+			a2 = inReal[old0-2]
+			a3 = inReal[old0-3]
+			b0 = inReal[new0-3]
+			b1 = inReal[new0-2]
+			b2 = inReal[new0-1]
+			j = 0
+			if _n21 := int(nbBar) - int(j); _n21 > 0 {
+				_r23 := inReal[old0+j:][:_n21]
+				_r24 := inReal[new0+j:][:_n21]
+				for _k22 := range _r23 {
+					a0 = _r23[_k22]
+					b3 = _r24[_k22]
+					sum = sums[j+int32(_k22)]
+					sum += float64(w0 * (a0 + b0))
+					sum += float64(w1 * (a1 + b1))
+					sum += float64(w2 * (a2 + b2))
+					sum += float64(w3 * (a3 + b3))
+					sums[j+int32(_k22)] = sum
+					a3 = a2
+					a2 = a1
+					a1 = a0
+					b0 = b1
+					b1 = b2
+					b2 = b3
+				}
 			}
-			_r27[_k26] = sum
+			w += 4
 		}
-		outIdx += int32(_n25)
+		if w+3 == halfPeriod {
+			old0 = i - lookbackTotal + halfPeriod - 1 - w
+			new0 = i - halfPeriod + 3 + w
+			w0 = weights[w]
+			w1 = weights[w+1]
+			w2 = weights[w+2]
+			a1 = inReal[old0-1]
+			a2 = inReal[old0-2]
+			b0 = inReal[new0-2]
+			b1 = inReal[new0-1]
+			j = 0
+			if _n25 := int(nbBar) - int(j); _n25 > 0 {
+				_r27 := inReal[old0+j:][:_n25]
+				_r28 := inReal[new0+j:][:_n25]
+				for _k26 := range _r27 {
+					a0 = _r27[_k26]
+					b2 = _r28[_k26]
+					sum = sums[j+int32(_k26)]
+					sum += float64(w0 * (a0 + b0))
+					sum += float64(w1 * (a1 + b1))
+					sum += float64(w2 * (a2 + b2))
+					sums[j+int32(_k26)] = sum
+					a2 = a1
+					a1 = a0
+					b0 = b1
+					b1 = b2
+				}
+			}
+		} else if w+2 == halfPeriod {
+			old0 = i - lookbackTotal + halfPeriod - 1 - w
+			new0 = i - halfPeriod + 2 + w
+			w0 = weights[w]
+			w1 = weights[w+1]
+			a1 = inReal[old0-1]
+			b0 = inReal[new0-1]
+			j = 0
+			if _n29 := int(nbBar) - int(j); _n29 > 0 {
+				_r31 := inReal[old0+j:][:_n29]
+				_r32 := inReal[new0+j:][:_n29]
+				for _k30 := range _r31 {
+					a0 = _r31[_k30]
+					b1 = _r32[_k30]
+					sum = sums[j+int32(_k30)]
+					sum += float64(w0 * (a0 + b0))
+					sum += float64(w1 * (a1 + b1))
+					sums[j+int32(_k30)] = sum
+					a1 = a0
+					b0 = b1
+				}
+			}
+		} else if w+1 == halfPeriod {
+			old0 = i - lookbackTotal + halfPeriod - 1 - w
+			new0 = i - halfPeriod + 1 + w
+			w0 = weights[w]
+			j = 0
+			if _n33 := int(nbBar) - int(j); _n33 > 0 {
+				_r35 := inReal[old0+j:][:_n33]
+				_r36 := inReal[new0+j:][:_n33]
+				for _k34 := range _r35 {
+					a0 = _r35[_k34]
+					b0 = _r36[_k34]
+					sum = sums[j+int32(_k34)]
+					sum += float64(w0 * (a0 + b0))
+					sums[j+int32(_k34)] = sum
+				}
+			}
+		}
+		for w = i; w < i+nbBar; w += lookbackTotal {
+			if inReal[w] == inReal[w-1] {
+				old0 = w - 1
+				for old0 > w-lookbackTotal && inReal[old0-1] == inReal[w] {
+					old0 -= 1
+				}
+				new0 = w + 1
+				for new0 < w+lookbackTotal && new0 < i+nbBar && inReal[new0] == inReal[w] {
+					new0 += 1
+				}
+				j = old0 + lookbackTotal
+				if _n37 := int(new0) - int(j); _n37 > 0 {
+					_r39 := inReal[j:][:_n37]
+					for _k38 := range _r39 {
+						sums[j+int32(_k38)-i] = _r39[_k38]
+					}
+				}
+			}
+		}
+		j = 0
+		if _n40 := int(nbBar) - int(j); _n40 > 0 {
+			_r42 := outReal[outIdx+j:][:_n40]
+			for _k41 := range _r42 {
+				_r42[_k41] = sums[j+int32(_k41)]
+			}
+		}
+		outIdx += nbBar
+		i += nbBar
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
@@ -282,11 +409,13 @@ type SINWMAStream struct {
 	left            int32
 	outRangeBegIdx  int32
 	optInTimePeriod int32
+	midWeight       float64
 	lookbackTotal   int32
-	winPos_j        int32
-	winCap_j        int32
-	win_j_inReal    []float64
+	halfPeriod      int32
+	midOffset       int32
+	oldest          int32
 	cb_weights      []float64
+	cb_window       []float64
 	cur_outReal     float64
 }
 
@@ -329,36 +458,44 @@ func (sp *SINWMAStream) Update(inReal float64) (float64, error) {
 	}
 	sp.left = left - 1
 	var sum float64
+	var newest float64
 	var j int32
-	var w int32
 	var cb_weights []float64
+	var cb_window []float64
+	var halfPeriod int32
+	var midOffset int32
+	var oldest int32
 	var lookbackTotal int32
-	var winCap_j int32
-	var winPos_j int32
-	var win_j_inReal []float64
-	sp.win_j_inReal[sp.winPos_j] = inReal
-	sum = 0.0
-	w = 0
+	newest = inReal
+	sum = float64(sp.midWeight * sp.cb_window[sp.oldest+sp.midOffset])
 	cb_weights = sp.cb_weights
-	lookbackTotal = sp.lookbackTotal
-	winCap_j = sp.winCap_j
-	winPos_j = sp.winPos_j
-	win_j_inReal = sp.win_j_inReal
-	for j = lookbackTotal; j >= 0; j -= 1 {
-		var _T4 int32
-		if winPos_j+winCap_j-j >= winCap_j {
-			_T4 = winPos_j + winCap_j - j - winCap_j
-		} else {
-			_T4 = winPos_j + winCap_j - j
+	cb_window = sp.cb_window
+	halfPeriod = sp.halfPeriod
+	midOffset = sp.midOffset
+	oldest = sp.oldest
+	for j = 0; j < halfPeriod-1; j += 1 {
+		sum += float64(cb_weights[j] * (cb_window[oldest+halfPeriod-1-j] + cb_window[oldest+midOffset+1+j]))
+	}
+	sum += float64(sp.cb_weights[sp.halfPeriod-1] * (sp.cb_window[sp.oldest] + newest))
+	if sp.cb_window[sp.oldest] == newest {
+		j = 1
+		cb_window = sp.cb_window
+		lookbackTotal = sp.lookbackTotal
+		oldest = sp.oldest
+		for j < lookbackTotal && cb_window[oldest+j] == newest {
+			j += 1
 		}
-		sum += float64(cb_weights[w] * win_j_inReal[_T4])
-		w += 1
+		if j == sp.lookbackTotal {
+			sum = newest
+		}
+	}
+	sp.cb_window[sp.oldest] = newest
+	sp.cb_window[sp.oldest+sp.lookbackTotal] = newest
+	sp.oldest += 1
+	if sp.oldest >= sp.lookbackTotal {
+		sp.oldest = 0
 	}
 	sp.cur_outReal = sum
-	sp.winPos_j = sp.winPos_j + 1
-	if sp.winPos_j >= sp.winCap_j {
-		sp.winPos_j = 0
-	}
 	return sp.cur_outReal, nil
 }
 
@@ -369,51 +506,41 @@ func (sp *SINWMAStream) Peek(inReal float64) (float64, error) {
 		return 0, BadParam
 	}
 	var sum float64
+	var newest float64
 	var j int32
-	var w int32
 	var cb_weights []float64
+	var cb_window []float64
+	var halfPeriod int32
+	var midOffset int32
 	var lookbackTotal int32
-	var winCap_j int32
-	var winPos_j int32
-	var win_j_inReal []float64
 	var cur_outReal float64
-	var pkSlot0 int32
-	var pkVal0 float64
+	oldest := sp.oldest
 	if sp.optInTimePeriod == 1 {
 		cur_outReal = inReal
 		return cur_outReal, nil
 	}
-	pkSlot0 = sp.winPos_j
-	pkVal0 = inReal
-	sum = 0.0
-	w = 0
+	newest = inReal
+	sum = float64(sp.midWeight * sp.cb_window[oldest+sp.midOffset])
 	cb_weights = sp.cb_weights
-	lookbackTotal = sp.lookbackTotal
-	winCap_j = sp.winCap_j
-	winPos_j = sp.winPos_j
-	win_j_inReal = sp.win_j_inReal
-	for j = lookbackTotal; j >= 0; j -= 1 {
-		var _T0 int32
-		if winPos_j+winCap_j-j >= winCap_j {
-			_T0 = winPos_j + winCap_j - j - winCap_j
-		} else {
-			_T0 = winPos_j + winCap_j - j
-		}
-		var _T2 float64
-		if _T0 != pkSlot0 {
-			var _T1 int32
-			if winPos_j+winCap_j-j >= winCap_j {
-				_T1 = winPos_j + winCap_j - j - winCap_j
-			} else {
-				_T1 = winPos_j + winCap_j - j
-			}
-			_T2 = win_j_inReal[_T1]
-		} else {
-			_T2 = pkVal0
-		}
-		sum += float64(cb_weights[w] * _T2)
-		w += 1
+	cb_window = sp.cb_window
+	halfPeriod = sp.halfPeriod
+	midOffset = sp.midOffset
+	for j = 0; j < halfPeriod-1; j += 1 {
+		sum += float64(cb_weights[j] * (cb_window[oldest+halfPeriod-1-j] + cb_window[oldest+midOffset+1+j]))
 	}
+	sum += float64(sp.cb_weights[sp.halfPeriod-1] * (sp.cb_window[oldest] + newest))
+	if sp.cb_window[oldest] == newest {
+		j = 1
+		cb_window = sp.cb_window
+		lookbackTotal = sp.lookbackTotal
+		for j < lookbackTotal && cb_window[oldest+j] == newest {
+			j += 1
+		}
+		if j == sp.lookbackTotal {
+			sum = newest
+		}
+	}
+	oldest += 1
 	cur_outReal = sum
 	return cur_outReal, nil
 }
@@ -427,21 +554,27 @@ func (sp *SINWMAStream) Value() float64 {
 // evolve separately.
 func (sp *SINWMAStream) Clone() *SINWMAStream {
 	cl := *sp
-	cl.win_j_inReal = append(sp.win_j_inReal[:0:0], sp.win_j_inReal...)
 	cl.cb_weights = append(sp.cb_weights[:0:0], sp.cb_weights...)
+	cl.cb_window = append(sp.cb_window[:0:0], sp.cb_window...)
 	return &cl
 }
 
 func (c *Core) sinwmaOpenImpl(sp *SINWMAStream, inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64, outStride int32) RetCode {
 	var sum float64
 	var norm float64
+	var midWeight float64
+	var newest float64
 	var lookbackTotal int32
+	var halfPeriod int32
+	var midOffset int32
 	var outIdx int32
 	var i int32
 	var j int32
-	var w int32
+	var oldest int32
 	var weights []float64
 	var maxIdx_weights int32
+	var window []float64
+	var maxIdx_window int32
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -466,11 +599,13 @@ func (c *Core) sinwmaOpenImpl(sp *SINWMAStream, inReal []float64, startIdx, optI
 			return InsufficientHistory
 		}
 		sp.optInTimePeriod = optInTimePeriod
+		sp.midWeight = 0
 		sp.lookbackTotal = 0
-		sp.winPos_j = 0
-		sp.winCap_j = 1
-		sp.win_j_inReal = make([]float64, 1)
+		sp.halfPeriod = 0
+		sp.midOffset = 0
+		sp.oldest = 0
 		sp.cb_weights = make([]float64, 1)
+		sp.cb_window = make([]float64, 1)
 		*outBegIdx = fillLb
 		*outNBElement = historyLen - fillLb
 		if outStride == 0 {
@@ -492,27 +627,62 @@ func (c *Core) sinwmaOpenImpl(sp *SINWMAStream, inReal []float64, startIdx, optI
 		*outNBElement = 0
 		return InsufficientHistory
 	}
-	if optInTimePeriod < 1 {
+	halfPeriod = optInTimePeriod / 2
+	if halfPeriod < 1 {
 		return InternalError
 	}
-	weights = make([]float64, optInTimePeriod)
-	maxIdx_weights = optInTimePeriod - 1
+	weights = make([]float64, halfPeriod)
+	maxIdx_weights = halfPeriod - 1
+	if 2*lookbackTotal < 1 {
+		return InternalError
+	}
+	window = make([]float64, 2*lookbackTotal)
+	maxIdx_window = 2*lookbackTotal - 1
 	norm = 0.0
-	for j = 0; j < optInTimePeriod; j += 1 {
-		weights[j] = math.Sin(float64(float64(j+1)*3.141592653589793) / float64(optInTimePeriod+1))
+	for j = 0; j < halfPeriod; j += 1 {
+		weights[j] = math.Sin(float64(float64(halfPeriod-j)*3.141592653589793) / float64(optInTimePeriod+1))
 		norm += weights[j]
 	}
-	for j = 0; j < optInTimePeriod; j += 1 {
+	norm = norm + norm
+	if optInTimePeriod%2 == 1 {
+		norm += 1.0
+	}
+	for j = 0; j < halfPeriod; j += 1 {
 		weights[j] = weights[j] / norm
 	}
+	midWeight = 0.0
+	if optInTimePeriod%2 == 1 {
+		midWeight = 1.0 / norm
+	}
+	midOffset = lookbackTotal / 2
+	for j = 0; j < lookbackTotal; j += 1 {
+		window[j] = inReal[startIdx-lookbackTotal+j]
+		window[j+lookbackTotal] = inReal[startIdx-lookbackTotal+j]
+	}
+	oldest = 0
 	outIdx = 0
 	i = startIdx
 	for i <= endIdx {
-		sum = 0.0
-		w = 0
-		for j = i - lookbackTotal; j <= i; j += 1 {
-			sum += float64(weights[w] * inReal[j])
-			w += 1
+		newest = inReal[i]
+		sum = float64(midWeight * window[oldest+midOffset])
+		for j = 0; j < halfPeriod-1; j += 1 {
+			sum += float64(weights[j] * (window[oldest+halfPeriod-1-j] + window[oldest+midOffset+1+j]))
+		}
+		sum += float64(weights[halfPeriod-1] * (window[oldest] + newest))
+		if window[oldest] == newest {
+			j = 1
+			for j < lookbackTotal && window[oldest+j] == newest {
+				j += 1
+			}
+			if j == lookbackTotal {
+				sum = newest
+			}
+		}
+		window[oldest] = newest
+		window[oldest+lookbackTotal] = newest
+		oldest += 1
+		if oldest >= lookbackTotal {
+			oldest = 0
 		}
 		outReal[outIdx*outStride] = sum
 		outIdx += 1
@@ -520,22 +690,22 @@ func (c *Core) sinwmaOpenImpl(sp *SINWMAStream, inReal []float64, startIdx, optI
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
-	cap_j := lookbackTotal + 1
-	if cap_j < 1 || cap_j > historyLen {
-		return InternalError
-	}
-	capWin_j_inReal := make([]float64, cap_j)
-	copy(capWin_j_inReal, inReal[historyLen-cap_j:historyLen])
 	capCb_weights := maxIdx_weights + 1
 	if capCb_weights > historyLen+1 {
 		return InternalError
 	}
+	capCb_window := maxIdx_window + 1
+	if capCb_window/2 > historyLen+1 {
+		return InternalError
+	}
 	sp.optInTimePeriod = optInTimePeriod
+	sp.midWeight = midWeight
 	sp.lookbackTotal = lookbackTotal
-	sp.winPos_j = 0
-	sp.winCap_j = cap_j
-	sp.win_j_inReal = capWin_j_inReal
+	sp.halfPeriod = halfPeriod
+	sp.midOffset = midOffset
+	sp.oldest = oldest
 	sp.cb_weights = weights
+	sp.cb_window = window
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success
 }

@@ -2933,7 +2933,7 @@ fn emit_capture(
     for circ in model.circs() {
         let id = &circ.id;
         let _ = writeln!(o, "      int capCb_{id} = maxIdx_{id} + 1;");
-        let _ = writeln!(o, "      if( capCb_{id} > historyLen + 1 ) {{");
+        let _ = writeln!(o, "      if( {} > historyLen + 1 ) {{", circ.bars(&format!("capCb_{id}")));
         let _ = writeln!(o, "         return RetCode.InternalError;");
         let _ = writeln!(o, "      }}");
     }

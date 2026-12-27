@@ -26,19 +26,27 @@ export class SinwmaStream {
   /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
+  midWeight: number = 0;
+  /** @internal */
   lookbackTotal: number = 0;
+  /** @internal */
+  halfPeriod: number = 0;
+  /** @internal */
+  midOffset: number = 0;
+  /** @internal */
+  oldest: number = 0;
   /** @internal */
   weights_Idx: number = 0;
   /** @internal */
   maxIdx_weights: number = 0;
   /** @internal */
-  winPos_j: number = 0;
+  window_Idx: number = 0;
   /** @internal */
-  winCap_j: number = 1;
-  /** @internal */
-  win_j_inReal: Float64Array = new Float64Array(1);
+  maxIdx_window: number = 0;
   /** @internal */
   cb_weights: Float64Array = new Float64Array(1);
+  /** @internal */
+  cb_window: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
   // The first outRangeCount `update` cannot take its fast path at: 0 where a
@@ -118,25 +126,30 @@ export class SinwmaStream {
     const sp = this;
     const inReal = real;
     let sum = 0;
+    let newest = 0;
     let j = 0;
-    let w = 0;
     let cur_outReal = 0;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    let pkIdx0 = 0;
+    let oldest = sp.oldest;
     if (sp.optInTimePeriod === 1) {
       cur_outReal = inReal;
       return cur_outReal;
     }
-    pkSlot0 = sp.winPos_j;
-    pkVal0 = inReal;
-    sum = 0.0;
-    w = 0;
-    for (j = sp.lookbackTotal; j >= 0; j -= 1) {
-      pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
-      sum += sp.cb_weights[w] * ((pkIdx0 !== pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0);
-      w += 1;
+    newest = inReal;
+    sum = sp.midWeight * sp.cb_window[oldest + sp.midOffset];
+    for (j = 0; j < sp.halfPeriod - 1; j += 1) {
+      sum += sp.cb_weights[j] * (sp.cb_window[oldest + sp.halfPeriod - 1 - j] + sp.cb_window[oldest + sp.midOffset + 1 + j]);
     }
+    sum += sp.cb_weights[sp.halfPeriod - 1] * (sp.cb_window[oldest] + newest);
+    if (sp.cb_window[oldest] === newest) {
+      j = 1;
+      while (j < sp.lookbackTotal && sp.cb_window[oldest + j] === newest) {
+        j += 1;
+      }
+      if (j === sp.lookbackTotal) {
+        sum = newest;
+      }
+    }
+    oldest += 1;
     cur_outReal = sum;
     return cur_outReal;
   }
@@ -155,13 +168,17 @@ export class SinwmaStream {
   clone(): SinwmaStream {
     const c = new SinwmaStream(this.core);
     c.optInTimePeriod = this.optInTimePeriod;
+    c.midWeight = this.midWeight;
     c.lookbackTotal = this.lookbackTotal;
+    c.halfPeriod = this.halfPeriod;
+    c.midOffset = this.midOffset;
+    c.oldest = this.oldest;
     c.weights_Idx = this.weights_Idx;
     c.maxIdx_weights = this.maxIdx_weights;
-    c.winPos_j = this.winPos_j;
-    c.winCap_j = this.winCap_j;
-    c.win_j_inReal = this.win_j_inReal.slice();
+    c.window_Idx = this.window_Idx;
+    c.maxIdx_window = this.maxIdx_window;
     c.cb_weights = this.cb_weights.slice();
+    c.cb_window = this.cb_window.slice();
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -184,42 +201,62 @@ function sinwmaUpdateEvent(sp: SinwmaStream, real: number): number {
 
 function sinwmaFastStepImpl(sp: SinwmaStream, inReal: number): void {
   let sum = 0;
+  let newest = 0;
   let j = 0;
-  let w = 0;
-  sp.win_j_inReal[sp.winPos_j] = inReal;
-  sum = 0.0;
-  w = 0;
-  for (j = sp.lookbackTotal; j >= 0; j -= 1) {
-    sum += sp.cb_weights[w] * sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
-    w += 1;
+  newest = inReal;
+  sum = sp.midWeight * sp.cb_window[sp.oldest + sp.midOffset];
+  for (j = 0; j < sp.halfPeriod - 1; j += 1) {
+    sum += sp.cb_weights[j] * (sp.cb_window[sp.oldest + sp.halfPeriod - 1 - j] + sp.cb_window[sp.oldest + sp.midOffset + 1 + j]);
+  }
+  sum += sp.cb_weights[sp.halfPeriod - 1] * (sp.cb_window[sp.oldest] + newest);
+  if (sp.cb_window[sp.oldest] === newest) {
+    j = 1;
+    while (j < sp.lookbackTotal && sp.cb_window[sp.oldest + j] === newest) {
+      j += 1;
+    }
+    if (j === sp.lookbackTotal) {
+      sum = newest;
+    }
+  }
+  sp.cb_window[sp.oldest] = newest;
+  sp.cb_window[sp.oldest + sp.lookbackTotal] = newest;
+  sp.oldest += 1;
+  if (sp.oldest >= sp.lookbackTotal) {
+    sp.oldest = 0;
   }
   sp.cur_outReal = sum;
-  sp.winPos_j = sp.winPos_j + 1;
-  if (sp.winPos_j >= sp.winCap_j) {
-    sp.winPos_j = 0;
-  }
 }
 
 function sinwmaStepImpl(sp: SinwmaStream, inReal: number): void {
   let sum = 0;
+  let newest = 0;
   let j = 0;
-  let w = 0;
   if (sp.optInTimePeriod === 1) {
     sp.cur_outReal = inReal;
     return;
   }
-  sp.win_j_inReal[sp.winPos_j] = inReal;
-  sum = 0.0;
-  w = 0;
-  for (j = sp.lookbackTotal; j >= 0; j -= 1) {
-    sum += sp.cb_weights[w] * sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
-    w += 1;
+  newest = inReal;
+  sum = sp.midWeight * sp.cb_window[sp.oldest + sp.midOffset];
+  for (j = 0; j < sp.halfPeriod - 1; j += 1) {
+    sum += sp.cb_weights[j] * (sp.cb_window[sp.oldest + sp.halfPeriod - 1 - j] + sp.cb_window[sp.oldest + sp.midOffset + 1 + j]);
+  }
+  sum += sp.cb_weights[sp.halfPeriod - 1] * (sp.cb_window[sp.oldest] + newest);
+  if (sp.cb_window[sp.oldest] === newest) {
+    j = 1;
+    while (j < sp.lookbackTotal && sp.cb_window[sp.oldest + j] === newest) {
+      j += 1;
+    }
+    if (j === sp.lookbackTotal) {
+      sum = newest;
+    }
+  }
+  sp.cb_window[sp.oldest] = newest;
+  sp.cb_window[sp.oldest + sp.lookbackTotal] = newest;
+  sp.oldest += 1;
+  if (sp.oldest >= sp.lookbackTotal) {
+    sp.oldest = 0;
   }
   sp.cur_outReal = sum;
-  sp.winPos_j = sp.winPos_j + 1;
-  if (sp.winPos_j >= sp.winCap_j) {
-    sp.winPos_j = 0;
-  }
 }
 
 function sinwmaOpenImpl(
@@ -235,14 +272,21 @@ function sinwmaOpenImpl(
   const core = sp.core;
   let sum = 0;
   let norm = 0;
+  let midWeight = 0;
+  let newest = 0;
   let lookbackTotal = 0;
+  let halfPeriod = 0;
+  let midOffset = 0;
   let outIdx = 0;
   let i = 0;
   let j = 0;
-  let w = 0;
+  let oldest = 0;
   let weights!: Float64Array;
   let weights_Idx = 0;
   let maxIdx_weights = 0;
+  let window!: Float64Array;
+  let window_Idx = 0;
+  let maxIdx_window = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -267,13 +311,17 @@ function sinwmaOpenImpl(
       return RetCode.INSUFFICIENT_HISTORY;
     }
     sp.optInTimePeriod = optInTimePeriod;
+    sp.midWeight = 0;
     sp.lookbackTotal = 0;
+    sp.halfPeriod = 0;
+    sp.midOffset = 0;
+    sp.oldest = 0;
     sp.weights_Idx = 0;
     sp.maxIdx_weights = 0;
-    sp.winPos_j = 0;
-    sp.winCap_j = 1;
-    sp.win_j_inReal = new Float64Array(1);
+    sp.window_Idx = 0;
+    sp.maxIdx_window = 0;
     sp.cb_weights = new Float64Array(1);
+    sp.cb_window = new Float64Array(1);
     outBegIdx.value = fillLb;
     outNBElement.value = historyLen - fillLb;
     if (outStride === 0) {
@@ -286,7 +334,10 @@ function sinwmaOpenImpl(
     sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
     return RetCode.SUCCESS;
   }
-  /* Filled once and read as a plain array. */
+  /* Half of the symmetric kernel, the weight nearest the middle first. */
+  /* The bars before the current one, each stored twice, lookbackTotal apart:
+   * from `oldest` on they are contiguous, oldest first.
+   */
   lookbackTotal = optInTimePeriod - 1;
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
@@ -296,32 +347,70 @@ function sinwmaOpenImpl(
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  if (optInTimePeriod < 1) {
+  halfPeriod = ((optInTimePeriod / 2) | 0);
+  if (halfPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  weights = new Float64Array(optInTimePeriod);
-  maxIdx_weights = optInTimePeriod - 1;
+  weights = new Float64Array(halfPeriod);
+  maxIdx_weights = halfPeriod - 1;
   weights_Idx = 0;
-  /* Evaluate both halves independently before normalization. */
+  if (((2 * lookbackTotal) | 0) < 1) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  window = new Float64Array(((2 * lookbackTotal) | 0));
+  maxIdx_window = ((2 * lookbackTotal) | 0) - 1;
+  window_Idx = 0;
   norm = 0.0;
-  for (j = 0; j < optInTimePeriod; j += 1) {
-    weights[j] = Math.sin((j + 1) * 3.141592653589793 / (optInTimePeriod + 1));
+  for (j = 0; j < halfPeriod; j += 1) {
+    weights[j] = Math.sin((halfPeriod - j) * 3.141592653589793 / (optInTimePeriod + 1));
     norm += weights[j];
   }
-  for (j = 0; j < optInTimePeriod; j += 1) {
+  norm = norm + norm;
+  if (((optInTimePeriod % 2) | 0) === 1) {
+    norm += 1.0;
+  }
+  for (j = 0; j < halfPeriod; j += 1) {
     weights[j] = weights[j] / norm;
   }
-  /* Weight 0 is the oldest bar. Each output is written after its window is
-   * read, and the next window starts past it, so outReal may alias inReal.
+  midWeight = 0.0;
+  if (((optInTimePeriod % 2) | 0) === 1) {
+    midWeight = 1.0 / norm;
+  }
+  /* The pairs go from the middle out: a stream then reads the bar it stored
+   * last at the end of the sum, where the wait for that store costs nothing.
+   * A window of one price outputs that price, which the rounded sum can miss
+   * by a last digit; only a window that starts and ends on one price is
+   * checked for it.
    */
+  midOffset = ((lookbackTotal / 2) | 0);
+  for (j = 0; j < lookbackTotal; j += 1) {
+    window[j] = inReal[startIdx - lookbackTotal + j];
+    window[j + lookbackTotal] = inReal[startIdx - lookbackTotal + j];
+  }
+  oldest = 0;
   outIdx = 0;
   i = startIdx;
   while (i <= endIdx) {
-    sum = 0.0;
-    w = 0;
-    for (j = i - lookbackTotal; j <= i; j += 1) {
-      sum += weights[w] * inReal[j];
-      w += 1;
+    newest = inReal[i];
+    sum = midWeight * window[oldest + midOffset];
+    for (j = 0; j < halfPeriod - 1; j += 1) {
+      sum += weights[j] * (window[oldest + halfPeriod - 1 - j] + window[oldest + midOffset + 1 + j]);
+    }
+    sum += weights[halfPeriod - 1] * (window[oldest] + newest);
+    if (window[oldest] === newest) {
+      j = 1;
+      while (j < lookbackTotal && window[oldest + j] === newest) {
+        j += 1;
+      }
+      if (j === lookbackTotal) {
+        sum = newest;
+      }
+    }
+    window[oldest] = newest;
+    window[oldest + lookbackTotal] = newest;
+    oldest += 1;
+    if (oldest >= lookbackTotal) {
+      oldest = 0;
     }
     outReal[((outIdx * outStride) | 0)] = sum;
     outIdx += 1;
@@ -329,23 +418,26 @@ function sinwmaOpenImpl(
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
-  const cap_j = lookbackTotal + 1;
-  if (cap_j < 1 || cap_j > historyLen) {
-    return RetCode.INTERNAL_ERROR;
-  }
-  const capWin_j_inReal = inReal.slice(historyLen - cap_j, historyLen);
   const capCb_weights = maxIdx_weights + 1;
   if (capCb_weights > historyLen + 1) {
     return RetCode.INTERNAL_ERROR;
   }
+  const capCb_window = maxIdx_window + 1;
+  if (capCb_window / 2 > historyLen + 1) {
+    return RetCode.INTERNAL_ERROR;
+  }
   sp.optInTimePeriod = optInTimePeriod;
+  sp.midWeight = midWeight;
   sp.lookbackTotal = lookbackTotal;
+  sp.halfPeriod = halfPeriod;
+  sp.midOffset = midOffset;
+  sp.oldest = oldest;
   sp.weights_Idx = weights_Idx;
   sp.maxIdx_weights = maxIdx_weights;
-  sp.winPos_j = 0;
-  sp.winCap_j = cap_j;
-  sp.win_j_inReal = capWin_j_inReal;
+  sp.window_Idx = window_Idx;
+  sp.maxIdx_window = maxIdx_window;
   sp.cb_weights = weights;
+  sp.cb_window = window;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;
 }

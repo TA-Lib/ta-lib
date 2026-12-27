@@ -13,8 +13,7 @@
 #include "ta_memory.h"
 #include "ta_func_stream_private.h"
 
-/* Sine Weighted Moving Average. The kernel and summation order follow
- * pandas-ta-classic 0.9.0. Window traversal adapted from TA_ALMA.
+/* Sine Weighted Moving Average.
  *
  * List of contributors:
  *
@@ -28,6 +27,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  122526 TJ,CX  First version (issue #743).
+ *  122626 MF,CC  Symmetric pairs, from the middle out (#743).
  */
 
 /* Using sinwma_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
@@ -60,18 +60,29 @@ TA_LIB_API TA_RetCode TA_SINWMA( int    startIdx,
 {
    double sum;
    double norm;
-   double wj;
-   double s0;
-   double s1;
-   double s2;
-   double s3;
+   double midWeight;
+   double w0;
+   double w1;
+   double w2;
+   double w3;
    int lookbackTotal;
+   int halfPeriod;
+   int midOffset;
+   int nbBar;
    int outIdx;
    int i;
    int j;
    int w;
-   int b;
-   double local_weights[30];
+   int old0;
+   int old1;
+   int old2;
+   int old3;
+   int new0;
+   int new1;
+   int new2;
+   int new3;
+   double sums[256];
+   double local_weights[15];
    double *weights = &local_weights[0];
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
@@ -90,7 +101,7 @@ TA_LIB_API TA_RetCode TA_SINWMA( int    startIdx,
    if( !outReal )
       return TA_BAD_PARAM;
 
-   /* Filled once and read as a plain array. */
+   /* Half of the symmetric kernel, the weight nearest the middle first. */
    lookbackTotal = optInTimePeriod - 1;
    if( startIdx < lookbackTotal )
    {
@@ -102,7 +113,7 @@ TA_LIB_API TA_RetCode TA_SINWMA( int    startIdx,
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   /* A dot product seeded with 0.0 would turn a -0.0 input into +0.0. */
+   /* A window of one bar has no pair. */
    if( optInTimePeriod == 1 )
    {
       *outBegIdx= startIdx;
@@ -114,10 +125,12 @@ TA_LIB_API TA_RetCode TA_SINWMA( int    startIdx,
       }
       return TA_SUCCESS;
    }
-   if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(609);
-   if( (int)optInTimePeriod > (int)(sizeof(local_weights)/sizeof(double)) )
+   halfPeriod = optInTimePeriod / 2;
+   midOffset = lookbackTotal - lookbackTotal / 2;
+   if( halfPeriod < 1 ) return TA_INTERNAL_ERROR(609);
+   if( (int)halfPeriod > (int)(sizeof(local_weights)/sizeof(double)) )
    {
-      weights = TA_Malloc( sizeof(double)*optInTimePeriod );
+      weights = TA_Malloc( sizeof(double)*halfPeriod );
       if( !weights )
       {
          return TA_ALLOC_ERR;
@@ -127,60 +140,147 @@ TA_LIB_API TA_RetCode TA_SINWMA( int    startIdx,
    {
       weights = &local_weights[0];
    }
-   /* Evaluate both halves independently before normalization. */
    norm = 0.0;
-   for( j = 0; j < optInTimePeriod; j += 1 )
+   for( j = 0; j < halfPeriod; j += 1 )
    {
-      weights[j] = sin((double)(j + 1) * 3.141592653589793 / (double)(optInTimePeriod + 1));
+      weights[j] = sin((double)(halfPeriod - j) * 3.141592653589793 / (double)(optInTimePeriod + 1));
       norm += weights[j];
    }
-   for( j = 0; j < optInTimePeriod; j += 1 )
+   norm = norm + norm;
+   if( optInTimePeriod % 2 == 1 )
+   {
+      norm += 1.0;
+   }
+   for( j = 0; j < halfPeriod; j += 1 )
    {
       weights[j] = weights[j] / norm;
    }
-   /* 4 bars per pass, each with its own accumulator summed in the same
-    * order as the base: the same bits, with 4 independent add chains in
-    * flight instead of one. Every window of a pass is read before any of its
-    * outputs is written, and the next pass reads past them, so outReal may
-    * alias inReal.
+   midWeight = 0.0;
+   if( optInTimePeriod % 2 == 1 )
+   {
+      midWeight = 1.0 / norm;
+   }
+   /* The base's sum, one block of bars at a time and four pairs per pass over
+    * the block: the same operations in the same order for each bar, so the
+    * same bits, with no bar waiting on another. outReal may alias inReal, so
+    * the sums stay in their own array until every pair has been read; an
+    * output is written behind every window still to be read.
     */
    outIdx = 0;
    i = startIdx;
-   while( i + 3 <= endIdx )
-   {
-      s0 = 0.0;
-      s1 = 0.0;
-      s2 = 0.0;
-      s3 = 0.0;
-      b = i - lookbackTotal;
-      for( j = 0; j < optInTimePeriod; j += 1 )
-      {
-         wj = weights[j];
-         s0 += wj * inReal[b];
-         s1 += wj * inReal[b + 1];
-         s2 += wj * inReal[b + 2];
-         s3 += wj * inReal[b + 3];
-         b += 1;
-      }
-      outReal[outIdx] = s0;
-      outReal[outIdx + 1] = s1;
-      outReal[outIdx + 2] = s2;
-      outReal[outIdx + 3] = s3;
-      outIdx += 4;
-      i += 4;
-   }
    while( i <= endIdx )
    {
-      sum = 0.0;
-      w = 0;
-      for( j = i - lookbackTotal; j <= i; j += 1 )
+      nbBar = endIdx - i + 1;
+      if( nbBar > 256 )
       {
-         sum += weights[w] * inReal[j];
-         w += 1;
+         nbBar = 256;
       }
-      outReal[outIdx] = sum;
-      outIdx += 1;
-      i += 1;
+      for( j = 0; j < nbBar; j += 1 )
+      {
+         sums[j] = midWeight * inReal[i - midOffset + j];
+      }
+      w = 0;
+      while( w + 4 <= halfPeriod )
+      {
+         old0 = i - lookbackTotal + halfPeriod - 1 - w;
+         new0 = i - halfPeriod + 1 + w;
+         old1 = old0 - 1;
+         new1 = new0 + 1;
+         old2 = old0 - 2;
+         new2 = new0 + 2;
+         old3 = old0 - 3;
+         new3 = new0 + 3;
+         w0 = weights[w];
+         w1 = weights[w + 1];
+         w2 = weights[w + 2];
+         w3 = weights[w + 3];
+         for( j = 0; j < nbBar; j += 1 )
+         {
+            sum = sums[j];
+            sum += w0 * (inReal[old0 + j] + inReal[new0 + j]);
+            sum += w1 * (inReal[old1 + j] + inReal[new1 + j]);
+            sum += w2 * (inReal[old2 + j] + inReal[new2 + j]);
+            sum += w3 * (inReal[old3 + j] + inReal[new3 + j]);
+            sums[j] = sum;
+         }
+         w += 4;
+      }
+      if( w + 3 == halfPeriod )
+      {
+         old0 = i - lookbackTotal + halfPeriod - 1 - w;
+         new0 = i - halfPeriod + 1 + w;
+         old1 = old0 - 1;
+         new1 = new0 + 1;
+         old2 = old0 - 2;
+         new2 = new0 + 2;
+         w0 = weights[w];
+         w1 = weights[w + 1];
+         w2 = weights[w + 2];
+         for( j = 0; j < nbBar; j += 1 )
+         {
+            sum = sums[j];
+            sum += w0 * (inReal[old0 + j] + inReal[new0 + j]);
+            sum += w1 * (inReal[old1 + j] + inReal[new1 + j]);
+            sum += w2 * (inReal[old2 + j] + inReal[new2 + j]);
+            sums[j] = sum;
+         }
+      } else if( w + 2 == halfPeriod )
+      {
+         old0 = i - lookbackTotal + halfPeriod - 1 - w;
+         new0 = i - halfPeriod + 1 + w;
+         old1 = old0 - 1;
+         new1 = new0 + 1;
+         w0 = weights[w];
+         w1 = weights[w + 1];
+         for( j = 0; j < nbBar; j += 1 )
+         {
+            sum = sums[j];
+            sum += w0 * (inReal[old0 + j] + inReal[new0 + j]);
+            sum += w1 * (inReal[old1 + j] + inReal[new1 + j]);
+            sums[j] = sum;
+         }
+      } else if( w + 1 == halfPeriod )
+      {
+         old0 = i - lookbackTotal + halfPeriod - 1 - w;
+         new0 = i - halfPeriod + 1 + w;
+         w0 = weights[w];
+         for( j = 0; j < nbBar; j += 1 )
+         {
+            sum = sums[j];
+            sum += w0 * (inReal[old0 + j] + inReal[new0 + j]);
+            sums[j] = sum;
+         }
+      }
+      /* A window of one price outputs that price, as in the base. Each holds
+       * lookbackTotal pairs of equal neighbors, so looking at one pair in
+       * every lookbackTotal finds them all.
+       */
+      for( w = i; w < i + nbBar; w += lookbackTotal )
+      {
+         if( inReal[w] == inReal[w - 1] )
+         {
+            old0 = w - 1;
+            while( old0 > w - lookbackTotal && inReal[old0 - 1] == inReal[w] )
+            {
+               old0 -= 1;
+            }
+            new0 = w + 1;
+            while( new0 < w + lookbackTotal && new0 < i + nbBar && inReal[new0] == inReal[w] )
+            {
+               new0 += 1;
+            }
+            for( j = old0 + lookbackTotal; j < new0; j += 1 )
+            {
+               sums[j - i] = inReal[j];
+            }
+         }
+      }
+      for( j = 0; j < nbBar; j += 1 )
+      {
+         outReal[outIdx + j] = sums[j];
+      }
+      outIdx += nbBar;
+      i += nbBar;
    }
    *outNBElement= outIdx;
    *outBegIdx= startIdx;
@@ -198,18 +298,29 @@ TA_RetCode TA_S_SINWMA( int    startIdx,
 {
    double sum;
    double norm;
-   double wj;
-   double s0;
-   double s1;
-   double s2;
-   double s3;
+   double midWeight;
+   double w0;
+   double w1;
+   double w2;
+   double w3;
    int lookbackTotal;
+   int halfPeriod;
+   int midOffset;
+   int nbBar;
    int outIdx;
    int i;
    int j;
    int w;
-   int b;
-   double local_weights[30];
+   int old0;
+   int old1;
+   int old2;
+   int old3;
+   int new0;
+   int new1;
+   int new2;
+   int new3;
+   double sums[256];
+   double local_weights[15];
    double *weights = &local_weights[0];
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
@@ -250,10 +361,12 @@ TA_RetCode TA_S_SINWMA( int    startIdx,
       }
       return TA_SUCCESS;
    }
-   if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(609);
-   if( (int)optInTimePeriod > (int)(sizeof(local_weights)/sizeof(double)) )
+   halfPeriod = optInTimePeriod / 2;
+   midOffset = lookbackTotal - lookbackTotal / 2;
+   if( halfPeriod < 1 ) return TA_INTERNAL_ERROR(609);
+   if( (int)halfPeriod > (int)(sizeof(local_weights)/sizeof(double)) )
    {
-      weights = TA_Malloc( sizeof(double)*optInTimePeriod );
+      weights = TA_Malloc( sizeof(double)*halfPeriod );
       if( !weights )
       {
          return TA_ALLOC_ERR;
@@ -264,52 +377,136 @@ TA_RetCode TA_S_SINWMA( int    startIdx,
       weights = &local_weights[0];
    }
    norm = 0.0;
-   for( j = 0; j < optInTimePeriod; j += 1 )
+   for( j = 0; j < halfPeriod; j += 1 )
    {
-      weights[j] = sin((double)(j + 1) * 3.141592653589793 / (double)(optInTimePeriod + 1));
+      weights[j] = sin((double)(halfPeriod - j) * 3.141592653589793 / (double)(optInTimePeriod + 1));
       norm += weights[j];
    }
-   for( j = 0; j < optInTimePeriod; j += 1 )
+   norm = norm + norm;
+   if( optInTimePeriod % 2 == 1 )
+   {
+      norm += 1.0;
+   }
+   for( j = 0; j < halfPeriod; j += 1 )
    {
       weights[j] = weights[j] / norm;
    }
+   midWeight = 0.0;
+   if( optInTimePeriod % 2 == 1 )
+   {
+      midWeight = 1.0 / norm;
+   }
    outIdx = 0;
    i = startIdx;
-   while( i + 3 <= endIdx )
-   {
-      s0 = 0.0;
-      s1 = 0.0;
-      s2 = 0.0;
-      s3 = 0.0;
-      b = i - lookbackTotal;
-      for( j = 0; j < optInTimePeriod; j += 1 )
-      {
-         wj = weights[j];
-         s0 += wj * (double)inReal[b];
-         s1 += wj * (double)inReal[b + 1];
-         s2 += wj * (double)inReal[b + 2];
-         s3 += wj * (double)inReal[b + 3];
-         b += 1;
-      }
-      outReal[outIdx] = s0;
-      outReal[outIdx + 1] = s1;
-      outReal[outIdx + 2] = s2;
-      outReal[outIdx + 3] = s3;
-      outIdx += 4;
-      i += 4;
-   }
    while( i <= endIdx )
    {
-      sum = 0.0;
-      w = 0;
-      for( j = i - lookbackTotal; j <= i; j += 1 )
+      nbBar = endIdx - i + 1;
+      if( nbBar > 256 )
       {
-         sum += weights[w] * (double)inReal[j];
-         w += 1;
+         nbBar = 256;
       }
-      outReal[outIdx] = sum;
-      outIdx += 1;
-      i += 1;
+      for( j = 0; j < nbBar; j += 1 )
+      {
+         sums[j] = midWeight * (double)inReal[i - midOffset + j];
+      }
+      w = 0;
+      while( w + 4 <= halfPeriod )
+      {
+         old0 = i - lookbackTotal + halfPeriod - 1 - w;
+         new0 = i - halfPeriod + 1 + w;
+         old1 = old0 - 1;
+         new1 = new0 + 1;
+         old2 = old0 - 2;
+         new2 = new0 + 2;
+         old3 = old0 - 3;
+         new3 = new0 + 3;
+         w0 = weights[w];
+         w1 = weights[w + 1];
+         w2 = weights[w + 2];
+         w3 = weights[w + 3];
+         for( j = 0; j < nbBar; j += 1 )
+         {
+            sum = sums[j];
+            sum += w0 * ((double)inReal[old0 + j] + (double)inReal[new0 + j]);
+            sum += w1 * ((double)inReal[old1 + j] + (double)inReal[new1 + j]);
+            sum += w2 * ((double)inReal[old2 + j] + (double)inReal[new2 + j]);
+            sum += w3 * ((double)inReal[old3 + j] + (double)inReal[new3 + j]);
+            sums[j] = sum;
+         }
+         w += 4;
+      }
+      if( w + 3 == halfPeriod )
+      {
+         old0 = i - lookbackTotal + halfPeriod - 1 - w;
+         new0 = i - halfPeriod + 1 + w;
+         old1 = old0 - 1;
+         new1 = new0 + 1;
+         old2 = old0 - 2;
+         new2 = new0 + 2;
+         w0 = weights[w];
+         w1 = weights[w + 1];
+         w2 = weights[w + 2];
+         for( j = 0; j < nbBar; j += 1 )
+         {
+            sum = sums[j];
+            sum += w0 * ((double)inReal[old0 + j] + (double)inReal[new0 + j]);
+            sum += w1 * ((double)inReal[old1 + j] + (double)inReal[new1 + j]);
+            sum += w2 * ((double)inReal[old2 + j] + (double)inReal[new2 + j]);
+            sums[j] = sum;
+         }
+      } else if( w + 2 == halfPeriod )
+      {
+         old0 = i - lookbackTotal + halfPeriod - 1 - w;
+         new0 = i - halfPeriod + 1 + w;
+         old1 = old0 - 1;
+         new1 = new0 + 1;
+         w0 = weights[w];
+         w1 = weights[w + 1];
+         for( j = 0; j < nbBar; j += 1 )
+         {
+            sum = sums[j];
+            sum += w0 * ((double)inReal[old0 + j] + (double)inReal[new0 + j]);
+            sum += w1 * ((double)inReal[old1 + j] + (double)inReal[new1 + j]);
+            sums[j] = sum;
+         }
+      } else if( w + 1 == halfPeriod )
+      {
+         old0 = i - lookbackTotal + halfPeriod - 1 - w;
+         new0 = i - halfPeriod + 1 + w;
+         w0 = weights[w];
+         for( j = 0; j < nbBar; j += 1 )
+         {
+            sum = sums[j];
+            sum += w0 * ((double)inReal[old0 + j] + (double)inReal[new0 + j]);
+            sums[j] = sum;
+         }
+      }
+      for( w = i; w < i + nbBar; w += lookbackTotal )
+      {
+         if( (double)inReal[w] == (double)inReal[w - 1] )
+         {
+            old0 = w - 1;
+            while( old0 > w - lookbackTotal && (double)inReal[old0 - 1] == (double)inReal[w] )
+            {
+               old0 -= 1;
+            }
+            new0 = w + 1;
+            while( new0 < w + lookbackTotal && new0 < i + nbBar && (double)inReal[new0] == (double)inReal[w] )
+            {
+               new0 += 1;
+            }
+            for( j = old0 + lookbackTotal; j < new0; j += 1 )
+            {
+               sums[j - i] = (double)inReal[j];
+            }
+         }
+      }
+      for( j = 0; j < nbBar; j += 1 )
+      {
+         outReal[outIdx + j] = sums[j];
+      }
+      outIdx += nbBar;
+      i += nbBar;
    }
    *outNBElement= outIdx;
    *outBegIdx= startIdx;
@@ -328,22 +525,27 @@ struct TA_SINWMA_Stream {
    /* The value(s) at the last bar the stream counted (see TA_SINWMA_Value). */
    double cur_outReal;
    int optInTimePeriod;
+   double midWeight;
    int lookbackTotal;
+   int halfPeriod;
+   int midOffset;
+   int oldest;
    int weights_Idx;
    int maxIdx_weights;
-   int winPos_j;
-   int winCap_j;
-   double *win_j_inReal;
+   int window_Idx;
+   int maxIdx_window;
    int cbSize_weights;
    double *cb_weights;
+   int cbSize_window;
+   double *cb_window;
 };
 
 /* Private function, not in public API. */
 static void TA_SINWMA_ReleaseImpl( struct TA_SINWMA_Stream *sp )
 {
    if( !sp ) return;
-   if( sp->win_j_inReal ) TA_Free( sp->win_j_inReal );
    if( sp->cb_weights ) TA_Free( sp->cb_weights );
+   if( sp->cb_window ) TA_Free( sp->cb_window );
    TA_Free( sp );
 }
 
@@ -351,33 +553,50 @@ static void TA_SINWMA_ReleaseImpl( struct TA_SINWMA_Stream *sp )
 static void TA_SINWMA_StepImpl( struct TA_SINWMA_Stream *sp, double inReal, double *outReal )
 {
    double sum;
+   double newest;
    int j;
-   int w;
 
-   sp->win_j_inReal[sp->winPos_j] = inReal;
-   sum = 0.0;
-   w = 0;
-   for( j = sp->lookbackTotal; j >= 0; j -= 1 )
+   newest = inReal;
+   sum = sp->midWeight * sp->cb_window[sp->oldest + sp->midOffset];
+   for( j = 0; j < sp->halfPeriod - 1; j += 1 )
    {
-      sum += sp->cb_weights[w] * sp->win_j_inReal[(sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j];
-      w += 1;
+      sum += sp->cb_weights[j] * (sp->cb_window[sp->oldest + sp->halfPeriod - 1 - j] + sp->cb_window[sp->oldest + sp->midOffset + 1 + j]);
+   }
+   sum += sp->cb_weights[sp->halfPeriod - 1] * (sp->cb_window[sp->oldest] + newest);
+   if( sp->cb_window[sp->oldest] == newest )
+   {
+      j = 1;
+      while( j < sp->lookbackTotal && sp->cb_window[sp->oldest + j] == newest )
+      {
+         j += 1;
+      }
+      if( j == sp->lookbackTotal )
+      {
+         sum = newest;
+      }
+   }
+   sp->cb_window[sp->oldest] = newest;
+   sp->cb_window[sp->oldest + sp->lookbackTotal] = newest;
+   sp->oldest += 1;
+   if( sp->oldest >= sp->lookbackTotal )
+   {
+      sp->oldest = 0;
    }
    *outReal= sum;
    sp->cur_outReal = *outReal;
-   sp->winPos_j = sp->winPos_j + 1;
-   if( sp->winPos_j >= sp->winCap_j )
-   {
-      sp->winPos_j = 0;
-   }
 }
 
 static TA_OPEN_INLINE TA_RetCode TA_SINWMA_OpenBody( struct TA_SINWMA_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[], int outStride )
 {
    struct TA_SINWMA_Stream *sp;
-   double local_weights[30];
+   double local_weights[15];
    double *weights;
    int weights_Idx;
    int maxIdx_weights;
+   double local_window[58];
+   double *window;
+   int window_Idx;
+   int maxIdx_window;
    int endIdx;
 
    endIdx = historyLen - 1;
@@ -396,12 +615,6 @@ static TA_OPEN_INLINE TA_RetCode TA_SINWMA_OpenBody( struct TA_SINWMA_Stream **s
       if( !sp ) { return TA_ALLOC_ERR; }
       memset( sp, 0, sizeof(*sp) );
       sp->optInTimePeriod = optInTimePeriod;
-      sp->winCap_j = 1;
-      if( sp->winCap_j < 1 || sp->winCap_j > historyLen ) { TA_SINWMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(610); }
-      sp->win_j_inReal = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_j );
-      if( !sp->win_j_inReal ) { TA_SINWMA_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
-      sp->win_j_inReal[0] = 0.0;
-      sp->winPos_j = 0;
       {
          int fillIdx;
          *outBegIdx = fillLb;
@@ -428,12 +641,19 @@ static TA_OPEN_INLINE TA_RetCode TA_SINWMA_OpenBody( struct TA_SINWMA_Stream **s
    {
       double sum;
       double norm;
+      double midWeight = 0.0;
+      double newest;
       int lookbackTotal = 0;
+      int halfPeriod = 0;
+      int midOffset = 0;
       int outIdx;
       int i;
       int j;
-      int w;
-      /* Filled once and read as a plain array. */
+      int oldest = 0;
+      /* Half of the symmetric kernel, the weight nearest the middle first. */
+      /* The bars before the current one, each stored twice, lookbackTotal apart:
+       * from `oldest` on they are contiguous, oldest first.
+       */
       lookbackTotal = optInTimePeriod - 1;
       if( startIdx < lookbackTotal )
       {
@@ -445,10 +665,11 @@ static TA_OPEN_INLINE TA_RetCode TA_SINWMA_OpenBody( struct TA_SINWMA_Stream **s
          *outNBElement= 0;
          return TA_INSUFFICIENT_HISTORY;
       }
-      if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(609);
-      if( (int)optInTimePeriod > (int)(sizeof(local_weights)/sizeof(double)) )
+      halfPeriod = optInTimePeriod / 2;
+      if( halfPeriod < 1 ) return TA_INTERNAL_ERROR(609);
+      if( (int)halfPeriod > (int)(sizeof(local_weights)/sizeof(double)) )
       {
-         weights = TA_Malloc( sizeof(double)*optInTimePeriod );
+         weights = TA_Malloc( sizeof(double)*halfPeriod );
          if( !weights )
          {
             return TA_ALLOC_ERR;
@@ -458,32 +679,86 @@ static TA_OPEN_INLINE TA_RetCode TA_SINWMA_OpenBody( struct TA_SINWMA_Stream **s
       {
          weights = &local_weights[0];
       }
-      maxIdx_weights = (optInTimePeriod-1);
+      maxIdx_weights = (halfPeriod-1);
       weights_Idx = 0;
-      /* Evaluate both halves independently before normalization. */
-      norm = 0.0;
-      for( j = 0; j < optInTimePeriod; j += 1 )
+      if( (2 * lookbackTotal) < 1 ) return TA_INTERNAL_ERROR(612);
+      if( (int)(2 * lookbackTotal) > (int)(sizeof(local_window)/sizeof(double)) )
       {
-         weights[j] = sin((double)(j + 1) * 3.141592653589793 / (double)(optInTimePeriod + 1));
+         window = TA_Malloc( sizeof(double)*(2 * lookbackTotal) );
+         if( !window )
+         {
+            if( weights != &local_weights[0] ) TA_Free( weights );
+            return TA_ALLOC_ERR;
+         }
+      }
+      else
+      {
+         window = &local_window[0];
+      }
+      maxIdx_window = ((2 * lookbackTotal)-1);
+      window_Idx = 0;
+      norm = 0.0;
+      for( j = 0; j < halfPeriod; j += 1 )
+      {
+         weights[j] = sin((double)(halfPeriod - j) * 3.141592653589793 / (double)(optInTimePeriod + 1));
          norm += weights[j];
       }
-      for( j = 0; j < optInTimePeriod; j += 1 )
+      norm = norm + norm;
+      if( optInTimePeriod % 2 == 1 )
+      {
+         norm += 1.0;
+      }
+      for( j = 0; j < halfPeriod; j += 1 )
       {
          weights[j] = weights[j] / norm;
       }
-      /* Weight 0 is the oldest bar. Each output is written after its window is
-       * read, and the next window starts past it, so outReal may alias inReal.
+      midWeight = 0.0;
+      if( optInTimePeriod % 2 == 1 )
+      {
+         midWeight = 1.0 / norm;
+      }
+      /* The pairs go from the middle out: a stream then reads the bar it stored
+       * last at the end of the sum, where the wait for that store costs nothing.
+       * A window of one price outputs that price, which the rounded sum can miss
+       * by a last digit; only a window that starts and ends on one price is
+       * checked for it.
        */
+      midOffset = lookbackTotal / 2;
+      for( j = 0; j < lookbackTotal; j += 1 )
+      {
+         window[j] = inReal[startIdx - lookbackTotal + j];
+         window[j + lookbackTotal] = inReal[startIdx - lookbackTotal + j];
+      }
+      oldest = 0;
       outIdx = 0;
       i = startIdx;
       while( i <= endIdx )
       {
-         sum = 0.0;
-         w = 0;
-         for( j = i - lookbackTotal; j <= i; j += 1 )
+         newest = inReal[i];
+         sum = midWeight * window[oldest + midOffset];
+         for( j = 0; j < halfPeriod - 1; j += 1 )
          {
-            sum += weights[w] * inReal[j];
-            w += 1;
+            sum += weights[j] * (window[oldest + halfPeriod - 1 - j] + window[oldest + midOffset + 1 + j]);
+         }
+         sum += weights[halfPeriod - 1] * (window[oldest] + newest);
+         if( window[oldest] == newest )
+         {
+            j = 1;
+            while( j < lookbackTotal && window[oldest + j] == newest )
+            {
+               j += 1;
+            }
+            if( j == lookbackTotal )
+            {
+               sum = newest;
+            }
+         }
+         window[oldest] = newest;
+         window[oldest + lookbackTotal] = newest;
+         oldest += 1;
+         if( oldest >= lookbackTotal )
+         {
+            oldest = 0;
          }
          outReal[outIdx * outStride] = sum;
          outIdx += 1;
@@ -494,24 +769,29 @@ static TA_OPEN_INLINE TA_RetCode TA_SINWMA_OpenBody( struct TA_SINWMA_Stream **s
 
       /* Capture the live batch state into the handle. */
       sp = (struct TA_SINWMA_Stream *)TA_Malloc( sizeof(*sp) );
-      if( !sp ) { if( weights != &local_weights[0] ) { TA_Free( weights ); } return TA_ALLOC_ERR; }
+      if( !sp ) { if( weights != &local_weights[0] ) { TA_Free( weights ); } if( window != &local_window[0] ) { TA_Free( window ); } return TA_ALLOC_ERR; }
       memset( sp, 0, sizeof(*sp) );
       sp->optInTimePeriod = optInTimePeriod;
+      sp->midWeight = midWeight;
       sp->lookbackTotal = lookbackTotal;
+      sp->halfPeriod = halfPeriod;
+      sp->midOffset = midOffset;
+      sp->oldest = oldest;
       sp->weights_Idx = weights_Idx;
       sp->maxIdx_weights = maxIdx_weights;
-      sp->winCap_j = (int)(lookbackTotal + 1);
-      if( sp->winCap_j < 1 || sp->winCap_j > historyLen ) { if( weights != &local_weights[0] ) { TA_Free( weights ); } TA_SINWMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(610); }
-      sp->win_j_inReal = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_j );
-      if( !sp->win_j_inReal ) { if( weights != &local_weights[0] ) { TA_Free( weights ); } TA_SINWMA_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
-      memcpy( sp->win_j_inReal, inReal + (historyLen - sp->winCap_j), sizeof(double) * (size_t)sp->winCap_j );
-      sp->winPos_j = 0;
+      sp->window_Idx = window_Idx;
+      sp->maxIdx_window = maxIdx_window;
       sp->cbSize_weights = maxIdx_weights + 1;
-      if( sp->cbSize_weights < 1 || sp->cbSize_weights > historyLen + 1 ) { if( weights != &local_weights[0] ) { TA_Free( weights ); } TA_SINWMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(611); }
+      if( sp->cbSize_weights < 1 || sp->cbSize_weights > historyLen + 1 ) { if( weights != &local_weights[0] ) { TA_Free( weights ); } if( window != &local_window[0] ) { TA_Free( window ); } TA_SINWMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(611); }
       sp->cb_weights = (double *)TA_Malloc( sizeof(double) * (size_t)sp->cbSize_weights );
-      if( !sp->cb_weights ) { if( weights != &local_weights[0] ) { TA_Free( weights ); } TA_SINWMA_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
+      if( !sp->cb_weights ) { if( weights != &local_weights[0] ) { TA_Free( weights ); } if( window != &local_window[0] ) { TA_Free( window ); } TA_SINWMA_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       memcpy( sp->cb_weights, weights, sizeof(double) * (size_t)sp->cbSize_weights );
-      if( weights != &local_weights[0] ) { TA_Free( weights ); } 
+      sp->cbSize_window = maxIdx_window + 1;
+      if( sp->cbSize_window < 1 || sp->cbSize_window / 2 > historyLen + 1 ) { if( weights != &local_weights[0] ) { TA_Free( weights ); } if( window != &local_window[0] ) { TA_Free( window ); } TA_SINWMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(613); }
+      sp->cb_window = (double *)TA_Malloc( sizeof(double) * (size_t)sp->cbSize_window );
+      if( !sp->cb_window ) { if( weights != &local_weights[0] ) { TA_Free( weights ); } if( window != &local_window[0] ) { TA_Free( window ); } TA_SINWMA_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
+      memcpy( sp->cb_window, window, sizeof(double) * (size_t)sp->cbSize_window );
+      if( weights != &local_weights[0] ) { TA_Free( weights ); } if( window != &local_window[0] ) { TA_Free( window ); } 
       sp->outRangeBegIdx = *outBegIdx;
       sp->left = (optInTimePeriod == 1 ? INT_MIN : 0) + TA_INDEX_MAX + 1 - *outBegIdx - *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
@@ -625,30 +905,45 @@ TA_LIB_API TA_RetCode TA_SINWMA_Peek( const TA_SINWMA_Stream *stream, double inR
 {
    const struct TA_SINWMA_Stream *sp = stream;
    double sum;
+   double newest;
    int j;
-   int w;
+   int oldest;
    double *cb_weights;
-   double *win_j_inReal;
-   int pkSlot0 = -1;
-   double pkVal0 = 0.0;
+   double *cb_window;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   oldest = sp->oldest;
    cb_weights = sp->cb_weights;
-   win_j_inReal = sp->win_j_inReal;
+   cb_window = sp->cb_window;
    if( sp->optInTimePeriod == 1 )
    {
       *outReal= inReal;
       return TA_SUCCESS;
    }
-   pkSlot0 = sp->winPos_j;
-   pkVal0 = inReal;
-   sum = 0.0;
-   w = 0;
-   for( j = sp->lookbackTotal; j >= 0; j -= 1 )
+   newest = inReal;
+   sum = sp->midWeight * cb_window[oldest + sp->midOffset];
+   for( j = 0; j < sp->halfPeriod - 1; j += 1 )
    {
-      sum += cb_weights[w] * ((((sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j) != pkSlot0) ? win_j_inReal[(sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j] : pkVal0);
-      w += 1;
+      sum += cb_weights[j] * (cb_window[oldest + sp->halfPeriod - 1 - j] + cb_window[oldest + sp->midOffset + 1 + j]);
+   }
+   sum += cb_weights[sp->halfPeriod - 1] * (cb_window[oldest] + newest);
+   if( cb_window[oldest] == newest )
+   {
+      j = 1;
+      while( j < sp->lookbackTotal && cb_window[oldest + j] == newest )
+      {
+         j += 1;
+      }
+      if( j == sp->lookbackTotal )
+      {
+         sum = newest;
+      }
+   }
+   oldest += 1;
+   if( oldest >= sp->lookbackTotal )
+   {
+      oldest = 0;
    }
    *outReal= sum;
    return TA_SUCCESS;
@@ -694,18 +989,18 @@ TA_LIB_API TA_RetCode TA_SINWMA_Clone( const TA_SINWMA_Stream *stream, TA_SINWMA
    sp = (struct TA_SINWMA_Stream *)TA_Malloc( sizeof(*sp) );
    if( !sp ) return TA_ALLOC_ERR;
    *sp = *stream;
-   sp->win_j_inReal = NULL;
    sp->cb_weights = NULL;
-   if( stream->win_j_inReal )
-   { size_t copyN = (size_t)(sp->winCap_j);
-     sp->win_j_inReal = (double *)TA_Malloc( sizeof(double) * copyN );
-     if( !sp->win_j_inReal ) { TA_SINWMA_Close( sp ); return TA_ALLOC_ERR; }
-     memcpy( sp->win_j_inReal, stream->win_j_inReal, sizeof(double) * copyN ); }
+   sp->cb_window = NULL;
    if( stream->cb_weights )
    { size_t copyN = (size_t)(sp->cbSize_weights);
      sp->cb_weights = (double *)TA_Malloc( sizeof(double) * copyN );
      if( !sp->cb_weights ) { TA_SINWMA_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->cb_weights, stream->cb_weights, sizeof(double) * copyN ); }
+   if( stream->cb_window )
+   { size_t copyN = (size_t)(sp->cbSize_window);
+     sp->cb_window = (double *)TA_Malloc( sizeof(double) * copyN );
+     if( !sp->cb_window ) { TA_SINWMA_Close( sp ); return TA_ALLOC_ERR; }
+     memcpy( sp->cb_window, stream->cb_window, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
 }

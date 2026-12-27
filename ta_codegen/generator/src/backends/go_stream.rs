@@ -2279,7 +2279,7 @@ fn emit_capture_buffers(b: &mut B, model: &StreamModel, ctx: &Ctx) {
     for circ in model.circs() {
         let id = &circ.id;
         b.line(format!("capCb_{id} := maxIdx_{id} + 1"));
-        b.guard(format!("capCb_{id} > historyLen+1"), "return InternalError");
+        b.guard(format!("{} > historyLen+1", circ.bars(&format!("capCb_{id}")).replace(" / ", "/")), "return InternalError");
     }
 }
 

@@ -6865,25 +6865,26 @@ static int sv_steq_TA_SINH( const struct TA_SINH_Stream *a, const struct TA_SINH
 static int sv_steq_TA_SINWMA( const struct TA_SINWMA_Stream *a, const struct TA_SINWMA_Stream *b, const char **w, int *z )
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
-   (void)ix;
+   (void)ix; (void)ia; (void)ib;
    if( a->left != b->left ) { *w = "left"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
+   if( sv_xtier_ne(a->midWeight, b->midWeight, z) ) { *w = "midWeight"; return 1; }
    if( a->lookbackTotal != b->lookbackTotal ) { *w = "lookbackTotal"; return 1; }
+   if( a->halfPeriod != b->halfPeriod ) { *w = "halfPeriod"; return 1; }
+   if( a->midOffset != b->midOffset ) { *w = "midOffset"; return 1; }
+   if( a->oldest != b->oldest ) { *w = "oldest"; return 1; }
    if( a->weights_Idx != b->weights_Idx ) { *w = "weights_Idx"; return 1; }
    if( a->maxIdx_weights != b->maxIdx_weights ) { *w = "maxIdx_weights"; return 1; }
-   if( a->winCap_j != b->winCap_j ) { *w = "winCap_j"; return 1; }
-   if( (a->win_j_inReal == NULL) != (b->win_j_inReal == NULL) ) { *w = "win_j_inReal"; return 1; }
-   if( a->win_j_inReal ) for( k = 0; k < a->winCap_j; k++ )
-   {
-      ia = (a->winPos_j + k) % a->winCap_j;
-      ib = (b->winPos_j + k) % b->winCap_j;
-      if( sv_xtier_ne(a->win_j_inReal[ia], b->win_j_inReal[ib], z) ) { *w = "win_j_inReal"; return 1; }
-   }
+   if( a->window_Idx != b->window_Idx ) { *w = "window_Idx"; return 1; }
+   if( a->maxIdx_window != b->maxIdx_window ) { *w = "maxIdx_window"; return 1; }
    if( a->cbSize_weights != b->cbSize_weights ) { *w = "cbSize_weights"; return 1; }
    if( (a->cb_weights == NULL) != (b->cb_weights == NULL) ) { *w = "cb_weights"; return 1; }
    if( a->cb_weights ) for( k = 0; k < a->cbSize_weights; k++ ) if( sv_xtier_ne(a->cb_weights[k], b->cb_weights[k], z) ) { *w = "cb_weights"; return 1; }
+   if( a->cbSize_window != b->cbSize_window ) { *w = "cbSize_window"; return 1; }
+   if( (a->cb_window == NULL) != (b->cb_window == NULL) ) { *w = "cb_window"; return 1; }
+   if( a->cb_window ) for( k = 0; k < a->cbSize_window; k++ ) if( sv_xtier_ne(a->cb_window[k], b->cb_window[k], z) ) { *w = "cb_window"; return 1; }
    return 0;
 }
 

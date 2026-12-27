@@ -19,6 +19,7 @@ The first output is at bar N-1.
 ## Notes
 
 - At period 1 the output copies the input. At period 2 it agrees with the two-bar simple moving average up to rounding.
+- When every price in the window is the same, the output is that price exactly.
 - Some charting tools call this average SWMA. In TA-Lib, SWMA uses the fixed four-bar weights 1, 2, 2, 1.
 
 ## Inputs
@@ -35,7 +36,7 @@ The first output is at bar N-1.
 
 ## Aliases
 
-Sine Weighted Moving Average · SineWMA · Sine Wave Weighted Moving Average
+Sine Weighted Moving Average, SineWMA, Sine Wave Weighted Moving Average
 
 ## See Also
 

@@ -337,8 +337,15 @@ fn fused_shift(plan: &Plan, env: &Env) -> bool {
     }
     let mut hit = false;
     for s in &plan.pass {
+        // `t += a * b` on a local is never fused, whatever the sum alone would be.
+        let unfused = match s {
+            Statement::Assign { target: Expr::Var(_), value, compound: true } => Some(value),
+            _ => None,
+        };
         crate::streaming::walk_stmt_exprs(s, &mut |top| {
-            crate::streaming::walk_expr(top, &mut |e| hit |= (env.fused)(e) && delayed.iter().any(|v| mentions(e, v)));
+            crate::streaming::walk_expr(top, &mut |e| {
+                hit |= !unfused.is_some_and(|p| std::ptr::eq(p, e)) && (env.fused)(e) && delayed.iter().any(|v| mentions(e, v));
+            });
         });
     }
     hit
@@ -1246,6 +1253,19 @@ mod tests {
         assert!(run(&le_end(), &pass(filter(var("y2")), vec![reset]), None).is_ok(), "the delayed copy is assigned twice");
         let one_tap = [set(var("y"), bin(prod("a1", var("y")), BinOp::Add, prod("c0", at("in", var("i"))))), set(at("out", var("o")), var("y")), step("o", 1), step("i", 1)];
         assert!(run(&le_end(), &one_tap, None).is_ok(), "a one-tap recurrence");
+        let plus_equals = |compound| {
+            let add = bin(var("y"), BinOp::Add, prod("a2", var("y2")));
+            let mut v = pass(at("in", var("i")), vec![]);
+            v.insert(1, Statement::Assign { target: var("y"), value: add, compound });
+            v
+        };
+        assert_eq!(run(&le_end(), &plus_equals(false), None).err(), Some(Refusal::FusedShift));
+        assert!(run(&le_end(), &plus_equals(true), None).is_ok(), "`+=` on a local is never fused");
+        let mut stored = plus_equals(true);
+        if let Statement::Assign { target, .. } = &mut stored[1] {
+            *target = at("out", var("o"));
+        }
+        assert_eq!(run(&le_end(), &stored, None).err(), Some(Refusal::FusedShift));
     }
 
     /// MAXINDEX's pass: `x = in[i]`; when `h` leaves the window, `h = t`,

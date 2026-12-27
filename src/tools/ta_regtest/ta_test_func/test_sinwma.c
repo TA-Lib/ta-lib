@@ -14,6 +14,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  122526 TJ,CX  First version (issue #743).
+ *  122626 MF,CC  A flat window answers its price, bit for bit (#743).
  */
 
 #include <math.h>
@@ -38,6 +39,75 @@ static TA_RetCode sinwmaRange( TA_Integer startIdx, TA_Integer endIdx,
    return TA_SINWMA( startIdx, endIdx, (const TA_Real *)data, 14, beg, nb, out );
 }
 
+/* Prices with a run of one price every few bars, most of them within two bars
+ * of the window's length, some with one bar off: only a run that fills a window
+ * makes it flat. */
+#define RUN_BARS 4000
+static ErrorNumber sinwmaRuns( const double *x, int n )
+{
+   static double input[RUN_BARS], out[RUN_BARS], inPlace[RUN_BARS];
+   double sum, norm, w;
+   int i, j, k, len, run, beg, nb, b, count, before, flat = 0, broken = 0;
+   TA_RetCode rc;
+   ErrorNumber err;
+
+   for( i = 0, k = 0; i < RUN_BARS; k++ )
+   {
+      for( j = 0; j < 1 + (k*7) % (n+3) && i < RUN_BARS; j++, i++ )
+         input[i] = x[i % 252] + 0.001 * i;
+      len = k % 9 == 8 ? 3*n : n - 2 + k % 5;
+      for( j = 0; j < len && i < RUN_BARS; j++, i++ )
+         input[i] = x[k % 252] / 3.0;
+      if( k % 4 == 1 && len > 2 )
+         input[i - 1 - len/2] += 0.5;
+   }
+   memcpy( inPlace, input, sizeof(input) );
+   rc = TA_SINWMA( 0, RUN_BARS-1, input, n, &beg, &nb, out );
+   if( rc != TA_SUCCESS || beg != n-1 || nb != RUN_BARS-beg ||
+       TA_SINWMA( 0, RUN_BARS-1, inPlace, n, &b, &count, inPlace ) != TA_SUCCESS ||
+       b != beg || count != nb || memcmp( out, inPlace, nb * sizeof(double) ) != 0 )
+      return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+
+   for( i = 0; i < nb; i++ )
+   {
+      sum = norm = 0.0;
+      run = 1;
+      for( j = 0; j < n; j++ )
+      {
+         w = sin( (j+1) * 3.14159265358979323846 / (n+1) );
+         sum += w * input[i+j];
+         norm += w;
+         if( input[i+j] != input[i] )
+            run = 0;
+      }
+      if( run ? out[i] != input[i] : !(fabs(out[i] - sum/norm) <= 1e-13 * sum/norm) )
+      {
+         printf( "SINWMA(%d) bar %d, %s window: %.17g, expected %.17g\n",
+                 n, i+beg, run ? "flat" : "moving", out[i], run ? input[i] : sum/norm );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+      if( run )
+         flat++;
+      else if( input[i] == input[i+n-1] )
+         broken++;
+   }
+   if( flat < 50 || (n > 3 && !broken) )
+      return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+
+   if( server_verify_active() )
+   {
+      before = server_verify_comparisons();
+      err = server_verify( "SINWMA", 0, RUN_BARS-1, RUN_BARS, rc, beg, nb,
+                           (const TA_Real*[]){ input, NULL }, (double[]){ (double)n }, 1,
+                           (const TA_Real*[]){ out, NULL }, NULL );
+      if( err != TA_TEST_PASS )
+         return err;
+      if( server_verify_comparisons() == before )
+         return TA_SV_ROUTED_VACUOUS;
+   }
+   return TA_TEST_PASS;
+}
+
 ErrorNumber test_func_sinwma( TA_History *history )
 {
    /* Issue #743, 60-digit reference for the pandas-ta-classic 0.9.0
@@ -52,6 +122,7 @@ ErrorNumber test_func_sinwma( TA_History *history )
       {  5, 130, 134.61671069151043 },
       {  5, 251, 109.07903810567666 }
    };
+   static const double prices[] = { 0.0001, 0.1, 93.73, 1234.57 };
    static const double signs[] = { -3.0, -0.0, 0.0, 3.0, 6.0 };
    const double *x = history->close;
    double out[252], other[252], input[252], got;
@@ -118,7 +189,7 @@ ErrorNumber test_func_sinwma( TA_History *history )
       return TA_TESTUTIL_TFRR_BAD_BEGIDX;
    for( i = 126; i < nb; i++ )
    {
-      if( !(fabs(out[i]+7.5) <= 1e-12) )
+      if( out[i] != -7.5 )
          return TA_TESTUTIL_TFRR_BAD_CALCULATION;
       flat++;
    }
@@ -132,6 +203,32 @@ ErrorNumber test_func_sinwma( TA_History *history )
          return err;
       if( server_verify_comparisons() == before )
          return TA_SV_ROUTED_VACUOUS;
+   }
+   for( n = 2; n <= 40; n++ )
+   {
+      for( b = 0; b < (int)(sizeof(prices)/sizeof(prices[0])); b++ )
+      {
+         for( i = 0; i < 252; i++ )
+            input[i] = i < 100 ? x[i] : prices[b];
+         if( TA_SINWMA( 0, 251, input, n, &beg, &nb, out ) != TA_SUCCESS ||
+             beg != n-1 || nb != 252-beg )
+            return TA_TESTUTIL_TFRR_BAD_BEGIDX;
+         for( i = 100; i < nb; i++ )
+         {
+            if( out[i] != prices[b] )
+            {
+               printf( "SINWMA(%d) on a flat %.17g: %.17g\n", n, prices[b], out[i] );
+               return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+            }
+         }
+      }
+   }
+   /* 130 and 300: windows longer than a batch block. */
+   for( n = 2; n <= 300; n = n < 40 ? n+1 : n == 40 ? 130 : n+170 )
+   {
+      err = sinwmaRuns( x, n );
+      if( err != TA_TEST_PASS )
+         return err;
    }
    if( pins != 8 || pairs != 251 || reversed != 239 || flat != 95 )
       return TA_TESTUTIL_TFRR_BAD_CALCULATION;

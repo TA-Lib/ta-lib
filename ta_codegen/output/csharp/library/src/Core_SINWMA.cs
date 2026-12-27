@@ -8,14 +8,13 @@
 using System;
 using System.Runtime.CompilerServices;
 
-/* Using sinwma_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
+/* Using sinwma_ALT3 for TA_ALT={BATCH,CSHARP} */
 
 namespace TALib;
 
 public partial class Core
 {
-   /* Sine Weighted Moving Average. The kernel and summation order follow
-    * pandas-ta-classic 0.9.0. Window traversal adapted from TA_ALMA.
+   /* Sine Weighted Moving Average.
     *
     * List of contributors:
     *
@@ -29,6 +28,7 @@ public partial class Core
     *  MMDDYY BY     Description
     *  -------------------------------------------------------------------
     *  122526 TJ,CX  First version (issue #743).
+    *  122626 MF,CC  Symmetric pairs, from the middle out (#743).
     */
    /// <summary>
    /// Number of leading input bars <c>Sinwma</c> consumes before it can produce
@@ -86,17 +86,28 @@ public partial class Core
       outNBElement = 0;
       double sum;
       double norm;
+      double midWeight;
       double wj;
       double s0;
       double s1;
       double s2;
       double s3;
+      double a0;
+      double a1;
+      double a2;
+      double a3;
+      double b0;
+      double b1;
+      double b2;
+      double b3;
       int lookbackTotal;
+      int halfPeriod;
+      int midOffset;
       int outIdx;
       int i;
       int j;
-      int w;
-      int b;
+      int oldIdx;
+      int newIdx;
       double[] weights;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
@@ -112,7 +123,7 @@ public partial class Core
       if( (outReal.Overlaps(inReal) && outReal != inReal) ) {
          return RetCode.BadParam ;
       }
-      /* Filled once and read as a plain array. */
+      /* Half of the symmetric kernel, the weight nearest the middle first. */
       lookbackTotal = optInTimePeriod - 1;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -122,7 +133,7 @@ public partial class Core
          outNBElement = 0;
          return RetCode.Success ;
       }
-      /* A dot product seeded with 0.0 would turn a -0.0 input into +0.0. */
+      /* A window of one bar has no pair. */
       if( optInTimePeriod == 1 ) {
          outBegIdx = startIdx;
          outNBElement = endIdx - startIdx + 1;
@@ -132,56 +143,89 @@ public partial class Core
          }
          return RetCode.Success ;
       }
-      if( optInTimePeriod < 1 ) return RetCode.InternalError;
-      weights = new double[optInTimePeriod];
-      /* Evaluate both halves independently before normalization. */
+      halfPeriod = optInTimePeriod / 2;
+      midOffset = lookbackTotal - lookbackTotal / 2;
+      if( halfPeriod < 1 ) return RetCode.InternalError;
+      weights = new double[halfPeriod];
       norm = 0.0;
-      for( j = 0; j < optInTimePeriod; j += 1 ) {
-         weights[j] = Math.Sin((double)(j + 1) * 3.141592653589793 / (double)(optInTimePeriod + 1));
+      for( j = 0; j < halfPeriod; j += 1 ) {
+         weights[j] = Math.Sin((double)(halfPeriod - j) * 3.141592653589793 / (double)(optInTimePeriod + 1));
          norm += weights[j];
       }
-      for( j = 0; j < optInTimePeriod; j += 1 ) {
+      norm = norm + norm;
+      if( optInTimePeriod % 2 == 1 ) {
+         norm += 1.0;
+      }
+      for( j = 0; j < halfPeriod; j += 1 ) {
          weights[j] = weights[j] / norm;
       }
-      /* 4 bars per pass, each with its own accumulator summed in the same
-       * order as the base: the same bits, with 4 independent add chains in
-       * flight instead of one. Every window of a pass is read before any of its
-       * outputs is written, and the next pass reads past them, so outReal may
-       * alias inReal.
+      midWeight = 0.0;
+      if( optInTimePeriod % 2 == 1 ) {
+         midWeight = 1.0 / norm;
+      }
+      /* 4 bars per pass, each with its own accumulator summed in the same order
+       * as the base: the same bits, with 4 independent add chains in flight
+       * instead of one. Every window of a pass is read before any of its outputs
+       * is written, and the next pass reads past them, so outReal may alias
+       * inReal. A bar that starts and ends its window on one price goes alone.
        */
       outIdx = 0;
       i = startIdx;
-      while( i + 3 <= endIdx ) {
-         s0 = 0.0;
-         s1 = 0.0;
-         s2 = 0.0;
-         s3 = 0.0;
-         b = i - lookbackTotal;
-         for( j = 0; j < optInTimePeriod; j += 1 ) {
-            wj = weights[j];
-            s0 += wj * inReal[b];
-            s1 += wj * inReal[b + 1];
-            s2 += wj * inReal[b + 2];
-            s3 += wj * inReal[b + 3];
-            b += 1;
-         }
-         outReal[outIdx] = s0;
-         outReal[outIdx + 1] = s1;
-         outReal[outIdx + 2] = s2;
-         outReal[outIdx + 3] = s3;
-         outIdx += 4;
-         i += 4;
-      }
       while( i <= endIdx ) {
-         sum = 0.0;
-         w = 0;
-         for( j = i - lookbackTotal; j <= i; j += 1 ) {
-            sum += weights[w] * inReal[j];
-            w += 1;
+         oldIdx = i - lookbackTotal;
+         if( i + 3 <= endIdx && inReal[oldIdx] != inReal[i] && inReal[oldIdx + 1] != inReal[i + 1] && inReal[oldIdx + 2] != inReal[i + 2] && inReal[oldIdx + 3] != inReal[i + 3] ) {
+            oldIdx += halfPeriod - 1;
+            newIdx = i - halfPeriod + 1;
+            s0 = midWeight * inReal[i - midOffset];
+            s1 = midWeight * inReal[i - midOffset + 1];
+            s2 = midWeight * inReal[i - midOffset + 2];
+            s3 = midWeight * inReal[i - midOffset + 3];
+            a1 = inReal[oldIdx + 1];
+            a2 = inReal[oldIdx + 2];
+            a3 = inReal[oldIdx + 3];
+            b0 = inReal[newIdx];
+            b1 = inReal[newIdx + 1];
+            b2 = inReal[newIdx + 2];
+            for( j = 0; j < halfPeriod; j += 1 ) {
+               wj = weights[j];
+               a0 = inReal[oldIdx - j];
+               b3 = inReal[newIdx + 3 + j];
+               s0 += wj * (a0 + b0);
+               s1 += wj * (a1 + b1);
+               s2 += wj * (a2 + b2);
+               s3 += wj * (a3 + b3);
+               a3 = a2;
+               a2 = a1;
+               a1 = a0;
+               b0 = b1;
+               b1 = b2;
+               b2 = b3;
+            }
+            outReal[outIdx] = s0;
+            outReal[outIdx + 1] = s1;
+            outReal[outIdx + 2] = s2;
+            outReal[outIdx + 3] = s3;
+            outIdx += 4;
+            i += 4;
+         } else {
+            sum = midWeight * inReal[i - midOffset];
+            newIdx = i - halfPeriod + 1;
+            for( j = 0; j < halfPeriod; j += 1 ) {
+               sum += weights[j] * (inReal[oldIdx + halfPeriod - 1 - j] + inReal[newIdx + j]);
+            }
+            if( inReal[oldIdx] == inReal[i] ) {
+               j = oldIdx + 1;
+               while( j < i && inReal[j] == inReal[i] ) {
+                  j += 1;
+               }
+               if( j == i ) {
+                  sum = inReal[i];
+               }
+            }
+            outReal[outIdx] = sum;
+            outIdx += 1;
+            i += 1;
          }
-         outReal[outIdx] = sum;
-         outIdx += 1;
-         i += 1;
       }
       outNBElement = outIdx;
       outBegIdx = startIdx;
@@ -199,17 +243,28 @@ public partial class Core
       outNBElement = 0;
       double sum;
       double norm;
+      double midWeight;
       double wj;
       double s0;
       double s1;
       double s2;
       double s3;
+      double a0;
+      double a1;
+      double a2;
+      double a3;
+      double b0;
+      double b1;
+      double b2;
+      double b3;
       int lookbackTotal;
+      int halfPeriod;
+      int midOffset;
       int outIdx;
       int i;
       int j;
-      int w;
-      int b;
+      int oldIdx;
+      int newIdx;
       double[] weights;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
@@ -243,49 +298,83 @@ public partial class Core
          }
          return RetCode.Success ;
       }
-      if( optInTimePeriod < 1 ) return RetCode.InternalError;
-      weights = new double[optInTimePeriod];
+      halfPeriod = optInTimePeriod / 2;
+      midOffset = lookbackTotal - lookbackTotal / 2;
+      if( halfPeriod < 1 ) return RetCode.InternalError;
+      weights = new double[halfPeriod];
       norm = 0.0;
-      for( j = 0; j < optInTimePeriod; j += 1 ) {
-         weights[j] = Math.Sin((double)(j + 1) * 3.141592653589793 / (double)(optInTimePeriod + 1));
+      for( j = 0; j < halfPeriod; j += 1 ) {
+         weights[j] = Math.Sin((double)(halfPeriod - j) * 3.141592653589793 / (double)(optInTimePeriod + 1));
          norm += weights[j];
       }
-      for( j = 0; j < optInTimePeriod; j += 1 ) {
+      norm = norm + norm;
+      if( optInTimePeriod % 2 == 1 ) {
+         norm += 1.0;
+      }
+      for( j = 0; j < halfPeriod; j += 1 ) {
          weights[j] = weights[j] / norm;
+      }
+      midWeight = 0.0;
+      if( optInTimePeriod % 2 == 1 ) {
+         midWeight = 1.0 / norm;
       }
       outIdx = 0;
       i = startIdx;
-      while( i + 3 <= endIdx ) {
-         s0 = 0.0;
-         s1 = 0.0;
-         s2 = 0.0;
-         s3 = 0.0;
-         b = i - lookbackTotal;
-         for( j = 0; j < optInTimePeriod; j += 1 ) {
-            wj = weights[j];
-            s0 += wj * (double)inReal[b];
-            s1 += wj * (double)inReal[b + 1];
-            s2 += wj * (double)inReal[b + 2];
-            s3 += wj * (double)inReal[b + 3];
-            b += 1;
-         }
-         outReal[outIdx] = s0;
-         outReal[outIdx + 1] = s1;
-         outReal[outIdx + 2] = s2;
-         outReal[outIdx + 3] = s3;
-         outIdx += 4;
-         i += 4;
-      }
       while( i <= endIdx ) {
-         sum = 0.0;
-         w = 0;
-         for( j = i - lookbackTotal; j <= i; j += 1 ) {
-            sum += weights[w] * (double)inReal[j];
-            w += 1;
+         oldIdx = i - lookbackTotal;
+         if( i + 3 <= endIdx && (double)inReal[oldIdx] != (double)inReal[i] && (double)inReal[oldIdx + 1] != (double)inReal[i + 1] && (double)inReal[oldIdx + 2] != (double)inReal[i + 2] && (double)inReal[oldIdx + 3] != (double)inReal[i + 3] ) {
+            oldIdx += halfPeriod - 1;
+            newIdx = i - halfPeriod + 1;
+            s0 = midWeight * (double)inReal[i - midOffset];
+            s1 = midWeight * (double)inReal[i - midOffset + 1];
+            s2 = midWeight * (double)inReal[i - midOffset + 2];
+            s3 = midWeight * (double)inReal[i - midOffset + 3];
+            a1 = (double)inReal[oldIdx + 1];
+            a2 = (double)inReal[oldIdx + 2];
+            a3 = (double)inReal[oldIdx + 3];
+            b0 = (double)inReal[newIdx];
+            b1 = (double)inReal[newIdx + 1];
+            b2 = (double)inReal[newIdx + 2];
+            for( j = 0; j < halfPeriod; j += 1 ) {
+               wj = weights[j];
+               a0 = (double)inReal[oldIdx - j];
+               b3 = (double)inReal[newIdx + 3 + j];
+               s0 += wj * (a0 + b0);
+               s1 += wj * (a1 + b1);
+               s2 += wj * (a2 + b2);
+               s3 += wj * (a3 + b3);
+               a3 = a2;
+               a2 = a1;
+               a1 = a0;
+               b0 = b1;
+               b1 = b2;
+               b2 = b3;
+            }
+            outReal[outIdx] = s0;
+            outReal[outIdx + 1] = s1;
+            outReal[outIdx + 2] = s2;
+            outReal[outIdx + 3] = s3;
+            outIdx += 4;
+            i += 4;
+         } else {
+            sum = midWeight * (double)inReal[i - midOffset];
+            newIdx = i - halfPeriod + 1;
+            for( j = 0; j < halfPeriod; j += 1 ) {
+               sum += weights[j] * ((double)inReal[oldIdx + halfPeriod - 1 - j] + (double)inReal[newIdx + j]);
+            }
+            if( (double)inReal[oldIdx] == (double)inReal[i] ) {
+               j = oldIdx + 1;
+               while( j < i && (double)inReal[j] == (double)inReal[i] ) {
+                  j += 1;
+               }
+               if( j == i ) {
+                  sum = (double)inReal[i];
+               }
+            }
+            outReal[outIdx] = sum;
+            outIdx += 1;
+            i += 1;
          }
-         outReal[outIdx] = sum;
-         outIdx += 1;
-         i += 1;
       }
       outNBElement = outIdx;
       outBegIdx = startIdx;
@@ -304,6 +393,7 @@ public partial class Core
    /// </para>
    /// <list type="bullet">
    /// <item><description>At period 1 the output copies the input. At period 2 it agrees with the two-bar simple moving average up to rounding.</description></item>
+   /// <item><description>When every price in the window is the same, the output is that price exactly.</description></item>
    /// <item><description>Some charting tools call this average SWMA. In TA-Lib, SWMA uses the fixed four-bar weights 1, 2, 2, 1.</description></item>
    /// </list>
    /// <para>
@@ -384,6 +474,7 @@ public partial class Core
    /// </para>
    /// <list type="bullet">
    /// <item><description>At period 1 the output copies the input. At period 2 it agrees with the two-bar simple moving average up to rounding.</description></item>
+   /// <item><description>When every price in the window is the same, the output is that price exactly.</description></item>
    /// <item><description>Some charting tools call this average SWMA. In TA-Lib, SWMA uses the fixed four-bar weights 1, 2, 2, 1.</description></item>
    /// </list>
    /// <para>
@@ -479,16 +570,18 @@ public partial class Core
    /// </remarks>
    public sealed class SinwmaStream
    {
+      internal double midWeight;
       internal double cur_outReal;
-      internal long outRangeBegIdx;
       internal int lookbackTotal;
-      internal int winPos_j;
-      internal int winCap_j;
-      internal double[] win_j_inReal = [];
+      internal int halfPeriod;
+      internal int midOffset;
+      internal int oldest;
       internal double[] cb_weights = [];
+      internal double[] cb_window = [];
       /* The bars before the range ends at the last index in the low 31 bits, below 0 at a
          period of 1: Update's fast path tests this alone. */
       internal int left;
+      internal int outRangeBegIdx;
 
       internal SinwmaStream() { }
 
@@ -504,7 +597,7 @@ public partial class Core
       /// <para>The last bar it can reach is <see cref="Core.IndexMax"/>; past that
       /// <c>Update</c> and <c>Advance</c> throw.</para>
       /// </remarks>
-      public OutRange OutRange => new OutRange((int) outRangeBegIdx, Core.IndexMax + 1 - (int) outRangeBegIdx - (left & 0x7FFFFFFF));
+      public OutRange OutRange => new OutRange(outRangeBegIdx, Core.IndexMax + 1 - outRangeBegIdx - (left & 0x7FFFFFFF));
 
       /// <summary>Count one bar this stream was not fed: <see cref="OutRange"/> advances by
       /// one and nothing else moves.</summary>
@@ -529,13 +622,15 @@ public partial class Core
       {
          this.left = other.left;
          this.outRangeBegIdx = other.outRangeBegIdx;
+         this.midWeight = other.midWeight;
          this.lookbackTotal = other.lookbackTotal;
-         this.winPos_j = other.winPos_j;
-         this.winCap_j = other.winCap_j;
-         this.win_j_inReal = new double[other.win_j_inReal.Length];
-         Array.Copy( other.win_j_inReal, this.win_j_inReal, other.win_j_inReal.Length );
+         this.halfPeriod = other.halfPeriod;
+         this.midOffset = other.midOffset;
+         this.oldest = other.oldest;
          this.cb_weights = new double[other.cb_weights.Length];
          Array.Copy( other.cb_weights, this.cb_weights, other.cb_weights.Length );
+         this.cb_window = new double[other.cb_window.Length];
+         Array.Copy( other.cb_window, this.cb_window, other.cb_window.Length );
          this.cur_outReal = other.cur_outReal;
       }
 
@@ -589,25 +684,30 @@ public partial class Core
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("SINWMA", "peek", nameof(inReal));
          SinwmaStream sp = this;
          double sum;
+         double newest;
          int j;
-         int w;
          double cur_outReal;
-         int pkSlot0;
-         double pkVal0;
-         int pkIdx0;
+         int oldest = sp.oldest;
          if( sp.left < 0 ) {
             cur_outReal = inReal;
             return cur_outReal ;
          }
-         pkSlot0 = sp.winPos_j;
-         pkVal0 = inReal;
-         sum = 0.0;
-         w = 0;
-         for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
-            pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
-            sum += sp.cb_weights[w] * ((pkIdx0 != pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0);
-            w += 1;
+         newest = inReal;
+         sum = sp.midWeight * sp.cb_window[oldest + sp.midOffset];
+         for( j = 0; j < sp.halfPeriod - 1; j += 1 ) {
+            sum += sp.cb_weights[j] * (sp.cb_window[oldest + sp.halfPeriod - 1 - j] + sp.cb_window[oldest + sp.midOffset + 1 + j]);
          }
+         sum += sp.cb_weights[sp.halfPeriod - 1] * (sp.cb_window[oldest] + newest);
+         if( sp.cb_window[oldest] == newest ) {
+            j = 1;
+            while( j < sp.lookbackTotal && sp.cb_window[oldest + j] == newest ) {
+               j += 1;
+            }
+            if( j == sp.lookbackTotal ) {
+               sum = newest;
+            }
+         }
+         oldest += 1;
          cur_outReal = sum;
          return cur_outReal;
       }
@@ -633,20 +733,30 @@ public partial class Core
    private static double SinwmaStepImpl( SinwmaStream sp, double inReal )
    {
       double sum;
+      double newest;
       int j;
-      int w;
-      sp.win_j_inReal[sp.winPos_j] = inReal;
-      sum = 0.0;
-      w = 0;
-      for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
-         sum += sp.cb_weights[w] * sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
-         w += 1;
+      newest = inReal;
+      sum = sp.midWeight * sp.cb_window[sp.oldest + sp.midOffset];
+      for( j = 0; j < sp.halfPeriod - 1; j += 1 ) {
+         sum += sp.cb_weights[j] * (sp.cb_window[sp.oldest + sp.halfPeriod - 1 - j] + sp.cb_window[sp.oldest + sp.midOffset + 1 + j]);
+      }
+      sum += sp.cb_weights[sp.halfPeriod - 1] * (sp.cb_window[sp.oldest] + newest);
+      if( sp.cb_window[sp.oldest] == newest ) {
+         j = 1;
+         while( j < sp.lookbackTotal && sp.cb_window[sp.oldest + j] == newest ) {
+            j += 1;
+         }
+         if( j == sp.lookbackTotal ) {
+            sum = newest;
+         }
+      }
+      sp.cb_window[sp.oldest] = newest;
+      sp.cb_window[sp.oldest + sp.lookbackTotal] = newest;
+      sp.oldest += 1;
+      if( sp.oldest >= sp.lookbackTotal ) {
+         sp.oldest = 0;
       }
       sp.cur_outReal = sum;
-      sp.winPos_j = sp.winPos_j + 1;
-      if( sp.winPos_j >= sp.winCap_j ) {
-         sp.winPos_j = 0;
-      }
       return sum;
    }
 
@@ -663,13 +773,19 @@ public partial class Core
       outNBElement = 0;
       double sum = 0;
       double norm;
+      double midWeight;
+      double newest = 0;
       int lookbackTotal;
+      int halfPeriod;
+      int midOffset;
       int outIdx;
       int i;
       int j;
-      int w = 0;
+      int oldest;
       double[] weights = [];
       int maxIdx_weights = 0;
+      double[] window = [];
+      int maxIdx_window = 0;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -691,11 +807,13 @@ public partial class Core
          if( historyLen < fillLb + 1 ) {
             return RetCode.InsufficientHistory;
          }
+         sp.midWeight = 0.0;
          sp.lookbackTotal = 0;
-         sp.winPos_j = 0;
-         sp.winCap_j = 1;
-         sp.win_j_inReal = new double[1];
+         sp.halfPeriod = 0;
+         sp.midOffset = 0;
+         sp.oldest = 0;
          sp.cb_weights = new double[1];
+         sp.cb_window = new double[1];
          outBegIdx = fillLb;
          outNBElement = historyLen - fillLb;
          if( outStride == 0 ) {
@@ -708,7 +826,10 @@ public partial class Core
          sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
          return RetCode.Success;
       }
-      /* Filled once and read as a plain array. */
+      /* Half of the symmetric kernel, the weight nearest the middle first. */
+      /* The bars before the current one, each stored twice, lookbackTotal apart:
+       * from `oldest` on they are contiguous, oldest first.
+       */
       lookbackTotal = optInTimePeriod - 1;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -718,29 +839,64 @@ public partial class Core
          outNBElement = 0;
          return RetCode.InsufficientHistory ;
       }
-      if( optInTimePeriod < 1 ) return RetCode.InternalError;
-      weights = new double[optInTimePeriod];
-      maxIdx_weights = (optInTimePeriod)-1;
-      /* Evaluate both halves independently before normalization. */
+      halfPeriod = optInTimePeriod / 2;
+      if( halfPeriod < 1 ) return RetCode.InternalError;
+      weights = new double[halfPeriod];
+      maxIdx_weights = (halfPeriod)-1;
+      if( 2 * lookbackTotal < 1 ) return RetCode.InternalError;
+      window = new double[2 * lookbackTotal];
+      maxIdx_window = (2 * lookbackTotal)-1;
       norm = 0.0;
-      for( j = 0; j < optInTimePeriod; j += 1 ) {
-         weights[j] = Math.Sin((double)(j + 1) * 3.141592653589793 / (double)(optInTimePeriod + 1));
+      for( j = 0; j < halfPeriod; j += 1 ) {
+         weights[j] = Math.Sin((double)(halfPeriod - j) * 3.141592653589793 / (double)(optInTimePeriod + 1));
          norm += weights[j];
       }
-      for( j = 0; j < optInTimePeriod; j += 1 ) {
+      norm = norm + norm;
+      if( optInTimePeriod % 2 == 1 ) {
+         norm += 1.0;
+      }
+      for( j = 0; j < halfPeriod; j += 1 ) {
          weights[j] = weights[j] / norm;
       }
-      /* Weight 0 is the oldest bar. Each output is written after its window is
-       * read, and the next window starts past it, so outReal may alias inReal.
+      midWeight = 0.0;
+      if( optInTimePeriod % 2 == 1 ) {
+         midWeight = 1.0 / norm;
+      }
+      /* The pairs go from the middle out: a stream then reads the bar it stored
+       * last at the end of the sum, where the wait for that store costs nothing.
+       * A window of one price outputs that price, which the rounded sum can miss
+       * by a last digit; only a window that starts and ends on one price is
+       * checked for it.
        */
+      midOffset = lookbackTotal / 2;
+      for( j = 0; j < lookbackTotal; j += 1 ) {
+         window[j] = inReal[startIdx - lookbackTotal + j];
+         window[j + lookbackTotal] = inReal[startIdx - lookbackTotal + j];
+      }
+      oldest = 0;
       outIdx = 0;
       i = startIdx;
       while( i <= endIdx ) {
-         sum = 0.0;
-         w = 0;
-         for( j = i - lookbackTotal; j <= i; j += 1 ) {
-            sum += weights[w] * inReal[j];
-            w += 1;
+         newest = inReal[i];
+         sum = midWeight * window[oldest + midOffset];
+         for( j = 0; j < halfPeriod - 1; j += 1 ) {
+            sum += weights[j] * (window[oldest + halfPeriod - 1 - j] + window[oldest + midOffset + 1 + j]);
+         }
+         sum += weights[halfPeriod - 1] * (window[oldest] + newest);
+         if( window[oldest] == newest ) {
+            j = 1;
+            while( j < lookbackTotal && window[oldest + j] == newest ) {
+               j += 1;
+            }
+            if( j == lookbackTotal ) {
+               sum = newest;
+            }
+         }
+         window[oldest] = newest;
+         window[oldest + lookbackTotal] = newest;
+         oldest += 1;
+         if( oldest >= lookbackTotal ) {
+            oldest = 0;
          }
          outReal[outIdx * outStride] = sum;
          outIdx += 1;
@@ -749,21 +905,21 @@ public partial class Core
       outNBElement = outIdx;
       outBegIdx = startIdx;
       /* Capture the live batch state into the handle. */
-      int cap_j = (int)(lookbackTotal + 1);
-      if( cap_j < 1 || cap_j > historyLen ) {
-         return RetCode.InternalError;
-      }
-      double[] capWin_j_inReal = new double[cap_j];
-      inReal.Slice(historyLen - cap_j, cap_j).CopyTo(capWin_j_inReal);
       int capCb_weights = maxIdx_weights + 1;
       if( capCb_weights > historyLen + 1 ) {
          return RetCode.InternalError;
       }
+      int capCb_window = maxIdx_window + 1;
+      if( capCb_window / 2 > historyLen + 1 ) {
+         return RetCode.InternalError;
+      }
+      sp.midWeight = midWeight;
       sp.lookbackTotal = lookbackTotal;
-      sp.winPos_j = 0;
-      sp.winCap_j = cap_j;
-      sp.win_j_inReal = capWin_j_inReal;
+      sp.halfPeriod = halfPeriod;
+      sp.midOffset = midOffset;
+      sp.oldest = oldest;
       sp.cb_weights = weights;
+      sp.cb_window = window;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
       return RetCode.Success;
    }
@@ -774,7 +930,7 @@ public partial class Core
       SinwmaStream sp = new SinwmaStream();
       RetCode retCode = SinwmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, out outBegIdx, out outNBElement, outReal, 1);
       sp.outRangeBegIdx = outBegIdx;
-      sp.left = (optInTimePeriod == 1 ? int.MinValue : 0) + Core.IndexMax + 1 - (int) sp.outRangeBegIdx - outNBElement;
+      sp.left = (optInTimePeriod == 1 ? int.MinValue : 0) + Core.IndexMax + 1 - sp.outRangeBegIdx - outNBElement;
       if( retCode == RetCode.Success ) {
          return sp;
       }
@@ -791,7 +947,7 @@ public partial class Core
       double[] sink_outReal = new double[1];
       RetCode retCode = SinwmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, out int outBegIdx, out int outNBElement, sink_outReal, 0);
       sp.outRangeBegIdx = outBegIdx;
-      sp.left = (optInTimePeriod == 1 ? int.MinValue : 0) + Core.IndexMax + 1 - (int) sp.outRangeBegIdx - outNBElement;
+      sp.left = (optInTimePeriod == 1 ? int.MinValue : 0) + Core.IndexMax + 1 - sp.outRangeBegIdx - outNBElement;
       if( retCode == RetCode.Success ) {
          return sp;
       }

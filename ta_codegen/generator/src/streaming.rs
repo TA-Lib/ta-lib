@@ -294,6 +294,18 @@ pub struct CircState {
     pub layout: CircBufLayout,
     /// Some `CIRCBUF_INIT` sizes it at run time, so the storage can be on the heap.
     pub runtime_init: bool,
+    /// Every runtime size is `2*E`: each bar is stored twice, so the storage
+    /// holds half as many bars as it has slots.
+    pub doubled: bool,
+}
+
+impl CircState {
+    /// `slots`, a slot count, as the number of bars it holds: what Open's
+    /// check compares with the history.
+    #[must_use]
+    pub fn bars(&self, slots: &str) -> String {
+        if self.doubled { format!("{slots} / 2") } else { slots.to_string() }
+    }
 }
 
 /// A cursor-parity branch carried as stream state — the general handle for a
@@ -6812,11 +6824,14 @@ fn collect_circ_prologs(stmts: &[Statement], out: &mut Vec<CircState>) {
                         id: id.clone(),
                         layout: layout.clone(),
                         runtime_init: false,
+                        doubled: false,
                     });
                 }
             }
-            Statement::CircBuf(CircBuf::Init { id, .. }) => {
+            Statement::CircBuf(CircBuf::Init { id, size, .. }) => {
                 if let Some(c) = out.iter_mut().find(|c| c.id == *id) {
+                    let twice = matches!(size, Expr::BinOp(l, BinOp::Mul, _) if matches!(l.as_ref(), Expr::IntLiteral(2)));
+                    c.doubled = twice && (c.doubled || !c.runtime_init);
                     c.runtime_init = true;
                 }
             }
