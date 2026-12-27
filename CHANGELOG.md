@@ -47,7 +47,7 @@ Values move in the last digits, from floating-point re-ordering (#692):
 
 SMA and EMA use a faster running arithmetic, so values also move in the last digits (#690):
 - SMA, AC, ACCBANDS, ADR, AO, APO, BBANDS, BBW, DOSC, DPO, KST, MA, MAVP, PERCENTB, PPO, PVO,
-  QSTICK, RVOL, VWMA and WAVETREND. More accurate on long series.
+  QSTICK, RVOL, SQZMOM, VWMA and WAVETREND. More accurate on long series.
 - EMA, EFI, KC, TEMA, TRIX, TSI and ZLEMA.
 - With an MAType set to `TA_MAType_SMA`, `TA_MAType_EMA`, `TA_MAType_TEMA` or `TA_MAType_ZLEMA`:
   the functions listed above for WMA. APO, PPO, PVO and MACDEXT are unchanged at `TA_MAType_EMA`.
