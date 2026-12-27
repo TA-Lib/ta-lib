@@ -208,8 +208,8 @@ func (c *Core) SWAK_HP(startIdx, endIdx int, inReal []float64, optInTimePeriod i
 // A stream belongs to one goroutine; [SWAK_HPStream.Clone] forks it.
 type SWAK_HPStream struct {
 	x1             float64
-	outRangeBegIdx int
-	outRangeCount  int
+	outRangeBegIdx int32
+	outRangeCount  int32
 	c0             float64
 	a1             float64
 	y1             float64
@@ -220,7 +220,7 @@ type SWAK_HPStream struct {
 // reports them over the same bars; each Update and each Advance adds one to
 // NBElement.
 func (sp *SWAK_HPStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -366,8 +366,8 @@ func (c *Core) swakHpOpenAndFillInternal(inReal []float64, startIdx, optInTimePe
 	if retCode := c.swakHpOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -378,8 +378,8 @@ func (c *Core) swakHpOpenInternal(inReal []float64, startIdx, optInTimePeriod in
 	if retCode := c.swakHpOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

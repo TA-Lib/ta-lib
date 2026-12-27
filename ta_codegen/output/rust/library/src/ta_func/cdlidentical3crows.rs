@@ -1524,7 +1524,7 @@ pub struct Cdlidentical3crowsStream {
     cs_shadow_very_short: CandleSetting,
     state: Cdlidentical3crowsStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -1539,23 +1539,25 @@ struct Cdlidentical3crowsStreamState {
     lag2_inLow: f64,
     lag1_inClose: f64,
     lag2_inClose: f64,
-    ringPos_EqualTrailingIdx: usize,
-    ShadowVeryShortPeriodTotal: [f64; 3 as usize],
-    ringCap_EqualTrailingIdx: usize,
-    EqualPeriodTotal: [f64; 3 as usize],
-    ringLag_EqualTrailingIdx: usize,
-    ShadowVeryShortPeriodTotalRange1: f64,
     ring_EqualTrailingIdx_derived: Box<[f64]>,
-    ShadowVeryShortPeriodTotalTrailRange1: f64,
-    ringPos_ShadowVeryShortTrailingIdx: usize,
-    ShadowVeryShortPeriodTotalRange2: f64,
-    ringCap_ShadowVeryShortTrailingIdx: usize,
-    ShadowVeryShortPeriodTotalTrailRange2: f64,
+    ShadowVeryShortPeriodTotal: [f64; 3 as usize],
     ring_ShadowVeryShortTrailingIdx_derived: Box<[f64]>,
-    EqualPeriodTotalRange2: f64,
-    _pad0: u64,
-    EqualPeriodTotalTrailRange2: f64,
+    EqualPeriodTotal: [f64; 3 as usize],
+    ringPos_EqualTrailingIdx: u32,
+    ringCap_EqualTrailingIdx: u32,
+    ShadowVeryShortPeriodTotalRange1: f64,
+    ringPos_ShadowVeryShortTrailingIdx: u32,
+    ringCap_ShadowVeryShortTrailingIdx: u32,
+    ShadowVeryShortPeriodTotalTrailRange1: f64,
+    ringLag_EqualTrailingIdx: u32,
     cur_outInteger: i32,
+    ShadowVeryShortPeriodTotalRange2: f64,
+    _pad0: u64,
+    ShadowVeryShortPeriodTotalTrailRange2: f64,
+    _pad1: u64,
+    EqualPeriodTotalRange2: f64,
+    _pad2: u64,
+    EqualPeriodTotalTrailRange2: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -1577,12 +1579,12 @@ struct Cdlidentical3crowsStreamState {
     lag2_inLow: f64,
     lag1_inClose: f64,
     lag2_inClose: f64,
-    ringPos_EqualTrailingIdx: usize,
-    ringCap_EqualTrailingIdx: usize,
-    ringLag_EqualTrailingIdx: usize,
+    ringPos_EqualTrailingIdx: u32,
+    ringCap_EqualTrailingIdx: u32,
+    ringLag_EqualTrailingIdx: u32,
     ring_EqualTrailingIdx_derived: Box<[f64]>,
-    ringPos_ShadowVeryShortTrailingIdx: usize,
-    ringCap_ShadowVeryShortTrailingIdx: usize,
+    ringPos_ShadowVeryShortTrailingIdx: u32,
+    ringCap_ShadowVeryShortTrailingIdx: u32,
     ring_ShadowVeryShortTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
@@ -1618,7 +1620,7 @@ impl Core {
                 _candlerange_0 = 0.0;
             }
         }
-        sp.ring_EqualTrailingIdx_derived[sp.ringPos_EqualTrailingIdx] = _candlerange_0;
+        sp.ring_EqualTrailingIdx_derived[sp.ringPos_EqualTrailingIdx as usize] = _candlerange_0;
         if sp.ringCap_ShadowVeryShortTrailingIdx == 0 {
             let _candlerange_1: f64;
             match ShadowVeryShort_rangeType {
@@ -1676,7 +1678,7 @@ impl Core {
             }
         }
         ShadowVeryShortPeriodTotalRange0 = _candlerange_2;
-        ShadowVeryShortPeriodTotalTrailRange0 = sp.ring_ShadowVeryShortTrailingIdx_derived[sp.ringPos_ShadowVeryShortTrailingIdx];
+        ShadowVeryShortPeriodTotalTrailRange0 = sp.ring_ShadowVeryShortTrailingIdx_derived[sp.ringPos_ShadowVeryShortTrailingIdx as usize];
         sp.ShadowVeryShortPeriodTotal[2] = sp.ShadowVeryShortPeriodTotal[2] + (sp.ShadowVeryShortPeriodTotalRange2 - sp.ShadowVeryShortPeriodTotalTrailRange2);
         sp.ShadowVeryShortPeriodTotal[1] = sp.ShadowVeryShortPeriodTotal[1] + (sp.ShadowVeryShortPeriodTotalRange1 - sp.ShadowVeryShortPeriodTotalTrailRange1);
         sp.ShadowVeryShortPeriodTotal[0] = sp.ShadowVeryShortPeriodTotal[0] + (ShadowVeryShortPeriodTotalRange0 - ShadowVeryShortPeriodTotalTrailRange0);
@@ -1700,7 +1702,7 @@ impl Core {
             }
         }
         EqualPeriodTotalRange1 = _candlerange_3;
-        EqualPeriodTotalTrailRange1 = sp.ring_EqualTrailingIdx_derived[((sp.ringPos_EqualTrailingIdx + sp.ringCap_EqualTrailingIdx - sp.ringLag_EqualTrailingIdx - 1) % sp.ringCap_EqualTrailingIdx) as usize];
+        EqualPeriodTotalTrailRange1 = sp.ring_EqualTrailingIdx_derived[(((sp.ringPos_EqualTrailingIdx as usize) + (sp.ringCap_EqualTrailingIdx as usize) - (sp.ringLag_EqualTrailingIdx as usize) - 1) % (sp.ringCap_EqualTrailingIdx as usize)) as usize];
         sp.EqualPeriodTotal[2] = sp.EqualPeriodTotal[2] + (sp.EqualPeriodTotalRange2 - sp.EqualPeriodTotalTrailRange2);
         sp.EqualPeriodTotal[1] = sp.EqualPeriodTotal[1] + (EqualPeriodTotalRange1 - EqualPeriodTotalTrailRange1);
         sp.EqualPeriodTotalRange2 = EqualPeriodTotalRange1;
@@ -1714,19 +1716,19 @@ impl Core {
         sp.lag1_inLow = inLow;
         sp.lag2_inClose = sp.lag1_inClose;
         sp.lag1_inClose = inClose;
-        ringPosL_EqualTrailingIdx = sp.ringPos_EqualTrailingIdx;
+        ringPosL_EqualTrailingIdx = sp.ringPos_EqualTrailingIdx as usize;
         ringPosL_EqualTrailingIdx = ringPosL_EqualTrailingIdx + 1;
-        if ringPosL_EqualTrailingIdx >= sp.ringCap_EqualTrailingIdx {
+        if ringPosL_EqualTrailingIdx >= (sp.ringCap_EqualTrailingIdx as usize) {
             ringPosL_EqualTrailingIdx = 0;
         }
-        sp.ringPos_EqualTrailingIdx = ringPosL_EqualTrailingIdx;
-        ringPosL_ShadowVeryShortTrailingIdx = sp.ringPos_ShadowVeryShortTrailingIdx;
+        sp.ringPos_EqualTrailingIdx = ringPosL_EqualTrailingIdx as u32;
+        ringPosL_ShadowVeryShortTrailingIdx = sp.ringPos_ShadowVeryShortTrailingIdx as usize;
         sp.ring_ShadowVeryShortTrailingIdx_derived[ringPosL_ShadowVeryShortTrailingIdx] = ShadowVeryShortPeriodTotalRange0;
         ringPosL_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx + 1;
-        if ringPosL_ShadowVeryShortTrailingIdx >= sp.ringCap_ShadowVeryShortTrailingIdx {
+        if ringPosL_ShadowVeryShortTrailingIdx >= (sp.ringCap_ShadowVeryShortTrailingIdx as usize) {
             ringPosL_ShadowVeryShortTrailingIdx = 0;
         }
-        sp.ringPos_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx;
+        sp.ringPos_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx as u32;
         *outInteger
     }
 
@@ -2441,17 +2443,21 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
-                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
-                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
+                ringPos_EqualTrailingIdx: (historyLen % cap_EqualTrailingIdx as usize) as u32,
+                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as u32,
+                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as u32,
                 ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowVeryShortTrailingIdx: 0_usize,
-                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
+                ringPos_ShadowVeryShortTrailingIdx: 0,
+                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as u32,
                 ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad2: 0,
             };
-            Ok(Cdlidentical3crowsStream { cs_equal: self.candle_settings.equal, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(Cdlidentical3crowsStream { cs_equal: self.candle_settings.equal, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -3089,17 +3095,21 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
-                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
-                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
+                ringPos_EqualTrailingIdx: (historyLen % cap_EqualTrailingIdx as usize) as u32,
+                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as u32,
+                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as u32,
                 ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowVeryShortTrailingIdx: 0_usize,
-                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
+                ringPos_ShadowVeryShortTrailingIdx: 0,
+                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as u32,
                 ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad2: 0,
             };
-            Ok(Cdlidentical3crowsStream { cs_equal: self.candle_settings.equal, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(Cdlidentical3crowsStream { cs_equal: self.candle_settings.equal, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -3821,17 +3831,21 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
-                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
-                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
+                ringPos_EqualTrailingIdx: (historyLen % cap_EqualTrailingIdx as usize) as u32,
+                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as u32,
+                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as u32,
                 ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowVeryShortTrailingIdx: 0_usize,
-                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
+                ringPos_ShadowVeryShortTrailingIdx: 0,
+                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as u32,
                 ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad2: 0,
             };
-            Ok(Cdlidentical3crowsStream { cs_equal: self.candle_settings.equal, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(Cdlidentical3crowsStream { cs_equal: self.candle_settings.equal, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -4502,17 +4516,21 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
-                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
-                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
+                ringPos_EqualTrailingIdx: (historyLen % cap_EqualTrailingIdx as usize) as u32,
+                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as u32,
+                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as u32,
                 ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowVeryShortTrailingIdx: 0_usize,
-                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
+                ringPos_ShadowVeryShortTrailingIdx: 0,
+                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as u32,
                 ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad2: 0,
             };
-            Ok(Cdlidentical3crowsStream { cs_equal: self.candle_settings.equal, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(Cdlidentical3crowsStream { cs_equal: self.candle_settings.equal, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -4659,7 +4677,7 @@ impl Cdlidentical3crowsStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CDLIDENTICAL3CROWS_Update")]
     pub fn update(&mut self, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> Result<i32, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -4749,7 +4767,7 @@ impl Cdlidentical3crowsStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CDLIDENTICAL3CROWS_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -4767,7 +4785,7 @@ impl Cdlidentical3crowsStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CDLIDENTICAL3CROWS_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

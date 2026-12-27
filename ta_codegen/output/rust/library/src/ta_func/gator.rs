@@ -658,7 +658,7 @@ impl Core {
 pub struct GatorStream {
     state: GatorStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -673,18 +673,18 @@ struct GatorStreamState {
     lateLowerBeta: f64,
     nowLowerAlpha: f64,
     nowLowerBeta: f64,
-    ringPos_lateLowerIdx: usize,
-    lateUpper: f64,
-    ringCap_lateLowerIdx: usize,
-    nowUpper: f64,
     ring_lateLowerIdx_derived: Box<[f64]>,
+    lateUpper: f64,
+    ring_lateUpperIdx_derived: Box<[f64]>,
+    nowUpper: f64,
+    ringCap_lateLowerIdx: u32,
+    ringCap_lateUpperIdx: u32,
     lateLower: f64,
-    ringPos_lateUpperIdx: usize,
+    ringPos_lateLowerIdx: u32,
     nowLower: f64,
-    ringCap_lateUpperIdx: usize,
+    ringPos_lateUpperIdx: u32,
     cur_outUpper: f64,
     cur_outLower: f64,
-    ring_lateUpperIdx_derived: Box<[f64]>,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -702,11 +702,11 @@ struct GatorStreamState {
     nowLower: f64,
     nowLowerAlpha: f64,
     nowLowerBeta: f64,
-    ringPos_lateLowerIdx: usize,
-    ringCap_lateLowerIdx: usize,
+    ringPos_lateLowerIdx: u32,
+    ringCap_lateLowerIdx: u32,
     ring_lateLowerIdx_derived: Box<[f64]>,
-    ringPos_lateUpperIdx: usize,
-    ringCap_lateUpperIdx: usize,
+    ringPos_lateUpperIdx: u32,
+    ringCap_lateUpperIdx: u32,
     ring_lateUpperIdx_derived: Box<[f64]>,
     cur_outUpper: f64,
     cur_outLower: f64,
@@ -730,9 +730,9 @@ impl Core {
         if sp.ringCap_lateUpperIdx == 0 {
             sp.ring_lateUpperIdx_derived[0] = (inHigh + inLow) / 2.0;
         }
-        medianPrice = sp.ring_lateUpperIdx_derived[sp.ringPos_lateUpperIdx];
+        medianPrice = sp.ring_lateUpperIdx_derived[sp.ringPos_lateUpperIdx as usize];
         sp.lateUpper = fmadd!(sp.lateUpperBeta, sp.lateUpper, sp.lateUpperAlpha * medianPrice);
-        medianPrice = sp.ring_lateLowerIdx_derived[sp.ringPos_lateLowerIdx];
+        medianPrice = sp.ring_lateLowerIdx_derived[sp.ringPos_lateLowerIdx as usize];
         sp.lateLower = fmadd!(sp.lateLowerBeta, sp.lateLower, sp.lateLowerAlpha * medianPrice);
         medianPrice = (inHigh + inLow) / 2.0;
         sp.nowUpper = fmadd!(sp.nowUpperBeta, sp.nowUpper, sp.nowUpperAlpha * medianPrice);
@@ -743,20 +743,20 @@ impl Core {
         *outLower = if spread < negSpread { spread } else { negSpread };
         sp.cur_outUpper = *outUpper;
         sp.cur_outLower = *outLower;
-        ringPosL_lateLowerIdx = sp.ringPos_lateLowerIdx;
+        ringPosL_lateLowerIdx = sp.ringPos_lateLowerIdx as usize;
         sp.ring_lateLowerIdx_derived[ringPosL_lateLowerIdx] = medianPrice;
         ringPosL_lateLowerIdx = ringPosL_lateLowerIdx + 1;
-        if ringPosL_lateLowerIdx >= sp.ringCap_lateLowerIdx {
+        if ringPosL_lateLowerIdx >= (sp.ringCap_lateLowerIdx as usize) {
             ringPosL_lateLowerIdx = 0;
         }
-        sp.ringPos_lateLowerIdx = ringPosL_lateLowerIdx;
-        ringPosL_lateUpperIdx = sp.ringPos_lateUpperIdx;
+        sp.ringPos_lateLowerIdx = ringPosL_lateLowerIdx as u32;
+        ringPosL_lateUpperIdx = sp.ringPos_lateUpperIdx as usize;
         sp.ring_lateUpperIdx_derived[ringPosL_lateUpperIdx] = medianPrice;
         ringPosL_lateUpperIdx = ringPosL_lateUpperIdx + 1;
-        if ringPosL_lateUpperIdx >= sp.ringCap_lateUpperIdx {
+        if ringPosL_lateUpperIdx >= (sp.ringCap_lateUpperIdx as usize) {
             ringPosL_lateUpperIdx = 0;
         }
-        sp.ringPos_lateUpperIdx = ringPosL_lateUpperIdx;
+        sp.ringPos_lateUpperIdx = ringPosL_lateUpperIdx as u32;
         (*outUpper, *outLower)
     }
 
@@ -1047,14 +1047,14 @@ impl Core {
             nowLowerBeta,
             cur_outUpper: outUpper[(*outNBElement - 1) * outStride],
             cur_outLower: outLower[(*outNBElement - 1) * outStride],
-            ringPos_lateLowerIdx: 0_usize,
-            ringCap_lateLowerIdx: cap_lateLowerIdx as usize,
+            ringPos_lateLowerIdx: 0,
+            ringCap_lateLowerIdx: cap_lateLowerIdx as u32,
             ring_lateLowerIdx_derived: ring_lateLowerIdx_derived.into_boxed_slice(),
-            ringPos_lateUpperIdx: 0_usize,
-            ringCap_lateUpperIdx: cap_lateUpperIdx as usize,
+            ringPos_lateUpperIdx: 0,
+            ringCap_lateUpperIdx: cap_lateUpperIdx as u32,
             ring_lateUpperIdx_derived: ring_lateUpperIdx_derived.into_boxed_slice(),
         };
-        Ok(GatorStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(GatorStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::gator_open`] (composition seam).
@@ -1212,7 +1212,7 @@ impl GatorStream {
 
     #[inline(always)]
     fn update_scalar(&mut self, inHigh: f64, inLow: f64) -> Result<(f64, f64), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() {
@@ -1265,9 +1265,9 @@ impl GatorStream {
                 pkSlot1 = 0;
                 pkVal1 = (inHigh + inLow) / 2.0;
             }
-            medianPrice = if (sp.ringPos_lateUpperIdx as usize) != pkSlot1 { sp.ring_lateUpperIdx_derived[sp.ringPos_lateUpperIdx] } else { pkVal1 };
+            medianPrice = if (sp.ringPos_lateUpperIdx as usize) != pkSlot1 { sp.ring_lateUpperIdx_derived[sp.ringPos_lateUpperIdx as usize] } else { pkVal1 };
             lateUpper = fmadd!(sp.lateUpperBeta, lateUpper, sp.lateUpperAlpha * medianPrice);
-            medianPrice = if (sp.ringPos_lateLowerIdx as usize) != pkSlot0 { sp.ring_lateLowerIdx_derived[sp.ringPos_lateLowerIdx] } else { pkVal0 };
+            medianPrice = if (sp.ringPos_lateLowerIdx as usize) != pkSlot0 { sp.ring_lateLowerIdx_derived[sp.ringPos_lateLowerIdx as usize] } else { pkVal0 };
             lateLower = fmadd!(sp.lateLowerBeta, lateLower, sp.lateLowerAlpha * medianPrice);
             medianPrice = (inHigh + inLow) / 2.0;
             nowUpper = fmadd!(sp.nowUpperBeta, nowUpper, sp.nowUpperAlpha * medianPrice);
@@ -1307,7 +1307,7 @@ impl GatorStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_GATOR_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1325,7 +1325,7 @@ impl GatorStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_GATOR_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

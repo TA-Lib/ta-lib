@@ -492,10 +492,10 @@ impl Core {
 pub struct AoStream {
     state: AoStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
     /// The first `out.count` `update` cannot take its fast path at: the step
     /// to it lands on a re-sum, or it is the ceiling.
-    next_event: usize,
+    next_event: u32,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -503,19 +503,19 @@ pub struct AoStream {
 #[derive(Debug, Clone)]
 struct AoStreamState {
     sumFast: f64,
-    fastIntervalMask: usize,
-    sumSlow: f64,
-    slowIntervalMask: usize,
-    cur_outReal: f64,
-    advancedCount: usize,
-    ringPos_trailingFastIdx: usize,
-    ringCap_trailingFastIdx: usize,
     ring_trailingFastIdx_derived: Box<[f64]>,
-    ringPos_trailingSlowIdx: usize,
-    ringCap_trailingSlowIdx: usize,
+    sumSlow: f64,
     ring_trailingSlowIdx_derived: Box<[f64]>,
+    cur_outReal: f64,
     optInFastPeriod: i32,
     optInSlowPeriod: i32,
+    fastIntervalMask: u32,
+    slowIntervalMask: u32,
+    advancedCount: u32,
+    ringPos_trailingFastIdx: u32,
+    ringCap_trailingFastIdx: u32,
+    ringPos_trailingSlowIdx: u32,
+    ringCap_trailingSlowIdx: u32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -525,14 +525,14 @@ struct AoStreamState {
     optInSlowPeriod: i32,
     sumFast: f64,
     sumSlow: f64,
-    fastIntervalMask: usize,
-    slowIntervalMask: usize,
-    advancedCount: usize,
-    ringPos_trailingFastIdx: usize,
-    ringCap_trailingFastIdx: usize,
+    fastIntervalMask: u32,
+    slowIntervalMask: u32,
+    advancedCount: u32,
+    ringPos_trailingFastIdx: u32,
+    ringCap_trailingFastIdx: u32,
     ring_trailingFastIdx_derived: Box<[f64]>,
-    ringPos_trailingSlowIdx: usize,
-    ringCap_trailingSlowIdx: usize,
+    ringPos_trailingSlowIdx: u32,
+    ringCap_trailingSlowIdx: u32,
     ring_trailingSlowIdx_derived: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -550,11 +550,11 @@ impl Core {
         t0 = 0.0;
         t1 = 0.0;
         t2 = 0.0;
-        t3 = sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx];
+        t3 = sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx as usize];
         // for( j = sp.optInFastPeriod - 1; j >= 1; j -= 1 )
         j = (sp.optInFastPeriod - 1) as usize;
         loop {
-            tempReal = t0 + sp.ring_trailingFastIdx_derived[(if sp.ringPos_trailingFastIdx + sp.ringCap_trailingFastIdx - j >= sp.ringCap_trailingFastIdx { sp.ringPos_trailingFastIdx + sp.ringCap_trailingFastIdx - j - sp.ringCap_trailingFastIdx } else { sp.ringPos_trailingFastIdx + sp.ringCap_trailingFastIdx - j }) as usize];
+            tempReal = t0 + sp.ring_trailingFastIdx_derived[(if (sp.ringPos_trailingFastIdx as usize) + (sp.ringCap_trailingFastIdx as usize) - j >= (sp.ringCap_trailingFastIdx as usize) { (sp.ringPos_trailingFastIdx as usize) + (sp.ringCap_trailingFastIdx as usize) - j - (sp.ringCap_trailingFastIdx as usize) } else { (sp.ringPos_trailingFastIdx as usize) + (sp.ringCap_trailingFastIdx as usize) - j }) as usize];
             t0 = t1;
             t1 = t2;
             t2 = t3;
@@ -577,11 +577,11 @@ impl Core {
         t0 = 0.0;
         t1 = 0.0;
         t2 = 0.0;
-        t3 = sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx];
+        t3 = sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx as usize];
         // for( k = sp.optInSlowPeriod - 1; k >= 1; k -= 1 )
         k = (sp.optInSlowPeriod - 1) as usize;
         loop {
-            tempReal = t0 + sp.ring_trailingSlowIdx_derived[(if sp.ringPos_trailingSlowIdx + sp.ringCap_trailingSlowIdx - k >= sp.ringCap_trailingSlowIdx { sp.ringPos_trailingSlowIdx + sp.ringCap_trailingSlowIdx - k - sp.ringCap_trailingSlowIdx } else { sp.ringPos_trailingSlowIdx + sp.ringCap_trailingSlowIdx - k }) as usize];
+            tempReal = t0 + sp.ring_trailingSlowIdx_derived[(if (sp.ringPos_trailingSlowIdx as usize) + (sp.ringCap_trailingSlowIdx as usize) - k >= (sp.ringCap_trailingSlowIdx as usize) { (sp.ringPos_trailingSlowIdx as usize) + (sp.ringCap_trailingSlowIdx as usize) - k - (sp.ringCap_trailingSlowIdx as usize) } else { (sp.ringPos_trailingSlowIdx as usize) + (sp.ringCap_trailingSlowIdx as usize) - k }) as usize];
             t0 = t1;
             t1 = t2;
             t2 = t3;
@@ -603,28 +603,28 @@ impl Core {
         let mut ringCapL_trailingFastIdx: usize = 0_usize;
         let mut ringCapL_trailingSlowIdx: usize = 0_usize;
         medianPrice = (inHigh + inLow) / 2.0;
-        fast = sp.sumFast + (medianPrice - sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx]);
-        slow = sp.sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx]);
+        fast = sp.sumFast + (medianPrice - sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx as usize]);
+        slow = sp.sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx as usize]);
         sp.sumFast = fast;
         sp.sumSlow = slow;
         *outReal = fast / (sp.optInFastPeriod as f64) - slow / (sp.optInSlowPeriod as f64);
         sp.cur_outReal = *outReal;
-        ringCapL_trailingFastIdx = sp.ringCap_trailingFastIdx;
-        ringPosL_trailingFastIdx = sp.ringPos_trailingFastIdx;
+        ringCapL_trailingFastIdx = sp.ringCap_trailingFastIdx as usize;
+        ringPosL_trailingFastIdx = sp.ringPos_trailingFastIdx as usize;
         sp.ring_trailingFastIdx_derived[ringPosL_trailingFastIdx] = medianPrice;
         ringPosL_trailingFastIdx = ringPosL_trailingFastIdx + 1;
         if ringPosL_trailingFastIdx >= ringCapL_trailingFastIdx {
             ringPosL_trailingFastIdx = 0;
         }
-        sp.ringPos_trailingFastIdx = ringPosL_trailingFastIdx;
-        ringCapL_trailingSlowIdx = sp.ringCap_trailingSlowIdx;
-        ringPosL_trailingSlowIdx = sp.ringPos_trailingSlowIdx;
+        sp.ringPos_trailingFastIdx = ringPosL_trailingFastIdx as u32;
+        ringCapL_trailingSlowIdx = sp.ringCap_trailingSlowIdx as usize;
+        ringPosL_trailingSlowIdx = sp.ringPos_trailingSlowIdx as usize;
         sp.ring_trailingSlowIdx_derived[ringPosL_trailingSlowIdx] = medianPrice;
         ringPosL_trailingSlowIdx = ringPosL_trailingSlowIdx + 1;
         if ringPosL_trailingSlowIdx >= ringCapL_trailingSlowIdx {
             ringPosL_trailingSlowIdx = 0;
         }
-        sp.ringPos_trailingSlowIdx = ringPosL_trailingSlowIdx;
+        sp.ringPos_trailingSlowIdx = ringPosL_trailingSlowIdx as u32;
         *outReal
     }
 
@@ -810,15 +810,15 @@ impl Core {
             optInSlowPeriod,
             sumFast,
             sumSlow,
-            fastIntervalMask: fastInterval - 1,
-            slowIntervalMask: slowInterval - 1,
+            fastIntervalMask: (fastInterval - 1) as u32,
+            slowIntervalMask: (slowInterval - 1) as u32,
             advancedCount: 0,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            ringPos_trailingFastIdx: 0_usize,
-            ringCap_trailingFastIdx: cap_trailingFastIdx as usize,
+            ringPos_trailingFastIdx: 0,
+            ringCap_trailingFastIdx: cap_trailingFastIdx as u32,
             ring_trailingFastIdx_derived: ring_trailingFastIdx_derived.into_boxed_slice(),
-            ringPos_trailingSlowIdx: 0_usize,
-            ringCap_trailingSlowIdx: cap_trailingSlowIdx as usize,
+            ringPos_trailingSlowIdx: 0,
+            ringCap_trailingSlowIdx: cap_trailingSlowIdx as u32,
             ring_trailingSlowIdx_derived: ring_trailingSlowIdx_derived.into_boxed_slice(),
         };
         Ok(AoStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
@@ -998,8 +998,8 @@ impl AoStream {
             let sumFast = sp.sumFast;
             let sumSlow = sp.sumSlow;
             medianPrice = (inHigh + inLow) / 2.0;
-            fast = sumFast + (medianPrice - sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx]);
-            slow = sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx]);
+            fast = sumFast + (medianPrice - sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx as usize]);
+            slow = sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx as usize]);
             *outReal = fast / (sp.optInFastPeriod as f64) - slow / (sp.optInSlowPeriod as f64);
         }
         Ok(outReal)
@@ -1032,7 +1032,7 @@ impl AoStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_AO_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1050,19 +1050,19 @@ impl AoStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_AO_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
         self.state.advancedCount += 1;
-        if self.out.beg_idx + self.next_event <= Core::INDEX_MAX {
+        if self.out.beg_idx + self.next_event <= (Core::INDEX_MAX as u32) {
             self.next_event += 1;
         }
         Ok(())
     }
 
     fn with_next_event(state: AoStreamState, out: OutRange) -> AoStream {
-        let mut s = AoStream { state, out, next_event: 0 };
+        let mut s = AoStream { state, out: HeldRange::new(out.beg_idx, out.count), next_event: 0 };
         s.run_events();
         s
     }
@@ -1070,7 +1070,7 @@ impl AoStream {
     #[cold]
     #[inline(never)]
     fn run_events(&mut self) {
-        let mut next_event = Core::INDEX_MAX + 1 - self.out.beg_idx;
+        let mut next_event = (Core::INDEX_MAX as u32) + 1 - self.out.beg_idx;
         if self.out.count - self.state.advancedCount & self.state.fastIntervalMask == 0 {
             self.state.sumFast = Core::ao_refresh(&self.state);
         }
@@ -1091,7 +1091,7 @@ impl AoStream {
     #[cold]
     #[inline(never)]
     fn update_event(&mut self, inHigh: f64, inLow: f64) -> (f64, RetCode) {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return (0.0, RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() {

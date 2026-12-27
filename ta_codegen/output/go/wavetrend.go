@@ -559,8 +559,9 @@ func (c *Core) WAVETREND(startIdx, endIdx int, inHigh, inLow, inClose []float64,
 // A stream belongs to one goroutine; [WAVETRENDStream.Clone] forks it.
 type WAVETRENDStream struct {
 	prevAp            float64
-	outRangeBegIdx    int
-	outRangeCount     int
+	outRangeBegIdx    int32
+	outRangeCount     int32
+	nextEvent         int32
 	optInSignalPeriod int32
 	k1                float64
 	beta1             float64
@@ -574,19 +575,18 @@ type WAVETRENDStream struct {
 	sumSignal         float64
 	wtBuffer_Idx      int32
 	maxIdx_wtBuffer   int32
-	resumIntervalMask int
-	advancedCount     int
 	cb_wtBuffer       []float64
+	resumIntervalMask int32
+	advancedCount     int32
 	cur_outWT1        float64
 	cur_outWT2        float64
-	nextEvent         int
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.WAVETREND]
 // reports them over the same bars; each Update and each Advance adds one to
 // NBElement.
 func (sp *WAVETRENDStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -1197,7 +1197,7 @@ func (c *Core) wavetrendOpenImpl(sp *WAVETRENDStream, inHigh, inLow, inClose []f
 	sp.sumSignal = sumSignal
 	sp.wtBuffer_Idx = wtBuffer_Idx
 	sp.maxIdx_wtBuffer = maxIdx_wtBuffer
-	sp.resumIntervalMask = int(resumInterval - 1)
+	sp.resumIntervalMask = int32(resumInterval - 1)
 	sp.advancedCount = 0
 	sp.cb_wtBuffer = wtBuffer
 	sp.cur_outWT1 = outWT1[(*outNBElement-1)*outStride]
@@ -1210,8 +1210,8 @@ func (c *Core) wavetrendOpenAndFillInternal(inHigh, inLow, inClose []float64, st
 	if retCode := c.wavetrendOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, outWT1, outWT2, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	sp.runEvents()
 	return sp, nil
 }
@@ -1224,8 +1224,8 @@ func (c *Core) wavetrendOpenInternal(inHigh, inLow, inClose []float64, startIdx,
 	if retCode := c.wavetrendOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, &outBegIdx, &outNBElement, sink_outWT1[:], sink_outWT2[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	sp.runEvents()
 	return sp, nil
 }

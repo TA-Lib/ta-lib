@@ -438,8 +438,8 @@ type CDL3STARSINSOUTHStream struct {
 	lag2_inLow                              float64
 	lag1_inClose                            float64
 	lag2_inClose                            float64
-	outRangeBegIdx                          int
-	outRangeCount                           int
+	outRangeBegIdx                          int32
+	outRangeCount                           int32
 	BodyLongPeriodTotal                     float64
 	BodyShortPeriodTotal                    float64
 	ShadowLongPeriodTotal                   float64
@@ -456,10 +456,11 @@ type CDL3STARSINSOUTHStream struct {
 	ringPos_ShadowLongTrailingIdx           int32
 	ringCap_ShadowLongTrailingIdx           int32
 	ringLag_ShadowLongTrailingIdx           int32
+	cur_outInteger                          int32
 	ring_ShadowLongTrailingIdx_derived      []float64
+	ring_ShadowVeryShortTrailingIdx_derived []float64
 	ringPos_ShadowVeryShortTrailingIdx      int32
 	ringCap_ShadowVeryShortTrailingIdx      int32
-	ring_ShadowVeryShortTrailingIdx_derived []float64
 	cs_BodyLong_rangeType                   int32
 	cs_BodyLong_avgPeriod                   int32
 	cs_BodyLong_factor                      float64
@@ -472,14 +473,13 @@ type CDL3STARSINSOUTHStream struct {
 	cs_ShadowVeryShort_rangeType            int32
 	cs_ShadowVeryShort_avgPeriod            int32
 	cs_ShadowVeryShort_factor               float64
-	cur_outInteger                          int32
 }
 
 // OutRange returns the bars the stream has a value for, as
 // [Core.CDL3STARSINSOUTH] reports them over the same bars; each Update and each
 // Advance adds one to NBElement.
 func (sp *CDL3STARSINSOUTHStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -1775,8 +1775,8 @@ func (c *Core) cdl3starsinsouthOpenAndFillInternal(inOpen, inHigh, inLow, inClos
 	if retCode := c.cdl3starsinsouthOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -1787,8 +1787,8 @@ func (c *Core) cdl3starsinsouthOpenInternal(inOpen, inHigh, inLow, inClose []flo
 	if retCode := c.cdl3starsinsouthOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

@@ -500,17 +500,18 @@ type ACStream struct {
 	optInFastPeriod              int32
 	optInSlowPeriod              int32
 	optInSignalPeriod            int32
+	outRangeBegIdx               int32
 	sumFast                      float64
 	sumSlow                      float64
 	sumSignal                    float64
 	oscBuffer_Idx                int32
 	maxIdx_oscBuffer             int32
-	fastIntervalMask             int
-	barsUntilFastResidue         int
-	slowIntervalMask             int
-	barsUntilSlowResidue         int
-	signalIntervalMask           int
-	advancedCount                int
+	fastIntervalMask             int32
+	barsUntilFastResidue         int32
+	slowIntervalMask             int32
+	barsUntilSlowResidue         int32
+	signalIntervalMask           int32
+	advancedCount                int32
 	ringPos_trailingFastIdx      int32
 	ringCap_trailingFastIdx      int32
 	ring_trailingFastIdx_derived []float64
@@ -519,15 +520,14 @@ type ACStream struct {
 	ring_trailingSlowIdx_derived []float64
 	cb_oscBuffer                 []float64
 	cur_outReal                  float64
-	nextEvent                    int
-	outRangeBegIdx               int
-	outRangeCount                int
+	outRangeCount                int32
+	nextEvent                    int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.AC] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *ACStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -1176,11 +1176,11 @@ func (c *Core) acOpenImpl(sp *ACStream, inHigh, inLow []float64, startIdx, optIn
 	sp.sumSignal = sumSignal
 	sp.oscBuffer_Idx = oscBuffer_Idx
 	sp.maxIdx_oscBuffer = maxIdx_oscBuffer
-	sp.fastIntervalMask = int(fastInterval - 1)
-	sp.barsUntilFastResidue = (int(outIdx) + int(barsUntilFast) - 1) & int(fastInterval-1)
-	sp.slowIntervalMask = int(slowInterval - 1)
-	sp.barsUntilSlowResidue = (int(outIdx) + int(barsUntilSlow) - 1) & int(slowInterval-1)
-	sp.signalIntervalMask = int(signalInterval - 1)
+	sp.fastIntervalMask = int32(fastInterval - 1)
+	sp.barsUntilFastResidue = (int32(outIdx) + int32(barsUntilFast) - 1) & int32(fastInterval-1)
+	sp.slowIntervalMask = int32(slowInterval - 1)
+	sp.barsUntilSlowResidue = (int32(outIdx) + int32(barsUntilSlow) - 1) & int32(slowInterval-1)
+	sp.signalIntervalMask = int32(signalInterval - 1)
 	sp.advancedCount = 0
 	sp.ringPos_trailingFastIdx = 0
 	sp.ringCap_trailingFastIdx = cap_trailingFastIdx
@@ -1198,8 +1198,8 @@ func (c *Core) acOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInFas
 	if retCode := c.acOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	sp.runEvents()
 	return sp, nil
 }
@@ -1211,8 +1211,8 @@ func (c *Core) acOpenInternal(inHigh, inLow []float64, startIdx, optInFastPeriod
 	if retCode := c.acOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	sp.runEvents()
 	return sp, nil
 }

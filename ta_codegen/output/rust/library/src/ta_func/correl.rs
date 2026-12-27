@@ -498,7 +498,7 @@ impl Core {
 pub struct CorrelStream {
     state: CorrelStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -506,31 +506,29 @@ pub struct CorrelStream {
 #[derive(Debug, Clone)]
 struct CorrelStreamState {
     invPeriod: f64,
-    lookbackTotal: usize,
-    sumXY: f64,
-    barsSinceReseed: usize,
-    sumX: f64,
     x_inReal0: Box<[f64]>,
-    sumY: f64,
+    sumXY: f64,
     x_inReal1: Box<[f64]>,
-    sumX2: f64,
-    _pad0: u64,
-    sumY2: f64,
-    _pad1: u64,
-    shiftX: f64,
-    _pad2: u64,
-    shiftY: f64,
-    _pad3: u64,
-    peakX2: f64,
-    _pad4: u64,
-    peakY2: f64,
-    _pad5: u64,
-    cur_outReal: f64,
-    optInTimePeriod: i32,
-    trailingIdx: i32,
-    j: i32,
+    sumX: f64,
     today: i32,
     xMask: i32,
+    sumY: f64,
+    optInTimePeriod: i32,
+    barsSinceReseed: u32,
+    sumX2: f64,
+    lookbackTotal: u32,
+    trailingIdx: i32,
+    sumY2: f64,
+    j: i32,
+    shiftX: f64,
+    _pad0: u64,
+    shiftY: f64,
+    _pad1: u64,
+    peakX2: f64,
+    _pad2: u64,
+    peakY2: f64,
+    _pad3: u64,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -547,9 +545,9 @@ struct CorrelStreamState {
     peakX2: f64,
     peakY2: f64,
     invPeriod: f64,
-    lookbackTotal: usize,
+    lookbackTotal: u32,
     trailingIdx: i32,
-    barsSinceReseed: usize,
+    barsSinceReseed: u32,
     j: i32,
     today: i32,
     xMask: i32,
@@ -606,9 +604,9 @@ impl Core {
         // outputs written so far occupy [0, outIdx-1] while windowStart is
         // startIdx-lookbackTotal+outIdx, which is >= outIdx.
         sp.barsSinceReseed -= 1;
-        if ssX < 0.000001 * sp.peakX2 || ssY < 0.000001 * sp.peakY2 || sp.barsSinceReseed <= 0 {
-            sp.barsSinceReseed = (32 * sp.optInTimePeriod) as usize;
-            windowStart = (sp.today - (sp.lookbackTotal as i32)) as usize;
+        if ssX < 0.000001 * sp.peakX2 || ssY < 0.000001 * sp.peakY2 || (sp.barsSinceReseed as usize) <= 0 {
+            sp.barsSinceReseed = ((32 * sp.optInTimePeriod) as usize) as u32;
+            windowStart = (sp.today - ((sp.lookbackTotal as usize) as i32)) as usize;
             // Both means in one pass over the window: the rebuild below is the
             // only O(period) work on this function's hot path, so it is walked
             // twice, not three times.
@@ -1056,9 +1054,9 @@ impl Core {
             peakX2,
             peakY2,
             invPeriod,
-            lookbackTotal,
+            lookbackTotal: lookbackTotal as u32,
             trailingIdx: trailingIdx as i32,
-            barsSinceReseed,
+            barsSinceReseed: barsSinceReseed as u32,
             j: j as i32,
             today: today as i32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
@@ -1073,12 +1071,8 @@ impl Core {
             _pad2: 0,
             #[cfg(target_arch = "aarch64")]
             _pad3: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad4: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad5: 0,
         };
-        Ok(CorrelStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(CorrelStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::correl_open`] (composition seam).
@@ -1213,7 +1207,7 @@ impl CorrelStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CORREL_Update")]
     pub fn update(&mut self, inReal0: f64, inReal1: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal0.is_finite() || !inReal1.is_finite() {
@@ -1252,7 +1246,7 @@ impl CorrelStream {
             let mut spXY: f64 = 0.0_f64;
             let mut tempReal: f64 = 0.0_f64;
             let mut windowStart: usize = 0_usize;
-            let mut barsSinceReseed = sp.barsSinceReseed;
+            let mut barsSinceReseed = sp.barsSinceReseed as usize;
             let mut j = sp.j;
             let mut peakX2 = sp.peakX2;
             let mut peakY2 = sp.peakY2;
@@ -1303,7 +1297,7 @@ impl CorrelStream {
             // startIdx-lookbackTotal+outIdx, which is >= outIdx.
             barsSinceReseed -= 1;
             if ssX < 0.000001 * peakX2 || ssY < 0.000001 * peakY2 || barsSinceReseed <= 0 {
-                windowStart = (sp.today - (sp.lookbackTotal as i32)) as usize;
+                windowStart = (sp.today - ((sp.lookbackTotal as usize) as i32)) as usize;
                 // Both means in one pass over the window: the rebuild below is the
                 // only O(period) work on this function's hot path, so it is walked
                 // twice, not three times.
@@ -1458,7 +1452,7 @@ impl CorrelStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CORREL_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1476,7 +1470,7 @@ impl CorrelStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CORREL_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

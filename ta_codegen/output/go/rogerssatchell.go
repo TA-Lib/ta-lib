@@ -282,24 +282,24 @@ func (c *Core) ROGERSSATCHELL(startIdx, endIdx int, inOpen, inHigh, inLow, inClo
 //
 // A stream belongs to one goroutine; [ROGERSSATCHELLStream.Clone] forks it.
 type ROGERSSATCHELLStream struct {
-	optInTimePeriod  int32
 	periodTotal      float64
 	peakTotal        float64
 	sqrtA            float64
 	barsSinceRebuild int32
 	termRing_Idx     int32
 	maxIdx_termRing  int32
+	optInTimePeriod  int32
 	cb_termRing      []float64
 	cur_outReal      float64
-	outRangeBegIdx   int
-	outRangeCount    int
+	outRangeBegIdx   int32
+	outRangeCount    int32
 }
 
 // OutRange returns the bars the stream has a value for, as
 // [Core.ROGERSSATCHELL] reports them over the same bars; each Update and each
 // Advance adds one to NBElement.
 func (sp *ROGERSSATCHELLStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -843,8 +843,8 @@ func (c *Core) rogerssatchellOpenAndFillInternal(inOpen, inHigh, inLow, inClose 
 	if retCode := c.rogerssatchellOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -855,8 +855,8 @@ func (c *Core) rogerssatchellOpenInternal(inOpen, inHigh, inLow, inClose []float
 	if retCode := c.rogerssatchellOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInAnnualization, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

@@ -399,10 +399,10 @@ impl Core {
 pub struct QstickStream {
     state: QstickStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
     /// The first `out.count` `update` cannot take its fast path at: the step
     /// to it lands on a re-sum, or it is the ceiling.
-    next_event: usize,
+    next_event: u32,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -410,15 +410,15 @@ pub struct QstickStream {
 #[derive(Debug, Clone)]
 struct QstickStreamState {
     periodReal: f64,
-    lookbackTotal: usize,
-    periodTotal: f64,
-    resumIntervalMask: usize,
-    cur_outReal: f64,
-    advancedCount: usize,
-    ringPos_trailingIdx: usize,
-    ringCap_trailingIdx: usize,
     ring_trailingIdx_derived: Box<[f64]>,
+    periodTotal: f64,
+    resumIntervalMask: u32,
+    advancedCount: u32,
+    cur_outReal: f64,
     optInTimePeriod: i32,
+    lookbackTotal: u32,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -427,11 +427,11 @@ struct QstickStreamState {
     optInTimePeriod: i32,
     periodTotal: f64,
     periodReal: f64,
-    lookbackTotal: usize,
-    resumIntervalMask: usize,
-    advancedCount: usize,
-    ringPos_trailingIdx: usize,
-    ringCap_trailingIdx: usize,
+    lookbackTotal: u32,
+    resumIntervalMask: u32,
+    advancedCount: u32,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
     ring_trailingIdx_derived: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -449,12 +449,12 @@ impl Core {
         t0 = 0.0;
         t1 = 0.0;
         t2 = 0.0;
-        t3 = sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx];
+        t3 = sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx as usize];
         // for( j = sp.lookbackTotal; j >= 1; j -= 1 )
-        j = sp.lookbackTotal;
+        j = sp.lookbackTotal as usize;
         if j >= 1 {
             loop {
-                tempReal = t0 + sp.ring_trailingIdx_derived[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                tempReal = t0 + sp.ring_trailingIdx_derived[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize];
                 t0 = t1;
                 t1 = t2;
                 t2 = t3;
@@ -474,18 +474,18 @@ impl Core {
         let mut ringPosL_trailingIdx: usize = 0_usize;
         let mut ringCapL_trailingIdx: usize = 0_usize;
         body = (inClose - inOpen) as f64;
-        sum = sp.periodTotal + (body - sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx]);
+        sum = sp.periodTotal + (body - sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx as usize]);
         sp.periodTotal = sum;
         *outReal = if sp.optInTimePeriod == 1 { body } else { sum / sp.periodReal };
         sp.cur_outReal = *outReal;
-        ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-        ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+        ringCapL_trailingIdx = sp.ringCap_trailingIdx as usize;
+        ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;
         sp.ring_trailingIdx_derived[ringPosL_trailingIdx] = body;
         ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
         if ringPosL_trailingIdx >= ringCapL_trailingIdx {
             ringPosL_trailingIdx = 0;
         }
-        sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        sp.ringPos_trailingIdx = ringPosL_trailingIdx as u32;
         *outReal
     }
 
@@ -610,12 +610,12 @@ impl Core {
             optInTimePeriod,
             periodTotal,
             periodReal,
-            lookbackTotal,
-            resumIntervalMask: resumInterval - 1,
+            lookbackTotal: lookbackTotal as u32,
+            resumIntervalMask: (resumInterval - 1) as u32,
             advancedCount: 0,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            ringPos_trailingIdx: 0_usize,
-            ringCap_trailingIdx: cap_trailingIdx as usize,
+            ringPos_trailingIdx: 0,
+            ringCap_trailingIdx: cap_trailingIdx as u32,
             ring_trailingIdx_derived: ring_trailingIdx_derived.into_boxed_slice(),
         };
         Ok(QstickStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
@@ -793,7 +793,7 @@ impl QstickStream {
             let mut body: f64 = 0.0_f64;
             let periodTotal = sp.periodTotal;
             body = (inClose - inOpen) as f64;
-            sum = periodTotal + (body - sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx]);
+            sum = periodTotal + (body - sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx as usize]);
             *outReal = if sp.optInTimePeriod == 1 { body } else { sum / sp.periodReal };
         }
         Ok(outReal)
@@ -826,7 +826,7 @@ impl QstickStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_QSTICK_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -844,19 +844,19 @@ impl QstickStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_QSTICK_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
         self.state.advancedCount += 1;
-        if self.out.beg_idx + self.next_event <= Core::INDEX_MAX {
+        if self.out.beg_idx + self.next_event <= (Core::INDEX_MAX as u32) {
             self.next_event += 1;
         }
         Ok(())
     }
 
     fn with_next_event(state: QstickStreamState, out: OutRange) -> QstickStream {
-        let mut s = QstickStream { state, out, next_event: 0 };
+        let mut s = QstickStream { state, out: HeldRange::new(out.beg_idx, out.count), next_event: 0 };
         s.run_events();
         s
     }
@@ -864,7 +864,7 @@ impl QstickStream {
     #[cold]
     #[inline(never)]
     fn run_events(&mut self) {
-        let mut next_event = Core::INDEX_MAX + 1 - self.out.beg_idx;
+        let mut next_event = (Core::INDEX_MAX as u32) + 1 - self.out.beg_idx;
         if self.out.count - self.state.advancedCount & self.state.resumIntervalMask == 0 {
             self.state.periodTotal = Core::qstick_refresh(&self.state);
         }
@@ -878,7 +878,7 @@ impl QstickStream {
     #[cold]
     #[inline(never)]
     fn update_event(&mut self, inOpen: f64, inClose: f64) -> (f64, RetCode) {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return (0.0, RetCode::OutOfRangeEndIndex);
         }
         if !inOpen.is_finite() || !inClose.is_finite() {

@@ -88,7 +88,7 @@ fn test_rust_sma_ring_stream_section() {
     assert!(s.contains("state: SmaStreamState,"));
     assert!(s.contains("struct SmaStreamState {"));
     assert!(s.contains("ring_trailingIdx_inReal: Box<[f64]>,"));
-    assert!(s.contains("ringPos_trailingIdx: usize,"));
+    assert!(s.contains("ringPos_trailingIdx: u32,"));
     // No backend carries a peek mirror or a routing flag, so these hold
     // everywhere rather than marking a difference.
     assert!(!s.contains("Mirror"), "no peek mirrors in the Rust tier");
@@ -98,9 +98,9 @@ fn test_rust_sma_ring_stream_section() {
     // step returns.
     assert!(s.contains("fn sma_step_impl(sp: &mut SmaStreamState, inReal: f64) -> f64 {"));
     assert!(s.contains("let outReal = Core::sma_step_impl(&mut self.state, inReal);"));
-    assert!(s.contains("sum = sp.periodTotal + ((inReal as f64) - (sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] as f64));\n        sp.periodTotal = sum;\n        *outReal = sum / (sp.optInTimePeriod as f64);"));
+    assert!(s.contains("sum = sp.periodTotal + ((inReal as f64) - (sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize] as f64));\n        sp.periodTotal = sum;\n        *outReal = sum / (sp.optInTimePeriod as f64);"));
     assert!(!s.contains("trailingValue: f64,"), "the leaving value is read at its step, not carried");
-    assert!(s.contains("ringPosL_trailingIdx = sp.ringPos_trailingIdx;\n        sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;"));
+    assert!(s.contains("ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;\n        sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;"));
     // Open family: internal seam + thin wrapper + fill in batch param order.
     assert!(s.contains("pub(crate) fn sma_open_internal("));
     assert!(s.contains("self.sma_open_internal(inReal, 0, optInTimePeriod)"));
@@ -202,7 +202,7 @@ fn test_rust_minmaxindex_extrema_i32() {
 fn test_rust_ht_dcperiod_parity_stream_section() {
     let s = rust_stream_section("ht_dcperiod");
     // Carried parity: seeded to the NEXT bar's parity, flipped per update.
-    assert!(s.contains("streamParity: historyLen % 2,"));
+    assert!(s.contains("streamParity: (historyLen % 2) as u32,"));
     assert!(s.contains("sp.streamParity"));
     // The gate strip + parity carry leave no cursor/startIdx leak in the step.
     let step = s
@@ -557,6 +557,20 @@ fn rust_exempt_tiers_keep_their_own_bodies() {
     }
 }
 
+#[test]
+fn no_rust_handle_holds_a_count_in_64_bits() {
+    let handle = regex::Regex::new(r"(?m)^(?:pub )?struct \w+(?:Stream|State|Scalars) \{\n(?:[^}\n][^\n]*\n)*\}\n").expect("a pattern");
+    let mut held = 0;
+    for name in streaming_indicators() {
+        let s = rust_stream_section(&name);
+        for decl in handle.find_iter(&s) {
+            assert!(!decl.as_str().contains(": usize,") && !decl.as_str().contains(": OutRange,"), "{name}: {}", decl.as_str());
+            held += decl.as_str().matches(": u32,").count();
+        }
+    }
+    assert!(common::sweep_filtered() || held >= 600, "{held}");
+}
+
 /// Nothing provokes the window evaluation's failure at runtime, so a tape commit
 /// ahead of it would pass every value gate.
 #[test]
@@ -564,7 +578,7 @@ fn rust_mavp_window_update_evaluates_before_it_commits() {
     let s = rust_stream_section("mavp");
     let upd = body_of(&s, "fn mavp_update_window(");
     let eval = upd.find("Core::mavp_eval_window(sp, inReal, cp)?;").expect("the window step evaluates");
-    let commit = upd.find("sp.tape[sp.tapePos] = inReal;").expect("the window step commits the bar");
+    let commit = upd.find("sp.tape[sp.tapePos as usize] = inReal;").expect("the window step commits the bar");
     assert!(eval < commit, "the window step commits the bar before the value exists:\n{upd}");
     let narrow = format!("if (optInMaxPeriod - optInMinPeriod + 1) < {} {{", ta_codegen_lib::streaming::WINDOW_MIN_BAND);
     assert_eq!(s.matches(&narrow).count(), 2, "both opens keep the bank for a narrow band");
@@ -593,13 +607,13 @@ fn rust_dispatch_open_modes_differ_only_where_intended() {
     assert!(!scalar.contains("outBegIdx"), "the scalar open has no out-meta:\n{scalar}");
     assert!(!fill.contains("outBegIdx"), "the public fill carries no out-meta pair:\n{fill}");
     assert!(
-        fill.contains("Ok((MaStream { state, out: fillRange }, fillRange))"),
+        fill.contains("Ok((MaStream { state, out: HeldRange::new(fillRange.beg_idx, fillRange.count) }, fillRange))"),
         "the public fill returns the arm's own range beside the handle, and keeps it \
          on the handle too (#241):\n{fill}"
     );
     assert!(
         scalar.contains("let subRange = sub.out_range();")
-            && scalar.contains("out: subRange"),
+            && scalar.contains("out: HeldRange::new(subRange.beg_idx, subRange.count)"),
         "the scalar open has no out-meta, so it inherits the arm's own range:\n{scalar}"
     );
     assert!(

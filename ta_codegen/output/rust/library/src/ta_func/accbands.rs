@@ -511,10 +511,10 @@ impl Core {
 pub struct AccbandsStream {
     state: AccbandsStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
     /// The first `out.count` `update` cannot take its fast path at: the step
     /// to it lands on a re-sum, or it is the ceiling.
-    next_event: usize,
+    next_event: u32,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -522,23 +522,23 @@ pub struct AccbandsStream {
 #[derive(Debug, Clone)]
 struct AccbandsStreamState {
     periodTotalUpper: f64,
-    lookbackTotal: usize,
-    periodTotalMiddle: f64,
-    resumIntervalMask: usize,
-    periodTotalLower: f64,
-    advancedCount: usize,
-    trailingUpper: f64,
-    ringPos_trailingIdx: usize,
-    trailingMiddle: f64,
-    ringCap_trailingIdx: usize,
-    trailingLower: f64,
     ring_trailingIdx_inHigh: Box<[f64]>,
+    periodTotalMiddle: f64,
+    ring_trailingIdx_inLow: Box<[f64]>,
+    periodTotalLower: f64,
+    ring_trailingIdx_inClose: Box<[f64]>,
+    trailingUpper: f64,
+    resumIntervalMask: u32,
+    advancedCount: u32,
+    trailingMiddle: f64,
+    optInTimePeriod: i32,
+    ringPos_trailingIdx: u32,
+    trailingLower: f64,
+    lookbackTotal: u32,
+    ringCap_trailingIdx: u32,
     cur_outRealUpperBand: f64,
     cur_outRealMiddleBand: f64,
     cur_outRealLowerBand: f64,
-    ring_trailingIdx_inLow: Box<[f64]>,
-    ring_trailingIdx_inClose: Box<[f64]>,
-    optInTimePeriod: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -551,11 +551,11 @@ struct AccbandsStreamState {
     trailingUpper: f64,
     trailingMiddle: f64,
     trailingLower: f64,
-    lookbackTotal: usize,
-    resumIntervalMask: usize,
-    advancedCount: usize,
-    ringPos_trailingIdx: usize,
-    ringCap_trailingIdx: usize,
+    lookbackTotal: u32,
+    resumIntervalMask: u32,
+    advancedCount: u32,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
     ring_trailingIdx_inHigh: Box<[f64]>,
     ring_trailingIdx_inLow: Box<[f64]>,
     ring_trailingIdx_inClose: Box<[f64]>,
@@ -597,24 +597,24 @@ impl Core {
         l2 = 0.0;
         l3 = sp.trailingLower;
         // for( j = sp.lookbackTotal; j >= 1; j -= 1 )
-        j = sp.lookbackTotal;
+        j = sp.lookbackTotal as usize;
         if j >= 1 {
             loop {
-                tempReal = sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] + sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
-                if !(tempReal.abs() <= 1e-14 * (sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize].abs() + (sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize]).abs())) {
-                    tempReal = 4_f64 * (sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] - sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize]) / tempReal;
-                    tempUpper = sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] * (1_f64 + tempReal);
-                    tempLower = sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] * (1_f64 - tempReal);
+                tempReal = sp.ring_trailingIdx_inHigh[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize] + sp.ring_trailingIdx_inLow[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize];
+                if !(tempReal.abs() <= 1e-14 * (sp.ring_trailingIdx_inHigh[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize].abs() + (sp.ring_trailingIdx_inLow[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize]).abs())) {
+                    tempReal = 4_f64 * (sp.ring_trailingIdx_inHigh[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize] - sp.ring_trailingIdx_inLow[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize]) / tempReal;
+                    tempUpper = sp.ring_trailingIdx_inHigh[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize] * (1_f64 + tempReal);
+                    tempLower = sp.ring_trailingIdx_inLow[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize] * (1_f64 - tempReal);
                 } else {
-                    tempUpper = sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
-                    tempLower = sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                    tempUpper = sp.ring_trailingIdx_inHigh[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize];
+                    tempLower = sp.ring_trailingIdx_inLow[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize];
                 }
                 tempReal = u0 + tempUpper;
                 u0 = u1;
                 u1 = u2;
                 u2 = u3;
                 u3 = tempReal;
-                tempReal = m0 + sp.ring_trailingIdx_inClose[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                tempReal = m0 + sp.ring_trailingIdx_inClose[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize];
                 m0 = m1;
                 m1 = m2;
                 m2 = m3;
@@ -663,24 +663,24 @@ impl Core {
         l2 = 0.0;
         l3 = sp.trailingLower;
         // for( j = sp.lookbackTotal; j >= 1; j -= 1 )
-        j = sp.lookbackTotal;
+        j = sp.lookbackTotal as usize;
         if j >= 1 {
             loop {
-                tempReal = sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] + sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
-                if !(tempReal.abs() <= 1e-14 * (sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize].abs() + (sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize]).abs())) {
-                    tempReal = 4_f64 * (sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] - sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize]) / tempReal;
-                    tempUpper = sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] * (1_f64 + tempReal);
-                    tempLower = sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] * (1_f64 - tempReal);
+                tempReal = sp.ring_trailingIdx_inHigh[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize] + sp.ring_trailingIdx_inLow[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize];
+                if !(tempReal.abs() <= 1e-14 * (sp.ring_trailingIdx_inHigh[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize].abs() + (sp.ring_trailingIdx_inLow[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize]).abs())) {
+                    tempReal = 4_f64 * (sp.ring_trailingIdx_inHigh[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize] - sp.ring_trailingIdx_inLow[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize]) / tempReal;
+                    tempUpper = sp.ring_trailingIdx_inHigh[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize] * (1_f64 + tempReal);
+                    tempLower = sp.ring_trailingIdx_inLow[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize] * (1_f64 - tempReal);
                 } else {
-                    tempUpper = sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
-                    tempLower = sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                    tempUpper = sp.ring_trailingIdx_inHigh[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize];
+                    tempLower = sp.ring_trailingIdx_inLow[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize];
                 }
                 tempReal = u0 + tempUpper;
                 u0 = u1;
                 u1 = u2;
                 u2 = u3;
                 u3 = tempReal;
-                tempReal = m0 + sp.ring_trailingIdx_inClose[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                tempReal = m0 + sp.ring_trailingIdx_inClose[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize];
                 m0 = m1;
                 m1 = m2;
                 m2 = m3;
@@ -729,24 +729,24 @@ impl Core {
         l2 = 0.0;
         l3 = sp.trailingLower;
         // for( j = sp.lookbackTotal; j >= 1; j -= 1 )
-        j = sp.lookbackTotal;
+        j = sp.lookbackTotal as usize;
         if j >= 1 {
             loop {
-                tempReal = sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] + sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
-                if !(tempReal.abs() <= 1e-14 * (sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize].abs() + (sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize]).abs())) {
-                    tempReal = 4_f64 * (sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] - sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize]) / tempReal;
-                    tempUpper = sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] * (1_f64 + tempReal);
-                    tempLower = sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] * (1_f64 - tempReal);
+                tempReal = sp.ring_trailingIdx_inHigh[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize] + sp.ring_trailingIdx_inLow[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize];
+                if !(tempReal.abs() <= 1e-14 * (sp.ring_trailingIdx_inHigh[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize].abs() + (sp.ring_trailingIdx_inLow[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize]).abs())) {
+                    tempReal = 4_f64 * (sp.ring_trailingIdx_inHigh[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize] - sp.ring_trailingIdx_inLow[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize]) / tempReal;
+                    tempUpper = sp.ring_trailingIdx_inHigh[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize] * (1_f64 + tempReal);
+                    tempLower = sp.ring_trailingIdx_inLow[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize] * (1_f64 - tempReal);
                 } else {
-                    tempUpper = sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
-                    tempLower = sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                    tempUpper = sp.ring_trailingIdx_inHigh[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize];
+                    tempLower = sp.ring_trailingIdx_inLow[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize];
                 }
                 tempReal = u0 + tempUpper;
                 u0 = u1;
                 u1 = u2;
                 u2 = u3;
                 u3 = tempReal;
-                tempReal = m0 + sp.ring_trailingIdx_inClose[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                tempReal = m0 + sp.ring_trailingIdx_inClose[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize];
                 m0 = m1;
                 m1 = m2;
                 m2 = m3;
@@ -794,16 +794,16 @@ impl Core {
         sp.periodTotalUpper = sumUpper;
         sp.periodTotalMiddle = sumMiddle;
         sp.periodTotalLower = sumLower;
-        tempReal = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] + sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
-        if !(tempReal.abs() <= 1e-14 * (sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx].abs() + sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx].abs())) {
-            tempReal = 4_f64 * (sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] - sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx]) / tempReal;
-            sp.trailingUpper = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] * (1_f64 + tempReal);
-            sp.trailingLower = sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx] * (1_f64 - tempReal);
+        tempReal = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx as usize] + sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx as usize];
+        if !(tempReal.abs() <= 1e-14 * (sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx as usize].abs() + sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx as usize].abs())) {
+            tempReal = 4_f64 * (sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx as usize] - sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx as usize]) / tempReal;
+            sp.trailingUpper = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx as usize] * (1_f64 + tempReal);
+            sp.trailingLower = sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx as usize] * (1_f64 - tempReal);
         } else {
-            sp.trailingUpper = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx];
-            sp.trailingLower = sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx];
+            sp.trailingUpper = sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx as usize];
+            sp.trailingLower = sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx as usize];
         }
-        sp.trailingMiddle = sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx];
+        sp.trailingMiddle = sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx as usize];
         *outRealUpperBand = sumUpper / (sp.optInTimePeriod as f64);
         *outRealMiddleBand = sumMiddle / (sp.optInTimePeriod as f64);
         *outRealLowerBand = sumLower / (sp.optInTimePeriod as f64);
@@ -819,8 +819,8 @@ impl Core {
         sp.cur_outRealUpperBand = *outRealUpperBand;
         sp.cur_outRealMiddleBand = *outRealMiddleBand;
         sp.cur_outRealLowerBand = *outRealLowerBand;
-        ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-        ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+        ringCapL_trailingIdx = sp.ringCap_trailingIdx as usize;
+        ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;
         sp.ring_trailingIdx_inHigh[ringPosL_trailingIdx] = inHigh;
         sp.ring_trailingIdx_inLow[ringPosL_trailingIdx] = inLow;
         sp.ring_trailingIdx_inClose[ringPosL_trailingIdx] = inClose;
@@ -828,7 +828,7 @@ impl Core {
         if ringPosL_trailingIdx >= ringCapL_trailingIdx {
             ringPosL_trailingIdx = 0;
         }
-        sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        sp.ringPos_trailingIdx = ringPosL_trailingIdx as u32;
         (*outRealUpperBand, *outRealMiddleBand, *outRealLowerBand)
     }
 
@@ -1068,14 +1068,14 @@ impl Core {
             trailingUpper,
             trailingMiddle,
             trailingLower,
-            lookbackTotal,
-            resumIntervalMask: resumInterval - 1,
+            lookbackTotal: lookbackTotal as u32,
+            resumIntervalMask: (resumInterval - 1) as u32,
             advancedCount: 0,
             cur_outRealUpperBand: outRealUpperBand[(*outNBElement - 1) * outStride],
             cur_outRealMiddleBand: outRealMiddleBand[(*outNBElement - 1) * outStride],
             cur_outRealLowerBand: outRealLowerBand[(*outNBElement - 1) * outStride],
-            ringPos_trailingIdx: 0_usize,
-            ringCap_trailingIdx: cap_trailingIdx as usize,
+            ringPos_trailingIdx: 0,
+            ringCap_trailingIdx: cap_trailingIdx as u32,
             ring_trailingIdx_inHigh: ring_trailingIdx_inHigh.into_boxed_slice(),
             ring_trailingIdx_inLow: ring_trailingIdx_inLow.into_boxed_slice(),
             ring_trailingIdx_inClose: ring_trailingIdx_inClose.into_boxed_slice(),
@@ -1347,7 +1347,7 @@ impl AccbandsStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_ACCBANDS_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1365,19 +1365,19 @@ impl AccbandsStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_ACCBANDS_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
         self.state.advancedCount += 1;
-        if self.out.beg_idx + self.next_event <= Core::INDEX_MAX {
+        if self.out.beg_idx + self.next_event <= (Core::INDEX_MAX as u32) {
             self.next_event += 1;
         }
         Ok(())
     }
 
     fn with_next_event(state: AccbandsStreamState, out: OutRange) -> AccbandsStream {
-        let mut s = AccbandsStream { state, out, next_event: 0 };
+        let mut s = AccbandsStream { state, out: HeldRange::new(out.beg_idx, out.count), next_event: 0 };
         s.run_events();
         s
     }
@@ -1385,7 +1385,7 @@ impl AccbandsStream {
     #[cold]
     #[inline(never)]
     fn run_events(&mut self) {
-        let mut next_event = Core::INDEX_MAX + 1 - self.out.beg_idx;
+        let mut next_event = (Core::INDEX_MAX as u32) + 1 - self.out.beg_idx;
         if self.out.count - self.state.advancedCount & self.state.resumIntervalMask == 0 {
             self.state.periodTotalUpper = Core::accbands_refresh(&self.state);
             self.state.periodTotalMiddle = Core::accbands_refresh2(&self.state);
@@ -1401,7 +1401,7 @@ impl AccbandsStream {
     #[cold]
     #[inline(never)]
     fn update_event(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> ((f64, f64, f64), RetCode) {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return ((0.0, 0.0, 0.0), RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {

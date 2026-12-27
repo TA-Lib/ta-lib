@@ -907,7 +907,7 @@ pub struct CdlbreakawayStream {
     cs_body_long: CandleSetting,
     state: CdlbreakawayStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -930,11 +930,11 @@ struct CdlbreakawayStreamState {
     lag2_inClose: f64,
     lag3_inClose: f64,
     lag4_inClose: f64,
-    ringPos_BodyLongTrailingIdx: usize,
-    BodyLongPeriodTotal: f64,
-    ringCap_BodyLongTrailingIdx: usize,
-    ringLag_BodyLongTrailingIdx: usize,
     ring_BodyLongTrailingIdx_derived: Box<[f64]>,
+    BodyLongPeriodTotal: f64,
+    ringPos_BodyLongTrailingIdx: u32,
+    ringCap_BodyLongTrailingIdx: u32,
+    ringLag_BodyLongTrailingIdx: u32,
     cur_outInteger: i32,
 }
 
@@ -958,9 +958,9 @@ struct CdlbreakawayStreamState {
     lag2_inClose: f64,
     lag3_inClose: f64,
     lag4_inClose: f64,
-    ringPos_BodyLongTrailingIdx: usize,
-    ringCap_BodyLongTrailingIdx: usize,
-    ringLag_BodyLongTrailingIdx: usize,
+    ringPos_BodyLongTrailingIdx: u32,
+    ringCap_BodyLongTrailingIdx: u32,
+    ringLag_BodyLongTrailingIdx: u32,
     ring_BodyLongTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
@@ -988,7 +988,7 @@ impl Core {
                 _candlerange_0 = 0.0;
             }
         }
-        sp.ring_BodyLongTrailingIdx_derived[sp.ringPos_BodyLongTrailingIdx] = _candlerange_0;
+        sp.ring_BodyLongTrailingIdx_derived[sp.ringPos_BodyLongTrailingIdx as usize] = _candlerange_0;
         if (if sp.lag4_inClose >= sp.lag4_inOpen { 1 } else { -1 }) == (if sp.lag3_inClose >= sp.lag3_inOpen { 1 } else { -1 }) && // 1st, 2nd, 4th same color, 5th opposite
            (if sp.lag3_inClose >= sp.lag3_inOpen { 1 } else { -1 }) == (if sp.lag1_inClose >= sp.lag1_inOpen { 1 } else { -1 }) &&
            (if sp.lag1_inClose >= sp.lag1_inOpen { 1 } else { -1 }) == -(if inClose >= inOpen { 1 } else { -1 })
@@ -1035,7 +1035,7 @@ impl Core {
                 _candlerange_1 = 0.0;
             }
         }
-        sp.BodyLongPeriodTotal += _candlerange_1 - sp.ring_BodyLongTrailingIdx_derived[((sp.ringPos_BodyLongTrailingIdx + sp.ringCap_BodyLongTrailingIdx - sp.ringLag_BodyLongTrailingIdx - 4) % sp.ringCap_BodyLongTrailingIdx) as usize];
+        sp.BodyLongPeriodTotal += _candlerange_1 - sp.ring_BodyLongTrailingIdx_derived[(((sp.ringPos_BodyLongTrailingIdx as usize) + (sp.ringCap_BodyLongTrailingIdx as usize) - (sp.ringLag_BodyLongTrailingIdx as usize) - 4) % (sp.ringCap_BodyLongTrailingIdx as usize)) as usize];
         sp.cur_outInteger = *outInteger;
         sp.lag4_inOpen = sp.lag3_inOpen;
         sp.lag3_inOpen = sp.lag2_inOpen;
@@ -1053,12 +1053,12 @@ impl Core {
         sp.lag3_inClose = sp.lag2_inClose;
         sp.lag2_inClose = sp.lag1_inClose;
         sp.lag1_inClose = inClose;
-        ringPosL_BodyLongTrailingIdx = sp.ringPos_BodyLongTrailingIdx;
+        ringPosL_BodyLongTrailingIdx = sp.ringPos_BodyLongTrailingIdx as usize;
         ringPosL_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx + 1;
-        if ringPosL_BodyLongTrailingIdx >= sp.ringCap_BodyLongTrailingIdx {
+        if ringPosL_BodyLongTrailingIdx >= (sp.ringCap_BodyLongTrailingIdx as usize) {
             ringPosL_BodyLongTrailingIdx = 0;
         }
-        sp.ringPos_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx;
+        sp.ringPos_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx as u32;
         *outInteger
     }
 
@@ -1276,12 +1276,12 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 lag3_inClose: inClose[historyLen - 3],
                 lag4_inClose: inClose[historyLen - 4],
-                ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
-                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
+                ringPos_BodyLongTrailingIdx: (historyLen % cap_BodyLongTrailingIdx as usize) as u32,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as u32,
+                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as u32,
                 ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlbreakawayStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlbreakawayStream { cs_body_long: self.candle_settings.body_long, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if BodyLong_rangeType == 1 && BodyLong_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1437,12 +1437,12 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 lag3_inClose: inClose[historyLen - 3],
                 lag4_inClose: inClose[historyLen - 4],
-                ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
-                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
+                ringPos_BodyLongTrailingIdx: (historyLen % cap_BodyLongTrailingIdx as usize) as u32,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as u32,
+                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as u32,
                 ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlbreakawayStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlbreakawayStream { cs_body_long: self.candle_settings.body_long, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if BodyLong_rangeType == 2 && BodyLong_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1598,12 +1598,12 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 lag3_inClose: inClose[historyLen - 3],
                 lag4_inClose: inClose[historyLen - 4],
-                ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
-                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
+                ringPos_BodyLongTrailingIdx: (historyLen % cap_BodyLongTrailingIdx as usize) as u32,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as u32,
+                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as u32,
                 ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlbreakawayStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlbreakawayStream { cs_body_long: self.candle_settings.body_long, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1759,12 +1759,12 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 lag3_inClose: inClose[historyLen - 3],
                 lag4_inClose: inClose[historyLen - 4],
-                ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
-                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
+                ringPos_BodyLongTrailingIdx: (historyLen % cap_BodyLongTrailingIdx as usize) as u32,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as u32,
+                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as u32,
                 ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlbreakawayStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlbreakawayStream { cs_body_long: self.candle_settings.body_long, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -1997,12 +1997,12 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 lag3_inClose: inClose[historyLen - 3],
                 lag4_inClose: inClose[historyLen - 4],
-                ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
-                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
+                ringPos_BodyLongTrailingIdx: (historyLen % cap_BodyLongTrailingIdx as usize) as u32,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as u32,
+                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as u32,
                 ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlbreakawayStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlbreakawayStream { cs_body_long: self.candle_settings.body_long, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if BodyLong_rangeType == 1 && BodyLong_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -2199,12 +2199,12 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 lag3_inClose: inClose[historyLen - 3],
                 lag4_inClose: inClose[historyLen - 4],
-                ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
-                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
+                ringPos_BodyLongTrailingIdx: (historyLen % cap_BodyLongTrailingIdx as usize) as u32,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as u32,
+                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as u32,
                 ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlbreakawayStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlbreakawayStream { cs_body_long: self.candle_settings.body_long, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if BodyLong_rangeType == 2 && BodyLong_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -2401,12 +2401,12 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 lag3_inClose: inClose[historyLen - 3],
                 lag4_inClose: inClose[historyLen - 4],
-                ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
-                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
+                ringPos_BodyLongTrailingIdx: (historyLen % cap_BodyLongTrailingIdx as usize) as u32,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as u32,
+                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as u32,
                 ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlbreakawayStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlbreakawayStream { cs_body_long: self.candle_settings.body_long, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -2603,12 +2603,12 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 lag3_inClose: inClose[historyLen - 3],
                 lag4_inClose: inClose[historyLen - 4],
-                ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
-                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
+                ringPos_BodyLongTrailingIdx: (historyLen % cap_BodyLongTrailingIdx as usize) as u32,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as u32,
+                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as u32,
                 ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlbreakawayStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlbreakawayStream { cs_body_long: self.candle_settings.body_long, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -2755,7 +2755,7 @@ impl CdlbreakawayStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CDLBREAKAWAY_Update")]
     pub fn update(&mut self, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> Result<i32, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -2850,7 +2850,7 @@ impl CdlbreakawayStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CDLBREAKAWAY_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -2868,7 +2868,7 @@ impl CdlbreakawayStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CDLBREAKAWAY_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

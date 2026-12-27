@@ -479,24 +479,23 @@ pub struct VidyaStream {
 #[derive(Debug, Clone)]
 struct VidyaStreamState {
     alpha: f64,
-    nullRun: usize,
-    upSum: f64,
-    ringPos_trailingIdx: usize,
-    downSum: f64,
-    ringCap_trailingIdx: usize,
-    prevValue: f64,
     ring_trailingIdx_inReal: Box<[f64]>,
-    trailingValue: f64,
-    _pad0: u64,
-    prevVIDYA: f64,
-    _pad1: u64,
-    cur_outReal: f64,
+    upSum: f64,
+    optInCMOPeriod: i32,
+    nullRun: u32,
+    downSum: f64,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
+    prevValue: f64,
     /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
     /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
     left: i32,
     beg_idx: i32,
+    trailingValue: f64,
     optInTimePeriod: i32,
-    optInCMOPeriod: i32,
+    prevVIDYA: f64,
+    _pad0: u64,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -508,15 +507,15 @@ struct VidyaStreamState {
     beg_idx: i32,
     optInTimePeriod: i32,
     optInCMOPeriod: i32,
-    nullRun: usize,
+    nullRun: u32,
     upSum: f64,
     downSum: f64,
     prevValue: f64,
     trailingValue: f64,
     alpha: f64,
     prevVIDYA: f64,
-    ringPos_trailingIdx: usize,
-    ringCap_trailingIdx: usize,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
     ring_trailingIdx_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -541,10 +540,10 @@ impl Core {
         sp.upSum += up;
         sp.downSum += up - diff;
         live = if diff.abs() <= 0.0 { 0 } else { 1 };
-        sp.nullRun = sp.nullRun + 1 & live.wrapping_sub(1);
-        if sp.nullRun >= (sp.optInCMOPeriod as usize) {
+        sp.nullRun = ((sp.nullRun as usize) + 1 & live.wrapping_sub(1)) as u32;
+        if (sp.nullRun as usize) >= (sp.optInCMOPeriod as usize) {
             unlikely_arm();
-            sp.nullRun = sp.optInCMOPeriod as usize;
+            sp.nullRun = (sp.optInCMOPeriod as usize) as u32;
             sp.upSum = 0.0;
             sp.downSum = 0.0;
             k = 0.0;
@@ -565,21 +564,21 @@ impl Core {
         }
         sp.prevVIDYA = fmadd!(sp.prevValue - sp.prevVIDYA, k, sp.prevVIDYA);
         *outReal = sp.prevVIDYA;
-        tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+        tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize];
         diff = tempReal - sp.trailingValue;
         sp.trailingValue = tempReal;
         up = (diff + diff.abs()) * 0.5;
         sp.upSum -= up;
         sp.downSum -= up - diff;
         sp.cur_outReal = *outReal;
-        ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-        ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+        ringCapL_trailingIdx = sp.ringCap_trailingIdx as usize;
+        ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;
         sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
         ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
         if ringPosL_trailingIdx >= ringCapL_trailingIdx {
             ringPosL_trailingIdx = 0;
         }
-        sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        sp.ringPos_trailingIdx = ringPosL_trailingIdx as u32;
         *outReal
     }
 
@@ -608,10 +607,10 @@ impl Core {
         sp.upSum += up;
         sp.downSum += up - diff;
         live = if diff.abs() <= 0.0 { 0 } else { 1 };
-        sp.nullRun = sp.nullRun + 1 & live.wrapping_sub(1);
-        if sp.nullRun >= (sp.optInCMOPeriod as usize) {
+        sp.nullRun = ((sp.nullRun as usize) + 1 & live.wrapping_sub(1)) as u32;
+        if (sp.nullRun as usize) >= (sp.optInCMOPeriod as usize) {
             unlikely_arm();
-            sp.nullRun = sp.optInCMOPeriod as usize;
+            sp.nullRun = (sp.optInCMOPeriod as usize) as u32;
             sp.upSum = 0.0;
             sp.downSum = 0.0;
             k = 0.0;
@@ -632,7 +631,7 @@ impl Core {
         }
         sp.prevVIDYA = fmadd!(sp.prevValue - sp.prevVIDYA, k, sp.prevVIDYA);
         *outReal = sp.prevVIDYA;
-        tempReal = tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize];
+        tempReal = tape[(tapeBase - (sp.ringCap_trailingIdx as usize) & tapeMask) as usize];
         diff = tempReal - sp.trailingValue;
         sp.trailingValue = tempReal;
         up = (diff + diff.abs()) * 0.5;
@@ -698,20 +697,18 @@ impl Core {
                 cur_outReal: inReal[historyLen - 1],
                 optInTimePeriod: optInTimePeriod,
                 optInCMOPeriod: optInCMOPeriod,
-                nullRun: 0_usize,
+                nullRun: 0,
                 upSum: 0.0_f64,
                 downSum: 0.0_f64,
                 prevValue: 0.0_f64,
                 trailingValue: 0.0_f64,
                 alpha: 0.0_f64,
                 prevVIDYA: 0.0_f64,
-                ringPos_trailingIdx: 0_usize,
-                ringCap_trailingIdx: 0_usize,
+                ringPos_trailingIdx: 0,
+                ringCap_trailingIdx: 0,
                 ring_trailingIdx_inReal: vec![0.0_f64; 1].into_boxed_slice(),
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
-                #[cfg(target_arch = "aarch64")]
-                _pad1: 0,
             };
             *outBegIdx = fillLb;
             *outNBElement = historyLen - fillLb;
@@ -903,7 +900,7 @@ impl Core {
             beg_idx: 0,
             optInTimePeriod,
             optInCMOPeriod,
-            nullRun,
+            nullRun: nullRun as u32,
             upSum,
             downSum,
             prevValue,
@@ -911,13 +908,11 @@ impl Core {
             alpha,
             prevVIDYA,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            ringPos_trailingIdx: 0_usize,
-            ringCap_trailingIdx: cap_trailingIdx as usize,
+            ringPos_trailingIdx: 0,
+            ringCap_trailingIdx: cap_trailingIdx as u32,
             ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
         };
         Ok(VidyaStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }
@@ -1095,7 +1090,7 @@ impl VidyaStream {
             let mut tempReal: f64 = 0.0_f64;
             let mut k: f64 = 0.0_f64;
             let mut downSum = sp.downSum;
-            let mut nullRun = sp.nullRun;
+            let mut nullRun = sp.nullRun as usize;
             let mut prevVIDYA = sp.prevVIDYA;
             let mut prevValue = sp.prevValue;
             let mut upSum = sp.upSum;
@@ -1216,7 +1211,7 @@ impl VidyaStream {
             let mut tempReal: f64 = 0.0_f64;
             let mut k: f64 = 0.0_f64;
             let mut downSum = sp.downSum;
-            let mut nullRun = sp.nullRun;
+            let mut nullRun = sp.nullRun as usize;
             let mut prevVIDYA = sp.prevVIDYA;
             let mut prevValue = sp.prevValue;
             let mut upSum = sp.upSum;
@@ -1254,8 +1249,8 @@ impl VidyaStream {
     pub(crate) fn tape_detach(&mut self) -> usize {
         let mut reach: usize = 0;
         self.state.ring_trailingIdx_inReal = Box::default();
-        if self.state.ringCap_trailingIdx > reach {
-            reach = self.state.ringCap_trailingIdx;
+        if (self.state.ringCap_trailingIdx as usize) > reach {
+            reach = self.state.ringCap_trailingIdx as usize;
         }
         reach
     }

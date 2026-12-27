@@ -415,7 +415,7 @@ impl Core {
 pub struct SkewStream {
     state: SkewStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -425,22 +425,21 @@ struct SkewStreamState {
     dPeriod: f64,
     coef: f64,
     invPeriod: f64,
-    nbInitialElementNeeded: usize,
-    shift: f64,
-    barsSinceReseed: usize,
-    total1: f64,
-    reseedPeriod: usize,
-    total2: f64,
     x_inReal: Box<[f64]>,
-    total3: f64,
-    _pad0: u64,
-    peak2: f64,
-    _pad1: u64,
-    cur_outReal: f64,
-    trailingIdx: i32,
-    j: i32,
+    shift: f64,
     i: i32,
     xMask: i32,
+    total1: f64,
+    barsSinceReseed: u32,
+    reseedPeriod: u32,
+    total2: f64,
+    trailingIdx: i32,
+    nbInitialElementNeeded: u32,
+    total3: f64,
+    j: i32,
+    peak2: f64,
+    _pad0: u64,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -455,9 +454,9 @@ struct SkewStreamState {
     invPeriod: f64,
     peak2: f64,
     trailingIdx: i32,
-    nbInitialElementNeeded: usize,
-    barsSinceReseed: usize,
-    reseedPeriod: usize,
+    nbInitialElementNeeded: u32,
+    barsSinceReseed: u32,
+    reseedPeriod: u32,
     j: i32,
     i: i32,
     xMask: i32,
@@ -494,9 +493,9 @@ impl Core {
         // sum to the power 3/2, so G1's error grows as (peak/M2)^(3/2), at most
         // 1000x before the rebuild at 1% of the peak.
         sp.barsSinceReseed -= 1;
-        if moment2 < 0.01 * sp.peak2 || sp.barsSinceReseed <= 0 {
-            sp.barsSinceReseed = sp.reseedPeriod;
-            windowStart = (sp.i - (sp.nbInitialElementNeeded as i32)) as usize;
+        if moment2 < 0.01 * sp.peak2 || (sp.barsSinceReseed as usize) <= 0 {
+            sp.barsSinceReseed = (sp.reseedPeriod as usize) as u32;
+            windowStart = (sp.i - ((sp.nbInitialElementNeeded as usize) as i32)) as usize;
             tempReal = 0.0;
             // for( sp.j = (windowStart) as i32; sp.j <= sp.i; sp.j += 1 )
             sp.j = windowStart as i32;
@@ -882,9 +881,9 @@ impl Core {
             invPeriod,
             peak2,
             trailingIdx: trailingIdx as i32,
-            nbInitialElementNeeded,
-            barsSinceReseed,
-            reseedPeriod,
+            nbInitialElementNeeded: nbInitialElementNeeded as u32,
+            barsSinceReseed: barsSinceReseed as u32,
+            reseedPeriod: reseedPeriod as u32,
             j: j as i32,
             i: i as i32,
             cur_outReal: outReal[0],
@@ -892,10 +891,8 @@ impl Core {
             x_inReal: x_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
         };
-        Ok(SkewStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(SkewStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     #[inline(never)]
@@ -1104,9 +1101,9 @@ impl Core {
             invPeriod,
             peak2,
             trailingIdx: trailingIdx as i32,
-            nbInitialElementNeeded,
-            barsSinceReseed,
-            reseedPeriod,
+            nbInitialElementNeeded: nbInitialElementNeeded as u32,
+            barsSinceReseed: barsSinceReseed as u32,
+            reseedPeriod: reseedPeriod as u32,
             j: j as i32,
             i: i as i32,
             cur_outReal: outReal[*outNBElement - 1],
@@ -1114,10 +1111,8 @@ impl Core {
             x_inReal: x_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
         };
-        Ok(SkewStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(SkewStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::skew_open`] (composition seam).
@@ -1243,7 +1238,7 @@ impl SkewStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_SKEW_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -1285,7 +1280,7 @@ impl SkewStream {
             let mut skewness: f64 = 0.0_f64;
             let mut denominator: f64 = 0.0_f64;
             let mut windowStart: usize = 0_usize;
-            let mut barsSinceReseed = sp.barsSinceReseed;
+            let mut barsSinceReseed = sp.barsSinceReseed as usize;
             let mut j = sp.j;
             let mut peak2 = sp.peak2;
             let mut shift = sp.shift;
@@ -1311,7 +1306,7 @@ impl SkewStream {
             // 1000x before the rebuild at 1% of the peak.
             barsSinceReseed -= 1;
             if moment2 < 0.01 * peak2 || barsSinceReseed <= 0 {
-                windowStart = (sp.i - (sp.nbInitialElementNeeded as i32)) as usize;
+                windowStart = (sp.i - ((sp.nbInitialElementNeeded as usize) as i32)) as usize;
                 tempReal = 0.0;
                 // for( j = (windowStart) as i32; j <= sp.i; j += 1 )
                 j = windowStart as i32;
@@ -1407,7 +1402,7 @@ impl SkewStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_SKEW_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1425,7 +1420,7 @@ impl SkewStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_SKEW_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

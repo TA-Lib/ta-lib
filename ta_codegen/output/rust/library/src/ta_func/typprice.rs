@@ -234,7 +234,7 @@ impl Core {
 pub struct TyppriceStream {
     state: TyppriceStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
@@ -283,7 +283,7 @@ impl Core {
         let state = TyppriceStreamState {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
         };
-        Ok(TyppriceStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(TyppriceStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::typprice_open`] (composition seam).
@@ -296,7 +296,7 @@ impl Core {
         let lastIdx = if startIdx + 1 < inHigh.len() { inHigh.len() - 1 } else { startIdx };
         let mut handle = self.typprice_open_impl(inHigh, inLow, inClose, lastIdx, &mut dummyBegIdx, &mut dummyNBElement, &mut sink_outReal, 0)?;
         let begIdx = startIdx.max(self.typprice_lookback()?);
-        handle.out = OutRange { beg_idx: begIdx, count: inHigh.len() - begIdx };
+        handle.out = HeldRange::new(begIdx, inHigh.len() - begIdx);
         Ok((handle, sink_outReal[0]))
     }
 
@@ -428,7 +428,7 @@ impl TyppriceStream {
     #[doc(alias = "TA_TYPPRICE_Update")]
     #[inline]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -492,7 +492,7 @@ impl TyppriceStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_TYPPRICE_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -510,7 +510,7 @@ impl TyppriceStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_TYPPRICE_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

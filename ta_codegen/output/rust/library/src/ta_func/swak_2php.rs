@@ -531,7 +531,7 @@ impl Core {
 pub struct Swak2phpStream {
     state: Swak2phpStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -729,7 +729,7 @@ impl Core {
             #[cfg(target_arch = "aarch64")]
             _pad3: 0,
         };
-        Ok(Swak2phpStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(Swak2phpStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::swak_2php_open`] (composition seam).
@@ -855,7 +855,7 @@ impl Swak2phpStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_SWAK_2PHP_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -931,7 +931,7 @@ impl Swak2phpStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_SWAK_2PHP_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -949,7 +949,7 @@ impl Swak2phpStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_SWAK_2PHP_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

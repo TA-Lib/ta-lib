@@ -395,8 +395,8 @@ type SAREXTStream struct {
 	newHigh                    float64
 	newLow                     float64
 	ep                         float64
-	outRangeBegIdx             int
-	outRangeCount              int
+	outRangeBegIdx             int32
+	outRangeCount              int32
 	optInOffsetOnReverse       float64
 	optInAccelerationInitLong  float64
 	optInAccelerationLong      float64
@@ -415,7 +415,7 @@ type SAREXTStream struct {
 // reports them over the same bars; each Update and each Advance adds one to
 // NBElement.
 func (sp *SAREXTStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -858,8 +858,8 @@ func (c *Core) sarextOpenAndFillInternal(inHigh, inLow []float64, startIdx int32
 	if retCode := c.sarextOpenImpl(sp, inHigh, inLow, startIdx, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -870,8 +870,8 @@ func (c *Core) sarextOpenInternal(inHigh, inLow []float64, startIdx int32, optIn
 	if retCode := c.sarextOpenImpl(sp, inHigh, inLow, startIdx, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

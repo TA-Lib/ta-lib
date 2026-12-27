@@ -511,7 +511,7 @@ impl Core {
 pub struct CciStream {
     state: CciStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -519,15 +519,16 @@ pub struct CciStream {
 #[derive(Debug, Clone)]
 struct CciStreamState {
     prevValue: f64,
-    flatRun: usize,
-    periodReal: f64,
-    circBuffer_Idx: usize,
-    periodTotal: f64,
-    maxIdx_circBuffer: usize,
-    periodPeak: f64,
     cb_circBuffer: Box<[f64]>,
-    cur_outReal: f64,
+    periodReal: f64,
     optInTimePeriod: i32,
+    circBuffer_Idx: u32,
+    periodTotal: f64,
+    flatRun: u32,
+    maxIdx_circBuffer: u32,
+    periodPeak: f64,
+    _pad0: u64,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -538,9 +539,9 @@ struct CciStreamState {
     periodPeak: f64,
     prevValue: f64,
     periodReal: f64,
-    flatRun: usize,
-    circBuffer_Idx: usize,
-    maxIdx_circBuffer: usize,
+    flatRun: u32,
+    circBuffer_Idx: u32,
+    maxIdx_circBuffer: u32,
     cb_circBuffer: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -559,7 +560,7 @@ impl Core {
         let mut m: usize = 0_usize;
         lastValue = (inHigh + inLow + inClose) / 3_f64;
         if lastValue == sp.prevValue {
-            if sp.flatRun < (sp.optInTimePeriod as usize) {
+            if (sp.flatRun as usize) < (sp.optInTimePeriod as usize) {
                 sp.flatRun += 1;
             }
         } else {
@@ -576,27 +577,27 @@ impl Core {
         // the bar before, equal on a flat bar, so the average does not wait on
         // this bar's price.
         // Keep the peak test negated: a NaN sum must take the full pass too.
-        if sp.circBuffer_Idx != ((sp.optInTimePeriod - 1) as usize) && lastValue != sp.cb_circBuffer[sp.circBuffer_Idx] {
-            sp.periodTotal += lastValue - sp.cb_circBuffer[sp.circBuffer_Idx];
+        if (sp.circBuffer_Idx as usize) != ((sp.optInTimePeriod - 1) as usize) && lastValue != sp.cb_circBuffer[sp.circBuffer_Idx as usize] {
+            sp.periodTotal += lastValue - sp.cb_circBuffer[sp.circBuffer_Idx as usize];
         }
-        sp.cb_circBuffer[sp.circBuffer_Idx] = lastValue;
+        sp.cb_circBuffer[sp.circBuffer_Idx as usize] = lastValue;
         tempReal = sp.periodTotal.abs();
         sp.periodPeak = if tempReal > sp.periodPeak { tempReal } else { sp.periodPeak };
-        if sp.flatRun >= ((sp.optInTimePeriod - 1) as usize) {
+        if (sp.flatRun as usize) >= ((sp.optInTimePeriod - 1) as usize) {
             sp.periodTotal = sp.prevValue * sp.periodReal;
             sp.periodPeak = sp.periodTotal.abs();
             theAverage = sp.periodTotal / sp.periodReal;
-        } else if sp.circBuffer_Idx == ((sp.optInTimePeriod - 1) as usize) || !(sp.periodPeak <= 1.5 * tempReal) {
+        } else if (sp.circBuffer_Idx as usize) == ((sp.optInTimePeriod - 1) as usize) || !(sp.periodPeak <= 1.5 * tempReal) {
             tempReal = 0.0;
             // for( j = 0; j < sp.circBuffer_Idx; j += 1 )
             j = 0;
-            while j < sp.circBuffer_Idx {
+            while j < (sp.circBuffer_Idx as usize) {
                 tempReal += sp.cb_circBuffer[j];
                 j += 1;
             }
             tempReal += lastValue;
             // for( j = sp.circBuffer_Idx + 1; j < ((sp.optInTimePeriod) as usize); j += 1 )
-            j = sp.circBuffer_Idx + 1;
+            j = (sp.circBuffer_Idx as usize) + 1;
             while j < (sp.optInTimePeriod as usize) {
                 tempReal += sp.cb_circBuffer[j];
                 j += 1;
@@ -613,13 +614,13 @@ impl Core {
         tempReal2 = 0.0;
         // for( j = 0; j < sp.circBuffer_Idx; j += 1 )
         j = 0;
-        while j < sp.circBuffer_Idx {
+        while j < (sp.circBuffer_Idx as usize) {
             tempReal2 += (sp.cb_circBuffer[j] - theAverage).abs();
             j += 1;
         }
         tempReal2 += (lastValue - theAverage).abs();
         // for( j = sp.circBuffer_Idx + 1; j < ((sp.optInTimePeriod) as usize); j += 1 )
-        j = sp.circBuffer_Idx + 1;
+        j = (sp.circBuffer_Idx as usize) + 1;
         while j < (sp.optInTimePeriod as usize) {
             tempReal2 += (sp.cb_circBuffer[j] - theAverage).abs();
             j += 1;
@@ -659,12 +660,12 @@ impl Core {
                     // for( m = 1; m < ((sp.optInTimePeriod) as usize); m += 1 )
                     m = 1;
                     while m < (sp.optInTimePeriod as usize) {
-                        if m != sp.circBuffer_Idx + 1 && !((sp.cb_circBuffer[m] - sp.cb_circBuffer[m - 1]).abs() <= 1e-14 * sp.cb_circBuffer[m].abs()) {
+                        if m != (sp.circBuffer_Idx as usize) + 1 && !((sp.cb_circBuffer[m] - sp.cb_circBuffer[m - 1]).abs() <= 1e-14 * sp.cb_circBuffer[m].abs()) {
                             k += 1;
                         }
                         m += 1;
                     }
-                    if sp.circBuffer_Idx + 1 != (sp.optInTimePeriod as usize) && !((sp.cb_circBuffer[0] - sp.cb_circBuffer[(sp.optInTimePeriod - 1) as usize]).abs() <= 1e-14 * sp.cb_circBuffer[0].abs()) {
+                    if (sp.circBuffer_Idx as usize) + 1 != (sp.optInTimePeriod as usize) && !((sp.cb_circBuffer[0] - sp.cb_circBuffer[(sp.optInTimePeriod - 1) as usize]).abs() <= 1e-14 * sp.cb_circBuffer[0].abs()) {
                         k += 1;
                     }
                 }
@@ -678,8 +679,8 @@ impl Core {
             *outReal = 0.0;
         }
         // Move forward the circular buffer indexes.
-        sp.circBuffer_Idx = sp.circBuffer_Idx + 1;
-        if sp.circBuffer_Idx > sp.maxIdx_circBuffer {
+        sp.circBuffer_Idx = ((sp.circBuffer_Idx as usize) + 1) as u32;
+        if (sp.circBuffer_Idx as usize) > (sp.maxIdx_circBuffer as usize) {
             sp.circBuffer_Idx = 0;
         }
         sp.cur_outReal = *outReal;
@@ -922,13 +923,15 @@ impl Core {
             periodPeak,
             prevValue,
             periodReal,
-            flatRun,
-            circBuffer_Idx,
-            maxIdx_circBuffer,
+            flatRun: flatRun as u32,
+            circBuffer_Idx: circBuffer_Idx as u32,
+            maxIdx_circBuffer: maxIdx_circBuffer as u32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             cb_circBuffer: circBuffer.into_boxed_slice(),
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
         };
-        Ok(CciStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(CciStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::cci_open`] (composition seam).
@@ -1069,7 +1072,7 @@ impl CciStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CCI_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -1109,7 +1112,7 @@ impl CciStream {
             let mut j: usize = 0_usize;
             let mut k: usize = 0_usize;
             let mut m: usize = 0_usize;
-            let mut flatRun = sp.flatRun;
+            let mut flatRun = sp.flatRun as usize;
             let mut periodPeak = sp.periodPeak;
             let mut periodTotal = sp.periodTotal;
             let prevValue = sp.prevValue;
@@ -1134,8 +1137,8 @@ impl CciStream {
             // the bar before, equal on a flat bar, so the average does not wait on
             // this bar's price.
             // Keep the peak test negated: a NaN sum must take the full pass too.
-            if sp.circBuffer_Idx != ((sp.optInTimePeriod - 1) as usize) && lastValue != sp.cb_circBuffer[sp.circBuffer_Idx] {
-                periodTotal += lastValue - sp.cb_circBuffer[sp.circBuffer_Idx];
+            if (sp.circBuffer_Idx as usize) != ((sp.optInTimePeriod - 1) as usize) && lastValue != sp.cb_circBuffer[sp.circBuffer_Idx as usize] {
+                periodTotal += lastValue - sp.cb_circBuffer[sp.circBuffer_Idx as usize];
             }
             pkSlot0 = sp.circBuffer_Idx as usize;
             pkVal0 = lastValue;
@@ -1144,17 +1147,17 @@ impl CciStream {
             if flatRun >= ((sp.optInTimePeriod - 1) as usize) {
                 periodTotal = prevValue * sp.periodReal;
                 theAverage = periodTotal / sp.periodReal;
-            } else if sp.circBuffer_Idx == ((sp.optInTimePeriod - 1) as usize) || !(periodPeak <= 1.5 * tempReal) {
+            } else if (sp.circBuffer_Idx as usize) == ((sp.optInTimePeriod - 1) as usize) || !(periodPeak <= 1.5 * tempReal) {
                 tempReal = 0.0;
                 // for( j = 0; j < sp.circBuffer_Idx; j += 1 )
                 j = 0;
-                while j < sp.circBuffer_Idx {
+                while j < (sp.circBuffer_Idx as usize) {
                     tempReal += sp.cb_circBuffer[j];
                     j += 1;
                 }
                 tempReal += lastValue;
                 // for( j = sp.circBuffer_Idx + 1; j < ((sp.optInTimePeriod) as usize); j += 1 )
-                j = sp.circBuffer_Idx + 1;
+                j = (sp.circBuffer_Idx as usize) + 1;
                 while j < (sp.optInTimePeriod as usize) {
                     tempReal += sp.cb_circBuffer[j];
                     j += 1;
@@ -1168,13 +1171,13 @@ impl CciStream {
             tempReal2 = 0.0;
             // for( j = 0; j < sp.circBuffer_Idx; j += 1 )
             j = 0;
-            while j < sp.circBuffer_Idx {
+            while j < (sp.circBuffer_Idx as usize) {
                 tempReal2 += (sp.cb_circBuffer[j] - theAverage).abs();
                 j += 1;
             }
             tempReal2 += (lastValue - theAverage).abs();
             // for( j = sp.circBuffer_Idx + 1; j < ((sp.optInTimePeriod) as usize); j += 1 )
-            j = sp.circBuffer_Idx + 1;
+            j = (sp.circBuffer_Idx as usize) + 1;
             while j < (sp.optInTimePeriod as usize) {
                 tempReal2 += (sp.cb_circBuffer[j] - theAverage).abs();
                 j += 1;
@@ -1214,12 +1217,12 @@ impl CciStream {
                         // for( m = 1; m < ((sp.optInTimePeriod) as usize); m += 1 )
                         m = 1;
                         while m < (sp.optInTimePeriod as usize) {
-                            if m != sp.circBuffer_Idx + 1 && !(((if (m as usize) != pkSlot0 { sp.cb_circBuffer[m] } else { pkVal0 }) - (if ((m - 1) as usize) != pkSlot0 { sp.cb_circBuffer[m - 1] } else { pkVal0 })).abs() <= 1e-14 * ((if (m as usize) != pkSlot0 { sp.cb_circBuffer[m] } else { pkVal0 }).abs())) {
+                            if m != (sp.circBuffer_Idx as usize) + 1 && !(((if (m as usize) != pkSlot0 { sp.cb_circBuffer[m] } else { pkVal0 }) - (if ((m - 1) as usize) != pkSlot0 { sp.cb_circBuffer[m - 1] } else { pkVal0 })).abs() <= 1e-14 * ((if (m as usize) != pkSlot0 { sp.cb_circBuffer[m] } else { pkVal0 }).abs())) {
                                 k += 1;
                             }
                             m += 1;
                         }
-                        if sp.circBuffer_Idx + 1 != (sp.optInTimePeriod as usize) && !(((if 0 != pkSlot0 { sp.cb_circBuffer[0] } else { pkVal0 }) - (if ((sp.optInTimePeriod - 1) as usize) != pkSlot0 { sp.cb_circBuffer[(sp.optInTimePeriod - 1) as usize] } else { pkVal0 })).abs() <= 1e-14 * ((if 0 != pkSlot0 { sp.cb_circBuffer[0] } else { pkVal0 }).abs())) {
+                        if (sp.circBuffer_Idx as usize) + 1 != (sp.optInTimePeriod as usize) && !(((if 0 != pkSlot0 { sp.cb_circBuffer[0] } else { pkVal0 }) - (if ((sp.optInTimePeriod - 1) as usize) != pkSlot0 { sp.cb_circBuffer[(sp.optInTimePeriod - 1) as usize] } else { pkVal0 })).abs() <= 1e-14 * ((if 0 != pkSlot0 { sp.cb_circBuffer[0] } else { pkVal0 }).abs())) {
                             k += 1;
                         }
                     }
@@ -1263,7 +1266,7 @@ impl CciStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CCI_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1281,7 +1284,7 @@ impl CciStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CCI_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

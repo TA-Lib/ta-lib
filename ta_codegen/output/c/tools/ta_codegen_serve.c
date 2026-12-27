@@ -4357,7 +4357,6 @@ static int sv_steq_TA_FOSC( const struct TA_FOSC_Stream *a, const struct TA_FOSC
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ia; (void)ib;
-   if( sv_xtier_ne(a->lag1_inReal, b->lag1_inReal, z) ) { *w = "lag1_inReal"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -6675,7 +6674,6 @@ static int sv_steq_TA_RVI( const struct TA_RVI_Stream *a, const struct TA_RVI_St
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ia; (void)ib;
-   if( sv_xtier_ne(a->lag1_inReal, b->lag1_inReal, z) ) { *w = "lag1_inReal"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -6728,7 +6726,6 @@ static int sv_steq_TA_RVOL( const struct TA_RVOL_Stream *a, const struct TA_RVOL
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix;
-   if( sv_xtier_ne(a->lag1_inVolume, b->lag1_inVolume, z) ) { *w = "lag1_inVolume"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }

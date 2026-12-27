@@ -422,6 +422,7 @@ type HT_PHASORStream struct {
 	a                          float64
 	b                          float64
 	hilbertIdx                 int32
+	streamParity               int32
 	detrender_Odd              [3]float64
 	detrender_Even             [3]float64
 	prev_detrender_Odd         float64
@@ -455,21 +456,20 @@ type HT_PHASORStream struct {
 	I1ForEvenPrev2             float64
 	I1ForEvenPrev3             float64
 	rad2Deg                    float64
-	streamParity               int32
 	ringPos_trailingWMAIdx     int32
 	ringCap_trailingWMAIdx     int32
 	ring_trailingWMAIdx_inReal []float64
 	cur_outInPhase             float64
 	cur_outQuadrature          float64
-	outRangeBegIdx             int
-	outRangeCount              int
+	outRangeBegIdx             int32
+	outRangeCount              int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.HT_PHASOR]
 // reports them over the same bars; each Update and each Advance adds one to
 // NBElement.
 func (sp *HT_PHASORStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -1088,8 +1088,8 @@ func (c *Core) htPhasorOpenAndFillInternal(inReal []float64, startIdx int32, out
 	if retCode := c.htPhasorOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outInPhase, outQuadrature, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -1101,8 +1101,8 @@ func (c *Core) htPhasorOpenInternal(inReal []float64, startIdx int32) (*HT_PHASO
 	if retCode := c.htPhasorOpenImpl(sp, inReal, startIdx, &outBegIdx, &outNBElement, sink_outInPhase[:], sink_outQuadrature[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

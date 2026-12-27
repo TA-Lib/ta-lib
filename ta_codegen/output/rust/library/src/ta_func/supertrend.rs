@@ -497,7 +497,7 @@ impl Core {
 pub struct SupertrendStream {
     state: SupertrendStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -506,26 +506,25 @@ pub struct SupertrendStream {
 struct SupertrendStreamState {
     prevClose: f64,
     lag1_inClose: f64,
-    isUptrend: usize,
+    isUptrend: u32,
     optInMultiplier: f64,
     wAlpha: f64,
     wBeta: f64,
-    _pad0: u64,
-    prevATR: f64,
-    _pad1: u64,
-    finalUpper: f64,
-    _pad2: u64,
-    finalLower: f64,
-    _pad3: u64,
-    cur_outSupertrend: f64,
     cur_outTrend: i32,
+    prevATR: f64,
+    _pad0: u64,
+    finalUpper: f64,
+    _pad1: u64,
+    finalLower: f64,
+    _pad2: u64,
+    cur_outSupertrend: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct SupertrendStreamState {
     optInMultiplier: f64,
-    isUptrend: usize,
+    isUptrend: u32,
     prevATR: f64,
     wAlpha: f64,
     wBeta: f64,
@@ -811,7 +810,7 @@ impl Core {
         // Capture the live batch state into the handle.
         let state = SupertrendStreamState {
             optInMultiplier,
-            isUptrend,
+            isUptrend: isUptrend as u32,
             prevATR,
             wAlpha,
             wBeta,
@@ -827,10 +826,8 @@ impl Core {
             _pad1: 0,
             #[cfg(target_arch = "aarch64")]
             _pad2: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad3: 0,
         };
-        Ok(SupertrendStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(SupertrendStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::supertrend_open`] (composition seam).
@@ -979,7 +976,7 @@ impl SupertrendStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_SUPERTREND_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, i32), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -1026,7 +1023,7 @@ impl SupertrendStream {
             let mut closeToday: f64 = 0.0_f64;
             let mut finalLower = sp.finalLower;
             let mut finalUpper = sp.finalUpper;
-            let mut isUptrend = sp.isUptrend;
+            let mut isUptrend = sp.isUptrend as usize;
             let mut prevATR = sp.prevATR;
             tempLT = inLow;
             tempHT = inHigh;
@@ -1107,7 +1104,7 @@ impl SupertrendStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_SUPERTREND_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1125,7 +1122,7 @@ impl SupertrendStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_SUPERTREND_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

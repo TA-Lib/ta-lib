@@ -40,8 +40,6 @@ export class RvolStream {
   /** @internal */
   advancedCount: number = 0;
   /** @internal */
-  lag1_inVolume: number = 0;
-  /** @internal */
   ringPos_trailingIdx: number = 0;
   /** @internal */
   ringCap_trailingIdx: number = 0;
@@ -161,7 +159,6 @@ export class RvolStream {
     c.nullRun = this.nullRun;
     c.resumIntervalMask = this.resumIntervalMask;
     c.advancedCount = this.advancedCount;
-    c.lag1_inVolume = this.lag1_inVolume;
     c.ringPos_trailingIdx = this.ringPos_trailingIdx;
     c.ringCap_trailingIdx = this.ringCap_trailingIdx;
     c.ring_trailingIdx_inVolume = this.ring_trailingIdx_inVolume.slice();
@@ -217,7 +214,9 @@ function rvolRefresh(sp: RvolStream): number {
     t3 = tempReal;
   }
   tempReal = t0 + t1 + (t2 + t3);
-  tempReal += sp.lag1_inVolume - sp.trailingVolume;
+  /* Through j: for a plain i - 1 a stream copies every bar into its handle. */
+  j = 1;
+  tempReal += sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] - sp.trailingVolume;
   if (sp.nullRun >= sp.optInTimePeriod) {
     tempReal = 0.0;
   }
@@ -241,7 +240,6 @@ function rvolStepImpl(sp: RvolStream, inVolume: number): void {
   if (sp.nullRun >= sp.optInTimePeriod) {
     sp.periodTotal = 0.0;
   }
-  sp.lag1_inVolume = inVolume;
   ringCapL_trailingIdx = sp.ringCap_trailingIdx;
   ringPosL_trailingIdx = sp.ringPos_trailingIdx;
   sp.ring_trailingIdx_inVolume[ringPosL_trailingIdx] = inVolume;
@@ -355,7 +353,9 @@ function rvolOpenImpl(
         t3 = tempReal;
       }
       tempReal = t0 + t1 + (t2 + t3);
-      tempReal += inVolume[i - 1] - trailingVolume;
+      /* Through j: for a plain i - 1 a stream copies every bar into its handle. */
+      j = 1;
+      tempReal += inVolume[i - j] - trailingVolume;
       if (nullRun >= optInTimePeriod) {
         tempReal = 0.0;
       }
@@ -392,7 +392,6 @@ function rvolOpenImpl(
   sp.nullRun = nullRun;
   sp.resumIntervalMask = (resumInterval - 1) | 0;
   sp.advancedCount = 0;
-  sp.lag1_inVolume = inVolume[historyLen - 1];
   sp.ringPos_trailingIdx = 0;
   sp.ringCap_trailingIdx = cap_trailingIdx;
   sp.ring_trailingIdx_inVolume = capRing_trailingIdx_inVolume;

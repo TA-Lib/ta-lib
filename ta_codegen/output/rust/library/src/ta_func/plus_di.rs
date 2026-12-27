@@ -893,7 +893,7 @@ impl Core {
 pub struct PlusDiStream {
     state: PlusDiStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -901,19 +901,18 @@ pub struct PlusDiStream {
 #[derive(Debug, Clone)]
 struct PlusDiStreamState {
     prevClose: f64,
-    _pad0: u64,
-    invPeriod: f64,
-    _pad1: u64,
-    prevHigh: f64,
-    _pad2: u64,
-    prevLow: f64,
-    _pad3: u64,
-    prevPlusDM: f64,
-    _pad4: u64,
-    prevTR: f64,
-    _pad5: u64,
-    cur_outReal: f64,
     optInTimePeriod: i32,
+    invPeriod: f64,
+    _pad0: u64,
+    prevHigh: f64,
+    _pad1: u64,
+    prevLow: f64,
+    _pad2: u64,
+    prevPlusDM: f64,
+    _pad3: u64,
+    prevTR: f64,
+    _pad4: u64,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -1222,10 +1221,8 @@ impl Core {
                 _pad3: 0,
                 #[cfg(target_arch = "aarch64")]
                 _pad4: 0,
-                #[cfg(target_arch = "aarch64")]
-                _pad5: 0,
             };
-            Ok(PlusDiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(PlusDiStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             let mut today: usize = 0_usize;
             let mut lookbackTotal: usize = 0_usize;
@@ -1501,10 +1498,8 @@ impl Core {
                 _pad3: 0,
                 #[cfg(target_arch = "aarch64")]
                 _pad4: 0,
-                #[cfg(target_arch = "aarch64")]
-                _pad5: 0,
             };
-            Ok(PlusDiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(PlusDiStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -1646,7 +1641,7 @@ impl PlusDiStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_PLUS_DI_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -1790,7 +1785,7 @@ impl PlusDiStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_PLUS_DI_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1808,7 +1803,7 @@ impl PlusDiStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_PLUS_DI_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

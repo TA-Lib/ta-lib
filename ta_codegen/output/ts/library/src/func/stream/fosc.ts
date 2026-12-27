@@ -49,8 +49,6 @@ export class FoscStream {
   /** @internal */
   today: number = 0;
   /** @internal */
-  lag1_inReal: number = 0;
-  /** @internal */
   xMask: number = 0;
   /** @internal */
   x_inReal: Float64Array = new Float64Array(1);
@@ -201,7 +199,6 @@ export class FoscStream {
     c.sumAbs = this.sumAbs;
     c.j = this.j;
     c.today = this.today;
-    c.lag1_inReal = this.lag1_inReal;
     c.xMask = this.xMask;
     c.x_inReal = this.x_inReal.slice();
     c.cur_outReal = this.cur_outReal;
@@ -251,7 +248,6 @@ function foscStepImpl(sp: FoscStream, inReal: number): void {
     sp.cur_outReal = 0.0;
   }
   sp.today += 1;
-  sp.lag1_inReal = inReal;
 }
 
 function foscOpenImpl(
@@ -428,7 +424,6 @@ function foscOpenImpl(
   sp.sumAbs = sumAbs;
   sp.j = j;
   sp.today = today;
-  sp.lag1_inReal = inReal[historyLen - 1];
   sp.xMask = physX - 1;
   sp.x_inReal = capX_inReal;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];

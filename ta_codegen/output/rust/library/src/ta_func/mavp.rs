@@ -518,7 +518,7 @@ impl Core {
 pub struct MavpStream {
     state: MavpStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
@@ -528,11 +528,11 @@ struct MavpStreamState {
     optInMAType: MAType,
     // Empty in window mode; otherwise one sub-MA stream per period in [optInMinPeriod, optInMaxPeriod], advanced in lockstep.
     bank: Vec<MaStream>,
-    tapeMask: usize,
-    tapePos: usize,
+    tapeMask: u32,
+    tapePos: u32,
     tape: Box<[f64]>,
     // Bank steps left before one lands on a `tape_event`; 0 is always safe.
-    bankEventCountdown: usize,
+    bankEventCountdown: u32,
     cur_outReal: f64,
 }
 
@@ -547,17 +547,17 @@ impl Core {
             cp = sp.optInMaxPeriod;
         }
         let slot: usize = (cp - sp.optInMinPeriod) as usize;
-        sp.tapePos = (sp.tapePos + 1) & sp.tapeMask;
-        sp.tape[sp.tapePos] = inReal;
-        let tapeBase: usize = sp.tapePos + sp.tapeMask + 1;
+        sp.tapePos = (((sp.tapePos as usize) + 1) & (sp.tapeMask as usize)) as u32;
+        sp.tape[sp.tapePos as usize] = inReal;
+        let tapeBase: usize = (sp.tapePos as usize) + (sp.tapeMask as usize) + 1;
         for (bankIdx, sub) in sp.bank.iter_mut().enumerate() {
-            let subValue = sub.step_tape(&sp.tape, tapeBase, sp.tapeMask, inReal);
+            let subValue = sub.step_tape(&sp.tape, tapeBase, sp.tapeMask as usize, inReal);
             if bankIdx == slot {
                 *outReal = subValue;
             }
         }
         if sp.bankEventCountdown == 0 {
-            sp.bankEventCountdown = Core::mavp_bank_event(&mut sp.bank, &sp.tape, tapeBase + 1, sp.tapeMask);
+            sp.bankEventCountdown = Core::mavp_bank_event(&mut sp.bank, &sp.tape, tapeBase + 1, sp.tapeMask as usize) as u32;
         } else {
             sp.bankEventCountdown -= 1;
         }
@@ -608,7 +608,7 @@ impl Core {
             &mut heap
         };
         for (i, w) in win[..lb].iter_mut().enumerate() {
-            *w = sp.tape[(sp.tapePos + sp.tapeMask + 2 - lb + i) & sp.tapeMask];
+            *w = sp.tape[((sp.tapePos as usize) + (sp.tapeMask as usize) + 2 - lb + i) & (sp.tapeMask as usize)];
         }
         win[lb] = inReal;
         let mut out1 = [0.0_f64; 1];
@@ -624,8 +624,8 @@ impl Core {
             cp = sp.optInMaxPeriod;
         }
         let v = Core::mavp_eval_window(sp, inReal, cp)?;
-        sp.tapePos = (sp.tapePos + 1) & sp.tapeMask;
-        sp.tape[sp.tapePos] = inReal;
+        sp.tapePos = (((sp.tapePos as usize) + 1) & (sp.tapeMask as usize)) as u32;
+        sp.tape[sp.tapePos as usize] = inReal;
         sp.cur_outReal = v;
         Ok(v)
     }
@@ -692,8 +692,8 @@ impl Core {
             }
             let mut out1 = [0.0_f64; 1];
             self.ma(historyLen - 1, historyLen - 1, inReal, cp, optInMAType, &mut out1)?;
-            let state = MavpStreamState { optInMinPeriod, optInMaxPeriod, optInMAType, bank: Vec::new(), tapeMask, tapePos, tape: tape.into_boxed_slice(), bankEventCountdown: 0, cur_outReal: out1[0] };
-            return Ok((MavpStream { state, out: OutRange { beg_idx: subStart, count: historyLen - subStart } }, out1[0]));
+            let state = MavpStreamState { optInMinPeriod, optInMaxPeriod, optInMAType, bank: Vec::new(), tapeMask: tapeMask as u32, tapePos: tapePos as u32, tape: tape.into_boxed_slice(), bankEventCountdown: 0, cur_outReal: out1[0] };
+            return Ok((MavpStream { state, out: HeldRange::new(subStart, historyLen - subStart) }, out1[0]));
         }
         let mut bank: Vec<MaStream> = Vec::with_capacity(nBank);
         let mut scratch: Vec<f64> = Vec::with_capacity(nBank);
@@ -715,8 +715,8 @@ impl Core {
             cp = optInMaxPeriod;
         }
         let lastValue_outReal: f64 = scratch[(cp - optInMinPeriod) as usize];
-        let state = MavpStreamState { optInMinPeriod, optInMaxPeriod, optInMAType, bank, tapeMask, tapePos, tape: tape.into_boxed_slice(), bankEventCountdown: 0, cur_outReal: lastValue_outReal };
-        Ok((MavpStream { state, out: OutRange { beg_idx: subStart, count: historyLen - subStart } }, lastValue_outReal))
+        let state = MavpStreamState { optInMinPeriod, optInMaxPeriod, optInMAType, bank, tapeMask: tapeMask as u32, tapePos: tapePos as u32, tape: tape.into_boxed_slice(), bankEventCountdown: 0, cur_outReal: lastValue_outReal };
+        Ok((MavpStream { state, out: HeldRange::new(subStart, historyLen - subStart) }, lastValue_outReal))
     }
 
     /// Open a live MAVP stream over the warm-up history; returns the handle and
@@ -863,8 +863,8 @@ impl Core {
                 t = t1 + 1;
             }
             let (tape, tapeMask, tapePos) = Core::mavp_tape_open(inReal, lookbackTotal);
-            let state = MavpStreamState { optInMinPeriod, optInMaxPeriod, optInMAType, bank: Vec::new(), tapeMask, tapePos, tape: tape.into_boxed_slice(), bankEventCountdown: 0, cur_outReal: outReal[historyLen - 1 - lookbackTotal] };
-            return Ok((MavpStream { state, out: OutRange { beg_idx: lookbackTotal, count: historyLen - lookbackTotal } }, OutRange { beg_idx: lookbackTotal, count: historyLen - lookbackTotal }));
+            let state = MavpStreamState { optInMinPeriod, optInMaxPeriod, optInMAType, bank: Vec::new(), tapeMask: tapeMask as u32, tapePos: tapePos as u32, tape: tape.into_boxed_slice(), bankEventCountdown: 0, cur_outReal: outReal[historyLen - 1 - lookbackTotal] };
+            return Ok((MavpStream { state, out: HeldRange::new(lookbackTotal, historyLen - lookbackTotal) }, OutRange { beg_idx: lookbackTotal, count: historyLen - lookbackTotal }));
         }
         // Seed each sub-MA at the first output bar (lookbackTotal), NOT the last.
         let mut bank: Vec<MaStream> = Vec::with_capacity(nBank);
@@ -888,13 +888,13 @@ impl Core {
             cp = optInMaxPeriod;
         }
         outReal[0] = scratch[(cp - optInMinPeriod) as usize];
-        let mut state = MavpStreamState { optInMinPeriod, optInMaxPeriod, optInMAType, bank, tapeMask, tapePos, tape: tape.into_boxed_slice(), bankEventCountdown: 0, cur_outReal: outReal[0] };
+        let mut state = MavpStreamState { optInMinPeriod, optInMaxPeriod, optInMAType, bank, tapeMask: tapeMask as u32, tapePos: tapePos as u32, tape: tape.into_boxed_slice(), bankEventCountdown: 0, cur_outReal: outReal[0] };
         let mut t: usize = lookbackTotal + 1;
         while t < historyLen {
             outReal[t - lookbackTotal] = Core::mavp_step_impl(&mut state, inReal[t], inPeriods[t]);
             t += 1;
         }
-        Ok((MavpStream { state, out: OutRange { beg_idx: lookbackTotal, count: historyLen - lookbackTotal } }, OutRange { beg_idx: lookbackTotal, count: historyLen - lookbackTotal }))
+        Ok((MavpStream { state, out: HeldRange::new(lookbackTotal, historyLen - lookbackTotal) }, OutRange { beg_idx: lookbackTotal, count: historyLen - lookbackTotal }))
     }
 
 }
@@ -921,7 +921,7 @@ impl MavpStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_MAVP_Update")]
     pub fn update(&mut self, inReal: f64, inPeriods: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() || !inPeriods.is_finite() {
@@ -967,8 +967,8 @@ impl MavpStream {
                 return Core::mavp_eval_window(sp, inReal, cp);
             }
             let slot: usize = (cp - sp.optInMinPeriod) as usize;
-            let tapeBase: usize = ((sp.tapePos + 1) & sp.tapeMask) + sp.tapeMask + 1;
-            outReal = sp.bank[slot].peek_tape(&sp.tape, tapeBase, sp.tapeMask, inReal)?;
+            let tapeBase: usize = (((sp.tapePos as usize) + 1) & (sp.tapeMask as usize)) + (sp.tapeMask as usize) + 1;
+            outReal = sp.bank[slot].peek_tape(&sp.tape, tapeBase, sp.tapeMask as usize, inReal)?;
         }
         Ok(outReal)
     }
@@ -1000,7 +1000,7 @@ impl MavpStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_MAVP_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1018,7 +1018,7 @@ impl MavpStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_MAVP_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

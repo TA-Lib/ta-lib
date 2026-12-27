@@ -398,28 +398,27 @@ impl Core {
 pub struct RvolStream {
     state: RvolStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
     /// The first `out.count` `update` cannot take its fast path at: the step
     /// to it lands on a re-sum, or it is the ceiling.
-    next_event: usize,
+    next_event: u32,
 }
 
 #[cfg(target_arch = "aarch64")]
 #[repr(C)]
 #[derive(Debug, Clone)]
 struct RvolStreamState {
-    lag1_inVolume: f64,
-    nullRun: usize,
     periodReal: f64,
-    resumIntervalMask: usize,
-    periodTotal: f64,
-    advancedCount: usize,
-    trailingVolume: f64,
-    ringPos_trailingIdx: usize,
-    cur_outReal: f64,
-    ringCap_trailingIdx: usize,
     ring_trailingIdx_inVolume: Box<[f64]>,
+    periodTotal: f64,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
+    trailingVolume: f64,
+    resumIntervalMask: u32,
+    advancedCount: u32,
+    cur_outReal: f64,
     optInTimePeriod: i32,
+    nullRun: u32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -429,12 +428,11 @@ struct RvolStreamState {
     periodTotal: f64,
     trailingVolume: f64,
     periodReal: f64,
-    nullRun: usize,
-    resumIntervalMask: usize,
-    advancedCount: usize,
-    lag1_inVolume: f64,
-    ringPos_trailingIdx: usize,
-    ringCap_trailingIdx: usize,
+    nullRun: u32,
+    resumIntervalMask: u32,
+    advancedCount: u32,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
     ring_trailingIdx_inVolume: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -457,7 +455,7 @@ impl Core {
         j = sp.optInTimePeriod as usize;
         if j >= 2 {
             loop {
-                tempReal = t0 + (sp.ring_trailingIdx_inVolume[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] as f64);
+                tempReal = t0 + (sp.ring_trailingIdx_inVolume[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize] as f64);
                 t0 = t1;
                 t1 = t2;
                 t2 = t3;
@@ -467,8 +465,10 @@ impl Core {
             }
         }
         tempReal = t0 + t1 + (t2 + t3);
-        tempReal += (sp.lag1_inVolume as f64) - sp.trailingVolume;
-        if sp.nullRun >= (sp.optInTimePeriod as usize) {
+        // Through j: for a plain i - 1 a stream copies every bar into its handle.
+        j = 1;
+        tempReal += (sp.ring_trailingIdx_inVolume[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize] as f64) - sp.trailingVolume;
+        if (sp.nullRun as usize) >= (sp.optInTimePeriod as usize) {
             tempReal = 0.0;
         }
         tempReal
@@ -483,27 +483,26 @@ impl Core {
         let mut ringPosL_trailingIdx: usize = 0_usize;
         let mut ringCapL_trailingIdx: usize = 0_usize;
         baseline = sp.periodTotal / sp.periodReal;
-        sp.trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx] as f64;
+        sp.trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx as usize] as f64;
         baseline = if sp.optInTimePeriod == 1 { sp.trailingVolume } else { baseline };
         todayVolume = inVolume as f64;
         *outReal = todayVolume / baseline;
         sp.periodTotal += todayVolume - sp.trailingVolume;
         liveIn = if todayVolume.abs() <= 0.0 { 0 } else { 1 };
-        sp.nullRun = sp.nullRun + 1 & liveIn.wrapping_sub(1);
-        if sp.nullRun >= (sp.optInTimePeriod as usize) {
+        sp.nullRun = ((sp.nullRun as usize) + 1 & liveIn.wrapping_sub(1)) as u32;
+        if (sp.nullRun as usize) >= (sp.optInTimePeriod as usize) {
             unlikely_arm();
             sp.periodTotal = 0.0;
         }
         sp.cur_outReal = *outReal;
-        sp.lag1_inVolume = inVolume;
-        ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-        ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+        ringCapL_trailingIdx = sp.ringCap_trailingIdx as usize;
+        ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;
         sp.ring_trailingIdx_inVolume[ringPosL_trailingIdx] = inVolume;
         ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
         if ringPosL_trailingIdx >= ringCapL_trailingIdx {
             ringPosL_trailingIdx = 0;
         }
-        sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        sp.ringPos_trailingIdx = ringPosL_trailingIdx as u32;
         *outReal
     }
 
@@ -614,7 +613,9 @@ impl Core {
                     }
                 }
                 tempReal = t0 + t1 + (t2 + t3);
-                tempReal += (inVolume[i - 1] as f64) - trailingVolume;
+                // Through j: for a plain i - 1 a stream copies every bar into its handle.
+                j = 1;
+                tempReal += (inVolume[i - j] as f64) - trailingVolume;
                 if nullRun >= (optInTimePeriod as usize) {
                     tempReal = 0.0;
                 }
@@ -656,13 +657,12 @@ impl Core {
             periodTotal,
             trailingVolume,
             periodReal,
-            nullRun,
-            resumIntervalMask: resumInterval - 1,
+            nullRun: nullRun as u32,
+            resumIntervalMask: (resumInterval - 1) as u32,
             advancedCount: 0,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            lag1_inVolume: inVolume[historyLen - 1],
-            ringPos_trailingIdx: 0_usize,
-            ringCap_trailingIdx: cap_trailingIdx as usize,
+            ringPos_trailingIdx: 0,
+            ringCap_trailingIdx: cap_trailingIdx as u32,
             ring_trailingIdx_inVolume: ring_trailingIdx_inVolume.into_boxed_slice(),
         };
         Ok(RvolStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
@@ -831,7 +831,7 @@ impl RvolStream {
             let mut todayVolume: f64 = 0.0_f64;
             let mut trailingVolume = sp.trailingVolume;
             baseline = sp.periodTotal / sp.periodReal;
-            trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx] as f64;
+            trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx as usize] as f64;
             baseline = if sp.optInTimePeriod == 1 { trailingVolume } else { baseline };
             todayVolume = inVolume as f64;
             *outReal = todayVolume / baseline;
@@ -866,7 +866,7 @@ impl RvolStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_RVOL_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -884,19 +884,19 @@ impl RvolStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_RVOL_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
         self.state.advancedCount += 1;
-        if self.out.beg_idx + self.next_event <= Core::INDEX_MAX {
+        if self.out.beg_idx + self.next_event <= (Core::INDEX_MAX as u32) {
             self.next_event += 1;
         }
         Ok(())
     }
 
     fn with_next_event(state: RvolStreamState, out: OutRange) -> RvolStream {
-        let mut s = RvolStream { state, out, next_event: 0 };
+        let mut s = RvolStream { state, out: HeldRange::new(out.beg_idx, out.count), next_event: 0 };
         s.run_events();
         s
     }
@@ -904,7 +904,7 @@ impl RvolStream {
     #[cold]
     #[inline(never)]
     fn run_events(&mut self) {
-        let mut next_event = Core::INDEX_MAX + 1 - self.out.beg_idx;
+        let mut next_event = (Core::INDEX_MAX as u32) + 1 - self.out.beg_idx;
         if self.out.count - self.state.advancedCount & self.state.resumIntervalMask == 0 {
             self.state.periodTotal = Core::rvol_refresh(&self.state);
         }
@@ -918,7 +918,7 @@ impl RvolStream {
     #[cold]
     #[inline(never)]
     fn update_event(&mut self, inVolume: f64) -> (f64, RetCode) {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return (0.0, RetCode::OutOfRangeEndIndex);
         }
         if !inVolume.is_finite() {

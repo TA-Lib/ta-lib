@@ -425,7 +425,7 @@ impl Core {
 pub struct CtiStream {
     state: CtiStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -436,23 +436,21 @@ struct CtiStreamState {
     dPeriod: f64,
     sumY: f64,
     ssY: f64,
-    lookbackTotal: usize,
-    sumX: f64,
-    barsSinceReseed: usize,
-    sumX2: f64,
     x_inReal: Box<[f64]>,
-    sumXY: f64,
-    _pad0: u64,
-    peakX2: f64,
-    _pad1: u64,
-    shift: f64,
-    _pad2: u64,
-    cur_outReal: f64,
-    optInTimePeriod: i32,
-    trailingIdx: i32,
-    j: i32,
+    sumX: f64,
     today: i32,
     xMask: i32,
+    sumX2: f64,
+    optInTimePeriod: i32,
+    barsSinceReseed: u32,
+    sumXY: f64,
+    lookbackTotal: u32,
+    trailingIdx: i32,
+    peakX2: f64,
+    j: i32,
+    shift: f64,
+    _pad0: u64,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -468,9 +466,9 @@ struct CtiStreamState {
     dPeriod: f64,
     sumY: f64,
     ssY: f64,
-    lookbackTotal: usize,
+    lookbackTotal: u32,
     trailingIdx: i32,
-    barsSinceReseed: usize,
+    barsSinceReseed: u32,
     j: i32,
     today: i32,
     xMask: i32,
@@ -509,9 +507,9 @@ impl Core {
         // with no linear trend, and reseeding on it would rebuild on every bar of
         // ordinary sideways data.
         sp.barsSinceReseed -= 1;
-        if ssX < 0.000001 * sp.peakX2 || sp.barsSinceReseed <= 0 {
-            sp.barsSinceReseed = (32 * sp.optInTimePeriod) as usize;
-            windowStart = (sp.today - (sp.lookbackTotal as i32)) as usize;
+        if ssX < 0.000001 * sp.peakX2 || (sp.barsSinceReseed as usize) <= 0 {
+            sp.barsSinceReseed = ((32 * sp.optInTimePeriod) as usize) as u32;
+            windowStart = (sp.today - ((sp.lookbackTotal as usize) as i32)) as usize;
             tempReal = 0.0;
             // for( sp.j = (windowStart) as i32; sp.j <= sp.today; sp.j += 1 )
             sp.j = windowStart as i32;
@@ -848,9 +846,9 @@ impl Core {
             dPeriod,
             sumY,
             ssY,
-            lookbackTotal,
+            lookbackTotal: lookbackTotal as u32,
             trailingIdx: trailingIdx as i32,
-            barsSinceReseed,
+            barsSinceReseed: barsSinceReseed as u32,
             j: j as i32,
             today: today as i32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
@@ -858,12 +856,8 @@ impl Core {
             x_inReal: x_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad2: 0,
         };
-        Ok(CtiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(CtiStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::cti_open`] (composition seam).
@@ -989,7 +983,7 @@ impl CtiStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CTI_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -1026,7 +1020,7 @@ impl CtiStream {
             let mut spXY: f64 = 0.0_f64;
             let mut tempReal: f64 = 0.0_f64;
             let mut windowStart: usize = 0_usize;
-            let mut barsSinceReseed = sp.barsSinceReseed;
+            let mut barsSinceReseed = sp.barsSinceReseed as usize;
             let mut j = sp.j;
             let mut peakX2 = sp.peakX2;
             let mut shift = sp.shift;
@@ -1058,7 +1052,7 @@ impl CtiStream {
             // ordinary sideways data.
             barsSinceReseed -= 1;
             if ssX < 0.000001 * peakX2 || barsSinceReseed <= 0 {
-                windowStart = (sp.today - (sp.lookbackTotal as i32)) as usize;
+                windowStart = (sp.today - ((sp.lookbackTotal as usize) as i32)) as usize;
                 tempReal = 0.0;
                 // for( j = (windowStart) as i32; j <= sp.today; j += 1 )
                 j = windowStart as i32;
@@ -1167,7 +1161,7 @@ impl CtiStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CTI_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1185,7 +1179,7 @@ impl CtiStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CTI_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

@@ -412,7 +412,7 @@ impl Core {
 pub struct MinmaxStream {
     state: MinmaxStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -422,15 +422,14 @@ struct MinmaxStreamState {
     highest: f64,
     x_inReal: Box<[f64]>,
     lowest: f64,
-    _pad0: u64,
+    today: i32,
+    xMask: i32,
     cur_outMin: f64,
     cur_outMax: f64,
     trailingIdx: i32,
     highestIdx: i32,
     lowestIdx: i32,
     i: i32,
-    today: i32,
-    xMask: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -646,10 +645,8 @@ impl Core {
             cur_outMax: outMax[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
             x_inReal: x_inReal.into_boxed_slice(),
-            #[cfg(target_arch = "aarch64")]
-            _pad0: 0,
         };
-        Ok(MinmaxStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(MinmaxStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::minmax_open`] (composition seam).
@@ -784,7 +781,7 @@ impl MinmaxStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_MINMAX_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<(f64, f64), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -902,7 +899,7 @@ impl MinmaxStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_MINMAX_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -920,7 +917,7 @@ impl MinmaxStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_MINMAX_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

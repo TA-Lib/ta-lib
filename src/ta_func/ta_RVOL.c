@@ -400,7 +400,6 @@ TA_RetCode TA_S_RVOL( int    startIdx,
 /* Using rvol_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
 struct TA_RVOL_Stream {
-   double lag1_inVolume;
    /* The bars this handle has an output for (see TA_RVOL_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -453,7 +452,9 @@ static TA_COLD double TA_RVOL_Refresh( const struct TA_RVOL_Stream *sp )
       t3 = tempReal;
    }
    tempReal = t0 + t1 + (t2 + t3);
-   tempReal += (double)sp->lag1_inVolume - sp->trailingVolume;
+   /* Through j: for a plain i - 1 a stream copies every bar into its handle. */
+   j = 1;
+   tempReal += (double)sp->ring_trailingIdx_inVolume[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j >= sp->ringCap_trailingIdx) ? sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j - sp->ringCap_trailingIdx : sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - j] - sp->trailingVolume;
    if( sp->nullRun >= sp->optInTimePeriod )
    {
       tempReal = 0.0;
@@ -499,7 +500,6 @@ static TA_STEP_INLINE void TA_RVOL_StepImpl( struct TA_RVOL_Stream *sp, double i
       sp->periodTotal = 0.0;
    }
    sp->cur_outReal = *outReal;
-   sp->lag1_inVolume = inVolume;
    ringCapL_trailingIdx = sp->ringCap_trailingIdx;
    ringPosL_trailingIdx = sp->ringPos_trailingIdx;
    sp->ring_trailingIdx_inVolume[ringPosL_trailingIdx] = inVolume;
@@ -608,7 +608,9 @@ static TA_OPEN_INLINE TA_RetCode TA_RVOL_OpenBody( struct TA_RVOL_Stream **strea
                t3 = tempReal;
             }
             tempReal = t0 + t1 + (t2 + t3);
-            tempReal += (double)inVolume[i - 1] - trailingVolume;
+            /* Through j: for a plain i - 1 a stream copies every bar into its handle. */
+            j = 1;
+            tempReal += (double)inVolume[i - j] - trailingVolume;
             if( nullRun >= optInTimePeriod )
             {
                tempReal = 0.0;
@@ -654,7 +656,6 @@ static TA_OPEN_INLINE TA_RetCode TA_RVOL_OpenBody( struct TA_RVOL_Stream **strea
         memcpy( sp->ring_trailingIdx_inVolume, inVolume + (historyLen - sp->ringCap_trailingIdx), sizeof(double) * (size_t)sp->ringCap_trailingIdx );
       }
       sp->ringPos_trailingIdx = 0;
-      sp->lag1_inVolume = inVolume[historyLen - 1];
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
       TA_RVOL_RunEvents( sp );

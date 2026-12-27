@@ -337,7 +337,7 @@ impl Core {
 pub struct UlcerRollStream {
     state: UlcerRollStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -345,15 +345,15 @@ pub struct UlcerRollStream {
 #[derive(Debug, Clone)]
 struct UlcerRollStreamState {
     highest: f64,
-    highestAge: usize,
-    cur_outReal: f64,
-    sqDrawdown_Idx: usize,
-    maxIdx_sqDrawdown: usize,
-    winPos_i: usize,
-    winCap_i: usize,
     win_i_inReal: Box<[f64]>,
+    cur_outReal: f64,
     cb_sqDrawdown: Box<[f64]>,
     optInTimePeriod: i32,
+    highestAge: u32,
+    sqDrawdown_Idx: u32,
+    maxIdx_sqDrawdown: u32,
+    winPos_i: u32,
+    winCap_i: u32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -361,11 +361,11 @@ struct UlcerRollStreamState {
 struct UlcerRollStreamState {
     optInTimePeriod: i32,
     highest: f64,
-    highestAge: usize,
-    sqDrawdown_Idx: usize,
-    maxIdx_sqDrawdown: usize,
-    winPos_i: usize,
-    winCap_i: usize,
+    highestAge: u32,
+    sqDrawdown_Idx: u32,
+    maxIdx_sqDrawdown: u32,
+    winPos_i: u32,
+    winCap_i: u32,
     win_i_inReal: Box<[f64]>,
     cb_sqDrawdown: Box<[f64]>,
     cur_outReal: f64,
@@ -382,18 +382,18 @@ impl Core {
         let mut sumSq: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         let mut j: usize = 0_usize;
-        sp.win_i_inReal[sp.winPos_i] = inReal;
+        sp.win_i_inReal[sp.winPos_i as usize] = inReal;
         value = inReal;
-        if sp.highestAge >= ((sp.optInTimePeriod - 1) as usize) {
+        if (sp.highestAge as usize) >= ((sp.optInTimePeriod - 1) as usize) {
             sp.highest = value;
             sp.highestAge = 0;
             // for( i = 0; i < ((sp.optInTimePeriod) as usize); i += 1 )
             i = 0;
             while i < (sp.optInTimePeriod as usize) {
-                tmp = sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize];
+                tmp = sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
                 if tmp > sp.highest {
                     sp.highest = tmp;
-                    sp.highestAge = i;
+                    sp.highestAge = i as u32;
                 }
                 i += 1;
             }
@@ -417,27 +417,27 @@ impl Core {
         // goes around it and ends on the new square.
         sumSq = 0.0;
         // for( j = sp.sqDrawdown_Idx + 1; j < ((sp.optInTimePeriod) as usize); j += 1 )
-        j = sp.sqDrawdown_Idx + 1;
+        j = (sp.sqDrawdown_Idx as usize) + 1;
         while j < (sp.optInTimePeriod as usize) {
             sumSq += sp.cb_sqDrawdown[j];
             j += 1;
         }
         // for( j = 0; j < sp.sqDrawdown_Idx; j += 1 )
         j = 0;
-        while j < sp.sqDrawdown_Idx {
+        while j < (sp.sqDrawdown_Idx as usize) {
             sumSq += sp.cb_sqDrawdown[j];
             j += 1;
         }
         sumSq += square;
         *outReal = (sumSq / (sp.optInTimePeriod as f64)).sqrt();
-        sp.cb_sqDrawdown[sp.sqDrawdown_Idx] = square;
-        sp.sqDrawdown_Idx = sp.sqDrawdown_Idx + 1;
-        if sp.sqDrawdown_Idx > sp.maxIdx_sqDrawdown {
+        sp.cb_sqDrawdown[sp.sqDrawdown_Idx as usize] = square;
+        sp.sqDrawdown_Idx = ((sp.sqDrawdown_Idx as usize) + 1) as u32;
+        if (sp.sqDrawdown_Idx as usize) > (sp.maxIdx_sqDrawdown as usize) {
             sp.sqDrawdown_Idx = 0;
         }
         sp.cur_outReal = *outReal;
-        sp.winPos_i = sp.winPos_i + 1;
-        if sp.winPos_i >= sp.winCap_i {
+        sp.winPos_i = ((sp.winPos_i as usize) + 1) as u32;
+        if (sp.winPos_i as usize) >= (sp.winCap_i as usize) {
             sp.winPos_i = 0;
         }
         *outReal
@@ -570,16 +570,16 @@ impl Core {
         let state = UlcerRollStreamState {
             optInTimePeriod,
             highest,
-            highestAge,
-            sqDrawdown_Idx,
-            maxIdx_sqDrawdown,
+            highestAge: highestAge as u32,
+            sqDrawdown_Idx: sqDrawdown_Idx as u32,
+            maxIdx_sqDrawdown: maxIdx_sqDrawdown as u32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            winPos_i: 0_usize,
-            winCap_i: cap_i as usize,
+            winPos_i: 0,
+            winCap_i: cap_i as u32,
             win_i_inReal: win_i_inReal.into_boxed_slice(),
             cb_sqDrawdown: sqDrawdown.into_boxed_slice(),
         };
-        Ok(UlcerRollStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(UlcerRollStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::ulcer_roll_open`] (composition seam).
@@ -705,7 +705,7 @@ impl UlcerRollStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_ULCER_ROLL_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -745,7 +745,7 @@ impl UlcerRollStream {
             let mut i: usize = 0_usize;
             let mut j: usize = 0_usize;
             let mut highest = sp.highest;
-            let highestAge = sp.highestAge;
+            let highestAge = sp.highestAge as usize;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
             pkSlot0 = sp.winPos_i as usize;
@@ -756,7 +756,7 @@ impl UlcerRollStream {
                 // for( i = 0; i < ((sp.optInTimePeriod) as usize); i += 1 )
                 i = 0;
                 while i < (sp.optInTimePeriod as usize) {
-                    tmp = if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal0 };
+                    tmp = if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal0 };
                     if tmp > highest {
                         highest = tmp;
                     }
@@ -779,14 +779,14 @@ impl UlcerRollStream {
             // goes around it and ends on the new square.
             sumSq = 0.0;
             // for( j = sp.sqDrawdown_Idx + 1; j < ((sp.optInTimePeriod) as usize); j += 1 )
-            j = sp.sqDrawdown_Idx + 1;
+            j = (sp.sqDrawdown_Idx as usize) + 1;
             while j < (sp.optInTimePeriod as usize) {
                 sumSq += sp.cb_sqDrawdown[j];
                 j += 1;
             }
             // for( j = 0; j < sp.sqDrawdown_Idx; j += 1 )
             j = 0;
-            while j < sp.sqDrawdown_Idx {
+            while j < (sp.sqDrawdown_Idx as usize) {
                 sumSq += sp.cb_sqDrawdown[j];
                 j += 1;
             }
@@ -823,7 +823,7 @@ impl UlcerRollStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_ULCER_ROLL_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -841,7 +841,7 @@ impl UlcerRollStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_ULCER_ROLL_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

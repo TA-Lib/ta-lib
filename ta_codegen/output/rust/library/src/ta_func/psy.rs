@@ -294,7 +294,7 @@ impl Core {
 pub struct PsyStream {
     state: PsyStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -302,24 +302,24 @@ pub struct PsyStream {
 #[derive(Debug, Clone)]
 struct PsyStreamState {
     period: f64,
-    count: usize,
-    prevValue: f64,
-    ringPos_trailingIdx: usize,
-    trailingValue: f64,
-    ringCap_trailingIdx: usize,
-    cur_outReal: f64,
     ring_trailingIdx_inReal: Box<[f64]>,
+    prevValue: f64,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
+    trailingValue: f64,
+    count: u32,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct PsyStreamState {
-    count: usize,
+    count: u32,
     period: f64,
     prevValue: f64,
     trailingValue: f64,
-    ringPos_trailingIdx: usize,
-    ringCap_trailingIdx: usize,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
     ring_trailingIdx_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -331,22 +331,22 @@ impl Core {
         let mut tempReal: f64 = 0.0_f64;
         let mut ringPosL_trailingIdx: usize = 0_usize;
         let mut ringCapL_trailingIdx: usize = 0_usize;
-        tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-        sp.count -= if tempReal > sp.trailingValue { 1 } else { 0 };
+        tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize];
+        sp.count -= (if tempReal > sp.trailingValue { 1 } else { 0 }) as u32;
         sp.trailingValue = tempReal;
         tempReal = inReal;
-        sp.count += if tempReal > sp.prevValue { 1 } else { 0 };
+        sp.count += (if tempReal > sp.prevValue { 1 } else { 0 }) as u32;
         sp.prevValue = tempReal;
         *outReal = 100.0 * (sp.count as f64) / sp.period;
         sp.cur_outReal = *outReal;
-        ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-        ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+        ringCapL_trailingIdx = sp.ringCap_trailingIdx as usize;
+        ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;
         sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
         ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
         if ringPosL_trailingIdx >= ringCapL_trailingIdx {
             ringPosL_trailingIdx = 0;
         }
-        sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        sp.ringPos_trailingIdx = ringPosL_trailingIdx as u32;
         *outReal
     }
 
@@ -438,16 +438,16 @@ impl Core {
         ring_trailingIdx_inReal[..cap_trailingIdx as usize]
             .copy_from_slice(&inReal[historyLen - cap_trailingIdx as usize..]);
         let state = PsyStreamState {
-            count,
+            count: count as u32,
             period,
             prevValue,
             trailingValue,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            ringPos_trailingIdx: 0_usize,
-            ringCap_trailingIdx: cap_trailingIdx as usize,
+            ringPos_trailingIdx: 0,
+            ringCap_trailingIdx: cap_trailingIdx as u32,
             ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
         };
-        Ok(PsyStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(PsyStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::psy_open`] (composition seam).
@@ -573,7 +573,7 @@ impl PsyStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_PSY_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -606,10 +606,10 @@ impl PsyStream {
             let sp = &self.state;
             let outReal = &mut outReal;
             let mut tempReal: f64 = 0.0_f64;
-            let mut count = sp.count;
+            let mut count = sp.count as usize;
             let prevValue = sp.prevValue;
             let trailingValue = sp.trailingValue;
-            tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+            tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize];
             count -= if tempReal > trailingValue { 1 } else { 0 };
             tempReal = inReal;
             count += if tempReal > prevValue { 1 } else { 0 };
@@ -645,7 +645,7 @@ impl PsyStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_PSY_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -663,7 +663,7 @@ impl PsyStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_PSY_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

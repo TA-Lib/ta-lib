@@ -548,9 +548,9 @@ type HT_DCPHASEStream struct {
 	smoothPeriod               float64
 	DCPhase                    float64
 	rowPeriod                  int32
+	smoothPrice_Idx            int32
 	rowSin                     [50]float64
 	rowCos                     [50]float64
-	smoothPrice_Idx            int32
 	maxIdx_smoothPrice         int32
 	streamParity               int32
 	ringPos_trailingWMAIdx     int32
@@ -558,15 +558,15 @@ type HT_DCPHASEStream struct {
 	ring_trailingWMAIdx_inReal []float64
 	cb_smoothPrice             []float64
 	cur_outReal                float64
-	outRangeBegIdx             int
-	outRangeCount              int
+	outRangeBegIdx             int32
+	outRangeCount              int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.HT_DCPHASE]
 // reports them over the same bars; each Update and each Advance adds one to
 // NBElement.
 func (sp *HT_DCPHASEStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -1485,8 +1485,8 @@ func (c *Core) htDcphaseOpenAndFillInternal(inReal []float64, startIdx int32, ou
 	if retCode := c.htDcphaseOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -1497,8 +1497,8 @@ func (c *Core) htDcphaseOpenInternal(inReal []float64, startIdx int32) (*HT_DCPH
 	if retCode := c.htDcphaseOpenImpl(sp, inReal, startIdx, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

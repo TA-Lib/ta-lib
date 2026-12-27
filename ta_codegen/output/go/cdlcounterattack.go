@@ -351,8 +351,8 @@ type CDLCOUNTERATTACKStream struct {
 	lag1_inHigh                      float64
 	lag1_inLow                       float64
 	lag1_inClose                     float64
-	outRangeBegIdx                   int
-	outRangeCount                    int
+	outRangeBegIdx                   int32
+	outRangeCount                    int32
 	EqualPeriodTotal                 float64
 	BodyLongPeriodTotal              [2]float64
 	BodyLongPeriodTotalRange1        float64
@@ -363,6 +363,7 @@ type CDLCOUNTERATTACKStream struct {
 	ringPos_EqualTrailingIdx         int32
 	ringCap_EqualTrailingIdx         int32
 	ringLag_EqualTrailingIdx         int32
+	cur_outInteger                   int32
 	ring_EqualTrailingIdx_derived    []float64
 	cs_BodyLong_rangeType            int32
 	cs_BodyLong_avgPeriod            int32
@@ -370,14 +371,13 @@ type CDLCOUNTERATTACKStream struct {
 	cs_Equal_rangeType               int32
 	cs_Equal_avgPeriod               int32
 	cs_Equal_factor                  float64
-	cur_outInteger                   int32
 }
 
 // OutRange returns the bars the stream has a value for, as
 // [Core.CDLCOUNTERATTACK] reports them over the same bars; each Update and each
 // Advance adds one to NBElement.
 func (sp *CDLCOUNTERATTACKStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -1289,8 +1289,8 @@ func (c *Core) cdlcounterattackOpenAndFillInternal(inOpen, inHigh, inLow, inClos
 	if retCode := c.cdlcounterattackOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -1301,8 +1301,8 @@ func (c *Core) cdlcounterattackOpenInternal(inOpen, inHigh, inLow, inClose []flo
 	if retCode := c.cdlcounterattackOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

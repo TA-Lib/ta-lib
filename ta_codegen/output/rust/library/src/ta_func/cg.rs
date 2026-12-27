@@ -631,7 +631,7 @@ impl Core {
 pub struct CgStream {
     state: CgStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -640,7 +640,7 @@ pub struct CgStream {
 struct CgStreamState {
     width: f64,
     ylim: f64,
-    lookbackTotal: usize,
+    ring_trailingIdx_inReal: Box<[f64]>,
     periodDouble: f64,
     flatValue: f64,
     width2: f64,
@@ -649,42 +649,45 @@ struct CgStreamState {
     ylim3: f64,
     head2: f64,
     head3: f64,
-    limbs: usize,
-    num: f64,
-    stickyBars: usize,
-    den: f64,
-    ringPos_trailingIdx: usize,
-    scale: f64,
-    ringCap_trailingIdx: usize,
-    invWidth: f64,
-    ring_trailingIdx_inReal: Box<[f64]>,
-    widthSq: f64,
-    winPos_j: usize,
-    invWidthSq: f64,
-    winCap_j: usize,
-    half: f64,
     win_j_inReal: Box<[f64]>,
-    denA: f64,
+    num: f64,
+    lookbackTotal: u32,
+    limbs: u32,
+    den: f64,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
+    scale: f64,
+    winPos_j: u32,
+    winCap_j: u32,
+    invWidth: f64,
+    stickyBars: u32,
+    widthSq: f64,
     _pad0: u64,
-    denB: f64,
+    invWidthSq: f64,
     _pad1: u64,
-    denC: f64,
+    half: f64,
     _pad2: u64,
-    numA: f64,
+    denA: f64,
     _pad3: u64,
-    numB: f64,
+    denB: f64,
     _pad4: u64,
-    numC: f64,
+    denC: f64,
     _pad5: u64,
+    numA: f64,
+    _pad6: u64,
+    numB: f64,
+    _pad7: u64,
+    numC: f64,
+    _pad8: u64,
     cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CgStreamState {
-    lookbackTotal: usize,
-    limbs: usize,
-    stickyBars: usize,
+    lookbackTotal: u32,
+    limbs: u32,
+    stickyBars: u32,
     num: f64,
     den: f64,
     periodDouble: f64,
@@ -708,11 +711,11 @@ struct CgStreamState {
     numA: f64,
     numB: f64,
     numC: f64,
-    ringPos_trailingIdx: usize,
-    ringCap_trailingIdx: usize,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
     ring_trailingIdx_inReal: Box<[f64]>,
-    winPos_j: usize,
-    winCap_j: usize,
+    winPos_j: u32,
+    winCap_j: u32,
     win_j_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -744,7 +747,7 @@ impl Core {
         let mut t: f64 = 0.0_f64;
         let mut ringPosL_trailingIdx: usize = 0_usize;
         let mut ringCapL_trailingIdx: usize = 0_usize;
-        sp.win_j_inReal[sp.winPos_j] = inReal;
+        sp.win_j_inReal[sp.winPos_j as usize] = inReal;
         // Between bars the sums hold the window less its oldest value.
         fits = 0;
         x = inReal;
@@ -784,7 +787,7 @@ impl Core {
                 }
             }
         }
-        if fits == 0 && sp.limbs == 0 && sp.stickyBars > 0 {
+        if fits == 0 && (sp.limbs as usize) == 0 && (sp.stickyBars as usize) > 0 {
             // Both witnesses of the last failed fit are still in the window, so
             // it cannot fit either: its largest value can only be larger, which
             // only coarsens the scale the failing value already missed.
@@ -792,9 +795,9 @@ impl Core {
             sp.num = 0.0;
             sp.den = 0.0;
             // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
-            j = sp.lookbackTotal;
+            j = sp.lookbackTotal as usize;
             loop {
-                sp.den += sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize];
+                sp.den += sp.win_j_inReal[(if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize];
                 sp.num += sp.den;
                 if j == 0 { break; }
                 j -= 1;
@@ -806,9 +809,9 @@ impl Core {
             maxAt = 0;
             k = 0;
             // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
-            j = sp.lookbackTotal;
+            j = sp.lookbackTotal as usize;
             loop {
-                x = sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize].abs();
+                x = sp.win_j_inReal[(if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize].abs();
                 if x >= maxAbs {
                     maxAbs = x;
                     maxAt = k;
@@ -863,9 +866,9 @@ impl Core {
             sp.den = 0.0;
             k = 0;
             // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
-            j = sp.lookbackTotal;
+            j = sp.lookbackTotal as usize;
             loop {
-                x = sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize];
+                x = sp.win_j_inReal[(if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize];
                 sp.den += x;
                 sp.num += sp.den;
                 y = (x * scale2Mid).abs();
@@ -891,9 +894,9 @@ impl Core {
             sp.limbs = 0;
             if failAt >= 0 {
                 if failAt < (maxAt as i32) {
-                    sp.stickyBars = failAt as usize;
+                    sp.stickyBars = (failAt as usize) as u32;
                 } else {
-                    sp.stickyBars = maxAt;
+                    sp.stickyBars = maxAt as u32;
                 }
             } else {
                 if fit2Mid == 1 || fit2Lo == 1 {
@@ -926,9 +929,9 @@ impl Core {
                 sp.numC = 0.0;
                 if sp.limbs == 2 {
                     // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
-                    j = sp.lookbackTotal;
+                    j = sp.lookbackTotal as usize;
                     loop {
-                        y = sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize] * sp.scale;
+                        y = sp.win_j_inReal[(if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize] * sp.scale;
                         t = y * sp.invWidth;
                         a = t + 6.755399441055744e15 - 6.755399441055744e15;
                         t = a * sp.width;
@@ -942,9 +945,9 @@ impl Core {
                     }
                 } else {
                     // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
-                    j = sp.lookbackTotal;
+                    j = sp.lookbackTotal as usize;
                     loop {
-                        y = sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize] * sp.scale;
+                        y = sp.win_j_inReal[(if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize] * sp.scale;
                         t = y * sp.invWidthSq;
                         a = t + 6.755399441055744e15 - 6.755399441055744e15;
                         t = a * sp.widthSq;
@@ -1012,7 +1015,7 @@ impl Core {
             value = sp.flatValue;
         }
         if sp.limbs == 2 {
-            y = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * sp.scale;
+            y = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize] * sp.scale;
             t = y * sp.invWidth;
             a = t + 6.755399441055744e15 - 6.755399441055744e15;
             t = a * sp.width;
@@ -1022,7 +1025,7 @@ impl Core {
             sp.numA -= sp.periodDouble * a;
             sp.numC -= sp.periodDouble * c;
         } else if sp.limbs == 3 {
-            y = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * sp.scale;
+            y = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize] * sp.scale;
             t = y * sp.invWidthSq;
             a = t + 6.755399441055744e15 - 6.755399441055744e15;
             t = a * sp.widthSq;
@@ -1041,16 +1044,16 @@ impl Core {
         // After the trailing value is read: outReal may be inReal.
         *outReal = value;
         sp.cur_outReal = *outReal;
-        ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-        ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+        ringCapL_trailingIdx = sp.ringCap_trailingIdx as usize;
+        ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;
         sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
         ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
         if ringPosL_trailingIdx >= ringCapL_trailingIdx {
             ringPosL_trailingIdx = 0;
         }
-        sp.ringPos_trailingIdx = ringPosL_trailingIdx;
-        sp.winPos_j = sp.winPos_j + 1;
-        if sp.winPos_j >= sp.winCap_j {
+        sp.ringPos_trailingIdx = ringPosL_trailingIdx as u32;
+        sp.winPos_j = ((sp.winPos_j as usize) + 1) as u32;
+        if (sp.winPos_j as usize) >= (sp.winCap_j as usize) {
             sp.winPos_j = 0;
         }
         *outReal
@@ -1494,9 +1497,9 @@ impl Core {
         let mut win_j_inReal: Vec<f64> = vec![0.0_f64; cap_j as usize];
         win_j_inReal.copy_from_slice(&inReal[historyLen - cap_j as usize..]);
         let state = CgStreamState {
-            lookbackTotal,
-            limbs,
-            stickyBars,
+            lookbackTotal: lookbackTotal as u32,
+            limbs: limbs as u32,
+            stickyBars: stickyBars as u32,
             num,
             den,
             periodDouble,
@@ -1521,11 +1524,11 @@ impl Core {
             numB,
             numC,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            ringPos_trailingIdx: 0_usize,
-            ringCap_trailingIdx: cap_trailingIdx as usize,
+            ringPos_trailingIdx: 0,
+            ringCap_trailingIdx: cap_trailingIdx as u32,
             ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
-            winPos_j: 0_usize,
-            winCap_j: cap_j as usize,
+            winPos_j: 0,
+            winCap_j: cap_j as u32,
             win_j_inReal: win_j_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
@@ -1539,8 +1542,14 @@ impl Core {
             _pad4: 0,
             #[cfg(target_arch = "aarch64")]
             _pad5: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad6: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad7: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad8: 0,
         };
-        Ok(CgStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(CgStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::cg_open`] (composition seam).
@@ -1666,7 +1675,7 @@ impl CgStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CG_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -1725,13 +1734,13 @@ impl CgStream {
             let mut half = sp.half;
             let mut invWidth = sp.invWidth;
             let mut invWidthSq = sp.invWidthSq;
-            let mut limbs = sp.limbs;
+            let mut limbs = sp.limbs as usize;
             let mut num = sp.num;
             let mut numA = sp.numA;
             let mut numB = sp.numB;
             let mut numC = sp.numC;
             let mut scale = sp.scale;
-            let stickyBars = sp.stickyBars;
+            let stickyBars = sp.stickyBars as usize;
             let mut width = sp.width;
             let mut widthSq = sp.widthSq;
             let ylim = sp.ylim;
@@ -1785,9 +1794,9 @@ impl CgStream {
                 num = 0.0;
                 den = 0.0;
                 // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
-                j = sp.lookbackTotal;
+                j = sp.lookbackTotal as usize;
                 loop {
-                    den += if ((if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize] } else { pkVal0 };
+                    den += if ((if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize] } else { pkVal0 };
                     num += den;
                     if j == 0 { break; }
                     j -= 1;
@@ -1797,9 +1806,9 @@ impl CgStream {
                 // window alone.
                 maxAbs = 0.0;
                 // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
-                j = sp.lookbackTotal;
+                j = sp.lookbackTotal as usize;
                 loop {
-                    x = (if ((if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize] } else { pkVal0 }).abs();
+                    x = (if ((if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize] } else { pkVal0 }).abs();
                     if x >= maxAbs {
                         maxAbs = x;
                     }
@@ -1852,9 +1861,9 @@ impl CgStream {
                 den = 0.0;
                 k = 0;
                 // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
-                j = sp.lookbackTotal;
+                j = sp.lookbackTotal as usize;
                 loop {
-                    x = if ((if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize] } else { pkVal0 };
+                    x = if ((if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize] } else { pkVal0 };
                     den += x;
                     num += den;
                     y = (x * scale2Mid).abs();
@@ -1908,9 +1917,9 @@ impl CgStream {
                     numC = 0.0;
                     if limbs == 2 {
                         // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
-                        j = sp.lookbackTotal;
+                        j = sp.lookbackTotal as usize;
                         loop {
-                            y = (if ((if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize] } else { pkVal0 }) * scale;
+                            y = (if ((if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize] } else { pkVal0 }) * scale;
                             t = y * invWidth;
                             a = t + 6.755399441055744e15 - 6.755399441055744e15;
                             t = a * width;
@@ -1924,9 +1933,9 @@ impl CgStream {
                         }
                     } else {
                         // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
-                        j = sp.lookbackTotal;
+                        j = sp.lookbackTotal as usize;
                         loop {
-                            y = (if ((if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize] } else { pkVal0 }) * scale;
+                            y = (if ((if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize] } else { pkVal0 }) * scale;
                             t = y * invWidthSq;
                             a = t + 6.755399441055744e15 - 6.755399441055744e15;
                             t = a * widthSq;
@@ -2026,7 +2035,7 @@ impl CgStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CG_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -2044,7 +2053,7 @@ impl CgStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CG_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

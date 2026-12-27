@@ -794,7 +794,7 @@ pub struct CdltristarStream {
     cs_body_doji: CandleSetting,
     state: CdltristarStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -809,10 +809,10 @@ struct CdltristarStreamState {
     lag2_inLow: f64,
     lag1_inClose: f64,
     lag2_inClose: f64,
-    ringPos_BodyTrailingIdx: usize,
-    BodyPeriodTotal: f64,
-    ringCap_BodyTrailingIdx: usize,
     ring_BodyTrailingIdx_derived: Box<[f64]>,
+    BodyPeriodTotal: f64,
+    ringPos_BodyTrailingIdx: u32,
+    ringCap_BodyTrailingIdx: u32,
     cur_outInteger: i32,
 }
 
@@ -828,8 +828,8 @@ struct CdltristarStreamState {
     lag2_inLow: f64,
     lag1_inClose: f64,
     lag2_inClose: f64,
-    ringPos_BodyTrailingIdx: usize,
-    ringCap_BodyTrailingIdx: usize,
+    ringPos_BodyTrailingIdx: u32,
+    ringCap_BodyTrailingIdx: u32,
     ring_BodyTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
@@ -895,7 +895,7 @@ impl Core {
                 _candlerange_1 = 0.0;
             }
         }
-        sp.BodyPeriodTotal += _candlerange_1 - sp.ring_BodyTrailingIdx_derived[sp.ringPos_BodyTrailingIdx];
+        sp.BodyPeriodTotal += _candlerange_1 - sp.ring_BodyTrailingIdx_derived[sp.ringPos_BodyTrailingIdx as usize];
         sp.cur_outInteger = *outInteger;
         sp.lag2_inOpen = sp.lag1_inOpen;
         sp.lag1_inOpen = inOpen;
@@ -905,7 +905,7 @@ impl Core {
         sp.lag1_inLow = inLow;
         sp.lag2_inClose = sp.lag1_inClose;
         sp.lag1_inClose = inClose;
-        ringPosL_BodyTrailingIdx = sp.ringPos_BodyTrailingIdx;
+        ringPosL_BodyTrailingIdx = sp.ringPos_BodyTrailingIdx as usize;
         let _candlerange_2: f64;
         match BodyDoji_rangeType {
             0 => {
@@ -923,10 +923,10 @@ impl Core {
         }
         sp.ring_BodyTrailingIdx_derived[ringPosL_BodyTrailingIdx] = _candlerange_2;
         ringPosL_BodyTrailingIdx = ringPosL_BodyTrailingIdx + 1;
-        if ringPosL_BodyTrailingIdx >= sp.ringCap_BodyTrailingIdx {
+        if ringPosL_BodyTrailingIdx >= (sp.ringCap_BodyTrailingIdx as usize) {
             ringPosL_BodyTrailingIdx = 0;
         }
-        sp.ringPos_BodyTrailingIdx = ringPosL_BodyTrailingIdx;
+        sp.ringPos_BodyTrailingIdx = ringPosL_BodyTrailingIdx as u32;
         *outInteger
     }
 
@@ -1105,11 +1105,11 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_BodyTrailingIdx: 0_usize,
-                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as usize,
+                ringPos_BodyTrailingIdx: 0,
+                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as u32,
                 ring_BodyTrailingIdx_derived: ring_BodyTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdltristarStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdltristarStream { cs_body_doji: self.candle_settings.body_doji, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if BodyDoji_rangeType == 1 && BodyDoji_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1226,11 +1226,11 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_BodyTrailingIdx: 0_usize,
-                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as usize,
+                ringPos_BodyTrailingIdx: 0,
+                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as u32,
                 ring_BodyTrailingIdx_derived: ring_BodyTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdltristarStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdltristarStream { cs_body_doji: self.candle_settings.body_doji, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if BodyDoji_rangeType == 2 && BodyDoji_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1347,11 +1347,11 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_BodyTrailingIdx: 0_usize,
-                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as usize,
+                ringPos_BodyTrailingIdx: 0,
+                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as u32,
                 ring_BodyTrailingIdx_derived: ring_BodyTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdltristarStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdltristarStream { cs_body_doji: self.candle_settings.body_doji, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1468,11 +1468,11 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_BodyTrailingIdx: 0_usize,
-                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as usize,
+                ringPos_BodyTrailingIdx: 0,
+                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as u32,
                 ring_BodyTrailingIdx_derived: ring_BodyTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdltristarStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdltristarStream { cs_body_doji: self.candle_settings.body_doji, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -1668,11 +1668,11 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_BodyTrailingIdx: 0_usize,
-                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as usize,
+                ringPos_BodyTrailingIdx: 0,
+                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as u32,
                 ring_BodyTrailingIdx_derived: ring_BodyTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdltristarStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdltristarStream { cs_body_doji: self.candle_settings.body_doji, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if BodyDoji_rangeType == 1 && BodyDoji_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1832,11 +1832,11 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_BodyTrailingIdx: 0_usize,
-                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as usize,
+                ringPos_BodyTrailingIdx: 0,
+                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as u32,
                 ring_BodyTrailingIdx_derived: ring_BodyTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdltristarStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdltristarStream { cs_body_doji: self.candle_settings.body_doji, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if BodyDoji_rangeType == 2 && BodyDoji_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1996,11 +1996,11 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_BodyTrailingIdx: 0_usize,
-                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as usize,
+                ringPos_BodyTrailingIdx: 0,
+                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as u32,
                 ring_BodyTrailingIdx_derived: ring_BodyTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdltristarStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdltristarStream { cs_body_doji: self.candle_settings.body_doji, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -2160,11 +2160,11 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_BodyTrailingIdx: 0_usize,
-                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as usize,
+                ringPos_BodyTrailingIdx: 0,
+                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as u32,
                 ring_BodyTrailingIdx_derived: ring_BodyTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdltristarStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdltristarStream { cs_body_doji: self.candle_settings.body_doji, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -2311,7 +2311,7 @@ impl CdltristarStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CDLTRISTAR_Update")]
     pub fn update(&mut self, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> Result<i32, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -2395,7 +2395,7 @@ impl CdltristarStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CDLTRISTAR_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -2413,7 +2413,7 @@ impl CdltristarStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CDLTRISTAR_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

@@ -346,23 +346,23 @@ pub struct WmaStream {
 #[derive(Debug, Clone)]
 struct WmaStreamState {
     divider: f64,
-    barsUntilAnchor: usize,
-    trailingValue: f64,
-    lookbackTotal: usize,
-    periodSum: f64,
-    ringPos_trailingIdx: usize,
-    periodSub: f64,
-    ringCap_trailingIdx: usize,
-    cur_outReal: f64,
     ring_trailingIdx_inReal: Box<[f64]>,
-    winPos_j: usize,
-    winCap_j: usize,
+    trailingValue: f64,
     win_j_inReal: Box<[f64]>,
+    periodSum: f64,
+    optInTimePeriod: i32,
+    lookbackTotal: u32,
+    periodSub: f64,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
+    cur_outReal: f64,
     /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
     /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
     left: i32,
     beg_idx: i32,
-    optInTimePeriod: i32,
+    barsUntilAnchor: u32,
+    winPos_j: u32,
+    winCap_j: u32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -373,17 +373,17 @@ struct WmaStreamState {
     left: i32,
     beg_idx: i32,
     optInTimePeriod: i32,
-    barsUntilAnchor: usize,
+    barsUntilAnchor: u32,
     trailingValue: f64,
     periodSum: f64,
     periodSub: f64,
     divider: f64,
-    lookbackTotal: usize,
-    ringPos_trailingIdx: usize,
-    ringCap_trailingIdx: usize,
+    lookbackTotal: u32,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
     ring_trailingIdx_inReal: Box<[f64]>,
-    winPos_j: usize,
-    winCap_j: usize,
+    winPos_j: u32,
+    winCap_j: u32,
     win_j_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -399,20 +399,20 @@ impl Core {
         let mut windowSum: f64 = 0.0_f64;
         let mut ringPosL_trailingIdx: usize = 0_usize;
         let mut ringCapL_trailingIdx: usize = 0_usize;
-        sp.win_j_inReal[sp.winPos_j] = inReal;
+        sp.win_j_inReal[sp.winPos_j as usize] = inReal;
         sp.barsUntilAnchor -= 1;
         if sp.barsUntilAnchor <= 0 {
             unlikely_arm();
-            sp.barsUntilAnchor = (6 * sp.optInTimePeriod) as usize;
+            sp.barsUntilAnchor = ((6 * sp.optInTimePeriod) as usize) as u32;
             // Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
             // to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
             windowSub = 0.0;
             windowSum = 0.0;
             weight = 1.0;
             // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
-            j = sp.lookbackTotal;
+            j = sp.lookbackTotal as usize;
             loop {
-                tempReal = sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize];
+                tempReal = sp.win_j_inReal[(if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize];
                 windowSub += tempReal;
                 windowSum += tempReal * weight;
                 weight += 1 as f64;
@@ -431,19 +431,19 @@ impl Core {
             sp.periodSub += tempReal - sp.trailingValue;
         }
         // Read before the store below: at outReal == inReal it can be the same slot.
-        sp.trailingValue = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+        sp.trailingValue = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize];
         *outReal = windowSum / sp.divider;
         sp.cur_outReal = *outReal;
-        ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-        ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+        ringCapL_trailingIdx = sp.ringCap_trailingIdx as usize;
+        ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;
         sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
         ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
         if ringPosL_trailingIdx >= ringCapL_trailingIdx {
             ringPosL_trailingIdx = 0;
         }
-        sp.ringPos_trailingIdx = ringPosL_trailingIdx;
-        sp.winPos_j = sp.winPos_j + 1;
-        if sp.winPos_j >= sp.winCap_j {
+        sp.ringPos_trailingIdx = ringPosL_trailingIdx as u32;
+        sp.winPos_j = ((sp.winPos_j as usize) + 1) as u32;
+        if (sp.winPos_j as usize) >= (sp.winCap_j as usize) {
             sp.winPos_j = 0;
         }
         *outReal
@@ -469,14 +469,14 @@ impl Core {
         sp.barsUntilAnchor -= 1;
         if sp.barsUntilAnchor <= 0 {
             unlikely_arm();
-            sp.barsUntilAnchor = (6 * sp.optInTimePeriod) as usize;
+            sp.barsUntilAnchor = ((6 * sp.optInTimePeriod) as usize) as u32;
             // Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
             // to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
             windowSub = 0.0;
             windowSum = 0.0;
             weight = 1.0;
             // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
-            j = sp.lookbackTotal;
+            j = sp.lookbackTotal as usize;
             loop {
                 tempReal = tape[(tapeBase - j & tapeMask) as usize];
                 windowSub += tempReal;
@@ -497,7 +497,7 @@ impl Core {
             sp.periodSub += tempReal - sp.trailingValue;
         }
         // Read before the store below: at outReal == inReal it can be the same slot.
-        sp.trailingValue = tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize];
+        sp.trailingValue = tape[(tapeBase - (sp.ringCap_trailingIdx as usize) & tapeMask) as usize];
         *outReal = windowSum / sp.divider;
         sp.cur_outReal = *outReal;
         *outReal
@@ -535,17 +535,17 @@ impl Core {
                 beg_idx: 0,
                 cur_outReal: inReal[historyLen - 1],
                 optInTimePeriod: optInTimePeriod,
-                barsUntilAnchor: 0_usize,
+                barsUntilAnchor: 0,
                 trailingValue: 0.0_f64,
                 periodSum: 0.0_f64,
                 periodSub: 0.0_f64,
                 divider: 0.0_f64,
-                lookbackTotal: 0_usize,
-                ringPos_trailingIdx: 0_usize,
-                ringCap_trailingIdx: 0_usize,
+                lookbackTotal: 0,
+                ringPos_trailingIdx: 0,
+                ringCap_trailingIdx: 0,
                 ring_trailingIdx_inReal: vec![0.0_f64; 1].into_boxed_slice(),
-                winPos_j: 0_usize,
-                winCap_j: 1_usize,
+                winPos_j: 0,
+                winCap_j: 1,
                 win_j_inReal: vec![0.0_f64; 1].into_boxed_slice(),
             };
             *outBegIdx = fillLb;
@@ -656,18 +656,18 @@ impl Core {
             left: 0,
             beg_idx: 0,
             optInTimePeriod,
-            barsUntilAnchor,
+            barsUntilAnchor: barsUntilAnchor as u32,
             trailingValue,
             periodSum,
             periodSub,
             divider,
-            lookbackTotal,
+            lookbackTotal: lookbackTotal as u32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            ringPos_trailingIdx: 0_usize,
-            ringCap_trailingIdx: cap_trailingIdx as usize,
+            ringPos_trailingIdx: 0,
+            ringCap_trailingIdx: cap_trailingIdx as u32,
             ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
-            winPos_j: 0_usize,
-            winCap_j: cap_j as usize,
+            winPos_j: 0,
+            winCap_j: cap_j as u32,
             win_j_inReal: win_j_inReal.into_boxed_slice(),
         };
         Ok(WmaStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
@@ -842,7 +842,7 @@ impl WmaStream {
             let mut tempReal: f64 = 0.0_f64;
             let mut weight: f64 = 0.0_f64;
             let mut windowSum: f64 = 0.0_f64;
-            let mut barsUntilAnchor = sp.barsUntilAnchor;
+            let mut barsUntilAnchor = sp.barsUntilAnchor as usize;
             let periodSub = sp.periodSub;
             let mut periodSum = sp.periodSum;
             let mut pkSlot0: usize = usize::MAX;
@@ -860,9 +860,9 @@ impl WmaStream {
                 windowSum = 0.0;
                 weight = 1.0;
                 // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
-                j = sp.lookbackTotal;
+                j = sp.lookbackTotal as usize;
                 loop {
-                    tempReal = if ((if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize] } else { pkVal0 };
+                    tempReal = if ((if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize] } else { pkVal0 };
                     windowSum += tempReal * weight;
                     weight += 1 as f64;
                     if j == 0 { break; }
@@ -961,7 +961,7 @@ impl WmaStream {
             let mut tempReal: f64 = 0.0_f64;
             let mut weight: f64 = 0.0_f64;
             let mut windowSum: f64 = 0.0_f64;
-            let mut barsUntilAnchor = sp.barsUntilAnchor;
+            let mut barsUntilAnchor = sp.barsUntilAnchor as usize;
             let periodSub = sp.periodSub;
             let mut periodSum = sp.periodSum;
             let mut pkSlot0: usize = usize::MAX;
@@ -975,7 +975,7 @@ impl WmaStream {
                 windowSum = 0.0;
                 weight = 1.0;
                 // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
-                j = sp.lookbackTotal;
+                j = sp.lookbackTotal as usize;
                 loop {
                     tempReal = if ((tapeBase - j & tapeMask) as usize) != pkSlot0 { tape[(tapeBase - j & tapeMask) as usize] } else { pkVal0 };
                     windowSum += tempReal * weight;
@@ -1000,12 +1000,12 @@ impl WmaStream {
     pub(crate) fn tape_detach(&mut self) -> usize {
         let mut reach: usize = 0;
         self.state.ring_trailingIdx_inReal = Box::default();
-        if self.state.ringCap_trailingIdx > reach {
-            reach = self.state.ringCap_trailingIdx;
+        if (self.state.ringCap_trailingIdx as usize) > reach {
+            reach = self.state.ringCap_trailingIdx as usize;
         }
         self.state.win_j_inReal = Box::default();
-        if self.state.winCap_j > reach + 1 {
-            reach = self.state.winCap_j - 1;
+        if (self.state.winCap_j as usize) > reach + 1 {
+            reach = (self.state.winCap_j as usize) - 1;
         }
         reach
     }

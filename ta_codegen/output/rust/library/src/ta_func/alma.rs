@@ -417,9 +417,9 @@ struct AlmaStreamState {
     left: i32,
     beg_idx: i32,
     optInTimePeriod: i32,
-    lookbackTotal: usize,
-    winPos_j: usize,
-    winCap_j: usize,
+    lookbackTotal: u32,
+    winPos_j: u32,
+    winCap_j: u32,
     win_j_inReal: Box<[f64]>,
     cb_weights: Box<[f64]>,
     cur_outReal: f64,
@@ -432,21 +432,21 @@ impl Core {
         let mut sum: f64 = 0.0_f64;
         let mut j: usize = 0_usize;
         let mut w: usize = 0_usize;
-        sp.win_j_inReal[sp.winPos_j] = inReal;
+        sp.win_j_inReal[sp.winPos_j as usize] = inReal;
         sum = 0.0;
         w = 0;
         // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
-        j = sp.lookbackTotal;
+        j = sp.lookbackTotal as usize;
         loop {
-            sum += sp.cb_weights[w] * sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize];
+            sum += sp.cb_weights[w] * sp.win_j_inReal[(if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize];
             w += 1;
             if j == 0 { break; }
             j -= 1;
         }
         *outReal = sum;
         sp.cur_outReal = *outReal;
-        sp.winPos_j = sp.winPos_j + 1;
-        if sp.winPos_j >= sp.winCap_j {
+        sp.winPos_j = ((sp.winPos_j as usize) + 1) as u32;
+        if (sp.winPos_j as usize) >= (sp.winCap_j as usize) {
             sp.winPos_j = 0;
         }
         *outReal
@@ -470,7 +470,7 @@ impl Core {
         sum = 0.0;
         w = 0;
         // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
-        j = sp.lookbackTotal;
+        j = sp.lookbackTotal as usize;
         loop {
             sum += sp.cb_weights[w] * tape[(tapeBase - j & tapeMask) as usize];
             w += 1;
@@ -524,9 +524,9 @@ impl Core {
                 beg_idx: 0,
                 cur_outReal: inReal[historyLen - 1],
                 optInTimePeriod: optInTimePeriod,
-                lookbackTotal: 0_usize,
-                winPos_j: 0_usize,
-                winCap_j: 1_usize,
+                lookbackTotal: 0,
+                winPos_j: 0,
+                winCap_j: 1,
                 win_j_inReal: vec![0.0_f64; 1].into_boxed_slice(),
                 cb_weights: Box::default(),
             };
@@ -623,10 +623,10 @@ impl Core {
             left: 0,
             beg_idx: 0,
             optInTimePeriod,
-            lookbackTotal,
+            lookbackTotal: lookbackTotal as u32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            winPos_j: 0_usize,
-            winCap_j: cap_j as usize,
+            winPos_j: 0,
+            winCap_j: cap_j as u32,
             win_j_inReal: win_j_inReal.into_boxed_slice(),
             cb_weights: weights.into_boxed_slice(),
         };
@@ -812,9 +812,9 @@ impl AlmaStream {
             sum = 0.0;
             w = 0;
             // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
-            j = sp.lookbackTotal;
+            j = sp.lookbackTotal as usize;
             loop {
-                sum += sp.cb_weights[w] * (if ((if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize] } else { pkVal0 });
+                sum += sp.cb_weights[w] * (if ((if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize] } else { pkVal0 });
                 w += 1;
                 if j == 0 { break; }
                 j -= 1;
@@ -909,7 +909,7 @@ impl AlmaStream {
             sum = 0.0;
             w = 0;
             // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
-            j = sp.lookbackTotal;
+            j = sp.lookbackTotal as usize;
             loop {
                 sum += sp.cb_weights[w] * (if ((tapeBase - j & tapeMask) as usize) != pkSlot0 { tape[(tapeBase - j & tapeMask) as usize] } else { pkVal0 });
                 w += 1;
@@ -924,8 +924,8 @@ impl AlmaStream {
     pub(crate) fn tape_detach(&mut self) -> usize {
         let mut reach: usize = 0;
         self.state.win_j_inReal = Box::default();
-        if self.state.winCap_j > reach + 1 {
-            reach = self.state.winCap_j - 1;
+        if (self.state.winCap_j as usize) > reach + 1 {
+            reach = (self.state.winCap_j as usize) - 1;
         }
         reach
     }

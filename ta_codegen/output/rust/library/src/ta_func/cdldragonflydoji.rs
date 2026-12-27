@@ -523,7 +523,7 @@ pub struct CdldragonflydojiStream {
     cs_shadow_very_short: CandleSetting,
     state: CdldragonflydojiStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -531,13 +531,13 @@ pub struct CdldragonflydojiStream {
 #[derive(Debug, Clone)]
 struct CdldragonflydojiStreamState {
     BodyDojiPeriodTotal: f64,
-    ringPos_BodyDojiTrailingIdx: usize,
-    ShadowVeryShortPeriodTotal: f64,
-    ringCap_BodyDojiTrailingIdx: usize,
     ring_BodyDojiTrailingIdx_derived: Box<[f64]>,
-    ringPos_ShadowVeryShortTrailingIdx: usize,
-    ringCap_ShadowVeryShortTrailingIdx: usize,
+    ShadowVeryShortPeriodTotal: f64,
     ring_ShadowVeryShortTrailingIdx_derived: Box<[f64]>,
+    ringPos_BodyDojiTrailingIdx: u32,
+    ringCap_BodyDojiTrailingIdx: u32,
+    ringPos_ShadowVeryShortTrailingIdx: u32,
+    ringCap_ShadowVeryShortTrailingIdx: u32,
     cur_outInteger: i32,
 }
 
@@ -546,11 +546,11 @@ struct CdldragonflydojiStreamState {
 struct CdldragonflydojiStreamState {
     BodyDojiPeriodTotal: f64,
     ShadowVeryShortPeriodTotal: f64,
-    ringPos_BodyDojiTrailingIdx: usize,
-    ringCap_BodyDojiTrailingIdx: usize,
+    ringPos_BodyDojiTrailingIdx: u32,
+    ringCap_BodyDojiTrailingIdx: u32,
     ring_BodyDojiTrailingIdx_derived: Box<[f64]>,
-    ringPos_ShadowVeryShortTrailingIdx: usize,
-    ringCap_ShadowVeryShortTrailingIdx: usize,
+    ringPos_ShadowVeryShortTrailingIdx: u32,
+    ringCap_ShadowVeryShortTrailingIdx: u32,
     ring_ShadowVeryShortTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
@@ -633,7 +633,7 @@ impl Core {
                 _candlerange_2 = 0.0;
             }
         }
-        sp.BodyDojiPeriodTotal += _candlerange_2 - sp.ring_BodyDojiTrailingIdx_derived[sp.ringPos_BodyDojiTrailingIdx];
+        sp.BodyDojiPeriodTotal += _candlerange_2 - sp.ring_BodyDojiTrailingIdx_derived[sp.ringPos_BodyDojiTrailingIdx as usize];
         let _candlerange_3: f64;
         match ShadowVeryShort_rangeType {
             0 => {
@@ -649,9 +649,9 @@ impl Core {
                 _candlerange_3 = 0.0;
             }
         }
-        sp.ShadowVeryShortPeriodTotal += _candlerange_3 - sp.ring_ShadowVeryShortTrailingIdx_derived[sp.ringPos_ShadowVeryShortTrailingIdx];
+        sp.ShadowVeryShortPeriodTotal += _candlerange_3 - sp.ring_ShadowVeryShortTrailingIdx_derived[sp.ringPos_ShadowVeryShortTrailingIdx as usize];
         sp.cur_outInteger = *outInteger;
-        ringPosL_BodyDojiTrailingIdx = sp.ringPos_BodyDojiTrailingIdx;
+        ringPosL_BodyDojiTrailingIdx = sp.ringPos_BodyDojiTrailingIdx as usize;
         let _candlerange_4: f64;
         match BodyDoji_rangeType {
             0 => {
@@ -669,11 +669,11 @@ impl Core {
         }
         sp.ring_BodyDojiTrailingIdx_derived[ringPosL_BodyDojiTrailingIdx] = _candlerange_4;
         ringPosL_BodyDojiTrailingIdx = ringPosL_BodyDojiTrailingIdx + 1;
-        if ringPosL_BodyDojiTrailingIdx >= sp.ringCap_BodyDojiTrailingIdx {
+        if ringPosL_BodyDojiTrailingIdx >= (sp.ringCap_BodyDojiTrailingIdx as usize) {
             ringPosL_BodyDojiTrailingIdx = 0;
         }
-        sp.ringPos_BodyDojiTrailingIdx = ringPosL_BodyDojiTrailingIdx;
-        ringPosL_ShadowVeryShortTrailingIdx = sp.ringPos_ShadowVeryShortTrailingIdx;
+        sp.ringPos_BodyDojiTrailingIdx = ringPosL_BodyDojiTrailingIdx as u32;
+        ringPosL_ShadowVeryShortTrailingIdx = sp.ringPos_ShadowVeryShortTrailingIdx as usize;
         let _candlerange_5: f64;
         match ShadowVeryShort_rangeType {
             0 => {
@@ -691,10 +691,10 @@ impl Core {
         }
         sp.ring_ShadowVeryShortTrailingIdx_derived[ringPosL_ShadowVeryShortTrailingIdx] = _candlerange_5;
         ringPosL_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx + 1;
-        if ringPosL_ShadowVeryShortTrailingIdx >= sp.ringCap_ShadowVeryShortTrailingIdx {
+        if ringPosL_ShadowVeryShortTrailingIdx >= (sp.ringCap_ShadowVeryShortTrailingIdx as usize) {
             ringPosL_ShadowVeryShortTrailingIdx = 0;
         }
-        sp.ringPos_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx;
+        sp.ringPos_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx as u32;
         *outInteger
     }
 
@@ -904,14 +904,14 @@ impl Core {
                 BodyDojiPeriodTotal,
                 ShadowVeryShortPeriodTotal,
                 cur_outInteger: outInteger[0],
-                ringPos_BodyDojiTrailingIdx: 0_usize,
-                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
+                ringPos_BodyDojiTrailingIdx: 0,
+                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as u32,
                 ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowVeryShortTrailingIdx: 0_usize,
-                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
+                ringPos_ShadowVeryShortTrailingIdx: 0,
+                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as u32,
                 ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdldragonflydojiStream { cs_body_doji: self.candle_settings.body_doji, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdldragonflydojiStream { cs_body_doji: self.candle_settings.body_doji, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1054,14 +1054,14 @@ impl Core {
                 BodyDojiPeriodTotal,
                 ShadowVeryShortPeriodTotal,
                 cur_outInteger: outInteger[0],
-                ringPos_BodyDojiTrailingIdx: 0_usize,
-                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
+                ringPos_BodyDojiTrailingIdx: 0,
+                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as u32,
                 ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowVeryShortTrailingIdx: 0_usize,
-                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
+                ringPos_ShadowVeryShortTrailingIdx: 0,
+                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as u32,
                 ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdldragonflydojiStream { cs_body_doji: self.candle_settings.body_doji, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdldragonflydojiStream { cs_body_doji: self.candle_settings.body_doji, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -1262,14 +1262,14 @@ impl Core {
                 BodyDojiPeriodTotal,
                 ShadowVeryShortPeriodTotal,
                 cur_outInteger: outInteger[*outNBElement - 1],
-                ringPos_BodyDojiTrailingIdx: 0_usize,
-                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
+                ringPos_BodyDojiTrailingIdx: 0,
+                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as u32,
                 ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowVeryShortTrailingIdx: 0_usize,
-                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
+                ringPos_ShadowVeryShortTrailingIdx: 0,
+                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as u32,
                 ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdldragonflydojiStream { cs_body_doji: self.candle_settings.body_doji, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdldragonflydojiStream { cs_body_doji: self.candle_settings.body_doji, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1429,14 +1429,14 @@ impl Core {
                 BodyDojiPeriodTotal,
                 ShadowVeryShortPeriodTotal,
                 cur_outInteger: outInteger[*outNBElement - 1],
-                ringPos_BodyDojiTrailingIdx: 0_usize,
-                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
+                ringPos_BodyDojiTrailingIdx: 0,
+                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as u32,
                 ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowVeryShortTrailingIdx: 0_usize,
-                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
+                ringPos_ShadowVeryShortTrailingIdx: 0,
+                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as u32,
                 ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdldragonflydojiStream { cs_body_doji: self.candle_settings.body_doji, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdldragonflydojiStream { cs_body_doji: self.candle_settings.body_doji, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -1583,7 +1583,7 @@ impl CdldragonflydojiStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CDLDRAGONFLYDOJI_Update")]
     pub fn update(&mut self, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> Result<i32, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -1665,7 +1665,7 @@ impl CdldragonflydojiStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CDLDRAGONFLYDOJI_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1683,7 +1683,7 @@ impl CdldragonflydojiStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CDLDRAGONFLYDOJI_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

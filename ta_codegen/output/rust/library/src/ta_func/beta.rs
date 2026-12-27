@@ -579,7 +579,7 @@ impl Core {
 pub struct BetaStream {
     state: BetaStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -587,39 +587,36 @@ pub struct BetaStream {
 #[derive(Debug, Clone)]
 struct BetaStreamState {
     n: f64,
-    barsSinceReseed: usize,
-    S_xx: f64,
     x_inReal0: Box<[f64]>,
-    S_xy: f64,
+    S_xx: f64,
     x_inReal1: Box<[f64]>,
-    S_x: f64,
-    _pad0: u64,
-    S_y: f64,
-    _pad1: u64,
-    last_price_x: f64,
-    _pad2: u64,
-    last_price_y: f64,
-    _pad3: u64,
-    trailing_last_price_x: f64,
-    _pad4: u64,
-    trailing_last_price_y: f64,
-    _pad5: u64,
-    shift_x: f64,
-    _pad6: u64,
-    shift_y: f64,
-    _pad7: u64,
-    leaving_xx: f64,
-    _pad8: u64,
-    leaving_yy: f64,
-    _pad9: u64,
-    S_yy: f64,
-    _pad10: u64,
-    cur_outReal: f64,
-    optInTimePeriod: i32,
-    trailingIdx: i32,
-    j: i32,
+    S_xy: f64,
     i: i32,
     xMask: i32,
+    S_x: f64,
+    optInTimePeriod: i32,
+    trailingIdx: i32,
+    S_y: f64,
+    barsSinceReseed: u32,
+    last_price_x: f64,
+    j: i32,
+    last_price_y: f64,
+    _pad0: u64,
+    trailing_last_price_x: f64,
+    _pad1: u64,
+    trailing_last_price_y: f64,
+    _pad2: u64,
+    shift_x: f64,
+    _pad3: u64,
+    shift_y: f64,
+    _pad4: u64,
+    leaving_xx: f64,
+    _pad5: u64,
+    leaving_yy: f64,
+    _pad6: u64,
+    S_yy: f64,
+    _pad7: u64,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -639,7 +636,7 @@ struct BetaStreamState {
     leaving_xx: f64,
     leaving_yy: f64,
     S_yy: f64,
-    barsSinceReseed: usize,
+    barsSinceReseed: u32,
     n: f64,
     trailingIdx: i32,
     j: i32,
@@ -730,8 +727,8 @@ impl Core {
         // outputs written so far occupy [0, outIdx-1] while windowStart-1 is
         // startIdx-optInTimePeriod+outIdx, which is >= outIdx.
         sp.barsSinceReseed -= 1;
-        if denom < 0.000001 * denom_scale || sp.leaving_xx > 1000.0 * sp.S_xx || sp.leaving_yy > 1000.0 * sp.S_yy || sp.barsSinceReseed <= 0 {
-            sp.barsSinceReseed = (32 * sp.optInTimePeriod) as usize;
+        if denom < 0.000001 * denom_scale || sp.leaving_xx > 1000.0 * sp.S_xx || sp.leaving_yy > 1000.0 * sp.S_yy || (sp.barsSinceReseed as usize) <= 0 {
+            sp.barsSinceReseed = ((32 * sp.optInTimePeriod) as usize) as u32;
             windowStart = sp.trailingIdx as usize;
             // Walk the window forward from the price the trailing cursor already
             // carries. A return needs its predecessor, and reading inReal[j-1]
@@ -1234,7 +1231,7 @@ impl Core {
             leaving_xx,
             leaving_yy,
             S_yy,
-            barsSinceReseed,
+            barsSinceReseed: barsSinceReseed as u32,
             n,
             trailingIdx: trailingIdx as i32,
             j: j as i32,
@@ -1259,14 +1256,8 @@ impl Core {
             _pad6: 0,
             #[cfg(target_arch = "aarch64")]
             _pad7: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad8: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad9: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad10: 0,
         };
-        Ok(BetaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(BetaStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::beta_open`] (composition seam).
@@ -1401,7 +1392,7 @@ impl BetaStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_BETA_Update")]
     pub fn update(&mut self, inReal0: f64, inReal1: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal0.is_finite() || !inReal1.is_finite() {
@@ -1446,7 +1437,7 @@ impl BetaStream {
             let mut S_xy = sp.S_xy;
             let mut S_y = sp.S_y;
             let mut S_yy = sp.S_yy;
-            let mut barsSinceReseed = sp.barsSinceReseed;
+            let mut barsSinceReseed = sp.barsSinceReseed as usize;
             let mut i = sp.i;
             let mut j = sp.j;
             let last_price_x = sp.last_price_x;
@@ -1644,7 +1635,7 @@ impl BetaStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_BETA_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1662,7 +1653,7 @@ impl BetaStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_BETA_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

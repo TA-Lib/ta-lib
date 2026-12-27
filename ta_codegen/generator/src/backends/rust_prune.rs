@@ -11,6 +11,7 @@
 //! values without a compile error when misjudged, so each fires only on a form
 //! it recognises and keeps anything else.
 
+use super::int_order::outside_loops;
 use super::rust_stream::{aarch64_layout, is_pad, is_real, AARCH64};
 
 const ASSIGN_OPS: &[&str] = &["=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="];
@@ -800,6 +801,11 @@ fn aarch64_groups(lines: &[String]) -> Vec<(String, Vec<Vec<String>>)> {
 /// for other targets kept, and gives each of its literals the pads it then
 /// declares; where the reals left form one group, one declaration serves.
 fn relayout(lines: &mut Vec<String>, all_groups: &[(String, Vec<Vec<String>>)]) {
+    let text = lines.join("\n");
+    let functions: Vec<String> = text.split_inclusive("\n    }\n").filter(|f| !f.contains("fn with_")).map(outside_loops).collect();
+    let hot: Vec<&str> = functions.iter().map(String::as_str).collect();
+    let store = regex::Regex::new(r"\b(?:sp|state)\.(\w+) (?:[-+*/%&|^]|<<|>>)?= ").expect("a fixed pattern");
+    let stored: std::collections::HashSet<String> = hot.iter().flat_map(|f| store.captures_iter(f)).map(|c| c[1].to_string()).collect();
     let (arm_cfg, other_cfg) = (format!("#[cfg({AARCH64})]"), format!("#[cfg(not({AARCH64}))]"));
     for (head, groups) in all_groups {
         let at = |cfg: &str| *decl_under(lines, cfg).iter().find(|&&k| lines[k] == *head).unwrap_or_else(|| panic!("one declaration of `{head}`"));
@@ -827,7 +833,7 @@ fn relayout(lines: &mut Vec<String>, all_groups: &[(String, Vec<Vec<String>>)]) 
             continue;
         }
         let rest: Vec<(String, String)> = kept.iter().filter(|(_, _, t)| !is_real(t)).map(|(_, n, t)| (n.clone(), t.clone())).collect();
-        let order = aarch64_layout(&groups, &rest);
+        let order = aarch64_layout(&groups, &rest, &|n| stored.contains(n), &hot);
         let new_pads = pads(&order);
         let mut body = Vec::new();
         for (n, t) in &order {

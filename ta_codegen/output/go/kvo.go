@@ -385,8 +385,8 @@ func (c *Core) KVO(startIdx, endIdx int, inHigh, inLow, inClose, inVolume []floa
 type KVOStream struct {
 	prevHlc          float64
 	prevDm           float64
-	outRangeBegIdx   int
-	outRangeCount    int
+	outRangeBegIdx   int32
+	outRangeCount    int32
 	kFast            float64
 	kSlow            float64
 	kSignal          float64
@@ -405,7 +405,7 @@ type KVOStream struct {
 // OutRange returns the bars the stream has a value for, as [Core.KVO] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *KVOStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -713,8 +713,8 @@ func (c *Core) kvoOpenAndFillInternal(inHigh, inLow, inClose, inVolume []float64
 	if retCode := c.kvoOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outKVO, outKVOSignal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -726,8 +726,8 @@ func (c *Core) kvoOpenInternal(inHigh, inLow, inClose, inVolume []float64, start
 	if retCode := c.kvoOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, &outBegIdx, &outNBElement, sink_outKVO[:], sink_outKVOSignal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

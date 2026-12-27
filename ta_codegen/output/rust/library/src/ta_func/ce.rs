@@ -561,7 +561,7 @@ impl Core {
 pub struct CeStream {
     state: CeStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
@@ -576,17 +576,18 @@ struct CeStreamState {
 #[derive(Debug, Clone)]
 struct CeStreamScalars {
     lag1_inClose: f64,
-    lastP: usize,
+    lastP: u32,
+    hhBuf_Idx: u32,
     optInMultiplier: f64,
     wAlpha: f64,
     wBeta: f64,
-    hhBuf_Idx: usize,
+    maxIdx_hhBuf: u32,
     prevATR: f64,
-    maxIdx_hhBuf: usize,
-    hhPre: f64,
     _pad0: u64,
-    llPre: f64,
+    hhPre: f64,
     _pad1: u64,
+    llPre: f64,
+    _pad2: u64,
     cur_outRealLong: f64,
     cur_outRealShort: f64,
 }
@@ -595,14 +596,14 @@ struct CeStreamScalars {
 #[derive(Debug, Clone)]
 struct CeStreamScalars {
     optInMultiplier: f64,
-    lastP: usize,
+    lastP: u32,
     prevATR: f64,
     wAlpha: f64,
     wBeta: f64,
     hhPre: f64,
     llPre: f64,
-    hhBuf_Idx: usize,
-    maxIdx_hhBuf: usize,
+    hhBuf_Idx: u32,
+    maxIdx_hhBuf: u32,
     lag1_inClose: f64,
     cur_outRealLong: f64,
     cur_outRealShort: f64,
@@ -652,16 +653,16 @@ impl Core {
         }
         sp.hhPre = highest;
         sp.llPre = lowest;
-        if sp.hhBuf_Idx < sp.lastP {
-            tempReal = cb_hhBuf[sp.hhBuf_Idx + 1];
+        if (sp.hhBuf_Idx as usize) < (sp.lastP as usize) {
+            tempReal = cb_hhBuf[(sp.hhBuf_Idx as usize) + 1];
             highest = c_max(tempReal, highest);
-            tempReal = cb_llBuf[sp.hhBuf_Idx + 1];
+            tempReal = cb_llBuf[(sp.hhBuf_Idx as usize) + 1];
             lowest = c_min(tempReal, lowest);
         }
-        cb_hhBuf[sp.hhBuf_Idx] = tempHT;
-        cb_llBuf[sp.hhBuf_Idx] = tempLT;
-        sp.hhBuf_Idx = sp.hhBuf_Idx + 1;
-        if sp.hhBuf_Idx > sp.maxIdx_hhBuf {
+        cb_hhBuf[sp.hhBuf_Idx as usize] = tempHT;
+        cb_llBuf[sp.hhBuf_Idx as usize] = tempLT;
+        sp.hhBuf_Idx = ((sp.hhBuf_Idx as usize) + 1) as u32;
+        if (sp.hhBuf_Idx as usize) > (sp.maxIdx_hhBuf as usize) {
             sp.hhBuf_Idx = 0;
         }
         band = (sp.optInMultiplier as f64) * sp.prevATR;
@@ -671,9 +672,9 @@ impl Core {
         // them, so the pass stays below the output stores, where the peek
         // frame never runs it.
         if sp.hhBuf_Idx == 0 {
-            sufHi = cb_hhBuf[sp.lastP];
-            sufLo = cb_llBuf[sp.lastP];
-            ip = sp.lastP;
+            sufHi = cb_hhBuf[sp.lastP as usize];
+            sufLo = cb_llBuf[sp.lastP as usize];
+            ip = sp.lastP as usize;
             while ip > 1 {
                 ip -= 1;
                 tempReal = cb_hhBuf[ip];
@@ -942,14 +943,14 @@ impl Core {
         let state = CeStreamState {
             scalars: CeStreamScalars {
                 optInMultiplier,
-                lastP,
+                lastP: lastP as u32,
                 prevATR,
                 wAlpha,
                 wBeta,
                 hhPre,
                 llPre,
-                hhBuf_Idx,
-                maxIdx_hhBuf,
+                hhBuf_Idx: hhBuf_Idx as u32,
+                maxIdx_hhBuf: maxIdx_hhBuf as u32,
                 cur_outRealLong: outRealLong[(*outNBElement - 1) * outStride],
                 cur_outRealShort: outRealShort[(*outNBElement - 1) * outStride],
                 lag1_inClose: inClose[historyLen - 1],
@@ -957,11 +958,13 @@ impl Core {
                 _pad0: 0,
                 #[cfg(target_arch = "aarch64")]
                 _pad1: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad2: 0,
             },
             cb_hhBuf: hhBuf.into_boxed_slice(),
             cb_llBuf: llBuf.into_boxed_slice(),
         };
-        Ok(CeStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(CeStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::ce_open`] (composition seam).
@@ -1111,7 +1114,7 @@ impl CeStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CE_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, f64), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -1157,7 +1160,7 @@ impl CeStream {
             let mut highest: f64 = 0.0_f64;
             let mut lowest: f64 = 0.0_f64;
             let mut band: f64 = 0.0_f64;
-            let hhBuf_Idx = sp.hhBuf_Idx;
+            let hhBuf_Idx = sp.hhBuf_Idx as usize;
             let hhPre = sp.hhPre;
             let llPre = sp.llPre;
             let mut prevATR = sp.prevATR;
@@ -1184,7 +1187,7 @@ impl CeStream {
                 highest = tempHT;
                 lowest = tempLT;
             }
-            if hhBuf_Idx < sp.lastP {
+            if hhBuf_Idx < (sp.lastP as usize) {
                 tempReal = cb_hhBuf[hhBuf_Idx + 1];
                 highest = c_max(tempReal, highest);
                 tempReal = cb_llBuf[hhBuf_Idx + 1];
@@ -1224,7 +1227,7 @@ impl CeStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CE_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1242,7 +1245,7 @@ impl CeStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CE_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

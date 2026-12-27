@@ -489,18 +489,18 @@ pub struct SinwmaStream {
 #[derive(Debug, Clone)]
 struct SinwmaStreamState {
     midWeight: f64,
-    lookbackTotal: usize,
-    cur_outReal: f64,
-    halfPeriod: usize,
-    midOffset: usize,
-    oldest: usize,
     cb_weights: Box<[f64]>,
+    cur_outReal: f64,
     cb_window: Box<[f64]>,
     /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
     /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
     left: i32,
     beg_idx: i32,
     optInTimePeriod: i32,
+    lookbackTotal: u32,
+    halfPeriod: u32,
+    midOffset: u32,
+    oldest: u32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -512,10 +512,10 @@ struct SinwmaStreamState {
     beg_idx: i32,
     optInTimePeriod: i32,
     midWeight: f64,
-    lookbackTotal: usize,
-    halfPeriod: usize,
-    midOffset: usize,
-    oldest: usize,
+    lookbackTotal: u32,
+    halfPeriod: u32,
+    midOffset: u32,
+    oldest: u32,
     cb_weights: Box<[f64]>,
     cb_window: Box<[f64]>,
     cur_outReal: f64,
@@ -529,27 +529,27 @@ impl Core {
         let mut newest: f64 = 0.0_f64;
         let mut j: usize = 0_usize;
         newest = inReal;
-        sum = sp.midWeight * sp.cb_window[sp.oldest + sp.midOffset];
+        sum = sp.midWeight * sp.cb_window[(sp.oldest as usize) + (sp.midOffset as usize)];
         // for( j = 0; j < sp.halfPeriod - 1; j += 1 )
         j = 0;
-        while j < sp.halfPeriod - 1 {
-            sum += sp.cb_weights[j] * (sp.cb_window[sp.oldest + sp.halfPeriod - 1 - j] + sp.cb_window[sp.oldest + sp.midOffset + 1 + j]);
+        while j < (sp.halfPeriod as usize) - 1 {
+            sum += sp.cb_weights[j] * (sp.cb_window[(sp.oldest as usize) + (sp.halfPeriod as usize) - 1 - j] + sp.cb_window[(sp.oldest as usize) + (sp.midOffset as usize) + 1 + j]);
             j += 1;
         }
-        sum += sp.cb_weights[sp.halfPeriod - 1] * (sp.cb_window[sp.oldest] + newest);
-        if sp.cb_window[sp.oldest] == newest {
+        sum += sp.cb_weights[(sp.halfPeriod as usize) - 1] * (sp.cb_window[sp.oldest as usize] + newest);
+        if sp.cb_window[sp.oldest as usize] == newest {
             j = 1;
-            while j < sp.lookbackTotal && sp.cb_window[sp.oldest + j] == newest {
+            while j < (sp.lookbackTotal as usize) && sp.cb_window[(sp.oldest as usize) + j] == newest {
                 j += 1;
             }
-            if j == sp.lookbackTotal {
+            if j == (sp.lookbackTotal as usize) {
                 sum = newest;
             }
         }
-        sp.cb_window[sp.oldest] = newest;
-        sp.cb_window[sp.oldest + sp.lookbackTotal] = newest;
+        sp.cb_window[sp.oldest as usize] = newest;
+        sp.cb_window[(sp.oldest as usize) + (sp.lookbackTotal as usize)] = newest;
         sp.oldest += 1;
-        if sp.oldest >= sp.lookbackTotal {
+        if (sp.oldest as usize) >= (sp.lookbackTotal as usize) {
             sp.oldest = 0;
         }
         *outReal = sum;
@@ -599,10 +599,10 @@ impl Core {
                 cur_outReal: inReal[historyLen - 1],
                 optInTimePeriod: optInTimePeriod,
                 midWeight: 0.0_f64,
-                lookbackTotal: 0_usize,
-                halfPeriod: 0_usize,
-                midOffset: 0_usize,
-                oldest: 0_usize,
+                lookbackTotal: 0,
+                halfPeriod: 0,
+                midOffset: 0,
+                oldest: 0,
                 cb_weights: Box::default(),
                 cb_window: Box::default(),
             };
@@ -737,10 +737,10 @@ impl Core {
             beg_idx: 0,
             optInTimePeriod,
             midWeight,
-            lookbackTotal,
-            halfPeriod,
-            midOffset,
-            oldest,
+            lookbackTotal: lookbackTotal as u32,
+            halfPeriod: halfPeriod as u32,
+            midOffset: midOffset as u32,
+            oldest: oldest as u32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             cb_weights: weights.into_boxed_slice(),
             cb_window: window.into_boxed_slice(),
@@ -916,26 +916,26 @@ impl SinwmaStream {
             let mut sum: f64 = 0.0_f64;
             let mut newest: f64 = 0.0_f64;
             let mut j: usize = 0_usize;
-            let oldest = sp.oldest;
+            let oldest = sp.oldest as usize;
             if sp.optInTimePeriod == 1 {
                 *outReal = inReal;
                 return Ok(*outReal);
             }
             newest = inReal;
-            sum = sp.midWeight * sp.cb_window[oldest + sp.midOffset];
+            sum = sp.midWeight * sp.cb_window[oldest + (sp.midOffset as usize)];
             // for( j = 0; j < sp.halfPeriod - 1; j += 1 )
             j = 0;
-            while j < sp.halfPeriod - 1 {
-                sum += sp.cb_weights[j] * (sp.cb_window[oldest + sp.halfPeriod - 1 - j] + sp.cb_window[oldest + sp.midOffset + 1 + j]);
+            while j < (sp.halfPeriod as usize) - 1 {
+                sum += sp.cb_weights[j] * (sp.cb_window[oldest + (sp.halfPeriod as usize) - 1 - j] + sp.cb_window[oldest + (sp.midOffset as usize) + 1 + j]);
                 j += 1;
             }
-            sum += sp.cb_weights[sp.halfPeriod - 1] * (sp.cb_window[oldest] + newest);
+            sum += sp.cb_weights[(sp.halfPeriod as usize) - 1] * (sp.cb_window[oldest] + newest);
             if sp.cb_window[oldest] == newest {
                 j = 1;
-                while j < sp.lookbackTotal && sp.cb_window[oldest + j] == newest {
+                while j < (sp.lookbackTotal as usize) && sp.cb_window[oldest + j] == newest {
                     j += 1;
                 }
-                if j == sp.lookbackTotal {
+                if j == (sp.lookbackTotal as usize) {
                     sum = newest;
                 }
             }

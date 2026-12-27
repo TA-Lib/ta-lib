@@ -470,7 +470,7 @@ impl Core {
 pub struct SharpeStream {
     state: SharpeStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -481,24 +481,20 @@ struct SharpeStreamState {
     dPeriod: f64,
     invPeriod: f64,
     sqrtAnnual: f64,
-    barsSinceReseed: usize,
-    shift: f64,
     x_inReal: Box<[f64]>,
-    periodTotal1: f64,
-    _pad0: u64,
-    periodTotal2: f64,
-    _pad1: u64,
-    peakTotal2: f64,
-    _pad2: u64,
-    prevPrice: f64,
-    _pad3: u64,
-    cur_outReal: f64,
-    optInTimePeriod: i32,
-    trailingIdx: i32,
-    j: i32,
+    shift: f64,
     windowStart: i32,
-    i: i32,
     xMask: i32,
+    periodTotal1: f64,
+    optInTimePeriod: i32,
+    i: i32,
+    periodTotal2: f64,
+    trailingIdx: i32,
+    peakTotal2: f64,
+    barsSinceReseed: u32,
+    prevPrice: f64,
+    j: i32,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -515,7 +511,7 @@ struct SharpeStreamState {
     invPeriod: f64,
     sqrtAnnual: f64,
     trailingIdx: i32,
-    barsSinceReseed: usize,
+    barsSinceReseed: u32,
     j: i32,
     windowStart: i32,
     i: i32,
@@ -575,8 +571,8 @@ impl Core {
         // rounding; a flat run after a move must still come out exactly flat.
         // The spread is a divisor, so its relative error reaches the ratio.
         sp.barsSinceReseed -= 1;
-        if moment2 < 0.01 * sp.peakTotal2 || sp.barsSinceReseed <= 0 {
-            sp.barsSinceReseed = (32 * sp.optInTimePeriod) as usize;
+        if moment2 < 0.01 * sp.peakTotal2 || (sp.barsSinceReseed as usize) <= 0 {
+            sp.barsSinceReseed = ((32 * sp.optInTimePeriod) as usize) as u32;
             sp.windowStart = sp.i - sp.optInTimePeriod + 1;
             windowPrevPrice = sp.x_inReal[(sp.windowStart - 1 & sp.xMask) as usize];
             dev = 0.0;
@@ -1061,23 +1057,15 @@ impl Core {
             invPeriod,
             sqrtAnnual,
             trailingIdx: trailingIdx as i32,
-            barsSinceReseed,
+            barsSinceReseed: barsSinceReseed as u32,
             j: j as i32,
             windowStart: windowStart as i32,
             i: i as i32,
             cur_outReal: outReal[0],
             xMask: (physX - 1) as i32,
             x_inReal: x_inReal.into_boxed_slice(),
-            #[cfg(target_arch = "aarch64")]
-            _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad2: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad3: 0,
         };
-        Ok(SharpeStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(SharpeStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     #[inline(never)]
@@ -1319,23 +1307,15 @@ impl Core {
             invPeriod,
             sqrtAnnual,
             trailingIdx: trailingIdx as i32,
-            barsSinceReseed,
+            barsSinceReseed: barsSinceReseed as u32,
             j: j as i32,
             windowStart: windowStart as i32,
             i: i as i32,
             cur_outReal: outReal[*outNBElement - 1],
             xMask: (physX - 1) as i32,
             x_inReal: x_inReal.into_boxed_slice(),
-            #[cfg(target_arch = "aarch64")]
-            _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad2: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad3: 0,
         };
-        Ok(SharpeStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(SharpeStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::sharpe_open`] (composition seam).
@@ -1461,7 +1441,7 @@ impl SharpeStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_SHARPE_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -1502,7 +1482,7 @@ impl SharpeStream {
             let mut moment2: f64 = 0.0_f64;
             let mut excess: f64 = 0.0_f64;
             let mut ratio: f64 = 0.0_f64;
-            let mut barsSinceReseed = sp.barsSinceReseed;
+            let mut barsSinceReseed = sp.barsSinceReseed as usize;
             let mut j = sp.j;
             let mut peakTotal2 = sp.peakTotal2;
             let mut periodTotal1 = sp.periodTotal1;
@@ -1660,7 +1640,7 @@ impl SharpeStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_SHARPE_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1678,7 +1658,7 @@ impl SharpeStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_SHARPE_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

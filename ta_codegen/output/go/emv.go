@@ -259,22 +259,22 @@ func (c *Core) EMV(startIdx, endIdx int, inHigh, inLow, inVolume []float64, optI
 // A stream belongs to one goroutine; [EMVStream.Clone] forks it.
 type EMVStream struct {
 	prevMid            float64
-	outRangeBegIdx     int
-	outRangeCount      int
+	outRangeBegIdx     int32
+	outRangeCount      int32
 	optInTimePeriod    int32
 	optInVolumeDivisor float64
 	periodTotal        float64
 	periodError        float64
+	cb_rawBuffer       []float64
 	rawBuffer_Idx      int32
 	maxIdx_rawBuffer   int32
-	cb_rawBuffer       []float64
 	cur_outReal        float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.EMV] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *EMVStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -517,8 +517,8 @@ func (c *Core) emvOpenAndFillInternal(inHigh, inLow, inVolume []float64, startId
 	if retCode := c.emvOpenImpl(sp, inHigh, inLow, inVolume, startIdx, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -529,8 +529,8 @@ func (c *Core) emvOpenInternal(inHigh, inLow, inVolume []float64, startIdx, optI
 	if retCode := c.emvOpenImpl(sp, inHigh, inLow, inVolume, startIdx, optInTimePeriod, optInVolumeDivisor, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

@@ -488,7 +488,7 @@ pub struct CdlhighwaveStream {
     cs_shadow_very_long: CandleSetting,
     state: CdlhighwaveStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -496,13 +496,13 @@ pub struct CdlhighwaveStream {
 #[derive(Debug, Clone)]
 struct CdlhighwaveStreamState {
     BodyPeriodTotal: f64,
-    ringPos_BodyTrailingIdx: usize,
-    ShadowPeriodTotal: f64,
-    ringCap_BodyTrailingIdx: usize,
     ring_BodyTrailingIdx_derived: Box<[f64]>,
-    ringPos_ShadowTrailingIdx: usize,
-    ringCap_ShadowTrailingIdx: usize,
+    ShadowPeriodTotal: f64,
     ring_ShadowTrailingIdx_derived: Box<[f64]>,
+    ringPos_BodyTrailingIdx: u32,
+    ringCap_BodyTrailingIdx: u32,
+    ringPos_ShadowTrailingIdx: u32,
+    ringCap_ShadowTrailingIdx: u32,
     cur_outInteger: i32,
 }
 
@@ -511,11 +511,11 @@ struct CdlhighwaveStreamState {
 struct CdlhighwaveStreamState {
     BodyPeriodTotal: f64,
     ShadowPeriodTotal: f64,
-    ringPos_BodyTrailingIdx: usize,
-    ringCap_BodyTrailingIdx: usize,
+    ringPos_BodyTrailingIdx: u32,
+    ringCap_BodyTrailingIdx: u32,
     ring_BodyTrailingIdx_derived: Box<[f64]>,
-    ringPos_ShadowTrailingIdx: usize,
-    ringCap_ShadowTrailingIdx: usize,
+    ringPos_ShadowTrailingIdx: u32,
+    ringCap_ShadowTrailingIdx: u32,
     ring_ShadowTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
@@ -590,7 +590,7 @@ impl Core {
                 _candlerange_2 = 0.0;
             }
         }
-        sp.BodyPeriodTotal += _candlerange_2 - sp.ring_BodyTrailingIdx_derived[sp.ringPos_BodyTrailingIdx];
+        sp.BodyPeriodTotal += _candlerange_2 - sp.ring_BodyTrailingIdx_derived[sp.ringPos_BodyTrailingIdx as usize];
         let _candlerange_3: f64;
         match ShadowVeryLong_rangeType {
             0 => {
@@ -606,9 +606,9 @@ impl Core {
                 _candlerange_3 = 0.0;
             }
         }
-        sp.ShadowPeriodTotal += _candlerange_3 - sp.ring_ShadowTrailingIdx_derived[sp.ringPos_ShadowTrailingIdx];
+        sp.ShadowPeriodTotal += _candlerange_3 - sp.ring_ShadowTrailingIdx_derived[sp.ringPos_ShadowTrailingIdx as usize];
         sp.cur_outInteger = *outInteger;
-        ringPosL_BodyTrailingIdx = sp.ringPos_BodyTrailingIdx;
+        ringPosL_BodyTrailingIdx = sp.ringPos_BodyTrailingIdx as usize;
         let _candlerange_4: f64;
         match BodyShort_rangeType {
             0 => {
@@ -626,11 +626,11 @@ impl Core {
         }
         sp.ring_BodyTrailingIdx_derived[ringPosL_BodyTrailingIdx] = _candlerange_4;
         ringPosL_BodyTrailingIdx = ringPosL_BodyTrailingIdx + 1;
-        if ringPosL_BodyTrailingIdx >= sp.ringCap_BodyTrailingIdx {
+        if ringPosL_BodyTrailingIdx >= (sp.ringCap_BodyTrailingIdx as usize) {
             ringPosL_BodyTrailingIdx = 0;
         }
-        sp.ringPos_BodyTrailingIdx = ringPosL_BodyTrailingIdx;
-        ringPosL_ShadowTrailingIdx = sp.ringPos_ShadowTrailingIdx;
+        sp.ringPos_BodyTrailingIdx = ringPosL_BodyTrailingIdx as u32;
+        ringPosL_ShadowTrailingIdx = sp.ringPos_ShadowTrailingIdx as usize;
         let _candlerange_5: f64;
         match ShadowVeryLong_rangeType {
             0 => {
@@ -648,10 +648,10 @@ impl Core {
         }
         sp.ring_ShadowTrailingIdx_derived[ringPosL_ShadowTrailingIdx] = _candlerange_5;
         ringPosL_ShadowTrailingIdx = ringPosL_ShadowTrailingIdx + 1;
-        if ringPosL_ShadowTrailingIdx >= sp.ringCap_ShadowTrailingIdx {
+        if ringPosL_ShadowTrailingIdx >= (sp.ringCap_ShadowTrailingIdx as usize) {
             ringPosL_ShadowTrailingIdx = 0;
         }
-        sp.ringPos_ShadowTrailingIdx = ringPosL_ShadowTrailingIdx;
+        sp.ringPos_ShadowTrailingIdx = ringPosL_ShadowTrailingIdx as u32;
         *outInteger
     }
 
@@ -854,14 +854,14 @@ impl Core {
                 BodyPeriodTotal,
                 ShadowPeriodTotal,
                 cur_outInteger: outInteger[0],
-                ringPos_BodyTrailingIdx: 0_usize,
-                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as usize,
+                ringPos_BodyTrailingIdx: 0,
+                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as u32,
                 ring_BodyTrailingIdx_derived: ring_BodyTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowTrailingIdx: 0_usize,
-                ringCap_ShadowTrailingIdx: cap_ShadowTrailingIdx as usize,
+                ringPos_ShadowTrailingIdx: 0,
+                ringCap_ShadowTrailingIdx: cap_ShadowTrailingIdx as u32,
                 ring_ShadowTrailingIdx_derived: ring_ShadowTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlhighwaveStream { cs_body_short: self.candle_settings.body_short, cs_shadow_very_long: self.candle_settings.shadow_very_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlhighwaveStream { cs_body_short: self.candle_settings.body_short, cs_shadow_very_long: self.candle_settings.shadow_very_long, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -997,14 +997,14 @@ impl Core {
                 BodyPeriodTotal,
                 ShadowPeriodTotal,
                 cur_outInteger: outInteger[0],
-                ringPos_BodyTrailingIdx: 0_usize,
-                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as usize,
+                ringPos_BodyTrailingIdx: 0,
+                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as u32,
                 ring_BodyTrailingIdx_derived: ring_BodyTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowTrailingIdx: 0_usize,
-                ringCap_ShadowTrailingIdx: cap_ShadowTrailingIdx as usize,
+                ringPos_ShadowTrailingIdx: 0,
+                ringCap_ShadowTrailingIdx: cap_ShadowTrailingIdx as u32,
                 ring_ShadowTrailingIdx_derived: ring_ShadowTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlhighwaveStream { cs_body_short: self.candle_settings.body_short, cs_shadow_very_long: self.candle_settings.shadow_very_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlhighwaveStream { cs_body_short: self.candle_settings.body_short, cs_shadow_very_long: self.candle_settings.shadow_very_long, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -1189,14 +1189,14 @@ impl Core {
                 BodyPeriodTotal,
                 ShadowPeriodTotal,
                 cur_outInteger: outInteger[*outNBElement - 1],
-                ringPos_BodyTrailingIdx: 0_usize,
-                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as usize,
+                ringPos_BodyTrailingIdx: 0,
+                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as u32,
                 ring_BodyTrailingIdx_derived: ring_BodyTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowTrailingIdx: 0_usize,
-                ringCap_ShadowTrailingIdx: cap_ShadowTrailingIdx as usize,
+                ringPos_ShadowTrailingIdx: 0,
+                ringCap_ShadowTrailingIdx: cap_ShadowTrailingIdx as u32,
                 ring_ShadowTrailingIdx_derived: ring_ShadowTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlhighwaveStream { cs_body_short: self.candle_settings.body_short, cs_shadow_very_long: self.candle_settings.shadow_very_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlhighwaveStream { cs_body_short: self.candle_settings.body_short, cs_shadow_very_long: self.candle_settings.shadow_very_long, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1340,14 +1340,14 @@ impl Core {
                 BodyPeriodTotal,
                 ShadowPeriodTotal,
                 cur_outInteger: outInteger[*outNBElement - 1],
-                ringPos_BodyTrailingIdx: 0_usize,
-                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as usize,
+                ringPos_BodyTrailingIdx: 0,
+                ringCap_BodyTrailingIdx: cap_BodyTrailingIdx as u32,
                 ring_BodyTrailingIdx_derived: ring_BodyTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowTrailingIdx: 0_usize,
-                ringCap_ShadowTrailingIdx: cap_ShadowTrailingIdx as usize,
+                ringPos_ShadowTrailingIdx: 0,
+                ringCap_ShadowTrailingIdx: cap_ShadowTrailingIdx as u32,
                 ring_ShadowTrailingIdx_derived: ring_ShadowTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlhighwaveStream { cs_body_short: self.candle_settings.body_short, cs_shadow_very_long: self.candle_settings.shadow_very_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlhighwaveStream { cs_body_short: self.candle_settings.body_short, cs_shadow_very_long: self.candle_settings.shadow_very_long, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -1494,7 +1494,7 @@ impl CdlhighwaveStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CDLHIGHWAVE_Update")]
     pub fn update(&mut self, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> Result<i32, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -1568,7 +1568,7 @@ impl CdlhighwaveStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CDLHIGHWAVE_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1586,7 +1586,7 @@ impl CdlhighwaveStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CDLHIGHWAVE_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

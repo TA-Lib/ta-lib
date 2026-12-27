@@ -403,7 +403,7 @@ impl Core {
 pub struct EmvStream {
     state: EmvStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -411,15 +411,15 @@ pub struct EmvStream {
 #[derive(Debug, Clone)]
 struct EmvStreamState {
     prevMid: f64,
-    rawBuffer_Idx: usize,
-    optInVolumeDivisor: f64,
-    maxIdx_rawBuffer: usize,
-    periodTotal: f64,
     cb_rawBuffer: Box<[f64]>,
+    optInVolumeDivisor: f64,
+    rawBuffer_Idx: u32,
+    maxIdx_rawBuffer: u32,
+    periodTotal: f64,
+    optInTimePeriod: i32,
     periodError: f64,
     _pad0: u64,
     cur_outReal: f64,
-    optInTimePeriod: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -430,8 +430,8 @@ struct EmvStreamState {
     periodTotal: f64,
     periodError: f64,
     prevMid: f64,
-    rawBuffer_Idx: usize,
-    maxIdx_rawBuffer: usize,
+    rawBuffer_Idx: u32,
+    maxIdx_rawBuffer: u32,
     cb_rawBuffer: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -461,17 +461,17 @@ impl Core {
             cold_arm();
         }
         sp.prevMid = mid;
-        sp.cb_rawBuffer[sp.rawBuffer_Idx] = raw;
+        sp.cb_rawBuffer[sp.rawBuffer_Idx as usize] = raw;
         tempReal = sp.periodTotal + raw;
         virtualTerm = tempReal - sp.periodTotal;
         sp.periodError += sp.periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
         sp.periodTotal = tempReal;
         *outReal = (sp.periodTotal + sp.periodError) / (sp.optInTimePeriod as f64);
-        sp.rawBuffer_Idx = sp.rawBuffer_Idx + 1;
-        if sp.rawBuffer_Idx > sp.maxIdx_rawBuffer {
+        sp.rawBuffer_Idx = ((sp.rawBuffer_Idx as usize) + 1) as u32;
+        if (sp.rawBuffer_Idx as usize) > (sp.maxIdx_rawBuffer as usize) {
             sp.rawBuffer_Idx = 0;
         }
-        trailingRaw = sp.cb_rawBuffer[sp.rawBuffer_Idx];
+        trailingRaw = sp.cb_rawBuffer[sp.rawBuffer_Idx as usize];
         tempReal = sp.periodTotal - trailingRaw;
         virtualTerm = tempReal - sp.periodTotal;
         sp.periodError += sp.periodTotal - (tempReal - virtualTerm) - (trailingRaw + virtualTerm);
@@ -629,14 +629,14 @@ impl Core {
             periodTotal,
             periodError,
             prevMid,
-            rawBuffer_Idx,
-            maxIdx_rawBuffer,
+            rawBuffer_Idx: rawBuffer_Idx as u32,
+            maxIdx_rawBuffer: maxIdx_rawBuffer as u32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             cb_rawBuffer: rawBuffer.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
         };
-        Ok(EmvStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(EmvStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::emv_open`] (composition seam).
@@ -777,7 +777,7 @@ impl EmvStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_EMV_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inVolume: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inVolume.is_finite() {
@@ -867,7 +867,7 @@ impl EmvStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_EMV_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -885,7 +885,7 @@ impl EmvStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_EMV_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

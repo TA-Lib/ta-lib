@@ -318,14 +318,14 @@ impl Core {
 pub struct AdxrStream {
     state: AdxrStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
 struct AdxrStreamState {
     sub0: AdxStream,
-    lagPos0: usize,
-    lagCap0: usize,
+    lagPos0: u32,
+    lagCap0: u32,
     lagBuf0: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -346,16 +346,16 @@ impl Core {
         cur_adx = sp.sub0.update(inHigh, inLow, inClose)?;
         lagIn0 = cur_adx;
         // Combine map (batch tail, per bar).
-        lagTap0_0 = sp.lagBuf0[sp.lagPos0];
+        lagTap0_0 = sp.lagBuf0[sp.lagPos0 as usize];
         cur_outReal = (cur_adx + lagTap0_0) / 2.0;
-        lagCapL0 = sp.lagCap0;
-        lagPosL0 = sp.lagPos0;
+        lagCapL0 = sp.lagCap0 as usize;
+        lagPosL0 = sp.lagPos0 as usize;
         sp.lagBuf0[lagPosL0] = lagIn0;
         lagPosL0 = lagPosL0 + 1;
         if lagPosL0 >= lagCapL0 {
             lagPosL0 = 0;
         }
-        sp.lagPos0 = lagPosL0;
+        sp.lagPos0 = lagPosL0 as u32;
         *outReal = cur_outReal;
         Ok(*outReal)
     }
@@ -465,8 +465,8 @@ impl Core {
         let mut state = AdxrStreamState {
             cur_outReal: 0.0_f64,
             sub0,
-            lagPos0,
-            lagCap0,
+            lagPos0: lagPos0 as u32,
+            lagCap0: lagCap0 as u32,
             lagBuf0: lagBuf0.into_boxed_slice(),
         };
         state.cur_outReal = sc_outReal[*outNBElement - 1];
@@ -474,7 +474,7 @@ impl Core {
             let last_sc_outReal = sc_outReal[*outNBElement - 1];
             outReal[0] = last_sc_outReal;
         }
-        Ok(AdxrStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(AdxrStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::adxr_open`] (composition seam).
@@ -615,7 +615,7 @@ impl AdxrStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_ADXR_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -655,7 +655,7 @@ impl AdxrStream {
             // Pipeline the new bar through the sub-streams (batch tail order).
             cur_adx = sp.sub0.peek(inHigh, inLow, inClose)?;
             // Combine map (batch tail, per bar).
-            lagTap0_0 = sp.lagBuf0[sp.lagPos0];
+            lagTap0_0 = sp.lagBuf0[sp.lagPos0 as usize];
             cur_outReal = (cur_adx + lagTap0_0) / 2.0;
             *outReal = cur_outReal;
         }
@@ -689,7 +689,7 @@ impl AdxrStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_ADXR_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -707,7 +707,7 @@ impl AdxrStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_ADXR_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

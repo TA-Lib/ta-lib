@@ -413,6 +413,7 @@ type HT_DCPERIODStream struct {
 	a                          float64
 	b                          float64
 	hilbertIdx                 int32
+	streamParity               int32
 	detrender_Odd              [3]float64
 	detrender_Even             [3]float64
 	prev_detrender_Odd         float64
@@ -447,20 +448,19 @@ type HT_DCPERIODStream struct {
 	I1ForEvenPrev3             float64
 	rad2Deg                    float64
 	smoothPeriod               float64
-	streamParity               int32
 	ringPos_trailingWMAIdx     int32
 	ringCap_trailingWMAIdx     int32
 	ring_trailingWMAIdx_inReal []float64
 	cur_outReal                float64
-	outRangeBegIdx             int
-	outRangeCount              int
+	outRangeBegIdx             int32
+	outRangeCount              int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.HT_DCPERIOD]
 // reports them over the same bars; each Update and each Advance adds one to
 // NBElement.
 func (sp *HT_DCPERIODStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -1141,8 +1141,8 @@ func (c *Core) htDcperiodOpenAndFillInternal(inReal []float64, startIdx int32, o
 	if retCode := c.htDcperiodOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -1153,8 +1153,8 @@ func (c *Core) htDcperiodOpenInternal(inReal []float64, startIdx int32) (*HT_DCP
 	if retCode := c.htDcperiodOpenImpl(sp, inReal, startIdx, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

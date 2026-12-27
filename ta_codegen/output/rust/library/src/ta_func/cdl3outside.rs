@@ -288,7 +288,7 @@ impl Core {
 pub struct Cdl3outsideStream {
     state: Cdl3outsideStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -296,13 +296,12 @@ pub struct Cdl3outsideStream {
 #[derive(Debug, Clone)]
 struct Cdl3outsideStreamState {
     lag1_inOpen: f64,
-    _pad0: u64,
-    lag2_inOpen: f64,
-    _pad1: u64,
-    lag1_inClose: f64,
-    _pad2: u64,
-    lag2_inClose: f64,
     cur_outInteger: i32,
+    lag2_inOpen: f64,
+    _pad0: u64,
+    lag1_inClose: f64,
+    _pad1: u64,
+    lag2_inClose: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -428,10 +427,8 @@ impl Core {
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]
             _pad1: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad2: 0,
         };
-        Ok(Cdl3outsideStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(Cdl3outsideStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     #[inline(never)]
@@ -509,10 +506,8 @@ impl Core {
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]
             _pad1: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad2: 0,
         };
-        Ok(Cdl3outsideStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(Cdl3outsideStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::cdl3outside_open`] (composition seam).
@@ -658,7 +653,7 @@ impl Cdl3outsideStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CDL3OUTSIDE_Update")]
     pub fn update(&mut self, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> Result<i32, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -736,7 +731,7 @@ impl Cdl3outsideStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CDL3OUTSIDE_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -754,7 +749,7 @@ impl Cdl3outsideStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CDL3OUTSIDE_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

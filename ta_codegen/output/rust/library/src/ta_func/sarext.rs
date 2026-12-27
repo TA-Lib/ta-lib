@@ -669,7 +669,7 @@ impl Core {
 pub struct SarextStream {
     state: SarextStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -679,7 +679,7 @@ struct SarextStreamState {
     newHigh: f64,
     newLow: f64,
     ep: f64,
-    isLong: usize,
+    isLong: u32,
     optInOffsetOnReverse: f64,
     optInAccelerationInitLong: f64,
     optInAccelerationLong: f64,
@@ -707,7 +707,7 @@ struct SarextStreamState {
     optInAccelerationInitShort: f64,
     optInAccelerationShort: f64,
     optInAccelerationMaxShort: f64,
-    isLong: usize,
+    isLong: u32,
     newHigh: f64,
     newLow: f64,
     afLong: f64,
@@ -1190,7 +1190,7 @@ impl Core {
             optInAccelerationInitShort,
             optInAccelerationShort,
             optInAccelerationMaxShort,
-            isLong,
+            isLong: isLong as u32,
             newHigh,
             newLow,
             afLong,
@@ -1207,7 +1207,7 @@ impl Core {
             #[cfg(target_arch = "aarch64")]
             _pad3: 0,
         };
-        Ok(SarextStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(SarextStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::sarext_open`] (composition seam).
@@ -1356,7 +1356,7 @@ impl SarextStream {
 
     #[inline(always)]
     fn update_scalar(&mut self, inHigh: f64, inLow: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() {
@@ -1393,7 +1393,7 @@ impl SarextStream {
             let mut afLong = sp.afLong;
             let mut afShort = sp.afShort;
             let mut ep = sp.ep;
-            let isLong = sp.isLong;
+            let isLong = sp.isLong as usize;
             let mut newHigh = sp.newHigh;
             let mut newLow = sp.newLow;
             let mut sar = sp.sar;
@@ -1527,7 +1527,7 @@ impl SarextStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_SAREXT_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1545,7 +1545,7 @@ impl SarextStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_SAREXT_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

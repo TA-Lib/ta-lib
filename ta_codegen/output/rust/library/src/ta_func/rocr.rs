@@ -287,13 +287,13 @@ impl Core {
 pub struct RocrStream {
     state: RocrStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
 struct RocrStreamState {
-    ringPos_trailingIdx: usize,
-    ringCap_trailingIdx: usize,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
     ring_trailingIdx_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -305,21 +305,21 @@ impl Core {
         let mut tempReal: f64 = 0.0_f64;
         let mut ringPosL_trailingIdx: usize = 0_usize;
         let mut ringCapL_trailingIdx: usize = 0_usize;
-        tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+        tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize];
         if tempReal != 0.0 {
             *outReal = inReal / tempReal;
         } else {
             *outReal = 0.0;
         }
         sp.cur_outReal = *outReal;
-        ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-        ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+        ringCapL_trailingIdx = sp.ringCap_trailingIdx as usize;
+        ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;
         sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
         ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
         if ringPosL_trailingIdx >= ringCapL_trailingIdx {
             ringPosL_trailingIdx = 0;
         }
-        sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        sp.ringPos_trailingIdx = ringPosL_trailingIdx as u32;
         *outReal
     }
 
@@ -413,11 +413,11 @@ impl Core {
             .copy_from_slice(&inReal[historyLen - cap_trailingIdx as usize..]);
         let state = RocrStreamState {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            ringPos_trailingIdx: 0_usize,
-            ringCap_trailingIdx: cap_trailingIdx as usize,
+            ringPos_trailingIdx: 0,
+            ringCap_trailingIdx: cap_trailingIdx as u32,
             ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
         };
-        Ok(RocrStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(RocrStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::rocr_open`] (composition seam).
@@ -430,7 +430,7 @@ impl Core {
         let lastIdx = if startIdx + 1 < inReal.len() { inReal.len() - 1 } else { startIdx };
         let mut handle = self.rocr_open_impl(inReal, lastIdx, optInTimePeriod, &mut dummyBegIdx, &mut dummyNBElement, &mut sink_outReal, 0)?;
         let begIdx = startIdx.max(self.rocr_lookback(optInTimePeriod)?);
-        handle.out = OutRange { beg_idx: begIdx, count: inReal.len() - begIdx };
+        handle.out = HeldRange::new(begIdx, inReal.len() - begIdx);
         Ok((handle, sink_outReal[0]))
     }
 
@@ -546,7 +546,7 @@ impl RocrStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_ROCR_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -579,7 +579,7 @@ impl RocrStream {
             let sp = &self.state;
             let outReal = &mut outReal;
             let mut tempReal: f64 = 0.0_f64;
-            tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+            tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize];
             if tempReal != 0.0 {
                 *outReal = inReal / tempReal;
             } else {
@@ -616,7 +616,7 @@ impl RocrStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_ROCR_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -634,7 +634,7 @@ impl RocrStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_ROCR_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

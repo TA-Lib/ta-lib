@@ -424,7 +424,7 @@ impl Core {
 pub struct MedianStream {
     state: MedianStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
@@ -436,11 +436,11 @@ struct MedianStreamState {
 
 #[derive(Debug, Clone)]
 struct MedianStreamScalars {
-    lookbackTotal: usize,
-    lowerIdx: usize,
-    upperIdx: usize,
-    ring_Idx: usize,
-    maxIdx_ring: usize,
+    lookbackTotal: u32,
+    lowerIdx: u32,
+    upperIdx: u32,
+    ring_Idx: u32,
+    maxIdx_ring: u32,
     cur_outReal: f64,
 }
 
@@ -463,12 +463,12 @@ impl Core {
         // sorted[0..pos-1], newValue, sorted[pos..].
         if sp.lookbackTotal < 128 {
             pos = 0;
-            while pos < sp.lookbackTotal && cb_sorted[pos] <= newValue {
+            while pos < (sp.lookbackTotal as usize) && cb_sorted[pos] <= newValue {
                 pos += 1;
             }
         } else {
             lo = 0;
-            hi = sp.lookbackTotal;
+            hi = sp.lookbackTotal as usize;
             while lo < hi {
                 mid = (lo + hi) / 2;
                 if cb_sorted[mid] <= newValue {
@@ -479,34 +479,34 @@ impl Core {
             }
             pos = lo;
         }
-        if sp.lowerIdx < pos {
-            lower = cb_sorted[sp.lowerIdx];
-        } else if sp.lowerIdx == pos {
+        if (sp.lowerIdx as usize) < pos {
+            lower = cb_sorted[sp.lowerIdx as usize];
+        } else if (sp.lowerIdx as usize) == pos {
             lower = newValue;
         } else {
-            lower = cb_sorted[sp.lowerIdx - 1];
+            lower = cb_sorted[(sp.lowerIdx as usize) - 1];
         }
-        if sp.upperIdx < pos {
-            upper = cb_sorted[sp.upperIdx];
-        } else if sp.upperIdx == pos {
+        if (sp.upperIdx as usize) < pos {
+            upper = cb_sorted[sp.upperIdx as usize];
+        } else if (sp.upperIdx as usize) == pos {
             upper = newValue;
         } else {
-            upper = cb_sorted[sp.upperIdx - 1];
+            upper = cb_sorted[(sp.upperIdx as usize) - 1];
         }
         // At odd n both reads are one value; averaging it would overflow above
         // DBL_MAX/2.
-        if sp.lowerIdx == sp.upperIdx {
+        if (sp.lowerIdx as usize) == (sp.upperIdx as usize) {
             result = lower;
         } else {
             result = (lower + upper) / 2.0;
         }
         *outReal = result;
-        cb_ring[sp.ring_Idx] = newValue;
-        sp.ring_Idx = sp.ring_Idx + 1;
-        if sp.ring_Idx > sp.maxIdx_ring {
+        cb_ring[sp.ring_Idx as usize] = newValue;
+        sp.ring_Idx = ((sp.ring_Idx as usize) + 1) as u32;
+        if (sp.ring_Idx as usize) > (sp.maxIdx_ring as usize) {
             sp.ring_Idx = 0;
         }
-        oldValue = cb_ring[sp.ring_Idx];
+        oldValue = cb_ring[sp.ring_Idx as usize];
         // j is the first retained value >= oldValue. Keep every run of equal
         // values in age order (newValue goes after its equals, as above): the
         // oldest of a run is then the departing value bit for bit, which is what
@@ -514,12 +514,12 @@ impl Core {
         // no value but flips the sign of some zero outputs.
         if sp.lookbackTotal < 128 {
             j = 0;
-            while j < sp.lookbackTotal && cb_sorted[j] < oldValue {
+            while j < (sp.lookbackTotal as usize) && cb_sorted[j] < oldValue {
                 j += 1;
             }
         } else {
             lo = 0;
-            hi = sp.lookbackTotal;
+            hi = sp.lookbackTotal as usize;
             while lo < hi {
                 mid = (lo + hi) / 2;
                 if cb_sorted[mid] < oldValue {
@@ -844,17 +844,17 @@ impl Core {
         }
         let state = MedianStreamState {
             scalars: MedianStreamScalars {
-                lookbackTotal,
-                lowerIdx,
-                upperIdx,
-                ring_Idx,
-                maxIdx_ring,
+                lookbackTotal: lookbackTotal as u32,
+                lowerIdx: lowerIdx as u32,
+                upperIdx: upperIdx as u32,
+                ring_Idx: ring_Idx as u32,
+                maxIdx_ring: maxIdx_ring as u32,
                 cur_outReal: outReal[0],
             },
             cb_ring: ring.into_boxed_slice(),
             cb_sorted: sorted.into_boxed_slice(),
         };
-        Ok(MedianStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(MedianStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     #[inline(never)]
@@ -1057,17 +1057,17 @@ impl Core {
         }
         let state = MedianStreamState {
             scalars: MedianStreamScalars {
-                lookbackTotal,
-                lowerIdx,
-                upperIdx,
-                ring_Idx,
-                maxIdx_ring,
+                lookbackTotal: lookbackTotal as u32,
+                lowerIdx: lowerIdx as u32,
+                upperIdx: upperIdx as u32,
+                ring_Idx: ring_Idx as u32,
+                maxIdx_ring: maxIdx_ring as u32,
                 cur_outReal: outReal[*outNBElement - 1],
             },
             cb_ring: ring.into_boxed_slice(),
             cb_sorted: sorted.into_boxed_slice(),
         };
-        Ok(MedianStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(MedianStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::median_open`] (composition seam).
@@ -1193,7 +1193,7 @@ impl MedianStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_MEDIAN_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -1239,12 +1239,12 @@ impl MedianStream {
             // sorted[0..pos-1], newValue, sorted[pos..].
             if sp.lookbackTotal < 128 {
                 pos = 0;
-                while pos < sp.lookbackTotal && cb_sorted[pos] <= newValue {
+                while pos < (sp.lookbackTotal as usize) && cb_sorted[pos] <= newValue {
                     pos += 1;
                 }
             } else {
                 lo = 0;
-                hi = sp.lookbackTotal;
+                hi = sp.lookbackTotal as usize;
                 while lo < hi {
                     mid = (lo + hi) / 2;
                     if cb_sorted[mid] <= newValue {
@@ -1255,23 +1255,23 @@ impl MedianStream {
                 }
                 pos = lo;
             }
-            if sp.lowerIdx < pos {
-                lower = cb_sorted[sp.lowerIdx];
-            } else if sp.lowerIdx == pos {
+            if (sp.lowerIdx as usize) < pos {
+                lower = cb_sorted[sp.lowerIdx as usize];
+            } else if (sp.lowerIdx as usize) == pos {
                 lower = newValue;
             } else {
-                lower = cb_sorted[sp.lowerIdx - 1];
+                lower = cb_sorted[(sp.lowerIdx as usize) - 1];
             }
-            if sp.upperIdx < pos {
-                upper = cb_sorted[sp.upperIdx];
-            } else if sp.upperIdx == pos {
+            if (sp.upperIdx as usize) < pos {
+                upper = cb_sorted[sp.upperIdx as usize];
+            } else if (sp.upperIdx as usize) == pos {
                 upper = newValue;
             } else {
-                upper = cb_sorted[sp.upperIdx - 1];
+                upper = cb_sorted[(sp.upperIdx as usize) - 1];
             }
             // At odd n both reads are one value; averaging it would overflow above
             // DBL_MAX/2.
-            if sp.lowerIdx == sp.upperIdx {
+            if (sp.lowerIdx as usize) == (sp.upperIdx as usize) {
                 result = lower;
             } else {
                 result = (lower + upper) / 2.0;
@@ -1308,7 +1308,7 @@ impl MedianStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_MEDIAN_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1326,7 +1326,7 @@ impl MedianStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_MEDIAN_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

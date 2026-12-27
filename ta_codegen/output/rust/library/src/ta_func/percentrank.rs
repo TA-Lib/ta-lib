@@ -275,14 +275,14 @@ impl Core {
 pub struct PercentrankStream {
     state: PercentrankStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
 struct PercentrankStreamState {
     optInTimePeriod: i32,
-    winPos_i: usize,
-    winCap_i: usize,
+    winPos_i: u32,
+    winCap_i: u32,
     win_i_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -294,13 +294,13 @@ impl Core {
         let mut i: usize = 0_usize;
         let mut count: usize = 0_usize;
         let mut current: f64 = 0.0_f64;
-        sp.win_i_inReal[sp.winPos_i] = inReal;
+        sp.win_i_inReal[sp.winPos_i as usize] = inReal;
         current = inReal;
         count = 0;
         // for( i = sp.optInTimePeriod; i >= 1; i -= 1 )
         i = sp.optInTimePeriod as usize;
         loop {
-            if sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] < current {
+            if sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] < current {
                 count += 1;
             }
             if i == 1 { break; }
@@ -310,8 +310,8 @@ impl Core {
         // doubles and the reference implementations round the first way.
         *outReal = (count as f64) / (sp.optInTimePeriod as f64) * 100.0;
         sp.cur_outReal = *outReal;
-        sp.winPos_i = sp.winPos_i + 1;
-        if sp.winPos_i >= sp.winCap_i {
+        sp.winPos_i = ((sp.winPos_i as usize) + 1) as u32;
+        if (sp.winPos_i as usize) >= (sp.winCap_i as usize) {
             sp.winPos_i = 0;
         }
         *outReal
@@ -387,11 +387,11 @@ impl Core {
         let state = PercentrankStreamState {
             optInTimePeriod,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            winPos_i: 0_usize,
-            winCap_i: cap_i as usize,
+            winPos_i: 0,
+            winCap_i: cap_i as u32,
             win_i_inReal: win_i_inReal.into_boxed_slice(),
         };
-        Ok(PercentrankStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(PercentrankStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::percentrank_open`] (composition seam).
@@ -517,7 +517,7 @@ impl PercentrankStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_PERCENTRANK_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -561,7 +561,7 @@ impl PercentrankStream {
             // for( i = sp.optInTimePeriod; i >= 1; i -= 1 )
             i = sp.optInTimePeriod as usize;
             loop {
-                if (if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal0 }) < current {
+                if (if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal0 }) < current {
                     count += 1;
                 }
                 if i == 1 { break; }
@@ -601,7 +601,7 @@ impl PercentrankStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_PERCENTRANK_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -619,7 +619,7 @@ impl PercentrankStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_PERCENTRANK_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

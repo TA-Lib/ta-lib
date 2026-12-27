@@ -997,7 +997,7 @@ impl Core {
 pub struct BbandsStream {
     state: BbandsStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -1006,7 +1006,7 @@ pub struct BbandsStream {
 struct BbandsStreamState {
     optInNbDevUp: f64,
     optInNbDevDn: f64,
-    isSma: usize,
+    isSma: u32,
     cur_outRealUpperBand: f64,
     cur_outRealMiddleBand: f64,
     cur_outRealLowerBand: f64,
@@ -1021,7 +1021,7 @@ struct BbandsStreamState {
     optInNbDevDn: f64,
     sub0: MaStream,
     sub1: StddevStream,
-    isSma: usize,
+    isSma: u32,
     cur_outRealUpperBand: f64,
     cur_outRealMiddleBand: f64,
     cur_outRealLowerBand: f64,
@@ -1046,7 +1046,7 @@ impl Core {
         // Pipeline the new bar through the sub-streams (batch tail order).
         cur_tempMA = sp.sub0.update(inReal)?;
         cur_outRealUpperBand = sp.sub1.update(inReal)?;
-        let isSma: usize = sp.isSma;
+        let isSma: usize = sp.isSma as usize;
         // Combine map (batch tail, per bar).
         tempReal2 = cur_tempMA;
         if cur_outRealUpperBand <= 0.0 {
@@ -1207,7 +1207,7 @@ impl Core {
             optInNbDevDn,
             sub0,
             sub1,
-            isSma,
+            isSma: isSma as u32,
         };
         state.cur_outRealUpperBand = sc_outRealUpperBand[*outNBElement - 1];
         state.cur_outRealMiddleBand = sc_outRealMiddleBand[*outNBElement - 1];
@@ -1224,7 +1224,7 @@ impl Core {
             let last_sc_outRealLowerBand = sc_outRealLowerBand[*outNBElement - 1];
             outRealLowerBand[0] = last_sc_outRealLowerBand;
         }
-        Ok(BbandsStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(BbandsStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::bbands_open`] (composition seam).
@@ -1368,7 +1368,7 @@ impl BbandsStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_BBANDS_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<(f64, f64, f64), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -1417,7 +1417,7 @@ impl BbandsStream {
             // Pipeline the new bar through the sub-streams (batch tail order).
             cur_tempMA = sp.sub0.peek(inReal)?;
             cur_outRealUpperBand = sp.sub1.peek(inReal)?;
-            let isSma: usize = sp.isSma;
+            let isSma: usize = sp.isSma as usize;
             // Combine map (batch tail, per bar).
             tempReal2 = cur_tempMA;
             if cur_outRealUpperBand <= 0.0 {
@@ -1472,7 +1472,7 @@ impl BbandsStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_BBANDS_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1490,7 +1490,7 @@ impl BbandsStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_BBANDS_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

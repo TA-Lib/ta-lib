@@ -217,7 +217,7 @@ impl Core {
 pub struct AsinStream {
     state: AsinStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
@@ -272,7 +272,7 @@ impl Core {
         let state = AsinStreamState {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
         };
-        Ok(AsinStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(AsinStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::asin_open`] (composition seam).
@@ -285,7 +285,7 @@ impl Core {
         let lastIdx = if startIdx + 1 < inReal.len() { inReal.len() - 1 } else { startIdx };
         let mut handle = self.asin_open_impl(inReal, lastIdx, &mut dummyBegIdx, &mut dummyNBElement, &mut sink_outReal, 0)?;
         let begIdx = startIdx.max(self.asin_lookback()?);
-        handle.out = OutRange { beg_idx: begIdx, count: inReal.len() - begIdx };
+        handle.out = HeldRange::new(begIdx, inReal.len() - begIdx);
         Ok((handle, sink_outReal[0]))
     }
 
@@ -397,7 +397,7 @@ impl AsinStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_ASIN_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -460,7 +460,7 @@ impl AsinStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_ASIN_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -478,7 +478,7 @@ impl AsinStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_ASIN_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

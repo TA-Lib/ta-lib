@@ -719,7 +719,7 @@ impl Core {
 pub struct StcStream {
     state: StcStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
@@ -741,27 +741,29 @@ struct StcStreamScalars {
     slowK: f64,
     fastBeta: f64,
     slowBeta: f64,
-    lastIdx: usize,
+    lastIdx: u32,
+    pfRing_Idx: u32,
     prevFast: f64,
-    lineRing_Idx: usize,
+    lineRing_Idx: u32,
+    maxIdx_lineRing: u32,
     prevSlow: f64,
-    pfRing_Idx: usize,
+    maxIdx_pfRing: u32,
     frac1: f64,
-    maxIdx_lineRing: usize,
-    frac2: f64,
-    maxIdx_pfRing: usize,
-    pf: f64,
     _pad0: u64,
-    pff: f64,
+    frac2: f64,
     _pad1: u64,
-    lineHi: f64,
+    pf: f64,
     _pad2: u64,
-    lineLo: f64,
+    pff: f64,
     _pad3: u64,
-    pfHi: f64,
+    lineHi: f64,
     _pad4: u64,
-    pfLo: f64,
+    lineLo: f64,
     _pad5: u64,
+    pfHi: f64,
+    _pad6: u64,
+    pfLo: f64,
+    _pad7: u64,
     cur_outReal: f64,
 }
 
@@ -782,11 +784,11 @@ struct StcStreamScalars {
     lineLo: f64,
     pfHi: f64,
     pfLo: f64,
-    lastIdx: usize,
-    lineRing_Idx: usize,
-    pfRing_Idx: usize,
-    maxIdx_lineRing: usize,
-    maxIdx_pfRing: usize,
+    lastIdx: u32,
+    lineRing_Idx: u32,
+    pfRing_Idx: u32,
+    maxIdx_lineRing: u32,
+    maxIdx_pfRing: u32,
     cur_outReal: f64,
 }
 
@@ -806,7 +808,7 @@ impl Core {
         sp.prevFast = fmadd!(sp.fastBeta, sp.prevFast, sp.fastK * tempReal);
         sp.prevSlow = fmadd!(sp.slowBeta, sp.prevSlow, sp.slowK * tempReal);
         lineValue = sp.prevFast - sp.prevSlow;
-        cb_lineRing[sp.lineRing_Idx] = lineValue;
+        cb_lineRing[sp.lineRing_Idx as usize] = lineValue;
         if sp.lineRing_Idx == 0 {
             sp.lineHi = lineValue;
             sp.lineLo = lineValue;
@@ -816,22 +818,22 @@ impl Core {
         }
         highest = sp.lineHi;
         lowest = sp.lineLo;
-        if sp.lineRing_Idx < sp.lastIdx {
-            tempReal = cb_lineSufHi[sp.lineRing_Idx + 1];
+        if (sp.lineRing_Idx as usize) < (sp.lastIdx as usize) {
+            tempReal = cb_lineSufHi[(sp.lineRing_Idx as usize) + 1];
             highest = c_max(tempReal, highest);
-            tempReal = cb_lineSufLo[sp.lineRing_Idx + 1];
+            tempReal = cb_lineSufLo[(sp.lineRing_Idx as usize) + 1];
             lowest = c_min(tempReal, lowest);
         }
-        sp.lineRing_Idx = sp.lineRing_Idx + 1;
-        if sp.lineRing_Idx > sp.maxIdx_lineRing {
+        sp.lineRing_Idx = ((sp.lineRing_Idx as usize) + 1) as u32;
+        if (sp.lineRing_Idx as usize) > (sp.maxIdx_lineRing as usize) {
             sp.lineRing_Idx = 0;
         }
         if sp.lineRing_Idx == 0 {
-            sufHi = cb_lineRing[sp.lastIdx];
+            sufHi = cb_lineRing[sp.lastIdx as usize];
             sufLo = sufHi;
-            cb_lineSufHi[sp.lastIdx] = sufHi;
-            cb_lineSufLo[sp.lastIdx] = sufLo;
-            i = sp.lastIdx;
+            cb_lineSufHi[sp.lastIdx as usize] = sufHi;
+            cb_lineSufLo[sp.lastIdx as usize] = sufLo;
+            i = sp.lastIdx as usize;
             while i > 0 {
                 i -= 1;
                 tempReal = cb_lineRing[i];
@@ -848,7 +850,7 @@ impl Core {
             cold_arm();
         }
         sp.pf = fmadd!(0.5 as f64, sp.frac1 - sp.pf, sp.pf);
-        cb_pfRing[sp.pfRing_Idx] = sp.pf;
+        cb_pfRing[sp.pfRing_Idx as usize] = sp.pf;
         if sp.pfRing_Idx == 0 {
             sp.pfHi = sp.pf;
             sp.pfLo = sp.pf;
@@ -858,22 +860,22 @@ impl Core {
         }
         highest = sp.pfHi;
         lowest = sp.pfLo;
-        if sp.pfRing_Idx < sp.lastIdx {
-            tempReal = cb_pfSufHi[sp.pfRing_Idx + 1];
+        if (sp.pfRing_Idx as usize) < (sp.lastIdx as usize) {
+            tempReal = cb_pfSufHi[(sp.pfRing_Idx as usize) + 1];
             highest = c_max(tempReal, highest);
-            tempReal = cb_pfSufLo[sp.pfRing_Idx + 1];
+            tempReal = cb_pfSufLo[(sp.pfRing_Idx as usize) + 1];
             lowest = c_min(tempReal, lowest);
         }
-        sp.pfRing_Idx = sp.pfRing_Idx + 1;
-        if sp.pfRing_Idx > sp.maxIdx_pfRing {
+        sp.pfRing_Idx = ((sp.pfRing_Idx as usize) + 1) as u32;
+        if (sp.pfRing_Idx as usize) > (sp.maxIdx_pfRing as usize) {
             sp.pfRing_Idx = 0;
         }
         if sp.pfRing_Idx == 0 {
-            sufHi = cb_pfRing[sp.lastIdx];
+            sufHi = cb_pfRing[sp.lastIdx as usize];
             sufLo = sufHi;
-            cb_pfSufHi[sp.lastIdx] = sufHi;
-            cb_pfSufLo[sp.lastIdx] = sufLo;
-            i = sp.lastIdx;
+            cb_pfSufHi[sp.lastIdx as usize] = sufHi;
+            cb_pfSufLo[sp.lastIdx as usize] = sufLo;
+            i = sp.lastIdx as usize;
             while i > 0 {
                 i -= 1;
                 tempReal = cb_pfRing[i];
@@ -1343,11 +1345,11 @@ impl Core {
                 lineLo,
                 pfHi,
                 pfLo,
-                lastIdx,
-                lineRing_Idx,
-                pfRing_Idx,
-                maxIdx_lineRing,
-                maxIdx_pfRing,
+                lastIdx: lastIdx as u32,
+                lineRing_Idx: lineRing_Idx as u32,
+                pfRing_Idx: pfRing_Idx as u32,
+                maxIdx_lineRing: maxIdx_lineRing as u32,
+                maxIdx_pfRing: maxIdx_pfRing as u32,
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
@@ -1361,6 +1363,10 @@ impl Core {
                 _pad4: 0,
                 #[cfg(target_arch = "aarch64")]
                 _pad5: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad6: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad7: 0,
             },
             cb_lineRing: lineRing.into_boxed_slice(),
             cb_lineSufHi: lineSufHi.into_boxed_slice(),
@@ -1369,7 +1375,7 @@ impl Core {
             cb_pfSufHi: pfSufHi.into_boxed_slice(),
             cb_pfSufLo: pfSufLo.into_boxed_slice(),
         };
-        Ok(StcStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(StcStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::stc_open`] (composition seam).
@@ -1495,7 +1501,7 @@ impl StcStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_STC_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -1545,11 +1551,11 @@ impl StcStream {
             let mut frac2 = sp.frac2;
             let mut lineHi = sp.lineHi;
             let mut lineLo = sp.lineLo;
-            let mut lineRing_Idx = sp.lineRing_Idx;
+            let mut lineRing_Idx = sp.lineRing_Idx as usize;
             let mut pf = sp.pf;
             let mut pfHi = sp.pfHi;
             let mut pfLo = sp.pfLo;
-            let mut pfRing_Idx = sp.pfRing_Idx;
+            let mut pfRing_Idx = sp.pfRing_Idx as usize;
             let mut pff = sp.pff;
             let mut prevFast = sp.prevFast;
             let mut prevSlow = sp.prevSlow;
@@ -1572,20 +1578,20 @@ impl StcStream {
             }
             highest = lineHi;
             lowest = lineLo;
-            if lineRing_Idx < sp.lastIdx {
+            if lineRing_Idx < (sp.lastIdx as usize) {
                 tempReal = cb_lineSufHi[lineRing_Idx + 1];
                 highest = c_max(tempReal, highest);
                 tempReal = cb_lineSufLo[lineRing_Idx + 1];
                 lowest = c_min(tempReal, lowest);
             }
             lineRing_Idx = lineRing_Idx + 1;
-            if lineRing_Idx > sp.maxIdx_lineRing {
+            if lineRing_Idx > (sp.maxIdx_lineRing as usize) {
                 lineRing_Idx = 0;
             }
             if lineRing_Idx == 0 {
-                sufHi = if (sp.lastIdx as usize) != pkSlot0 { cb_lineRing[sp.lastIdx] } else { pkVal0 };
+                sufHi = if (sp.lastIdx as usize) != pkSlot0 { cb_lineRing[sp.lastIdx as usize] } else { pkVal0 };
                 sufLo = sufHi;
-                i = sp.lastIdx;
+                i = sp.lastIdx as usize;
                 while i > 0 {
                     i -= 1;
                     tempReal = if (i as usize) != pkSlot0 { cb_lineRing[i] } else { pkVal0 };
@@ -1611,20 +1617,20 @@ impl StcStream {
             }
             highest = pfHi;
             lowest = pfLo;
-            if pfRing_Idx < sp.lastIdx {
+            if pfRing_Idx < (sp.lastIdx as usize) {
                 tempReal = cb_pfSufHi[pfRing_Idx + 1];
                 highest = c_max(tempReal, highest);
                 tempReal = cb_pfSufLo[pfRing_Idx + 1];
                 lowest = c_min(tempReal, lowest);
             }
             pfRing_Idx = pfRing_Idx + 1;
-            if pfRing_Idx > sp.maxIdx_pfRing {
+            if pfRing_Idx > (sp.maxIdx_pfRing as usize) {
                 pfRing_Idx = 0;
             }
             if pfRing_Idx == 0 {
-                sufHi = if (sp.lastIdx as usize) != pkSlot1 { cb_pfRing[sp.lastIdx] } else { pkVal1 };
+                sufHi = if (sp.lastIdx as usize) != pkSlot1 { cb_pfRing[sp.lastIdx as usize] } else { pkVal1 };
                 sufLo = sufHi;
-                i = sp.lastIdx;
+                i = sp.lastIdx as usize;
                 while i > 0 {
                     i -= 1;
                     tempReal = if (i as usize) != pkSlot1 { cb_pfRing[i] } else { pkVal1 };
@@ -1671,7 +1677,7 @@ impl StcStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_STC_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1689,7 +1695,7 @@ impl StcStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_STC_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

@@ -1390,7 +1390,7 @@ impl Core {
 pub struct PercentileStream {
     state: PercentileStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
@@ -1405,29 +1405,29 @@ struct PercentileStreamState {
 #[derive(Debug, Clone)]
 struct PercentileStreamScalars {
     last: f64,
-    lookbackTotal: usize,
+    lookbackTotal: u32,
+    head: u32,
     loV: f64,
-    hiRank: usize,
-    hiV: f64,
-    loRank: usize,
-    pendNew: f64,
-    tail: usize,
-    pendOld: f64,
-    lim: usize,
-    cur_outReal: f64,
-    dPrev: usize,
-    trend: usize,
-    layout: usize,
-    head: usize,
-    pendPos: usize,
-    pendDel: usize,
-    runLen: usize,
-    saving: usize,
-    ring_Idx: usize,
-    maxIdx_ring: usize,
     optInTimePeriod: i32,
     rank: i32,
+    hiV: f64,
+    hiRank: u32,
+    pendDel: u32,
+    pendNew: f64,
+    ring_Idx: u32,
+    maxIdx_ring: u32,
+    pendOld: f64,
+    loRank: u32,
+    layout: u32,
+    cur_outReal: f64,
+    tail: u32,
+    lim: u32,
     run: i32,
+    dPrev: u32,
+    trend: u32,
+    pendPos: u32,
+    runLen: u32,
+    saving: u32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -1439,23 +1439,23 @@ struct PercentileStreamScalars {
     last: f64,
     pendNew: f64,
     pendOld: f64,
-    lookbackTotal: usize,
+    lookbackTotal: u32,
     rank: i32,
-    hiRank: usize,
-    loRank: usize,
-    tail: usize,
-    lim: usize,
+    hiRank: u32,
+    loRank: u32,
+    tail: u32,
+    lim: u32,
     run: i32,
-    dPrev: usize,
-    trend: usize,
-    layout: usize,
-    head: usize,
-    pendPos: usize,
-    pendDel: usize,
-    runLen: usize,
-    saving: usize,
-    ring_Idx: usize,
-    maxIdx_ring: usize,
+    dPrev: u32,
+    trend: u32,
+    layout: u32,
+    head: u32,
+    pendPos: u32,
+    pendDel: u32,
+    runLen: u32,
+    saving: u32,
+    ring_Idx: u32,
+    maxIdx_ring: u32,
     cur_outReal: f64,
 }
 
@@ -1522,19 +1522,19 @@ impl Core {
         // its equals, so its rank-th value is newValue clamped to the retained
         // values of rank rank-1 (loV) and rank (hiV).
         result = newValue;
-        if sp.rank <= (sp.lookbackTotal as i32) {
+        if sp.rank <= ((sp.lookbackTotal as usize) as i32) {
             result = if result < sp.hiV { result } else { sp.hiV };
         }
         if sp.rank > 1 {
             result = if result < sp.loV { sp.loV } else { result };
         }
         *outReal = result;
-        cb_ring[sp.ring_Idx] = newValue;
-        sp.ring_Idx = sp.ring_Idx + 1;
-        if sp.ring_Idx > sp.maxIdx_ring {
+        cb_ring[sp.ring_Idx as usize] = newValue;
+        sp.ring_Idx = ((sp.ring_Idx as usize) + 1) as u32;
+        if (sp.ring_Idx as usize) > (sp.maxIdx_ring as usize) {
             sp.ring_Idx = 0;
         }
-        oldValue = cb_ring[sp.ring_Idx];
+        oldValue = cb_ring[sp.ring_Idx as usize];
         if sp.lookbackTotal < 32 {
             if sp.lookbackTotal == 1 {
                 cb_sorted[0] = newValue;
@@ -1545,33 +1545,33 @@ impl Core {
                 // into a branch on newValue < last, a coin flip on random data.
                 // run starts at -1 so the first step cannot count twice.
                 dnStep = if newValue < sp.last { 1 } else { 0 };
-                same = if dnStep == sp.dPrev { 1 } else { 0 };
+                same = if dnStep == (sp.dPrev as usize) { 1 } else { 0 };
                 sp.run = (sp.run + 1) * (same as i32);
-                sp.dPrev = dnStep;
+                sp.dPrev = dnStep as u32;
                 sp.last = newValue;
-                if sp.run >= (sp.lim as i32) {
+                if sp.run >= ((sp.lim as usize) as i32) {
                     // The ring is then the sorted order, from its oldest slot on
                     // a rising run and from its newest on a falling one, which
                     // must be strict: read newest first, equal values would come
                     // out in reverse age order. sorted is left stale until the
                     // run breaks.
-                    sp.run = sp.lim as i32;
+                    sp.run = (sp.lim as usize) as i32;
                     if dnStep == 0 {
                         sp.trend = 1;
-                        jh = ((sp.ring_Idx as i32) + sp.rank) as usize;
+                        jh = (((sp.ring_Idx as usize) as i32) + sp.rank) as usize;
                         if jh >= (sp.optInTimePeriod as usize) {
                             jh -= sp.optInTimePeriod as usize;
                         }
-                        jl = if jh == 0 { sp.lookbackTotal } else { jh - 1 };
+                        jl = if jh == 0 { (sp.lookbackTotal as usize) } else { jh - 1 };
                     } else {
                         sp.trend = 2;
-                        jh = ((sp.ring_Idx as i32) + (sp.optInTimePeriod - sp.rank)) as usize;
+                        jh = (((sp.ring_Idx as usize) as i32) + (sp.optInTimePeriod - sp.rank)) as usize;
                         if jh >= (sp.optInTimePeriod as usize) {
                             jh -= sp.optInTimePeriod as usize;
                         }
-                        jl = if jh == sp.lookbackTotal { 0 } else { jh + 1 };
+                        jl = if jh == (sp.lookbackTotal as usize) { 0 } else { jh + 1 };
                     }
-                    if sp.rank <= (sp.lookbackTotal as i32) {
+                    if sp.rank <= ((sp.lookbackTotal as usize) as i32) {
                         sp.hiV = cb_ring[jh];
                     }
                     if sp.rank > 1 {
@@ -1580,22 +1580,22 @@ impl Core {
                 } else {
                     if sp.trend != 0 {
                         if sp.trend == 1 {
-                            j = sp.ring_Idx;
+                            j = sp.ring_Idx as usize;
                             k = 0;
-                            while k < sp.lookbackTotal {
+                            while k < (sp.lookbackTotal as usize) {
                                 cb_sorted[k] = cb_ring[j];
-                                j = if j == sp.lookbackTotal { 0 } else { j + 1 };
+                                j = if j == (sp.lookbackTotal as usize) { 0 } else { j + 1 };
                                 k += 1;
                             }
                         } else {
-                            j = sp.ring_Idx + sp.lookbackTotal - 1;
+                            j = (sp.ring_Idx as usize) + (sp.lookbackTotal as usize) - 1;
                             if j >= (sp.optInTimePeriod as usize) {
                                 j -= sp.optInTimePeriod as usize;
                             }
                             k = 0;
-                            while k < sp.lookbackTotal {
+                            while k < (sp.lookbackTotal as usize) {
                                 cb_sorted[k] = cb_ring[j];
-                                j = if j == 0 { sp.lookbackTotal } else { j - 1 };
+                                j = if j == 0 { (sp.lookbackTotal as usize) } else { j - 1 };
                                 k += 1;
                             }
                         }
@@ -1604,7 +1604,7 @@ impl Core {
                     // With D the retained values less oldValue, slot k becomes
                     // max(D[k-1], min(newValue, D[k])). The spare slot stands in
                     // for D past the end.
-                    cb_sorted[sp.lookbackTotal] = newValue;
+                    cb_sorted[sp.lookbackTotal as usize] = newValue;
                     cur = cb_sorted[0];
                     prv = if newValue < cur { newValue } else { cur };
                     k = 0;
@@ -1620,49 +1620,49 @@ impl Core {
                         prv = in2;
                         cur = nx2;
                         k += 2;
-                        if !(k < sp.tail) { break; }
+                        if !(k < (sp.tail as usize)) { break; }
                     }
-                    cb_sorted[sp.tail] = if prv > newValue { prv } else { newValue };
-                    if sp.rank <= (sp.lookbackTotal as i32) {
-                        sp.hiV = cb_sorted[sp.hiRank];
+                    cb_sorted[sp.tail as usize] = if prv > newValue { prv } else { newValue };
+                    if sp.rank <= ((sp.lookbackTotal as usize) as i32) {
+                        sp.hiV = cb_sorted[sp.hiRank as usize];
                     }
                     if sp.rank > 1 {
-                        sp.loV = cb_sorted[sp.loRank];
+                        sp.loV = cb_sorted[sp.loRank as usize];
                     }
                 }
             }
         } else {
             if sp.layout != 0 {
                 if sp.layout == 2 {
-                    if sp.pendDel < sp.pendPos {
-                        k = sp.pendDel;
-                        if k < sp.pendPos - 1 {
-                            cb_sorted.copy_within(k + 1..=sp.pendPos - 1, k);
-                            k = sp.pendPos - 1;
+                    if (sp.pendDel as usize) < (sp.pendPos as usize) {
+                        k = sp.pendDel as usize;
+                        if k < (sp.pendPos as usize) - 1 {
+                            cb_sorted.copy_within(k + 1..=(sp.pendPos as usize) - 1, k);
+                            k = (sp.pendPos as usize) - 1;
                         }
-                        cb_sorted[sp.pendPos - 1] = sp.pendNew;
+                        cb_sorted[(sp.pendPos as usize) - 1] = sp.pendNew;
                     } else {
-                        k = sp.pendDel;
-                        if k > sp.pendPos {
-                            cb_sorted.copy_within(sp.pendPos..k, sp.pendPos + 1);
-                            k = sp.pendPos;
+                        k = sp.pendDel as usize;
+                        if k > (sp.pendPos as usize) {
+                            cb_sorted.copy_within((sp.pendPos as usize)..k, (sp.pendPos as usize) + 1);
+                            k = sp.pendPos as usize;
                         }
-                        cb_sorted[sp.pendPos] = sp.pendNew;
+                        cb_sorted[sp.pendPos as usize] = sp.pendNew;
                     }
                     sp.layout = 1;
                 }
-                freeSlot = if sp.head == 0 { sp.lookbackTotal } else { sp.head - 1 };
-                maxSlot = if freeSlot == 0 { sp.lookbackTotal } else { freeSlot - 1 };
-                nextSlot = if maxSlot == 0 { sp.lookbackTotal } else { maxSlot - 1 };
+                freeSlot = if sp.head == 0 { (sp.lookbackTotal as usize) } else { (sp.head as usize) - 1 };
+                maxSlot = if freeSlot == 0 { (sp.lookbackTotal as usize) } else { freeSlot - 1 };
+                nextSlot = if maxSlot == 0 { (sp.lookbackTotal as usize) } else { maxSlot - 1 };
                 // A new value tied with the minimum belongs after it, so only a
                 // strictly smaller one may take the front.
-                if newValue >= cb_sorted[maxSlot] && oldValue <= cb_sorted[sp.head] {
+                if newValue >= cb_sorted[maxSlot] && oldValue <= cb_sorted[sp.head as usize] {
                     cb_sorted[freeSlot] = newValue;
-                    sp.head = if sp.head == sp.lookbackTotal { 0 } else { sp.head + 1 };
-                } else if newValue < cb_sorted[sp.head] && oldValue > cb_sorted[nextSlot] {
+                    sp.head = (if (sp.head as usize) == (sp.lookbackTotal as usize) { 0 } else { (sp.head as usize) + 1 }) as u32;
+                } else if newValue < cb_sorted[sp.head as usize] && oldValue > cb_sorted[nextSlot] {
                     cb_sorted[freeSlot] = newValue;
-                    sp.head = freeSlot;
-                } else if sp.saving > 0 || sp.lookbackTotal >= 2048 {
+                    sp.head = freeSlot as u32;
+                } else if sp.saving > 0 || (sp.lookbackTotal as usize) >= 2048 {
                     // pos = retained values <= newValue, del = retained values <
                     // oldValue, both searched from the free slot as rank -1.
                     bp = freeSlot;
@@ -1687,21 +1687,21 @@ impl Core {
                         len = half;
                     }
                     if len > 1 {
-                        sP = if bp < sp.lookbackTotal { bp + 1 } else { 0 };
-                        sQ = if bq < sp.lookbackTotal { bq + 1 } else { 0 };
+                        sP = if bp < (sp.lookbackTotal as usize) { bp + 1 } else { 0 };
+                        sQ = if bq < (sp.lookbackTotal as usize) { bq + 1 } else { 0 };
                         bp = if cb_sorted[sP] <= newValue { sP } else { bp };
                         bq = if cb_sorted[sQ] < oldValue { sQ } else { bq };
                     }
                     pos = if bp >= freeSlot { bp - freeSlot } else { bp + (sp.optInTimePeriod as usize) - freeSlot };
                     del = if bq >= freeSlot { bq - freeSlot } else { bq + (sp.optInTimePeriod as usize) - freeSlot };
                     gain = if del < pos { pos - 1 - del } else { del - pos };
-                    seg = sp.lookbackTotal + sp.lookbackTotal / 4 * 3;
-                    sp.saving = if sp.saving + gain + gain > seg { sp.saving + gain + gain - seg } else { 0 };
-                    sp.saving = if sp.saving < sp.lookbackTotal * 16 { sp.saving } else { sp.lookbackTotal * 16 };
+                    seg = (sp.lookbackTotal as usize) + (sp.lookbackTotal as usize) / 4 * 3;
+                    sp.saving = (if (sp.saving as usize) + gain + gain > seg { (sp.saving as usize) + gain + gain - seg } else { 0 }) as u32;
+                    sp.saving = (if (sp.saving as usize) < (sp.lookbackTotal as usize) * 16 { (sp.saving as usize) } else { (sp.lookbackTotal as usize) * 16 }) as u32;
                     // The hole left by oldValue travels to newValue's place the
                     // shorter way round; going through the free slot moves head
                     // by one.
-                    slot = sp.head + del;
+                    slot = (sp.head as usize) + del;
                     if slot >= (sp.optInTimePeriod as usize) {
                         slot -= sp.optInTimePeriod as usize;
                     }
@@ -1712,17 +1712,17 @@ impl Core {
                         cnt = del - pos;
                         dn = 0;
                     }
-                    if cnt + cnt > sp.lookbackTotal {
-                        cnt = sp.lookbackTotal - cnt;
+                    if cnt + cnt > (sp.lookbackTotal as usize) {
+                        cnt = (sp.lookbackTotal as usize) - cnt;
                         dn = 1 - dn;
                         if dn == 1 {
-                            sp.head = freeSlot;
+                            sp.head = freeSlot as u32;
                         } else {
-                            sp.head = if sp.head == sp.lookbackTotal { 0 } else { sp.head + 1 };
+                            sp.head = (if (sp.head as usize) == (sp.lookbackTotal as usize) { 0 } else { (sp.head as usize) + 1 }) as u32;
                         }
                     }
                     if dn == 1 {
-                        room = sp.lookbackTotal - slot;
+                        room = (sp.lookbackTotal as usize) - slot;
                         if cnt <= room {
                             e = slot + cnt;
                             k = slot;
@@ -1733,10 +1733,10 @@ impl Core {
                             slot = e;
                         } else {
                             k = slot;
-                            if k < sp.lookbackTotal {
-                                cb_sorted.copy_within(k + 1..=sp.lookbackTotal, k);
+                            if k < (sp.lookbackTotal as usize) {
+                                cb_sorted.copy_within(k + 1..=(sp.lookbackTotal as usize), k);
                             }
-                            cb_sorted[sp.lookbackTotal] = cb_sorted[0];
+                            cb_sorted[sp.lookbackTotal as usize] = cb_sorted[0];
                             e = cnt - room - 1;
                             k = 0;
                             if k < e {
@@ -1758,9 +1758,9 @@ impl Core {
                         if k > 0 {
                             cb_sorted.copy_within(0..k, 1);
                         }
-                        cb_sorted[0] = cb_sorted[sp.lookbackTotal];
-                        e = sp.lookbackTotal - (cnt - slot - 1);
-                        k = sp.lookbackTotal;
+                        cb_sorted[0] = cb_sorted[sp.lookbackTotal as usize];
+                        e = (sp.lookbackTotal as usize) - (cnt - slot - 1);
+                        k = sp.lookbackTotal as usize;
                         if k > e {
                             cb_sorted.copy_within(e..k, e + 1);
                             k = e;
@@ -1773,7 +1773,7 @@ impl Core {
                     // reversals, then carry an empty pending update.
                     if sp.head != 0 {
                         k = 0;
-                        e = sp.head - 1;
+                        e = (sp.head as usize) - 1;
                         while k < e {
                             held = cb_sorted[k];
                             cb_sorted[k] = cb_sorted[e];
@@ -1781,8 +1781,8 @@ impl Core {
                             k += 1;
                             e -= 1;
                         }
-                        k = sp.head;
-                        e = sp.lookbackTotal;
+                        k = sp.head as usize;
+                        e = sp.lookbackTotal as usize;
                         while k < e {
                             held = cb_sorted[k];
                             cb_sorted[k] = cb_sorted[e];
@@ -1791,7 +1791,7 @@ impl Core {
                             e -= 1;
                         }
                         k = 0;
-                        e = sp.lookbackTotal;
+                        e = sp.lookbackTotal as usize;
                         while k < e {
                             held = cb_sorted[k];
                             cb_sorted[k] = cb_sorted[e];
@@ -1805,7 +1805,7 @@ impl Core {
                     sp.pendOld = sp.pendNew;
                     sp.pendDel = 0;
                     sp.pendPos = 1;
-                    cb_sorted[sp.lookbackTotal] = sp.pendNew;
+                    cb_sorted[sp.lookbackTotal as usize] = sp.pendNew;
                     sp.layout = 0;
                     sp.runLen = 0;
                 }
@@ -1846,55 +1846,55 @@ impl Core {
                 // disagree with the corrections, and they index the shift below.
                 pos = if pos > dp { pos - dp } else { 0 };
                 del = if del > dq { del - dq } else { 0 };
-                pos = if pos < sp.lookbackTotal { pos } else { sp.lookbackTotal };
-                del = if del < sp.lookbackTotal { del } else { sp.lookbackTotal };
-                if sp.pendDel < sp.pendPos {
-                    k = sp.pendDel;
-                    if k < sp.pendPos - 1 {
-                        cb_sorted.copy_within(k + 1..=sp.pendPos - 1, k);
+                pos = if pos < (sp.lookbackTotal as usize) { pos } else { (sp.lookbackTotal as usize) };
+                del = if del < (sp.lookbackTotal as usize) { del } else { (sp.lookbackTotal as usize) };
+                if (sp.pendDel as usize) < (sp.pendPos as usize) {
+                    k = sp.pendDel as usize;
+                    if k < (sp.pendPos as usize) - 1 {
+                        cb_sorted.copy_within(k + 1..=(sp.pendPos as usize) - 1, k);
                     }
-                    cb_sorted[sp.pendPos - 1] = sp.pendNew;
+                    cb_sorted[(sp.pendPos as usize) - 1] = sp.pendNew;
                 } else {
-                    k = sp.pendDel;
-                    if k > sp.pendPos {
-                        cb_sorted.copy_within(sp.pendPos..k, sp.pendPos + 1);
+                    k = sp.pendDel as usize;
+                    if k > (sp.pendPos as usize) {
+                        cb_sorted.copy_within((sp.pendPos as usize)..k, (sp.pendPos as usize) + 1);
                     }
-                    cb_sorted[sp.pendPos] = sp.pendNew;
+                    cb_sorted[sp.pendPos as usize] = sp.pendNew;
                 }
-                cb_sorted[sp.lookbackTotal] = newValue;
-                sp.pendPos = pos;
-                sp.pendDel = del;
+                cb_sorted[sp.lookbackTotal as usize] = newValue;
+                sp.pendPos = pos as u32;
+                sp.pendDel = del as u32;
                 sp.pendNew = newValue;
                 sp.pendOld = oldValue;
                 // Leave for the ring after four bars that each add a new extreme
                 // as the opposite one departs, or, from 300 values, while the
                 // shift the ring would save keeps exceeding 3/4 of the window.
-                sp.runLen = if pos == del + sp.lookbackTotal || del == pos + sp.lookbackTotal - 1 { sp.runLen + 1 } else { 0 };
+                sp.runLen = (if pos == del + (sp.lookbackTotal as usize) || del == pos + (sp.lookbackTotal as usize) - 1 { (sp.runLen as usize) + 1 } else { 0 }) as u32;
                 if sp.lookbackTotal >= 300 {
                     gain = if del < pos { pos - 1 - del } else { del - pos };
-                    seg = sp.lookbackTotal + sp.lookbackTotal / 4 * 3;
-                    sp.saving = if sp.saving + gain + gain > seg { sp.saving + gain + gain - seg } else { 0 };
+                    seg = (sp.lookbackTotal as usize) + (sp.lookbackTotal as usize) / 4 * 3;
+                    sp.saving = (if (sp.saving as usize) + gain + gain > seg { (sp.saving as usize) + gain + gain - seg } else { 0 }) as u32;
                 }
-                if sp.runLen >= 4 || sp.saving > sp.lookbackTotal * 8 {
+                if sp.runLen >= 4 || (sp.saving as usize) > (sp.lookbackTotal as usize) * 8 {
                     sp.layout = 2;
                 }
             }
             if sp.layout != 1 {
-                pp = if sp.pendDel < sp.pendPos { sp.pendPos - 1 } else { sp.pendPos };
-                hiSlot = if sp.hiRank > pp { sp.hiRank - 1 } else { sp.hiRank };
-                hiSlot += if hiSlot >= sp.pendDel { 1 } else { 0 };
-                hiSlot = if sp.hiRank == pp { sp.lookbackTotal } else { hiSlot };
-                loSlot = if sp.loRank > pp { sp.loRank - 1 } else { sp.loRank };
-                loSlot += if loSlot >= sp.pendDel { 1 } else { 0 };
-                loSlot = if sp.loRank == pp { sp.lookbackTotal } else { loSlot };
+                pp = if (sp.pendDel as usize) < (sp.pendPos as usize) { (sp.pendPos as usize) - 1 } else { (sp.pendPos as usize) };
+                hiSlot = if (sp.hiRank as usize) > pp { (sp.hiRank as usize) - 1 } else { (sp.hiRank as usize) };
+                hiSlot += if hiSlot >= (sp.pendDel as usize) { 1 } else { 0 };
+                hiSlot = if (sp.hiRank as usize) == pp { (sp.lookbackTotal as usize) } else { hiSlot };
+                loSlot = if (sp.loRank as usize) > pp { (sp.loRank as usize) - 1 } else { (sp.loRank as usize) };
+                loSlot += if loSlot >= (sp.pendDel as usize) { 1 } else { 0 };
+                loSlot = if (sp.loRank as usize) == pp { (sp.lookbackTotal as usize) } else { loSlot };
             } else {
-                hiSlot = sp.head + sp.hiRank;
+                hiSlot = (sp.head as usize) + (sp.hiRank as usize);
                 if hiSlot >= (sp.optInTimePeriod as usize) {
                     hiSlot -= sp.optInTimePeriod as usize;
                 }
-                loSlot = if hiSlot == 0 { sp.lookbackTotal } else { hiSlot - 1 };
+                loSlot = if hiSlot == 0 { (sp.lookbackTotal as usize) } else { hiSlot - 1 };
             }
-            if sp.rank <= (sp.lookbackTotal as i32) {
+            if sp.rank <= ((sp.lookbackTotal as usize) as i32) {
                 sp.hiV = cb_sorted[hiSlot];
             }
             if sp.rank > 1 {
@@ -3082,29 +3082,29 @@ impl Core {
                 last,
                 pendNew,
                 pendOld,
-                lookbackTotal,
+                lookbackTotal: lookbackTotal as u32,
                 rank,
-                hiRank,
-                loRank,
-                tail,
-                lim,
+                hiRank: hiRank as u32,
+                loRank: loRank as u32,
+                tail: tail as u32,
+                lim: lim as u32,
                 run,
-                dPrev,
-                trend,
-                layout,
-                head,
-                pendPos,
-                pendDel,
-                runLen,
-                saving,
-                ring_Idx,
-                maxIdx_ring,
+                dPrev: dPrev as u32,
+                trend: trend as u32,
+                layout: layout as u32,
+                head: head as u32,
+                pendPos: pendPos as u32,
+                pendDel: pendDel as u32,
+                runLen: runLen as u32,
+                saving: saving as u32,
+                ring_Idx: ring_Idx as u32,
+                maxIdx_ring: maxIdx_ring as u32,
                 cur_outReal: outReal[0],
             },
             cb_ring: ring.into_boxed_slice(),
             cb_sorted: sorted.into_boxed_slice(),
         };
-        Ok(PercentileStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(PercentileStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     #[inline(never)]
@@ -4257,29 +4257,29 @@ impl Core {
                 last,
                 pendNew,
                 pendOld,
-                lookbackTotal,
+                lookbackTotal: lookbackTotal as u32,
                 rank,
-                hiRank,
-                loRank,
-                tail,
-                lim,
+                hiRank: hiRank as u32,
+                loRank: loRank as u32,
+                tail: tail as u32,
+                lim: lim as u32,
                 run,
-                dPrev,
-                trend,
-                layout,
-                head,
-                pendPos,
-                pendDel,
-                runLen,
-                saving,
-                ring_Idx,
-                maxIdx_ring,
+                dPrev: dPrev as u32,
+                trend: trend as u32,
+                layout: layout as u32,
+                head: head as u32,
+                pendPos: pendPos as u32,
+                pendDel: pendDel as u32,
+                runLen: runLen as u32,
+                saving: saving as u32,
+                ring_Idx: ring_Idx as u32,
+                maxIdx_ring: maxIdx_ring as u32,
                 cur_outReal: outReal[*outNBElement - 1],
             },
             cb_ring: ring.into_boxed_slice(),
             cb_sorted: sorted.into_boxed_slice(),
         };
-        Ok(PercentileStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(PercentileStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::percentile_open`] (composition seam).
@@ -4405,7 +4405,7 @@ impl PercentileStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_PERCENTILE_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -4444,7 +4444,7 @@ impl PercentileStream {
             // its equals, so its rank-th value is newValue clamped to the retained
             // values of rank rank-1 (loV) and rank (hiV).
             result = newValue;
-            if sp.rank <= (sp.lookbackTotal as i32) {
+            if sp.rank <= ((sp.lookbackTotal as usize) as i32) {
                 result = if result < sp.hiV { result } else { sp.hiV };
             }
             if sp.rank > 1 {
@@ -4482,7 +4482,7 @@ impl PercentileStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_PERCENTILE_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -4500,7 +4500,7 @@ impl PercentileStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_PERCENTILE_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

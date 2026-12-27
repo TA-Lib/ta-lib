@@ -492,22 +492,22 @@ pub struct KamaStream {
 #[derive(Debug, Clone)]
 struct KamaStreamState {
     lag1_inReal: f64,
-    nullRun: usize,
+    ring_trailingIdx_inReal: Box<[f64]>,
     constMax: f64,
     constDiff: f64,
-    ringPos_trailingIdx: usize,
+    optInTimePeriod: i32,
+    nullRun: u32,
     sumROC1: f64,
-    ringCap_trailingIdx: usize,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
     prevKAMA: f64,
-    ring_trailingIdx_inReal: Box<[f64]>,
-    trailingValue: f64,
-    _pad0: u64,
-    cur_outReal: f64,
     /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
     /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
     left: i32,
     beg_idx: i32,
-    optInTimePeriod: i32,
+    trailingValue: f64,
+    _pad0: u64,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -522,11 +522,11 @@ struct KamaStreamState {
     constDiff: f64,
     sumROC1: f64,
     prevKAMA: f64,
-    nullRun: usize,
+    nullRun: u32,
     trailingValue: f64,
     lag1_inReal: f64,
-    ringPos_trailingIdx: usize,
-    ringCap_trailingIdx: usize,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
     ring_trailingIdx_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -543,7 +543,7 @@ impl Core {
         let mut ringPosL_trailingIdx: usize = 0_usize;
         let mut ringCapL_trailingIdx: usize = 0_usize;
         tempReal = inReal;
-        tempReal2 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+        tempReal2 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize];
         periodROC = tempReal - tempReal2;
         // Adjust sumROC1:
         //  - Remove trailing ROC1
@@ -554,10 +554,10 @@ impl Core {
         // spans is exactly zero, so the sum is known to be exactly zero, the
         // residue can be dropped, and the efficiency ratio is 1.
         live = if (tempReal - sp.lag1_inReal).abs() <= 0.0 { 0 } else { 1 };
-        sp.nullRun = sp.nullRun + 1 & live.wrapping_sub(1);
-        if sp.nullRun >= (sp.optInTimePeriod as usize) {
+        sp.nullRun = ((sp.nullRun as usize) + 1 & live.wrapping_sub(1)) as u32;
+        if (sp.nullRun as usize) >= (sp.optInTimePeriod as usize) {
             unlikely_arm();
-            sp.nullRun = sp.optInTimePeriod as usize;
+            sp.nullRun = (sp.optInTimePeriod as usize) as u32;
             sp.sumROC1 = 0.0;
             tempReal = 1.0;
         } else if sp.sumROC1 <= 0.0 ||
@@ -582,14 +582,14 @@ impl Core {
         *outReal = sp.prevKAMA;
         sp.cur_outReal = *outReal;
         sp.lag1_inReal = inReal;
-        ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-        ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+        ringCapL_trailingIdx = sp.ringCap_trailingIdx as usize;
+        ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;
         sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
         ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
         if ringPosL_trailingIdx >= ringCapL_trailingIdx {
             ringPosL_trailingIdx = 0;
         }
-        sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        sp.ringPos_trailingIdx = ringPosL_trailingIdx as u32;
         *outReal
     }
 
@@ -610,7 +610,7 @@ impl Core {
         let mut periodROC: f64 = 0.0_f64;
         let mut live: usize = 0_usize;
         tempReal = inReal;
-        tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize];
+        tempReal2 = tape[(tapeBase - (sp.ringCap_trailingIdx as usize) & tapeMask) as usize];
         periodROC = tempReal - tempReal2;
         // Adjust sumROC1:
         //  - Remove trailing ROC1
@@ -621,10 +621,10 @@ impl Core {
         // spans is exactly zero, so the sum is known to be exactly zero, the
         // residue can be dropped, and the efficiency ratio is 1.
         live = if (tempReal - sp.lag1_inReal).abs() <= 0.0 { 0 } else { 1 };
-        sp.nullRun = sp.nullRun + 1 & live.wrapping_sub(1);
-        if sp.nullRun >= (sp.optInTimePeriod as usize) {
+        sp.nullRun = ((sp.nullRun as usize) + 1 & live.wrapping_sub(1)) as u32;
+        if (sp.nullRun as usize) >= (sp.optInTimePeriod as usize) {
             unlikely_arm();
-            sp.nullRun = sp.optInTimePeriod as usize;
+            sp.nullRun = (sp.optInTimePeriod as usize) as u32;
             sp.sumROC1 = 0.0;
             tempReal = 1.0;
         } else if sp.sumROC1 <= 0.0 ||
@@ -706,11 +706,11 @@ impl Core {
                 constDiff: 0.0_f64,
                 sumROC1: 0.0_f64,
                 prevKAMA: 0.0_f64,
-                nullRun: 0_usize,
+                nullRun: 0,
                 trailingValue: 0.0_f64,
                 lag1_inReal: 0.0_f64,
-                ringPos_trailingIdx: 0_usize,
-                ringCap_trailingIdx: 0_usize,
+                ringPos_trailingIdx: 0,
+                ringCap_trailingIdx: 0,
                 ring_trailingIdx_inReal: vec![0.0_f64; 1].into_boxed_slice(),
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
@@ -925,12 +925,12 @@ impl Core {
             constDiff,
             sumROC1,
             prevKAMA,
-            nullRun,
+            nullRun: nullRun as u32,
             trailingValue,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             lag1_inReal: inReal[historyLen - 1],
-            ringPos_trailingIdx: 0_usize,
-            ringCap_trailingIdx: cap_trailingIdx as usize,
+            ringPos_trailingIdx: 0,
+            ringCap_trailingIdx: cap_trailingIdx as u32,
             ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
@@ -1108,7 +1108,7 @@ impl KamaStream {
             let mut tempReal2: f64 = 0.0_f64;
             let mut periodROC: f64 = 0.0_f64;
             let mut live: usize = 0_usize;
-            let mut nullRun = sp.nullRun;
+            let mut nullRun = sp.nullRun as usize;
             let mut prevKAMA = sp.prevKAMA;
             let mut sumROC1 = sp.sumROC1;
             let trailingValue = sp.trailingValue;
@@ -1117,7 +1117,7 @@ impl KamaStream {
                 return Ok(*outReal);
             }
             tempReal = inReal;
-            tempReal2 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+            tempReal2 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize];
             periodROC = tempReal - tempReal2;
             // Adjust sumROC1:
             //  - Remove trailing ROC1
@@ -1233,12 +1233,12 @@ impl KamaStream {
             let mut tempReal2: f64 = 0.0_f64;
             let mut periodROC: f64 = 0.0_f64;
             let mut live: usize = 0_usize;
-            let mut nullRun = sp.nullRun;
+            let mut nullRun = sp.nullRun as usize;
             let mut prevKAMA = sp.prevKAMA;
             let mut sumROC1 = sp.sumROC1;
             let trailingValue = sp.trailingValue;
             tempReal = inReal;
-            tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize];
+            tempReal2 = tape[(tapeBase - (sp.ringCap_trailingIdx as usize) & tapeMask) as usize];
             periodROC = tempReal - tempReal2;
             // Adjust sumROC1:
             //  - Remove trailing ROC1
@@ -1278,8 +1278,8 @@ impl KamaStream {
     pub(crate) fn tape_detach(&mut self) -> usize {
         let mut reach: usize = 0;
         self.state.ring_trailingIdx_inReal = Box::default();
-        if self.state.ringCap_trailingIdx > reach {
-            reach = self.state.ringCap_trailingIdx;
+        if (self.state.ringCap_trailingIdx as usize) > reach {
+            reach = self.state.ringCap_trailingIdx as usize;
         }
         reach
     }

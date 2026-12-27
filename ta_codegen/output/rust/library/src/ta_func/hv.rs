@@ -413,7 +413,7 @@ impl Core {
 pub struct HvStream {
     state: HvStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -421,21 +421,22 @@ pub struct HvStream {
 #[derive(Debug, Clone)]
 struct HvStreamState {
     prevPrice: f64,
-    ringSize: usize,
+    cb_retRing: Box<[f64]>,
     dPeriod: f64,
     invPeriod: f64,
     sqrtAnnual: f64,
-    barsSinceReseed: usize,
-    shift: f64,
-    retRing_Idx: usize,
-    periodTotal1: f64,
-    maxIdx_retRing: usize,
-    periodTotal2: f64,
-    cb_retRing: Box<[f64]>,
-    peakTotal2: f64,
-    _pad0: u64,
-    cur_outReal: f64,
     optInTimePeriod: i32,
+    retRing_Idx: u32,
+    shift: f64,
+    barsSinceReseed: u32,
+    maxIdx_retRing: u32,
+    periodTotal1: f64,
+    ringSize: u32,
+    periodTotal2: f64,
+    _pad0: u64,
+    peakTotal2: f64,
+    _pad1: u64,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -450,10 +451,10 @@ struct HvStreamState {
     dPeriod: f64,
     invPeriod: f64,
     sqrtAnnual: f64,
-    ringSize: usize,
-    barsSinceReseed: usize,
-    retRing_Idx: usize,
-    maxIdx_retRing: usize,
+    ringSize: u32,
+    barsSinceReseed: u32,
+    retRing_Idx: u32,
+    maxIdx_retRing: u32,
     cb_retRing: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -481,18 +482,18 @@ impl Core {
         meanDev = sp.periodTotal1 * sp.invPeriod;
         moment2 = sp.periodTotal2 - meanDev * sp.periodTotal1;
         sp.barsSinceReseed -= 1;
-        if moment2 < 0.01 * sp.peakTotal2 || sp.barsSinceReseed <= 0 {
-            sp.barsSinceReseed = (32 * sp.optInTimePeriod) as usize;
+        if moment2 < 0.01 * sp.peakTotal2 || (sp.barsSinceReseed as usize) <= 0 {
+            sp.barsSinceReseed = ((32 * sp.optInTimePeriod) as usize) as u32;
             dev = 0.0;
             // for( j = sp.retRing_Idx; j < sp.ringSize; j += 1 )
-            j = sp.retRing_Idx;
-            while j < sp.ringSize {
+            j = sp.retRing_Idx as usize;
+            while j < (sp.ringSize as usize) {
                 dev += sp.cb_retRing[j];
                 j += 1;
             }
             // for( j = 0; j < sp.retRing_Idx; j += 1 )
             j = 0;
-            while j < sp.retRing_Idx {
+            while j < (sp.retRing_Idx as usize) {
                 dev += sp.cb_retRing[j];
                 j += 1;
             }
@@ -501,8 +502,8 @@ impl Core {
             sp.periodTotal1 = 0.0;
             sp.periodTotal2 = 0.0;
             // for( j = sp.retRing_Idx; j < sp.ringSize; j += 1 )
-            j = sp.retRing_Idx;
-            while j < sp.ringSize {
+            j = sp.retRing_Idx as usize;
+            while j < (sp.ringSize as usize) {
                 dev = sp.cb_retRing[j] - sp.shift;
                 sp.periodTotal1 += dev;
                 sp.periodTotal2 += dev * dev;
@@ -510,7 +511,7 @@ impl Core {
             }
             // for( j = 0; j < sp.retRing_Idx; j += 1 )
             j = 0;
-            while j < sp.retRing_Idx {
+            while j < (sp.retRing_Idx as usize) {
                 dev = sp.cb_retRing[j] - sp.shift;
                 sp.periodTotal1 += dev;
                 sp.periodTotal2 += dev * dev;
@@ -526,8 +527,8 @@ impl Core {
                 sp.periodTotal1 = 0.0;
                 sp.periodTotal2 = 0.0;
                 // for( j = sp.retRing_Idx; j < sp.ringSize; j += 1 )
-                j = sp.retRing_Idx;
-                while j < sp.ringSize {
+                j = sp.retRing_Idx as usize;
+                while j < (sp.ringSize as usize) {
                     dev = sp.cb_retRing[j] - sp.shift;
                     sp.periodTotal1 += dev;
                     sp.periodTotal2 += dev * dev;
@@ -535,7 +536,7 @@ impl Core {
                 }
                 // for( j = 0; j < sp.retRing_Idx; j += 1 )
                 j = 0;
-                while j < sp.retRing_Idx {
+                while j < (sp.retRing_Idx as usize) {
                     dev = sp.cb_retRing[j] - sp.shift;
                     sp.periodTotal1 += dev;
                     sp.periodTotal2 += dev * dev;
@@ -547,12 +548,12 @@ impl Core {
             sp.peakTotal2 = sp.periodTotal2;
         }
         *outReal = if moment2 > 0.0 { sp.sqrtAnnual * (moment2 / (sp.dPeriod - 1.0)).sqrt() } else { 0.0 };
-        dev = sp.cb_retRing[sp.retRing_Idx] - sp.shift;
+        dev = sp.cb_retRing[sp.retRing_Idx as usize] - sp.shift;
         sp.periodTotal1 -= dev;
         sp.periodTotal2 -= dev * dev;
-        sp.cb_retRing[sp.retRing_Idx] = ret;
-        sp.retRing_Idx = sp.retRing_Idx + 1;
-        if sp.retRing_Idx > sp.maxIdx_retRing {
+        sp.cb_retRing[sp.retRing_Idx as usize] = ret;
+        sp.retRing_Idx = ((sp.retRing_Idx as usize) + 1) as u32;
+        if (sp.retRing_Idx as usize) > (sp.maxIdx_retRing as usize) {
             sp.retRing_Idx = 0;
         }
         sp.cur_outReal = *outReal;
@@ -895,16 +896,18 @@ impl Core {
             dPeriod,
             invPeriod,
             sqrtAnnual,
-            ringSize,
-            barsSinceReseed,
-            retRing_Idx,
-            maxIdx_retRing,
+            ringSize: ringSize as u32,
+            barsSinceReseed: barsSinceReseed as u32,
+            retRing_Idx: retRing_Idx as u32,
+            maxIdx_retRing: maxIdx_retRing as u32,
             cur_outReal: outReal[0],
             cb_retRing: retRing.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
         };
-        Ok(HvStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(HvStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     #[inline(never)]
@@ -1113,16 +1116,18 @@ impl Core {
             dPeriod,
             invPeriod,
             sqrtAnnual,
-            ringSize,
-            barsSinceReseed,
-            retRing_Idx,
-            maxIdx_retRing,
+            ringSize: ringSize as u32,
+            barsSinceReseed: barsSinceReseed as u32,
+            retRing_Idx: retRing_Idx as u32,
+            maxIdx_retRing: maxIdx_retRing as u32,
             cur_outReal: outReal[*outNBElement - 1],
             cb_retRing: retRing.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
         };
-        Ok(HvStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(HvStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::hv_open`] (composition seam).
@@ -1248,7 +1253,7 @@ impl HvStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_HV_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -1286,7 +1291,7 @@ impl HvStream {
             let mut meanDev: f64 = 0.0_f64;
             let mut moment2: f64 = 0.0_f64;
             let mut j: usize = 0_usize;
-            let mut barsSinceReseed = sp.barsSinceReseed;
+            let mut barsSinceReseed = sp.barsSinceReseed as usize;
             let mut peakTotal2 = sp.peakTotal2;
             let mut periodTotal1 = sp.periodTotal1;
             let mut periodTotal2 = sp.periodTotal2;
@@ -1307,14 +1312,14 @@ impl HvStream {
             if moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 {
                 dev = 0.0;
                 // for( j = sp.retRing_Idx; j < sp.ringSize; j += 1 )
-                j = sp.retRing_Idx;
-                while j < sp.ringSize {
+                j = sp.retRing_Idx as usize;
+                while j < (sp.ringSize as usize) {
                     dev += sp.cb_retRing[j];
                     j += 1;
                 }
                 // for( j = 0; j < sp.retRing_Idx; j += 1 )
                 j = 0;
-                while j < sp.retRing_Idx {
+                while j < (sp.retRing_Idx as usize) {
                     dev += sp.cb_retRing[j];
                     j += 1;
                 }
@@ -1323,8 +1328,8 @@ impl HvStream {
                 periodTotal1 = 0.0;
                 periodTotal2 = 0.0;
                 // for( j = sp.retRing_Idx; j < sp.ringSize; j += 1 )
-                j = sp.retRing_Idx;
-                while j < sp.ringSize {
+                j = sp.retRing_Idx as usize;
+                while j < (sp.ringSize as usize) {
                     dev = sp.cb_retRing[j] - shift;
                     periodTotal1 += dev;
                     periodTotal2 += dev * dev;
@@ -1332,7 +1337,7 @@ impl HvStream {
                 }
                 // for( j = 0; j < sp.retRing_Idx; j += 1 )
                 j = 0;
-                while j < sp.retRing_Idx {
+                while j < (sp.retRing_Idx as usize) {
                     dev = sp.cb_retRing[j] - shift;
                     periodTotal1 += dev;
                     periodTotal2 += dev * dev;
@@ -1348,8 +1353,8 @@ impl HvStream {
                     periodTotal1 = 0.0;
                     periodTotal2 = 0.0;
                     // for( j = sp.retRing_Idx; j < sp.ringSize; j += 1 )
-                    j = sp.retRing_Idx;
-                    while j < sp.ringSize {
+                    j = sp.retRing_Idx as usize;
+                    while j < (sp.ringSize as usize) {
                         dev = sp.cb_retRing[j] - shift;
                         periodTotal1 += dev;
                         periodTotal2 += dev * dev;
@@ -1357,7 +1362,7 @@ impl HvStream {
                     }
                     // for( j = 0; j < sp.retRing_Idx; j += 1 )
                     j = 0;
-                    while j < sp.retRing_Idx {
+                    while j < (sp.retRing_Idx as usize) {
                         dev = sp.cb_retRing[j] - shift;
                         periodTotal1 += dev;
                         periodTotal2 += dev * dev;
@@ -1399,7 +1404,7 @@ impl HvStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_HV_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1417,7 +1422,7 @@ impl HvStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_HV_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

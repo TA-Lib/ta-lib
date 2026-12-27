@@ -371,14 +371,14 @@ func (c *Core) FRAMA(startIdx, endIdx int, inHigh, inLow []float64, optInTimePer
 type FRAMAStream struct {
 	preHigh         float64
 	preLow          float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	outRangeBegIdx  int32
+	outRangeCount   int32
 	expScale        float64
 	prevFRAMA       float64
 	lastSlot        int32
 	slot_Idx        int32
-	maxIdx_slot     int32
 	cb_slot_sufHigh []float64
+	maxIdx_slot     int32
 	cb_slot_sufLow  []float64
 	cb_slot_oldHigh []float64
 	cb_slot_oldLow  []float64
@@ -388,7 +388,7 @@ type FRAMAStream struct {
 // OutRange returns the bars the stream has a value for, as [Core.FRAMA] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *FRAMAStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -772,8 +772,8 @@ func (c *Core) framaOpenAndFillInternal(inHigh, inLow []float64, startIdx, optIn
 	if retCode := c.framaOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -784,8 +784,8 @@ func (c *Core) framaOpenInternal(inHigh, inLow []float64, startIdx, optInTimePer
 	if retCode := c.framaOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

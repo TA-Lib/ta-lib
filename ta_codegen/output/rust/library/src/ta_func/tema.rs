@@ -459,19 +459,17 @@ struct TemaStreamState {
     weight1: f64,
     weight2: f64,
     weight3: f64,
-    _pad0: u64,
-    prevEMA1: f64,
-    _pad1: u64,
-    prevEMA2: f64,
-    _pad2: u64,
-    prevEMA3: f64,
-    _pad3: u64,
-    cur_outReal: f64,
     /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
     /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
     left: i32,
     beg_idx: i32,
+    prevEMA1: f64,
     optInTimePeriod: i32,
+    prevEMA2: f64,
+    _pad0: u64,
+    prevEMA3: f64,
+    _pad1: u64,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -581,10 +579,6 @@ impl Core {
                 _pad0: 0,
                 #[cfg(target_arch = "aarch64")]
                 _pad1: 0,
-                #[cfg(target_arch = "aarch64")]
-                _pad2: 0,
-                #[cfg(target_arch = "aarch64")]
-                _pad3: 0,
             };
             *outBegIdx = fillLb;
             *outNBElement = historyLen - fillLb;
@@ -786,10 +780,6 @@ impl Core {
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]
             _pad1: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad2: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad3: 0,
         };
         Ok(TemaStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }

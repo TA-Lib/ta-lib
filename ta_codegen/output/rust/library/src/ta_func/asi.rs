@@ -318,7 +318,7 @@ impl Core {
 pub struct AsiStream {
     state: AsiStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -480,7 +480,7 @@ impl Core {
             #[cfg(target_arch = "aarch64")]
             _pad2: 0,
         };
-        Ok(AsiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(AsiStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::asi_open`] (composition seam).
@@ -627,7 +627,7 @@ impl AsiStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_ASI_Update")]
     pub fn update(&mut self, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -725,7 +725,7 @@ impl AsiStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_ASI_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -743,7 +743,7 @@ impl AsiStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_ASI_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

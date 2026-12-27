@@ -376,8 +376,8 @@ func (c *Core) CE(startIdx, endIdx int, inHigh, inLow, inClose []float64, optInT
 // A stream belongs to one goroutine; [CEStream.Clone] forks it.
 type CEStream struct {
 	lag1_inClose     float64
-	outRangeBegIdx   int
-	outRangeCount    int
+	outRangeBegIdx   int32
+	outRangeCount    int32
 	optInMultiplier  float64
 	lastP            int32
 	prevATR          float64
@@ -396,7 +396,7 @@ type CEStream struct {
 // OutRange returns the bars the stream has a value for, as [Core.CE] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *CEStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -801,8 +801,8 @@ func (c *Core) ceOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx,
 	if retCode := c.ceOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outRealLong, outRealShort, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -814,8 +814,8 @@ func (c *Core) ceOpenInternal(inHigh, inLow, inClose []float64, startIdx, optInT
 	if retCode := c.ceOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, &outBegIdx, &outNBElement, sink_outRealLong[:], sink_outRealShort[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

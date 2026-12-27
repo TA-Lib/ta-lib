@@ -409,10 +409,10 @@ impl Core {
 pub struct SmaStream {
     state: SmaStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
     /// The first `out.count` `update` cannot take its fast path at: the step
     /// to it lands on a re-sum, or it is the ceiling.
-    next_event: usize,
+    next_event: u32,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -420,13 +420,13 @@ pub struct SmaStream {
 #[derive(Debug, Clone)]
 struct SmaStreamState {
     periodTotal: f64,
-    resumIntervalMask: usize,
-    cur_outReal: f64,
-    advancedCount: usize,
-    ringPos_trailingIdx: usize,
-    ringCap_trailingIdx: usize,
     ring_trailingIdx_inReal: Box<[f64]>,
+    cur_outReal: f64,
     optInTimePeriod: i32,
+    resumIntervalMask: u32,
+    advancedCount: u32,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -434,10 +434,10 @@ struct SmaStreamState {
 struct SmaStreamState {
     optInTimePeriod: i32,
     periodTotal: f64,
-    resumIntervalMask: usize,
-    advancedCount: usize,
-    ringPos_trailingIdx: usize,
-    ringCap_trailingIdx: usize,
+    resumIntervalMask: u32,
+    advancedCount: u32,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
     ring_trailingIdx_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -455,12 +455,12 @@ impl Core {
         t0 = 0.0;
         t1 = 0.0;
         t2 = 0.0;
-        t3 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] as f64;
+        t3 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize] as f64;
         // for( j = (sp.optInTimePeriod - 1) as usize; j >= 1; j -= 1 )
         j = (sp.optInTimePeriod - 1) as usize;
         if j >= 1 {
             loop {
-                tempReal = t0 + (sp.ring_trailingIdx_inReal[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] as f64);
+                tempReal = t0 + (sp.ring_trailingIdx_inReal[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize] as f64);
                 t0 = t1;
                 t1 = t2;
                 t2 = t3;
@@ -483,18 +483,18 @@ impl Core {
             sp.cur_outReal = *outReal;
             return *outReal;
         }
-        sum = sp.periodTotal + ((inReal as f64) - (sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] as f64));
+        sum = sp.periodTotal + ((inReal as f64) - (sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize] as f64));
         sp.periodTotal = sum;
         *outReal = sum / (sp.optInTimePeriod as f64);
         sp.cur_outReal = *outReal;
-        ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-        ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+        ringCapL_trailingIdx = sp.ringCap_trailingIdx as usize;
+        ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;
         sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
         ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
         if ringPosL_trailingIdx >= ringCapL_trailingIdx {
             ringPosL_trailingIdx = 0;
         }
-        sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        sp.ringPos_trailingIdx = ringPosL_trailingIdx as u32;
         *outReal
     }
 
@@ -502,7 +502,7 @@ impl Core {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
         let mut sum: f64 = 0.0_f64;
-        sum = sp.periodTotal + ((inReal as f64) - (tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize] as f64));
+        sum = sp.periodTotal + ((inReal as f64) - (tape[(tapeBase - (sp.ringCap_trailingIdx as usize) & tapeMask) as usize] as f64));
         sp.periodTotal = sum;
         *outReal = sum / (sp.optInTimePeriod as f64);
         sp.cur_outReal = *outReal;
@@ -516,11 +516,11 @@ impl Core {
         let mut t2: f64 = 0.0_f64;
         let mut t3: f64 = 0.0_f64;
         let mut j: usize = 0_usize;
-        if n - sp.advancedCount & sp.resumIntervalMask == 0 {
+        if n - (sp.advancedCount as usize) & (sp.resumIntervalMask as usize) == 0 {
             t0 = 0.0;
             t1 = 0.0;
             t2 = 0.0;
-            t3 = tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize] as f64;
+            t3 = tape[(tapeBase - (sp.ringCap_trailingIdx as usize) & tapeMask) as usize] as f64;
             // for( j = (sp.optInTimePeriod - 1) as usize; j >= 1; j -= 1 )
             j = (sp.optInTimePeriod - 1) as usize;
             if j >= 1 {
@@ -537,7 +537,7 @@ impl Core {
             sp.periodTotal = t0 + t1 + (t2 + t3);
         }
         let next = n + 1;
-        sp.advancedCount.wrapping_sub(next) & sp.resumIntervalMask
+        (sp.advancedCount as usize).wrapping_sub(next) & (sp.resumIntervalMask as usize)
     }
 
     /// The single whole-history transcription behind [`Core::sma_open_internal`]
@@ -571,10 +571,10 @@ impl Core {
                 cur_outReal: inReal[historyLen - 1],
                 optInTimePeriod: optInTimePeriod,
                 periodTotal: 0.0_f64,
-                resumIntervalMask: 0_usize,
-                advancedCount: 0_usize,
-                ringPos_trailingIdx: 0_usize,
-                ringCap_trailingIdx: 0_usize,
+                resumIntervalMask: 0,
+                advancedCount: 0,
+                ringPos_trailingIdx: 0,
+                ringCap_trailingIdx: 0,
                 ring_trailingIdx_inReal: vec![0.0_f64; 1].into_boxed_slice(),
             };
             *outBegIdx = fillLb;
@@ -677,11 +677,11 @@ impl Core {
         let state = SmaStreamState {
             optInTimePeriod,
             periodTotal,
-            resumIntervalMask: resumInterval - 1,
+            resumIntervalMask: (resumInterval - 1) as u32,
             advancedCount: 0,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            ringPos_trailingIdx: 0_usize,
-            ringCap_trailingIdx: cap_trailingIdx as usize,
+            ringPos_trailingIdx: 0,
+            ringCap_trailingIdx: cap_trailingIdx as u32,
             ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
         };
         Ok(SmaStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
@@ -852,7 +852,7 @@ impl SmaStream {
                 *outReal = inReal;
                 return Ok(*outReal);
             }
-            sum = periodTotal + ((inReal as f64) - (sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] as f64));
+            sum = periodTotal + ((inReal as f64) - (sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize] as f64));
             *outReal = sum / (sp.optInTimePeriod as f64);
         }
         Ok(outReal)
@@ -885,7 +885,7 @@ impl SmaStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_SMA_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -903,19 +903,19 @@ impl SmaStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_SMA_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
         self.state.advancedCount += 1;
-        if self.out.beg_idx + self.next_event <= Core::INDEX_MAX {
+        if self.out.beg_idx + self.next_event <= (Core::INDEX_MAX as u32) {
             self.next_event += 1;
         }
         Ok(())
     }
 
     fn with_next_event(state: SmaStreamState, out: OutRange) -> SmaStream {
-        let mut s = SmaStream { state, out, next_event: 0 };
+        let mut s = SmaStream { state, out: HeldRange::new(out.beg_idx, out.count), next_event: 0 };
         s.run_events();
         s
     }
@@ -923,7 +923,7 @@ impl SmaStream {
     #[cold]
     #[inline(never)]
     fn run_events(&mut self) {
-        let mut next_event = Core::INDEX_MAX + 1 - self.out.beg_idx;
+        let mut next_event = (Core::INDEX_MAX as u32) + 1 - self.out.beg_idx;
         if self.state.optInTimePeriod != 1 {
             if self.out.count - self.state.advancedCount & self.state.resumIntervalMask == 0 {
                 self.state.periodTotal = Core::sma_refresh(&self.state);
@@ -939,7 +939,7 @@ impl SmaStream {
     #[cold]
     #[inline(never)]
     fn update_event(&mut self, inReal: f64) -> (f64, RetCode) {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return (0.0, RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -960,7 +960,7 @@ impl SmaStream {
     }
 
     pub(crate) fn tape_event(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize) -> usize {
-        Core::sma_tape_event(&mut self.state, self.out.count, tape, tapeBase, tapeMask)
+        Core::sma_tape_event(&mut self.state, self.out.count as usize, tape, tapeBase, tapeMask)
     }
 
     pub(crate) fn peek_tape(&self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> Result<f64, RetCode> {
@@ -970,7 +970,7 @@ impl SmaStream {
             let outReal = &mut outReal;
             let mut sum: f64 = 0.0_f64;
             let periodTotal = sp.periodTotal;
-            sum = periodTotal + ((inReal as f64) - (tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize] as f64));
+            sum = periodTotal + ((inReal as f64) - (tape[(tapeBase - (sp.ringCap_trailingIdx as usize) & tapeMask) as usize] as f64));
             *outReal = sum / (sp.optInTimePeriod as f64);
         }
         Ok(outReal)
@@ -979,8 +979,8 @@ impl SmaStream {
     pub(crate) fn tape_detach(&mut self) -> usize {
         let mut reach: usize = 0;
         self.state.ring_trailingIdx_inReal = Box::default();
-        if self.state.ringCap_trailingIdx > reach {
-            reach = self.state.ringCap_trailingIdx;
+        if (self.state.ringCap_trailingIdx as usize) > reach {
+            reach = self.state.ringCap_trailingIdx as usize;
         }
         reach
     }

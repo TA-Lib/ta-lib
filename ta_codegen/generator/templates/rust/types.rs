@@ -73,6 +73,25 @@ impl OutRange {
     }
 }
 
+/// An [`OutRange`] as a stream holds it: no bar passes [`Core::INDEX_MAX`].
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct HeldRange {
+    pub(crate) beg_idx: u32,
+    pub(crate) count: u32,
+}
+
+impl HeldRange {
+    #[inline]
+    pub(crate) const fn new(beg_idx: usize, count: usize) -> Self {
+        Self { beg_idx: beg_idx as u32, count: count as u32 }
+    }
+
+    #[inline]
+    pub(crate) const fn range(self) -> OutRange {
+        OutRange { beg_idx: self.beg_idx as usize, count: self.count as usize }
+    }
+}
+
 impl RetCode {
     /// This code's `TA_RetCode` number.
     pub const fn as_c_int(self) -> i32 {

@@ -337,9 +337,8 @@ type AOStream struct {
 	optInSlowPeriod              int32
 	sumFast                      float64
 	sumSlow                      float64
-	fastIntervalMask             int
-	slowIntervalMask             int
-	advancedCount                int
+	slowIntervalMask             int32
+	advancedCount                int32
 	ringPos_trailingFastIdx      int32
 	ringCap_trailingFastIdx      int32
 	ring_trailingFastIdx_derived []float64
@@ -347,15 +346,16 @@ type AOStream struct {
 	ringCap_trailingSlowIdx      int32
 	ring_trailingSlowIdx_derived []float64
 	cur_outReal                  float64
-	nextEvent                    int
-	outRangeBegIdx               int
-	outRangeCount                int
+	outRangeBegIdx               int32
+	outRangeCount                int32
+	nextEvent                    int32
+	fastIntervalMask             int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.AO] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *AOStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -730,8 +730,8 @@ func (c *Core) aoOpenImpl(sp *AOStream, inHigh, inLow []float64, startIdx, optIn
 	sp.optInSlowPeriod = optInSlowPeriod
 	sp.sumFast = sumFast
 	sp.sumSlow = sumSlow
-	sp.fastIntervalMask = int(fastInterval - 1)
-	sp.slowIntervalMask = int(slowInterval - 1)
+	sp.fastIntervalMask = int32(fastInterval - 1)
+	sp.slowIntervalMask = int32(slowInterval - 1)
 	sp.advancedCount = 0
 	sp.ringPos_trailingFastIdx = 0
 	sp.ringCap_trailingFastIdx = cap_trailingFastIdx
@@ -748,8 +748,8 @@ func (c *Core) aoOpenAndFillInternal(inHigh, inLow []float64, startIdx, optInFas
 	if retCode := c.aoOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	sp.runEvents()
 	return sp, nil
 }
@@ -761,8 +761,8 @@ func (c *Core) aoOpenInternal(inHigh, inLow []float64, startIdx, optInFastPeriod
 	if retCode := c.aoOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	sp.runEvents()
 	return sp, nil
 }

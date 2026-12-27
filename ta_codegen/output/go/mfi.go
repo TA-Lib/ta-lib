@@ -341,24 +341,24 @@ func (c *Core) MFI(startIdx, endIdx int, inHigh, inLow, inClose, inVolume []floa
 //
 // A stream belongs to one goroutine; [MFIStream.Clone] forks it.
 type MFIStream struct {
-	optInTimePeriod   int32
 	posSumMF          float64
 	negSumMF          float64
 	prevValue         float64
 	nullRun           int32
 	mflow_Idx         int32
 	maxIdx_mflow      int32
+	optInTimePeriod   int32
 	cb_mflow_positive []float64
 	cb_mflow_negative []float64
 	cur_outReal       float64
-	outRangeBegIdx    int
-	outRangeCount     int
+	outRangeBegIdx    int32
+	outRangeCount     int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.MFI] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *MFIStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -742,8 +742,8 @@ func (c *Core) mfiOpenAndFillInternal(inHigh, inLow, inClose, inVolume []float64
 	if retCode := c.mfiOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -754,8 +754,8 @@ func (c *Core) mfiOpenInternal(inHigh, inLow, inClose, inVolume []float64, start
 	if retCode := c.mfiOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

@@ -500,14 +500,14 @@ type APOStream struct {
 	sub0           *MAStream
 	sub1           *MAStream
 	arm            *apoArmStream
-	outRangeBegIdx int
-	outRangeCount  int
+	outRangeBegIdx int32
+	outRangeCount  int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.APO] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *APOStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -701,8 +701,8 @@ func (c *Core) apoOpenAndFillInternal(inReal []float64, startIdx, optInFastPerio
 	if retCode := c.apoOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -713,8 +713,8 @@ func (c *Core) apoOpenInternal(inReal []float64, startIdx, optInFastPeriod, optI
 	if retCode := c.apoOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 
@@ -791,8 +791,8 @@ type apoArmStream struct {
 	_eFastBeta     float64
 	_eSlowBeta     float64
 	cur_outReal    float64
-	outRangeBegIdx int
-	outRangeCount  int
+	outRangeBegIdx int32
+	outRangeCount  int32
 }
 
 func (sp *apoArmStream) Update(inReal float64) (float64, error) {
@@ -962,8 +962,8 @@ func (c *Core) apoArmOpenAndFillInternal(inReal []float64, startIdx, optInFastPe
 	if retCode := c.apoArmOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -974,7 +974,7 @@ func (c *Core) apoArmOpenInternal(inReal []float64, startIdx, optInFastPeriod, o
 	if retCode := c.apoArmOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }

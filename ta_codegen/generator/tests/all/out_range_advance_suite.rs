@@ -141,7 +141,7 @@ fn spellings(lang: &str) -> (&'static str, &'static str) {
 fn ceiling_needle(lang: &str) -> &'static str {
     match lang {
         "c" => "stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX",
-        "rust" => "if self.out.beg_idx + self.out.count > Core::INDEX_MAX {",
+        "rust" => "if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {",
         "java" => "if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )",
         "csharp" => "if( outRangeBegIdx + outRangeCount > Core.IndexMax )",
         "ts" => "if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {",

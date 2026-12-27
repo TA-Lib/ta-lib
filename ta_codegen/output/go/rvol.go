@@ -312,27 +312,26 @@ func (c *Core) RVOL(startIdx, endIdx int, inVolume []float64, optInTimePeriod in
 //
 // A stream belongs to one goroutine; [RVOLStream.Clone] forks it.
 type RVOLStream struct {
-	lag1_inVolume             float64
-	outRangeBegIdx            int
-	outRangeCount             int
-	optInTimePeriod           int32
 	periodTotal               float64
 	trailingVolume            float64
 	periodReal                float64
 	nullRun                   int32
-	resumIntervalMask         int
-	advancedCount             int
+	resumIntervalMask         int32
+	advancedCount             int32
 	ringPos_trailingIdx       int32
 	ringCap_trailingIdx       int32
 	ring_trailingIdx_inVolume []float64
 	cur_outReal               float64
-	nextEvent                 int
+	outRangeBegIdx            int32
+	outRangeCount             int32
+	nextEvent                 int32
+	optInTimePeriod           int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.RVOL] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *RVOLStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -383,7 +382,6 @@ func (sp *RVOLStream) Update(inVolume float64) (float64, error) {
 	if sp.nullRun >= sp.optInTimePeriod {
 		sp.periodTotal = 0.0
 	}
-	sp.lag1_inVolume = inVolume
 	ringCapL_trailingIdx = sp.ringCap_trailingIdx
 	ringPosL_trailingIdx = sp.ringPos_trailingIdx
 	sp.ring_trailingIdx_inVolume[ringPosL_trailingIdx] = inVolume
@@ -475,7 +473,6 @@ func (sp *RVOLStream) updateEvent(inVolume float64) (float64, error) {
 	if sp.nullRun >= sp.optInTimePeriod {
 		sp.periodTotal = 0.0
 	}
-	sp.lag1_inVolume = inVolume
 	ringCapL_trailingIdx = sp.ringCap_trailingIdx
 	ringPosL_trailingIdx = sp.ringPos_trailingIdx
 	sp.ring_trailingIdx_inVolume[ringPosL_trailingIdx] = inVolume
@@ -522,7 +519,14 @@ func rvolRefresh(sp *RVOLStream) float64 {
 		t3 = tempReal
 	}
 	tempReal = t0 + t1 + (t2 + t3)
-	tempReal += sp.lag1_inVolume - sp.trailingVolume
+	j = 1
+	var _T3 int32
+	if sp.ringPos_trailingIdx+sp.ringCap_trailingIdx-j >= sp.ringCap_trailingIdx {
+		_T3 = sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx
+	} else {
+		_T3 = sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j
+	}
+	tempReal += sp.ring_trailingIdx_inVolume[_T3] - sp.trailingVolume
 	if sp.nullRun >= sp.optInTimePeriod {
 		tempReal = 0.0
 	}
@@ -592,13 +596,13 @@ func (c *Core) rvolOpenImpl(sp *RVOLStream, inVolume []float64, startIdx, optInT
 	baseline = periodTotal / periodReal
 	trailingVolume = inVolume[trailingIdx]
 	trailingIdx = trailingIdx + 1
-	var _T3 float64
+	var _T4 float64
 	if optInTimePeriod == 1 {
-		_T3 = trailingVolume
+		_T4 = trailingVolume
 	} else {
-		_T3 = baseline
+		_T4 = baseline
 	}
-	baseline = _T3
+	baseline = _T4
 	todayVolume = inVolume[i]
 	i = i + 1
 	outReal[outIdx*outStride] = todayVolume / baseline
@@ -626,7 +630,8 @@ func (c *Core) rvolOpenImpl(sp *RVOLStream, inVolume []float64, startIdx, optInT
 				t3 = tempReal
 			}
 			tempReal = t0 + t1 + (t2 + t3)
-			tempReal += inVolume[i-1] - trailingVolume
+			j = 1
+			tempReal += inVolume[i-j] - trailingVolume
 			if nullRun >= optInTimePeriod {
 				tempReal = 0.0
 			}
@@ -635,13 +640,13 @@ func (c *Core) rvolOpenImpl(sp *RVOLStream, inVolume []float64, startIdx, optInT
 		baseline = periodTotal / periodReal
 		trailingVolume = inVolume[trailingIdx]
 		trailingIdx = trailingIdx + 1
-		var _T4 float64
+		var _T5 float64
 		if optInTimePeriod == 1 {
-			_T4 = trailingVolume
+			_T5 = trailingVolume
 		} else {
-			_T4 = baseline
+			_T5 = baseline
 		}
-		baseline = _T4
+		baseline = _T5
 		todayVolume = inVolume[i]
 		i = i + 1
 		outReal[outIdx*outStride] = todayVolume / baseline
@@ -666,9 +671,8 @@ func (c *Core) rvolOpenImpl(sp *RVOLStream, inVolume []float64, startIdx, optInT
 	sp.trailingVolume = trailingVolume
 	sp.periodReal = periodReal
 	sp.nullRun = nullRun
-	sp.resumIntervalMask = int(resumInterval - 1)
+	sp.resumIntervalMask = int32(resumInterval - 1)
 	sp.advancedCount = 0
-	sp.lag1_inVolume = inVolume[historyLen-1]
 	sp.ringPos_trailingIdx = 0
 	sp.ringCap_trailingIdx = cap_trailingIdx
 	sp.ring_trailingIdx_inVolume = capRing_trailingIdx_inVolume
@@ -681,8 +685,8 @@ func (c *Core) rvolOpenAndFillInternal(inVolume []float64, startIdx, optInTimePe
 	if retCode := c.rvolOpenImpl(sp, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	sp.runEvents()
 	return sp, nil
 }
@@ -694,8 +698,8 @@ func (c *Core) rvolOpenInternal(inVolume []float64, startIdx, optInTimePeriod in
 	if retCode := c.rvolOpenImpl(sp, inVolume, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	sp.runEvents()
 	return sp, nil
 }

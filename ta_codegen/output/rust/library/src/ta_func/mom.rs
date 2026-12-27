@@ -277,13 +277,13 @@ impl Core {
 pub struct MomStream {
     state: MomStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
 struct MomStreamState {
-    ringPos_trailingIdx: usize,
-    ringCap_trailingIdx: usize,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
     ring_trailingIdx_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -294,16 +294,16 @@ impl Core {
         let outReal = &mut outReal;
         let mut ringPosL_trailingIdx: usize = 0_usize;
         let mut ringCapL_trailingIdx: usize = 0_usize;
-        *outReal = inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+        *outReal = inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize];
         sp.cur_outReal = *outReal;
-        ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-        ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+        ringCapL_trailingIdx = sp.ringCap_trailingIdx as usize;
+        ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;
         sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
         ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
         if ringPosL_trailingIdx >= ringCapL_trailingIdx {
             ringPosL_trailingIdx = 0;
         }
-        sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        sp.ringPos_trailingIdx = ringPosL_trailingIdx as u32;
         *outReal
     }
 
@@ -396,11 +396,11 @@ impl Core {
             .copy_from_slice(&inReal[historyLen - cap_trailingIdx as usize..]);
         let state = MomStreamState {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            ringPos_trailingIdx: 0_usize,
-            ringCap_trailingIdx: cap_trailingIdx as usize,
+            ringPos_trailingIdx: 0,
+            ringCap_trailingIdx: cap_trailingIdx as u32,
             ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
         };
-        Ok(MomStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(MomStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::mom_open`] (composition seam).
@@ -413,7 +413,7 @@ impl Core {
         let lastIdx = if startIdx + 1 < inReal.len() { inReal.len() - 1 } else { startIdx };
         let mut handle = self.mom_open_impl(inReal, lastIdx, optInTimePeriod, &mut dummyBegIdx, &mut dummyNBElement, &mut sink_outReal, 0)?;
         let begIdx = startIdx.max(self.mom_lookback(optInTimePeriod)?);
-        handle.out = OutRange { beg_idx: begIdx, count: inReal.len() - begIdx };
+        handle.out = HeldRange::new(begIdx, inReal.len() - begIdx);
         Ok((handle, sink_outReal[0]))
     }
 
@@ -529,7 +529,7 @@ impl MomStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_MOM_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -561,7 +561,7 @@ impl MomStream {
         {
             let sp = &self.state;
             let outReal = &mut outReal;
-            *outReal = inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+            *outReal = inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize];
         }
         Ok(outReal)
     }
@@ -593,7 +593,7 @@ impl MomStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_MOM_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -611,7 +611,7 @@ impl MomStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_MOM_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

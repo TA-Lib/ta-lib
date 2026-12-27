@@ -461,7 +461,7 @@ impl Core {
 pub struct RogerssatchellStream {
     state: RogerssatchellStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -469,14 +469,14 @@ pub struct RogerssatchellStream {
 #[derive(Debug, Clone)]
 struct RogerssatchellStreamState {
     sqrtA: f64,
-    barsSinceRebuild: usize,
-    periodTotal: f64,
-    termRing_Idx: usize,
-    peakTotal: f64,
-    maxIdx_termRing: usize,
-    cur_outReal: f64,
     cb_termRing: Box<[f64]>,
+    periodTotal: f64,
+    termRing_Idx: u32,
+    maxIdx_termRing: u32,
+    peakTotal: f64,
     optInTimePeriod: i32,
+    barsSinceRebuild: u32,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -486,9 +486,9 @@ struct RogerssatchellStreamState {
     periodTotal: f64,
     peakTotal: f64,
     sqrtA: f64,
-    barsSinceRebuild: usize,
-    termRing_Idx: usize,
-    maxIdx_termRing: usize,
+    barsSinceRebuild: u32,
+    termRing_Idx: u32,
+    maxIdx_termRing: u32,
     cb_termRing: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -521,16 +521,16 @@ impl Core {
         // Add, publish, subtract: the slot written here was taken out of the
         // sum at the end of the previous bar, and the advance lands on the
         // oldest term, the one that leaves next.
-        sp.cb_termRing[sp.termRing_Idx] = term;
+        sp.cb_termRing[sp.termRing_Idx as usize] = term;
         sp.periodTotal += term;
         windowTotal = sp.periodTotal;
         windowMagnitude = windowTotal.abs();
         sp.peakTotal = if windowMagnitude > sp.peakTotal { windowMagnitude } else { sp.peakTotal };
-        sp.termRing_Idx = sp.termRing_Idx + 1;
-        if sp.termRing_Idx > sp.maxIdx_termRing {
+        sp.termRing_Idx = ((sp.termRing_Idx as usize) + 1) as u32;
+        if (sp.termRing_Idx as usize) > (sp.maxIdx_termRing as usize) {
             sp.termRing_Idx = 0;
         }
-        sp.periodTotal -= sp.cb_termRing[sp.termRing_Idx];
+        sp.periodTotal -= sp.cb_termRing[sp.termRing_Idx as usize];
         // A running sum carries rounding at the scale of the largest window it
         // has held, so it is rebuilt as a fresh sum once it falls below 1e-6 of
         // that peak, and at least every 32 windows. Compare against the peak,
@@ -545,24 +545,24 @@ impl Core {
         // Sum oldest first, so the rebuilt value is the one a fresh pass over
         // the bars gives.
         sp.barsSinceRebuild -= 1;
-        if windowMagnitude < 0.000001 * sp.peakTotal || sp.barsSinceRebuild <= 0 {
-            sp.barsSinceRebuild = (32 * sp.optInTimePeriod) as usize;
+        if windowMagnitude < 0.000001 * sp.peakTotal || (sp.barsSinceRebuild as usize) <= 0 {
+            sp.barsSinceRebuild = ((32 * sp.optInTimePeriod) as usize) as u32;
             windowTotal = 0.0;
             // for( j = sp.termRing_Idx; j < ((sp.optInTimePeriod) as usize); j += 1 )
-            j = sp.termRing_Idx;
+            j = sp.termRing_Idx as usize;
             while j < (sp.optInTimePeriod as usize) {
                 windowTotal += sp.cb_termRing[j];
                 j += 1;
             }
             // for( j = 0; j < sp.termRing_Idx; j += 1 )
             j = 0;
-            while j < sp.termRing_Idx {
+            while j < (sp.termRing_Idx as usize) {
                 windowTotal += sp.cb_termRing[j];
                 j += 1;
             }
             sp.peakTotal = windowTotal.abs();
             sp.periodTotal = windowTotal;
-            sp.periodTotal -= sp.cb_termRing[sp.termRing_Idx];
+            sp.periodTotal -= sp.cb_termRing[sp.termRing_Idx as usize];
         }
         // Divide, then root, then scale. A sum at or below zero answers 0.0
         // instead of reaching the root: only a bar whose high or low sits
@@ -850,13 +850,13 @@ impl Core {
             periodTotal,
             peakTotal,
             sqrtA,
-            barsSinceRebuild,
-            termRing_Idx,
-            maxIdx_termRing,
+            barsSinceRebuild: barsSinceRebuild as u32,
+            termRing_Idx: termRing_Idx as u32,
+            maxIdx_termRing: maxIdx_termRing as u32,
             cur_outReal: outReal[0],
             cb_termRing: termRing.into_boxed_slice(),
         };
-        Ok(RogerssatchellStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(RogerssatchellStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     #[inline(never)]
@@ -1037,13 +1037,13 @@ impl Core {
             periodTotal,
             peakTotal,
             sqrtA,
-            barsSinceRebuild,
-            termRing_Idx,
-            maxIdx_termRing,
+            barsSinceRebuild: barsSinceRebuild as u32,
+            termRing_Idx: termRing_Idx as u32,
+            maxIdx_termRing: maxIdx_termRing as u32,
             cur_outReal: outReal[*outNBElement - 1],
             cb_termRing: termRing.into_boxed_slice(),
         };
-        Ok(RogerssatchellStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(RogerssatchellStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::rogerssatchell_open`] (composition seam).
@@ -1190,7 +1190,7 @@ impl RogerssatchellStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_ROGERSSATCHELL_Update")]
     pub fn update(&mut self, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -1232,10 +1232,10 @@ impl RogerssatchellStream {
             let mut windowTotal: f64 = 0.0_f64;
             let mut windowMagnitude: f64 = 0.0_f64;
             let mut j: usize = 0_usize;
-            let mut barsSinceRebuild = sp.barsSinceRebuild;
+            let mut barsSinceRebuild = sp.barsSinceRebuild as usize;
             let mut peakTotal = sp.peakTotal;
             let mut periodTotal = sp.periodTotal;
-            let mut termRing_Idx = sp.termRing_Idx;
+            let mut termRing_Idx = sp.termRing_Idx as usize;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
             o = inOpen;
@@ -1259,7 +1259,7 @@ impl RogerssatchellStream {
             windowMagnitude = windowTotal.abs();
             peakTotal = if windowMagnitude > peakTotal { windowMagnitude } else { peakTotal };
             termRing_Idx = termRing_Idx + 1;
-            if termRing_Idx > sp.maxIdx_termRing {
+            if termRing_Idx > (sp.maxIdx_termRing as usize) {
                 termRing_Idx = 0;
             }
             // A running sum carries rounding at the scale of the largest window it
@@ -1331,7 +1331,7 @@ impl RogerssatchellStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_ROGERSSATCHELL_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1349,7 +1349,7 @@ impl RogerssatchellStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_ROGERSSATCHELL_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

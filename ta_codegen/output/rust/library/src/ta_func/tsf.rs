@@ -451,7 +451,7 @@ impl Core {
 pub struct TsfStream {
     state: TsfStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -460,34 +460,32 @@ pub struct TsfStream {
 struct TsfStreamState {
     SumX: f64,
     Divisor: f64,
-    lookbackTotal: usize,
-    SumXY: f64,
-    barsSinceReseed: usize,
-    SumY: f64,
     x_inReal: Box<[f64]>,
-    trailingValue: f64,
-    _pad0: u64,
-    sumAbs: f64,
-    _pad1: u64,
-    cur_outReal: f64,
-    optInTimePeriod: i32,
-    trailingIdx: i32,
-    j: i32,
+    SumXY: f64,
     today: i32,
     xMask: i32,
+    SumY: f64,
+    optInTimePeriod: i32,
+    lookbackTotal: u32,
+    trailingValue: f64,
+    trailingIdx: i32,
+    barsSinceReseed: u32,
+    sumAbs: f64,
+    j: i32,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct TsfStreamState {
     optInTimePeriod: i32,
-    lookbackTotal: usize,
+    lookbackTotal: u32,
     trailingIdx: i32,
     SumX: f64,
     SumXY: f64,
     SumY: f64,
     Divisor: f64,
-    barsSinceReseed: usize,
+    barsSinceReseed: u32,
     trailingValue: f64,
     sumAbs: f64,
     j: i32,
@@ -571,8 +569,8 @@ impl Core {
         // to at least lookbackTotal.
         sp.barsSinceReseed -= 1;
         if sp.barsSinceReseed <= 0 || weightedTrailing.abs() > 100.0 * sp.sumAbs {
-            sp.barsSinceReseed = (32 * sp.optInTimePeriod) as usize;
-            windowStart = (sp.today - (sp.lookbackTotal as i32)) as usize;
+            sp.barsSinceReseed = ((32 * sp.optInTimePeriod) as usize) as u32;
+            windowStart = (sp.today - ((sp.lookbackTotal as usize) as i32)) as usize;
             sp.SumY = 0.0;
             sp.SumXY = 0.0;
             sp.sumAbs = 0.0;
@@ -828,13 +826,13 @@ impl Core {
         }
         let state = TsfStreamState {
             optInTimePeriod,
-            lookbackTotal,
+            lookbackTotal: lookbackTotal as u32,
             trailingIdx: trailingIdx as i32,
             SumX,
             SumXY,
             SumY,
             Divisor,
-            barsSinceReseed,
+            barsSinceReseed: barsSinceReseed as u32,
             trailingValue,
             sumAbs,
             j: j as i32,
@@ -842,12 +840,8 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             xMask: (physX - 1) as i32,
             x_inReal: x_inReal.into_boxed_slice(),
-            #[cfg(target_arch = "aarch64")]
-            _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
         };
-        Ok(TsfStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(TsfStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::tsf_open`] (composition seam).
@@ -973,7 +967,7 @@ impl TsfStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_TSF_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -1013,7 +1007,7 @@ impl TsfStream {
             let mut weightedTrailing: f64 = 0.0_f64;
             let mut SumXY = sp.SumXY;
             let mut SumY = sp.SumY;
-            let mut barsSinceReseed = sp.barsSinceReseed;
+            let mut barsSinceReseed = sp.barsSinceReseed as usize;
             let mut j = sp.j;
             let mut sumAbs = sp.sumAbs;
             let trailingValue = sp.trailingValue;
@@ -1084,7 +1078,7 @@ impl TsfStream {
             // to at least lookbackTotal.
             barsSinceReseed -= 1;
             if barsSinceReseed <= 0 || weightedTrailing.abs() > 100.0 * sumAbs {
-                windowStart = (sp.today - (sp.lookbackTotal as i32)) as usize;
+                windowStart = (sp.today - ((sp.lookbackTotal as usize) as i32)) as usize;
                 SumY = 0.0;
                 SumXY = 0.0;
                 tempValue2 = sp.lookbackTotal as f64;
@@ -1132,7 +1126,7 @@ impl TsfStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_TSF_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1150,7 +1144,7 @@ impl TsfStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_TSF_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

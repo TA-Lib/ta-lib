@@ -362,7 +362,7 @@ impl Core {
 pub struct StochrsiStream {
     state: StochrsiStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
@@ -522,7 +522,7 @@ impl Core {
             let last_sc_outFastD = sc_outFastD[*outNBElement - 1];
             outFastD[0] = last_sc_outFastD;
         }
-        Ok(StochrsiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(StochrsiStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::stochrsi_open`] (composition seam).
@@ -657,7 +657,7 @@ impl StochrsiStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_STOCHRSI_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<(f64, f64), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -737,7 +737,7 @@ impl StochrsiStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_STOCHRSI_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -755,7 +755,7 @@ impl StochrsiStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_STOCHRSI_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

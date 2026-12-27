@@ -237,8 +237,8 @@ func (c *Core) UNIOSC(startIdx, endIdx int, inReal []float64, optInTimePeriod in
 type UNIOSCStream struct {
 	x1             float64
 	x2             float64
-	outRangeBegIdx int
-	outRangeCount  int
+	outRangeBegIdx int32
+	outRangeCount  int32
 	y1             float64
 	c2             float64
 	y2             float64
@@ -253,7 +253,7 @@ type UNIOSCStream struct {
 // reports them over the same bars; each Update and each Advance adds one to
 // NBElement.
 func (sp *UNIOSCStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -459,8 +459,8 @@ func (c *Core) unioscOpenAndFillInternal(inReal []float64, startIdx, optInTimePe
 	if retCode := c.unioscOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -471,8 +471,8 @@ func (c *Core) unioscOpenInternal(inReal []float64, startIdx, optInTimePeriod in
 	if retCode := c.unioscOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

@@ -401,12 +401,12 @@ struct ZlemaStreamState {
     left: i32,
     beg_idx: i32,
     cur_outReal: f64,
-    ringCap_trailingIdx: usize,
+    ringCap_trailingIdx: u32,
     held: f64,
     emaBeta2: f64,
     emaK: f64,
     emaBackK: f64,
-    ringPos_trailingIdx: usize,
+    ringPos_trailingIdx: u32,
     ring_trailingIdx_inReal: Box<[f64]>,
 }
 
@@ -424,8 +424,8 @@ struct ZlemaStreamState {
     left: i32,
     beg_idx: i32,
     cur_outReal: f64,
-    ringPos_trailingIdx: usize,
-    ringCap_trailingIdx: usize,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
     ring_trailingIdx_inReal: Box<[f64]>,
 }
 
@@ -441,7 +441,7 @@ impl Core {
         if sp.ringCap_trailingIdx == 0 {
             sp.ring_trailingIdx_inReal[0] = inReal;
         }
-        tempReal = 2.0 * inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+        tempReal = 2.0 * inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize];
         tempK = sp.emaK * tempReal;
         newMA = sp.held + tempK;
         sp.held = sp.emaBackK * tempReal;
@@ -449,13 +449,13 @@ impl Core {
         sp.backMA = sp.cur_outReal;
         sp.cur_outReal = newMA;
         *outReal = sp.cur_outReal;
-        ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+        ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;
         sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
         ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-        if ringPosL_trailingIdx >= sp.ringCap_trailingIdx {
+        if ringPosL_trailingIdx >= (sp.ringCap_trailingIdx as usize) {
             ringPosL_trailingIdx = 0;
         }
-        sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        sp.ringPos_trailingIdx = ringPosL_trailingIdx as u32;
         *outReal
     }
 
@@ -474,7 +474,7 @@ impl Core {
         let mut tempReal: f64 = 0.0_f64;
         let mut tempK: f64 = 0.0_f64;
         let mut newMA: f64 = 0.0_f64;
-        tempReal = 2.0 * inReal - tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize];
+        tempReal = 2.0 * inReal - tape[(tapeBase - (sp.ringCap_trailingIdx as usize) & tapeMask) as usize];
         tempK = sp.emaK * tempReal;
         newMA = sp.held + tempK;
         sp.held = sp.emaBackK * tempReal;
@@ -539,8 +539,8 @@ impl Core {
                 held: 0.0_f64,
                 emaK: 0.0_f64,
                 emaBackK: 0.0_f64,
-                ringPos_trailingIdx: 0_usize,
-                ringCap_trailingIdx: 0_usize,
+                ringPos_trailingIdx: 0,
+                ringCap_trailingIdx: 0,
                 ring_trailingIdx_inReal: vec![0.0_f64; 1].into_boxed_slice(),
             };
             *outBegIdx = fillLb;
@@ -668,8 +668,8 @@ impl Core {
             emaK,
             emaBackK,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            ringPos_trailingIdx: 0_usize,
-            ringCap_trailingIdx: cap_trailingIdx as usize,
+            ringPos_trailingIdx: 0,
+            ringCap_trailingIdx: cap_trailingIdx as u32,
             ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
         };
         Ok(ZlemaStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }, optInTimePeriod == 1))
@@ -856,7 +856,7 @@ impl ZlemaStream {
                 pkSlot0 = 0;
                 pkVal0 = inReal;
             }
-            tempReal = 2.0 * inReal - (if (sp.ringPos_trailingIdx as usize) != pkSlot0 { sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] } else { pkVal0 });
+            tempReal = 2.0 * inReal - (if (sp.ringPos_trailingIdx as usize) != pkSlot0 { sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize] } else { pkVal0 });
             tempK = sp.emaK * tempReal;
             newMA = held + tempK;
             newMA = fmadd!(sp.emaBeta2, backMA, newMA);
@@ -949,7 +949,7 @@ impl ZlemaStream {
             let mut pkVal0: f64 = 0.0_f64;
             pkSlot0 = (tapeBase & tapeMask) as usize;
             pkVal0 = inReal;
-            tempReal = 2.0 * inReal - (if ((tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize) != pkSlot0 { tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize] } else { pkVal0 });
+            tempReal = 2.0 * inReal - (if ((tapeBase - (sp.ringCap_trailingIdx as usize) & tapeMask) as usize) != pkSlot0 { tape[(tapeBase - (sp.ringCap_trailingIdx as usize) & tapeMask) as usize] } else { pkVal0 });
             tempK = sp.emaK * tempReal;
             newMA = held + tempK;
             newMA = fmadd!(sp.emaBeta2, backMA, newMA);
@@ -961,8 +961,8 @@ impl ZlemaStream {
     pub(crate) fn tape_detach(&mut self) -> usize {
         let mut reach: usize = 0;
         self.state.ring_trailingIdx_inReal = Box::default();
-        if self.state.ringCap_trailingIdx > reach {
-            reach = self.state.ringCap_trailingIdx;
+        if (self.state.ringCap_trailingIdx as usize) > reach {
+            reach = self.state.ringCap_trailingIdx as usize;
         }
         reach
     }

@@ -826,7 +826,7 @@ pub struct CdlladderbottomStream {
     cs_shadow_very_short: CandleSetting,
     state: CdlladderbottomStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -843,11 +843,11 @@ struct CdlladderbottomStreamState {
     lag2_inClose: f64,
     lag3_inClose: f64,
     lag4_inClose: f64,
-    ringPos_ShadowVeryShortTrailingIdx: usize,
-    ShadowVeryShortPeriodTotal: f64,
-    ringCap_ShadowVeryShortTrailingIdx: usize,
-    ringLag_ShadowVeryShortTrailingIdx: usize,
     ring_ShadowVeryShortTrailingIdx_derived: Box<[f64]>,
+    ShadowVeryShortPeriodTotal: f64,
+    ringPos_ShadowVeryShortTrailingIdx: u32,
+    ringCap_ShadowVeryShortTrailingIdx: u32,
+    ringLag_ShadowVeryShortTrailingIdx: u32,
     cur_outInteger: i32,
 }
 
@@ -865,9 +865,9 @@ struct CdlladderbottomStreamState {
     lag2_inClose: f64,
     lag3_inClose: f64,
     lag4_inClose: f64,
-    ringPos_ShadowVeryShortTrailingIdx: usize,
-    ringCap_ShadowVeryShortTrailingIdx: usize,
-    ringLag_ShadowVeryShortTrailingIdx: usize,
+    ringPos_ShadowVeryShortTrailingIdx: u32,
+    ringCap_ShadowVeryShortTrailingIdx: u32,
+    ringLag_ShadowVeryShortTrailingIdx: u32,
     ring_ShadowVeryShortTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
@@ -895,7 +895,7 @@ impl Core {
                 _candlerange_0 = 0.0;
             }
         }
-        sp.ring_ShadowVeryShortTrailingIdx_derived[sp.ringPos_ShadowVeryShortTrailingIdx] = _candlerange_0;
+        sp.ring_ShadowVeryShortTrailingIdx_derived[sp.ringPos_ShadowVeryShortTrailingIdx as usize] = _candlerange_0;
         if (if sp.lag4_inClose >= sp.lag4_inOpen { 1 } else { -1 }) == -1 &&
            (if sp.lag3_inClose >= sp.lag3_inOpen { 1 } else { -1 }) == -1 &&
            (if sp.lag2_inClose >= sp.lag2_inOpen { 1 } else { -1 }) == -1    // 3 black candlesticks
@@ -934,7 +934,7 @@ impl Core {
                 _candlerange_1 = 0.0;
             }
         }
-        sp.ShadowVeryShortPeriodTotal += _candlerange_1 - sp.ring_ShadowVeryShortTrailingIdx_derived[((sp.ringPos_ShadowVeryShortTrailingIdx + sp.ringCap_ShadowVeryShortTrailingIdx - sp.ringLag_ShadowVeryShortTrailingIdx - 1) % sp.ringCap_ShadowVeryShortTrailingIdx) as usize];
+        sp.ShadowVeryShortPeriodTotal += _candlerange_1 - sp.ring_ShadowVeryShortTrailingIdx_derived[(((sp.ringPos_ShadowVeryShortTrailingIdx as usize) + (sp.ringCap_ShadowVeryShortTrailingIdx as usize) - (sp.ringLag_ShadowVeryShortTrailingIdx as usize) - 1) % (sp.ringCap_ShadowVeryShortTrailingIdx as usize)) as usize];
         sp.cur_outInteger = *outInteger;
         sp.lag4_inOpen = sp.lag3_inOpen;
         sp.lag3_inOpen = sp.lag2_inOpen;
@@ -946,12 +946,12 @@ impl Core {
         sp.lag3_inClose = sp.lag2_inClose;
         sp.lag2_inClose = sp.lag1_inClose;
         sp.lag1_inClose = inClose;
-        ringPosL_ShadowVeryShortTrailingIdx = sp.ringPos_ShadowVeryShortTrailingIdx;
+        ringPosL_ShadowVeryShortTrailingIdx = sp.ringPos_ShadowVeryShortTrailingIdx as usize;
         ringPosL_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx + 1;
-        if ringPosL_ShadowVeryShortTrailingIdx >= sp.ringCap_ShadowVeryShortTrailingIdx {
+        if ringPosL_ShadowVeryShortTrailingIdx >= (sp.ringCap_ShadowVeryShortTrailingIdx as usize) {
             ringPosL_ShadowVeryShortTrailingIdx = 0;
         }
-        sp.ringPos_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx;
+        sp.ringPos_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx as u32;
         *outInteger
     }
 
@@ -1155,12 +1155,12 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 lag3_inClose: inClose[historyLen - 3],
                 lag4_inClose: inClose[historyLen - 4],
-                ringPos_ShadowVeryShortTrailingIdx: historyLen % cap_ShadowVeryShortTrailingIdx as usize,
-                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
+                ringPos_ShadowVeryShortTrailingIdx: (historyLen % cap_ShadowVeryShortTrailingIdx as usize) as u32,
+                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as u32,
+                ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as u32,
                 ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if ShadowVeryShort_rangeType == 1 && ShadowVeryShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1302,12 +1302,12 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 lag3_inClose: inClose[historyLen - 3],
                 lag4_inClose: inClose[historyLen - 4],
-                ringPos_ShadowVeryShortTrailingIdx: historyLen % cap_ShadowVeryShortTrailingIdx as usize,
-                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
+                ringPos_ShadowVeryShortTrailingIdx: (historyLen % cap_ShadowVeryShortTrailingIdx as usize) as u32,
+                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as u32,
+                ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as u32,
                 ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if ShadowVeryShort_rangeType == 2 && ShadowVeryShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1449,12 +1449,12 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 lag3_inClose: inClose[historyLen - 3],
                 lag4_inClose: inClose[historyLen - 4],
-                ringPos_ShadowVeryShortTrailingIdx: historyLen % cap_ShadowVeryShortTrailingIdx as usize,
-                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
+                ringPos_ShadowVeryShortTrailingIdx: (historyLen % cap_ShadowVeryShortTrailingIdx as usize) as u32,
+                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as u32,
+                ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as u32,
                 ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1596,12 +1596,12 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 lag3_inClose: inClose[historyLen - 3],
                 lag4_inClose: inClose[historyLen - 4],
-                ringPos_ShadowVeryShortTrailingIdx: historyLen % cap_ShadowVeryShortTrailingIdx as usize,
-                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
+                ringPos_ShadowVeryShortTrailingIdx: (historyLen % cap_ShadowVeryShortTrailingIdx as usize) as u32,
+                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as u32,
+                ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as u32,
                 ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -1808,12 +1808,12 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 lag3_inClose: inClose[historyLen - 3],
                 lag4_inClose: inClose[historyLen - 4],
-                ringPos_ShadowVeryShortTrailingIdx: historyLen % cap_ShadowVeryShortTrailingIdx as usize,
-                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
+                ringPos_ShadowVeryShortTrailingIdx: (historyLen % cap_ShadowVeryShortTrailingIdx as usize) as u32,
+                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as u32,
+                ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as u32,
                 ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if ShadowVeryShort_rangeType == 1 && ShadowVeryShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1984,12 +1984,12 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 lag3_inClose: inClose[historyLen - 3],
                 lag4_inClose: inClose[historyLen - 4],
-                ringPos_ShadowVeryShortTrailingIdx: historyLen % cap_ShadowVeryShortTrailingIdx as usize,
-                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
+                ringPos_ShadowVeryShortTrailingIdx: (historyLen % cap_ShadowVeryShortTrailingIdx as usize) as u32,
+                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as u32,
+                ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as u32,
                 ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if ShadowVeryShort_rangeType == 2 && ShadowVeryShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -2160,12 +2160,12 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 lag3_inClose: inClose[historyLen - 3],
                 lag4_inClose: inClose[historyLen - 4],
-                ringPos_ShadowVeryShortTrailingIdx: historyLen % cap_ShadowVeryShortTrailingIdx as usize,
-                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
+                ringPos_ShadowVeryShortTrailingIdx: (historyLen % cap_ShadowVeryShortTrailingIdx as usize) as u32,
+                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as u32,
+                ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as u32,
                 ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -2336,12 +2336,12 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 lag3_inClose: inClose[historyLen - 3],
                 lag4_inClose: inClose[historyLen - 4],
-                ringPos_ShadowVeryShortTrailingIdx: historyLen % cap_ShadowVeryShortTrailingIdx as usize,
-                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
-                ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as usize,
+                ringPos_ShadowVeryShortTrailingIdx: (historyLen % cap_ShadowVeryShortTrailingIdx as usize) as u32,
+                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as u32,
+                ringLag_ShadowVeryShortTrailingIdx: capLag_ShadowVeryShortTrailingIdx as u32,
                 ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlladderbottomStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -2488,7 +2488,7 @@ impl CdlladderbottomStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CDLLADDERBOTTOM_Update")]
     pub fn update(&mut self, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> Result<i32, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -2575,7 +2575,7 @@ impl CdlladderbottomStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CDLLADDERBOTTOM_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -2593,7 +2593,7 @@ impl CdlladderbottomStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CDLLADDERBOTTOM_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

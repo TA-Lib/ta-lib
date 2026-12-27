@@ -662,8 +662,8 @@ type CDLADVANCEBLOCKStream struct {
 	lag2_inLow                          float64
 	lag1_inClose                        float64
 	lag2_inClose                        float64
-	outRangeBegIdx                      int
-	outRangeCount                       int
+	outRangeBegIdx                      int32
+	outRangeCount                       int32
 	ShadowShortPeriodTotal              [3]float64
 	ShadowLongPeriodTotal               [2]float64
 	NearPeriodTotal                     [3]float64
@@ -681,15 +681,16 @@ type CDLADVANCEBLOCKStream struct {
 	BodyLongPeriodTotal                 float64
 	ringPos_BodyLongTrailingIdx         int32
 	ringCap_BodyLongTrailingIdx         int32
-	ringLag_BodyLongTrailingIdx         int32
 	ring_BodyLongTrailingIdx_derived    []float64
 	ringPos_FarTrailingIdx              int32
 	ringCap_FarTrailingIdx              int32
 	ringLag_FarTrailingIdx              int32
+	ringLag_BodyLongTrailingIdx         int32
 	ring_FarTrailingIdx_derived         []float64
 	ringPos_NearTrailingIdx             int32
 	ringCap_NearTrailingIdx             int32
 	ringLag_NearTrailingIdx             int32
+	cur_outInteger                      int32
 	ring_NearTrailingIdx_derived        []float64
 	ringPos_ShadowLongTrailingIdx       int32
 	ringCap_ShadowLongTrailingIdx       int32
@@ -712,14 +713,13 @@ type CDLADVANCEBLOCKStream struct {
 	cs_ShadowShort_rangeType            int32
 	cs_ShadowShort_avgPeriod            int32
 	cs_ShadowShort_factor               float64
-	cur_outInteger                      int32
 }
 
 // OutRange returns the bars the stream has a value for, as
 // [Core.CDLADVANCEBLOCK] reports them over the same bars; each Update and each
 // Advance adds one to NBElement.
 func (sp *CDLADVANCEBLOCKStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -2832,8 +2832,8 @@ func (c *Core) cdladvanceblockOpenAndFillInternal(inOpen, inHigh, inLow, inClose
 	if retCode := c.cdladvanceblockOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -2844,8 +2844,8 @@ func (c *Core) cdladvanceblockOpenInternal(inOpen, inHigh, inLow, inClose []floa
 	if retCode := c.cdladvanceblockOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

@@ -308,15 +308,15 @@ impl Core {
 pub struct DisparityStream {
     state: DisparityStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
 struct DisparityStreamState {
     sub0: MaStream,
-    lookback: usize,
-    windowed: usize,
-    zeroRun: usize,
+    lookback: u32,
+    windowed: u32,
+    zeroRun: u32,
     cur_outReal: f64,
 }
 
@@ -332,9 +332,9 @@ impl Core {
 
         // Pipeline the new bar through the sub-streams (batch tail order).
         cur_tempBuffer = sp.sub0.update(inReal)?;
-        let lookback: usize = sp.lookback;
-        let windowed: usize = sp.windowed;
-        let mut zeroRun: usize = sp.zeroRun;
+        let lookback: usize = sp.lookback as usize;
+        let windowed: usize = sp.windowed as usize;
+        let mut zeroRun: usize = sp.zeroRun as usize;
         // Combine map (batch tail, per bar).
         x = inReal;
         average = cur_tempBuffer;
@@ -347,7 +347,7 @@ impl Core {
         } else {
             cur_outReal = 0.0;
         }
-        sp.zeroRun = zeroRun;
+        sp.zeroRun = zeroRun as u32;
         *outReal = cur_outReal;
         Ok(*outReal)
     }
@@ -430,16 +430,16 @@ impl Core {
         let mut state = DisparityStreamState {
             cur_outReal: 0.0_f64,
             sub0,
-            lookback,
-            windowed,
-            zeroRun,
+            lookback: lookback as u32,
+            windowed: windowed as u32,
+            zeroRun: zeroRun as u32,
         };
         state.cur_outReal = sc_outReal[*outNBElement - 1];
         if outStride != 1 && *outNBElement > 0 {
             let last_sc_outReal = sc_outReal[*outNBElement - 1];
             outReal[0] = last_sc_outReal;
         }
-        Ok(DisparityStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(DisparityStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::disparity_open`] (composition seam).
@@ -565,7 +565,7 @@ impl DisparityStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_DISPARITY_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -605,9 +605,9 @@ impl DisparityStream {
 
             // Pipeline the new bar through the sub-streams (batch tail order).
             cur_tempBuffer = sp.sub0.peek(inReal)?;
-            let lookback: usize = sp.lookback;
-            let windowed: usize = sp.windowed;
-            let mut zeroRun: usize = sp.zeroRun;
+            let lookback: usize = sp.lookback as usize;
+            let windowed: usize = sp.windowed as usize;
+            let mut zeroRun: usize = sp.zeroRun as usize;
             // Combine map (batch tail, per bar).
             x = inReal;
             average = cur_tempBuffer;
@@ -651,7 +651,7 @@ impl DisparityStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_DISPARITY_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -669,7 +669,7 @@ impl DisparityStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_DISPARITY_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

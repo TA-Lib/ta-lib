@@ -757,7 +757,7 @@ impl Core {
 pub struct PpoStream {
     state: PpoStreamRun,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
@@ -770,9 +770,9 @@ enum PpoStreamRun {
 struct PpoStreamState {
     sub0: MaStream,
     sub1: MaStream,
-    slowLookback: usize,
-    windowed: usize,
-    zeroRun: usize,
+    slowLookback: u32,
+    windowed: u32,
+    zeroRun: u32,
     cur_outReal: f64,
 }
 
@@ -788,9 +788,9 @@ impl Core {
         // Pipeline the new bar through the sub-streams (batch tail order).
         cur_tempBuffer = sp.sub0.update(inReal)?;
         cur_outReal = sp.sub1.update(inReal)?;
-        let slowLookback: usize = sp.slowLookback;
-        let windowed: usize = sp.windowed;
-        let mut zeroRun: usize = sp.zeroRun;
+        let slowLookback: usize = sp.slowLookback as usize;
+        let windowed: usize = sp.windowed as usize;
+        let mut zeroRun: usize = sp.zeroRun as usize;
         // Combine map (batch tail, per bar).
         if windowed != 0 {
             zeroRun = if inReal.abs() <= 0.0 { zeroRun + 1 } else { 0 };
@@ -812,7 +812,7 @@ impl Core {
                 cur_outReal = 0.0;
             }
         }
-        sp.zeroRun = zeroRun;
+        sp.zeroRun = zeroRun as u32;
         *outReal = cur_outReal;
         Ok(*outReal)
     }
@@ -847,7 +847,7 @@ impl Core {
         let endIdx: usize = historyLen - 1;
         if optInMAType == MAType::EMA {
             let arm = self.ppo_arm_open_impl(inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, outStride)?;
-            return Ok(PpoStream { state: PpoStreamRun::Arm(arm), out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } });
+            return Ok(PpoStream { state: PpoStreamRun::Arm(arm), out: HeldRange::new(*outBegIdx, *outNBElement) });
         }
         let mut owned_sc_outReal: Vec<f64> =
             if outStride == 1 { Vec::new() } else { vec![0.0_f64; historyLen] };
@@ -955,16 +955,16 @@ impl Core {
             cur_outReal: 0.0_f64,
             sub0,
             sub1,
-            slowLookback,
-            windowed,
-            zeroRun,
+            slowLookback: slowLookback as u32,
+            windowed: windowed as u32,
+            zeroRun: zeroRun as u32,
         };
         state.cur_outReal = sc_outReal[*outNBElement - 1];
         if outStride != 1 && *outNBElement > 0 {
             let last_sc_outReal = sc_outReal[*outNBElement - 1];
             outReal[0] = last_sc_outReal;
         }
-        Ok(PpoStream { state: PpoStreamRun::Composed(state), out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(PpoStream { state: PpoStreamRun::Composed(state), out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::ppo_open`] (composition seam).
@@ -1090,7 +1090,7 @@ impl PpoStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_PPO_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -1142,9 +1142,9 @@ impl PpoStream {
             // Pipeline the new bar through the sub-streams (batch tail order).
             cur_tempBuffer = sp.sub0.peek(inReal)?;
             cur_outReal = sp.sub1.peek(inReal)?;
-            let slowLookback: usize = sp.slowLookback;
-            let windowed: usize = sp.windowed;
-            let mut zeroRun: usize = sp.zeroRun;
+            let slowLookback: usize = sp.slowLookback as usize;
+            let windowed: usize = sp.windowed as usize;
+            let mut zeroRun: usize = sp.zeroRun as usize;
             // Combine map (batch tail, per bar).
             if windowed != 0 {
                 zeroRun = if inReal.abs() <= 0.0 { zeroRun + 1 } else { 0 };
@@ -1200,7 +1200,7 @@ impl PpoStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_PPO_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1218,7 +1218,7 @@ impl PpoStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_PPO_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
@@ -1234,7 +1234,7 @@ const _: () = {
 #[derive(Debug, Clone)]
 struct PpoArmStream {
     state: PpoArmStreamState,
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -1466,14 +1466,14 @@ impl Core {
             #[cfg(target_arch = "aarch64")]
             _pad2: 0,
         };
-        Ok(PpoArmStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(PpoArmStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
 }
 
 impl PpoArmStream {
     fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > ((Core::INDEX_MAX as u32) as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {

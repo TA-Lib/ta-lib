@@ -352,26 +352,26 @@ func (c *Core) VWMA(startIdx, endIdx int, inReal, inVolume []float64, optInTimeP
 //
 // A stream belongs to one goroutine; [VWMAStream.Clone] forks it.
 type VWMAStream struct {
-	optInTimePeriod           int32
 	sumPV                     float64
 	sumV                      float64
 	zeroCount                 int32
-	resumIntervalMask         int
-	advancedCount             int
+	resumIntervalMask         int32
+	advancedCount             int32
 	ringPos_trailingIdx       int32
 	ringCap_trailingIdx       int32
 	ring_trailingIdx_inReal   []float64
 	ring_trailingIdx_inVolume []float64
 	cur_outReal               float64
-	nextEvent                 int
-	outRangeBegIdx            int
-	outRangeCount             int
+	outRangeBegIdx            int32
+	outRangeCount             int32
+	nextEvent                 int32
+	optInTimePeriod           int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.VWMA] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *VWMAStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -859,7 +859,7 @@ func (c *Core) vwmaOpenImpl(sp *VWMAStream, inReal, inVolume []float64, startIdx
 	sp.sumPV = sumPV
 	sp.sumV = sumV
 	sp.zeroCount = zeroCount
-	sp.resumIntervalMask = int(resumInterval - 1)
+	sp.resumIntervalMask = int32(resumInterval - 1)
 	sp.advancedCount = 0
 	sp.ringPos_trailingIdx = 0
 	sp.ringCap_trailingIdx = cap_trailingIdx
@@ -874,8 +874,8 @@ func (c *Core) vwmaOpenAndFillInternal(inReal, inVolume []float64, startIdx, opt
 	if retCode := c.vwmaOpenImpl(sp, inReal, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	sp.runEvents()
 	return sp, nil
 }
@@ -887,8 +887,8 @@ func (c *Core) vwmaOpenInternal(inReal, inVolume []float64, startIdx, optInTimeP
 	if retCode := c.vwmaOpenImpl(sp, inReal, inVolume, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	sp.runEvents()
 	return sp, nil
 }

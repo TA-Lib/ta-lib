@@ -508,7 +508,7 @@ impl Core {
 pub struct TrimaStream {
     state: TrimaStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -516,18 +516,18 @@ pub struct TrimaStream {
 #[derive(Debug, Clone)]
 struct TrimaStreamState {
     factor: f64,
-    ringPos_middleIdx: usize,
-    numerator: f64,
-    ringCap_middleIdx: usize,
-    numeratorSub: f64,
     ring_middleIdx_inReal: Box<[f64]>,
-    numeratorAdd: f64,
-    ringPos_trailingIdx: usize,
-    tempReal: f64,
-    ringCap_trailingIdx: usize,
-    cur_outReal: f64,
+    numerator: f64,
     ring_trailingIdx_inReal: Box<[f64]>,
+    numeratorSub: f64,
+    ringCap_middleIdx: u32,
+    ringCap_trailingIdx: u32,
+    numeratorAdd: f64,
     optInTimePeriod: i32,
+    ringPos_middleIdx: u32,
+    tempReal: f64,
+    ringPos_trailingIdx: u32,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -539,11 +539,11 @@ struct TrimaStreamState {
     numeratorAdd: f64,
     factor: f64,
     tempReal: f64,
-    ringPos_middleIdx: usize,
-    ringCap_middleIdx: usize,
+    ringPos_middleIdx: u32,
+    ringCap_middleIdx: u32,
     ring_middleIdx_inReal: Box<[f64]>,
-    ringPos_trailingIdx: usize,
-    ringCap_trailingIdx: usize,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
     ring_trailingIdx_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -564,7 +564,7 @@ impl Core {
             // Step (1)
             sp.numerator -= sp.numeratorSub;
             sp.numeratorSub -= sp.tempReal;
-            sp.tempReal = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx];
+            sp.tempReal = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx as usize];
             sp.numeratorSub += sp.tempReal;
             // Step (2)
             sp.numerator += sp.numeratorAdd;
@@ -574,23 +574,23 @@ impl Core {
             // Step (3)
             sp.numerator += sp.tempReal;
             // Step (4)
-            sp.tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+            sp.tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize];
             *outReal = sp.numerator * sp.factor;
             sp.cur_outReal = *outReal;
-            ringPosL_middleIdx = sp.ringPos_middleIdx;
+            ringPosL_middleIdx = sp.ringPos_middleIdx as usize;
             sp.ring_middleIdx_inReal[ringPosL_middleIdx] = inReal;
             ringPosL_middleIdx = ringPosL_middleIdx + 1;
-            if ringPosL_middleIdx >= sp.ringCap_middleIdx {
+            if ringPosL_middleIdx >= (sp.ringCap_middleIdx as usize) {
                 ringPosL_middleIdx = 0;
             }
-            sp.ringPos_middleIdx = ringPosL_middleIdx;
-            ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+            sp.ringPos_middleIdx = ringPosL_middleIdx as u32;
+            ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;
             sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
             ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-            if ringPosL_trailingIdx >= sp.ringCap_trailingIdx {
+            if ringPosL_trailingIdx >= (sp.ringCap_trailingIdx as usize) {
                 ringPosL_trailingIdx = 0;
             }
-            sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+            sp.ringPos_trailingIdx = ringPosL_trailingIdx as u32;
         } else {
             let mut ringPosL_middleIdx: usize = 0_usize;
             let mut ringPosL_trailingIdx: usize = 0_usize;
@@ -599,7 +599,7 @@ impl Core {
             // Step (1)
             sp.numerator -= sp.numeratorSub;
             sp.numeratorSub -= sp.tempReal;
-            sp.tempReal = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx];
+            sp.tempReal = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx as usize];
             sp.numeratorSub += sp.tempReal;
             // Step (2)
             sp.numeratorAdd -= sp.tempReal;
@@ -609,25 +609,25 @@ impl Core {
             // Step (3)
             sp.numerator += sp.tempReal;
             // Step (4)
-            sp.tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+            sp.tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize];
             *outReal = sp.numerator * sp.factor;
             sp.cur_outReal = *outReal;
-            ringCapL_middleIdx = sp.ringCap_middleIdx;
-            ringPosL_middleIdx = sp.ringPos_middleIdx;
+            ringCapL_middleIdx = sp.ringCap_middleIdx as usize;
+            ringPosL_middleIdx = sp.ringPos_middleIdx as usize;
             sp.ring_middleIdx_inReal[ringPosL_middleIdx] = inReal;
             ringPosL_middleIdx = ringPosL_middleIdx + 1;
             if ringPosL_middleIdx >= ringCapL_middleIdx {
                 ringPosL_middleIdx = 0;
             }
-            sp.ringPos_middleIdx = ringPosL_middleIdx;
-            ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-            ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+            sp.ringPos_middleIdx = ringPosL_middleIdx as u32;
+            ringCapL_trailingIdx = sp.ringCap_trailingIdx as usize;
+            ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;
             sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
             ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
             if ringPosL_trailingIdx >= ringCapL_trailingIdx {
                 ringPosL_trailingIdx = 0;
             }
-            sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+            sp.ringPos_trailingIdx = ringPosL_trailingIdx as u32;
         }
         *outReal
     }
@@ -639,7 +639,7 @@ impl Core {
             // Step (1)
             sp.numerator -= sp.numeratorSub;
             sp.numeratorSub -= sp.tempReal;
-            sp.tempReal = tape[(tapeBase - sp.ringCap_middleIdx & tapeMask) as usize];
+            sp.tempReal = tape[(tapeBase - (sp.ringCap_middleIdx as usize) & tapeMask) as usize];
             sp.numeratorSub += sp.tempReal;
             // Step (2)
             sp.numerator += sp.numeratorAdd;
@@ -649,14 +649,14 @@ impl Core {
             // Step (3)
             sp.numerator += sp.tempReal;
             // Step (4)
-            sp.tempReal = tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize];
+            sp.tempReal = tape[(tapeBase - (sp.ringCap_trailingIdx as usize) & tapeMask) as usize];
             *outReal = sp.numerator * sp.factor;
             sp.cur_outReal = *outReal;
         } else {
             // Step (1)
             sp.numerator -= sp.numeratorSub;
             sp.numeratorSub -= sp.tempReal;
-            sp.tempReal = tape[(tapeBase - sp.ringCap_middleIdx & tapeMask) as usize];
+            sp.tempReal = tape[(tapeBase - (sp.ringCap_middleIdx as usize) & tapeMask) as usize];
             sp.numeratorSub += sp.tempReal;
             // Step (2)
             sp.numeratorAdd -= sp.tempReal;
@@ -666,7 +666,7 @@ impl Core {
             // Step (3)
             sp.numerator += sp.tempReal;
             // Step (4)
-            sp.tempReal = tape[(tapeBase - sp.ringCap_trailingIdx & tapeMask) as usize];
+            sp.tempReal = tape[(tapeBase - (sp.ringCap_trailingIdx as usize) & tapeMask) as usize];
             *outReal = sp.numerator * sp.factor;
             sp.cur_outReal = *outReal;
         }
@@ -916,14 +916,14 @@ impl Core {
                 factor,
                 tempReal,
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
-                ringPos_middleIdx: 0_usize,
-                ringCap_middleIdx: cap_middleIdx as usize,
+                ringPos_middleIdx: 0,
+                ringCap_middleIdx: cap_middleIdx as u32,
                 ring_middleIdx_inReal: ring_middleIdx_inReal.into_boxed_slice(),
-                ringPos_trailingIdx: 0_usize,
-                ringCap_trailingIdx: cap_trailingIdx as usize,
+                ringPos_trailingIdx: 0,
+                ringCap_trailingIdx: cap_trailingIdx as u32,
                 ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
             };
-            Ok(TrimaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(TrimaStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             let mut lookbackTotal: usize = 0_usize;
             let mut numerator: f64 = 0.0_f64;
@@ -1125,14 +1125,14 @@ impl Core {
                 factor,
                 tempReal,
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
-                ringPos_middleIdx: 0_usize,
-                ringCap_middleIdx: cap_middleIdx as usize,
+                ringPos_middleIdx: 0,
+                ringCap_middleIdx: cap_middleIdx as u32,
                 ring_middleIdx_inReal: ring_middleIdx_inReal.into_boxed_slice(),
-                ringPos_trailingIdx: 0_usize,
-                ringCap_trailingIdx: cap_trailingIdx as usize,
+                ringPos_trailingIdx: 0,
+                ringCap_trailingIdx: cap_trailingIdx as u32,
                 ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
             };
-            Ok(TrimaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(TrimaStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -1259,7 +1259,7 @@ impl TrimaStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_TRIMA_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -1312,7 +1312,7 @@ impl TrimaStream {
                 let mut tempReal = sp.tempReal;
                 // Step (1)
                 numerator -= numeratorSub;
-                tempReal = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx];
+                tempReal = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx as usize];
                 // Step (2)
                 numeratorAdd -= tempReal;
                 numerator += numeratorAdd;
@@ -1353,7 +1353,7 @@ impl TrimaStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_TRIMA_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1371,7 +1371,7 @@ impl TrimaStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_TRIMA_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
@@ -1412,7 +1412,7 @@ impl TrimaStream {
                 let mut tempReal = sp.tempReal;
                 // Step (1)
                 numerator -= numeratorSub;
-                tempReal = tape[(tapeBase - sp.ringCap_middleIdx & tapeMask) as usize];
+                tempReal = tape[(tapeBase - (sp.ringCap_middleIdx as usize) & tapeMask) as usize];
                 // Step (2)
                 numeratorAdd -= tempReal;
                 numerator += numeratorAdd;
@@ -1429,12 +1429,12 @@ impl TrimaStream {
     pub(crate) fn tape_detach(&mut self) -> usize {
         let mut reach: usize = 0;
         self.state.ring_middleIdx_inReal = Box::default();
-        if self.state.ringCap_middleIdx > reach {
-            reach = self.state.ringCap_middleIdx;
+        if (self.state.ringCap_middleIdx as usize) > reach {
+            reach = self.state.ringCap_middleIdx as usize;
         }
         self.state.ring_trailingIdx_inReal = Box::default();
-        if self.state.ringCap_trailingIdx > reach {
-            reach = self.state.ringCap_trailingIdx;
+        if (self.state.ringCap_trailingIdx as usize) > reach {
+            reach = self.state.ringCap_trailingIdx as usize;
         }
         reach
     }

@@ -1223,7 +1223,7 @@ pub struct CdlmatholdStream {
     cs_body_short: CandleSetting,
     state: CdlmatholdStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -1246,21 +1246,21 @@ struct CdlmatholdStreamState {
     lag2_inClose: f64,
     lag3_inClose: f64,
     lag4_inClose: f64,
-    ringPos_BodyLongTrailingIdx: usize,
-    optInPenetration: f64,
-    ringCap_BodyLongTrailingIdx: usize,
-    BodyPeriodTotal: [f64; 5 as usize],
-    ringLag_BodyLongTrailingIdx: usize,
-    BodyPeriodTotalRange2: f64,
     ring_BodyLongTrailingIdx_derived: Box<[f64]>,
-    BodyPeriodTotalTrailRange2: f64,
-    ringPos_BodyShortTrailingIdx: usize,
-    BodyPeriodTotalRange3: f64,
-    ringCap_BodyShortTrailingIdx: usize,
-    BodyPeriodTotalTrailRange3: f64,
-    ringLag_BodyShortTrailingIdx: usize,
+    optInPenetration: f64,
     ring_BodyShortTrailingIdx_derived: Box<[f64]>,
+    BodyPeriodTotal: [f64; 5 as usize],
+    ringPos_BodyShortTrailingIdx: u32,
+    ringCap_BodyShortTrailingIdx: u32,
+    BodyPeriodTotalRange2: f64,
+    ringPos_BodyLongTrailingIdx: u32,
+    ringCap_BodyLongTrailingIdx: u32,
+    BodyPeriodTotalTrailRange2: f64,
+    ringLag_BodyLongTrailingIdx: u32,
+    ringLag_BodyShortTrailingIdx: u32,
+    BodyPeriodTotalRange3: f64,
     cur_outInteger: i32,
+    BodyPeriodTotalTrailRange3: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -1288,13 +1288,13 @@ struct CdlmatholdStreamState {
     lag2_inClose: f64,
     lag3_inClose: f64,
     lag4_inClose: f64,
-    ringPos_BodyLongTrailingIdx: usize,
-    ringCap_BodyLongTrailingIdx: usize,
-    ringLag_BodyLongTrailingIdx: usize,
+    ringPos_BodyLongTrailingIdx: u32,
+    ringCap_BodyLongTrailingIdx: u32,
+    ringLag_BodyLongTrailingIdx: u32,
     ring_BodyLongTrailingIdx_derived: Box<[f64]>,
-    ringPos_BodyShortTrailingIdx: usize,
-    ringCap_BodyShortTrailingIdx: usize,
-    ringLag_BodyShortTrailingIdx: usize,
+    ringPos_BodyShortTrailingIdx: u32,
+    ringCap_BodyShortTrailingIdx: u32,
+    ringLag_BodyShortTrailingIdx: u32,
     ring_BodyShortTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
@@ -1328,7 +1328,7 @@ impl Core {
                 _candlerange_0 = 0.0;
             }
         }
-        sp.ring_BodyLongTrailingIdx_derived[sp.ringPos_BodyLongTrailingIdx] = _candlerange_0;
+        sp.ring_BodyLongTrailingIdx_derived[sp.ringPos_BodyLongTrailingIdx as usize] = _candlerange_0;
         let _candlerange_1: f64;
         match BodyShort_rangeType {
             0 => {
@@ -1344,7 +1344,7 @@ impl Core {
                 _candlerange_1 = 0.0;
             }
         }
-        sp.ring_BodyShortTrailingIdx_derived[sp.ringPos_BodyShortTrailingIdx] = _candlerange_1;
+        sp.ring_BodyShortTrailingIdx_derived[sp.ringPos_BodyShortTrailingIdx as usize] = _candlerange_1;
         if (if sp.lag4_inClose >= sp.lag4_inOpen { 1 } else { -1 }) == 1 &&  // white, black, 2 black or white, white
            (if sp.lag3_inClose >= sp.lag3_inOpen { 1 } else { -1 }) == -1 &&
            (if inClose >= inOpen { 1 } else { -1 }) == 1
@@ -1387,7 +1387,7 @@ impl Core {
                 _candlerange_2 = 0.0;
             }
         }
-        sp.BodyPeriodTotal[4] = sp.BodyPeriodTotal[4] + (_candlerange_2 - sp.ring_BodyLongTrailingIdx_derived[((sp.ringPos_BodyLongTrailingIdx + sp.ringCap_BodyLongTrailingIdx - sp.ringLag_BodyLongTrailingIdx - 4) % sp.ringCap_BodyLongTrailingIdx) as usize]);
+        sp.BodyPeriodTotal[4] = sp.BodyPeriodTotal[4] + (_candlerange_2 - sp.ring_BodyLongTrailingIdx_derived[(((sp.ringPos_BodyLongTrailingIdx as usize) + (sp.ringCap_BodyLongTrailingIdx as usize) - (sp.ringLag_BodyLongTrailingIdx as usize) - 4) % (sp.ringCap_BodyLongTrailingIdx as usize)) as usize]);
         let _candlerange_3: f64;
         match BodyShort_rangeType {
             0 => {
@@ -1404,7 +1404,7 @@ impl Core {
             }
         }
         BodyPeriodTotalRange1 = _candlerange_3;
-        BodyPeriodTotalTrailRange1 = sp.ring_BodyShortTrailingIdx_derived[((sp.ringPos_BodyShortTrailingIdx + sp.ringCap_BodyShortTrailingIdx - sp.ringLag_BodyShortTrailingIdx - 1) % sp.ringCap_BodyShortTrailingIdx) as usize];
+        BodyPeriodTotalTrailRange1 = sp.ring_BodyShortTrailingIdx_derived[(((sp.ringPos_BodyShortTrailingIdx as usize) + (sp.ringCap_BodyShortTrailingIdx as usize) - (sp.ringLag_BodyShortTrailingIdx as usize) - 1) % (sp.ringCap_BodyShortTrailingIdx as usize)) as usize];
         sp.BodyPeriodTotal[3] = sp.BodyPeriodTotal[3] + (sp.BodyPeriodTotalRange3 - sp.BodyPeriodTotalTrailRange3);
         sp.BodyPeriodTotal[2] = sp.BodyPeriodTotal[2] + (sp.BodyPeriodTotalRange2 - sp.BodyPeriodTotalTrailRange2);
         sp.BodyPeriodTotal[1] = sp.BodyPeriodTotal[1] + (BodyPeriodTotalRange1 - BodyPeriodTotalTrailRange1);
@@ -1429,18 +1429,18 @@ impl Core {
         sp.lag3_inClose = sp.lag2_inClose;
         sp.lag2_inClose = sp.lag1_inClose;
         sp.lag1_inClose = inClose;
-        ringPosL_BodyLongTrailingIdx = sp.ringPos_BodyLongTrailingIdx;
+        ringPosL_BodyLongTrailingIdx = sp.ringPos_BodyLongTrailingIdx as usize;
         ringPosL_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx + 1;
-        if ringPosL_BodyLongTrailingIdx >= sp.ringCap_BodyLongTrailingIdx {
+        if ringPosL_BodyLongTrailingIdx >= (sp.ringCap_BodyLongTrailingIdx as usize) {
             ringPosL_BodyLongTrailingIdx = 0;
         }
-        sp.ringPos_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx;
-        ringPosL_BodyShortTrailingIdx = sp.ringPos_BodyShortTrailingIdx;
+        sp.ringPos_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx as u32;
+        ringPosL_BodyShortTrailingIdx = sp.ringPos_BodyShortTrailingIdx as usize;
         ringPosL_BodyShortTrailingIdx = ringPosL_BodyShortTrailingIdx + 1;
-        if ringPosL_BodyShortTrailingIdx >= sp.ringCap_BodyShortTrailingIdx {
+        if ringPosL_BodyShortTrailingIdx >= (sp.ringCap_BodyShortTrailingIdx as usize) {
             ringPosL_BodyShortTrailingIdx = 0;
         }
-        sp.ringPos_BodyShortTrailingIdx = ringPosL_BodyShortTrailingIdx;
+        sp.ringPos_BodyShortTrailingIdx = ringPosL_BodyShortTrailingIdx as u32;
         *outInteger
     }
 
@@ -1998,16 +1998,16 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 lag3_inClose: inClose[historyLen - 3],
                 lag4_inClose: inClose[historyLen - 4],
-                ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
-                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
+                ringPos_BodyLongTrailingIdx: (historyLen % cap_BodyLongTrailingIdx as usize) as u32,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as u32,
+                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as u32,
                 ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
-                ringPos_BodyShortTrailingIdx: historyLen % cap_BodyShortTrailingIdx as usize,
-                ringCap_BodyShortTrailingIdx: cap_BodyShortTrailingIdx as usize,
-                ringLag_BodyShortTrailingIdx: capLag_BodyShortTrailingIdx as usize,
+                ringPos_BodyShortTrailingIdx: (historyLen % cap_BodyShortTrailingIdx as usize) as u32,
+                ringCap_BodyShortTrailingIdx: cap_BodyShortTrailingIdx as u32,
+                ringLag_BodyShortTrailingIdx: capLag_BodyShortTrailingIdx as u32,
                 ring_BodyShortTrailingIdx_derived: ring_BodyShortTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlmatholdStream { cs_body_long: self.candle_settings.body_long, cs_body_short: self.candle_settings.body_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlmatholdStream { cs_body_long: self.candle_settings.body_long, cs_body_short: self.candle_settings.body_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -2488,16 +2488,16 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 lag3_inClose: inClose[historyLen - 3],
                 lag4_inClose: inClose[historyLen - 4],
-                ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
-                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
+                ringPos_BodyLongTrailingIdx: (historyLen % cap_BodyLongTrailingIdx as usize) as u32,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as u32,
+                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as u32,
                 ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
-                ringPos_BodyShortTrailingIdx: historyLen % cap_BodyShortTrailingIdx as usize,
-                ringCap_BodyShortTrailingIdx: cap_BodyShortTrailingIdx as usize,
-                ringLag_BodyShortTrailingIdx: capLag_BodyShortTrailingIdx as usize,
+                ringPos_BodyShortTrailingIdx: (historyLen % cap_BodyShortTrailingIdx as usize) as u32,
+                ringCap_BodyShortTrailingIdx: cap_BodyShortTrailingIdx as u32,
+                ringLag_BodyShortTrailingIdx: capLag_BodyShortTrailingIdx as u32,
                 ring_BodyShortTrailingIdx_derived: ring_BodyShortTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlmatholdStream { cs_body_long: self.candle_settings.body_long, cs_body_short: self.candle_settings.body_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlmatholdStream { cs_body_long: self.candle_settings.body_long, cs_body_short: self.candle_settings.body_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -3057,16 +3057,16 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 lag3_inClose: inClose[historyLen - 3],
                 lag4_inClose: inClose[historyLen - 4],
-                ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
-                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
+                ringPos_BodyLongTrailingIdx: (historyLen % cap_BodyLongTrailingIdx as usize) as u32,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as u32,
+                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as u32,
                 ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
-                ringPos_BodyShortTrailingIdx: historyLen % cap_BodyShortTrailingIdx as usize,
-                ringCap_BodyShortTrailingIdx: cap_BodyShortTrailingIdx as usize,
-                ringLag_BodyShortTrailingIdx: capLag_BodyShortTrailingIdx as usize,
+                ringPos_BodyShortTrailingIdx: (historyLen % cap_BodyShortTrailingIdx as usize) as u32,
+                ringCap_BodyShortTrailingIdx: cap_BodyShortTrailingIdx as u32,
+                ringLag_BodyShortTrailingIdx: capLag_BodyShortTrailingIdx as u32,
                 ring_BodyShortTrailingIdx_derived: ring_BodyShortTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlmatholdStream { cs_body_long: self.candle_settings.body_long, cs_body_short: self.candle_settings.body_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlmatholdStream { cs_body_long: self.candle_settings.body_long, cs_body_short: self.candle_settings.body_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -3580,16 +3580,16 @@ impl Core {
                 lag2_inClose: inClose[historyLen - 2],
                 lag3_inClose: inClose[historyLen - 3],
                 lag4_inClose: inClose[historyLen - 4],
-                ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
-                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
+                ringPos_BodyLongTrailingIdx: (historyLen % cap_BodyLongTrailingIdx as usize) as u32,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as u32,
+                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as u32,
                 ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
-                ringPos_BodyShortTrailingIdx: historyLen % cap_BodyShortTrailingIdx as usize,
-                ringCap_BodyShortTrailingIdx: cap_BodyShortTrailingIdx as usize,
-                ringLag_BodyShortTrailingIdx: capLag_BodyShortTrailingIdx as usize,
+                ringPos_BodyShortTrailingIdx: (historyLen % cap_BodyShortTrailingIdx as usize) as u32,
+                ringCap_BodyShortTrailingIdx: cap_BodyShortTrailingIdx as u32,
+                ringLag_BodyShortTrailingIdx: capLag_BodyShortTrailingIdx as u32,
                 ring_BodyShortTrailingIdx_derived: ring_BodyShortTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlmatholdStream { cs_body_long: self.candle_settings.body_long, cs_body_short: self.candle_settings.body_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlmatholdStream { cs_body_long: self.candle_settings.body_long, cs_body_short: self.candle_settings.body_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -3736,7 +3736,7 @@ impl CdlmatholdStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CDLMATHOLD_Update")]
     pub fn update(&mut self, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> Result<i32, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -3830,7 +3830,7 @@ impl CdlmatholdStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CDLMATHOLD_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -3848,7 +3848,7 @@ impl CdlmatholdStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CDLMATHOLD_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

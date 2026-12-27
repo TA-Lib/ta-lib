@@ -264,7 +264,7 @@ impl Core {
 pub struct SumStream {
     state: SumStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -272,18 +272,18 @@ pub struct SumStream {
 #[derive(Debug, Clone)]
 struct SumStreamState {
     periodTotal: f64,
-    ringPos_trailingIdx: usize,
-    cur_outReal: f64,
-    ringCap_trailingIdx: usize,
     ring_trailingIdx_inReal: Box<[f64]>,
+    cur_outReal: f64,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct SumStreamState {
     periodTotal: f64,
-    ringPos_trailingIdx: usize,
-    ringCap_trailingIdx: usize,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
     ring_trailingIdx_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -297,17 +297,17 @@ impl Core {
         let mut ringCapL_trailingIdx: usize = 0_usize;
         sp.periodTotal += inReal;
         tempReal = sp.periodTotal;
-        sp.periodTotal -= sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+        sp.periodTotal -= sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize];
         *outReal = tempReal;
         sp.cur_outReal = *outReal;
-        ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-        ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+        ringCapL_trailingIdx = sp.ringCap_trailingIdx as usize;
+        ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;
         sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
         ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
         if ringPosL_trailingIdx >= ringCapL_trailingIdx {
             ringPosL_trailingIdx = 0;
         }
-        sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        sp.ringPos_trailingIdx = ringPosL_trailingIdx as u32;
         *outReal
     }
 
@@ -389,11 +389,11 @@ impl Core {
         let state = SumStreamState {
             periodTotal,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            ringPos_trailingIdx: 0_usize,
-            ringCap_trailingIdx: cap_trailingIdx as usize,
+            ringPos_trailingIdx: 0,
+            ringCap_trailingIdx: cap_trailingIdx as u32,
             ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
         };
-        Ok(SumStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(SumStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::sum_open`] (composition seam).
@@ -519,7 +519,7 @@ impl SumStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_SUM_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -587,7 +587,7 @@ impl SumStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_SUM_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -605,7 +605,7 @@ impl SumStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_SUM_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

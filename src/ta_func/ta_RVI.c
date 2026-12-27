@@ -734,7 +734,6 @@ TA_RetCode TA_S_RVI( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_RVI_Stream {
-   double lag1_inReal;
    /* The bars this handle has an output for (see TA_RVI_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -863,7 +862,6 @@ static TA_FMA_STEP_INLINE void TA_RVI_StepImpl( struct TA_RVI_Stream *sp, double
    *outReal= (total == 0.0) ? 50.0 : 100.0 * (sp->prevUp / total);
    sp->today += 1;
    sp->cur_outReal = *outReal;
-   sp->lag1_inReal = inReal;
 }
 
 static TA_FMA_STEP_INLINE TA_RetCode TA_RVI_OpenImpl( struct TA_RVI_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int optInStdDevPeriod, int *outBegIdx, int *outNBElement, double outReal[], int outStride )
@@ -1245,7 +1243,6 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_RVI_OpenImpl( struct TA_RVI_Stream **str
            sp->x_inReal[fillJ & sp->xMask] = inReal[fillJ];
         }
       }
-      sp->lag1_inReal = inReal[historyLen - 1];
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];

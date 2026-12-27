@@ -326,25 +326,25 @@ type CDLDARKCLOUDCOVERStream struct {
 	lag1_inHigh                      float64
 	lag1_inLow                       float64
 	lag1_inClose                     float64
-	outRangeBegIdx                   int
-	outRangeCount                    int
+	outRangeBegIdx                   int32
+	outRangeCount                    int32
 	optInPenetration                 float64
 	BodyLongPeriodTotal              float64
 	ringPos_BodyLongTrailingIdx      int32
 	ringCap_BodyLongTrailingIdx      int32
 	ringLag_BodyLongTrailingIdx      int32
+	cur_outInteger                   int32
 	ring_BodyLongTrailingIdx_derived []float64
 	cs_BodyLong_rangeType            int32
 	cs_BodyLong_avgPeriod            int32
 	cs_BodyLong_factor               float64
-	cur_outInteger                   int32
 }
 
 // OutRange returns the bars the stream has a value for, as
 // [Core.CDLDARKCLOUDCOVER] reports them over the same bars; each Update and
 // each Advance adds one to NBElement.
 func (sp *CDLDARKCLOUDCOVERStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -930,8 +930,8 @@ func (c *Core) cdldarkcloudcoverOpenAndFillInternal(inOpen, inHigh, inLow, inClo
 	if retCode := c.cdldarkcloudcoverOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -942,8 +942,8 @@ func (c *Core) cdldarkcloudcoverOpenInternal(inOpen, inHigh, inLow, inClose []fl
 	if retCode := c.cdldarkcloudcoverOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

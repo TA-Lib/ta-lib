@@ -396,7 +396,7 @@ impl Core {
 pub struct ZigzagStream {
     state: ZigzagStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -405,12 +405,12 @@ pub struct ZigzagStream {
 struct ZigzagStreamState {
     up: f64,
     dn: f64,
-    barsSincePivot: usize,
-    pivot: f64,
-    barIdx: usize,
-    cur_outZigZag: f64,
     optInMinTrendLength: i32,
+    barsSincePivot: u32,
+    pivot: f64,
     trend: i32,
+    barIdx: u32,
+    cur_outZigZag: f64,
     cur_outTrend: i32,
     cur_outPivotIdx: i32,
 }
@@ -420,8 +420,8 @@ struct ZigzagStreamState {
 struct ZigzagStreamState {
     optInMinTrendLength: i32,
     trend: i32,
-    barsSincePivot: usize,
-    barIdx: usize,
+    barsSincePivot: u32,
+    barIdx: u32,
     up: f64,
     dn: f64,
     pivot: f64,
@@ -441,15 +441,15 @@ impl Core {
         let mut isExt: usize = 0_usize;
         // The pivot's bar is barIdx - barsSincePivot. Both are carried: a stream
         // has no cursor to read a bar number from.
-        sp.barsSincePivot = sp.barsSincePivot + 1;
-        sp.barIdx = sp.barIdx + 1;
+        sp.barsSincePivot = ((sp.barsSincePivot as usize) + 1) as u32;
+        sp.barIdx = ((sp.barIdx as usize) + 1) as u32;
         // Reversal is tested BEFORE extension. On an outside bar that both makes
         // a new extreme and clears the threshold, the leg reverses and the old
         // pivot stays where it was; testing extension first would move the pivot
         // and lose the reversal, which is a whole leg of difference rather than a
         // rounding.
         if sp.trend == -1 {
-            if inHigh >= sp.pivot * sp.up && sp.barsSincePivot >= (sp.optInMinTrendLength as usize) {
+            if inHigh >= sp.pivot * sp.up && (sp.barsSincePivot as usize) >= (sp.optInMinTrendLength as usize) {
                 sp.trend = 1;
                 sp.pivot = inHigh;
                 sp.barsSincePivot = 0;
@@ -461,20 +461,20 @@ impl Core {
                 // on a share of the bars no predictor follows.
                 isExt = if inLow <= sp.pivot { 1 } else { 0 };
                 sp.pivot = if sp.pivot < inLow { sp.pivot } else { inLow };
-                sp.barsSincePivot = sp.barsSincePivot - isExt * sp.barsSincePivot;
+                sp.barsSincePivot = ((sp.barsSincePivot as usize) - isExt * (sp.barsSincePivot as usize)) as u32;
             }
-        } else if inLow <= sp.pivot * sp.dn && sp.barsSincePivot >= (sp.optInMinTrendLength as usize) {
+        } else if inLow <= sp.pivot * sp.dn && (sp.barsSincePivot as usize) >= (sp.optInMinTrendLength as usize) {
             sp.trend = -1;
             sp.pivot = inLow;
             sp.barsSincePivot = 0;
         } else {
             isExt = if inHigh >= sp.pivot { 1 } else { 0 };
             sp.pivot = if sp.pivot > inHigh { sp.pivot } else { inHigh };
-            sp.barsSincePivot = sp.barsSincePivot - isExt * sp.barsSincePivot;
+            sp.barsSincePivot = ((sp.barsSincePivot as usize) - isExt * (sp.barsSincePivot as usize)) as u32;
         }
         *outZigZag = sp.pivot;
         *outTrend = sp.trend as i32;
-        *outPivotIdx = (sp.barIdx - sp.barsSincePivot) as i32;
+        *outPivotIdx = ((sp.barIdx as usize) - (sp.barsSincePivot as usize)) as i32;
         sp.cur_outZigZag = *outZigZag;
         sp.cur_outTrend = *outTrend;
         sp.cur_outPivotIdx = *outPivotIdx;
@@ -596,8 +596,8 @@ impl Core {
         let state = ZigzagStreamState {
             optInMinTrendLength,
             trend,
-            barsSincePivot,
-            barIdx,
+            barsSincePivot: barsSincePivot as u32,
+            barIdx: barIdx as u32,
             up,
             dn,
             pivot,
@@ -605,7 +605,7 @@ impl Core {
             cur_outTrend: outTrend[(*outNBElement - 1) * outStride],
             cur_outPivotIdx: outPivotIdx[(*outNBElement - 1) * outStride],
         };
-        Ok(ZigzagStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(ZigzagStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::zigzag_open`] (composition seam).
@@ -756,7 +756,7 @@ impl ZigzagStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_ZIGZAG_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64) -> Result<(f64, i32, i32), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() {
@@ -793,8 +793,8 @@ impl ZigzagStream {
             let outTrend = &mut outTrend;
             let outPivotIdx = &mut outPivotIdx;
             let mut isExt: usize = 0_usize;
-            let mut barIdx = sp.barIdx;
-            let mut barsSincePivot = sp.barsSincePivot;
+            let mut barIdx = sp.barIdx as usize;
+            let mut barsSincePivot = sp.barsSincePivot as usize;
             let mut pivot = sp.pivot;
             let mut trend = sp.trend;
             // The pivot's bar is barIdx - barsSincePivot. Both are carried: a stream
@@ -864,7 +864,7 @@ impl ZigzagStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_ZIGZAG_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -882,7 +882,7 @@ impl ZigzagStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_ZIGZAG_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

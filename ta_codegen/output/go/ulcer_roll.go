@@ -230,25 +230,25 @@ func (c *Core) ULCER_ROLL(startIdx, endIdx int, inReal []float64, optInTimePerio
 //
 // A stream belongs to one goroutine; [ULCER_ROLLStream.Clone] forks it.
 type ULCER_ROLLStream struct {
-	optInTimePeriod   int32
 	highest           float64
 	highestAge        int32
 	sqDrawdown_Idx    int32
 	maxIdx_sqDrawdown int32
 	winPos_i          int32
 	winCap_i          int32
+	optInTimePeriod   int32
 	win_i_inReal      []float64
 	cb_sqDrawdown     []float64
 	cur_outReal       float64
-	outRangeBegIdx    int
-	outRangeCount     int
+	outRangeBegIdx    int32
+	outRangeCount     int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.ULCER_ROLL]
 // reports them over the same bars; each Update and each Advance adds one to
 // NBElement.
 func (sp *ULCER_ROLLStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -573,8 +573,8 @@ func (c *Core) ulcerRollOpenAndFillInternal(inReal []float64, startIdx, optInTim
 	if retCode := c.ulcerRollOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -585,8 +585,8 @@ func (c *Core) ulcerRollOpenInternal(inReal []float64, startIdx, optInTimePeriod
 	if retCode := c.ulcerRollOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

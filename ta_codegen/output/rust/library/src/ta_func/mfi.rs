@@ -447,7 +447,7 @@ impl Core {
 pub struct MfiStream {
     state: MfiStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -455,15 +455,15 @@ pub struct MfiStream {
 #[derive(Debug, Clone)]
 struct MfiStreamState {
     posSumMF: f64,
-    nullRun: usize,
-    negSumMF: f64,
-    mflow_Idx: usize,
-    prevValue: f64,
-    maxIdx_mflow: usize,
-    cur_outReal: f64,
     cb_mflow_positive: Box<[f64]>,
+    negSumMF: f64,
     cb_mflow_negative: Box<[f64]>,
+    prevValue: f64,
     optInTimePeriod: i32,
+    nullRun: u32,
+    cur_outReal: f64,
+    mflow_Idx: u32,
+    maxIdx_mflow: u32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -473,9 +473,9 @@ struct MfiStreamState {
     posSumMF: f64,
     negSumMF: f64,
     prevValue: f64,
-    nullRun: usize,
-    mflow_Idx: usize,
-    maxIdx_mflow: usize,
+    nullRun: u32,
+    mflow_Idx: u32,
+    maxIdx_mflow: u32,
     cb_mflow_positive: Box<[f64]>,
     cb_mflow_negative: Box<[f64]>,
     cur_outReal: f64,
@@ -492,8 +492,8 @@ impl Core {
         let mut posFlow: f64 = 0.0_f64;
         let mut negFlow: f64 = 0.0_f64;
         let mut posClamped: f64 = 0.0_f64;
-        sp.posSumMF -= sp.cb_mflow_positive[sp.mflow_Idx];
-        sp.negSumMF -= sp.cb_mflow_negative[sp.mflow_Idx];
+        sp.posSumMF -= sp.cb_mflow_positive[sp.mflow_Idx as usize];
+        sp.negSumMF -= sp.cb_mflow_negative[sp.mflow_Idx as usize];
         tempValue1 = (inHigh + inLow + inClose) / 3.0;
         tempValue2 = tempValue1 - sp.prevValue;
         // Dead-zone scaled to the two typical prices being compared (issue #107).
@@ -504,14 +504,14 @@ impl Core {
         moneyFlow = if tempValue2.abs() <= 1e-14 * tempValue3 { 0.0 } else { tempValue1 };
         posFlow = if tempValue2 < 0.0 { 0.0 } else { moneyFlow };
         negFlow = f64::from_bits(f64::to_bits(0.0) ^ f64::to_bits(moneyFlow) ^ f64::to_bits(posFlow));
-        sp.cb_mflow_positive[sp.mflow_Idx] = posFlow;
-        sp.cb_mflow_negative[sp.mflow_Idx] = negFlow;
+        sp.cb_mflow_positive[sp.mflow_Idx as usize] = posFlow;
+        sp.cb_mflow_negative[sp.mflow_Idx as usize] = negFlow;
         sp.posSumMF += posFlow;
         sp.negSumMF += negFlow;
-        sp.nullRun = if moneyFlow == 0.0 { sp.nullRun + 1 } else { 0 };
-        if sp.nullRun >= (sp.optInTimePeriod as usize) {
+        sp.nullRun = (if moneyFlow == 0.0 { (sp.nullRun as usize) + 1 } else { 0 }) as u32;
+        if (sp.nullRun as usize) >= (sp.optInTimePeriod as usize) {
             unlikely_arm();
-            sp.nullRun = sp.optInTimePeriod as usize;
+            sp.nullRun = (sp.optInTimePeriod as usize) as u32;
             sp.posSumMF = 0.0;
             sp.negSumMF = 0.0;
         }
@@ -519,12 +519,12 @@ impl Core {
         posClamped = if sp.posSumMF < 0.0 { 0.0 } else { (if sp.posSumMF > tempValue1 { tempValue1 } else { sp.posSumMF }) };
         if tempValue1 <= 0.0 {
             unlikely_arm();
-            *outReal = if sp.nullRun >= (sp.optInTimePeriod as usize) { 50.0 } else { 0.0 };
+            *outReal = if (sp.nullRun as usize) >= (sp.optInTimePeriod as usize) { 50.0 } else { 0.0 };
         } else {
             *outReal = 100.0 * (posClamped / tempValue1);
         }
-        sp.mflow_Idx = sp.mflow_Idx + 1;
-        if sp.mflow_Idx > sp.maxIdx_mflow {
+        sp.mflow_Idx = ((sp.mflow_Idx as usize) + 1) as u32;
+        if (sp.mflow_Idx as usize) > (sp.maxIdx_mflow as usize) {
             sp.mflow_Idx = 0;
         }
         sp.cur_outReal = *outReal;
@@ -717,14 +717,14 @@ impl Core {
             posSumMF,
             negSumMF,
             prevValue,
-            nullRun,
-            mflow_Idx,
-            maxIdx_mflow,
+            nullRun: nullRun as u32,
+            mflow_Idx: mflow_Idx as u32,
+            maxIdx_mflow: maxIdx_mflow as u32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             cb_mflow_positive: mflow_positive.into_boxed_slice(),
             cb_mflow_negative: mflow_negative.into_boxed_slice(),
         };
-        Ok(MfiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(MfiStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::mfi_open`] (composition seam).
@@ -871,7 +871,7 @@ impl MfiStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_MFI_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64, inVolume: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() || !inVolume.is_finite() {
@@ -912,11 +912,11 @@ impl MfiStream {
             let mut negFlow: f64 = 0.0_f64;
             let mut posClamped: f64 = 0.0_f64;
             let mut negSumMF = sp.negSumMF;
-            let mut nullRun = sp.nullRun;
+            let mut nullRun = sp.nullRun as usize;
             let mut posSumMF = sp.posSumMF;
             let prevValue = sp.prevValue;
-            posSumMF -= sp.cb_mflow_positive[sp.mflow_Idx];
-            negSumMF -= sp.cb_mflow_negative[sp.mflow_Idx];
+            posSumMF -= sp.cb_mflow_positive[sp.mflow_Idx as usize];
+            negSumMF -= sp.cb_mflow_negative[sp.mflow_Idx as usize];
             tempValue1 = (inHigh + inLow + inClose) / 3.0;
             tempValue2 = tempValue1 - prevValue;
             // Dead-zone scaled to the two typical prices being compared (issue #107).
@@ -972,7 +972,7 @@ impl MfiStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_MFI_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -990,7 +990,7 @@ impl MfiStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_MFI_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

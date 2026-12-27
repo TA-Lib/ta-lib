@@ -505,8 +505,8 @@ func (c *Core) CG(startIdx, endIdx int, inReal []float64, optInTimePeriod int, o
 type CGStream struct {
 	width                   float64
 	ylim                    float64
-	outRangeBegIdx          int
-	outRangeCount           int
+	outRangeBegIdx          int32
+	outRangeCount           int32
 	lookbackTotal           int32
 	limbs                   int32
 	stickyBars              int32
@@ -534,16 +534,16 @@ type CGStream struct {
 	ringPos_trailingIdx     int32
 	ringCap_trailingIdx     int32
 	ring_trailingIdx_inReal []float64
+	win_j_inReal            []float64
 	winPos_j                int32
 	winCap_j                int32
-	win_j_inReal            []float64
 	cur_outReal             float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CG] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *CGStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -1818,8 +1818,8 @@ func (c *Core) cgOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod
 	if retCode := c.cgOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -1830,8 +1830,8 @@ func (c *Core) cgOpenInternal(inReal []float64, startIdx, optInTimePeriod int32)
 	if retCode := c.cgOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

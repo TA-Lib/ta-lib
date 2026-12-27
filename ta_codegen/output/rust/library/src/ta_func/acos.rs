@@ -218,7 +218,7 @@ impl Core {
 pub struct AcosStream {
     state: AcosStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
@@ -273,7 +273,7 @@ impl Core {
         let state = AcosStreamState {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
         };
-        Ok(AcosStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(AcosStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::acos_open`] (composition seam).
@@ -286,7 +286,7 @@ impl Core {
         let lastIdx = if startIdx + 1 < inReal.len() { inReal.len() - 1 } else { startIdx };
         let mut handle = self.acos_open_impl(inReal, lastIdx, &mut dummyBegIdx, &mut dummyNBElement, &mut sink_outReal, 0)?;
         let begIdx = startIdx.max(self.acos_lookback()?);
-        handle.out = OutRange { beg_idx: begIdx, count: inReal.len() - begIdx };
+        handle.out = HeldRange::new(begIdx, inReal.len() - begIdx);
         Ok((handle, sink_outReal[0]))
     }
 
@@ -398,7 +398,7 @@ impl AcosStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_ACOS_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -461,7 +461,7 @@ impl AcosStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_ACOS_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -479,7 +479,7 @@ impl AcosStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_ACOS_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

@@ -770,10 +770,10 @@ impl Core {
 pub struct WavetrendStream {
     state: WavetrendStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
     /// The first `out.count` `update` cannot take its fast path at: the step
     /// to it lands on a re-sum, or it is the ceiling.
-    next_event: usize,
+    next_event: u32,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -781,26 +781,27 @@ pub struct WavetrendStream {
 #[derive(Debug, Clone)]
 struct WavetrendStreamState {
     prevAp: f64,
-    wtBuffer_Idx: usize,
+    cb_wtBuffer: Box<[f64]>,
     k1: f64,
     beta1: f64,
     k2: f64,
     beta2: f64,
     devScale: f64,
-    maxIdx_wtBuffer: usize,
+    optInSignalPeriod: i32,
+    wtBuffer_Idx: u32,
     wt1Sum: f64,
-    resumIntervalMask: usize,
+    resumIntervalMask: u32,
+    advancedCount: u32,
     esa: f64,
-    advancedCount: usize,
+    maxIdx_wtBuffer: u32,
     d: f64,
-    cb_wtBuffer: Box<[f64]>,
-    prevEsa: f64,
     _pad0: u64,
-    sumSignal: f64,
+    prevEsa: f64,
     _pad1: u64,
+    sumSignal: f64,
+    _pad2: u64,
     cur_outWT1: f64,
     cur_outWT2: f64,
-    optInSignalPeriod: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -818,10 +819,10 @@ struct WavetrendStreamState {
     prevAp: f64,
     prevEsa: f64,
     sumSignal: f64,
-    wtBuffer_Idx: usize,
-    maxIdx_wtBuffer: usize,
-    resumIntervalMask: usize,
-    advancedCount: usize,
+    wtBuffer_Idx: u32,
+    maxIdx_wtBuffer: u32,
+    resumIntervalMask: u32,
+    advancedCount: u32,
     cb_wtBuffer: Box<[f64]>,
     cur_outWT1: f64,
     cur_outWT2: f64,
@@ -837,11 +838,11 @@ impl Core {
         let mut t2: f64 = 0.0_f64;
         let mut t3: f64 = 0.0_f64;
         let mut j: usize = 0_usize;
-        t0 = sp.cb_wtBuffer[sp.wtBuffer_Idx];
+        t0 = sp.cb_wtBuffer[sp.wtBuffer_Idx as usize];
         t1 = 0.0;
         t2 = 0.0;
         t3 = 0.0;
-        j = sp.wtBuffer_Idx + 1;
+        j = (sp.wtBuffer_Idx as usize) + 1;
         while j + 3 < (sp.optInSignalPeriod as usize) {
             t1 += sp.cb_wtBuffer[j];
             t2 += sp.cb_wtBuffer[j + 1];
@@ -859,7 +860,7 @@ impl Core {
             t3 += sp.cb_wtBuffer[j + 2];
         }
         // for( j = ((sp.optInSignalPeriod) as usize) - sp.wtBuffer_Idx & 3; j > 0; j -= 1 )
-        j = (sp.optInSignalPeriod as usize) - sp.wtBuffer_Idx & 3;
+        j = (sp.optInSignalPeriod as usize) - (sp.wtBuffer_Idx as usize) & 3;
         while j > 0 {
             tempReal = t0;
             t0 = t1;
@@ -869,8 +870,8 @@ impl Core {
             j -= 1;
         }
         j = 0;
-        if j + 3 < sp.wtBuffer_Idx {
-            let _rn = (sp.wtBuffer_Idx - j) / 4 * 4;
+        if j + 3 < (sp.wtBuffer_Idx as usize) {
+            let _rn = ((sp.wtBuffer_Idx as usize) - j) / 4 * 4;
             for _rq in sp.cb_wtBuffer[j..j + _rn].chunks_exact(4) {
                 t0 += _rq[0];
                 t1 += _rq[1];
@@ -879,17 +880,17 @@ impl Core {
             }
             j += _rn;
         }
-        if j < sp.wtBuffer_Idx {
+        if j < (sp.wtBuffer_Idx as usize) {
             t0 += sp.cb_wtBuffer[j];
         }
-        if j + 1 < sp.wtBuffer_Idx {
+        if j + 1 < (sp.wtBuffer_Idx as usize) {
             t1 += sp.cb_wtBuffer[j + 1];
         }
-        if j + 2 < sp.wtBuffer_Idx {
+        if j + 2 < (sp.wtBuffer_Idx as usize) {
             t2 += sp.cb_wtBuffer[j + 2];
         }
         // for( j = sp.wtBuffer_Idx & 3; j > 0; j -= 1 )
-        j = sp.wtBuffer_Idx & 3;
+        j = (sp.wtBuffer_Idx as usize) & 3;
         while j > 0 {
             tempReal = t0;
             t0 = t1;
@@ -930,13 +931,13 @@ impl Core {
         }
         sp.wt1Sum = fmadd!(sp.beta2, sp.wt1Sum, ci);
         wt1 = sp.k2 * sp.wt1Sum;
-        sum = sp.sumSignal + (wt1 - sp.cb_wtBuffer[sp.wtBuffer_Idx]);
+        sum = sp.sumSignal + (wt1 - sp.cb_wtBuffer[sp.wtBuffer_Idx as usize]);
         sp.sumSignal = sum;
-        sp.cb_wtBuffer[sp.wtBuffer_Idx] = wt1;
+        sp.cb_wtBuffer[sp.wtBuffer_Idx as usize] = wt1;
         *outWT1 = wt1;
         *outWT2 = if sp.optInSignalPeriod == 1 { wt1 } else { sum / (sp.optInSignalPeriod as f64) };
-        sp.wtBuffer_Idx = sp.wtBuffer_Idx + 1;
-        if sp.wtBuffer_Idx > sp.maxIdx_wtBuffer {
+        sp.wtBuffer_Idx = ((sp.wtBuffer_Idx as usize) + 1) as u32;
+        if (sp.wtBuffer_Idx as usize) > (sp.maxIdx_wtBuffer as usize) {
             sp.wtBuffer_Idx = 0;
         }
         sp.prevAp = ap;
@@ -1326,9 +1327,9 @@ impl Core {
             prevAp,
             prevEsa,
             sumSignal,
-            wtBuffer_Idx,
-            maxIdx_wtBuffer,
-            resumIntervalMask: resumInterval - 1,
+            wtBuffer_Idx: wtBuffer_Idx as u32,
+            maxIdx_wtBuffer: maxIdx_wtBuffer as u32,
+            resumIntervalMask: (resumInterval - 1) as u32,
             advancedCount: 0,
             cur_outWT1: outWT1[(*outNBElement - 1) * outStride],
             cur_outWT2: outWT2[(*outNBElement - 1) * outStride],
@@ -1337,6 +1338,8 @@ impl Core {
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]
             _pad1: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad2: 0,
         };
         Ok(WavetrendStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }
@@ -1567,7 +1570,7 @@ impl WavetrendStream {
             }
             wt1Sum = fmadd!(sp.beta2, wt1Sum, ci);
             wt1 = sp.k2 * wt1Sum;
-            sum = sumSignal + (wt1 - sp.cb_wtBuffer[sp.wtBuffer_Idx]);
+            sum = sumSignal + (wt1 - sp.cb_wtBuffer[sp.wtBuffer_Idx as usize]);
             *outWT1 = wt1;
             *outWT2 = if sp.optInSignalPeriod == 1 { wt1 } else { sum / (sp.optInSignalPeriod as f64) };
         }
@@ -1601,7 +1604,7 @@ impl WavetrendStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_WAVETREND_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1619,19 +1622,19 @@ impl WavetrendStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_WAVETREND_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
         self.state.advancedCount += 1;
-        if self.out.beg_idx + self.next_event <= Core::INDEX_MAX {
+        if self.out.beg_idx + self.next_event <= (Core::INDEX_MAX as u32) {
             self.next_event += 1;
         }
         Ok(())
     }
 
     fn with_next_event(state: WavetrendStreamState, out: OutRange) -> WavetrendStream {
-        let mut s = WavetrendStream { state, out, next_event: 0 };
+        let mut s = WavetrendStream { state, out: HeldRange::new(out.beg_idx, out.count), next_event: 0 };
         s.run_events();
         s
     }
@@ -1639,7 +1642,7 @@ impl WavetrendStream {
     #[cold]
     #[inline(never)]
     fn run_events(&mut self) {
-        let mut next_event = Core::INDEX_MAX + 1 - self.out.beg_idx;
+        let mut next_event = (Core::INDEX_MAX as u32) + 1 - self.out.beg_idx;
         if self.out.count - self.state.advancedCount & self.state.resumIntervalMask == 0 {
             self.state.sumSignal = Core::wavetrend_refresh(&self.state);
         }
@@ -1653,7 +1656,7 @@ impl WavetrendStream {
     #[cold]
     #[inline(never)]
     fn update_event(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> ((f64, f64), RetCode) {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return ((0.0, 0.0), RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {

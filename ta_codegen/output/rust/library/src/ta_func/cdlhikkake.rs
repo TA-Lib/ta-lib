@@ -339,7 +339,7 @@ impl Core {
 pub struct CdlhikkakeStream {
     state: CdlhikkakeStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -347,25 +347,23 @@ pub struct CdlhikkakeStream {
 #[derive(Debug, Clone)]
 struct CdlhikkakeStreamState {
     savedHigh: f64,
-    cd: usize,
-    savedLow: f64,
-    _pad0: u64,
-    lag1_inHigh: f64,
-    _pad1: u64,
-    lag2_inHigh: f64,
-    _pad2: u64,
-    lag1_inLow: f64,
-    _pad3: u64,
-    lag2_inLow: f64,
     patternResult: i32,
+    savedLow: f64,
+    cd: u32,
+    lag1_inHigh: f64,
     cur_outInteger: i32,
+    lag2_inHigh: f64,
+    _pad0: u64,
+    lag1_inLow: f64,
+    _pad1: u64,
+    lag2_inLow: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CdlhikkakeStreamState {
     patternResult: i32,
-    cd: usize,
+    cd: u32,
     savedHigh: f64,
     savedLow: f64,
     lag1_inHigh: f64,
@@ -533,7 +531,7 @@ impl Core {
         // Capture the live batch state into the handle.
         let state = CdlhikkakeStreamState {
             patternResult,
-            cd,
+            cd: cd as u32,
             savedHigh,
             savedLow,
             cur_outInteger: outInteger[(*outNBElement - 1) * outStride],
@@ -545,12 +543,8 @@ impl Core {
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]
             _pad1: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad2: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad3: 0,
         };
-        Ok(CdlhikkakeStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(CdlhikkakeStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::cdlhikkake_open`] (composition seam).
@@ -696,7 +690,7 @@ impl CdlhikkakeStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CDLHIKKAKE_Update")]
     pub fn update(&mut self, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> Result<i32, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -728,7 +722,7 @@ impl CdlhikkakeStream {
         {
             let sp = &self.state;
             let outInteger = &mut outInteger;
-            let cd = sp.cd;
+            let cd = sp.cd as usize;
             let mut patternResult = sp.patternResult;
             let savedHigh = sp.savedHigh;
             let savedLow = sp.savedLow;
@@ -782,7 +776,7 @@ impl CdlhikkakeStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CDLHIKKAKE_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -800,7 +794,7 @@ impl CdlhikkakeStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CDLHIKKAKE_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

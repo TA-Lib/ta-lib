@@ -386,8 +386,8 @@ func (c *Core) MINUS_DI(startIdx, endIdx int, inHigh, inLow, inClose []float64, 
 // A stream belongs to one goroutine; [MINUS_DIStream.Clone] forks it.
 type MINUS_DIStream struct {
 	prevClose       float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	outRangeBegIdx  int32
+	outRangeCount   int32
 	optInTimePeriod int32
 	prevHigh        float64
 	prevLow         float64
@@ -401,7 +401,7 @@ type MINUS_DIStream struct {
 // reports them over the same bars; each Update and each Advance adds one to
 // NBElement.
 func (sp *MINUS_DIStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -860,8 +860,8 @@ func (c *Core) minusDiOpenAndFillInternal(inHigh, inLow, inClose []float64, star
 	if retCode := c.minusDiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -872,8 +872,8 @@ func (c *Core) minusDiOpenInternal(inHigh, inLow, inClose []float64, startIdx, o
 	if retCode := c.minusDiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

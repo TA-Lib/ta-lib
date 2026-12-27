@@ -305,15 +305,15 @@ type MINMAXStream struct {
 	x_inReal       []float64
 	cur_outMin     float64
 	cur_outMax     float64
-	outRangeBegIdx int
-	outRangeCount  int
+	outRangeBegIdx int32
+	outRangeCount  int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.MINMAX]
 // reports them over the same bars; each Update and each Advance adds one to
 // NBElement.
 func (sp *MINMAXStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -659,8 +659,8 @@ func (c *Core) minmaxOpenAndFillInternal(inReal []float64, startIdx, optInTimePe
 	if retCode := c.minmaxOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outMin, outMax, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -672,8 +672,8 @@ func (c *Core) minmaxOpenInternal(inReal []float64, startIdx, optInTimePeriod in
 	if retCode := c.minmaxOpenImpl(sp, inReal, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outMin[:], sink_outMax[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

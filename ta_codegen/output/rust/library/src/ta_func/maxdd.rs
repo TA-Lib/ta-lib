@@ -484,14 +484,14 @@ impl Core {
 pub struct MaxddStream {
     state: MaxddStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
 struct MaxddStreamState {
     optInTimePeriod: i32,
-    winPos_i: usize,
-    winCap_i: usize,
+    winPos_i: u32,
+    winCap_i: u32,
     win_i_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -506,14 +506,14 @@ impl Core {
         let mut drawdown: f64 = 0.0_f64;
         let mut maxDrawdown: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
-        sp.win_i_inReal[sp.winPos_i] = inReal;
+        sp.win_i_inReal[sp.winPos_i as usize] = inReal;
         peak = 0.0;
         trough = 0.0;
         maxDrawdown = 0.0;
         // for( i = (sp.optInTimePeriod) as usize; { let _v = i; i = i.wrapping_sub(1); _v } != 0;  )
         i = sp.optInTimePeriod as usize;
         while { let _v = i; i = i.wrapping_sub(1); _v } != 0 {
-            value = sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize];
+            value = sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
             if i == ((sp.optInTimePeriod - 1) as usize) || value > peak {
                 if peak > 0.0 {
                     drawdown = (peak - trough) / peak;
@@ -531,8 +531,8 @@ impl Core {
         }
         *outReal = 100.0 * maxDrawdown;
         sp.cur_outReal = *outReal;
-        sp.winPos_i = sp.winPos_i + 1;
-        if sp.winPos_i >= sp.winCap_i {
+        sp.winPos_i = ((sp.winPos_i as usize) + 1) as u32;
+        if (sp.winPos_i as usize) >= (sp.winCap_i as usize) {
             sp.winPos_i = 0;
         }
         *outReal
@@ -623,11 +623,11 @@ impl Core {
         let state = MaxddStreamState {
             optInTimePeriod,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            winPos_i: 0_usize,
-            winCap_i: cap_i as usize,
+            winPos_i: 0,
+            winCap_i: cap_i as u32,
             win_i_inReal: win_i_inReal.into_boxed_slice(),
         };
-        Ok(MaxddStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(MaxddStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::maxdd_open`] (composition seam).
@@ -753,7 +753,7 @@ impl MaxddStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_MAXDD_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -801,7 +801,7 @@ impl MaxddStream {
             // for( i = (sp.optInTimePeriod) as usize; { let _v = i; i = i.wrapping_sub(1); _v } != 0;  )
             i = sp.optInTimePeriod as usize;
             while { let _v = i; i = i.wrapping_sub(1); _v } != 0 {
-                value = if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal0 };
+                value = if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal0 };
                 if i == ((sp.optInTimePeriod - 1) as usize) || value > peak {
                     if peak > 0.0 {
                         drawdown = (peak - trough) / peak;
@@ -849,7 +849,7 @@ impl MaxddStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_MAXDD_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -867,7 +867,7 @@ impl MaxddStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_MAXDD_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

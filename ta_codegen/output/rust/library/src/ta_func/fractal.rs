@@ -359,15 +359,15 @@ impl Core {
 pub struct FractalStream {
     state: FractalStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
 struct FractalStreamState {
     optInLeftBars: i32,
     optInRightBars: i32,
-    winPos_i: usize,
-    winCap_i: usize,
+    winPos_i: u32,
+    winCap_i: u32,
     win_i_inHigh: Box<[f64]>,
     win_i_inLow: Box<[f64]>,
     cur_outSwingHigh: i32,
@@ -387,8 +387,8 @@ impl Core {
         let mut otherLow: f64 = 0.0_f64;
         let mut tempHigh: f64 = 0.0_f64;
         let mut tempLow: f64 = 0.0_f64;
-        sp.win_i_inHigh[sp.winPos_i] = inHigh;
-        sp.win_i_inLow[sp.winPos_i] = inLow;
+        sp.win_i_inHigh[sp.winPos_i as usize] = inHigh;
+        sp.win_i_inLow[sp.winPos_i as usize] = inLow;
         pivotHigh = 0.0;
         pivotLow = 0.0;
         otherHigh = 0.0;
@@ -396,8 +396,8 @@ impl Core {
         // for( i = sp.optInLeftBars + sp.optInRightBars; i >= 0; i -= 1 )
         i = (sp.optInLeftBars + sp.optInRightBars) as usize;
         loop {
-            tempHigh = sp.win_i_inHigh[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize];
-            tempLow = sp.win_i_inLow[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize];
+            tempHigh = sp.win_i_inHigh[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
+            tempLow = sp.win_i_inLow[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
             if i == (sp.optInRightBars as usize) {
                 pivotHigh = tempHigh;
                 pivotLow = tempLow;
@@ -425,8 +425,8 @@ impl Core {
         }
         sp.cur_outSwingHigh = *outSwingHigh;
         sp.cur_outSwingLow = *outSwingLow;
-        sp.winPos_i = sp.winPos_i + 1;
-        if sp.winPos_i >= sp.winCap_i {
+        sp.winPos_i = ((sp.winPos_i as usize) + 1) as u32;
+        if (sp.winPos_i as usize) >= (sp.winCap_i as usize) {
             sp.winPos_i = 0;
         }
         (*outSwingHigh, *outSwingLow)
@@ -530,12 +530,12 @@ impl Core {
             optInRightBars,
             cur_outSwingHigh: outSwingHigh[(*outNBElement - 1) * outStride],
             cur_outSwingLow: outSwingLow[(*outNBElement - 1) * outStride],
-            winPos_i: 0_usize,
-            winCap_i: cap_i as usize,
+            winPos_i: 0,
+            winCap_i: cap_i as u32,
             win_i_inHigh: win_i_inHigh.into_boxed_slice(),
             win_i_inLow: win_i_inLow.into_boxed_slice(),
         };
-        Ok(FractalStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(FractalStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::fractal_open`] (composition seam).
@@ -677,7 +677,7 @@ impl FractalStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_FRACTAL_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64) -> Result<(i32, i32), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() {
@@ -731,8 +731,8 @@ impl FractalStream {
             // for( i = sp.optInLeftBars + sp.optInRightBars; i >= 0; i -= 1 )
             i = (sp.optInLeftBars + sp.optInRightBars) as usize;
             loop {
-                tempHigh = if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inHigh[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal0 };
-                tempLow = if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inLow[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal1 };
+                tempHigh = if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inHigh[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal0 };
+                tempLow = if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inLow[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal1 };
                 if i == (sp.optInRightBars as usize) {
                     pivotHigh = tempHigh;
                     pivotLow = tempLow;
@@ -789,7 +789,7 @@ impl FractalStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_FRACTAL_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -807,7 +807,7 @@ impl FractalStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_FRACTAL_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

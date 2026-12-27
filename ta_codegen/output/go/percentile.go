@@ -1183,9 +1183,8 @@ func (c *Core) PERCENTILE(startIdx, endIdx int, inReal []float64, optInTimePerio
 // A stream belongs to one goroutine; [PERCENTILEStream.Clone] forks it.
 type PERCENTILEStream struct {
 	last            float64
-	outRangeBegIdx  int
-	outRangeCount   int
-	optInTimePeriod int32
+	outRangeBegIdx  int32
+	outRangeCount   int32
 	loV             float64
 	hiV             float64
 	pendNew         float64
@@ -1206,8 +1205,9 @@ type PERCENTILEStream struct {
 	runLen          int32
 	saving          int32
 	ring_Idx        int32
-	maxIdx_ring     int32
 	cb_ring         []float64
+	maxIdx_ring     int32
+	optInTimePeriod int32
 	cb_sorted       []float64
 	cur_outReal     float64
 }
@@ -1216,7 +1216,7 @@ type PERCENTILEStream struct {
 // reports them over the same bars; each Update and each Advance adds one to
 // NBElement.
 func (sp *PERCENTILEStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -4865,8 +4865,8 @@ func (c *Core) percentileOpenAndFillInternal(inReal []float64, startIdx, optInTi
 	if retCode := c.percentileOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInPercentile, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -4877,8 +4877,8 @@ func (c *Core) percentileOpenInternal(inReal []float64, startIdx, optInTimePerio
 	if retCode := c.percentileOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInPercentile, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

@@ -323,9 +323,9 @@ type CDLBELTHOLDStream struct {
 	ringPos_BodyLongTrailingIdx             int32
 	ringCap_BodyLongTrailingIdx             int32
 	ring_BodyLongTrailingIdx_derived        []float64
+	ring_ShadowVeryShortTrailingIdx_derived []float64
 	ringPos_ShadowVeryShortTrailingIdx      int32
 	ringCap_ShadowVeryShortTrailingIdx      int32
-	ring_ShadowVeryShortTrailingIdx_derived []float64
 	cs_BodyLong_rangeType                   int32
 	cs_BodyLong_avgPeriod                   int32
 	cs_BodyLong_factor                      float64
@@ -333,15 +333,15 @@ type CDLBELTHOLDStream struct {
 	cs_ShadowVeryShort_avgPeriod            int32
 	cs_ShadowVeryShort_factor               float64
 	cur_outInteger                          int32
-	outRangeBegIdx                          int
-	outRangeCount                           int
+	outRangeBegIdx                          int32
+	outRangeCount                           int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CDLBELTHOLD]
 // reports them over the same bars; each Update and each Advance adds one to
 // NBElement.
 func (sp *CDLBELTHOLDStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -1138,8 +1138,8 @@ func (c *Core) cdlbeltholdOpenAndFillInternal(inOpen, inHigh, inLow, inClose []f
 	if retCode := c.cdlbeltholdOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -1150,8 +1150,8 @@ func (c *Core) cdlbeltholdOpenInternal(inOpen, inHigh, inLow, inClose []float64,
 	if retCode := c.cdlbeltholdOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

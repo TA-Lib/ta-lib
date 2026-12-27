@@ -210,7 +210,7 @@ impl Core {
 pub struct TanStream {
     state: TanStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
@@ -265,7 +265,7 @@ impl Core {
         let state = TanStreamState {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
         };
-        Ok(TanStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(TanStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::tan_open`] (composition seam).
@@ -278,7 +278,7 @@ impl Core {
         let lastIdx = if startIdx + 1 < inReal.len() { inReal.len() - 1 } else { startIdx };
         let mut handle = self.tan_open_impl(inReal, lastIdx, &mut dummyBegIdx, &mut dummyNBElement, &mut sink_outReal, 0)?;
         let begIdx = startIdx.max(self.tan_lookback()?);
-        handle.out = OutRange { beg_idx: begIdx, count: inReal.len() - begIdx };
+        handle.out = HeldRange::new(begIdx, inReal.len() - begIdx);
         Ok((handle, sink_outReal[0]))
     }
 
@@ -390,7 +390,7 @@ impl TanStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_TAN_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -453,7 +453,7 @@ impl TanStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_TAN_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -471,7 +471,7 @@ impl TanStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_TAN_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

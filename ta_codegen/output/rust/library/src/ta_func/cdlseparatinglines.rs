@@ -675,7 +675,7 @@ pub struct CdlseparatinglinesStream {
     cs_shadow_very_short: CandleSetting,
     state: CdlseparatinglinesStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -686,19 +686,19 @@ struct CdlseparatinglinesStreamState {
     lag1_inHigh: f64,
     lag1_inLow: f64,
     lag1_inClose: f64,
-    ringPos_BodyLongTrailingIdx: usize,
-    ShadowVeryShortPeriodTotal: f64,
-    ringCap_BodyLongTrailingIdx: usize,
-    BodyLongPeriodTotal: f64,
     ring_BodyLongTrailingIdx_derived: Box<[f64]>,
-    EqualPeriodTotal: f64,
-    ringPos_EqualTrailingIdx: usize,
-    ringCap_EqualTrailingIdx: usize,
-    ringLag_EqualTrailingIdx: usize,
+    ShadowVeryShortPeriodTotal: f64,
     ring_EqualTrailingIdx_derived: Box<[f64]>,
-    ringPos_ShadowVeryShortTrailingIdx: usize,
-    ringCap_ShadowVeryShortTrailingIdx: usize,
+    BodyLongPeriodTotal: f64,
     ring_ShadowVeryShortTrailingIdx_derived: Box<[f64]>,
+    EqualPeriodTotal: f64,
+    ringPos_BodyLongTrailingIdx: u32,
+    ringCap_BodyLongTrailingIdx: u32,
+    ringPos_EqualTrailingIdx: u32,
+    ringCap_EqualTrailingIdx: u32,
+    ringLag_EqualTrailingIdx: u32,
+    ringPos_ShadowVeryShortTrailingIdx: u32,
+    ringCap_ShadowVeryShortTrailingIdx: u32,
     cur_outInteger: i32,
 }
 
@@ -712,15 +712,15 @@ struct CdlseparatinglinesStreamState {
     lag1_inHigh: f64,
     lag1_inLow: f64,
     lag1_inClose: f64,
-    ringPos_BodyLongTrailingIdx: usize,
-    ringCap_BodyLongTrailingIdx: usize,
+    ringPos_BodyLongTrailingIdx: u32,
+    ringCap_BodyLongTrailingIdx: u32,
     ring_BodyLongTrailingIdx_derived: Box<[f64]>,
-    ringPos_EqualTrailingIdx: usize,
-    ringCap_EqualTrailingIdx: usize,
-    ringLag_EqualTrailingIdx: usize,
+    ringPos_EqualTrailingIdx: u32,
+    ringCap_EqualTrailingIdx: u32,
+    ringLag_EqualTrailingIdx: u32,
     ring_EqualTrailingIdx_derived: Box<[f64]>,
-    ringPos_ShadowVeryShortTrailingIdx: usize,
-    ringCap_ShadowVeryShortTrailingIdx: usize,
+    ringPos_ShadowVeryShortTrailingIdx: u32,
+    ringCap_ShadowVeryShortTrailingIdx: u32,
     ring_ShadowVeryShortTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
@@ -774,7 +774,7 @@ impl Core {
                 _candlerange_1 = 0.0;
             }
         }
-        sp.ring_EqualTrailingIdx_derived[sp.ringPos_EqualTrailingIdx] = _candlerange_1;
+        sp.ring_EqualTrailingIdx_derived[sp.ringPos_EqualTrailingIdx as usize] = _candlerange_1;
         if sp.ringCap_ShadowVeryShortTrailingIdx == 0 {
             let _candlerange_2: f64;
             match ShadowVeryShort_rangeType {
@@ -827,7 +827,7 @@ impl Core {
                 _candlerange_3 = 0.0;
             }
         }
-        sp.ShadowVeryShortPeriodTotal += _candlerange_3 - sp.ring_ShadowVeryShortTrailingIdx_derived[sp.ringPos_ShadowVeryShortTrailingIdx];
+        sp.ShadowVeryShortPeriodTotal += _candlerange_3 - sp.ring_ShadowVeryShortTrailingIdx_derived[sp.ringPos_ShadowVeryShortTrailingIdx as usize];
         let _candlerange_4: f64;
         match BodyLong_rangeType {
             0 => {
@@ -843,7 +843,7 @@ impl Core {
                 _candlerange_4 = 0.0;
             }
         }
-        sp.BodyLongPeriodTotal += _candlerange_4 - sp.ring_BodyLongTrailingIdx_derived[sp.ringPos_BodyLongTrailingIdx];
+        sp.BodyLongPeriodTotal += _candlerange_4 - sp.ring_BodyLongTrailingIdx_derived[sp.ringPos_BodyLongTrailingIdx as usize];
         let _candlerange_5: f64;
         match Equal_rangeType {
             0 => {
@@ -859,13 +859,13 @@ impl Core {
                 _candlerange_5 = 0.0;
             }
         }
-        sp.EqualPeriodTotal += _candlerange_5 - sp.ring_EqualTrailingIdx_derived[((sp.ringPos_EqualTrailingIdx + sp.ringCap_EqualTrailingIdx - sp.ringLag_EqualTrailingIdx - 1) % sp.ringCap_EqualTrailingIdx) as usize];
+        sp.EqualPeriodTotal += _candlerange_5 - sp.ring_EqualTrailingIdx_derived[(((sp.ringPos_EqualTrailingIdx as usize) + (sp.ringCap_EqualTrailingIdx as usize) - (sp.ringLag_EqualTrailingIdx as usize) - 1) % (sp.ringCap_EqualTrailingIdx as usize)) as usize];
         sp.cur_outInteger = *outInteger;
         sp.lag1_inOpen = inOpen;
         sp.lag1_inHigh = inHigh;
         sp.lag1_inLow = inLow;
         sp.lag1_inClose = inClose;
-        ringPosL_BodyLongTrailingIdx = sp.ringPos_BodyLongTrailingIdx;
+        ringPosL_BodyLongTrailingIdx = sp.ringPos_BodyLongTrailingIdx as usize;
         let _candlerange_6: f64;
         match BodyLong_rangeType {
             0 => {
@@ -883,17 +883,17 @@ impl Core {
         }
         sp.ring_BodyLongTrailingIdx_derived[ringPosL_BodyLongTrailingIdx] = _candlerange_6;
         ringPosL_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx + 1;
-        if ringPosL_BodyLongTrailingIdx >= sp.ringCap_BodyLongTrailingIdx {
+        if ringPosL_BodyLongTrailingIdx >= (sp.ringCap_BodyLongTrailingIdx as usize) {
             ringPosL_BodyLongTrailingIdx = 0;
         }
-        sp.ringPos_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx;
-        ringPosL_EqualTrailingIdx = sp.ringPos_EqualTrailingIdx;
+        sp.ringPos_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx as u32;
+        ringPosL_EqualTrailingIdx = sp.ringPos_EqualTrailingIdx as usize;
         ringPosL_EqualTrailingIdx = ringPosL_EqualTrailingIdx + 1;
-        if ringPosL_EqualTrailingIdx >= sp.ringCap_EqualTrailingIdx {
+        if ringPosL_EqualTrailingIdx >= (sp.ringCap_EqualTrailingIdx as usize) {
             ringPosL_EqualTrailingIdx = 0;
         }
-        sp.ringPos_EqualTrailingIdx = ringPosL_EqualTrailingIdx;
-        ringPosL_ShadowVeryShortTrailingIdx = sp.ringPos_ShadowVeryShortTrailingIdx;
+        sp.ringPos_EqualTrailingIdx = ringPosL_EqualTrailingIdx as u32;
+        ringPosL_ShadowVeryShortTrailingIdx = sp.ringPos_ShadowVeryShortTrailingIdx as usize;
         let _candlerange_7: f64;
         match ShadowVeryShort_rangeType {
             0 => {
@@ -911,10 +911,10 @@ impl Core {
         }
         sp.ring_ShadowVeryShortTrailingIdx_derived[ringPosL_ShadowVeryShortTrailingIdx] = _candlerange_7;
         ringPosL_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx + 1;
-        if ringPosL_ShadowVeryShortTrailingIdx >= sp.ringCap_ShadowVeryShortTrailingIdx {
+        if ringPosL_ShadowVeryShortTrailingIdx >= (sp.ringCap_ShadowVeryShortTrailingIdx as usize) {
             ringPosL_ShadowVeryShortTrailingIdx = 0;
         }
-        sp.ringPos_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx;
+        sp.ringPos_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx as u32;
         *outInteger
     }
 
@@ -1212,18 +1212,18 @@ impl Core {
                 lag1_inHigh: inHigh[historyLen - 1],
                 lag1_inLow: inLow[historyLen - 1],
                 lag1_inClose: inClose[historyLen - 1],
-                ringPos_BodyLongTrailingIdx: 0_usize,
-                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
+                ringPos_BodyLongTrailingIdx: 0,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as u32,
                 ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
-                ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
-                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
-                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
+                ringPos_EqualTrailingIdx: (historyLen % cap_EqualTrailingIdx as usize) as u32,
+                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as u32,
+                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as u32,
                 ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowVeryShortTrailingIdx: 0_usize,
-                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
+                ringPos_ShadowVeryShortTrailingIdx: 0,
+                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as u32,
                 ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlseparatinglinesStream { cs_body_long: self.candle_settings.body_long, cs_equal: self.candle_settings.equal, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlseparatinglinesStream { cs_body_long: self.candle_settings.body_long, cs_equal: self.candle_settings.equal, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1449,18 +1449,18 @@ impl Core {
                 lag1_inHigh: inHigh[historyLen - 1],
                 lag1_inLow: inLow[historyLen - 1],
                 lag1_inClose: inClose[historyLen - 1],
-                ringPos_BodyLongTrailingIdx: 0_usize,
-                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
+                ringPos_BodyLongTrailingIdx: 0,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as u32,
                 ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
-                ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
-                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
-                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
+                ringPos_EqualTrailingIdx: (historyLen % cap_EqualTrailingIdx as usize) as u32,
+                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as u32,
+                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as u32,
                 ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowVeryShortTrailingIdx: 0_usize,
-                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
+                ringPos_ShadowVeryShortTrailingIdx: 0,
+                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as u32,
                 ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlseparatinglinesStream { cs_body_long: self.candle_settings.body_long, cs_equal: self.candle_settings.equal, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlseparatinglinesStream { cs_body_long: self.candle_settings.body_long, cs_equal: self.candle_settings.equal, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -1759,18 +1759,18 @@ impl Core {
                 lag1_inHigh: inHigh[historyLen - 1],
                 lag1_inLow: inLow[historyLen - 1],
                 lag1_inClose: inClose[historyLen - 1],
-                ringPos_BodyLongTrailingIdx: 0_usize,
-                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
+                ringPos_BodyLongTrailingIdx: 0,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as u32,
                 ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
-                ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
-                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
-                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
+                ringPos_EqualTrailingIdx: (historyLen % cap_EqualTrailingIdx as usize) as u32,
+                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as u32,
+                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as u32,
                 ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowVeryShortTrailingIdx: 0_usize,
-                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
+                ringPos_ShadowVeryShortTrailingIdx: 0,
+                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as u32,
                 ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlseparatinglinesStream { cs_body_long: self.candle_settings.body_long, cs_equal: self.candle_settings.equal, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlseparatinglinesStream { cs_body_long: self.candle_settings.body_long, cs_equal: self.candle_settings.equal, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -2023,18 +2023,18 @@ impl Core {
                 lag1_inHigh: inHigh[historyLen - 1],
                 lag1_inLow: inLow[historyLen - 1],
                 lag1_inClose: inClose[historyLen - 1],
-                ringPos_BodyLongTrailingIdx: 0_usize,
-                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
+                ringPos_BodyLongTrailingIdx: 0,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as u32,
                 ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
-                ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
-                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
-                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
+                ringPos_EqualTrailingIdx: (historyLen % cap_EqualTrailingIdx as usize) as u32,
+                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as u32,
+                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as u32,
                 ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowVeryShortTrailingIdx: 0_usize,
-                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as usize,
+                ringPos_ShadowVeryShortTrailingIdx: 0,
+                ringCap_ShadowVeryShortTrailingIdx: cap_ShadowVeryShortTrailingIdx as u32,
                 ring_ShadowVeryShortTrailingIdx_derived: ring_ShadowVeryShortTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlseparatinglinesStream { cs_body_long: self.candle_settings.body_long, cs_equal: self.candle_settings.equal, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlseparatinglinesStream { cs_body_long: self.candle_settings.body_long, cs_equal: self.candle_settings.equal, cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -2181,7 +2181,7 @@ impl CdlseparatinglinesStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CDLSEPARATINGLINES_Update")]
     pub fn update(&mut self, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> Result<i32, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -2270,7 +2270,7 @@ impl CdlseparatinglinesStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CDLSEPARATINGLINES_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -2288,7 +2288,7 @@ impl CdlseparatinglinesStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CDLSEPARATINGLINES_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

@@ -262,8 +262,30 @@ fn java_handle_bytes(text: &str) -> usize {
     (12 + 4 * narrow.len()).next_multiple_of(8) + 8 * wide.len()
 }
 
+/// `text` with the bar counts of its handles in 32 bits: no count passes
+/// `IndexMax`, and Update adds and compares them without a conversion.
+fn go_counts(text: &str) -> String {
+    let field = re(r"(?m)^\t(\w+)( +)int$");
+    let mut counts = HashSet::new();
+    let o = re(r"(?m)^type \w+Stream struct \{\n(?:[^}\n][^\n]*\n)*\}\n").replace_all(text, |c: &Captures| {
+        counts.extend(field.captures_iter(&c[0]).map(|f| f[1].to_string()));
+        field.replace_all(&c[0], "\t${1}${2}int32").into_owned()
+    });
+    let o = re(r"(?m)^(\t+\w+\.(\w+)) = (.+)$").replace_all(&o, |c: &Captures| {
+        if !counts.contains(&c[2]) {
+            return c[0].to_string();
+        }
+        let v = re(r"\bint\(").replace_all(&c[3], "int32(");
+        let v = re(r"\blen\(\w+\)|^\*?out(?:BegIdx|NBElement)$|\br\.(?:BegIdx|NBElement)\b").replace_all(&v, "int32(${0})");
+        format!("{} = {v}", &c[1])
+    });
+    let o = re(r"OutRange\{BegIdx: (\w+\.outRangeBegIdx), NBElement: (\w+\.outRangeCount)\}").replace_all(&o, "OutRange{BegIdx: int(${1}), NBElement: int(${2})}");
+    let o = re(r"(?m)^(func \w+(?:Bank|Tape)Event\(.*\)) int \{$").replace_all(&o, "${1} int32 {");
+    o.replace("\tnext := IntegerMax\n", "\tnext := int32(IntegerMax)\n")
+}
+
 /// Go's section `text` with `core` dropped where nothing reads it, and its
-/// handles' fields aligned again.
+/// handles' holes filled and fields aligned again.
 #[must_use]
 pub fn go(text: &str) -> String {
     let mut o = text.to_string();
@@ -271,11 +293,17 @@ pub fn go(text: &str) -> String {
         o = re(r"(?m)^\tcore +\*Core\n").replace_all(&o, "").into_owned();
         o = re(r"(&\w+)\{core: c\}").replace_all(&o, "${1}{}").into_owned();
     }
-    let o = unread(&o, &GO);
+    let o = go_counts(&unread(&o, &GO));
     re(r"(?m)^type \w+ struct \{\n((?:\t[^\n]*\n)*)\}\n")
         .replace_all(&o, |c: &Captures| {
             let fields: Option<Vec<(String, String)>> = c[1].lines().map(|l| l.trim().split_once(' ').map(|(n, t)| (n.to_string(), t.trim().to_string()))).collect();
             let Some(fields) = fields.filter(|_| !c[1].contains("//")) else { return c[0].to_string() };
+            let handle = c[0].split(' ').nth(1).expect("a type's name");
+            let bar = re(&format!(r"(?ms)^func (?:\(sp \*{handle}\) (?:Update|Peek)|\w+(?:StepTape|PeekTape|StepImpl)\(sp \*{handle}\b).*?^\}}\n"));
+            let hot: Vec<String> = bar.find_iter(&o).map(|m| super::int_order::outside_loops(m.as_str())).collect();
+            let hot: Vec<&str> = hot.iter().map(String::as_str).collect();
+            let mut fields = super::int_order::paired(&fields, &|t| t == "int32", &|t| t.ends_with("float64") && !t.starts_with("[]"), &hot);
+            super::int_order::unsplit(&mut fields, &hot);
             c[0].replace(&c[1], &format!("\t{}\n", super::go_stream::struct_lines(&fields).join("\n\t")))
         })
         .into_owned()
@@ -304,14 +332,118 @@ pub fn rust(text: &str) -> String {
         }
         format!("{}{body}", &c[1])
     });
-    re(r"(?m)^( +self\.state\.\w+) = Vec::new\(\);$").replace_all(&o, "${1} = Box::default();").into_owned()
+    rust_counts(&re(r"(?m)^( +self\.state\.\w+) = Vec::new\(\);$").replace_all(&o, "${1} = Box::default();"))
+}
+
+/// `text` with the counts and ring positions of its handles in 32 bits, as C
+/// holds them in an `int`. A step computes in `usize`, so a value widens where it
+/// is read and narrows where it is stored.
+fn rust_counts(text: &str) -> String {
+    let field = re(r"(?m)^    (\w+): usize,$");
+    let (mut counts, mut others) = (HashSet::new(), HashSet::new());
+    let o = re(r"(?m)^(?:pub )?struct \w+(?:Stream|State|Scalars) \{\n(?:[^}\n][^\n]*\n)*\}\n").replace_all(text, |c: &Captures| {
+        counts.extend(field.captures_iter(&c[0]).map(|f| f[1].to_string()));
+        others.extend(re(r"(?m)^    (\w+): (?:i32|u64|f64),$").captures_iter(&c[0]).map(|f| f[1].to_string()));
+        field.replace_all(&c[0], "    ${1}: u32,").replace("    out: OutRange,\n", "    out: HeldRange,\n")
+    });
+    assert!(counts.is_disjoint(&others), "a name with two types");
+    let is_count = |c: &str| counts.contains(c);
+
+    // The bookkeeping of the bars counted stays in 32 bits.
+    let o = o.replace("return self.out;", "return self.out.range();");
+    let o = re(r"(?m)^( +)self\.out$").replace_all(&o, "${1}self.out.range()");
+    let o = re(r"\bout: OutRange \{ beg_idx: ([^,\n]+), count: ([^}\n]+) \}").replace_all(&o, "out: HeldRange::new(${1}, ${2})");
+    let o = re(r"\b(\w+\.out) = OutRange \{ beg_idx: ([^,\n]+), count: ([^}\n]+) \};").replace_all(&o, "${1} = HeldRange::new(${2}, ${3});");
+    let o = o.replace("Stream { state, out, next_event: 0 }", "Stream { state, out: HeldRange::new(out.beg_idx, out.count), next_event: 0 }");
+    let o = re(r"Stream \{ state, out: (\w+) \}").replace_all(&o, "Stream { state, out: HeldRange::new(${1}.beg_idx, ${1}.count) }");
+    let o = o.replace(", self.out.count,", ", self.out.count as usize,");
+    let o = re(r"(?m)^.*(?:\bself\.out\..*Core::INDEX_MAX|Core::INDEX_MAX.*\bself\.out\.).*$").replace_all(&o, |c: &Captures| c[0].replace("Core::INDEX_MAX", "(Core::INDEX_MAX as u32)"));
+
+    let member = re(r"\b(?:sp|(?:self\.)?state)\.(\w+)\b");
+    let literal_test = re(r"^ (?:[=!<>]=|<|>) \d+\b");
+    let compound = re(r"^ (?:[-+*/%&|^]|<<|>>)= ");
+    let widen = |v: &str| {
+        if v.contains("self.out.") || v.starts_with("        self.state.") {
+            return v.to_string();
+        }
+        member
+            .replace_all(v, |c: &Captures| {
+                let at = c.get(0).expect("a match");
+                let (before, rest) = (&v[..at.start()], &v[at.end()..]);
+                let alone = compound.is_match(rest) || rest.starts_with(" as ") || before.ends_with("if ") && literal_test.is_match(rest);
+                if is_count(&c[1]) && !alone { format!("({} as usize)", &c[0]) } else { c[0].to_string() }
+            })
+            .into_owned()
+    };
+    let narrow = |v: &str| match v.trim_end_matches("_usize").parse::<u32>() {
+        Ok(n) => n.to_string(),
+        Err(_) => match v.strip_suffix(" as usize") {
+            Some(cap) if cap.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') => format!("{cap} as u32"),
+            _ => format!("({}) as u32", widen(v)),
+        },
+    };
+    let store = re(r"^( *(?:sp|state)\.(\w+)) ((?:[-+*/%&|^]|<<|>>)?=) (.+);$");
+    let given = re(r"([{ ])(\w+): ([^,{}]+)(,| \})");
+    let short = re(r"([ {])(\w+),");
+    let mut out = String::with_capacity(o.len());
+    let mut literal = false;
+    for line in o.split_inclusive('\n') {
+        let l = line.trim_end_matches('\n');
+        let code = l.trim_start();
+        literal = (literal || code.ends_with("State {") || code.ends_with("Scalars {")) && !code.starts_with('}');
+        let one_line = code.contains("StreamState { ");
+        let new = if code.starts_with("//") {
+            l.to_string()
+        } else if let Some(c) = store.captures(l).filter(|c| is_count(&c[2])) {
+            format!("{} {} {};", &c[1], &c[3], narrow(&c[4]))
+        } else if literal || one_line {
+            let named = given.replace_all(l, |c: &Captures| {
+                if is_count(&c[2]) && c[3] != *"u32" {
+                    format!("{}{}: {}{}", &c[1], &c[2], narrow(&c[3]), &c[4])
+                } else {
+                    c[0].to_string()
+                }
+            });
+            short.replace_all(&named, |c: &Captures| if is_count(&c[2]) { format!("{}{}: {} as u32,", &c[1], &c[2], &c[2]) } else { c[0].to_string() }).into_owned()
+        } else {
+            widen(l)
+        };
+        out.push_str(&new);
+        out.push_str(&line[l.len()..]);
+    }
+    out
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{go, java_doubles, java_handle_bytes, re, rust, unread, without_core, CSHARP, JAVA};
+    use super::{go, go_counts, java_doubles, java_handle_bytes, re, rust, rust_counts, unread, without_core, CSHARP, JAVA};
 
     const HANDLE: &str = "   public static final class AStream {\n      private Core core;\n      private int optInTimePeriod;\n      private double prev;\n      private int[] at;\n\n      private AStream( Core core ) { this.core = core; }\n\n      private AStream( AStream other ) {\n         this.core = other.core;\n         this.optInTimePeriod = other.optInTimePeriod;\n         this.prev = other.prev;\n         this.at = other.at.clone();\n      }\n\n      public double update( double x ) {\n         core.aStepImpl(this, x);\n         return prev;\n      }\n\n      public AStream clone() {\n         return new AStream(this);\n      }\n   }\n\n   private void aStepImpl( AStream sp, double x )\n   {\n      sp.prev = x;\n   }\n\n   AStream aOpen( int optInTimePeriod )\n   {\n      AStream sp = new AStream(this);\n      sp.optInTimePeriod = optInTimePeriod;\n      return sp;\n   }\n";
+
+    #[test]
+    fn a_rust_count_widens_where_it_is_read_and_narrows_where_it_is_stored() {
+        let handle = "struct AStreamState {\n    pos: usize,\n    left: i32,\n}\n";
+        let step = |line: &str| rust_counts(&format!("{handle}fn a(sp: &mut AStreamState) {{\n        {line}\n}}\n")).lines().nth(5).expect("the line").trim().to_string();
+        assert!(rust_counts(handle).contains("    pos: u32,\n    left: i32,\n"));
+        assert_eq!(step("let p = sp.pos;"), "let p = (sp.pos as usize);");
+        assert_eq!(step("sp.pos = p + sp.pos;"), "sp.pos = (p + (sp.pos as usize)) as u32;");
+        assert_eq!(step("sp.pos -= 1;"), "sp.pos -= 1;");
+        assert_eq!(step("sp.pos ^= v as usize;"), "sp.pos ^= v as u32;");
+        assert_eq!(step("sp.pos >>= 1;"), "sp.pos >>= 1;");
+        assert_eq!(step("sp.pos = 0_usize;"), "sp.pos = 0;");
+        assert_eq!(step("if { sp.pos += 1; sp.pos } == 3 {"), "if { sp.pos += 1; (sp.pos as usize) } == 3 {");
+        assert_eq!(step("sp.left = sp.left - 1;"), "sp.left = sp.left - 1;");
+        assert_eq!(step("if self.out.count >= self.next_event {"), "if self.out.count >= self.next_event {");
+        assert_eq!(step("let r = Core::INDEX_MAX - self.out.count;"), "let r = (Core::INDEX_MAX as u32) - self.out.count;");
+    }
+
+    #[test]
+    fn a_go_count_converts_only_where_it_is_stored_or_answered() {
+        let o = go_counts("type AStream struct {\n\toutRangeCount int\n\tcur float64\n}\n\nfunc a(sp *AStream) {\n\tsp.outRangeCount++\n\tsp.outRangeCount = int(*n)\n\tsp.outRangeCount = len(in) - k\n\tsp.cur = float64(int(x))\n}\n");
+        assert!(o.contains("\toutRangeCount int32\n") && o.contains("\tsp.outRangeCount++\n"), "{o}");
+        assert!(o.contains("sp.outRangeCount = int32(*n)\n") && o.contains("sp.outRangeCount = int32(len(in)) - k\n"), "{o}");
+        assert!(o.contains("sp.cur = float64(int(x))\n"), "{o}");
+    }
 
     #[test]
     fn a_handle_loses_its_core_and_a_clone_still_copies() {

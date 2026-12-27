@@ -1108,7 +1108,7 @@ fn emit_handle(o: &mut String, em: &Em, fields: &[Field], lead: &BTreeSet<String
     let mut range = vec![("outRangeBegIdx".to_string(), "int".to_string()), ("outRangeCount".to_string(), "int".to_string())];
     // Beside the count it is compared with, ARM64 loads the two as a pair.
     let mut decls = members.decls.clone();
-    if matches!(step, Step::Short(_) | Step::Leaving(_)) {
+    if decls.iter().any(|(n, _)| n == "nextEvent") {
         range.append(&mut decls);
     }
     let mut decl: Vec<(String, String)> = vec![("core".to_string(), "*Core".to_string())];

@@ -398,7 +398,7 @@ impl Core {
 pub struct AroonStream {
     state: AroonStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -410,7 +410,8 @@ struct AroonStreamState {
     lowest: f64,
     x_inLow: Box<[f64]>,
     highest: f64,
-    _pad0: u64,
+    today: i32,
+    xMask: i32,
     cur_outAroonDown: f64,
     cur_outAroonUp: f64,
     optInTimePeriod: i32,
@@ -418,8 +419,6 @@ struct AroonStreamState {
     lowestIdx: i32,
     highestIdx: i32,
     i: i32,
-    today: i32,
-    xMask: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -638,10 +637,8 @@ impl Core {
             xMask: (physX - 1) as i32,
             x_inHigh: x_inHigh.into_boxed_slice(),
             x_inLow: x_inLow.into_boxed_slice(),
-            #[cfg(target_arch = "aarch64")]
-            _pad0: 0,
         };
-        Ok(AroonStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(AroonStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::aroon_open`] (composition seam).
@@ -785,7 +782,7 @@ impl AroonStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_AROON_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64) -> Result<(f64, f64), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() {
@@ -910,7 +907,7 @@ impl AroonStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_AROON_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -928,7 +925,7 @@ impl AroonStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_AROON_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

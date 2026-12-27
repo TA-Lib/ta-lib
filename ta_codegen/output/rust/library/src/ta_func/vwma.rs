@@ -467,10 +467,10 @@ impl Core {
 pub struct VwmaStream {
     state: VwmaStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
     /// The first `out.count` `update` cannot take its fast path at: the step
     /// to it lands on a re-sum, or it is the ceiling.
-    next_event: usize,
+    next_event: u32,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -478,16 +478,16 @@ pub struct VwmaStream {
 #[derive(Debug, Clone)]
 struct VwmaStreamState {
     sumPV: f64,
-    zeroCount: usize,
-    sumV: f64,
-    resumIntervalMask: usize,
-    cur_outReal: f64,
-    advancedCount: usize,
-    ringPos_trailingIdx: usize,
-    ringCap_trailingIdx: usize,
     ring_trailingIdx_inReal: Box<[f64]>,
+    sumV: f64,
     ring_trailingIdx_inVolume: Box<[f64]>,
+    cur_outReal: f64,
     optInTimePeriod: i32,
+    zeroCount: u32,
+    resumIntervalMask: u32,
+    advancedCount: u32,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -496,11 +496,11 @@ struct VwmaStreamState {
     optInTimePeriod: i32,
     sumPV: f64,
     sumV: f64,
-    zeroCount: usize,
-    resumIntervalMask: usize,
-    advancedCount: usize,
-    ringPos_trailingIdx: usize,
-    ringCap_trailingIdx: usize,
+    zeroCount: u32,
+    resumIntervalMask: u32,
+    advancedCount: u32,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
     ring_trailingIdx_inReal: Box<[f64]>,
     ring_trailingIdx_inVolume: Box<[f64]>,
     cur_outReal: f64,
@@ -524,22 +524,22 @@ impl Core {
         t0 = 0.0;
         t1 = 0.0;
         t2 = 0.0;
-        t3 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+        t3 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize] * sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx as usize];
         u0 = 0.0;
         u1 = 0.0;
         u2 = 0.0;
-        u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+        u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx as usize];
         // for( j = sp.optInTimePeriod - 1; j >= 1; j -= 1 )
         j = (sp.optInTimePeriod - 1) as usize;
         if j >= 1 {
             loop {
-                pv = sp.ring_trailingIdx_inReal[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] * sp.ring_trailingIdx_inVolume[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                pv = sp.ring_trailingIdx_inReal[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize] * sp.ring_trailingIdx_inVolume[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize];
                 tempReal = t0 + pv;
                 t0 = t1;
                 t1 = t2;
                 t2 = t3;
                 t3 = tempReal;
-                tempReal = u0 + sp.ring_trailingIdx_inVolume[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                tempReal = u0 + sp.ring_trailingIdx_inVolume[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize];
                 u0 = u1;
                 u1 = u2;
                 u2 = u3;
@@ -568,22 +568,22 @@ impl Core {
         t0 = 0.0;
         t1 = 0.0;
         t2 = 0.0;
-        t3 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+        t3 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize] * sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx as usize];
         u0 = 0.0;
         u1 = 0.0;
         u2 = 0.0;
-        u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+        u3 = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx as usize];
         // for( j = sp.optInTimePeriod - 1; j >= 1; j -= 1 )
         j = (sp.optInTimePeriod - 1) as usize;
         if j >= 1 {
             loop {
-                pv = sp.ring_trailingIdx_inReal[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize] * sp.ring_trailingIdx_inVolume[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                pv = sp.ring_trailingIdx_inReal[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize] * sp.ring_trailingIdx_inVolume[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize];
                 tempReal = t0 + pv;
                 t0 = t1;
                 t1 = t2;
                 t2 = t3;
                 t3 = tempReal;
-                tempReal = u0 + sp.ring_trailingIdx_inVolume[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j }) as usize];
+                tempReal = u0 + sp.ring_trailingIdx_inVolume[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - j }) as usize];
                 u0 = u1;
                 u1 = u2;
                 u2 = u3;
@@ -610,16 +610,16 @@ impl Core {
             sp.cur_outReal = *outReal;
             return *outReal;
         }
-        trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
-        trailingPV = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * trailingVolume;
+        trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx as usize];
+        trailingPV = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize] * trailingVolume;
         tempReal = inReal * inVolume;
         pvSum = sp.sumPV + (tempReal - trailingPV);
         vSum = sp.sumV + (inVolume - trailingVolume);
         sp.sumPV = pvSum;
         sp.sumV = vSum;
-        sp.zeroCount += if inVolume.abs() <= 0.0 { 1 } else { 0 };
-        sp.zeroCount -= if trailingVolume.abs() <= 0.0 { 1 } else { 0 };
-        if sp.zeroCount >= (sp.optInTimePeriod as usize) {
+        sp.zeroCount += (if inVolume.abs() <= 0.0 { 1 } else { 0 }) as u32;
+        sp.zeroCount -= (if trailingVolume.abs() <= 0.0 { 1 } else { 0 }) as u32;
+        if (sp.zeroCount as usize) >= (sp.optInTimePeriod as usize) {
             unlikely_arm();
             sp.sumPV = 0.0;
             sp.sumV = 0.0;
@@ -630,15 +630,15 @@ impl Core {
             *outReal = pvSum / (sp.optInTimePeriod as f64) / (vSum / (sp.optInTimePeriod as f64));
         }
         sp.cur_outReal = *outReal;
-        ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-        ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+        ringCapL_trailingIdx = sp.ringCap_trailingIdx as usize;
+        ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;
         sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
         sp.ring_trailingIdx_inVolume[ringPosL_trailingIdx] = inVolume;
         ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
         if ringPosL_trailingIdx >= ringCapL_trailingIdx {
             ringPosL_trailingIdx = 0;
         }
-        sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        sp.ringPos_trailingIdx = ringPosL_trailingIdx as u32;
         *outReal
     }
 
@@ -677,11 +677,11 @@ impl Core {
                 optInTimePeriod: optInTimePeriod,
                 sumPV: 0.0_f64,
                 sumV: 0.0_f64,
-                zeroCount: 0_usize,
-                resumIntervalMask: 0_usize,
-                advancedCount: 0_usize,
-                ringPos_trailingIdx: 0_usize,
-                ringCap_trailingIdx: 0_usize,
+                zeroCount: 0,
+                resumIntervalMask: 0,
+                advancedCount: 0,
+                ringPos_trailingIdx: 0,
+                ringCap_trailingIdx: 0,
                 ring_trailingIdx_inReal: vec![0.0_f64; 1].into_boxed_slice(),
                 ring_trailingIdx_inVolume: vec![0.0_f64; 1].into_boxed_slice(),
             };
@@ -834,12 +834,12 @@ impl Core {
             optInTimePeriod,
             sumPV,
             sumV,
-            zeroCount,
-            resumIntervalMask: resumInterval - 1,
+            zeroCount: zeroCount as u32,
+            resumIntervalMask: (resumInterval - 1) as u32,
             advancedCount: 0,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            ringPos_trailingIdx: 0_usize,
-            ringCap_trailingIdx: cap_trailingIdx as usize,
+            ringPos_trailingIdx: 0,
+            ringCap_trailingIdx: cap_trailingIdx as u32,
             ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
             ring_trailingIdx_inVolume: ring_trailingIdx_inVolume.into_boxed_slice(),
         };
@@ -1021,13 +1021,13 @@ impl VwmaStream {
             let mut trailingVolume: f64 = 0.0_f64;
             let sumPV = sp.sumPV;
             let sumV = sp.sumV;
-            let mut zeroCount = sp.zeroCount;
+            let mut zeroCount = sp.zeroCount as usize;
             if sp.optInTimePeriod == 1 {
                 *outReal = inReal;
                 return Ok(*outReal);
             }
-            trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
-            trailingPV = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * trailingVolume;
+            trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx as usize];
+            trailingPV = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize] * trailingVolume;
             tempReal = inReal * inVolume;
             pvSum = sumPV + (tempReal - trailingPV);
             vSum = sumV + (inVolume - trailingVolume);
@@ -1071,7 +1071,7 @@ impl VwmaStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_VWMA_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1089,19 +1089,19 @@ impl VwmaStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_VWMA_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
         self.state.advancedCount += 1;
-        if self.out.beg_idx + self.next_event <= Core::INDEX_MAX {
+        if self.out.beg_idx + self.next_event <= (Core::INDEX_MAX as u32) {
             self.next_event += 1;
         }
         Ok(())
     }
 
     fn with_next_event(state: VwmaStreamState, out: OutRange) -> VwmaStream {
-        let mut s = VwmaStream { state, out, next_event: 0 };
+        let mut s = VwmaStream { state, out: HeldRange::new(out.beg_idx, out.count), next_event: 0 };
         s.run_events();
         s
     }
@@ -1109,7 +1109,7 @@ impl VwmaStream {
     #[cold]
     #[inline(never)]
     fn run_events(&mut self) {
-        let mut next_event = Core::INDEX_MAX + 1 - self.out.beg_idx;
+        let mut next_event = (Core::INDEX_MAX as u32) + 1 - self.out.beg_idx;
         if self.state.optInTimePeriod != 1 {
             if self.out.count - self.state.advancedCount & self.state.resumIntervalMask == 0 {
                 self.state.sumPV = Core::vwma_refresh(&self.state);
@@ -1126,7 +1126,7 @@ impl VwmaStream {
     #[cold]
     #[inline(never)]
     fn update_event(&mut self, inReal: f64, inVolume: f64) -> (f64, RetCode) {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return (0.0, RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() || !inVolume.is_finite() {

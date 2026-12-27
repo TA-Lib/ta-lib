@@ -587,7 +587,7 @@ fn every_delay_line_push_stores_its_position_once_after_the_wrap() {
                         continue;
                     };
                     match rhs.strip_suffix(semi) {
-                        Some(r) if r == local => from_local.push(i),
+                        Some(r) if r.strip_suffix(" as u32").unwrap_or(r) == local => from_local.push(i),
                         Some(r) if r == format!("lagPos{k}") => {}
                         _ => panic!(
                             "{} {lang}: line {k}'s position is stored from something else: `{l}`",
@@ -765,6 +765,16 @@ fn no_peek_rescan_asks_every_pass_for_the_bar_just_stored() {
             let found: std::collections::BTreeSet<_> = select.captures_iter(&text).map(|c| c[1].to_string()).collect();
             assert!(!found.contains("i"), "{lang} {name}");
             assert!(!name.eq_ignore_ascii_case("LINEARREG") || found.contains("j"), "{lang} {name}");
+        }
+    }
+}
+
+#[test]
+fn a_bar_the_window_ring_holds_gets_no_copy_of_its_own() {
+    for name in ["fosc", "rvi", "rvol"] {
+        let (func, enums) = load(name);
+        for lang in ["c", "rust", "java", "csharp", "ts", "go"] {
+            assert!(!render_stream(&func, &enums, lang).contains("lag1_"), "{name} {lang}");
         }
     }
 }

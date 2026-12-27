@@ -142,14 +142,14 @@ func (c *Core) SUB(startIdx, endIdx int, inReal0, inReal1, outReal []float64) (O
 // A stream belongs to one goroutine; [SUBStream.Clone] forks it.
 type SUBStream struct {
 	cur_outReal    float64
-	outRangeBegIdx int
-	outRangeCount  int
+	outRangeBegIdx int32
+	outRangeCount  int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.SUB] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *SUBStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -234,8 +234,8 @@ func (c *Core) subOpenAndFillInternal(inReal0, inReal1 []float64, startIdx int32
 	if retCode := c.subOpenImpl(sp, inReal0, inReal1, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -254,8 +254,8 @@ func (c *Core) subOpenInternal(inReal0, inReal1 []float64, startIdx int32) (*SUB
 	if begIdx < startIdx {
 		begIdx = startIdx
 	}
-	sp.outRangeBegIdx = int(begIdx)
-	sp.outRangeCount = len(inReal0) - sp.outRangeBegIdx
+	sp.outRangeBegIdx = int32(begIdx)
+	sp.outRangeCount = int32(len(inReal0)) - sp.outRangeBegIdx
 	return sp, nil
 }
 

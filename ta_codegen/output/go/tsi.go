@@ -306,8 +306,8 @@ func (c *Core) TSI(startIdx, endIdx int, inReal []float64, optInFirstPeriod, opt
 // A stream belongs to one goroutine; [TSIStream.Clone] forks it.
 type TSIStream struct {
 	prevClose      float64
-	outRangeBegIdx int
-	outRangeCount  int
+	outRangeBegIdx int32
+	outRangeCount  int32
 	betaFirst      float64
 	betaSecond     float64
 	emaFirstNum    float64
@@ -320,7 +320,7 @@ type TSIStream struct {
 // OutRange returns the bars the stream has a value for, as [Core.TSI] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *TSIStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -577,8 +577,8 @@ func (c *Core) tsiOpenAndFillInternal(inReal []float64, startIdx, optInFirstPeri
 	if retCode := c.tsiOpenImpl(sp, inReal, startIdx, optInFirstPeriod, optInSecondPeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -589,8 +589,8 @@ func (c *Core) tsiOpenInternal(inReal []float64, startIdx, optInFirstPeriod, opt
 	if retCode := c.tsiOpenImpl(sp, inReal, startIdx, optInFirstPeriod, optInSecondPeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

@@ -414,7 +414,7 @@ impl Core {
 pub struct CviStream {
     state: CviStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -423,11 +423,11 @@ pub struct CviStream {
 struct CviStreamState {
     optInK_1: f64,
     emaBeta: f64,
-    emaRing_Idx: usize,
-    prevEMA: f64,
-    maxIdx_emaRing: usize,
-    cur_outReal: f64,
     cb_emaRing: Box<[f64]>,
+    prevEMA: f64,
+    emaRing_Idx: u32,
+    maxIdx_emaRing: u32,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -436,8 +436,8 @@ struct CviStreamState {
     prevEMA: f64,
     optInK_1: f64,
     emaBeta: f64,
-    emaRing_Idx: usize,
-    maxIdx_emaRing: usize,
+    emaRing_Idx: u32,
+    maxIdx_emaRing: u32,
     cb_emaRing: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -450,10 +450,10 @@ impl Core {
         let mut tempReal: f64 = 0.0_f64;
         tempReal = inHigh - inLow;
         sp.prevEMA = fmadd!(sp.emaBeta, sp.prevEMA, (sp.optInK_1 as f64) * tempReal);
-        laggedEMA = sp.cb_emaRing[sp.emaRing_Idx];
-        sp.cb_emaRing[sp.emaRing_Idx] = sp.prevEMA;
-        sp.emaRing_Idx = sp.emaRing_Idx + 1;
-        if sp.emaRing_Idx > sp.maxIdx_emaRing {
+        laggedEMA = sp.cb_emaRing[sp.emaRing_Idx as usize];
+        sp.cb_emaRing[sp.emaRing_Idx as usize] = sp.prevEMA;
+        sp.emaRing_Idx = ((sp.emaRing_Idx as usize) + 1) as u32;
+        if (sp.emaRing_Idx as usize) > (sp.maxIdx_emaRing as usize) {
             sp.emaRing_Idx = 0;
         }
         // In a flat run the EMA decays to a subnormal floor, where the ROC is
@@ -617,12 +617,12 @@ impl Core {
             prevEMA,
             optInK_1,
             emaBeta,
-            emaRing_Idx,
-            maxIdx_emaRing,
+            emaRing_Idx: emaRing_Idx as u32,
+            maxIdx_emaRing: maxIdx_emaRing as u32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             cb_emaRing: emaRing.into_boxed_slice(),
         };
-        Ok(CviStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(CviStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::cvi_open`] (composition seam).
@@ -757,7 +757,7 @@ impl CviStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CVI_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() {
@@ -791,7 +791,7 @@ impl CviStream {
             let outReal = &mut outReal;
             let mut laggedEMA: f64 = 0.0_f64;
             let mut tempReal: f64 = 0.0_f64;
-            let emaRing_Idx = sp.emaRing_Idx;
+            let emaRing_Idx = sp.emaRing_Idx as usize;
             let mut prevEMA = sp.prevEMA;
             tempReal = inHigh - inLow;
             prevEMA = fmadd!(sp.emaBeta, prevEMA, (sp.optInK_1 as f64) * tempReal);
@@ -835,7 +835,7 @@ impl CviStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CVI_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -853,7 +853,7 @@ impl CviStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CVI_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

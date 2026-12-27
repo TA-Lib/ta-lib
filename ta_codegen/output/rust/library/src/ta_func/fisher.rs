@@ -490,7 +490,7 @@ impl Core {
 pub struct FisherStream {
     state: FisherStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -502,17 +502,15 @@ struct FisherStreamState {
     lowest: f64,
     x_inLow: Box<[f64]>,
     smoothed: f64,
-    _pad0: u64,
-    prevFish: f64,
-    _pad1: u64,
-    cur_outFisher: f64,
-    cur_outTrigger: f64,
-    trailingIdx: i32,
-    highestIdx: i32,
-    lowestIdx: i32,
-    i: i32,
     today: i32,
     xMask: i32,
+    prevFish: f64,
+    trailingIdx: i32,
+    highestIdx: i32,
+    cur_outFisher: f64,
+    cur_outTrigger: f64,
+    lowestIdx: i32,
+    i: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -849,12 +847,8 @@ impl Core {
             xMask: (physX - 1) as i32,
             x_inHigh: x_inHigh.into_boxed_slice(),
             x_inLow: x_inLow.into_boxed_slice(),
-            #[cfg(target_arch = "aarch64")]
-            _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
         };
-        Ok(FisherStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(FisherStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::fisher_open`] (composition seam).
@@ -998,7 +992,7 @@ impl FisherStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_FISHER_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64) -> Result<(f64, f64), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() {
@@ -1168,7 +1162,7 @@ impl FisherStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_FISHER_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1186,7 +1180,7 @@ impl FisherStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_FISHER_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

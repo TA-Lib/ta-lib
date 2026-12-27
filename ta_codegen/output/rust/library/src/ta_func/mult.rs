@@ -213,7 +213,7 @@ impl Core {
 pub struct MultStream {
     state: MultStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
@@ -264,7 +264,7 @@ impl Core {
         let state = MultStreamState {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
         };
-        Ok(MultStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(MultStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::mult_open`] (composition seam).
@@ -277,7 +277,7 @@ impl Core {
         let lastIdx = if startIdx + 1 < inReal0.len() { inReal0.len() - 1 } else { startIdx };
         let mut handle = self.mult_open_impl(inReal0, inReal1, lastIdx, &mut dummyBegIdx, &mut dummyNBElement, &mut sink_outReal, 0)?;
         let begIdx = startIdx.max(self.mult_lookback()?);
-        handle.out = OutRange { beg_idx: begIdx, count: inReal0.len() - begIdx };
+        handle.out = HeldRange::new(begIdx, inReal0.len() - begIdx);
         Ok((handle, sink_outReal[0]))
     }
 
@@ -398,7 +398,7 @@ impl MultStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_MULT_Update")]
     pub fn update(&mut self, inReal0: f64, inReal1: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal0.is_finite() || !inReal1.is_finite() {
@@ -461,7 +461,7 @@ impl MultStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_MULT_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -479,7 +479,7 @@ impl MultStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_MULT_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

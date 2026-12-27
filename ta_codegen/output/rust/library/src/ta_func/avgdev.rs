@@ -267,14 +267,14 @@ impl Core {
 pub struct AvgdevStream {
     state: AvgdevStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
 struct AvgdevStreamState {
     optInTimePeriod: i32,
-    winPos_i: usize,
-    winCap_i: usize,
+    winPos_i: u32,
+    winCap_i: u32,
     win_i_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -287,12 +287,12 @@ impl Core {
         let mut todayMean: f64 = 0.0_f64;
         let mut todayDev: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
-        sp.win_i_inReal[sp.winPos_i] = inReal;
+        sp.win_i_inReal[sp.winPos_i as usize] = inReal;
         todaySum = 0.0;
         // for( i = 0; i < ((sp.optInTimePeriod) as usize); i += 1 )
         i = 0;
         while i < (sp.optInTimePeriod as usize) {
-            todaySum += sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize];
+            todaySum += sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
             i += 1;
         }
         todayMean = todaySum / (sp.optInTimePeriod as f64);
@@ -300,13 +300,13 @@ impl Core {
         // for( i = 0; i < ((sp.optInTimePeriod) as usize); i += 1 )
         i = 0;
         while i < (sp.optInTimePeriod as usize) {
-            todayDev += (sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] - todayMean).abs();
+            todayDev += (sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] - todayMean).abs();
             i += 1;
         }
         *outReal = todayDev / (sp.optInTimePeriod as f64);
         sp.cur_outReal = *outReal;
-        sp.winPos_i = sp.winPos_i + 1;
-        if sp.winPos_i >= sp.winCap_i {
+        sp.winPos_i = ((sp.winPos_i as usize) + 1) as u32;
+        if (sp.winPos_i as usize) >= (sp.winCap_i as usize) {
             sp.winPos_i = 0;
         }
         *outReal
@@ -386,11 +386,11 @@ impl Core {
         let state = AvgdevStreamState {
             optInTimePeriod,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            winPos_i: 0_usize,
-            winCap_i: cap_i as usize,
+            winPos_i: 0,
+            winCap_i: cap_i as u32,
             win_i_inReal: win_i_inReal.into_boxed_slice(),
         };
-        Ok(AvgdevStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(AvgdevStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::avgdev_open`] (composition seam).
@@ -516,7 +516,7 @@ impl AvgdevStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_AVGDEV_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -560,7 +560,7 @@ impl AvgdevStream {
             // for( i = 0; i < ((sp.optInTimePeriod) as usize); i += 1 )
             i = 0;
             while i < (sp.optInTimePeriod as usize) {
-                todaySum += if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal0 };
+                todaySum += if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal0 };
                 i += 1;
             }
             todayMean = todaySum / (sp.optInTimePeriod as f64);
@@ -568,7 +568,7 @@ impl AvgdevStream {
             // for( i = 0; i < ((sp.optInTimePeriod) as usize); i += 1 )
             i = 0;
             while i < (sp.optInTimePeriod as usize) {
-                todayDev += ((if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal0 }) - todayMean).abs();
+                todayDev += ((if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal0 }) - todayMean).abs();
                 i += 1;
             }
             *outReal = todayDev / (sp.optInTimePeriod as f64);
@@ -603,7 +603,7 @@ impl AvgdevStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_AVGDEV_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -621,7 +621,7 @@ impl AvgdevStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_AVGDEV_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

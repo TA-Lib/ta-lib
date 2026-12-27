@@ -2411,9 +2411,10 @@ pub fn analyze_region_scoped<'a>(
         state.push((f, VarType::Integer));
     }
 
-    // Lags in input signature order.
+    // Lags in input signature order. The automaton's ring answers for its arrays.
     let lag_slots: Vec<LagSlot> = bar_inputs
         .iter()
+        .filter(|a| !extrema.as_ref().is_some_and(|e| e.arrays.contains(a)))
         .filter_map(|a| {
             lags.get(a).map(|d| LagSlot {
                 array: a.clone(),

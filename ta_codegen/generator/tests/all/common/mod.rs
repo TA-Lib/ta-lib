@@ -731,7 +731,7 @@ pub fn as_counting_up(lang: &str, text: &str) -> String {
         ),
         "rust" => (
             r"self\.state\.(?:scalars\.)?left & 0x7FFF_FFFF == 0",
-            "self.out.beg_idx + self.out.count > Core::INDEX_MAX",
+            "self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32)",
             r"self\.state\.(?:scalars\.)?left -= 1",
             "self.out.count += 1",
             r"if self\.state\.(?:scalars\.)?left <= 0 \{\n +unlikely_arm\(\);",

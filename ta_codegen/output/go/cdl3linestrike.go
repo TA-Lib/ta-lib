@@ -492,26 +492,26 @@ type CDL3LINESTRIKEStream struct {
 	lag1_inClose                 float64
 	lag2_inClose                 float64
 	lag3_inClose                 float64
-	outRangeBegIdx               int
-	outRangeCount                int
+	outRangeBegIdx               int32
+	outRangeCount                int32
 	NearPeriodTotal              [4]float64
 	NearPeriodTotalRange3        float64
 	NearPeriodTotalTrailRange3   float64
 	ringPos_NearTrailingIdx      int32
 	ringCap_NearTrailingIdx      int32
 	ringLag_NearTrailingIdx      int32
+	cur_outInteger               int32
 	ring_NearTrailingIdx_derived []float64
 	cs_Near_rangeType            int32
 	cs_Near_avgPeriod            int32
 	cs_Near_factor               float64
-	cur_outInteger               int32
 }
 
 // OutRange returns the bars the stream has a value for, as
 // [Core.CDL3LINESTRIKE] reports them over the same bars; each Update and each
 // Advance adds one to NBElement.
 func (sp *CDL3LINESTRIKEStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -1655,8 +1655,8 @@ func (c *Core) cdl3linestrikeOpenAndFillInternal(inOpen, inHigh, inLow, inClose 
 	if retCode := c.cdl3linestrikeOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -1667,8 +1667,8 @@ func (c *Core) cdl3linestrikeOpenInternal(inOpen, inHigh, inLow, inClose []float
 	if retCode := c.cdl3linestrikeOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

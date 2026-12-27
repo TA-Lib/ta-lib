@@ -423,16 +423,14 @@ pub struct EriStream {
 struct EriStreamState {
     k: f64,
     beta: f64,
-    _pad0: u64,
-    prevMA: f64,
-    _pad1: u64,
-    cur_outBullPower: f64,
-    cur_outBearPower: f64,
     /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
     /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
     left: i32,
     beg_idx: i32,
+    prevMA: f64,
     optInTimePeriod: i32,
+    cur_outBullPower: f64,
+    cur_outBearPower: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -592,10 +590,6 @@ impl Core {
                 beta,
                 cur_outBullPower: outBullPower[(*outNBElement - 1) * outStride],
                 cur_outBearPower: outBearPower[(*outNBElement - 1) * outStride],
-                #[cfg(target_arch = "aarch64")]
-                _pad0: 0,
-                #[cfg(target_arch = "aarch64")]
-                _pad1: 0,
             };
             Ok(EriStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
         } else {
@@ -693,10 +687,6 @@ impl Core {
                 beta,
                 cur_outBullPower: outBullPower[(*outNBElement - 1) * outStride],
                 cur_outBearPower: outBearPower[(*outNBElement - 1) * outStride],
-                #[cfg(target_arch = "aarch64")]
-                _pad0: 0,
-                #[cfg(target_arch = "aarch64")]
-                _pad1: 0,
             };
             Ok(EriStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
         }

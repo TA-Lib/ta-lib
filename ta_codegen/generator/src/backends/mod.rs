@@ -49,6 +49,7 @@ pub mod go_select;
 pub mod go_stream;
 pub mod handle_layout;
 mod handle_trim;
+mod int_order;
 pub mod java;
 pub mod java_abstract;
 pub mod java_stream;

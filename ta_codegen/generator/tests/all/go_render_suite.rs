@@ -1037,3 +1037,20 @@ fn go_nests_the_links_of_a_condition() {
     }
     assert!(common::sweep_filtered() || nested >= 100, "only {nested} nested conditions");
 }
+
+#[test]
+fn no_go_handle_holds_a_count_in_64_bits() {
+    let handle = regex::Regex::new(r"(?m)^type \w+Stream struct \{\n(?:[^}\n][^\n]*\n)*\}\n").expect("a pattern");
+    let wide = regex::Regex::new(r"(?m)^\t\w+ +int$").expect("a pattern");
+    let (registry, helpers) = (common::make_registry(), common::make_helpers());
+    let mut handles = 0;
+    for name in common::discover_indicators() {
+        let (func, enums) = common::load_indicator(&name);
+        let s = backends::go::generate(&func, &enums, registry, helpers);
+        for decl in handle.find_iter(&s) {
+            assert!(!wide.is_match(decl.as_str()), "{name}: {}", decl.as_str());
+            handles += 1;
+        }
+    }
+    assert!(common::sweep_filtered() || handles >= 250, "{handles}");
+}

@@ -710,10 +710,10 @@ impl Core {
 pub struct DoscStream {
     state: DoscStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
     /// The first `out.count` `update` cannot take its fast path at: the step
     /// to it lands on a re-sum, or it is the ceiling.
-    next_event: usize,
+    next_event: u32,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -725,24 +725,25 @@ struct DoscStreamState {
     k2: f64,
     beta2: f64,
     invPeriod: f64,
-    dsBuffer_Idx: usize,
-    prevGain: f64,
-    maxIdx_dsBuffer: usize,
-    prevLoss: f64,
-    resumIntervalMask: usize,
-    prevValue: f64,
-    advancedCount: usize,
-    ema1: f64,
     cb_dsBuffer: Box<[f64]>,
-    ema2: f64,
-    _pad0: u64,
-    sumSignal: f64,
-    _pad1: u64,
-    trailingDS: f64,
-    _pad2: u64,
-    cur_outReal: f64,
-    optInTimePeriod: i32,
+    prevGain: f64,
     optInSignalPeriod: i32,
+    dsBuffer_Idx: u32,
+    prevLoss: f64,
+    resumIntervalMask: u32,
+    advancedCount: u32,
+    prevValue: f64,
+    optInTimePeriod: i32,
+    maxIdx_dsBuffer: u32,
+    ema1: f64,
+    _pad0: u64,
+    ema2: f64,
+    _pad1: u64,
+    sumSignal: f64,
+    _pad2: u64,
+    trailingDS: f64,
+    _pad3: u64,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -762,10 +763,10 @@ struct DoscStreamState {
     ema2: f64,
     sumSignal: f64,
     trailingDS: f64,
-    dsBuffer_Idx: usize,
-    maxIdx_dsBuffer: usize,
-    resumIntervalMask: usize,
-    advancedCount: usize,
+    dsBuffer_Idx: u32,
+    maxIdx_dsBuffer: u32,
+    resumIntervalMask: u32,
+    advancedCount: u32,
     cb_dsBuffer: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -780,11 +781,11 @@ impl Core {
         let mut t1: f64 = 0.0_f64;
         let mut t2: f64 = 0.0_f64;
         let mut t3: f64 = 0.0_f64;
-        t0 = sp.cb_dsBuffer[sp.dsBuffer_Idx];
+        t0 = sp.cb_dsBuffer[sp.dsBuffer_Idx as usize];
         t1 = 0.0;
         t2 = 0.0;
         t3 = 0.0;
-        i = sp.dsBuffer_Idx + 1;
+        i = (sp.dsBuffer_Idx as usize) + 1;
         while i + 3 < (sp.optInSignalPeriod as usize) {
             t1 += sp.cb_dsBuffer[i];
             t2 += sp.cb_dsBuffer[i + 1];
@@ -802,7 +803,7 @@ impl Core {
             t3 += sp.cb_dsBuffer[i + 2];
         }
         // for( i = ((sp.optInSignalPeriod) as usize) - sp.dsBuffer_Idx & 3; i > 0; i -= 1 )
-        i = (sp.optInSignalPeriod as usize) - sp.dsBuffer_Idx & 3;
+        i = (sp.optInSignalPeriod as usize) - (sp.dsBuffer_Idx as usize) & 3;
         while i > 0 {
             tempValue1 = t0;
             t0 = t1;
@@ -812,8 +813,8 @@ impl Core {
             i -= 1;
         }
         i = 0;
-        if i + 3 < sp.dsBuffer_Idx {
-            let _rn = (sp.dsBuffer_Idx - i) / 4 * 4;
+        if i + 3 < (sp.dsBuffer_Idx as usize) {
+            let _rn = ((sp.dsBuffer_Idx as usize) - i) / 4 * 4;
             for _rq in sp.cb_dsBuffer[i..i + _rn].chunks_exact(4) {
                 t0 += _rq[0];
                 t1 += _rq[1];
@@ -822,17 +823,17 @@ impl Core {
             }
             i += _rn;
         }
-        if i < sp.dsBuffer_Idx {
+        if i < (sp.dsBuffer_Idx as usize) {
             t0 += sp.cb_dsBuffer[i];
         }
-        if i + 1 < sp.dsBuffer_Idx {
+        if i + 1 < (sp.dsBuffer_Idx as usize) {
             t1 += sp.cb_dsBuffer[i + 1];
         }
-        if i + 2 < sp.dsBuffer_Idx {
+        if i + 2 < (sp.dsBuffer_Idx as usize) {
             t2 += sp.cb_dsBuffer[i + 2];
         }
         // for( i = sp.dsBuffer_Idx & 3; i > 0; i -= 1 )
-        i = sp.dsBuffer_Idx & 3;
+        i = (sp.dsBuffer_Idx as usize) & 3;
         while i > 0 {
             tempValue1 = t0;
             t0 = t1;
@@ -870,15 +871,15 @@ impl Core {
         }
         sp.ema1 = fmadd!(sp.beta1, sp.ema1, sp.k1 * rsiValue);
         sp.ema2 = fmadd!(sp.beta2, sp.ema2, sp.k2 * sp.ema1);
-        sp.cb_dsBuffer[sp.dsBuffer_Idx] = sp.ema2;
+        sp.cb_dsBuffer[sp.dsBuffer_Idx as usize] = sp.ema2;
         signalSum = sp.sumSignal + (sp.ema2 - sp.trailingDS);
         sp.sumSignal = signalSum;
         *outReal = sp.ema2 - signalSum / (sp.optInSignalPeriod as f64);
-        sp.dsBuffer_Idx = sp.dsBuffer_Idx + 1;
-        if sp.dsBuffer_Idx > sp.maxIdx_dsBuffer {
+        sp.dsBuffer_Idx = ((sp.dsBuffer_Idx as usize) + 1) as u32;
+        if (sp.dsBuffer_Idx as usize) > (sp.maxIdx_dsBuffer as usize) {
             sp.dsBuffer_Idx = 0;
         }
-        sp.trailingDS = sp.cb_dsBuffer[sp.dsBuffer_Idx];
+        sp.trailingDS = sp.cb_dsBuffer[sp.dsBuffer_Idx as usize];
         sp.cur_outReal = *outReal;
         *outReal
     }
@@ -1277,9 +1278,9 @@ impl Core {
             ema2,
             sumSignal,
             trailingDS,
-            dsBuffer_Idx,
-            maxIdx_dsBuffer,
-            resumIntervalMask: resumInterval - 1,
+            dsBuffer_Idx: dsBuffer_Idx as u32,
+            maxIdx_dsBuffer: maxIdx_dsBuffer as u32,
+            resumIntervalMask: (resumInterval - 1) as u32,
             advancedCount: 0,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             cb_dsBuffer: dsBuffer.into_boxed_slice(),
@@ -1289,6 +1290,8 @@ impl Core {
             _pad1: 0,
             #[cfg(target_arch = "aarch64")]
             _pad2: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad3: 0,
         };
         Ok(DoscStream::with_next_event(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }
@@ -1513,7 +1516,7 @@ impl DoscStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_DOSC_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1531,19 +1534,19 @@ impl DoscStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_DOSC_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
         self.state.advancedCount += 1;
-        if self.out.beg_idx + self.next_event <= Core::INDEX_MAX {
+        if self.out.beg_idx + self.next_event <= (Core::INDEX_MAX as u32) {
             self.next_event += 1;
         }
         Ok(())
     }
 
     fn with_next_event(state: DoscStreamState, out: OutRange) -> DoscStream {
-        let mut s = DoscStream { state, out, next_event: 0 };
+        let mut s = DoscStream { state, out: HeldRange::new(out.beg_idx, out.count), next_event: 0 };
         s.run_events();
         s
     }
@@ -1551,7 +1554,7 @@ impl DoscStream {
     #[cold]
     #[inline(never)]
     fn run_events(&mut self) {
-        let mut next_event = Core::INDEX_MAX + 1 - self.out.beg_idx;
+        let mut next_event = (Core::INDEX_MAX as u32) + 1 - self.out.beg_idx;
         if self.out.count - self.state.advancedCount & self.state.resumIntervalMask == 0 {
             self.state.sumSignal = Core::dosc_refresh(&self.state);
         }
@@ -1565,7 +1568,7 @@ impl DoscStream {
     #[cold]
     #[inline(never)]
     fn update_event(&mut self, inReal: f64) -> (f64, RetCode) {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return (0.0, RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {

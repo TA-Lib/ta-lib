@@ -320,8 +320,8 @@ func (c *Core) HV(startIdx, endIdx int, inReal []float64, optInTimePeriod int, o
 // A stream belongs to one goroutine; [HVStream.Clone] forks it.
 type HVStream struct {
 	prevPrice       float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	outRangeBegIdx  int32
+	outRangeCount   int32
 	optInTimePeriod int32
 	shift           float64
 	periodTotal1    float64
@@ -341,7 +341,7 @@ type HVStream struct {
 // OutRange returns the bars the stream has a value for, as [Core.HV] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *HVStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -1086,8 +1086,8 @@ func (c *Core) hvOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod
 	if retCode := c.hvOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -1098,8 +1098,8 @@ func (c *Core) hvOpenInternal(inReal []float64, startIdx, optInTimePeriod int32,
 	if retCode := c.hvOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInAnnualization, &outBegIdx, &outNBElement, sink_outReal[:]); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

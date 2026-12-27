@@ -321,21 +321,21 @@ type MAVPStream struct {
 	optInMinPeriod     int32
 	optInMaxPeriod     int32
 	optInMAType        int32
+	bankEventCountdown int32
 	cur_outReal        float64
 	tapeMask           int32
 	tapePos            int32
 	tape               []float64
 	bank               []*MAStream
-	bankEventCountdown int
 	window             []float64
-	outRangeBegIdx     int
-	outRangeCount      int
+	outRangeBegIdx     int32
+	outRangeCount      int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.MAVP] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *MAVPStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -457,8 +457,8 @@ func mavpStepImpl(sp *MAVPStream, inReal, inPeriods float64) error {
 }
 
 //go:noinline
-func mavpBankEvent(sp *MAVPStream, tapeBase int32) int {
-	next := IntegerMax
+func mavpBankEvent(sp *MAVPStream, tapeBase int32) int32 {
+	next := int32(IntegerMax)
 	for _, s := range sp.bank {
 		if n := maTapeEvent(s, sp.tape, tapeBase, sp.tapeMask); n < next {
 			next = n
@@ -567,8 +567,8 @@ func (c *Core) mavpOpenImpl(sp *MAVPStream, inReal, inPeriods []float64, startId
 			return err.(RetCode)
 		}
 		sp.cur_outReal = out1[0]
-		sp.outRangeBegIdx = int(subStart)
-		sp.outRangeCount = int(historyLen - subStart)
+		sp.outRangeBegIdx = int32(subStart)
+		sp.outRangeCount = int32(historyLen - subStart)
 		return Success
 	}
 	bank := make([]*MAStream, 0, nBank)
@@ -596,8 +596,8 @@ func (c *Core) mavpOpenImpl(sp *MAVPStream, inReal, inPeriods []float64, startId
 	sp.bank = bank
 	mavpTapeOpen(sp, inReal, historyLen, reach)
 	sp.cur_outReal = bank[cp-optInMinPeriod].cur_outReal
-	sp.outRangeBegIdx = int(subStart)
-	sp.outRangeCount = int(historyLen - subStart)
+	sp.outRangeBegIdx = int32(subStart)
+	sp.outRangeCount = int32(historyLen - subStart)
 	return Success
 }
 
@@ -806,7 +806,7 @@ func (c *Core) MAVPOpenAndFill(inReal, inPeriods []float64, optInMinPeriod, optI
 	if retCode := c.mavpOpenAndFillImpl(sp, inReal, inPeriods, int32(optInMinPeriod), int32(optInMaxPeriod), int32(optInMAType), &outBegIdx, &outNBElement, outReal); retCode != Success {
 		return nil, OutRange{}, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }

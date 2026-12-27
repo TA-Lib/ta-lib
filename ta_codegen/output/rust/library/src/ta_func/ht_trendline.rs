@@ -612,7 +612,7 @@ impl Core {
 pub struct HtTrendlineStream {
     state: HtTrendlineStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -622,87 +622,89 @@ struct HtTrendlineStreamState {
     a: f64,
     b: f64,
     rad2Deg: f64,
-    hilbertIdx: usize,
-    period: f64,
-    streamParity: usize,
-    periodWMASum: f64,
-    ringPos_trailingWMAIdx: usize,
-    periodWMASub: f64,
-    ringCap_trailingWMAIdx: usize,
-    trailingWMAValue: f64,
     ring_trailingWMAIdx_inReal: Box<[f64]>,
-    iTrend1: f64,
-    winPos_i: usize,
-    iTrend2: f64,
-    winCap_i: usize,
-    iTrend3: f64,
+    period: f64,
     win_i_inReal: Box<[f64]>,
-    detrender_Odd: [f64; 3 as usize],
+    periodWMASum: f64,
+    streamParity: u32,
+    winCap_i: u32,
+    periodWMASub: f64,
+    ringPos_trailingWMAIdx: u32,
+    ringCap_trailingWMAIdx: u32,
+    trailingWMAValue: f64,
+    hilbertIdx: u32,
+    iTrend1: f64,
+    winPos_i: u32,
+    iTrend2: f64,
     _pad0: u64,
-    detrender_Even: [f64; 3 as usize],
+    iTrend3: f64,
     _pad1: u64,
-    prev_detrender_Odd: f64,
+    detrender_Odd: [f64; 3 as usize],
     _pad2: u64,
-    prev_detrender_Even: f64,
+    detrender_Even: [f64; 3 as usize],
     _pad3: u64,
-    prev_detrender_input_Odd: f64,
+    prev_detrender_Odd: f64,
     _pad4: u64,
-    prev_detrender_input_Even: f64,
+    prev_detrender_Even: f64,
     _pad5: u64,
-    Q1_Odd: [f64; 3 as usize],
+    prev_detrender_input_Odd: f64,
     _pad6: u64,
-    Q1_Even: [f64; 3 as usize],
+    prev_detrender_input_Even: f64,
     _pad7: u64,
-    prev_Q1_Odd: f64,
+    Q1_Odd: [f64; 3 as usize],
     _pad8: u64,
-    prev_Q1_Even: f64,
+    Q1_Even: [f64; 3 as usize],
     _pad9: u64,
-    prev_Q1_input_Odd: f64,
+    prev_Q1_Odd: f64,
     _pad10: u64,
-    prev_Q1_input_Even: f64,
+    prev_Q1_Even: f64,
     _pad11: u64,
-    jI_Odd: [f64; 3 as usize],
+    prev_Q1_input_Odd: f64,
     _pad12: u64,
-    jI_Even: [f64; 3 as usize],
+    prev_Q1_input_Even: f64,
     _pad13: u64,
-    prev_jI_Odd: f64,
+    jI_Odd: [f64; 3 as usize],
     _pad14: u64,
-    prev_jI_Even: f64,
+    jI_Even: [f64; 3 as usize],
     _pad15: u64,
-    prev_jI_input_Odd: f64,
+    prev_jI_Odd: f64,
     _pad16: u64,
-    prev_jI_input_Even: f64,
+    prev_jI_Even: f64,
     _pad17: u64,
-    jQ_Odd: [f64; 3 as usize],
+    prev_jI_input_Odd: f64,
     _pad18: u64,
-    jQ_Even: [f64; 3 as usize],
+    prev_jI_input_Even: f64,
     _pad19: u64,
-    prev_jQ_Odd: f64,
+    jQ_Odd: [f64; 3 as usize],
     _pad20: u64,
-    prev_jQ_Even: f64,
+    jQ_Even: [f64; 3 as usize],
     _pad21: u64,
-    prev_jQ_input_Odd: f64,
+    prev_jQ_Odd: f64,
     _pad22: u64,
-    prev_jQ_input_Even: f64,
+    prev_jQ_Even: f64,
     _pad23: u64,
-    prevQ2: f64,
+    prev_jQ_input_Odd: f64,
     _pad24: u64,
-    prevI2: f64,
+    prev_jQ_input_Even: f64,
     _pad25: u64,
-    Re: f64,
+    prevQ2: f64,
     _pad26: u64,
-    Im: f64,
+    prevI2: f64,
     _pad27: u64,
-    I1ForOddPrev2: f64,
+    Re: f64,
     _pad28: u64,
-    I1ForOddPrev3: f64,
+    Im: f64,
     _pad29: u64,
-    I1ForEvenPrev2: f64,
+    I1ForOddPrev2: f64,
     _pad30: u64,
-    I1ForEvenPrev3: f64,
+    I1ForOddPrev3: f64,
     _pad31: u64,
-    smoothPeriod: f64,
+    I1ForEvenPrev2: f64,
     _pad32: u64,
+    I1ForEvenPrev3: f64,
+    _pad33: u64,
+    smoothPeriod: f64,
+    _pad34: u64,
     cur_outReal: f64,
 }
 
@@ -718,7 +720,7 @@ struct HtTrendlineStreamState {
     iTrend3: f64,
     a: f64,
     b: f64,
-    hilbertIdx: usize,
+    hilbertIdx: u32,
     detrender_Odd: [f64; 3 as usize],
     detrender_Even: [f64; 3 as usize],
     prev_detrender_Odd: f64,
@@ -753,12 +755,12 @@ struct HtTrendlineStreamState {
     I1ForEvenPrev3: f64,
     rad2Deg: f64,
     smoothPeriod: f64,
-    streamParity: usize,
-    ringPos_trailingWMAIdx: usize,
-    ringCap_trailingWMAIdx: usize,
+    streamParity: u32,
+    ringPos_trailingWMAIdx: u32,
+    ringCap_trailingWMAIdx: u32,
     ring_trailingWMAIdx_inReal: Box<[f64]>,
-    winPos_i: usize,
-    winCap_i: usize,
+    winPos_i: u32,
+    winCap_i: u32,
     win_i_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -784,20 +786,20 @@ impl Core {
         let mut DCPeriod: f64 = 0.0_f64;
         let mut ringPosL_trailingWMAIdx: usize = 0_usize;
         let mut ringCapL_trailingWMAIdx: usize = 0_usize;
-        sp.win_i_inReal[sp.winPos_i] = inReal;
+        sp.win_i_inReal[sp.winPos_i as usize] = inReal;
         adjustedPrevPeriod = fmadd!(0.075 as f64, sp.period, 0.54);
         todayValue = inReal;
         sp.periodWMASub += todayValue;
         sp.periodWMASub -= sp.trailingWMAValue;
         sp.periodWMASum += todayValue * 4.0;
-        sp.trailingWMAValue = sp.ring_trailingWMAIdx_inReal[sp.ringPos_trailingWMAIdx];
+        sp.trailingWMAValue = sp.ring_trailingWMAIdx_inReal[sp.ringPos_trailingWMAIdx as usize];
         smoothedValue = sp.periodWMASum * 0.1;
         sp.periodWMASum -= sp.periodWMASub;
         if sp.streamParity == 0 {
             // Do the Hilbert Transforms for even price bar
             hilbertTempReal = sp.a * smoothedValue;
-            detrender = -sp.detrender_Even[sp.hilbertIdx];
-            sp.detrender_Even[sp.hilbertIdx] = hilbertTempReal;
+            detrender = -sp.detrender_Even[sp.hilbertIdx as usize];
+            sp.detrender_Even[sp.hilbertIdx as usize] = hilbertTempReal;
             detrender += hilbertTempReal;
             detrender -= sp.prev_detrender_Even;
             sp.prev_detrender_Even = sp.b * sp.prev_detrender_input_Even;
@@ -805,8 +807,8 @@ impl Core {
             sp.prev_detrender_input_Even = smoothedValue;
             detrender *= adjustedPrevPeriod;
             hilbertTempReal = sp.a * detrender;
-            Q1 = -sp.Q1_Even[sp.hilbertIdx];
-            sp.Q1_Even[sp.hilbertIdx] = hilbertTempReal;
+            Q1 = -sp.Q1_Even[sp.hilbertIdx as usize];
+            sp.Q1_Even[sp.hilbertIdx as usize] = hilbertTempReal;
             Q1 += hilbertTempReal;
             Q1 -= sp.prev_Q1_Even;
             sp.prev_Q1_Even = sp.b * sp.prev_Q1_input_Even;
@@ -814,8 +816,8 @@ impl Core {
             sp.prev_Q1_input_Even = detrender;
             Q1 *= adjustedPrevPeriod;
             hilbertTempReal = sp.a * sp.I1ForEvenPrev3;
-            jI = -sp.jI_Even[sp.hilbertIdx];
-            sp.jI_Even[sp.hilbertIdx] = hilbertTempReal;
+            jI = -sp.jI_Even[sp.hilbertIdx as usize];
+            sp.jI_Even[sp.hilbertIdx as usize] = hilbertTempReal;
             jI += hilbertTempReal;
             jI -= sp.prev_jI_Even;
             sp.prev_jI_Even = sp.b * sp.prev_jI_input_Even;
@@ -823,15 +825,15 @@ impl Core {
             sp.prev_jI_input_Even = sp.I1ForEvenPrev3;
             jI *= adjustedPrevPeriod;
             hilbertTempReal = sp.a * Q1;
-            jQ = -sp.jQ_Even[sp.hilbertIdx];
-            sp.jQ_Even[sp.hilbertIdx] = hilbertTempReal;
+            jQ = -sp.jQ_Even[sp.hilbertIdx as usize];
+            sp.jQ_Even[sp.hilbertIdx as usize] = hilbertTempReal;
             jQ += hilbertTempReal;
             jQ -= sp.prev_jQ_Even;
             sp.prev_jQ_Even = sp.b * sp.prev_jQ_input_Even;
             jQ += sp.prev_jQ_Even;
             sp.prev_jQ_input_Even = Q1;
             jQ *= adjustedPrevPeriod;
-            if { sp.hilbertIdx += 1; sp.hilbertIdx } == 3 {
+            if { sp.hilbertIdx += 1; (sp.hilbertIdx as usize) } == 3 {
                 sp.hilbertIdx = 0;
             }
             Q2 = fmadd!(0.2 as f64, Q1 + jI, 0.8 * sp.prevQ2);
@@ -846,8 +848,8 @@ impl Core {
         } else {
             // Do the Hilbert Transforms for odd price bar
             hilbertTempReal = sp.a * smoothedValue;
-            detrender = -sp.detrender_Odd[sp.hilbertIdx];
-            sp.detrender_Odd[sp.hilbertIdx] = hilbertTempReal;
+            detrender = -sp.detrender_Odd[sp.hilbertIdx as usize];
+            sp.detrender_Odd[sp.hilbertIdx as usize] = hilbertTempReal;
             detrender += hilbertTempReal;
             detrender -= sp.prev_detrender_Odd;
             sp.prev_detrender_Odd = sp.b * sp.prev_detrender_input_Odd;
@@ -855,8 +857,8 @@ impl Core {
             sp.prev_detrender_input_Odd = smoothedValue;
             detrender *= adjustedPrevPeriod;
             hilbertTempReal = sp.a * detrender;
-            Q1 = -sp.Q1_Odd[sp.hilbertIdx];
-            sp.Q1_Odd[sp.hilbertIdx] = hilbertTempReal;
+            Q1 = -sp.Q1_Odd[sp.hilbertIdx as usize];
+            sp.Q1_Odd[sp.hilbertIdx as usize] = hilbertTempReal;
             Q1 += hilbertTempReal;
             Q1 -= sp.prev_Q1_Odd;
             sp.prev_Q1_Odd = sp.b * sp.prev_Q1_input_Odd;
@@ -864,8 +866,8 @@ impl Core {
             sp.prev_Q1_input_Odd = detrender;
             Q1 *= adjustedPrevPeriod;
             hilbertTempReal = sp.a * sp.I1ForOddPrev3;
-            jI = -sp.jI_Odd[sp.hilbertIdx];
-            sp.jI_Odd[sp.hilbertIdx] = hilbertTempReal;
+            jI = -sp.jI_Odd[sp.hilbertIdx as usize];
+            sp.jI_Odd[sp.hilbertIdx as usize] = hilbertTempReal;
             jI += hilbertTempReal;
             jI -= sp.prev_jI_Odd;
             sp.prev_jI_Odd = sp.b * sp.prev_jI_input_Odd;
@@ -873,8 +875,8 @@ impl Core {
             sp.prev_jI_input_Odd = sp.I1ForOddPrev3;
             jI *= adjustedPrevPeriod;
             hilbertTempReal = sp.a * Q1;
-            jQ = -sp.jQ_Odd[sp.hilbertIdx];
-            sp.jQ_Odd[sp.hilbertIdx] = hilbertTempReal;
+            jQ = -sp.jQ_Odd[sp.hilbertIdx as usize];
+            sp.jQ_Odd[sp.hilbertIdx as usize] = hilbertTempReal;
             jQ += hilbertTempReal;
             jQ -= sp.prev_jQ_Odd;
             sp.prev_jQ_Odd = sp.b * sp.prev_jQ_input_Odd;
@@ -932,7 +934,7 @@ impl Core {
         // for( i = 0; i < 50 && ((i) as i32) < DCPeriodInt; i += 1 )
         i = 0;
         while i < 50 && (i as i32) < DCPeriodInt {
-            tempReal += sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize];
+            tempReal += sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
             i += 1;
         }
         if DCPeriodInt > 0 {
@@ -947,19 +949,19 @@ impl Core {
         *outReal = tempReal2;
         // Ooof... let's do the next price bar now!
         sp.cur_outReal = *outReal;
-        ringCapL_trailingWMAIdx = sp.ringCap_trailingWMAIdx;
-        ringPosL_trailingWMAIdx = sp.ringPos_trailingWMAIdx;
+        ringCapL_trailingWMAIdx = sp.ringCap_trailingWMAIdx as usize;
+        ringPosL_trailingWMAIdx = sp.ringPos_trailingWMAIdx as usize;
         sp.ring_trailingWMAIdx_inReal[ringPosL_trailingWMAIdx] = inReal;
         ringPosL_trailingWMAIdx = ringPosL_trailingWMAIdx + 1;
         if ringPosL_trailingWMAIdx >= ringCapL_trailingWMAIdx {
             ringPosL_trailingWMAIdx = 0;
         }
-        sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx;
-        sp.winPos_i = sp.winPos_i + 1;
-        if sp.winPos_i >= sp.winCap_i {
+        sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx as u32;
+        sp.winPos_i = ((sp.winPos_i as usize) + 1) as u32;
+        if (sp.winPos_i as usize) >= (sp.winCap_i as usize) {
             sp.winPos_i = 0;
         }
-        sp.streamParity = 1 - sp.streamParity;
+        sp.streamParity = (1 - (sp.streamParity as usize)) as u32;
         *outReal
     }
 
@@ -1384,7 +1386,7 @@ impl Core {
             iTrend3,
             a,
             b,
-            hilbertIdx,
+            hilbertIdx: hilbertIdx as u32,
             detrender_Odd,
             detrender_Even,
             prev_detrender_Odd,
@@ -1419,13 +1421,13 @@ impl Core {
             I1ForEvenPrev3,
             rad2Deg,
             smoothPeriod,
-            streamParity: historyLen % 2,
+            streamParity: (historyLen % 2) as u32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            ringPos_trailingWMAIdx: 0_usize,
-            ringCap_trailingWMAIdx: cap_trailingWMAIdx as usize,
+            ringPos_trailingWMAIdx: 0,
+            ringCap_trailingWMAIdx: cap_trailingWMAIdx as u32,
             ring_trailingWMAIdx_inReal: ring_trailingWMAIdx_inReal.into_boxed_slice(),
-            winPos_i: 0_usize,
-            winCap_i: cap_i as usize,
+            winPos_i: 0,
+            winCap_i: cap_i as u32,
             win_i_inReal: win_i_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
@@ -1493,8 +1495,12 @@ impl Core {
             _pad31: 0,
             #[cfg(target_arch = "aarch64")]
             _pad32: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad33: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad34: 0,
         };
-        Ok(HtTrendlineStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(HtTrendlineStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::ht_trendline_open`] (composition seam).
@@ -1620,7 +1626,7 @@ impl HtTrendlineStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_HT_TRENDLINE_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -1671,7 +1677,7 @@ impl HtTrendlineStream {
             let I1ForOddPrev3 = sp.I1ForOddPrev3;
             let mut Im = sp.Im;
             let mut Re = sp.Re;
-            let hilbertIdx = sp.hilbertIdx;
+            let hilbertIdx = sp.hilbertIdx as usize;
             let iTrend1 = sp.iTrend1;
             let iTrend2 = sp.iTrend2;
             let iTrend3 = sp.iTrend3;
@@ -1818,7 +1824,7 @@ impl HtTrendlineStream {
             // for( i = 0; i < 50 && ((i) as i32) < DCPeriodInt; i += 1 )
             i = 0;
             while i < 50 && (i as i32) < DCPeriodInt {
-                tempReal += if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal0 };
+                tempReal += if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal0 };
                 i += 1;
             }
             if DCPeriodInt > 0 {
@@ -1859,7 +1865,7 @@ impl HtTrendlineStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_HT_TRENDLINE_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1877,7 +1883,7 @@ impl HtTrendlineStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_HT_TRENDLINE_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

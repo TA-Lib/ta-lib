@@ -638,7 +638,6 @@ public partial class Core
       internal int nullRun;
       internal int resumIntervalMask;
       internal int advancedCount;
-      internal double lag1_inVolume;
       internal int ringPos_trailingIdx;
       internal int ringCap_trailingIdx;
       internal double[] ring_trailingIdx_inVolume = [];
@@ -696,7 +695,6 @@ public partial class Core
          this.nullRun = other.nullRun;
          this.resumIntervalMask = other.resumIntervalMask;
          this.advancedCount = other.advancedCount;
-         this.lag1_inVolume = other.lag1_inVolume;
          this.ringPos_trailingIdx = other.ringPos_trailingIdx;
          this.ringCap_trailingIdx = other.ringCap_trailingIdx;
          this.ring_trailingIdx_inVolume = new double[other.ring_trailingIdx_inVolume.Length];
@@ -825,7 +823,9 @@ public partial class Core
          t3 = tempReal;
       }
       tempReal = t0 + t1 + (t2 + t3);
-      tempReal += (double)sp.lag1_inVolume - sp.trailingVolume;
+      /* Through j: for a plain i - 1 a stream copies every bar into its handle. */
+      j = 1;
+      tempReal += (double)sp.ring_trailingIdx_inVolume[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - j] - sp.trailingVolume;
       if( sp.nullRun >= sp.optInTimePeriod ) {
          tempReal = 0.0;
       }
@@ -850,7 +850,6 @@ public partial class Core
       if( sp.nullRun >= sp.optInTimePeriod ) {
          sp.periodTotal = 0.0;
       }
-      sp.lag1_inVolume = inVolume;
       ringCapL_trailingIdx = sp.ringCap_trailingIdx;
       ringPosL_trailingIdx = sp.ringPos_trailingIdx;
       sp.ring_trailingIdx_inVolume[ringPosL_trailingIdx] = inVolume;
@@ -960,7 +959,9 @@ public partial class Core
                t3 = tempReal;
             }
             tempReal = t0 + t1 + (t2 + t3);
-            tempReal += (double)inVolume[i - 1] - trailingVolume;
+            /* Through j: for a plain i - 1 a stream copies every bar into its handle. */
+            j = 1;
+            tempReal += (double)inVolume[i - j] - trailingVolume;
             if( nullRun >= optInTimePeriod ) {
                tempReal = 0.0;
             }
@@ -1001,7 +1002,6 @@ public partial class Core
       sp.nullRun = nullRun;
       sp.resumIntervalMask = resumInterval - 1;
       sp.advancedCount = 0;
-      sp.lag1_inVolume = inVolume[historyLen - 1];
       sp.ringPos_trailingIdx = 0;
       sp.ringCap_trailingIdx = cap_trailingIdx;
       sp.ring_trailingIdx_inVolume = capRing_trailingIdx_inVolume;

@@ -504,7 +504,7 @@ impl Core {
 pub struct MassiStream {
     state: MassiStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -513,13 +513,14 @@ pub struct MassiStream {
 struct MassiStreamState {
     optInK_1: f64,
     emaBeta: f64,
-    ratioRing_Idx: usize,
-    ema1: f64,
-    maxIdx_ratioRing: usize,
-    ema2: f64,
     cb_ratioRing: Box<[f64]>,
-    total: f64,
+    ema1: f64,
+    ratioRing_Idx: u32,
+    maxIdx_ratioRing: u32,
+    ema2: f64,
     _pad0: u64,
+    total: f64,
+    _pad1: u64,
     cur_outReal: f64,
 }
 
@@ -531,8 +532,8 @@ struct MassiStreamState {
     ema1: f64,
     ema2: f64,
     total: f64,
-    ratioRing_Idx: usize,
-    maxIdx_ratioRing: usize,
+    ratioRing_Idx: u32,
+    maxIdx_ratioRing: u32,
     cb_ratioRing: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -552,14 +553,14 @@ impl Core {
         } else {
             ratio = sp.ema1 / sp.ema2;
         }
-        sp.cb_ratioRing[sp.ratioRing_Idx] = ratio;
+        sp.cb_ratioRing[sp.ratioRing_Idx as usize] = ratio;
         sp.total = sp.total + ratio;
-        sp.ratioRing_Idx = sp.ratioRing_Idx + 1;
-        if sp.ratioRing_Idx > sp.maxIdx_ratioRing {
+        sp.ratioRing_Idx = ((sp.ratioRing_Idx as usize) + 1) as u32;
+        if (sp.ratioRing_Idx as usize) > (sp.maxIdx_ratioRing as usize) {
             sp.ratioRing_Idx = 0;
         }
         tempReal = sp.total;
-        sp.total = sp.total - sp.cb_ratioRing[sp.ratioRing_Idx];
+        sp.total = sp.total - sp.cb_ratioRing[sp.ratioRing_Idx as usize];
         *outReal = tempReal;
         sp.cur_outReal = *outReal;
         *outReal
@@ -811,14 +812,16 @@ impl Core {
             ema1,
             ema2,
             total,
-            ratioRing_Idx,
-            maxIdx_ratioRing,
+            ratioRing_Idx: ratioRing_Idx as u32,
+            maxIdx_ratioRing: maxIdx_ratioRing as u32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             cb_ratioRing: ratioRing.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
+            #[cfg(target_arch = "aarch64")]
+            _pad1: 0,
         };
-        Ok(MassiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(MassiStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::massi_open`] (composition seam).
@@ -953,7 +956,7 @@ impl MassiStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_MASSI_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() {
@@ -1033,7 +1036,7 @@ impl MassiStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_MASSI_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1051,7 +1054,7 @@ impl MassiStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_MASSI_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

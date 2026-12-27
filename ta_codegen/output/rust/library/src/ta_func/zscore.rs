@@ -483,7 +483,7 @@ impl Core {
 pub struct ZscoreStream {
     state: ZscoreStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -491,22 +491,20 @@ pub struct ZscoreStream {
 #[derive(Debug, Clone)]
 struct ZscoreStreamState {
     invPeriod: f64,
-    nbInitialElementNeeded: usize,
-    shift: f64,
-    barsSinceReseed: usize,
-    periodTotal1: f64,
     x_inReal: Box<[f64]>,
-    periodTotal2: f64,
-    _pad0: u64,
-    peakTotal2: f64,
-    _pad1: u64,
-    cur_outReal: f64,
-    optInTimePeriod: i32,
-    trailingIdx: i32,
-    j: i32,
-    windowStart: i32,
+    shift: f64,
     i: i32,
     xMask: i32,
+    periodTotal1: f64,
+    nbInitialElementNeeded: u32,
+    windowStart: i32,
+    periodTotal2: f64,
+    optInTimePeriod: i32,
+    barsSinceReseed: u32,
+    peakTotal2: f64,
+    trailingIdx: i32,
+    j: i32,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -519,8 +517,8 @@ struct ZscoreStreamState {
     invPeriod: f64,
     peakTotal2: f64,
     trailingIdx: i32,
-    nbInitialElementNeeded: usize,
-    barsSinceReseed: usize,
+    nbInitialElementNeeded: u32,
+    barsSinceReseed: u32,
     j: i32,
     windowStart: i32,
     i: i32,
@@ -567,9 +565,9 @@ impl Core {
         // on the first bar whose sums carry it, and the rebuild recomputes that
         // bar.
         sp.barsSinceReseed -= 1;
-        if variance < 0.000001 * (sp.peakTotal2 * sp.invPeriod) || sp.barsSinceReseed <= 0 {
-            sp.barsSinceReseed = (32 * sp.optInTimePeriod) as usize;
-            sp.windowStart = sp.i - (sp.nbInitialElementNeeded as i32);
+        if variance < 0.000001 * (sp.peakTotal2 * sp.invPeriod) || (sp.barsSinceReseed as usize) <= 0 {
+            sp.barsSinceReseed = ((32 * sp.optInTimePeriod) as usize) as u32;
+            sp.windowStart = sp.i - ((sp.nbInitialElementNeeded as usize) as i32);
             tempReal = 0.0;
             // for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 )
             sp.j = sp.windowStart;
@@ -938,20 +936,16 @@ impl Core {
             invPeriod,
             peakTotal2,
             trailingIdx: trailingIdx as i32,
-            nbInitialElementNeeded,
-            barsSinceReseed,
+            nbInitialElementNeeded: nbInitialElementNeeded as u32,
+            barsSinceReseed: barsSinceReseed as u32,
             j: j as i32,
             windowStart: windowStart as i32,
             i: i as i32,
             cur_outReal: outReal[0],
             xMask: (physX - 1) as i32,
             x_inReal: x_inReal.into_boxed_slice(),
-            #[cfg(target_arch = "aarch64")]
-            _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
         };
-        Ok(ZscoreStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(ZscoreStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     #[inline(never)]
@@ -1243,20 +1237,16 @@ impl Core {
             invPeriod,
             peakTotal2,
             trailingIdx: trailingIdx as i32,
-            nbInitialElementNeeded,
-            barsSinceReseed,
+            nbInitialElementNeeded: nbInitialElementNeeded as u32,
+            barsSinceReseed: barsSinceReseed as u32,
             j: j as i32,
             windowStart: windowStart as i32,
             i: i as i32,
             cur_outReal: outReal[*outNBElement - 1],
             xMask: (physX - 1) as i32,
             x_inReal: x_inReal.into_boxed_slice(),
-            #[cfg(target_arch = "aarch64")]
-            _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
         };
-        Ok(ZscoreStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(ZscoreStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::zscore_open`] (composition seam).
@@ -1382,7 +1372,7 @@ impl ZscoreStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_ZSCORE_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -1419,7 +1409,7 @@ impl ZscoreStream {
             let mut tempReal: f64 = 0.0_f64;
             let mut meanValue1: f64 = 0.0_f64;
             let mut variance: f64 = 0.0_f64;
-            let mut barsSinceReseed = sp.barsSinceReseed;
+            let mut barsSinceReseed = sp.barsSinceReseed as usize;
             let mut j = sp.j;
             let mut peakTotal2 = sp.peakTotal2;
             let mut periodTotal1 = sp.periodTotal1;
@@ -1459,7 +1449,7 @@ impl ZscoreStream {
             // bar.
             barsSinceReseed -= 1;
             if variance < 0.000001 * (peakTotal2 * sp.invPeriod) || barsSinceReseed <= 0 {
-                windowStart = sp.i - (sp.nbInitialElementNeeded as i32);
+                windowStart = sp.i - ((sp.nbInitialElementNeeded as usize) as i32);
                 tempReal = 0.0;
                 // for( j = windowStart; j <= sp.i; j += 1 )
                 j = windowStart;
@@ -1549,7 +1539,7 @@ impl ZscoreStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_ZSCORE_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1567,7 +1557,7 @@ impl ZscoreStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_ZSCORE_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

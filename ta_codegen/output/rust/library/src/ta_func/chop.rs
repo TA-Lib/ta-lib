@@ -322,7 +322,7 @@ impl Core {
 pub struct ChopStream {
     state: ChopStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -330,13 +330,13 @@ pub struct ChopStream {
 #[derive(Debug, Clone)]
 struct ChopStreamState {
     logPeriod: f64,
-    winPos_i: usize,
-    cur_outReal: f64,
-    winCap_i: usize,
     win_i_inHigh: Box<[f64]>,
+    cur_outReal: f64,
     win_i_inLow: Box<[f64]>,
     win_i_inClose: Box<[f64]>,
     optInTimePeriod: i32,
+    winPos_i: u32,
+    winCap_i: u32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -344,8 +344,8 @@ struct ChopStreamState {
 struct ChopStreamState {
     optInTimePeriod: i32,
     logPeriod: f64,
-    winPos_i: usize,
-    winCap_i: usize,
+    winPos_i: u32,
+    winCap_i: u32,
     win_i_inHigh: Box<[f64]>,
     win_i_inLow: Box<[f64]>,
     win_i_inClose: Box<[f64]>,
@@ -365,9 +365,9 @@ impl Core {
         let mut prevClose: f64 = 0.0_f64;
         let mut trueHigh: f64 = 0.0_f64;
         let mut trueLow: f64 = 0.0_f64;
-        sp.win_i_inHigh[sp.winPos_i] = inHigh;
-        sp.win_i_inLow[sp.winPos_i] = inLow;
-        sp.win_i_inClose[sp.winPos_i] = inClose;
+        sp.win_i_inHigh[sp.winPos_i as usize] = inHigh;
+        sp.win_i_inLow[sp.winPos_i as usize] = inLow;
+        sp.win_i_inClose[sp.winPos_i as usize] = inClose;
         // Re-summed oldest to newest every bar, never a running total: a
         // running total leaves a residue on a window of zero true ranges, which
         // the exact guard below would then read as a trend.
@@ -379,8 +379,8 @@ impl Core {
         i = sp.optInTimePeriod as usize;
         loop {
             if i < (sp.optInTimePeriod as usize) {
-                tempHT = sp.win_i_inHigh[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize];
-                tempLT = sp.win_i_inLow[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize];
+                tempHT = sp.win_i_inHigh[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
+                tempLT = sp.win_i_inLow[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
                 trueHigh = tempHT;
                 trueHigh = c_max(prevClose, trueHigh);
                 trueLow = tempLT;
@@ -389,7 +389,7 @@ impl Core {
                 highest = c_max(tempHT, highest);
                 lowest = c_min(tempLT, lowest);
             }
-            prevClose = sp.win_i_inClose[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize];
+            prevClose = sp.win_i_inClose[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
             if i == 0 { break; }
             i -= 1;
         }
@@ -404,8 +404,8 @@ impl Core {
             *outReal = 100.0 * ((sumTR / (highest - lowest)).log10() / sp.logPeriod);
         }
         sp.cur_outReal = *outReal;
-        sp.winPos_i = sp.winPos_i + 1;
-        if sp.winPos_i >= sp.winCap_i {
+        sp.winPos_i = ((sp.winPos_i as usize) + 1) as u32;
+        if (sp.winPos_i as usize) >= (sp.winCap_i as usize) {
             sp.winPos_i = 0;
         }
         *outReal
@@ -518,13 +518,13 @@ impl Core {
             optInTimePeriod,
             logPeriod,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            winPos_i: 0_usize,
-            winCap_i: cap_i as usize,
+            winPos_i: 0,
+            winCap_i: cap_i as u32,
             win_i_inHigh: win_i_inHigh.into_boxed_slice(),
             win_i_inLow: win_i_inLow.into_boxed_slice(),
             win_i_inClose: win_i_inClose.into_boxed_slice(),
         };
-        Ok(ChopStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(ChopStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::chop_open`] (composition seam).
@@ -665,7 +665,7 @@ impl ChopStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CHOP_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -725,8 +725,8 @@ impl ChopStream {
             i = sp.optInTimePeriod as usize;
             loop {
                 if i < (sp.optInTimePeriod as usize) {
-                    tempHT = if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inHigh[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal0 };
-                    tempLT = if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inLow[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal1 };
+                    tempHT = if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inHigh[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal0 };
+                    tempLT = if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inLow[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal1 };
                     trueHigh = tempHT;
                     trueHigh = c_max(prevClose, trueHigh);
                     trueLow = tempLT;
@@ -735,7 +735,7 @@ impl ChopStream {
                     highest = c_max(tempHT, highest);
                     lowest = c_min(tempLT, lowest);
                 }
-                prevClose = if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inClose[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal2 };
+                prevClose = if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inClose[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal2 };
                 if i == 0 { break; }
                 i -= 1;
             }
@@ -780,7 +780,7 @@ impl ChopStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CHOP_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -798,7 +798,7 @@ impl ChopStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CHOP_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

@@ -148,6 +148,7 @@ fn rust_step_access(src: &str) -> (BTreeSet<String>, BTreeSet<String>) {
     let field = r"\b(?:sp|self\.state(?:\.scalars)?)\.(\w+)";
     let store = regex::Regex::new(&format!(r"^\s*{field}(\[[^\]]*\])?\s*([-+*/%&|^]?)=\s")).unwrap();
     let mention = regex::Regex::new(field).unwrap();
+    let inline = regex::Regex::new(&format!(r"let _v = [^;]*; {field} [-+]= ")).unwrap();
     let lines: Vec<&str> = src.lines().collect();
     let (mut stored, mut read) = (BTreeSet::new(), BTreeSet::new());
     let mut k = 0;
@@ -168,25 +169,34 @@ fn rust_step_access(src: &str) -> (BTreeSet<String>, BTreeSet<String>) {
                 rest = &line[m.get(0).unwrap().end()..];
             }
             read.extend(mention.captures_iter(rest).map(|m| m[1].to_string()));
+            stored.extend(inline.captures_iter(line).map(|m| m[1].to_string()));
         }
         k = end;
     }
     (stored, read)
 }
 
-/// The fields `<N>Stream` declares before the range counts, `core` aside,
-/// which close a handle with none, a limit on them aside.
-fn go_lead(name: &str, src: &str) -> BTreeSet<String> {
-    let Some(at) = src.find("Stream struct {\n") else { return BTreeSet::new() };
-    let fields: Vec<&str> = src[at..].lines().skip(1).take_while(|l| *l != "}").filter_map(|l| l.split_whitespace().next()).collect();
-    if let Some(at) = fields.iter().position(|f| *f == "left") {
-        return fields[..at].iter().map(|f| (*f).to_string()).collect();
-    }
-    let counts = fields.iter().position(|f| *f == "outRangeBegIdx").unwrap_or_else(|| panic!("{name}: {fields:?}"));
-    if fields[counts + 2..].iter().all(|f| *f == "nextEvent") {
+/// `(name, type)` of each field of every handle `src` declares in Go.
+fn go_handles(src: &str) -> Vec<Members> {
+    let open = "Stream struct {\n";
+    let body = |at: usize| src[at + open.len()..].lines().take_while(|l| *l != "}");
+    let field = |l: &str| l.trim().split_once(' ').map(|(n, t)| (n.to_string(), t.trim().to_string()));
+    src.match_indices(open).map(|(at, _)| body(at).filter_map(field).collect()).collect()
+}
+
+fn go_real(ty: &str) -> bool {
+    ty.ends_with("float64") && !ty.starts_with("[]")
+}
+
+/// The reals `<N>Stream` declares before the range counts, where others follow them.
+fn go_lead(src: &str) -> BTreeSet<String> {
+    let handles = go_handles(src);
+    let Some(fields) = handles.first() else { return BTreeSet::new() };
+    let counts = fields.iter().position(|(n, _)| n == "outRangeBegIdx").expect("a range");
+    if !fields[counts..].iter().any(|(_, t)| go_real(t)) {
         return BTreeSet::new();
     }
-    fields[usize::from(fields[0] == "core")..counts].iter().map(|f| (*f).to_string()).collect()
+    fields[..counts].iter().filter(|(_, t)| go_real(t)).map(|(n, _)| n.clone()).collect()
 }
 
 fn pinned(name: &str, lead: &BTreeSet<String>, all: &[&str]) {
@@ -473,20 +483,26 @@ fn a_csharp_step_that_may_not_store_its_output_is_refused() {
     backends::csharp_stream::generate(&func, &enums, common::make_registry(), common::make_helpers());
 }
 
-/// Whole aarch64 orders: a lead with separators and pads, a composed state
+/// Whole aarch64 orders: a lead with every kind of separator, a composed state
 /// whose nested handles separate nothing, and a run of constants.
 fn order_pinned(name: &str) -> Option<&'static [&'static str]> {
     Some(match name {
+        // The bar reads `i` with `xMask`; `j` with it only in a loop of the rebuild.
+        "beta" => &[
+            "n", "x_inReal0", "S_xx", "x_inReal1", "S_xy", "i", "xMask", "S_x", "optInTimePeriod", "trailingIdx", "S_y", "barsSinceReseed",
+            "last_price_x", "j", "last_price_y", "_pad0", "trailing_last_price_x", "_pad1", "trailing_last_price_y", "_pad2", "shift_x",
+            "_pad3", "shift_y", "_pad4", "leaving_xx", "_pad5", "leaving_yy", "_pad6", "S_yy", "_pad7", "cur_outReal",
+        ],
         "kama" => &[
-            "lag1_inReal", "nullRun", "constMax", "constDiff", "ringPos_trailingIdx", "sumROC1", "ringCap_trailingIdx", "prevKAMA",
-            "ring_trailingIdx_inReal", "trailingValue", "_pad0", "cur_outReal", "left", "beg_idx", "optInTimePeriod",
+            "lag1_inReal", "ring_trailingIdx_inReal", "constMax", "constDiff", "optInTimePeriod", "nullRun", "sumROC1",
+            "ringPos_trailingIdx", "ringCap_trailingIdx", "prevKAMA", "left", "beg_idx", "trailingValue", "_pad0", "cur_outReal",
         ],
         "kc" => &[
             "optInNbDev", "_pad0", "cur_outRealUpperBand", "cur_outRealMiddleBand", "cur_outRealLowerBand", "sub0", "sub1", "sub2",
         ],
         "t3" => &[
-            "k", "one_minus_k", "c1", "c2", "c3", "c4", "_pad0", "e1", "_pad1", "e2", "_pad2", "e3", "_pad3", "e4", "_pad4", "e5",
-            "_pad5", "e6", "_pad6", "cur_outReal", "left", "beg_idx", "optInTimePeriod",
+            "k", "one_minus_k", "c1", "c2", "c3", "c4", "left", "beg_idx", "e1", "optInTimePeriod", "e2", "_pad0", "e3", "_pad1", "e4",
+            "_pad2", "e5", "_pad3", "e6", "_pad4", "cur_outReal",
         ],
         _ => return None,
     })
@@ -496,14 +512,17 @@ fn order_pinned(name: &str) -> Option<&'static [&'static str]> {
 /// declares them under `#[repr(C)]` in groups, a member between two groups:
 /// its input copies first, then the reals the step never stores, then each
 /// real it stores and reads alone, then the reals it only stores. Each gap
-/// holds a `usize`, `u64` or `Vec` the state declares, in their declared
-/// order, or a pad once those run out; `i32` members close the struct.
+/// holds a buffer or `u64` the state declares, in their declared order, else two
+/// integers, not both of them stored where others are left, else a pad once those
+/// run out; integers close the struct.
 #[test]
 fn a_rust_state_keeps_every_carried_real_apart_on_aarch64() {
     let (registry, helpers) = (common::make_registry(), common::make_helpers());
-    let separator = |t: &str| matches!(t, "usize" | "u64") || t.starts_with("Vec<") || t.starts_with("Box<[");
+    let int = |t: &str| matches!(t, "u32" | "i32");
+    let wide = |t: &str| t == "u64" || t.starts_with("Box<[");
     let (mut twins, mut singles, mut led, mut carried, mut constant_pairs, mut echo_pairs) = (0usize, 0usize, 0usize, 0usize, 0usize, 0usize);
     let (mut padded, mut exhausted, mut ints, mut ordered, mut pinned_orders) = (0usize, 0usize, 0usize, 0usize, 0usize);
+    let mut doubled = 0usize;
     let (mut padded_literals, mut padded_scalars) = (0usize, 0usize);
     for name in common::discover_indicators() {
         let (func, enums) = common::load_indicator(&name);
@@ -556,27 +575,41 @@ fn a_rust_state_keeps_every_carried_real_apart_on_aarch64() {
                 echo_pairs += usize::from(n == Role::Echo);
             }
         }
-        let gaps: Vec<usize> = (1..arm.len().saturating_sub(1)).filter(|&i| real(i).is_none() && real(i - 1).is_some() && real(i + 1).is_some()).collect();
+        let last = (0..arm.len()).rev().find(|&i| real(i).is_some()).expect("a real");
+        let gaps: Vec<&[(String, String)]> = arm[..last].split(|(_, t)| rust_real(t)).filter(|g| !g.is_empty()).collect();
+        for gap in &gaps {
+            let holds = if gap.len() == 1 { int(&gap[0].1) || wide(&gap[0].1) } else { gap.len() == 2 && gap.iter().all(|(_, t)| int(t)) };
+            assert!(holds, "{name}: {gap:?} keeps two reals apart: {arm:?}");
+        }
         for (i, (m, t)) in arm.iter().enumerate() {
             if rust_pad(m, t) {
                 let (a, b) = (real(i.wrapping_sub(1)), real(i + 1));
                 assert!(a.zip(b).is_some_and(|(a, b)| !may_touch(a, b)), "{name}: {m} keeps apart nothing that may touch: {arm:?}");
             }
-            assert!(!gaps.contains(&i) || separator(t), "{name}: {m}: {t} keeps two reals apart: {arm:?}");
         }
         let pads = arm.iter().filter(|(m, t)| rust_pad(m, t)).count();
-        let seps: Vec<usize> = (0..arm.len()).filter(|&i| separator(&arm[i].1) && !rust_pad(&arm[i].0, &arm[i].1)).collect();
-        assert!(pads == 0 || seps.iter().all(|i| gaps.contains(i)), "{name}: a pad where a member could stand: {arm:?}");
+        let tail = &arm[last + 1..];
+        let spare = tail.iter().any(|(_, t)| int(t) || wide(t));
+        assert!(pads == 0 || !spare, "{name}: a pad where a member could stand: {arm:?}");
+        let alone: Vec<&str> = gaps.iter().filter(|g| g.len() == 1 && int(&g[0].1)).map(|g| g[0].0.as_str()).collect();
+        assert!(alone.len() < 2 || alone.iter().filter(|m| !stored.contains(**m)).count() == 0, "{name}: {alone:?} could share a gap: {arm:?}");
+        for gap in gaps.iter().filter(|g| g.len() == 2) {
+            let forced = pads == 0 && alone.iter().all(|m| stored.contains(*m));
+            assert!(forced || !gap.iter().all(|(m, _)| stored.contains(m)), "{name}: a bar stores both of {gap:?}: {arm:?}");
+        }
         padded += pads;
-        exhausted += usize::from(pads > 0 && !seps.is_empty());
-        let first_int = arm.iter().position(|(_, t)| t == "i32").unwrap_or(arm.len());
-        assert!(arm[first_int..].iter().all(|(_, t)| t == "i32"), "{name}: an i32 before another member: {arm:?}");
-        ints += usize::from(first_int > 0 && first_int < arm.len());
+        exhausted += usize::from(pads > 0 && pads < gaps.len());
+        let first_int = tail.iter().position(|(_, t)| int(t)).unwrap_or(tail.len());
+        assert!(tail[first_int..].iter().all(|(_, t)| int(t)), "{name}: an integer before another member: {arm:?}");
+        ints += usize::from(first_int < tail.len());
+        doubled += gaps.iter().filter(|g| g.len() == 2).count();
+        let bare = gaps.iter().filter(|g| int(&g[0].1)).count();
+        assert!(tail.iter().all(|(_, t)| !int(t)) || gaps.iter().filter(|g| g.len() == 2).count() == bare, "{name}: a hole an integer could fill: {arm:?}");
         let at = |m: &str| other.iter().position(|(o, _)| o == m);
         let ranks: Vec<(Role, Option<usize>)> = (0..arm.len()).filter_map(|i| real(i).map(|r| (r, at(&arm[i].0)))).collect();
         assert!(ranks.windows(2).all(|w| w[0] < w[1]), "{name}: reals out of role or declaration order: {arm:?}");
-        let sep_order: Vec<&str> = arm.iter().filter(|(m, t)| separator(t) && !rust_pad(m, t)).map(|(m, _)| m.as_str()).collect();
-        let sep_declared: Vec<&str> = other.iter().filter(|(_, t)| separator(t)).map(|(m, _)| m.as_str()).collect();
+        let sep_order: Vec<&str> = arm.iter().filter(|(m, t)| wide(t) && !rust_pad(m, t)).map(|(m, _)| m.as_str()).collect();
+        let sep_declared: Vec<&str> = other.iter().filter(|(_, t)| wide(t)).map(|(m, _)| m.as_str()).collect();
         assert_eq!(sep_order, sep_declared, "{name}: aarch64 reorders its separators");
         ordered += usize::from(ranks.len() > 2);
         if !lead.is_empty() {
@@ -599,16 +632,86 @@ fn a_rust_state_keeps_every_carried_real_apart_on_aarch64() {
                 && echo_pairs >= 25
                 && padded >= 300
                 && exhausted >= 20
-                && ints >= 100
+                && ints >= 60
+                && doubled >= 60
                 && ordered >= 150
-                && pinned_orders == 3
+                && pinned_orders == 4
                 && padded_literals >= 1
                 && padded_scalars >= 1),
         "{twins} aarch64 states, {singles} one-declaration states, {led} led, {carried} carried reals, {constant_pairs} \
          constant pairs, {echo_pairs} echo pairs, {padded} pads, {exhausted} states padding past their separators, {ints} \
-         closing with an i32, {ordered} ordered, {pinned_orders} orders pinned, {padded_literals} padded literals, \
+         closing with an integer, {doubled} gaps with two, {ordered} ordered, {pinned_orders} orders pinned, {padded_literals} padded literals, \
          {padded_scalars} of them `scalars:`"
     );
+}
+
+/// ARM64 loads a ring's position and its size as one pair. Filling a hole with
+/// either costs CORREL, VAR and STDDEV 5 to 8% a bar.
+#[test]
+fn a_go_handle_keeps_a_position_beside_its_size() {
+    let (registry, helpers) = (common::make_registry(), common::make_helpers());
+    let pairs = [("ringPos_", "ringCap_"), ("winPos_", "winCap_"), ("today", "xMask"), ("i", "xMask"), ("lastSlot", "slot_Idx"), ("nextEvent", "outRangeCount"), ("outRangeBegIdx", "outRangeCount")];
+    let mut kept = 0usize;
+    for name in common::discover_indicators() {
+        let (func, enums) = common::load_indicator(&name);
+        let src = backends::go::generate(&func, &enums, registry, helpers);
+        for fields in go_handles(&src) {
+            let at = |f: &str| fields.iter().position(|(n, _)| n == f);
+            for (k, (f, _)) in fields.iter().enumerate() {
+                for (pos, size) in pairs {
+                    let Some(other) = f.strip_prefix(pos).and_then(|rest| at(&format!("{size}{rest}"))) else { continue };
+                    if pos == "i" && !src.contains("[sp.i&sp.xMask]") {
+                        continue;
+                    }
+                    // With an event a bar reads the count beside that alone.
+                    if pos == "outRangeBegIdx" && at("nextEvent").is_some() {
+                        continue;
+                    }
+                    assert_eq!(k.abs_diff(other), 1, "{name}: {f} away from {}: {fields:?}", fields[other].0);
+                    kept += 1;
+                }
+            }
+        }
+    }
+    assert!(common::sweep_filtered() || kept >= 400, "{kept}");
+}
+
+/// Each hole costs 8 bytes, and in 26 handles an allocation class. The integer
+/// that alone parts two reals leaves one on purpose.
+#[test]
+fn a_go_handle_leaves_no_hole_an_integer_could_fill() {
+    let (registry, helpers) = (common::make_registry(), common::make_helpers());
+    let (mut handles, mut parting) = (0usize, 0usize);
+    for name in common::discover_indicators() {
+        let (func, enums) = common::load_indicator(&name);
+        for fields in go_handles(&backends::go::generate(&func, &enums, registry, helpers)) {
+            let int = |k: Option<usize>| k.and_then(|k| fields.get(k)).is_some_and(|(_, t)| t == "int32");
+            let real = |k: Option<usize>| k.and_then(|k| fields.get(k)).is_some_and(|(_, t)| go_real(t));
+            let mut holes = 0;
+            for k in (0..fields.len()).filter(|&k| int(Some(k)) && !int(k.checked_sub(1))) {
+                let end = (k..).find(|&e| !int(Some(e))).expect("an end");
+                let parts = real(k.checked_sub(1)) && real(Some(end));
+                parting += usize::from(parts);
+                holes += usize::from((end - k) % 2 == 1 && !(parts && end == k + 1));
+            }
+            assert!(holes < 2, "{name}: {fields:?}");
+            let mut at = 0;
+            for (k, (_, t)) in fields.iter().enumerate() {
+                let bytes = match t.as_str() {
+                    "int32" => 4,
+                    "any" => 16,
+                    _ if t.starts_with("[]") => 24,
+                    _ => 8 * t.strip_prefix('[').and_then(|t| t.split_once(']')).map_or(1, |(n, _)| n.parse().unwrap()),
+                };
+                at = usize::next_multiple_of(at, bytes.min(8));
+                let split = t.starts_with("[]") && at % 64 == 56;
+                assert!(!(split && k > 1 && int(Some(k - 1)) && int(Some(k - 2))), "{name}: a slice over two cache lines: {fields:?}");
+                at += bytes;
+            }
+            handles += 1;
+        }
+    }
+    assert!(common::sweep_filtered() || (handles >= 250 && parting >= 175), "{handles} handles, {parting} integers part reals");
 }
 
 /// Go, C and Rust keep the same fields apart.
@@ -622,7 +725,7 @@ fn every_backend_keeps_the_same_input_copies_apart() {
         let Some(members) = c_members(&c).filter(|_| !LAG_PAIRS.contains(&name.as_str())) else { continue };
         let lead = c_lead(&name, &members);
         let go_src = backends::go::generate(&func, &enums, registry, helpers);
-        let go = go_lead(&name, &go_src);
+        let go = go_lead(&go_src);
         // Go's handle leaves out a copy no step reads.
         let held: BTreeSet<String> = lead.iter().filter(|f| go_src.contains(&format!("sp.{f}"))).cloned().collect();
         unread += lead.len() - held.len();

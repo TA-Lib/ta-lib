@@ -507,7 +507,7 @@ impl Core {
 pub struct SarStream {
     state: SarStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -517,7 +517,7 @@ struct SarStreamState {
     newHigh: f64,
     newLow: f64,
     ep: f64,
-    isLong: usize,
+    isLong: u32,
     optInAcceleration: f64,
     optInMaximum: f64,
     _pad0: u64,
@@ -533,7 +533,7 @@ struct SarStreamState {
 struct SarStreamState {
     optInAcceleration: f64,
     optInMaximum: f64,
-    isLong: usize,
+    isLong: u32,
     newHigh: f64,
     newLow: f64,
     af: f64,
@@ -921,7 +921,7 @@ impl Core {
         let state = SarStreamState {
             optInAcceleration,
             optInMaximum,
-            isLong,
+            isLong: isLong as u32,
             newHigh,
             newLow,
             af,
@@ -935,7 +935,7 @@ impl Core {
             #[cfg(target_arch = "aarch64")]
             _pad2: 0,
         };
-        Ok(SarStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(SarStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::sar_open`] (composition seam).
@@ -1084,7 +1084,7 @@ impl SarStream {
 
     #[inline(always)]
     fn update_scalar(&mut self, inHigh: f64, inLow: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() {
@@ -1120,7 +1120,7 @@ impl SarStream {
             let mut prevLow: f64 = 0.0_f64;
             let mut af = sp.af;
             let mut ep = sp.ep;
-            let isLong = sp.isLong;
+            let isLong = sp.isLong as usize;
             let mut newHigh = sp.newHigh;
             let mut newLow = sp.newLow;
             let mut sar = sp.sar;
@@ -1248,7 +1248,7 @@ impl SarStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_SAR_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1266,7 +1266,7 @@ impl SarStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_SAR_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

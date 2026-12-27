@@ -575,8 +575,8 @@ func (c *Core) CKSP(startIdx, endIdx int, inHigh, inLow, inClose []float64, optI
 // A stream belongs to one goroutine; [CKSPStream.Clone] forks it.
 type CKSPStream struct {
 	lag1_inClose    float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	outRangeBegIdx  int32
+	outRangeCount   int32
 	optInMultiplier float64
 	lastP           int32
 	lastQ           int32
@@ -602,7 +602,7 @@ type CKSPStream struct {
 // OutRange returns the bars the stream has a value for, as [Core.CKSP] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *CKSPStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -1261,8 +1261,8 @@ func (c *Core) ckspOpenAndFillInternal(inHigh, inLow, inClose []float64, startId
 	if retCode := c.ckspOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, optInStopPeriod, outBegIdx, outNBElement, outHighStop, outLowStop, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -1274,8 +1274,8 @@ func (c *Core) ckspOpenInternal(inHigh, inLow, inClose []float64, startIdx, optI
 	if retCode := c.ckspOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, optInStopPeriod, &outBegIdx, &outNBElement, sink_outHighStop[:], sink_outLowStop[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

@@ -571,14 +571,14 @@ pub struct CdldojiStream {
     cs_body_doji: CandleSetting,
     state: CdldojiStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
 struct CdldojiStreamState {
     BodyDojiPeriodTotal: f64,
-    ringPos_BodyDojiTrailingIdx: usize,
-    ringCap_BodyDojiTrailingIdx: usize,
+    ringPos_BodyDojiTrailingIdx: u32,
+    ringCap_BodyDojiTrailingIdx: u32,
     ring_BodyDojiTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
@@ -631,9 +631,9 @@ impl Core {
                 _candlerange_1 = 0.0;
             }
         }
-        sp.BodyDojiPeriodTotal += _candlerange_1 - sp.ring_BodyDojiTrailingIdx_derived[sp.ringPos_BodyDojiTrailingIdx];
+        sp.BodyDojiPeriodTotal += _candlerange_1 - sp.ring_BodyDojiTrailingIdx_derived[sp.ringPos_BodyDojiTrailingIdx as usize];
         sp.cur_outInteger = *outInteger;
-        ringPosL_BodyDojiTrailingIdx = sp.ringPos_BodyDojiTrailingIdx;
+        ringPosL_BodyDojiTrailingIdx = sp.ringPos_BodyDojiTrailingIdx as usize;
         let _candlerange_2: f64;
         match BodyDoji_rangeType {
             0 => {
@@ -651,10 +651,10 @@ impl Core {
         }
         sp.ring_BodyDojiTrailingIdx_derived[ringPosL_BodyDojiTrailingIdx] = _candlerange_2;
         ringPosL_BodyDojiTrailingIdx = ringPosL_BodyDojiTrailingIdx + 1;
-        if ringPosL_BodyDojiTrailingIdx >= sp.ringCap_BodyDojiTrailingIdx {
+        if ringPosL_BodyDojiTrailingIdx >= (sp.ringCap_BodyDojiTrailingIdx as usize) {
             ringPosL_BodyDojiTrailingIdx = 0;
         }
-        sp.ringPos_BodyDojiTrailingIdx = ringPosL_BodyDojiTrailingIdx;
+        sp.ringPos_BodyDojiTrailingIdx = ringPosL_BodyDojiTrailingIdx as u32;
         *outInteger
     }
 
@@ -806,11 +806,11 @@ impl Core {
             let state = CdldojiStreamState {
                 BodyDojiPeriodTotal,
                 cur_outInteger: outInteger[0],
-                ringPos_BodyDojiTrailingIdx: 0_usize,
-                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
+                ringPos_BodyDojiTrailingIdx: 0,
+                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as u32,
                 ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if BodyDoji_rangeType == 1 && BodyDoji_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -900,11 +900,11 @@ impl Core {
             let state = CdldojiStreamState {
                 BodyDojiPeriodTotal,
                 cur_outInteger: outInteger[0],
-                ringPos_BodyDojiTrailingIdx: 0_usize,
-                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
+                ringPos_BodyDojiTrailingIdx: 0,
+                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as u32,
                 ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if BodyDoji_rangeType == 2 && BodyDoji_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -994,11 +994,11 @@ impl Core {
             let state = CdldojiStreamState {
                 BodyDojiPeriodTotal,
                 cur_outInteger: outInteger[0],
-                ringPos_BodyDojiTrailingIdx: 0_usize,
-                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
+                ringPos_BodyDojiTrailingIdx: 0,
+                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as u32,
                 ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1088,11 +1088,11 @@ impl Core {
             let state = CdldojiStreamState {
                 BodyDojiPeriodTotal,
                 cur_outInteger: outInteger[0],
-                ringPos_BodyDojiTrailingIdx: 0_usize,
-                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
+                ringPos_BodyDojiTrailingIdx: 0,
+                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as u32,
                 ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -1226,11 +1226,11 @@ impl Core {
             let state = CdldojiStreamState {
                 BodyDojiPeriodTotal,
                 cur_outInteger: outInteger[*outNBElement - 1],
-                ringPos_BodyDojiTrailingIdx: 0_usize,
-                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
+                ringPos_BodyDojiTrailingIdx: 0,
+                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as u32,
                 ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if BodyDoji_rangeType == 1 && BodyDoji_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1328,11 +1328,11 @@ impl Core {
             let state = CdldojiStreamState {
                 BodyDojiPeriodTotal,
                 cur_outInteger: outInteger[*outNBElement - 1],
-                ringPos_BodyDojiTrailingIdx: 0_usize,
-                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
+                ringPos_BodyDojiTrailingIdx: 0,
+                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as u32,
                 ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if BodyDoji_rangeType == 2 && BodyDoji_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1430,11 +1430,11 @@ impl Core {
             let state = CdldojiStreamState {
                 BodyDojiPeriodTotal,
                 cur_outInteger: outInteger[*outNBElement - 1],
-                ringPos_BodyDojiTrailingIdx: 0_usize,
-                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
+                ringPos_BodyDojiTrailingIdx: 0,
+                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as u32,
                 ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1532,11 +1532,11 @@ impl Core {
             let state = CdldojiStreamState {
                 BodyDojiPeriodTotal,
                 cur_outInteger: outInteger[*outNBElement - 1],
-                ringPos_BodyDojiTrailingIdx: 0_usize,
-                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as usize,
+                ringPos_BodyDojiTrailingIdx: 0,
+                ringCap_BodyDojiTrailingIdx: cap_BodyDojiTrailingIdx as u32,
                 ring_BodyDojiTrailingIdx_derived: ring_BodyDojiTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdldojiStream { cs_body_doji: self.candle_settings.body_doji, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -1683,7 +1683,7 @@ impl CdldojiStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CDLDOJI_Update")]
     pub fn update(&mut self, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> Result<i32, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -1754,7 +1754,7 @@ impl CdldojiStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CDLDOJI_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1772,7 +1772,7 @@ impl CdldojiStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CDLDOJI_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

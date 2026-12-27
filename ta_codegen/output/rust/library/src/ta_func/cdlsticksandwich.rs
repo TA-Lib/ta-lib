@@ -800,7 +800,7 @@ pub struct CdlsticksandwichStream {
     cs_equal: CandleSetting,
     state: CdlsticksandwichStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -815,11 +815,11 @@ struct CdlsticksandwichStreamState {
     lag2_inLow: f64,
     lag1_inClose: f64,
     lag2_inClose: f64,
-    ringPos_EqualTrailingIdx: usize,
-    EqualPeriodTotal: f64,
-    ringCap_EqualTrailingIdx: usize,
-    ringLag_EqualTrailingIdx: usize,
     ring_EqualTrailingIdx_derived: Box<[f64]>,
+    EqualPeriodTotal: f64,
+    ringPos_EqualTrailingIdx: u32,
+    ringCap_EqualTrailingIdx: u32,
+    ringLag_EqualTrailingIdx: u32,
     cur_outInteger: i32,
 }
 
@@ -835,9 +835,9 @@ struct CdlsticksandwichStreamState {
     lag2_inLow: f64,
     lag1_inClose: f64,
     lag2_inClose: f64,
-    ringPos_EqualTrailingIdx: usize,
-    ringCap_EqualTrailingIdx: usize,
-    ringLag_EqualTrailingIdx: usize,
+    ringPos_EqualTrailingIdx: u32,
+    ringCap_EqualTrailingIdx: u32,
+    ringLag_EqualTrailingIdx: u32,
     ring_EqualTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
@@ -865,7 +865,7 @@ impl Core {
                 _candlerange_0 = 0.0;
             }
         }
-        sp.ring_EqualTrailingIdx_derived[sp.ringPos_EqualTrailingIdx] = _candlerange_0;
+        sp.ring_EqualTrailingIdx_derived[sp.ringPos_EqualTrailingIdx as usize] = _candlerange_0;
         if (if sp.lag2_inClose >= sp.lag2_inOpen { 1 } else { -1 }) == -1 && // first black
            (if sp.lag1_inClose >= sp.lag1_inOpen { 1 } else { -1 }) == 1 &&  // second white
            (if inClose >= inOpen { 1 } else { -1 }) == -1                    // third black
@@ -898,7 +898,7 @@ impl Core {
                 _candlerange_1 = 0.0;
             }
         }
-        sp.EqualPeriodTotal += _candlerange_1 - sp.ring_EqualTrailingIdx_derived[((sp.ringPos_EqualTrailingIdx + sp.ringCap_EqualTrailingIdx - sp.ringLag_EqualTrailingIdx - 2) % sp.ringCap_EqualTrailingIdx) as usize];
+        sp.EqualPeriodTotal += _candlerange_1 - sp.ring_EqualTrailingIdx_derived[(((sp.ringPos_EqualTrailingIdx as usize) + (sp.ringCap_EqualTrailingIdx as usize) - (sp.ringLag_EqualTrailingIdx as usize) - 2) % (sp.ringCap_EqualTrailingIdx as usize)) as usize];
         sp.cur_outInteger = *outInteger;
         sp.lag2_inOpen = sp.lag1_inOpen;
         sp.lag1_inOpen = inOpen;
@@ -908,12 +908,12 @@ impl Core {
         sp.lag1_inLow = inLow;
         sp.lag2_inClose = sp.lag1_inClose;
         sp.lag1_inClose = inClose;
-        ringPosL_EqualTrailingIdx = sp.ringPos_EqualTrailingIdx;
+        ringPosL_EqualTrailingIdx = sp.ringPos_EqualTrailingIdx as usize;
         ringPosL_EqualTrailingIdx = ringPosL_EqualTrailingIdx + 1;
-        if ringPosL_EqualTrailingIdx >= sp.ringCap_EqualTrailingIdx {
+        if ringPosL_EqualTrailingIdx >= (sp.ringCap_EqualTrailingIdx as usize) {
             ringPosL_EqualTrailingIdx = 0;
         }
-        sp.ringPos_EqualTrailingIdx = ringPosL_EqualTrailingIdx;
+        sp.ringPos_EqualTrailingIdx = ringPosL_EqualTrailingIdx as u32;
         *outInteger
     }
 
@@ -1113,12 +1113,12 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
-                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
-                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
+                ringPos_EqualTrailingIdx: (historyLen % cap_EqualTrailingIdx as usize) as u32,
+                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as u32,
+                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as u32,
                 ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if Equal_rangeType == 1 && Equal_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1256,12 +1256,12 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
-                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
-                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
+                ringPos_EqualTrailingIdx: (historyLen % cap_EqualTrailingIdx as usize) as u32,
+                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as u32,
+                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as u32,
                 ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if Equal_rangeType == 2 && Equal_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1399,12 +1399,12 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
-                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
-                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
+                ringPos_EqualTrailingIdx: (historyLen % cap_EqualTrailingIdx as usize) as u32,
+                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as u32,
+                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as u32,
                 ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1542,12 +1542,12 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
-                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
-                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
+                ringPos_EqualTrailingIdx: (historyLen % cap_EqualTrailingIdx as usize) as u32,
+                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as u32,
+                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as u32,
                 ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -1746,12 +1746,12 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
-                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
-                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
+                ringPos_EqualTrailingIdx: (historyLen % cap_EqualTrailingIdx as usize) as u32,
+                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as u32,
+                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as u32,
                 ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if Equal_rangeType == 1 && Equal_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1914,12 +1914,12 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
-                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
-                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
+                ringPos_EqualTrailingIdx: (historyLen % cap_EqualTrailingIdx as usize) as u32,
+                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as u32,
+                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as u32,
                 ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if Equal_rangeType == 2 && Equal_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -2082,12 +2082,12 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
-                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
-                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
+                ringPos_EqualTrailingIdx: (historyLen % cap_EqualTrailingIdx as usize) as u32,
+                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as u32,
+                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as u32,
                 ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -2250,12 +2250,12 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_EqualTrailingIdx: historyLen % cap_EqualTrailingIdx as usize,
-                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as usize,
-                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as usize,
+                ringPos_EqualTrailingIdx: (historyLen % cap_EqualTrailingIdx as usize) as u32,
+                ringCap_EqualTrailingIdx: cap_EqualTrailingIdx as u32,
+                ringLag_EqualTrailingIdx: capLag_EqualTrailingIdx as u32,
                 ring_EqualTrailingIdx_derived: ring_EqualTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -2402,7 +2402,7 @@ impl CdlsticksandwichStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CDLSTICKSANDWICH_Update")]
     pub fn update(&mut self, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> Result<i32, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -2483,7 +2483,7 @@ impl CdlsticksandwichStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CDLSTICKSANDWICH_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -2501,7 +2501,7 @@ impl CdlsticksandwichStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CDLSTICKSANDWICH_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

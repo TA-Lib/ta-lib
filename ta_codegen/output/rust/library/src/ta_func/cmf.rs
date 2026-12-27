@@ -419,7 +419,7 @@ impl Core {
 pub struct CmfStream {
     state: CmfStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -427,14 +427,14 @@ pub struct CmfStream {
 #[derive(Debug, Clone)]
 struct CmfStreamState {
     sumMFV: f64,
-    nullRun: usize,
-    sumVol: f64,
-    mfv_Idx: usize,
-    cur_outReal: f64,
-    maxIdx_mfv: usize,
     cb_mfv_flow: Box<[f64]>,
+    sumVol: f64,
     cb_mfv_volume: Box<[f64]>,
+    cur_outReal: f64,
     optInTimePeriod: i32,
+    nullRun: u32,
+    mfv_Idx: u32,
+    maxIdx_mfv: u32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -443,9 +443,9 @@ struct CmfStreamState {
     optInTimePeriod: i32,
     sumMFV: f64,
     sumVol: f64,
-    nullRun: usize,
-    mfv_Idx: usize,
-    maxIdx_mfv: usize,
+    nullRun: u32,
+    mfv_Idx: u32,
+    maxIdx_mfv: u32,
     cb_mfv_flow: Box<[f64]>,
     cb_mfv_volume: Box<[f64]>,
     cur_outReal: f64,
@@ -461,8 +461,8 @@ impl Core {
         let mut tmp: f64 = 0.0_f64;
         let mut mfv: f64 = 0.0_f64;
         let mut liveVol: usize = 0_usize;
-        sp.sumMFV -= sp.cb_mfv_flow[sp.mfv_Idx];
-        sp.sumVol -= sp.cb_mfv_volume[sp.mfv_Idx];
+        sp.sumMFV -= sp.cb_mfv_flow[sp.mfv_Idx as usize];
+        sp.sumVol -= sp.cb_mfv_volume[sp.mfv_Idx as usize];
         high = inHigh;
         low = inLow;
         close = inClose;
@@ -472,15 +472,15 @@ impl Core {
         } else {
             mfv = 0.0;
         }
-        sp.cb_mfv_flow[sp.mfv_Idx] = mfv;
-        sp.cb_mfv_volume[sp.mfv_Idx] = inVolume;
+        sp.cb_mfv_flow[sp.mfv_Idx as usize] = mfv;
+        sp.cb_mfv_volume[sp.mfv_Idx as usize] = inVolume;
         sp.sumMFV += mfv;
         sp.sumVol += inVolume;
         liveVol = if inVolume.abs() <= 0.0 { 0 } else { 1 };
-        sp.nullRun = sp.nullRun + 1 & liveVol.wrapping_sub(1);
-        if sp.nullRun >= (sp.optInTimePeriod as usize) {
+        sp.nullRun = ((sp.nullRun as usize) + 1 & liveVol.wrapping_sub(1)) as u32;
+        if (sp.nullRun as usize) >= (sp.optInTimePeriod as usize) {
             unlikely_arm();
-            sp.nullRun = sp.optInTimePeriod as usize;
+            sp.nullRun = (sp.optInTimePeriod as usize) as u32;
             sp.sumMFV = 0.0;
             sp.sumVol = 0.0;
             *outReal = 0.0;
@@ -489,8 +489,8 @@ impl Core {
         } else {
             *outReal = 0.0;
         }
-        sp.mfv_Idx = sp.mfv_Idx + 1;
-        if sp.mfv_Idx > sp.maxIdx_mfv {
+        sp.mfv_Idx = ((sp.mfv_Idx as usize) + 1) as u32;
+        if (sp.mfv_Idx as usize) > (sp.maxIdx_mfv as usize) {
             sp.mfv_Idx = 0;
         }
         sp.cur_outReal = *outReal;
@@ -657,14 +657,14 @@ impl Core {
             optInTimePeriod,
             sumMFV,
             sumVol,
-            nullRun,
-            mfv_Idx,
-            maxIdx_mfv,
+            nullRun: nullRun as u32,
+            mfv_Idx: mfv_Idx as u32,
+            maxIdx_mfv: maxIdx_mfv as u32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             cb_mfv_flow: mfv_flow.into_boxed_slice(),
             cb_mfv_volume: mfv_volume.into_boxed_slice(),
         };
-        Ok(CmfStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(CmfStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::cmf_open`] (composition seam).
@@ -811,7 +811,7 @@ impl CmfStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CMF_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64, inVolume: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() || !inVolume.is_finite() {
@@ -849,11 +849,11 @@ impl CmfStream {
             let mut tmp: f64 = 0.0_f64;
             let mut mfv: f64 = 0.0_f64;
             let mut liveVol: usize = 0_usize;
-            let mut nullRun = sp.nullRun;
+            let mut nullRun = sp.nullRun as usize;
             let mut sumMFV = sp.sumMFV;
             let mut sumVol = sp.sumVol;
-            sumMFV -= sp.cb_mfv_flow[sp.mfv_Idx];
-            sumVol -= sp.cb_mfv_volume[sp.mfv_Idx];
+            sumMFV -= sp.cb_mfv_flow[sp.mfv_Idx as usize];
+            sumVol -= sp.cb_mfv_volume[sp.mfv_Idx as usize];
             high = inHigh;
             low = inLow;
             close = inClose;
@@ -905,7 +905,7 @@ impl CmfStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CMF_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -923,7 +923,7 @@ impl CmfStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CMF_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

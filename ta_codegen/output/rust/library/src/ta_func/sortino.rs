@@ -467,7 +467,7 @@ impl Core {
 pub struct SortinoStream {
     state: SortinoStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -477,26 +477,23 @@ struct SortinoStreamState {
     optInMAR: f64,
     invPeriod: f64,
     sqrtAnnual: f64,
-    barsSinceReseed: usize,
-    periodTotal: f64,
-    nbBelow: usize,
-    downTotal: f64,
-    nbAbove: usize,
-    absTotal: f64,
     x_inReal: Box<[f64]>,
-    peakDown: f64,
-    _pad0: u64,
-    peakAbs: f64,
-    _pad1: u64,
-    prevPrice: f64,
-    _pad2: u64,
-    cur_outReal: f64,
-    optInTimePeriod: i32,
-    trailingIdx: i32,
-    j: i32,
+    periodTotal: f64,
     windowStart: i32,
-    i: i32,
     xMask: i32,
+    downTotal: f64,
+    optInTimePeriod: i32,
+    i: i32,
+    absTotal: f64,
+    trailingIdx: i32,
+    barsSinceReseed: u32,
+    peakDown: f64,
+    nbBelow: u32,
+    peakAbs: f64,
+    nbAbove: u32,
+    prevPrice: f64,
+    j: i32,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -513,9 +510,9 @@ struct SortinoStreamState {
     invPeriod: f64,
     sqrtAnnual: f64,
     trailingIdx: i32,
-    barsSinceReseed: usize,
-    nbBelow: usize,
-    nbAbove: usize,
+    barsSinceReseed: u32,
+    nbBelow: u32,
+    nbAbove: u32,
     j: i32,
     windowStart: i32,
     i: i32,
@@ -563,8 +560,8 @@ impl Core {
         windowTotal = sp.periodTotal;
         windowDown = sp.downTotal;
         windowAbs = sp.absTotal;
-        windowBelow = sp.nbBelow;
-        windowAbove = sp.nbAbove;
+        windowBelow = sp.nbBelow as usize;
+        windowAbove = sp.nbAbove as usize;
         // inReal and outReal may be the same buffer, and the trailing prices
         // sit in slots the output reaches: every read of the window happens
         // before this bar's write.
@@ -592,8 +589,8 @@ impl Core {
         // with that peak, so once a large return leaves, the mean or the
         // divisor can be all rounding.
         sp.barsSinceReseed -= 1;
-        if windowDown < 0.01 * sp.peakDown || windowAbs < 0.01 * sp.peakAbs || sp.barsSinceReseed <= 0 {
-            sp.barsSinceReseed = (32 * sp.optInTimePeriod) as usize;
+        if windowDown < 0.01 * sp.peakDown || windowAbs < 0.01 * sp.peakAbs || (sp.barsSinceReseed as usize) <= 0 {
+            sp.barsSinceReseed = ((32 * sp.optInTimePeriod) as usize) as u32;
             sp.windowStart = sp.i - sp.optInTimePeriod + 1;
             windowPrevPrice = sp.x_inReal[(sp.windowStart - 1 & sp.xMask) as usize];
             windowTotal = 0.0;
@@ -1020,23 +1017,17 @@ impl Core {
             invPeriod,
             sqrtAnnual,
             trailingIdx: trailingIdx as i32,
-            barsSinceReseed,
-            nbBelow,
-            nbAbove,
+            barsSinceReseed: barsSinceReseed as u32,
+            nbBelow: nbBelow as u32,
+            nbAbove: nbAbove as u32,
             j: j as i32,
             windowStart: windowStart as i32,
             i: i as i32,
             cur_outReal: outReal[0],
             xMask: (physX - 1) as i32,
             x_inReal: x_inReal.into_boxed_slice(),
-            #[cfg(target_arch = "aarch64")]
-            _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad2: 0,
         };
-        Ok(SortinoStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(SortinoStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     #[inline(never)]
@@ -1267,23 +1258,17 @@ impl Core {
             invPeriod,
             sqrtAnnual,
             trailingIdx: trailingIdx as i32,
-            barsSinceReseed,
-            nbBelow,
-            nbAbove,
+            barsSinceReseed: barsSinceReseed as u32,
+            nbBelow: nbBelow as u32,
+            nbAbove: nbAbove as u32,
             j: j as i32,
             windowStart: windowStart as i32,
             i: i as i32,
             cur_outReal: outReal[*outNBElement - 1],
             xMask: (physX - 1) as i32,
             x_inReal: x_inReal.into_boxed_slice(),
-            #[cfg(target_arch = "aarch64")]
-            _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad2: 0,
         };
-        Ok(SortinoStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(SortinoStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::sortino_open`] (composition seam).
@@ -1409,7 +1394,7 @@ impl SortinoStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_SORTINO_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -1454,11 +1439,11 @@ impl SortinoStream {
             let mut windowBelow: usize = 0_usize;
             let mut windowAbove: usize = 0_usize;
             let mut absTotal = sp.absTotal;
-            let mut barsSinceReseed = sp.barsSinceReseed;
+            let mut barsSinceReseed = sp.barsSinceReseed as usize;
             let mut downTotal = sp.downTotal;
             let mut j = sp.j;
-            let mut nbAbove = sp.nbAbove;
-            let mut nbBelow = sp.nbBelow;
+            let mut nbAbove = sp.nbAbove as usize;
+            let mut nbBelow = sp.nbBelow as usize;
             let mut peakAbs = sp.peakAbs;
             let mut peakDown = sp.peakDown;
             let mut periodTotal = sp.periodTotal;
@@ -1584,7 +1569,7 @@ impl SortinoStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_SORTINO_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1602,7 +1587,7 @@ impl SortinoStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_SORTINO_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

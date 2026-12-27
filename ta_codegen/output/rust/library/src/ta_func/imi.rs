@@ -283,14 +283,14 @@ impl Core {
 pub struct ImiStream {
     state: ImiStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
 struct ImiStreamState {
     optInTimePeriod: i32,
-    winPos_i: usize,
-    winCap_i: usize,
+    winPos_i: u32,
+    winCap_i: u32,
     win_i_inOpen: Box<[f64]>,
     win_i_inClose: Box<[f64]>,
     cur_outReal: f64,
@@ -305,14 +305,14 @@ impl Core {
         let mut i: usize = 0_usize;
         let mut diff: f64 = 0.0_f64;
         let mut up: f64 = 0.0_f64;
-        sp.win_i_inOpen[sp.winPos_i] = inOpen;
-        sp.win_i_inClose[sp.winPos_i] = inClose;
+        sp.win_i_inOpen[sp.winPos_i as usize] = inOpen;
+        sp.win_i_inClose[sp.winPos_i as usize] = inClose;
         upsum = 0.0;
         downsum = 0.0;
         // for( i = sp.optInTimePeriod - 1; i >= 0; i -= 1 )
         i = (sp.optInTimePeriod - 1) as usize;
         loop {
-            diff = sp.win_i_inClose[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] - sp.win_i_inOpen[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize];
+            diff = sp.win_i_inClose[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] - sp.win_i_inOpen[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
             // max(diff, 0) spelled with fabs is branch-free in every backend. Java
             // compiles a ternary to a branch and gcc an if/else; either mispredicts
             // on random data, though the if/else retires fewer instructions.
@@ -327,8 +327,8 @@ impl Core {
         // oscillator, so no up/down bias returns its neutral center, 50.0.
         *outReal = if upsum + downsum == 0.0 { 50.0 } else { 100.0 * (upsum / (upsum + downsum)) };
         sp.cur_outReal = *outReal;
-        sp.winPos_i = sp.winPos_i + 1;
-        if sp.winPos_i >= sp.winCap_i {
+        sp.winPos_i = ((sp.winPos_i as usize) + 1) as u32;
+        if (sp.winPos_i as usize) >= (sp.winCap_i as usize) {
             sp.winPos_i = 0;
         }
         *outReal
@@ -405,12 +405,12 @@ impl Core {
         let state = ImiStreamState {
             optInTimePeriod,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            winPos_i: 0_usize,
-            winCap_i: cap_i as usize,
+            winPos_i: 0,
+            winCap_i: cap_i as u32,
             win_i_inOpen: win_i_inOpen.into_boxed_slice(),
             win_i_inClose: win_i_inClose.into_boxed_slice(),
         };
-        Ok(ImiStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(ImiStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::imi_open`] (composition seam).
@@ -545,7 +545,7 @@ impl ImiStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_IMI_Update")]
     pub fn update(&mut self, inOpen: f64, inClose: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inOpen.is_finite() || !inClose.is_finite() {
@@ -593,7 +593,7 @@ impl ImiStream {
             // for( i = sp.optInTimePeriod - 1; i >= 0; i -= 1 )
             i = (sp.optInTimePeriod - 1) as usize;
             loop {
-                diff = (if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inClose[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal1 }) - (if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inOpen[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal0 });
+                diff = (if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inClose[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal1 }) - (if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inOpen[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal0 });
                 // max(diff, 0) spelled with fabs is branch-free in every backend. Java
                 // compiles a ternary to a branch and gcc an if/else; either mispredicts
                 // on random data, though the if/else retires fewer instructions.
@@ -638,7 +638,7 @@ impl ImiStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_IMI_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -656,7 +656,7 @@ impl ImiStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_IMI_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

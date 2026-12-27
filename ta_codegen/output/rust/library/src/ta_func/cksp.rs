@@ -748,7 +748,7 @@ impl Core {
 pub struct CkspStream {
     state: CkspStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
@@ -765,21 +765,24 @@ struct CkspStreamState {
 #[derive(Debug, Clone)]
 struct CkspStreamScalars {
     lag1_inClose: f64,
-    lastP: usize,
+    lastP: u32,
+    hhBuf_Idx: u32,
     optInMultiplier: f64,
     wAlpha: f64,
     wBeta: f64,
-    lastQ: usize,
+    lastQ: u32,
+    hsBuf_Idx: u32,
     prevATR: f64,
-    hhBuf_Idx: usize,
+    maxIdx_hhBuf: u32,
+    maxIdx_hsBuf: u32,
     hhPre: f64,
-    hsBuf_Idx: usize,
-    llPre: f64,
-    maxIdx_hhBuf: usize,
-    hsPre: f64,
-    maxIdx_hsBuf: usize,
-    lsPre: f64,
     _pad0: u64,
+    llPre: f64,
+    _pad1: u64,
+    hsPre: f64,
+    _pad2: u64,
+    lsPre: f64,
+    _pad3: u64,
     cur_outHighStop: f64,
     cur_outLowStop: f64,
 }
@@ -788,8 +791,8 @@ struct CkspStreamScalars {
 #[derive(Debug, Clone)]
 struct CkspStreamScalars {
     optInMultiplier: f64,
-    lastP: usize,
-    lastQ: usize,
+    lastP: u32,
+    lastQ: u32,
     prevATR: f64,
     wAlpha: f64,
     wBeta: f64,
@@ -797,10 +800,10 @@ struct CkspStreamScalars {
     llPre: f64,
     hsPre: f64,
     lsPre: f64,
-    hhBuf_Idx: usize,
-    hsBuf_Idx: usize,
-    maxIdx_hhBuf: usize,
-    maxIdx_hsBuf: usize,
+    hhBuf_Idx: u32,
+    hsBuf_Idx: u32,
+    maxIdx_hhBuf: u32,
+    maxIdx_hsBuf: u32,
     lag1_inClose: f64,
     cur_outHighStop: f64,
     cur_outLowStop: f64,
@@ -848,16 +851,16 @@ impl Core {
         }
         sp.hhPre = highest;
         sp.llPre = lowest;
-        if sp.hhBuf_Idx < sp.lastP {
-            tempReal = cb_hhBuf[sp.hhBuf_Idx + 1];
+        if (sp.hhBuf_Idx as usize) < (sp.lastP as usize) {
+            tempReal = cb_hhBuf[(sp.hhBuf_Idx as usize) + 1];
             highest = c_max(tempReal, highest);
-            tempReal = cb_llBuf[sp.hhBuf_Idx + 1];
+            tempReal = cb_llBuf[(sp.hhBuf_Idx as usize) + 1];
             lowest = c_min(tempReal, lowest);
         }
-        cb_hhBuf[sp.hhBuf_Idx] = tempHT;
-        cb_llBuf[sp.hhBuf_Idx] = tempLT;
-        sp.hhBuf_Idx = sp.hhBuf_Idx + 1;
-        if sp.hhBuf_Idx > sp.maxIdx_hhBuf {
+        cb_hhBuf[sp.hhBuf_Idx as usize] = tempHT;
+        cb_llBuf[sp.hhBuf_Idx as usize] = tempLT;
+        sp.hhBuf_Idx = ((sp.hhBuf_Idx as usize) + 1) as u32;
+        if (sp.hhBuf_Idx as usize) > (sp.maxIdx_hhBuf as usize) {
             sp.hhBuf_Idx = 0;
         }
         band = (sp.optInMultiplier as f64) * sp.prevATR;
@@ -873,16 +876,16 @@ impl Core {
         }
         sp.hsPre = highest;
         sp.lsPre = lowest;
-        if sp.hsBuf_Idx < sp.lastQ {
-            tempReal = cb_hsBuf[sp.hsBuf_Idx + 1];
+        if (sp.hsBuf_Idx as usize) < (sp.lastQ as usize) {
+            tempReal = cb_hsBuf[(sp.hsBuf_Idx as usize) + 1];
             highest = c_max(tempReal, highest);
-            tempReal = cb_lsBuf[sp.hsBuf_Idx + 1];
+            tempReal = cb_lsBuf[(sp.hsBuf_Idx as usize) + 1];
             lowest = c_min(tempReal, lowest);
         }
-        cb_hsBuf[sp.hsBuf_Idx] = highStop;
-        cb_lsBuf[sp.hsBuf_Idx] = lowStop;
-        sp.hsBuf_Idx = sp.hsBuf_Idx + 1;
-        if sp.hsBuf_Idx > sp.maxIdx_hsBuf {
+        cb_hsBuf[sp.hsBuf_Idx as usize] = highStop;
+        cb_lsBuf[sp.hsBuf_Idx as usize] = lowStop;
+        sp.hsBuf_Idx = ((sp.hsBuf_Idx as usize) + 1) as u32;
+        if (sp.hsBuf_Idx as usize) > (sp.maxIdx_hsBuf as usize) {
             sp.hsBuf_Idx = 0;
         }
         *outHighStop = highest;
@@ -891,9 +894,9 @@ impl Core {
         // them, so both passes stay below the output stores, where the peek
         // frame never runs them.
         if sp.hhBuf_Idx == 0 {
-            sufHi = cb_hhBuf[sp.lastP];
-            sufLo = cb_llBuf[sp.lastP];
-            ip = sp.lastP;
+            sufHi = cb_hhBuf[sp.lastP as usize];
+            sufLo = cb_llBuf[sp.lastP as usize];
+            ip = sp.lastP as usize;
             while ip > 1 {
                 ip -= 1;
                 tempReal = cb_hhBuf[ip];
@@ -905,9 +908,9 @@ impl Core {
             }
         }
         if sp.hsBuf_Idx == 0 {
-            sufHi = cb_hsBuf[sp.lastQ];
-            sufLo = cb_lsBuf[sp.lastQ];
-            iq = sp.lastQ;
+            sufHi = cb_hsBuf[sp.lastQ as usize];
+            sufLo = cb_lsBuf[sp.lastQ as usize];
+            iq = sp.lastQ as usize;
             while iq > 1 {
                 iq -= 1;
                 tempReal = cb_hsBuf[iq];
@@ -1324,8 +1327,8 @@ impl Core {
         let state = CkspStreamState {
             scalars: CkspStreamScalars {
                 optInMultiplier,
-                lastP,
-                lastQ,
+                lastP: lastP as u32,
+                lastQ: lastQ as u32,
                 prevATR,
                 wAlpha,
                 wBeta,
@@ -1333,22 +1336,28 @@ impl Core {
                 llPre,
                 hsPre,
                 lsPre,
-                hhBuf_Idx,
-                hsBuf_Idx,
-                maxIdx_hhBuf,
-                maxIdx_hsBuf,
+                hhBuf_Idx: hhBuf_Idx as u32,
+                hsBuf_Idx: hsBuf_Idx as u32,
+                maxIdx_hhBuf: maxIdx_hhBuf as u32,
+                maxIdx_hsBuf: maxIdx_hsBuf as u32,
                 cur_outHighStop: outHighStop[(*outNBElement - 1) * outStride],
                 cur_outLowStop: outLowStop[(*outNBElement - 1) * outStride],
                 lag1_inClose: inClose[historyLen - 1],
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad2: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad3: 0,
             },
             cb_hhBuf: hhBuf.into_boxed_slice(),
             cb_llBuf: llBuf.into_boxed_slice(),
             cb_hsBuf: hsBuf.into_boxed_slice(),
             cb_lsBuf: lsBuf.into_boxed_slice(),
         };
-        Ok(CkspStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(CkspStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::cksp_open`] (composition seam).
@@ -1498,7 +1507,7 @@ impl CkspStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CKSP_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, f64), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -1548,9 +1557,9 @@ impl CkspStream {
             let mut band: f64 = 0.0_f64;
             let mut highStop: f64 = 0.0_f64;
             let mut lowStop: f64 = 0.0_f64;
-            let hhBuf_Idx = sp.hhBuf_Idx;
+            let hhBuf_Idx = sp.hhBuf_Idx as usize;
             let hhPre = sp.hhPre;
-            let hsBuf_Idx = sp.hsBuf_Idx;
+            let hsBuf_Idx = sp.hsBuf_Idx as usize;
             let hsPre = sp.hsPre;
             let llPre = sp.llPre;
             let lsPre = sp.lsPre;
@@ -1573,7 +1582,7 @@ impl CkspStream {
                 highest = tempHT;
                 lowest = tempLT;
             }
-            if hhBuf_Idx < sp.lastP {
+            if hhBuf_Idx < (sp.lastP as usize) {
                 tempReal = cb_hhBuf[hhBuf_Idx + 1];
                 highest = c_max(tempReal, highest);
                 tempReal = cb_llBuf[hhBuf_Idx + 1];
@@ -1590,7 +1599,7 @@ impl CkspStream {
                 highest = highStop;
                 lowest = lowStop;
             }
-            if hsBuf_Idx < sp.lastQ {
+            if hsBuf_Idx < (sp.lastQ as usize) {
                 tempReal = cb_hsBuf[hsBuf_Idx + 1];
                 highest = c_max(tempReal, highest);
                 tempReal = cb_lsBuf[hsBuf_Idx + 1];
@@ -1629,7 +1638,7 @@ impl CkspStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CKSP_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1647,7 +1656,7 @@ impl CkspStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CKSP_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

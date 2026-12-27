@@ -412,17 +412,15 @@ pub struct DemaStream {
 struct DemaStreamState {
     optInK_1: f64,
     emaBeta: f64,
-    _pad0: u64,
-    prevEMA1: f64,
-    _pad1: u64,
-    prevEMA2: f64,
-    _pad2: u64,
-    cur_outReal: f64,
     /// The bars before the range ends at [`Core::INDEX_MAX`] in the low 31
     /// bits, below 0 at a period of 1: `update`'s fast path tests this alone.
     left: i32,
     beg_idx: i32,
+    prevEMA1: f64,
     optInTimePeriod: i32,
+    prevEMA2: f64,
+    _pad0: u64,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -517,10 +515,6 @@ impl Core {
                 emaBeta: 0.0_f64,
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
-                #[cfg(target_arch = "aarch64")]
-                _pad1: 0,
-                #[cfg(target_arch = "aarch64")]
-                _pad2: 0,
             };
             *outBegIdx = fillLb;
             *outNBElement = historyLen - fillLb;
@@ -674,10 +668,6 @@ impl Core {
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad2: 0,
         };
         Ok(DemaStream::with_range(state, OutRange { beg_idx: *outBegIdx, count: *outNBElement }))
     }

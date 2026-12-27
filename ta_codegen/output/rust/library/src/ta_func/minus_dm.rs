@@ -683,7 +683,7 @@ impl Core {
 pub struct MinusDmStream {
     state: MinusDmStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -691,15 +691,14 @@ pub struct MinusDmStream {
 #[derive(Debug, Clone)]
 struct MinusDmStreamState {
     invPeriod: f64,
-    _pad0: u64,
-    prevHigh: f64,
-    _pad1: u64,
-    prevLow: f64,
-    _pad2: u64,
-    prevMinusDM: f64,
-    _pad3: u64,
-    cur_outReal: f64,
     optInTimePeriod: i32,
+    prevHigh: f64,
+    _pad0: u64,
+    prevLow: f64,
+    _pad1: u64,
+    prevMinusDM: f64,
+    _pad2: u64,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -909,10 +908,8 @@ impl Core {
                 _pad1: 0,
                 #[cfg(target_arch = "aarch64")]
                 _pad2: 0,
-                #[cfg(target_arch = "aarch64")]
-                _pad3: 0,
             };
-            Ok(MinusDmStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(MinusDmStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             let mut today: usize = 0_usize;
             let mut lookbackTotal: usize = 0_usize;
@@ -1086,10 +1083,8 @@ impl Core {
                 _pad1: 0,
                 #[cfg(target_arch = "aarch64")]
                 _pad2: 0,
-                #[cfg(target_arch = "aarch64")]
-                _pad3: 0,
             };
-            Ok(MinusDmStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(MinusDmStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -1225,7 +1220,7 @@ impl MinusDmStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_MINUS_DM_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() {
@@ -1325,7 +1320,7 @@ impl MinusDmStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_MINUS_DM_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1343,7 +1338,7 @@ impl MinusDmStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_MINUS_DM_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

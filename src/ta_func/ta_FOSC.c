@@ -326,7 +326,6 @@ TA_RetCode TA_S_FOSC( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_FOSC_Stream {
-   double lag1_inReal;
    /* The bars this handle has an output for (see TA_FOSC_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -408,7 +407,6 @@ static TA_FMA_STEP_INLINE void TA_FOSC_StepImpl( struct TA_FOSC_Stream *sp, doub
    }
    sp->today += 1;
    sp->cur_outReal = *outReal;
-   sp->lag1_inReal = inReal;
 }
 
 static TA_FMA_STEP_INLINE TA_RetCode TA_FOSC_OpenImpl( struct TA_FOSC_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[], int outStride )
@@ -582,7 +580,6 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_FOSC_OpenImpl( struct TA_FOSC_Stream **s
            sp->x_inReal[fillJ & sp->xMask] = inReal[fillJ];
         }
       }
-      sp->lag1_inReal = inReal[historyLen - 1];
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];

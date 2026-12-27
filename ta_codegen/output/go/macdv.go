@@ -524,8 +524,8 @@ func (c *Core) MACDV(startIdx, endIdx int, inHigh, inLow, inClose []float64, opt
 // A stream belongs to one goroutine; [MACDVStream.Clone] forks it.
 type MACDVStream struct {
 	lag1_inClose       float64
-	outRangeBegIdx     int
-	outRangeCount      int
+	outRangeBegIdx     int32
+	outRangeCount      int32
 	prevFast           float64
 	prevSlow           float64
 	prevATR            float64
@@ -547,7 +547,7 @@ type MACDVStream struct {
 // OutRange returns the bars the stream has a value for, as [Core.MACDV] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *MACDVStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -1020,8 +1020,8 @@ func (c *Core) macdvOpenAndFillInternal(inHigh, inLow, inClose []float64, startI
 	if retCode := c.macdvOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACDV, outMACDVSignal, outMACDVHist, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -1034,8 +1034,8 @@ func (c *Core) macdvOpenInternal(inHigh, inLow, inClose []float64, startIdx, opt
 	if retCode := c.macdvOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, &outBegIdx, &outNBElement, sink_outMACDV[:], sink_outMACDVSignal[:], sink_outMACDVHist[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

@@ -39,6 +39,7 @@ use super::countdown;
 use super::fma;
 use super::handle_layout::{self, StepAccess};
 use super::handle_trim;
+use super::int_order::nearness;
 use super::rust_doc::{fmt_real_literal, series_def};
 use super::rust_lang::{
     build_matype_map, collect_for_loop_vars, collect_sentinel_vars, collect_signed_int_vars,
@@ -1614,43 +1615,80 @@ pub(super) fn is_pad(name: &str, rty: &str) -> bool {
 }
 
 /// The members of an aarch64 `#[repr(C)]` state declaration: the reals of
-/// `groups` in order, each group's reals side by side, and one member between
+/// `groups` in order, each group's reals side by side, and a separator between
 /// two groups. arm64 loads or stores two adjacent reals as one pair, which
 /// yields neither half until both are ready, and a paired store of a value
 /// carried to the next bar delays that bar's read of it; reals that may pair
-/// share a group. Each gap takes the next `usize`, `u64` or buffer of `rest`,
-/// whose edges are never a real, or else a pad; a nested handle may begin or
-/// end with a real, so it separates nothing. The members no gap took follow
-/// in order, `i32` last.
+/// share a group. A gap takes the next `u64` or buffer of `rest`, then an
+/// integer, whose edges are never a real, then a pad; a nested handle may begin
+/// or end with a real, so it separates nothing. Two integers fill a gap where
+/// they can: the two read together most in `hot`, the text of the functions of
+/// the state. The members no gap took follow in order, integers last.
 ///
 /// `rust_prune` calls this again after dropping members, with the groups it
 /// reads off the declaration before any member goes and the other targets'
-/// declaration order: the order must follow from those alone.
-pub(super) fn aarch64_layout(groups: &[Vec<(String, String)>], rest: &[(String, String)]) -> Vec<(String, String)> {
+/// declaration order: the order must follow from those and from what a bar
+/// reads and stores.
+pub(super) fn aarch64_layout(groups: &[Vec<(String, String)>], rest: &[(String, String)], stored: &dyn Fn(&str) -> bool, hot: &[&str]) -> Vec<(String, String)> {
     let is_buffer = |t: &str| t.starts_with("Vec<") || t.starts_with("Box<[");
     for (n, t) in rest {
         assert!(!is_real(t) && (is_buffer(t) || !t.contains("f64")), "state member {n}: {t} holds a real no layout rule sees");
     }
-    let mut seps = rest.iter().filter(|(_, t)| matches!(t.as_str(), "usize" | "u64") || is_buffer(t));
-    let mut taken: BTreeSet<&str> = BTreeSet::new();
+    let (ints, others): (Vec<_>, Vec<_>) = rest.iter().cloned().partition(|(_, t)| is_int(t));
+    let gaps = groups.iter().filter(|g| !g.is_empty()).count().saturating_sub(1);
+    let (wide, others): (Vec<_>, Vec<_>) = {
+        let mut left = gaps;
+        others.into_iter().partition(|(_, t)| left > 0 && (t == "u64" || is_buffer(t)) && { left -= 1; true })
+    };
+    let bare = gaps - wide.len();
+    let mut between: Vec<Vec<(String, String)>> = wide.into_iter().map(|m| vec![m]).collect();
+    // A gap costs 8 bytes with one integer, with two or with a pad.
+    let mut left = ints;
+    between.extend((0..bare).map(|k| {
+        let mut best: Option<((usize, bool), usize, usize)> = None;
+        for a in 0..left.len() {
+            for b in a + 1..left.len() {
+                // Two that a bar stores become one store, and the next bar's load of
+                // either waits for both: PSY's ring position would wait for its count.
+                if stored(&left[a].0) && stored(&left[b].0) {
+                    continue;
+                }
+                // Among equals one of each kind: two that no bar stores leave two that it does.
+                let near = (nearness(&left[a].0, &left[b].0, hot), stored(&left[a].0) || stored(&left[b].0));
+                if best.is_none_or(|(most, _, _)| near > most) {
+                    best = Some((near, a, b));
+                }
+            }
+        }
+        // With two stored left, each has a gap of its own while there are enough.
+        let pair = best.map(|(_, a, b)| (a, b)).or_else(|| (left.len() > bare - k).then_some((0, 1)));
+        match pair {
+            Some((a, b)) => {
+                let second = left.remove(b);
+                vec![left.remove(a), second]
+            }
+            None => left.drain(..left.len().min(1)).collect(),
+        }
+    }));
+    for (k, gap) in between.iter_mut().filter(|g| g.is_empty()).enumerate() {
+        gap.push((format!("_pad{k}"), "u64".to_string()));
+    }
     let mut out: Vec<(String, String)> = Vec::new();
-    let mut pads = 0;
+    let mut between = between.into_iter();
     for group in groups.iter().filter(|g| !g.is_empty()) {
         if !out.is_empty() {
-            if let Some(sep) = seps.next() {
-                taken.insert(&sep.0);
-                out.push(sep.clone());
-            } else {
-                out.push((format!("_pad{pads}"), "u64".to_string()));
-                pads += 1;
-            }
+            out.extend(between.next().expect("one gap fewer than groups"));
         }
         out.extend(group.iter().cloned());
     }
-    let (ints, others): (Vec<_>, Vec<_>) = rest.iter().filter(|(n, _)| !taken.contains(n.as_str())).cloned().partition(|(_, t)| t == "i32");
     out.extend(others);
-    out.extend(ints);
+    out.extend(left);
     out
+}
+
+/// A 4-byte integer, once [`handle_trim`] has narrowed the `usize`.
+fn is_int(rty: &str) -> bool {
+    matches!(rty, "usize" | "u32" | "i32")
 }
 
 impl StateSplit {
@@ -1741,7 +1779,7 @@ impl StateSplit {
         let mut groups = vec![lead, of(RealRole::Constant)];
         groups.extend(of(RealRole::Carried).into_iter().map(|r| vec![r]));
         groups.push(of(RealRole::Echo));
-        (groups.iter().filter(|g| !g.is_empty()).count() > 1).then(|| aarch64_layout(&groups, &rest))
+        (groups.iter().filter(|g| !g.is_empty()).count() > 1).then(|| aarch64_layout(&groups, &rest, &|n| self.access.stored.contains(n), &[]))
     }
 
     fn is_split(&self) -> bool {

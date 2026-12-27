@@ -2613,7 +2613,7 @@ pub struct CdladvanceblockStream {
     cs_shadow_short: CandleSetting,
     state: CdladvanceblockStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -2628,40 +2628,43 @@ struct CdladvanceblockStreamState {
     lag2_inLow: f64,
     lag1_inClose: f64,
     lag2_inClose: f64,
-    ringPos_BodyLongTrailingIdx: usize,
-    ShadowShortPeriodTotal: [f64; 3 as usize],
-    ringCap_BodyLongTrailingIdx: usize,
-    ShadowLongPeriodTotal: [f64; 2 as usize],
-    ringLag_BodyLongTrailingIdx: usize,
-    NearPeriodTotal: [f64; 3 as usize],
     ring_BodyLongTrailingIdx_derived: Box<[f64]>,
-    FarPeriodTotal: [f64; 3 as usize],
-    ringPos_FarTrailingIdx: usize,
-    ShadowShortPeriodTotalRange1: f64,
-    ringCap_FarTrailingIdx: usize,
-    ShadowShortPeriodTotalTrailRange1: f64,
-    ringLag_FarTrailingIdx: usize,
-    ShadowShortPeriodTotalRange2: f64,
+    ShadowShortPeriodTotal: [f64; 3 as usize],
     ring_FarTrailingIdx_derived: Box<[f64]>,
-    ShadowShortPeriodTotalTrailRange2: f64,
-    ringPos_NearTrailingIdx: usize,
-    ShadowLongPeriodTotalRange1: f64,
-    ringCap_NearTrailingIdx: usize,
-    ShadowLongPeriodTotalTrailRange1: f64,
-    ringLag_NearTrailingIdx: usize,
-    FarPeriodTotalRange2: f64,
+    ShadowLongPeriodTotal: [f64; 2 as usize],
     ring_NearTrailingIdx_derived: Box<[f64]>,
-    FarPeriodTotalTrailRange2: f64,
-    ringPos_ShadowLongTrailingIdx: usize,
-    NearPeriodTotalRange2: f64,
-    ringCap_ShadowLongTrailingIdx: usize,
-    NearPeriodTotalTrailRange2: f64,
+    NearPeriodTotal: [f64; 3 as usize],
     ring_ShadowLongTrailingIdx_derived: Box<[f64]>,
-    BodyLongPeriodTotal: f64,
-    ringPos_ShadowShortTrailingIdx: usize,
-    ringCap_ShadowShortTrailingIdx: usize,
+    FarPeriodTotal: [f64; 3 as usize],
     ring_ShadowShortTrailingIdx_derived: Box<[f64]>,
+    ShadowShortPeriodTotalRange1: f64,
+    ringPos_BodyLongTrailingIdx: u32,
+    ringCap_BodyLongTrailingIdx: u32,
+    ShadowShortPeriodTotalTrailRange1: f64,
+    ringPos_FarTrailingIdx: u32,
+    ringCap_FarTrailingIdx: u32,
+    ShadowShortPeriodTotalRange2: f64,
+    ringPos_NearTrailingIdx: u32,
+    ringCap_NearTrailingIdx: u32,
+    ShadowShortPeriodTotalTrailRange2: f64,
+    ringCap_ShadowLongTrailingIdx: u32,
+    ringPos_ShadowShortTrailingIdx: u32,
+    ShadowLongPeriodTotalRange1: f64,
+    ringPos_ShadowLongTrailingIdx: u32,
+    ringCap_ShadowShortTrailingIdx: u32,
+    ShadowLongPeriodTotalTrailRange1: f64,
+    ringLag_BodyLongTrailingIdx: u32,
+    ringLag_NearTrailingIdx: u32,
+    FarPeriodTotalRange2: f64,
+    ringLag_FarTrailingIdx: u32,
     cur_outInteger: i32,
+    FarPeriodTotalTrailRange2: f64,
+    _pad0: u64,
+    NearPeriodTotalRange2: f64,
+    _pad1: u64,
+    NearPeriodTotalTrailRange2: f64,
+    _pad2: u64,
+    BodyLongPeriodTotal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -2690,23 +2693,23 @@ struct CdladvanceblockStreamState {
     lag2_inLow: f64,
     lag1_inClose: f64,
     lag2_inClose: f64,
-    ringPos_BodyLongTrailingIdx: usize,
-    ringCap_BodyLongTrailingIdx: usize,
-    ringLag_BodyLongTrailingIdx: usize,
+    ringPos_BodyLongTrailingIdx: u32,
+    ringCap_BodyLongTrailingIdx: u32,
+    ringLag_BodyLongTrailingIdx: u32,
     ring_BodyLongTrailingIdx_derived: Box<[f64]>,
-    ringPos_FarTrailingIdx: usize,
-    ringCap_FarTrailingIdx: usize,
-    ringLag_FarTrailingIdx: usize,
+    ringPos_FarTrailingIdx: u32,
+    ringCap_FarTrailingIdx: u32,
+    ringLag_FarTrailingIdx: u32,
     ring_FarTrailingIdx_derived: Box<[f64]>,
-    ringPos_NearTrailingIdx: usize,
-    ringCap_NearTrailingIdx: usize,
-    ringLag_NearTrailingIdx: usize,
+    ringPos_NearTrailingIdx: u32,
+    ringCap_NearTrailingIdx: u32,
+    ringLag_NearTrailingIdx: u32,
     ring_NearTrailingIdx_derived: Box<[f64]>,
-    ringPos_ShadowLongTrailingIdx: usize,
-    ringCap_ShadowLongTrailingIdx: usize,
+    ringPos_ShadowLongTrailingIdx: u32,
+    ringCap_ShadowLongTrailingIdx: u32,
     ring_ShadowLongTrailingIdx_derived: Box<[f64]>,
-    ringPos_ShadowShortTrailingIdx: usize,
-    ringCap_ShadowShortTrailingIdx: usize,
+    ringPos_ShadowShortTrailingIdx: u32,
+    ringCap_ShadowShortTrailingIdx: u32,
     ring_ShadowShortTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
@@ -2758,7 +2761,7 @@ impl Core {
                 _candlerange_0 = 0.0;
             }
         }
-        sp.ring_BodyLongTrailingIdx_derived[sp.ringPos_BodyLongTrailingIdx] = _candlerange_0;
+        sp.ring_BodyLongTrailingIdx_derived[sp.ringPos_BodyLongTrailingIdx as usize] = _candlerange_0;
         let _candlerange_1: f64;
         match Far_rangeType {
             0 => {
@@ -2774,7 +2777,7 @@ impl Core {
                 _candlerange_1 = 0.0;
             }
         }
-        sp.ring_FarTrailingIdx_derived[sp.ringPos_FarTrailingIdx] = _candlerange_1;
+        sp.ring_FarTrailingIdx_derived[sp.ringPos_FarTrailingIdx as usize] = _candlerange_1;
         let _candlerange_2: f64;
         match Near_rangeType {
             0 => {
@@ -2790,7 +2793,7 @@ impl Core {
                 _candlerange_2 = 0.0;
             }
         }
-        sp.ring_NearTrailingIdx_derived[sp.ringPos_NearTrailingIdx] = _candlerange_2;
+        sp.ring_NearTrailingIdx_derived[sp.ringPos_NearTrailingIdx as usize] = _candlerange_2;
         if sp.ringCap_ShadowLongTrailingIdx == 0 {
             let _candlerange_3: f64;
             match ShadowLong_rangeType {
@@ -2874,7 +2877,7 @@ impl Core {
             }
         }
         ShadowShortPeriodTotalRange0 = _candlerange_5;
-        ShadowShortPeriodTotalTrailRange0 = sp.ring_ShadowShortTrailingIdx_derived[sp.ringPos_ShadowShortTrailingIdx];
+        ShadowShortPeriodTotalTrailRange0 = sp.ring_ShadowShortTrailingIdx_derived[sp.ringPos_ShadowShortTrailingIdx as usize];
         sp.ShadowShortPeriodTotal[2] = sp.ShadowShortPeriodTotal[2] + (sp.ShadowShortPeriodTotalRange2 - sp.ShadowShortPeriodTotalTrailRange2);
         sp.ShadowShortPeriodTotal[1] = sp.ShadowShortPeriodTotal[1] + (sp.ShadowShortPeriodTotalRange1 - sp.ShadowShortPeriodTotalTrailRange1);
         sp.ShadowShortPeriodTotal[0] = sp.ShadowShortPeriodTotal[0] + (ShadowShortPeriodTotalRange0 - ShadowShortPeriodTotalTrailRange0);
@@ -2898,7 +2901,7 @@ impl Core {
             }
         }
         ShadowLongPeriodTotalRange0 = _candlerange_6;
-        ShadowLongPeriodTotalTrailRange0 = sp.ring_ShadowLongTrailingIdx_derived[sp.ringPos_ShadowLongTrailingIdx];
+        ShadowLongPeriodTotalTrailRange0 = sp.ring_ShadowLongTrailingIdx_derived[sp.ringPos_ShadowLongTrailingIdx as usize];
         sp.ShadowLongPeriodTotal[1] = sp.ShadowLongPeriodTotal[1] + (sp.ShadowLongPeriodTotalRange1 - sp.ShadowLongPeriodTotalTrailRange1);
         sp.ShadowLongPeriodTotal[0] = sp.ShadowLongPeriodTotal[0] + (ShadowLongPeriodTotalRange0 - ShadowLongPeriodTotalTrailRange0);
         sp.ShadowLongPeriodTotalRange1 = ShadowLongPeriodTotalRange0;
@@ -2919,7 +2922,7 @@ impl Core {
             }
         }
         FarPeriodTotalRange1 = _candlerange_7;
-        FarPeriodTotalTrailRange1 = sp.ring_FarTrailingIdx_derived[((sp.ringPos_FarTrailingIdx + sp.ringCap_FarTrailingIdx - sp.ringLag_FarTrailingIdx - 1) % sp.ringCap_FarTrailingIdx) as usize];
+        FarPeriodTotalTrailRange1 = sp.ring_FarTrailingIdx_derived[(((sp.ringPos_FarTrailingIdx as usize) + (sp.ringCap_FarTrailingIdx as usize) - (sp.ringLag_FarTrailingIdx as usize) - 1) % (sp.ringCap_FarTrailingIdx as usize)) as usize];
         sp.FarPeriodTotal[2] = sp.FarPeriodTotal[2] + (sp.FarPeriodTotalRange2 - sp.FarPeriodTotalTrailRange2);
         sp.FarPeriodTotal[1] = sp.FarPeriodTotal[1] + (FarPeriodTotalRange1 - FarPeriodTotalTrailRange1);
         sp.FarPeriodTotalRange2 = FarPeriodTotalRange1;
@@ -2940,7 +2943,7 @@ impl Core {
             }
         }
         NearPeriodTotalRange1 = _candlerange_8;
-        NearPeriodTotalTrailRange1 = sp.ring_NearTrailingIdx_derived[((sp.ringPos_NearTrailingIdx + sp.ringCap_NearTrailingIdx - sp.ringLag_NearTrailingIdx - 1) % sp.ringCap_NearTrailingIdx) as usize];
+        NearPeriodTotalTrailRange1 = sp.ring_NearTrailingIdx_derived[(((sp.ringPos_NearTrailingIdx as usize) + (sp.ringCap_NearTrailingIdx as usize) - (sp.ringLag_NearTrailingIdx as usize) - 1) % (sp.ringCap_NearTrailingIdx as usize)) as usize];
         sp.NearPeriodTotal[2] = sp.NearPeriodTotal[2] + (sp.NearPeriodTotalRange2 - sp.NearPeriodTotalTrailRange2);
         sp.NearPeriodTotal[1] = sp.NearPeriodTotal[1] + (NearPeriodTotalRange1 - NearPeriodTotalTrailRange1);
         sp.NearPeriodTotalRange2 = NearPeriodTotalRange1;
@@ -2960,7 +2963,7 @@ impl Core {
                 _candlerange_9 = 0.0;
             }
         }
-        sp.BodyLongPeriodTotal += _candlerange_9 - sp.ring_BodyLongTrailingIdx_derived[((sp.ringPos_BodyLongTrailingIdx + sp.ringCap_BodyLongTrailingIdx - sp.ringLag_BodyLongTrailingIdx - 2) % sp.ringCap_BodyLongTrailingIdx) as usize];
+        sp.BodyLongPeriodTotal += _candlerange_9 - sp.ring_BodyLongTrailingIdx_derived[(((sp.ringPos_BodyLongTrailingIdx as usize) + (sp.ringCap_BodyLongTrailingIdx as usize) - (sp.ringLag_BodyLongTrailingIdx as usize) - 2) % (sp.ringCap_BodyLongTrailingIdx as usize)) as usize];
         sp.cur_outInteger = *outInteger;
         sp.lag2_inOpen = sp.lag1_inOpen;
         sp.lag1_inOpen = inOpen;
@@ -2970,38 +2973,38 @@ impl Core {
         sp.lag1_inLow = inLow;
         sp.lag2_inClose = sp.lag1_inClose;
         sp.lag1_inClose = inClose;
-        ringPosL_BodyLongTrailingIdx = sp.ringPos_BodyLongTrailingIdx;
+        ringPosL_BodyLongTrailingIdx = sp.ringPos_BodyLongTrailingIdx as usize;
         ringPosL_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx + 1;
-        if ringPosL_BodyLongTrailingIdx >= sp.ringCap_BodyLongTrailingIdx {
+        if ringPosL_BodyLongTrailingIdx >= (sp.ringCap_BodyLongTrailingIdx as usize) {
             ringPosL_BodyLongTrailingIdx = 0;
         }
-        sp.ringPos_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx;
-        ringPosL_FarTrailingIdx = sp.ringPos_FarTrailingIdx;
+        sp.ringPos_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx as u32;
+        ringPosL_FarTrailingIdx = sp.ringPos_FarTrailingIdx as usize;
         ringPosL_FarTrailingIdx = ringPosL_FarTrailingIdx + 1;
-        if ringPosL_FarTrailingIdx >= sp.ringCap_FarTrailingIdx {
+        if ringPosL_FarTrailingIdx >= (sp.ringCap_FarTrailingIdx as usize) {
             ringPosL_FarTrailingIdx = 0;
         }
-        sp.ringPos_FarTrailingIdx = ringPosL_FarTrailingIdx;
-        ringPosL_NearTrailingIdx = sp.ringPos_NearTrailingIdx;
+        sp.ringPos_FarTrailingIdx = ringPosL_FarTrailingIdx as u32;
+        ringPosL_NearTrailingIdx = sp.ringPos_NearTrailingIdx as usize;
         ringPosL_NearTrailingIdx = ringPosL_NearTrailingIdx + 1;
-        if ringPosL_NearTrailingIdx >= sp.ringCap_NearTrailingIdx {
+        if ringPosL_NearTrailingIdx >= (sp.ringCap_NearTrailingIdx as usize) {
             ringPosL_NearTrailingIdx = 0;
         }
-        sp.ringPos_NearTrailingIdx = ringPosL_NearTrailingIdx;
-        ringPosL_ShadowLongTrailingIdx = sp.ringPos_ShadowLongTrailingIdx;
+        sp.ringPos_NearTrailingIdx = ringPosL_NearTrailingIdx as u32;
+        ringPosL_ShadowLongTrailingIdx = sp.ringPos_ShadowLongTrailingIdx as usize;
         sp.ring_ShadowLongTrailingIdx_derived[ringPosL_ShadowLongTrailingIdx] = ShadowLongPeriodTotalRange0;
         ringPosL_ShadowLongTrailingIdx = ringPosL_ShadowLongTrailingIdx + 1;
-        if ringPosL_ShadowLongTrailingIdx >= sp.ringCap_ShadowLongTrailingIdx {
+        if ringPosL_ShadowLongTrailingIdx >= (sp.ringCap_ShadowLongTrailingIdx as usize) {
             ringPosL_ShadowLongTrailingIdx = 0;
         }
-        sp.ringPos_ShadowLongTrailingIdx = ringPosL_ShadowLongTrailingIdx;
-        ringPosL_ShadowShortTrailingIdx = sp.ringPos_ShadowShortTrailingIdx;
+        sp.ringPos_ShadowLongTrailingIdx = ringPosL_ShadowLongTrailingIdx as u32;
+        ringPosL_ShadowShortTrailingIdx = sp.ringPos_ShadowShortTrailingIdx as usize;
         sp.ring_ShadowShortTrailingIdx_derived[ringPosL_ShadowShortTrailingIdx] = ShadowShortPeriodTotalRange0;
         ringPosL_ShadowShortTrailingIdx = ringPosL_ShadowShortTrailingIdx + 1;
-        if ringPosL_ShadowShortTrailingIdx >= sp.ringCap_ShadowShortTrailingIdx {
+        if ringPosL_ShadowShortTrailingIdx >= (sp.ringCap_ShadowShortTrailingIdx as usize) {
             ringPosL_ShadowShortTrailingIdx = 0;
         }
-        sp.ringPos_ShadowShortTrailingIdx = ringPosL_ShadowShortTrailingIdx;
+        sp.ringPos_ShadowShortTrailingIdx = ringPosL_ShadowShortTrailingIdx as u32;
         *outInteger
     }
 
@@ -4312,26 +4315,32 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
-                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
+                ringPos_BodyLongTrailingIdx: (historyLen % cap_BodyLongTrailingIdx as usize) as u32,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as u32,
+                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as u32,
                 ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
-                ringPos_FarTrailingIdx: historyLen % cap_FarTrailingIdx as usize,
-                ringCap_FarTrailingIdx: cap_FarTrailingIdx as usize,
-                ringLag_FarTrailingIdx: capLag_FarTrailingIdx as usize,
+                ringPos_FarTrailingIdx: (historyLen % cap_FarTrailingIdx as usize) as u32,
+                ringCap_FarTrailingIdx: cap_FarTrailingIdx as u32,
+                ringLag_FarTrailingIdx: capLag_FarTrailingIdx as u32,
                 ring_FarTrailingIdx_derived: ring_FarTrailingIdx_derived.into_boxed_slice(),
-                ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
-                ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
-                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
+                ringPos_NearTrailingIdx: (historyLen % cap_NearTrailingIdx as usize) as u32,
+                ringCap_NearTrailingIdx: cap_NearTrailingIdx as u32,
+                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as u32,
                 ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowLongTrailingIdx: 0_usize,
-                ringCap_ShadowLongTrailingIdx: cap_ShadowLongTrailingIdx as usize,
+                ringPos_ShadowLongTrailingIdx: 0,
+                ringCap_ShadowLongTrailingIdx: cap_ShadowLongTrailingIdx as u32,
                 ring_ShadowLongTrailingIdx_derived: ring_ShadowLongTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowShortTrailingIdx: 0_usize,
-                ringCap_ShadowShortTrailingIdx: cap_ShadowShortTrailingIdx as usize,
+                ringPos_ShadowShortTrailingIdx: 0,
+                ringCap_ShadowShortTrailingIdx: cap_ShadowShortTrailingIdx as u32,
                 ring_ShadowShortTrailingIdx_derived: ring_ShadowShortTrailingIdx_derived.into_boxed_slice(),
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad2: 0,
             };
-            Ok(CdladvanceblockStream { cs_body_long: self.candle_settings.body_long, cs_far: self.candle_settings.far, cs_near: self.candle_settings.near, cs_shadow_long: self.candle_settings.shadow_long, cs_shadow_short: self.candle_settings.shadow_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdladvanceblockStream { cs_body_long: self.candle_settings.body_long, cs_far: self.candle_settings.far, cs_near: self.candle_settings.near, cs_shadow_long: self.candle_settings.shadow_long, cs_shadow_short: self.candle_settings.shadow_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -5542,26 +5551,32 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
-                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
+                ringPos_BodyLongTrailingIdx: (historyLen % cap_BodyLongTrailingIdx as usize) as u32,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as u32,
+                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as u32,
                 ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
-                ringPos_FarTrailingIdx: historyLen % cap_FarTrailingIdx as usize,
-                ringCap_FarTrailingIdx: cap_FarTrailingIdx as usize,
-                ringLag_FarTrailingIdx: capLag_FarTrailingIdx as usize,
+                ringPos_FarTrailingIdx: (historyLen % cap_FarTrailingIdx as usize) as u32,
+                ringCap_FarTrailingIdx: cap_FarTrailingIdx as u32,
+                ringLag_FarTrailingIdx: capLag_FarTrailingIdx as u32,
                 ring_FarTrailingIdx_derived: ring_FarTrailingIdx_derived.into_boxed_slice(),
-                ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
-                ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
-                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
+                ringPos_NearTrailingIdx: (historyLen % cap_NearTrailingIdx as usize) as u32,
+                ringCap_NearTrailingIdx: cap_NearTrailingIdx as u32,
+                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as u32,
                 ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowLongTrailingIdx: 0_usize,
-                ringCap_ShadowLongTrailingIdx: cap_ShadowLongTrailingIdx as usize,
+                ringPos_ShadowLongTrailingIdx: 0,
+                ringCap_ShadowLongTrailingIdx: cap_ShadowLongTrailingIdx as u32,
                 ring_ShadowLongTrailingIdx_derived: ring_ShadowLongTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowShortTrailingIdx: 0_usize,
-                ringCap_ShadowShortTrailingIdx: cap_ShadowShortTrailingIdx as usize,
+                ringPos_ShadowShortTrailingIdx: 0,
+                ringCap_ShadowShortTrailingIdx: cap_ShadowShortTrailingIdx as u32,
                 ring_ShadowShortTrailingIdx_derived: ring_ShadowShortTrailingIdx_derived.into_boxed_slice(),
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad2: 0,
             };
-            Ok(CdladvanceblockStream { cs_body_long: self.candle_settings.body_long, cs_far: self.candle_settings.far, cs_near: self.candle_settings.near, cs_shadow_long: self.candle_settings.shadow_long, cs_shadow_short: self.candle_settings.shadow_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdladvanceblockStream { cs_body_long: self.candle_settings.body_long, cs_far: self.candle_settings.far, cs_near: self.candle_settings.near, cs_shadow_long: self.candle_settings.shadow_long, cs_shadow_short: self.candle_settings.shadow_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -6885,26 +6900,32 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
-                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
+                ringPos_BodyLongTrailingIdx: (historyLen % cap_BodyLongTrailingIdx as usize) as u32,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as u32,
+                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as u32,
                 ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
-                ringPos_FarTrailingIdx: historyLen % cap_FarTrailingIdx as usize,
-                ringCap_FarTrailingIdx: cap_FarTrailingIdx as usize,
-                ringLag_FarTrailingIdx: capLag_FarTrailingIdx as usize,
+                ringPos_FarTrailingIdx: (historyLen % cap_FarTrailingIdx as usize) as u32,
+                ringCap_FarTrailingIdx: cap_FarTrailingIdx as u32,
+                ringLag_FarTrailingIdx: capLag_FarTrailingIdx as u32,
                 ring_FarTrailingIdx_derived: ring_FarTrailingIdx_derived.into_boxed_slice(),
-                ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
-                ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
-                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
+                ringPos_NearTrailingIdx: (historyLen % cap_NearTrailingIdx as usize) as u32,
+                ringCap_NearTrailingIdx: cap_NearTrailingIdx as u32,
+                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as u32,
                 ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowLongTrailingIdx: 0_usize,
-                ringCap_ShadowLongTrailingIdx: cap_ShadowLongTrailingIdx as usize,
+                ringPos_ShadowLongTrailingIdx: 0,
+                ringCap_ShadowLongTrailingIdx: cap_ShadowLongTrailingIdx as u32,
                 ring_ShadowLongTrailingIdx_derived: ring_ShadowLongTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowShortTrailingIdx: 0_usize,
-                ringCap_ShadowShortTrailingIdx: cap_ShadowShortTrailingIdx as usize,
+                ringPos_ShadowShortTrailingIdx: 0,
+                ringCap_ShadowShortTrailingIdx: cap_ShadowShortTrailingIdx as u32,
                 ring_ShadowShortTrailingIdx_derived: ring_ShadowShortTrailingIdx_derived.into_boxed_slice(),
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad2: 0,
             };
-            Ok(CdladvanceblockStream { cs_body_long: self.candle_settings.body_long, cs_far: self.candle_settings.far, cs_near: self.candle_settings.near, cs_shadow_long: self.candle_settings.shadow_long, cs_shadow_short: self.candle_settings.shadow_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdladvanceblockStream { cs_body_long: self.candle_settings.body_long, cs_far: self.candle_settings.far, cs_near: self.candle_settings.near, cs_shadow_long: self.candle_settings.shadow_long, cs_shadow_short: self.candle_settings.shadow_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -8154,26 +8175,32 @@ impl Core {
                 lag2_inLow: inLow[historyLen - 2],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_BodyLongTrailingIdx: historyLen % cap_BodyLongTrailingIdx as usize,
-                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as usize,
-                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as usize,
+                ringPos_BodyLongTrailingIdx: (historyLen % cap_BodyLongTrailingIdx as usize) as u32,
+                ringCap_BodyLongTrailingIdx: cap_BodyLongTrailingIdx as u32,
+                ringLag_BodyLongTrailingIdx: capLag_BodyLongTrailingIdx as u32,
                 ring_BodyLongTrailingIdx_derived: ring_BodyLongTrailingIdx_derived.into_boxed_slice(),
-                ringPos_FarTrailingIdx: historyLen % cap_FarTrailingIdx as usize,
-                ringCap_FarTrailingIdx: cap_FarTrailingIdx as usize,
-                ringLag_FarTrailingIdx: capLag_FarTrailingIdx as usize,
+                ringPos_FarTrailingIdx: (historyLen % cap_FarTrailingIdx as usize) as u32,
+                ringCap_FarTrailingIdx: cap_FarTrailingIdx as u32,
+                ringLag_FarTrailingIdx: capLag_FarTrailingIdx as u32,
                 ring_FarTrailingIdx_derived: ring_FarTrailingIdx_derived.into_boxed_slice(),
-                ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
-                ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
-                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
+                ringPos_NearTrailingIdx: (historyLen % cap_NearTrailingIdx as usize) as u32,
+                ringCap_NearTrailingIdx: cap_NearTrailingIdx as u32,
+                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as u32,
                 ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowLongTrailingIdx: 0_usize,
-                ringCap_ShadowLongTrailingIdx: cap_ShadowLongTrailingIdx as usize,
+                ringPos_ShadowLongTrailingIdx: 0,
+                ringCap_ShadowLongTrailingIdx: cap_ShadowLongTrailingIdx as u32,
                 ring_ShadowLongTrailingIdx_derived: ring_ShadowLongTrailingIdx_derived.into_boxed_slice(),
-                ringPos_ShadowShortTrailingIdx: 0_usize,
-                ringCap_ShadowShortTrailingIdx: cap_ShadowShortTrailingIdx as usize,
+                ringPos_ShadowShortTrailingIdx: 0,
+                ringCap_ShadowShortTrailingIdx: cap_ShadowShortTrailingIdx as u32,
                 ring_ShadowShortTrailingIdx_derived: ring_ShadowShortTrailingIdx_derived.into_boxed_slice(),
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad2: 0,
             };
-            Ok(CdladvanceblockStream { cs_body_long: self.candle_settings.body_long, cs_far: self.candle_settings.far, cs_near: self.candle_settings.near, cs_shadow_long: self.candle_settings.shadow_long, cs_shadow_short: self.candle_settings.shadow_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdladvanceblockStream { cs_body_long: self.candle_settings.body_long, cs_far: self.candle_settings.far, cs_near: self.candle_settings.near, cs_shadow_long: self.candle_settings.shadow_long, cs_shadow_short: self.candle_settings.shadow_short, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -8320,7 +8347,7 @@ impl CdladvanceblockStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CDLADVANCEBLOCK_Update")]
     pub fn update(&mut self, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> Result<i32, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -8427,7 +8454,7 @@ impl CdladvanceblockStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CDLADVANCEBLOCK_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -8445,7 +8472,7 @@ impl CdladvanceblockStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CDLADVANCEBLOCK_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

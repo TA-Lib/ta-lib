@@ -551,19 +551,19 @@ type DOSCStream struct {
 	trailingDS        float64
 	dsBuffer_Idx      int32
 	maxIdx_dsBuffer   int32
-	resumIntervalMask int
-	advancedCount     int
 	cb_dsBuffer       []float64
+	resumIntervalMask int32
+	advancedCount     int32
 	cur_outReal       float64
-	nextEvent         int
-	outRangeBegIdx    int
-	outRangeCount     int
+	outRangeBegIdx    int32
+	outRangeCount     int32
+	nextEvent         int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.DOSC] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *DOSCStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -1165,7 +1165,7 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 	sp.trailingDS = trailingDS
 	sp.dsBuffer_Idx = dsBuffer_Idx
 	sp.maxIdx_dsBuffer = maxIdx_dsBuffer
-	sp.resumIntervalMask = int(resumInterval - 1)
+	sp.resumIntervalMask = int32(resumInterval - 1)
 	sp.advancedCount = 0
 	sp.cb_dsBuffer = dsBuffer
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
@@ -1177,8 +1177,8 @@ func (c *Core) doscOpenAndFillInternal(inReal []float64, startIdx, optInTimePeri
 	if retCode := c.doscOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	sp.runEvents()
 	return sp, nil
 }
@@ -1190,8 +1190,8 @@ func (c *Core) doscOpenInternal(inReal []float64, startIdx, optInTimePeriod, opt
 	if retCode := c.doscOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	sp.runEvents()
 	return sp, nil
 }

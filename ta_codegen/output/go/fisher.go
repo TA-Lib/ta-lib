@@ -353,21 +353,21 @@ type FISHERStream struct {
 	highestIdx     int32
 	lowestIdx      int32
 	i              int32
+	x_inHigh       []float64
 	today          int32
 	xMask          int32
-	x_inHigh       []float64
 	x_inLow        []float64
 	cur_outFisher  float64
 	cur_outTrigger float64
-	outRangeBegIdx int
-	outRangeCount  int
+	outRangeBegIdx int32
+	outRangeCount  int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.FISHER]
 // reports them over the same bars; each Update and each Advance adds one to
 // NBElement.
 func (sp *FISHERStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -835,8 +835,8 @@ func (c *Core) fisherOpenAndFillInternal(inHigh, inLow []float64, startIdx, optI
 	if retCode := c.fisherOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outFisher, outTrigger, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -848,8 +848,8 @@ func (c *Core) fisherOpenInternal(inHigh, inLow []float64, startIdx, optInTimePe
 	if retCode := c.fisherOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outFisher[:], sink_outTrigger[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

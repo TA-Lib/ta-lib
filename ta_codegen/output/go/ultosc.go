@@ -453,8 +453,8 @@ func (c *Core) ULTOSC(startIdx, endIdx int, inHigh, inLow, inClose []float64, op
 // A stream belongs to one goroutine; [ULTOSCStream.Clone] forks it.
 type ULTOSCStream struct {
 	lag1_inClose              float64
-	outRangeBegIdx            int
-	outRangeCount             int
+	outRangeBegIdx            int32
+	outRangeCount             int32
 	optInTimePeriod1          int32
 	optInTimePeriod2          int32
 	optInTimePeriod3          int32
@@ -479,7 +479,7 @@ type ULTOSCStream struct {
 // reports them over the same bars; each Update and each Advance adds one to
 // NBElement.
 func (sp *ULTOSCStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -1107,8 +1107,8 @@ func (c *Core) ultoscOpenAndFillInternal(inHigh, inLow, inClose []float64, start
 	if retCode := c.ultoscOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -1119,8 +1119,8 @@ func (c *Core) ultoscOpenInternal(inHigh, inLow, inClose []float64, startIdx, op
 	if retCode := c.ultoscOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

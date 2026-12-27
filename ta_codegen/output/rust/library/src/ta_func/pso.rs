@@ -597,7 +597,7 @@ impl Core {
 pub struct PsoStream {
     state: PsoStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -612,16 +612,14 @@ struct PsoStreamState {
     lowest: f64,
     x_inClose: Box<[f64]>,
     ema1: f64,
-    _pad0: u64,
-    ema2: f64,
-    _pad1: u64,
-    cur_outReal: f64,
-    trailingIdx: i32,
-    highestIdx: i32,
-    lowestIdx: i32,
-    i: i32,
     today: i32,
     xMask: i32,
+    ema2: f64,
+    trailingIdx: i32,
+    highestIdx: i32,
+    cur_outReal: f64,
+    lowestIdx: i32,
+    i: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -1068,12 +1066,8 @@ impl Core {
             x_inHigh: x_inHigh.into_boxed_slice(),
             x_inLow: x_inLow.into_boxed_slice(),
             x_inClose: x_inClose.into_boxed_slice(),
-            #[cfg(target_arch = "aarch64")]
-            _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
         };
-        Ok(PsoStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(PsoStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::pso_open`] (composition seam).
@@ -1214,7 +1208,7 @@ impl PsoStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_PSO_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -1346,7 +1340,7 @@ impl PsoStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_PSO_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1364,7 +1358,7 @@ impl PsoStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_PSO_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

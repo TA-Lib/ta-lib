@@ -361,14 +361,14 @@ type MAStream struct {
 	cur_outReal    float64
 	sub            any
 	arm            int32
-	outRangeBegIdx int
-	outRangeCount  int
+	outRangeBegIdx int32
+	outRangeCount  int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.MA] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *MAStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -618,8 +618,8 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 		if historyLen < fillLb+1 {
 			return InsufficientHistory
 		}
-		sp.outRangeBegIdx = int(fillLb)
-		sp.outRangeCount = int(historyLen - fillLb)
+		sp.outRangeBegIdx = int32(fillLb)
+		sp.outRangeCount = int32(historyLen - fillLb)
 		return Success
 	}
 	switch optInMAType {
@@ -629,8 +629,8 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 			return err.(RetCode)
 		}
 		r := sub.OutRange()
-		sp.outRangeBegIdx = r.BegIdx
-		sp.outRangeCount = r.NBElement
+		sp.outRangeBegIdx = int32(r.BegIdx)
+		sp.outRangeCount = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 0
 		sp.cur_outReal = sub.Value()
@@ -640,8 +640,8 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 			return err.(RetCode)
 		}
 		r := sub.OutRange()
-		sp.outRangeBegIdx = r.BegIdx
-		sp.outRangeCount = r.NBElement
+		sp.outRangeBegIdx = int32(r.BegIdx)
+		sp.outRangeCount = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 1
 		sp.cur_outReal = sub.Value()
@@ -651,8 +651,8 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 			return err.(RetCode)
 		}
 		r := sub.OutRange()
-		sp.outRangeBegIdx = r.BegIdx
-		sp.outRangeCount = r.NBElement
+		sp.outRangeBegIdx = int32(r.BegIdx)
+		sp.outRangeCount = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 2
 		sp.cur_outReal = sub.Value()
@@ -662,8 +662,8 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 			return err.(RetCode)
 		}
 		r := sub.OutRange()
-		sp.outRangeBegIdx = r.BegIdx
-		sp.outRangeCount = r.NBElement
+		sp.outRangeBegIdx = int32(r.BegIdx)
+		sp.outRangeCount = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 3
 		sp.cur_outReal = sub.Value()
@@ -673,8 +673,8 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 			return err.(RetCode)
 		}
 		r := sub.OutRange()
-		sp.outRangeBegIdx = r.BegIdx
-		sp.outRangeCount = r.NBElement
+		sp.outRangeBegIdx = int32(r.BegIdx)
+		sp.outRangeCount = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 4
 		sp.cur_outReal = sub.Value()
@@ -684,8 +684,8 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 			return err.(RetCode)
 		}
 		r := sub.OutRange()
-		sp.outRangeBegIdx = r.BegIdx
-		sp.outRangeCount = r.NBElement
+		sp.outRangeBegIdx = int32(r.BegIdx)
+		sp.outRangeCount = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 5
 		sp.cur_outReal = sub.Value()
@@ -695,8 +695,8 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 			return err.(RetCode)
 		}
 		r := sub.OutRange()
-		sp.outRangeBegIdx = r.BegIdx
-		sp.outRangeCount = r.NBElement
+		sp.outRangeBegIdx = int32(r.BegIdx)
+		sp.outRangeCount = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 6
 		sp.cur_outReal = sub.Value()
@@ -706,8 +706,8 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 			return err.(RetCode)
 		}
 		r := sub.OutRange()
-		sp.outRangeBegIdx = r.BegIdx
-		sp.outRangeCount = r.NBElement
+		sp.outRangeBegIdx = int32(r.BegIdx)
+		sp.outRangeCount = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 7
 		sp.cur_outReal = sub.cur_outMAMA
@@ -717,8 +717,8 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 			return err.(RetCode)
 		}
 		r := sub.OutRange()
-		sp.outRangeBegIdx = r.BegIdx
-		sp.outRangeCount = r.NBElement
+		sp.outRangeBegIdx = int32(r.BegIdx)
+		sp.outRangeCount = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 8
 		sp.cur_outReal = sub.Value()
@@ -728,8 +728,8 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 			return err.(RetCode)
 		}
 		r := sub.OutRange()
-		sp.outRangeBegIdx = r.BegIdx
-		sp.outRangeCount = r.NBElement
+		sp.outRangeBegIdx = int32(r.BegIdx)
+		sp.outRangeCount = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 9
 		sp.cur_outReal = sub.Value()
@@ -739,8 +739,8 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 			return err.(RetCode)
 		}
 		r := sub.OutRange()
-		sp.outRangeBegIdx = r.BegIdx
-		sp.outRangeCount = r.NBElement
+		sp.outRangeBegIdx = int32(r.BegIdx)
+		sp.outRangeCount = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 10
 		sp.cur_outReal = sub.Value()
@@ -750,8 +750,8 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 			return err.(RetCode)
 		}
 		r := sub.OutRange()
-		sp.outRangeBegIdx = r.BegIdx
-		sp.outRangeCount = r.NBElement
+		sp.outRangeBegIdx = int32(r.BegIdx)
+		sp.outRangeCount = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 11
 		sp.cur_outReal = sub.Value()
@@ -761,8 +761,8 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 			return err.(RetCode)
 		}
 		r := sub.OutRange()
-		sp.outRangeBegIdx = r.BegIdx
-		sp.outRangeCount = r.NBElement
+		sp.outRangeBegIdx = int32(r.BegIdx)
+		sp.outRangeCount = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 12
 		sp.cur_outReal = sub.Value()
@@ -772,8 +772,8 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 			return err.(RetCode)
 		}
 		r := sub.OutRange()
-		sp.outRangeBegIdx = r.BegIdx
-		sp.outRangeCount = r.NBElement
+		sp.outRangeBegIdx = int32(r.BegIdx)
+		sp.outRangeCount = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 13
 		sp.cur_outReal = sub.Value()
@@ -783,8 +783,8 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 			return err.(RetCode)
 		}
 		r := sub.OutRange()
-		sp.outRangeBegIdx = r.BegIdx
-		sp.outRangeCount = r.NBElement
+		sp.outRangeBegIdx = int32(r.BegIdx)
+		sp.outRangeCount = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 14
 		sp.cur_outReal = sub.Value()
@@ -794,8 +794,8 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 			return err.(RetCode)
 		}
 		r := sub.OutRange()
-		sp.outRangeBegIdx = r.BegIdx
-		sp.outRangeCount = r.NBElement
+		sp.outRangeBegIdx = int32(r.BegIdx)
+		sp.outRangeCount = int32(r.NBElement)
 		sp.sub = sub
 		sp.arm = 15
 		sp.cur_outReal = sub.Value()
@@ -1243,8 +1243,8 @@ func (c *Core) MAOpenAndFill(inReal []float64, optInTimePeriod int, optInMAType 
 	if retCode := c.maOpenAndFillImpl(sp, inReal, int32(optInTimePeriod), int32(optInMAType), &outBegIdx, &outNBElement, outReal); retCode != Success {
 		return nil, OutRange{}, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }
 
@@ -1253,8 +1253,8 @@ func (c *Core) maOpenAndFillInternal(inReal []float64, startIdx, optInTimePeriod
 	if retCode := c.maOpenAndFillInternalImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -1380,7 +1380,7 @@ func maTapeDetach(sp *MAStream) int32 {
 	return 0
 }
 
-func maTapeEvent(sp *MAStream, tape []float64, tapeBase, tapeMask int32) int {
+func maTapeEvent(sp *MAStream, tape []float64, tapeBase, tapeMask int32) int32 {
 	switch sp.arm {
 	case 0:
 		return smaTapeEvent(sp.sub.(*SMAStream), tape, tapeBase, tapeMask)

@@ -59,8 +59,6 @@ export class RviStream {
   /** @internal */
   today: number = 0;
   /** @internal */
-  lag1_inReal: number = 0;
-  /** @internal */
   xMask: number = 0;
   /** @internal */
   x_inReal: Float64Array = new Float64Array(1);
@@ -260,7 +258,6 @@ export class RviStream {
     c.j = this.j;
     c.windowStart = this.windowStart;
     c.today = this.today;
-    c.lag1_inReal = this.lag1_inReal;
     c.xMask = this.xMask;
     c.x_inReal = this.x_inReal.slice();
     c.cur_outReal = this.cur_outReal;
@@ -347,7 +344,6 @@ function rviStepImpl(sp: RviStream, inReal: number): void {
   total = sp.prevUp + sp.prevDn;
   sp.cur_outReal = (total === 0.0) ? 50.0 : 100.0 * (sp.prevUp / total);
   sp.today += 1;
-  sp.lag1_inReal = inReal;
 }
 
 function rviOpenImpl(
@@ -754,7 +750,6 @@ function rviOpenImpl(
   sp.j = j;
   sp.windowStart = windowStart;
   sp.today = today;
-  sp.lag1_inReal = inReal[historyLen - 1];
   sp.xMask = physX - 1;
   sp.x_inReal = capX_inReal;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];

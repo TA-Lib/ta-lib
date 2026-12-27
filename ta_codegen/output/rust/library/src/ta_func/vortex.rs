@@ -479,7 +479,7 @@ impl Core {
 pub struct VortexStream {
     state: VortexStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -489,29 +489,30 @@ struct VortexStreamState {
     lag1_inHigh: f64,
     lag1_inLow: f64,
     lag1_inClose: f64,
-    nullRun: usize,
-    prevHigh: f64,
-    ringPos_trailingIdx: usize,
-    prevLow: f64,
-    ringCap_trailingIdx: usize,
-    prevClose: f64,
-    ringLag_trailingIdx: usize,
-    sTR: f64,
     ring_trailingIdx_inHigh: Box<[f64]>,
-    sVMM: f64,
+    prevHigh: f64,
     ring_trailingIdx_inLow: Box<[f64]>,
-    sVMP: f64,
+    prevLow: f64,
     ring_trailingIdx_inClose: Box<[f64]>,
+    prevClose: f64,
+    ringCap_trailingIdx: u32,
+    ringLag_trailingIdx: u32,
+    sTR: f64,
+    optInTimePeriod: i32,
+    ringPos_trailingIdx: u32,
+    sVMM: f64,
+    nullRun: u32,
+    sVMP: f64,
+    _pad0: u64,
     cur_outPlusVI: f64,
     cur_outMinusVI: f64,
-    optInTimePeriod: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct VortexStreamState {
     optInTimePeriod: i32,
-    nullRun: usize,
+    nullRun: u32,
     prevHigh: f64,
     prevLow: f64,
     prevClose: f64,
@@ -521,9 +522,9 @@ struct VortexStreamState {
     lag1_inHigh: f64,
     lag1_inLow: f64,
     lag1_inClose: f64,
-    ringPos_trailingIdx: usize,
-    ringCap_trailingIdx: usize,
-    ringLag_trailingIdx: usize,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
+    ringLag_trailingIdx: u32,
     ring_trailingIdx_inHigh: Box<[f64]>,
     ring_trailingIdx_inLow: Box<[f64]>,
     ring_trailingIdx_inClose: Box<[f64]>,
@@ -549,9 +550,9 @@ impl Core {
         let mut tempHT: f64 = 0.0_f64;
         let mut tempCY: f64 = 0.0_f64;
         let mut ringPosL_trailingIdx: usize = 0_usize;
-        sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] = inHigh;
-        sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx] = inLow;
-        sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx] = inClose;
+        sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx as usize] = inHigh;
+        sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx as usize] = inLow;
+        sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx as usize] = inClose;
         // Add on today's terms.
         tempLT = inLow;
         tempHT = inHigh;
@@ -565,7 +566,7 @@ impl Core {
         sp.sVMP += (inHigh - sp.lag1_inLow).abs();
         sp.sVMM += (inLow - sp.lag1_inHigh).abs();
         live = if trueRange <= 0.0 { 0 } else { 1 };
-        sp.nullRun = sp.nullRun + 1 & live.wrapping_sub(1);
+        sp.nullRun = ((sp.nullRun as usize) + 1 & live.wrapping_sub(1)) as u32;
         // Once the whole window is flat, every TRUE-RANGE term in it is
         // provably zero (nullRun counts exactly that), so sTR's only content
         // is the running add/subtract's rounding residue -- purge it, and the
@@ -577,9 +578,9 @@ impl Core {
         // would poison both lines permanently (an unreachable negative -VI).
         // ULTOSC can reseed all its totals because its predicate covers both
         // of its per-bar terms; VORTEX's covers only the denominator's.
-        if sp.nullRun >= (sp.optInTimePeriod as usize) {
+        if (sp.nullRun as usize) >= (sp.optInTimePeriod as usize) {
             unlikely_arm();
-            sp.nullRun = sp.optInTimePeriod as usize;
+            sp.nullRun = (sp.optInTimePeriod as usize) as u32;
             sp.sTR = 0.0;
         }
         // Record the current window sums, then retire the trailing bar's
@@ -587,17 +588,17 @@ impl Core {
         curTR = sp.sTR;
         curVMP = sp.sVMP;
         curVMM = sp.sVMM;
-        tempLT = sp.ring_trailingIdx_inLow[((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) as usize];
-        tempHT = sp.ring_trailingIdx_inHigh[((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) as usize];
-        tempCY = sp.ring_trailingIdx_inClose[((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) as usize];
+        tempLT = sp.ring_trailingIdx_inLow[(((sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - (sp.ringLag_trailingIdx as usize)) % (sp.ringCap_trailingIdx as usize)) as usize];
+        tempHT = sp.ring_trailingIdx_inHigh[(((sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - (sp.ringLag_trailingIdx as usize)) % (sp.ringCap_trailingIdx as usize)) as usize];
+        tempCY = sp.ring_trailingIdx_inClose[(((sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - (sp.ringLag_trailingIdx as usize) - 1) % (sp.ringCap_trailingIdx as usize)) as usize];
         trueRange = tempHT - tempLT;
         tempDouble = (tempCY - tempHT).abs();
         trueRange = c_max(tempDouble, trueRange);
         tempDouble = (tempCY - tempLT).abs();
         trueRange = c_max(tempDouble, trueRange);
         sp.sTR -= trueRange;
-        sp.sVMP -= (sp.ring_trailingIdx_inHigh[((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) as usize] - sp.ring_trailingIdx_inLow[((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) as usize]).abs();
-        sp.sVMM -= (sp.ring_trailingIdx_inLow[((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) as usize] - sp.ring_trailingIdx_inHigh[((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) as usize]).abs();
+        sp.sVMP -= (sp.ring_trailingIdx_inHigh[(((sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - (sp.ringLag_trailingIdx as usize)) % (sp.ringCap_trailingIdx as usize)) as usize] - sp.ring_trailingIdx_inLow[(((sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - (sp.ringLag_trailingIdx as usize) - 1) % (sp.ringCap_trailingIdx as usize)) as usize]).abs();
+        sp.sVMM -= (sp.ring_trailingIdx_inLow[(((sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - (sp.ringLag_trailingIdx as usize)) % (sp.ringCap_trailingIdx as usize)) as usize] - sp.ring_trailingIdx_inHigh[(((sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - (sp.ringLag_trailingIdx as usize) - 1) % (sp.ringCap_trailingIdx as usize)) as usize]).abs();
         // Last operation is to write the outputs. Must be done after the
         // trailing bar has been fully consumed: the caller is allowed to pass
         // an output buffer aliasing any input, and the trailing reads above
@@ -646,8 +647,8 @@ impl Core {
             i = sp.optInTimePeriod as usize;
             loop {
                 if seeded > 1 {
-                    tempLT = sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i }) as usize];
-                    tempHT = sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i }) as usize];
+                    tempLT = sp.ring_trailingIdx_inLow[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - i >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - i - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - i }) as usize];
+                    tempHT = sp.ring_trailingIdx_inHigh[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - i >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - i - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - i }) as usize];
                     trueRange = tempHT - tempLT;
                     tempDouble = (sp.prevClose - tempHT).abs();
                     trueRange = c_max(tempDouble, trueRange);
@@ -657,9 +658,9 @@ impl Core {
                     sp.sVMP += (tempHT - sp.prevLow).abs();
                     sp.sVMM += (tempLT - sp.prevHigh).abs();
                 }
-                sp.prevHigh = sp.ring_trailingIdx_inHigh[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i }) as usize];
-                sp.prevLow = sp.ring_trailingIdx_inLow[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i }) as usize];
-                sp.prevClose = sp.ring_trailingIdx_inClose[(if sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i >= sp.ringCap_trailingIdx { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i - sp.ringCap_trailingIdx } else { sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i }) as usize];
+                sp.prevHigh = sp.ring_trailingIdx_inHigh[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - i >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - i - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - i }) as usize];
+                sp.prevLow = sp.ring_trailingIdx_inLow[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - i >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - i - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - i }) as usize];
+                sp.prevClose = sp.ring_trailingIdx_inClose[(if (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - i >= (sp.ringCap_trailingIdx as usize) { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - i - (sp.ringCap_trailingIdx as usize) } else { (sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - i }) as usize];
                 seeded += 1;
                 if i == 0 { break; }
                 i -= 1;
@@ -670,12 +671,12 @@ impl Core {
         sp.lag1_inHigh = inHigh;
         sp.lag1_inLow = inLow;
         sp.lag1_inClose = inClose;
-        ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+        ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;
         ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-        if ringPosL_trailingIdx >= sp.ringCap_trailingIdx {
+        if ringPosL_trailingIdx >= (sp.ringCap_trailingIdx as usize) {
             ringPosL_trailingIdx = 0;
         }
-        sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        sp.ringPos_trailingIdx = ringPosL_trailingIdx as u32;
         (*outPlusVI, *outMinusVI)
     }
 
@@ -937,7 +938,7 @@ impl Core {
         }
         let state = VortexStreamState {
             optInTimePeriod,
-            nullRun,
+            nullRun: nullRun as u32,
             prevHigh,
             prevLow,
             prevClose,
@@ -949,14 +950,16 @@ impl Core {
             lag1_inHigh: inHigh[historyLen - 1],
             lag1_inLow: inLow[historyLen - 1],
             lag1_inClose: inClose[historyLen - 1],
-            ringPos_trailingIdx: historyLen % cap_trailingIdx as usize,
-            ringCap_trailingIdx: cap_trailingIdx as usize,
-            ringLag_trailingIdx: capLag_trailingIdx as usize,
+            ringPos_trailingIdx: (historyLen % cap_trailingIdx as usize) as u32,
+            ringCap_trailingIdx: cap_trailingIdx as u32,
+            ringLag_trailingIdx: capLag_trailingIdx as u32,
             ring_trailingIdx_inHigh: ring_trailingIdx_inHigh.into_boxed_slice(),
             ring_trailingIdx_inLow: ring_trailingIdx_inLow.into_boxed_slice(),
             ring_trailingIdx_inClose: ring_trailingIdx_inClose.into_boxed_slice(),
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
         };
-        Ok(VortexStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(VortexStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::vortex_open`] (composition seam).
@@ -1106,7 +1109,7 @@ impl VortexStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_VORTEX_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, f64), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -1149,7 +1152,7 @@ impl VortexStream {
             let mut tempLT: f64 = 0.0_f64;
             let mut tempHT: f64 = 0.0_f64;
             let mut tempCY: f64 = 0.0_f64;
-            let mut nullRun = sp.nullRun;
+            let mut nullRun = sp.nullRun as usize;
             let mut sTR = sp.sTR;
             let mut sVMM = sp.sVMM;
             let mut sVMP = sp.sVMP;
@@ -1194,9 +1197,9 @@ impl VortexStream {
             curTR = sTR;
             curVMP = sVMP;
             curVMM = sVMM;
-            tempLT = if (((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) as usize) != pkSlot0 { sp.ring_trailingIdx_inLow[((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) as usize] } else { pkVal1 };
-            tempHT = if (((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) as usize) != pkSlot0 { sp.ring_trailingIdx_inHigh[((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) as usize] } else { pkVal0 };
-            tempCY = if (((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) as usize) != pkSlot0 { sp.ring_trailingIdx_inClose[((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) as usize] } else { pkVal2 };
+            tempLT = if ((((sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - (sp.ringLag_trailingIdx as usize)) % (sp.ringCap_trailingIdx as usize)) as usize) != pkSlot0 { sp.ring_trailingIdx_inLow[(((sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - (sp.ringLag_trailingIdx as usize)) % (sp.ringCap_trailingIdx as usize)) as usize] } else { pkVal1 };
+            tempHT = if ((((sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - (sp.ringLag_trailingIdx as usize)) % (sp.ringCap_trailingIdx as usize)) as usize) != pkSlot0 { sp.ring_trailingIdx_inHigh[(((sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - (sp.ringLag_trailingIdx as usize)) % (sp.ringCap_trailingIdx as usize)) as usize] } else { pkVal0 };
+            tempCY = if ((((sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - (sp.ringLag_trailingIdx as usize) - 1) % (sp.ringCap_trailingIdx as usize)) as usize) != pkSlot0 { sp.ring_trailingIdx_inClose[(((sp.ringPos_trailingIdx as usize) + (sp.ringCap_trailingIdx as usize) - (sp.ringLag_trailingIdx as usize) - 1) % (sp.ringCap_trailingIdx as usize)) as usize] } else { pkVal2 };
             trueRange = tempHT - tempLT;
             tempDouble = (tempCY - tempHT).abs();
             trueRange = c_max(tempDouble, trueRange);
@@ -1259,7 +1262,7 @@ impl VortexStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_VORTEX_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1277,7 +1280,7 @@ impl VortexStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_VORTEX_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

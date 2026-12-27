@@ -695,7 +695,7 @@ impl Core {
 pub struct ApoStream {
     state: ApoStreamRun,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
@@ -758,7 +758,7 @@ impl Core {
         let endIdx: usize = historyLen - 1;
         if optInMAType == MAType::EMA {
             let arm = self.apo_arm_open_impl(inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, outStride)?;
-            return Ok(ApoStream { state: ApoStreamRun::Arm(arm), out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } });
+            return Ok(ApoStream { state: ApoStreamRun::Arm(arm), out: HeldRange::new(*outBegIdx, *outNBElement) });
         }
         let mut owned_sc_outReal: Vec<f64> =
             if outStride == 1 { Vec::new() } else { vec![0.0_f64; historyLen] };
@@ -830,7 +830,7 @@ impl Core {
             let last_sc_outReal = sc_outReal[*outNBElement - 1];
             outReal[0] = last_sc_outReal;
         }
-        Ok(ApoStream { state: ApoStreamRun::Composed(state), out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(ApoStream { state: ApoStreamRun::Composed(state), out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::apo_open`] (composition seam).
@@ -956,7 +956,7 @@ impl ApoStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_APO_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -1044,7 +1044,7 @@ impl ApoStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_APO_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1062,7 +1062,7 @@ impl ApoStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_APO_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
@@ -1078,7 +1078,7 @@ const _: () = {
 #[derive(Debug, Clone)]
 struct ApoArmStream {
     state: ApoArmStreamState,
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -1298,14 +1298,14 @@ impl Core {
             #[cfg(target_arch = "aarch64")]
             _pad2: 0,
         };
-        Ok(ApoArmStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(ApoArmStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
 }
 
 impl ApoArmStream {
     fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > ((Core::INDEX_MAX as u32) as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {

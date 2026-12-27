@@ -485,7 +485,7 @@ impl Core {
 pub struct FramaStream {
     state: FramaStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
@@ -503,11 +503,12 @@ struct FramaStreamState {
 struct FramaStreamScalars {
     preHigh: f64,
     preLow: f64,
-    lastSlot: usize,
+    lastSlot: u32,
+    slot_Idx: u32,
     expScale: f64,
-    slot_Idx: usize,
+    maxIdx_slot: u32,
     prevFRAMA: f64,
-    maxIdx_slot: usize,
+    _pad0: u64,
     cur_outReal: f64,
 }
 
@@ -518,9 +519,9 @@ struct FramaStreamScalars {
     preHigh: f64,
     preLow: f64,
     prevFRAMA: f64,
-    lastSlot: usize,
-    slot_Idx: usize,
-    maxIdx_slot: usize,
+    lastSlot: u32,
+    slot_Idx: u32,
+    maxIdx_slot: u32,
     cur_outReal: f64,
 }
 
@@ -550,17 +551,17 @@ impl Core {
             sp.preHigh = c_max(tmpHigh, sp.preHigh);
             sp.preLow = c_min(tmpLow, sp.preLow);
         }
-        if sp.slot_Idx == sp.lastSlot {
+        if (sp.slot_Idx as usize) == (sp.lastSlot as usize) {
             hi1 = sp.preHigh;
             lo1 = sp.preLow;
         } else {
-            hi1 = cb_slot_sufHigh[sp.slot_Idx + 1];
+            hi1 = cb_slot_sufHigh[(sp.slot_Idx as usize) + 1];
             hi1 = c_max(sp.preHigh, hi1);
-            lo1 = cb_slot_sufLow[sp.slot_Idx + 1];
+            lo1 = cb_slot_sufLow[(sp.slot_Idx as usize) + 1];
             lo1 = c_min(sp.preLow, lo1);
         }
-        hi2 = cb_slot_oldHigh[sp.slot_Idx];
-        lo2 = cb_slot_oldLow[sp.slot_Idx];
+        hi2 = cb_slot_oldHigh[sp.slot_Idx as usize];
+        lo2 = cb_slot_oldLow[sp.slot_Idx as usize];
         r1 = hi1 - lo1;
         r2 = hi2 - lo2;
         r = (if hi1 > hi2 { hi1 } else { hi2 }) - (if lo1 < lo2 { lo1 } else { lo2 });
@@ -575,20 +576,20 @@ impl Core {
             sp.prevFRAMA = price;
         }
         *outReal = sp.prevFRAMA;
-        cb_slot_oldHigh[sp.slot_Idx] = hi1;
-        cb_slot_oldLow[sp.slot_Idx] = lo1;
-        cb_slot_sufHigh[sp.slot_Idx] = tmpHigh;
-        cb_slot_sufLow[sp.slot_Idx] = tmpLow;
-        if sp.slot_Idx == sp.lastSlot {
-            i = sp.lastSlot;
+        cb_slot_oldHigh[sp.slot_Idx as usize] = hi1;
+        cb_slot_oldLow[sp.slot_Idx as usize] = lo1;
+        cb_slot_sufHigh[sp.slot_Idx as usize] = tmpHigh;
+        cb_slot_sufLow[sp.slot_Idx as usize] = tmpLow;
+        if (sp.slot_Idx as usize) == (sp.lastSlot as usize) {
+            i = sp.lastSlot as usize;
             while i > 0 {
                 i -= 1;
                 cb_slot_sufHigh[i] = c_max(cb_slot_sufHigh[i + 1], cb_slot_sufHigh[i]);
                 cb_slot_sufLow[i] = c_min(cb_slot_sufLow[i + 1], cb_slot_sufLow[i]);
             }
         }
-        sp.slot_Idx = sp.slot_Idx + 1;
-        if sp.slot_Idx > sp.maxIdx_slot {
+        sp.slot_Idx = ((sp.slot_Idx as usize) + 1) as u32;
+        if (sp.slot_Idx as usize) > (sp.maxIdx_slot as usize) {
             sp.slot_Idx = 0;
         }
         sp.cur_outReal = *outReal;
@@ -827,17 +828,19 @@ impl Core {
                 preHigh,
                 preLow,
                 prevFRAMA,
-                lastSlot,
-                slot_Idx,
-                maxIdx_slot,
+                lastSlot: lastSlot as u32,
+                slot_Idx: slot_Idx as u32,
+                maxIdx_slot: maxIdx_slot as u32,
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
             },
             cb_slot_sufHigh: slot_sufHigh.into_boxed_slice(),
             cb_slot_sufLow: slot_sufLow.into_boxed_slice(),
             cb_slot_oldHigh: slot_oldHigh.into_boxed_slice(),
             cb_slot_oldLow: slot_oldLow.into_boxed_slice(),
         };
-        Ok(FramaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(FramaStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::frama_open`] (composition seam).
@@ -976,7 +979,7 @@ impl FramaStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_FRAMA_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() {
@@ -1036,17 +1039,17 @@ impl FramaStream {
                 preHigh = c_max(tmpHigh, preHigh);
                 preLow = c_min(tmpLow, preLow);
             }
-            if sp.slot_Idx == sp.lastSlot {
+            if (sp.slot_Idx as usize) == (sp.lastSlot as usize) {
                 hi1 = preHigh;
                 lo1 = preLow;
             } else {
-                hi1 = cb_slot_sufHigh[sp.slot_Idx + 1];
+                hi1 = cb_slot_sufHigh[(sp.slot_Idx as usize) + 1];
                 hi1 = c_max(preHigh, hi1);
-                lo1 = cb_slot_sufLow[sp.slot_Idx + 1];
+                lo1 = cb_slot_sufLow[(sp.slot_Idx as usize) + 1];
                 lo1 = c_min(preLow, lo1);
             }
-            hi2 = cb_slot_oldHigh[sp.slot_Idx];
-            lo2 = cb_slot_oldLow[sp.slot_Idx];
+            hi2 = cb_slot_oldHigh[sp.slot_Idx as usize];
+            lo2 = cb_slot_oldLow[sp.slot_Idx as usize];
             r1 = hi1 - lo1;
             r2 = hi2 - lo2;
             r = (if hi1 > hi2 { hi1 } else { hi2 }) - (if lo1 < lo2 { lo1 } else { lo2 });
@@ -1092,7 +1095,7 @@ impl FramaStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_FRAMA_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1110,7 +1113,7 @@ impl FramaStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_FRAMA_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

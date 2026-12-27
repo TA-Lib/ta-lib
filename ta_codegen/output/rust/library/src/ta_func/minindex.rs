@@ -283,7 +283,7 @@ impl Core {
 pub struct MinindexStream {
     state: MinindexStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[derive(Debug, Clone)]
@@ -432,7 +432,7 @@ impl Core {
             xMask: (physX - 1) as i32,
             x_inReal: x_inReal.into_boxed_slice(),
         };
-        Ok(MinindexStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(MinindexStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::minindex_open`] (composition seam).
@@ -557,7 +557,7 @@ impl MinindexStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_MININDEX_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<i32, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -650,7 +650,7 @@ impl MinindexStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_MININDEX_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -668,7 +668,7 @@ impl MinindexStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_MININDEX_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

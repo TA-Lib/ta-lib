@@ -583,38 +583,33 @@ impl Core {
 pub struct RviStream {
     state: RviStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
 #[repr(C)]
 #[derive(Debug, Clone)]
 struct RviStreamState {
-    lag1_inReal: f64,
-    barsSinceReseed: usize,
     invPeriod: f64,
     wAlpha: f64,
     wBeta: f64,
-    nbInitialElementNeeded: usize,
-    shift: f64,
     x_inReal: Box<[f64]>,
-    periodTotal1: f64,
-    _pad0: u64,
-    periodTotal2: f64,
-    _pad1: u64,
-    peakTotal2: f64,
-    _pad2: u64,
-    prevUp: f64,
-    _pad3: u64,
-    prevDn: f64,
-    _pad4: u64,
-    cur_outReal: f64,
-    optInStdDevPeriod: i32,
-    trailingIdx: i32,
-    j: i32,
-    windowStart: i32,
+    shift: f64,
     today: i32,
     xMask: i32,
+    periodTotal1: f64,
+    nbInitialElementNeeded: u32,
+    windowStart: i32,
+    periodTotal2: f64,
+    optInStdDevPeriod: i32,
+    barsSinceReseed: u32,
+    peakTotal2: f64,
+    trailingIdx: i32,
+    prevUp: f64,
+    j: i32,
+    prevDn: f64,
+    _pad0: u64,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -631,12 +626,11 @@ struct RviStreamState {
     wAlpha: f64,
     wBeta: f64,
     trailingIdx: i32,
-    barsSinceReseed: usize,
-    nbInitialElementNeeded: usize,
+    barsSinceReseed: u32,
+    nbInitialElementNeeded: u32,
     j: i32,
     windowStart: i32,
     today: i32,
-    lag1_inReal: f64,
     xMask: i32,
     x_inReal: Box<[f64]>,
     cur_outReal: f64,
@@ -668,9 +662,9 @@ impl Core {
         sp.periodTotal2 -= tempReal;
         sp.trailingIdx += 1;
         sp.barsSinceReseed -= 1;
-        if variance < 0.000001 * (sp.peakTotal2 * sp.invPeriod) || sp.barsSinceReseed <= 0 {
-            sp.barsSinceReseed = (32 * sp.optInStdDevPeriod) as usize;
-            sp.windowStart = sp.today - (sp.nbInitialElementNeeded as i32);
+        if variance < 0.000001 * (sp.peakTotal2 * sp.invPeriod) || (sp.barsSinceReseed as usize) <= 0 {
+            sp.barsSinceReseed = ((32 * sp.optInStdDevPeriod) as usize) as u32;
+            sp.windowStart = sp.today - ((sp.nbInitialElementNeeded as usize) as i32);
             tempReal = 0.0;
             // for( sp.j = sp.windowStart; sp.j <= sp.today; sp.j += 1 )
             sp.j = sp.windowStart;
@@ -732,7 +726,6 @@ impl Core {
         *outReal = if total == 0.0 { 50.0 } else { 100.0 * (sp.prevUp / total) };
         sp.today += 1;
         sp.cur_outReal = *outReal;
-        sp.lag1_inReal = inReal;
         *outReal
     }
 
@@ -1109,27 +1102,18 @@ impl Core {
             wAlpha,
             wBeta,
             trailingIdx: trailingIdx as i32,
-            barsSinceReseed,
-            nbInitialElementNeeded,
+            barsSinceReseed: barsSinceReseed as u32,
+            nbInitialElementNeeded: nbInitialElementNeeded as u32,
             j: j as i32,
             windowStart: windowStart as i32,
             today: today as i32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            lag1_inReal: inReal[historyLen - 1],
             xMask: (physX - 1) as i32,
             x_inReal: x_inReal.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad1: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad2: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad3: 0,
-            #[cfg(target_arch = "aarch64")]
-            _pad4: 0,
         };
-        Ok(RviStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(RviStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::rvi_open`] (composition seam).
@@ -1255,7 +1239,7 @@ impl RviStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_RVI_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -1295,7 +1279,7 @@ impl RviStream {
             let mut upValue: f64 = 0.0_f64;
             let mut dnValue: f64 = 0.0_f64;
             let mut total: f64 = 0.0_f64;
-            let mut barsSinceReseed = sp.barsSinceReseed;
+            let mut barsSinceReseed = sp.barsSinceReseed as usize;
             let mut j = sp.j;
             let mut peakTotal2 = sp.peakTotal2;
             let mut periodTotal1 = sp.periodTotal1;
@@ -1322,7 +1306,7 @@ impl RviStream {
             periodTotal2 -= tempReal;
             barsSinceReseed -= 1;
             if variance < 0.000001 * (peakTotal2 * sp.invPeriod) || barsSinceReseed <= 0 {
-                windowStart = sp.today - (sp.nbInitialElementNeeded as i32);
+                windowStart = sp.today - ((sp.nbInitialElementNeeded as usize) as i32);
                 tempReal = 0.0;
                 // for( j = windowStart; j <= sp.today; j += 1 )
                 j = windowStart;
@@ -1408,7 +1392,7 @@ impl RviStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_RVI_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1426,7 +1410,7 @@ impl RviStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_RVI_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

@@ -278,23 +278,23 @@ func (c *Core) CMF(startIdx, endIdx int, inHigh, inLow, inClose, inVolume []floa
 //
 // A stream belongs to one goroutine; [CMFStream.Clone] forks it.
 type CMFStream struct {
-	optInTimePeriod int32
 	sumMFV          float64
 	sumVol          float64
 	nullRun         int32
 	mfv_Idx         int32
 	maxIdx_mfv      int32
+	optInTimePeriod int32
 	cb_mfv_flow     []float64
 	cb_mfv_volume   []float64
 	cur_outReal     float64
-	outRangeBegIdx  int
-	outRangeCount   int
+	outRangeBegIdx  int32
+	outRangeCount   int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CMF] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *CMFStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -562,8 +562,8 @@ func (c *Core) cmfOpenAndFillInternal(inHigh, inLow, inClose, inVolume []float64
 	if retCode := c.cmfOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -574,8 +574,8 @@ func (c *Core) cmfOpenInternal(inHigh, inLow, inClose, inVolume []float64, start
 	if retCode := c.cmfOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

@@ -316,15 +316,15 @@ type MACDEXTStream struct {
 	sub1              *MAStream
 	sub2              *MAStream
 	arm               *MACDStream
-	outRangeBegIdx    int
-	outRangeCount     int
+	outRangeBegIdx    int32
+	outRangeCount     int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.MACDEXT]
 // reports them over the same bars; each Update and each Advance adds one to
 // NBElement.
 func (sp *MACDEXTStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -634,8 +634,8 @@ func (c *Core) macdextOpenAndFillInternal(inReal []float64, startIdx, optInFastP
 	if retCode := c.macdextOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -648,8 +648,8 @@ func (c *Core) macdextOpenInternal(inReal []float64, startIdx, optInFastPeriod, 
 	if retCode := c.macdextOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, &outBegIdx, &outNBElement, sink_outMACD[:], sink_outMACDSignal[:], sink_outMACDHist[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

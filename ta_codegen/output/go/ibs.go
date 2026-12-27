@@ -168,14 +168,14 @@ func (c *Core) IBS(startIdx, endIdx int, inHigh, inLow, inClose, outReal []float
 // A stream belongs to one goroutine; [IBSStream.Clone] forks it.
 type IBSStream struct {
 	cur_outReal    float64
-	outRangeBegIdx int
-	outRangeCount  int
+	outRangeBegIdx int32
+	outRangeCount  int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.IBS] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *IBSStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -276,8 +276,8 @@ func (c *Core) ibsOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx
 	if retCode := c.ibsOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -296,8 +296,8 @@ func (c *Core) ibsOpenInternal(inHigh, inLow, inClose []float64, startIdx int32)
 	if begIdx < startIdx {
 		begIdx = startIdx
 	}
-	sp.outRangeBegIdx = int(begIdx)
-	sp.outRangeCount = len(inHigh) - sp.outRangeBegIdx
+	sp.outRangeBegIdx = int32(begIdx)
+	sp.outRangeCount = int32(len(inHigh)) - sp.outRangeBegIdx
 	return sp, nil
 }
 

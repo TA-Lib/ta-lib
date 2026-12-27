@@ -629,7 +629,7 @@ impl Core {
 pub struct HmaStream {
     state: HmaStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -639,38 +639,38 @@ struct HmaStreamState {
     dividerFull: f64,
     dividerHalf: f64,
     dividerSqrt: f64,
-    lookbackFull: usize,
-    periodSubFull: f64,
-    barsUntilAnchorFull: usize,
-    periodSumFull: f64,
-    halfPeriod: usize,
-    trailingFull: f64,
-    sqrtPeriod: usize,
-    periodSumHalf: f64,
-    ringSize: usize,
-    subHalf: f64,
-    lookbackHalf: usize,
-    periodSubSqrt: f64,
-    barsUntilAnchorHalf: usize,
-    periodSumSqrt: f64,
-    barsUntilAnchorSqrt: usize,
-    cur_outReal: f64,
-    dRing_Idx: usize,
-    maxIdx_dRing: usize,
-    ringPos_trailingIdxFull: usize,
-    ringCap_trailingIdxFull: usize,
     ring_trailingIdxFull_inReal: Box<[f64]>,
-    winPos_jFull: usize,
-    winCap_jFull: usize,
+    periodSubFull: f64,
     win_jFull_inReal: Box<[f64]>,
-    ringPos_trailingIdxHalf: usize,
-    ringCap_trailingIdxHalf: usize,
+    periodSumFull: f64,
     ring_trailingIdxHalf_inReal: Box<[f64]>,
-    winPos_jHalf: usize,
-    winCap_jHalf: usize,
+    trailingFull: f64,
     win_jHalf_inReal: Box<[f64]>,
+    periodSumHalf: f64,
     cb_dRing: Box<[f64]>,
+    subHalf: f64,
     optInTimePeriod: i32,
+    lookbackFull: u32,
+    periodSubSqrt: f64,
+    halfPeriod: u32,
+    lookbackHalf: u32,
+    periodSumSqrt: f64,
+    sqrtPeriod: u32,
+    dRing_Idx: u32,
+    cur_outReal: f64,
+    barsUntilAnchorFull: u32,
+    ringSize: u32,
+    barsUntilAnchorHalf: u32,
+    barsUntilAnchorSqrt: u32,
+    maxIdx_dRing: u32,
+    ringPos_trailingIdxFull: u32,
+    ringCap_trailingIdxFull: u32,
+    winPos_jFull: u32,
+    winCap_jFull: u32,
+    ringPos_trailingIdxHalf: u32,
+    ringCap_trailingIdxHalf: u32,
+    winPos_jHalf: u32,
+    winCap_jHalf: u32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -681,33 +681,33 @@ struct HmaStreamState {
     periodSubFull: f64,
     periodSumFull: f64,
     trailingFull: f64,
-    lookbackFull: usize,
-    barsUntilAnchorFull: usize,
-    halfPeriod: usize,
-    sqrtPeriod: usize,
-    ringSize: usize,
+    lookbackFull: u32,
+    barsUntilAnchorFull: u32,
+    halfPeriod: u32,
+    sqrtPeriod: u32,
+    ringSize: u32,
     dividerHalf: f64,
     dividerSqrt: f64,
     periodSumHalf: f64,
     subHalf: f64,
     periodSubSqrt: f64,
     periodSumSqrt: f64,
-    lookbackHalf: usize,
-    barsUntilAnchorHalf: usize,
-    barsUntilAnchorSqrt: usize,
-    dRing_Idx: usize,
-    maxIdx_dRing: usize,
-    ringPos_trailingIdxFull: usize,
-    ringCap_trailingIdxFull: usize,
+    lookbackHalf: u32,
+    barsUntilAnchorHalf: u32,
+    barsUntilAnchorSqrt: u32,
+    dRing_Idx: u32,
+    maxIdx_dRing: u32,
+    ringPos_trailingIdxFull: u32,
+    ringCap_trailingIdxFull: u32,
     ring_trailingIdxFull_inReal: Box<[f64]>,
-    winPos_jFull: usize,
-    winCap_jFull: usize,
+    winPos_jFull: u32,
+    winCap_jFull: u32,
     win_jFull_inReal: Box<[f64]>,
-    ringPos_trailingIdxHalf: usize,
-    ringCap_trailingIdxHalf: usize,
+    ringPos_trailingIdxHalf: u32,
+    ringCap_trailingIdxHalf: u32,
     ring_trailingIdxHalf_inReal: Box<[f64]>,
-    winPos_jHalf: usize,
-    winCap_jHalf: usize,
+    winPos_jHalf: u32,
+    winCap_jHalf: u32,
     win_jHalf_inReal: Box<[f64]>,
     cb_dRing: Box<[f64]>,
     cur_outReal: f64,
@@ -730,18 +730,18 @@ impl Core {
             let mut rw: f64 = 0.0_f64;
             let mut ringPosL_trailingIdxFull: usize = 0_usize;
             let mut ringCapL_trailingIdxFull: usize = 0_usize;
-            sp.win_jFull_inReal[sp.winPos_jFull] = inReal;
+            sp.win_jFull_inReal[sp.winPos_jFull as usize] = inReal;
             tempReal = inReal;
             sp.barsUntilAnchorFull -= 1;
             if sp.barsUntilAnchorFull <= 0 {
-                sp.barsUntilAnchorFull = (6 * sp.optInTimePeriod) as usize;
+                sp.barsUntilAnchorFull = ((6 * sp.optInTimePeriod) as usize) as u32;
                 sp.periodSubFull = 0.0;
                 sp.periodSumFull = 0.0;
                 rw = 1.0;
                 // for( jFull = sp.lookbackFull; jFull >= 0; jFull -= 1 )
-                jFull = sp.lookbackFull;
+                jFull = sp.lookbackFull as usize;
                 loop {
-                    tempReal2 = sp.win_jFull_inReal[(if sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull { sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull } else { sp.winPos_jFull + sp.winCap_jFull - jFull }) as usize];
+                    tempReal2 = sp.win_jFull_inReal[(if (sp.winPos_jFull as usize) + (sp.winCap_jFull as usize) - jFull >= (sp.winCap_jFull as usize) { (sp.winPos_jFull as usize) + (sp.winCap_jFull as usize) - jFull - (sp.winCap_jFull as usize) } else { (sp.winPos_jFull as usize) + (sp.winCap_jFull as usize) - jFull }) as usize];
                     sp.periodSubFull += tempReal2;
                     sp.periodSumFull += tempReal2 * rw;
                     rw += 1 as f64;
@@ -752,20 +752,20 @@ impl Core {
                 sp.periodSumFull -= sp.periodSubFull - tempReal * (sp.optInTimePeriod as f64);
                 sp.periodSubFull += tempReal - sp.trailingFull;
             }
-            sp.trailingFull = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull];
+            sp.trailingFull = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull as usize];
             fullOut = sp.periodSumFull / sp.dividerFull;
             *outReal = 2.0 * tempReal - fullOut;
             sp.cur_outReal = *outReal;
-            ringCapL_trailingIdxFull = sp.ringCap_trailingIdxFull;
-            ringPosL_trailingIdxFull = sp.ringPos_trailingIdxFull;
+            ringCapL_trailingIdxFull = sp.ringCap_trailingIdxFull as usize;
+            ringPosL_trailingIdxFull = sp.ringPos_trailingIdxFull as usize;
             sp.ring_trailingIdxFull_inReal[ringPosL_trailingIdxFull] = inReal;
             ringPosL_trailingIdxFull = ringPosL_trailingIdxFull + 1;
             if ringPosL_trailingIdxFull >= ringCapL_trailingIdxFull {
                 ringPosL_trailingIdxFull = 0;
             }
-            sp.ringPos_trailingIdxFull = ringPosL_trailingIdxFull;
-            sp.winPos_jFull = sp.winPos_jFull + 1;
-            if sp.winPos_jFull >= sp.winCap_jFull {
+            sp.ringPos_trailingIdxFull = ringPosL_trailingIdxFull as u32;
+            sp.winPos_jFull = ((sp.winPos_jFull as usize) + 1) as u32;
+            if (sp.winPos_jFull as usize) >= (sp.winCap_jFull as usize) {
                 sp.winPos_jFull = 0;
             }
         } else {
@@ -785,23 +785,23 @@ impl Core {
             let mut ringPosL_trailingIdxHalf: usize = 0_usize;
             let mut ringCapL_trailingIdxFull: usize = 0_usize;
             let mut ringCapL_trailingIdxHalf: usize = 0_usize;
-            sp.win_jFull_inReal[sp.winPos_jFull] = inReal;
-            sp.win_jHalf_inReal[sp.winPos_jHalf] = inReal;
+            sp.win_jFull_inReal[sp.winPos_jFull as usize] = inReal;
+            sp.win_jHalf_inReal[sp.winPos_jHalf as usize] = inReal;
             tempReal = inReal;
-            tempReal2 = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull];
+            tempReal2 = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull as usize];
             sp.barsUntilAnchorFull -= 1;
             if sp.barsUntilAnchorFull <= 0 {
                 unlikely_arm();
-                sp.barsUntilAnchorFull = (6 * sp.optInTimePeriod) as usize;
+                sp.barsUntilAnchorFull = ((6 * sp.optInTimePeriod) as usize) as u32;
                 // Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
                 // to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
                 windowSub = 0.0;
                 windowSum = 0.0;
                 rw = 1.0;
                 // for( jFull = sp.lookbackFull; jFull >= 0; jFull -= 1 )
-                jFull = sp.lookbackFull;
+                jFull = sp.lookbackFull as usize;
                 loop {
-                    tempReal2 = sp.win_jFull_inReal[(if sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull { sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull } else { sp.winPos_jFull + sp.winCap_jFull - jFull }) as usize];
+                    tempReal2 = sp.win_jFull_inReal[(if (sp.winPos_jFull as usize) + (sp.winCap_jFull as usize) - jFull >= (sp.winCap_jFull as usize) { (sp.winPos_jFull as usize) + (sp.winCap_jFull as usize) - jFull - (sp.winCap_jFull as usize) } else { (sp.winPos_jFull as usize) + (sp.winCap_jFull as usize) - jFull }) as usize];
                     windowSub += tempReal2;
                     windowSum += tempReal2 * rw;
                     rw += 1 as f64;
@@ -819,18 +819,18 @@ impl Core {
                 sp.periodSubFull += tempReal - tempReal2;
             }
             fullOut = windowSum / sp.dividerFull;
-            tempReal2 = sp.ring_trailingIdxHalf_inReal[sp.ringPos_trailingIdxHalf];
+            tempReal2 = sp.ring_trailingIdxHalf_inReal[sp.ringPos_trailingIdxHalf as usize];
             sp.barsUntilAnchorHalf -= 1;
             if sp.barsUntilAnchorHalf <= 0 {
                 unlikely_arm();
-                sp.barsUntilAnchorHalf = 6 * sp.halfPeriod;
+                sp.barsUntilAnchorHalf = (6 * (sp.halfPeriod as usize)) as u32;
                 windowSub = 0.0;
                 windowSum = 0.0;
                 rw = 1.0;
                 // for( jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1 )
-                jHalf = sp.lookbackHalf;
+                jHalf = sp.lookbackHalf as usize;
                 loop {
-                    tempReal2 = sp.win_jHalf_inReal[(if sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf { sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf } else { sp.winPos_jHalf + sp.winCap_jHalf - jHalf }) as usize];
+                    tempReal2 = sp.win_jHalf_inReal[(if (sp.winPos_jHalf as usize) + (sp.winCap_jHalf as usize) - jHalf >= (sp.winCap_jHalf as usize) { (sp.winPos_jHalf as usize) + (sp.winCap_jHalf as usize) - jHalf - (sp.winCap_jHalf as usize) } else { (sp.winPos_jHalf as usize) + (sp.winCap_jHalf as usize) - jHalf }) as usize];
                     windowSub += tempReal2;
                     windowSum += tempReal2 * rw;
                     rw += 1 as f64;
@@ -840,7 +840,7 @@ impl Core {
                 sp.subHalf = windowSub;
                 sp.periodSumHalf = windowSum;
             } else {
-                sp.periodSumHalf -= sp.subHalf - tempReal * (sp.halfPeriod as f64);
+                sp.periodSumHalf -= sp.subHalf - tempReal * ((sp.halfPeriod as usize) as f64);
                 windowSum = sp.periodSumHalf;
                 sp.subHalf += tempReal - tempReal2;
             }
@@ -854,16 +854,16 @@ impl Core {
             sp.barsUntilAnchorSqrt -= 1;
             if sp.barsUntilAnchorSqrt <= 0 {
                 unlikely_arm();
-                sp.barsUntilAnchorSqrt = 6 * sp.sqrtPeriod;
+                sp.barsUntilAnchorSqrt = (6 * (sp.sqrtPeriod as usize)) as u32;
                 windowSub = 0.0;
                 windowSum = 0.0;
                 rw = 1.0;
-                ringWalk = sp.dRing_Idx;
+                ringWalk = sp.dRing_Idx as usize;
                 // for( q = 1; q < sp.ringSize; q += 1 )
                 q = 1;
-                while q < sp.ringSize {
+                while q < (sp.ringSize as usize) {
                     ringWalk += 1;
-                    if ringWalk >= sp.ringSize {
+                    if ringWalk >= (sp.ringSize as usize) {
                         ringWalk = 0;
                     }
                     tempReal2 = sp.cb_dRing[ringWalk];
@@ -873,43 +873,43 @@ impl Core {
                     q += 1;
                 }
                 windowSub += diffReal;
-                windowSum += diffReal * (sp.sqrtPeriod as f64);
+                windowSum += diffReal * ((sp.sqrtPeriod as usize) as f64);
                 sp.periodSubSqrt = windowSub;
                 sp.periodSumSqrt = windowSum;
             } else {
-                sp.periodSumSqrt -= sp.periodSubSqrt - diffReal * (sp.sqrtPeriod as f64);
+                sp.periodSumSqrt -= sp.periodSubSqrt - diffReal * ((sp.sqrtPeriod as usize) as f64);
                 windowSum = sp.periodSumSqrt;
-                sp.periodSubSqrt += diffReal - sp.cb_dRing[sp.dRing_Idx];
+                sp.periodSubSqrt += diffReal - sp.cb_dRing[sp.dRing_Idx as usize];
             }
-            sp.cb_dRing[sp.dRing_Idx] = diffReal;
-            sp.dRing_Idx = sp.dRing_Idx + 1;
-            if sp.dRing_Idx > sp.maxIdx_dRing {
+            sp.cb_dRing[sp.dRing_Idx as usize] = diffReal;
+            sp.dRing_Idx = ((sp.dRing_Idx as usize) + 1) as u32;
+            if (sp.dRing_Idx as usize) > (sp.maxIdx_dRing as usize) {
                 sp.dRing_Idx = 0;
             }
             *outReal = windowSum / sp.dividerSqrt;
             sp.cur_outReal = *outReal;
-            ringCapL_trailingIdxFull = sp.ringCap_trailingIdxFull;
-            ringPosL_trailingIdxFull = sp.ringPos_trailingIdxFull;
+            ringCapL_trailingIdxFull = sp.ringCap_trailingIdxFull as usize;
+            ringPosL_trailingIdxFull = sp.ringPos_trailingIdxFull as usize;
             sp.ring_trailingIdxFull_inReal[ringPosL_trailingIdxFull] = inReal;
             ringPosL_trailingIdxFull = ringPosL_trailingIdxFull + 1;
             if ringPosL_trailingIdxFull >= ringCapL_trailingIdxFull {
                 ringPosL_trailingIdxFull = 0;
             }
-            sp.ringPos_trailingIdxFull = ringPosL_trailingIdxFull;
-            ringCapL_trailingIdxHalf = sp.ringCap_trailingIdxHalf;
-            ringPosL_trailingIdxHalf = sp.ringPos_trailingIdxHalf;
+            sp.ringPos_trailingIdxFull = ringPosL_trailingIdxFull as u32;
+            ringCapL_trailingIdxHalf = sp.ringCap_trailingIdxHalf as usize;
+            ringPosL_trailingIdxHalf = sp.ringPos_trailingIdxHalf as usize;
             sp.ring_trailingIdxHalf_inReal[ringPosL_trailingIdxHalf] = inReal;
             ringPosL_trailingIdxHalf = ringPosL_trailingIdxHalf + 1;
             if ringPosL_trailingIdxHalf >= ringCapL_trailingIdxHalf {
                 ringPosL_trailingIdxHalf = 0;
             }
-            sp.ringPos_trailingIdxHalf = ringPosL_trailingIdxHalf;
-            sp.winPos_jFull = sp.winPos_jFull + 1;
-            if sp.winPos_jFull >= sp.winCap_jFull {
+            sp.ringPos_trailingIdxHalf = ringPosL_trailingIdxHalf as u32;
+            sp.winPos_jFull = ((sp.winPos_jFull as usize) + 1) as u32;
+            if (sp.winPos_jFull as usize) >= (sp.winCap_jFull as usize) {
                 sp.winPos_jFull = 0;
             }
-            sp.winPos_jHalf = sp.winPos_jHalf + 1;
-            if sp.winPos_jHalf >= sp.winCap_jHalf {
+            sp.winPos_jHalf = ((sp.winPos_jHalf as usize) + 1) as u32;
+            if (sp.winPos_jHalf as usize) >= (sp.winCap_jHalf as usize) {
                 sp.winPos_jHalf = 0;
             }
         }
@@ -928,12 +928,12 @@ impl Core {
             tempReal = inReal;
             sp.barsUntilAnchorFull -= 1;
             if sp.barsUntilAnchorFull <= 0 {
-                sp.barsUntilAnchorFull = (6 * sp.optInTimePeriod) as usize;
+                sp.barsUntilAnchorFull = ((6 * sp.optInTimePeriod) as usize) as u32;
                 sp.periodSubFull = 0.0;
                 sp.periodSumFull = 0.0;
                 rw = 1.0;
                 // for( jFull = sp.lookbackFull; jFull >= 0; jFull -= 1 )
-                jFull = sp.lookbackFull;
+                jFull = sp.lookbackFull as usize;
                 loop {
                     tempReal2 = tape[(tapeBase - jFull & tapeMask) as usize];
                     sp.periodSubFull += tempReal2;
@@ -946,7 +946,7 @@ impl Core {
                 sp.periodSumFull -= sp.periodSubFull - tempReal * (sp.optInTimePeriod as f64);
                 sp.periodSubFull += tempReal - sp.trailingFull;
             }
-            sp.trailingFull = tape[(tapeBase - sp.ringCap_trailingIdxFull & tapeMask) as usize];
+            sp.trailingFull = tape[(tapeBase - (sp.ringCap_trailingIdxFull as usize) & tapeMask) as usize];
             fullOut = sp.periodSumFull / sp.dividerFull;
             *outReal = 2.0 * tempReal - fullOut;
             sp.cur_outReal = *outReal;
@@ -964,18 +964,18 @@ impl Core {
             let mut windowSum: f64 = 0.0_f64;
             let mut rw: f64 = 0.0_f64;
             tempReal = inReal;
-            tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxFull & tapeMask) as usize];
+            tempReal2 = tape[(tapeBase - (sp.ringCap_trailingIdxFull as usize) & tapeMask) as usize];
             sp.barsUntilAnchorFull -= 1;
             if sp.barsUntilAnchorFull <= 0 {
                 unlikely_arm();
-                sp.barsUntilAnchorFull = (6 * sp.optInTimePeriod) as usize;
+                sp.barsUntilAnchorFull = ((6 * sp.optInTimePeriod) as usize) as u32;
                 // Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
                 // to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
                 windowSub = 0.0;
                 windowSum = 0.0;
                 rw = 1.0;
                 // for( jFull = sp.lookbackFull; jFull >= 0; jFull -= 1 )
-                jFull = sp.lookbackFull;
+                jFull = sp.lookbackFull as usize;
                 loop {
                     tempReal2 = tape[(tapeBase - jFull & tapeMask) as usize];
                     windowSub += tempReal2;
@@ -995,16 +995,16 @@ impl Core {
                 sp.periodSubFull += tempReal - tempReal2;
             }
             fullOut = windowSum / sp.dividerFull;
-            tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxHalf & tapeMask) as usize];
+            tempReal2 = tape[(tapeBase - (sp.ringCap_trailingIdxHalf as usize) & tapeMask) as usize];
             sp.barsUntilAnchorHalf -= 1;
             if sp.barsUntilAnchorHalf <= 0 {
                 unlikely_arm();
-                sp.barsUntilAnchorHalf = 6 * sp.halfPeriod;
+                sp.barsUntilAnchorHalf = (6 * (sp.halfPeriod as usize)) as u32;
                 windowSub = 0.0;
                 windowSum = 0.0;
                 rw = 1.0;
                 // for( jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1 )
-                jHalf = sp.lookbackHalf;
+                jHalf = sp.lookbackHalf as usize;
                 loop {
                     tempReal2 = tape[(tapeBase - jHalf & tapeMask) as usize];
                     windowSub += tempReal2;
@@ -1016,7 +1016,7 @@ impl Core {
                 sp.subHalf = windowSub;
                 sp.periodSumHalf = windowSum;
             } else {
-                sp.periodSumHalf -= sp.subHalf - tempReal * (sp.halfPeriod as f64);
+                sp.periodSumHalf -= sp.subHalf - tempReal * ((sp.halfPeriod as usize) as f64);
                 windowSum = sp.periodSumHalf;
                 sp.subHalf += tempReal - tempReal2;
             }
@@ -1030,16 +1030,16 @@ impl Core {
             sp.barsUntilAnchorSqrt -= 1;
             if sp.barsUntilAnchorSqrt <= 0 {
                 unlikely_arm();
-                sp.barsUntilAnchorSqrt = 6 * sp.sqrtPeriod;
+                sp.barsUntilAnchorSqrt = (6 * (sp.sqrtPeriod as usize)) as u32;
                 windowSub = 0.0;
                 windowSum = 0.0;
                 rw = 1.0;
-                ringWalk = sp.dRing_Idx;
+                ringWalk = sp.dRing_Idx as usize;
                 // for( q = 1; q < sp.ringSize; q += 1 )
                 q = 1;
-                while q < sp.ringSize {
+                while q < (sp.ringSize as usize) {
                     ringWalk += 1;
-                    if ringWalk >= sp.ringSize {
+                    if ringWalk >= (sp.ringSize as usize) {
                         ringWalk = 0;
                     }
                     tempReal2 = sp.cb_dRing[ringWalk];
@@ -1049,17 +1049,17 @@ impl Core {
                     q += 1;
                 }
                 windowSub += diffReal;
-                windowSum += diffReal * (sp.sqrtPeriod as f64);
+                windowSum += diffReal * ((sp.sqrtPeriod as usize) as f64);
                 sp.periodSubSqrt = windowSub;
                 sp.periodSumSqrt = windowSum;
             } else {
-                sp.periodSumSqrt -= sp.periodSubSqrt - diffReal * (sp.sqrtPeriod as f64);
+                sp.periodSumSqrt -= sp.periodSubSqrt - diffReal * ((sp.sqrtPeriod as usize) as f64);
                 windowSum = sp.periodSumSqrt;
-                sp.periodSubSqrt += diffReal - sp.cb_dRing[sp.dRing_Idx];
+                sp.periodSubSqrt += diffReal - sp.cb_dRing[sp.dRing_Idx as usize];
             }
-            sp.cb_dRing[sp.dRing_Idx] = diffReal;
-            sp.dRing_Idx = sp.dRing_Idx + 1;
-            if sp.dRing_Idx > sp.maxIdx_dRing {
+            sp.cb_dRing[sp.dRing_Idx as usize] = diffReal;
+            sp.dRing_Idx = ((sp.dRing_Idx as usize) + 1) as u32;
+            if (sp.dRing_Idx as usize) > (sp.maxIdx_dRing as usize) {
                 sp.dRing_Idx = 0;
             }
             *outReal = windowSum / sp.dividerSqrt;
@@ -1102,33 +1102,33 @@ impl Core {
                 periodSubFull: 0.0_f64,
                 periodSumFull: 0.0_f64,
                 trailingFull: 0.0_f64,
-                lookbackFull: 0_usize,
-                barsUntilAnchorFull: 0_usize,
-                halfPeriod: 0_usize,
-                sqrtPeriod: 0_usize,
-                ringSize: 0_usize,
+                lookbackFull: 0,
+                barsUntilAnchorFull: 0,
+                halfPeriod: 0,
+                sqrtPeriod: 0,
+                ringSize: 0,
                 dividerHalf: 0.0_f64,
                 dividerSqrt: 0.0_f64,
                 periodSumHalf: 0.0_f64,
                 subHalf: 0.0_f64,
                 periodSubSqrt: 0.0_f64,
                 periodSumSqrt: 0.0_f64,
-                lookbackHalf: 0_usize,
-                barsUntilAnchorHalf: 0_usize,
-                barsUntilAnchorSqrt: 0_usize,
-                dRing_Idx: 0_usize,
-                maxIdx_dRing: 0_usize,
-                ringPos_trailingIdxFull: 0_usize,
-                ringCap_trailingIdxFull: 0_usize,
+                lookbackHalf: 0,
+                barsUntilAnchorHalf: 0,
+                barsUntilAnchorSqrt: 0,
+                dRing_Idx: 0,
+                maxIdx_dRing: 0,
+                ringPos_trailingIdxFull: 0,
+                ringCap_trailingIdxFull: 0,
                 ring_trailingIdxFull_inReal: vec![0.0_f64; 1].into_boxed_slice(),
-                winPos_jFull: 0_usize,
-                winCap_jFull: 1_usize,
+                winPos_jFull: 0,
+                winCap_jFull: 1,
                 win_jFull_inReal: vec![0.0_f64; 1].into_boxed_slice(),
-                ringPos_trailingIdxHalf: 0_usize,
-                ringCap_trailingIdxHalf: 0_usize,
+                ringPos_trailingIdxHalf: 0,
+                ringCap_trailingIdxHalf: 0,
                 ring_trailingIdxHalf_inReal: vec![0.0_f64; 1].into_boxed_slice(),
-                winPos_jHalf: 0_usize,
-                winCap_jHalf: 1_usize,
+                winPos_jHalf: 0,
+                winCap_jHalf: 1,
                 win_jHalf_inReal: vec![0.0_f64; 1].into_boxed_slice(),
                 cb_dRing: Box::default(),
             };
@@ -1143,7 +1143,7 @@ impl Core {
                     fillIdx += 1;
                 }
             }
-            return Ok(HmaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } });
+            return Ok(HmaStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) });
         }
         if optInTimePeriod == 2 || optInTimePeriod == 3 {
             let mut lookbackTotal: usize = 0_usize;
@@ -1263,38 +1263,38 @@ impl Core {
                 periodSubFull,
                 periodSumFull,
                 trailingFull,
-                lookbackFull,
-                barsUntilAnchorFull,
-                halfPeriod,
-                sqrtPeriod,
-                ringSize,
+                lookbackFull: lookbackFull as u32,
+                barsUntilAnchorFull: barsUntilAnchorFull as u32,
+                halfPeriod: halfPeriod as u32,
+                sqrtPeriod: sqrtPeriod as u32,
+                ringSize: ringSize as u32,
                 dividerHalf,
                 dividerSqrt,
                 periodSumHalf,
                 subHalf,
                 periodSubSqrt,
                 periodSumSqrt,
-                lookbackHalf,
-                barsUntilAnchorHalf,
-                barsUntilAnchorSqrt,
-                dRing_Idx,
-                maxIdx_dRing,
+                lookbackHalf: lookbackHalf as u32,
+                barsUntilAnchorHalf: barsUntilAnchorHalf as u32,
+                barsUntilAnchorSqrt: barsUntilAnchorSqrt as u32,
+                dRing_Idx: dRing_Idx as u32,
+                maxIdx_dRing: maxIdx_dRing as u32,
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
-                ringPos_trailingIdxFull: 0_usize,
-                ringCap_trailingIdxFull: cap_trailingIdxFull as usize,
+                ringPos_trailingIdxFull: 0,
+                ringCap_trailingIdxFull: cap_trailingIdxFull as u32,
                 ring_trailingIdxFull_inReal: ring_trailingIdxFull_inReal.into_boxed_slice(),
-                winPos_jFull: 0_usize,
-                winCap_jFull: cap_jFull as usize,
+                winPos_jFull: 0,
+                winCap_jFull: cap_jFull as u32,
                 win_jFull_inReal: win_jFull_inReal.into_boxed_slice(),
-                ringPos_trailingIdxHalf: 0_usize,
-                ringCap_trailingIdxHalf: 0_usize,
+                ringPos_trailingIdxHalf: 0,
+                ringCap_trailingIdxHalf: 0,
                 ring_trailingIdxHalf_inReal: vec![0.0_f64; 1].into_boxed_slice(),
-                winPos_jHalf: 0_usize,
-                winCap_jHalf: 1_usize,
+                winPos_jHalf: 0,
+                winCap_jHalf: 1,
                 win_jHalf_inReal: vec![0.0_f64; 1].into_boxed_slice(),
                 cb_dRing: Box::default(),
             };
-            Ok(HmaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(HmaStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             let mut lookbackTotal: usize = 0_usize;
             let mut lookbackSqrt: usize = 0_usize;
@@ -1590,38 +1590,38 @@ impl Core {
                 periodSubFull,
                 periodSumFull,
                 trailingFull,
-                lookbackFull,
-                barsUntilAnchorFull,
-                halfPeriod,
-                sqrtPeriod,
-                ringSize,
+                lookbackFull: lookbackFull as u32,
+                barsUntilAnchorFull: barsUntilAnchorFull as u32,
+                halfPeriod: halfPeriod as u32,
+                sqrtPeriod: sqrtPeriod as u32,
+                ringSize: ringSize as u32,
                 dividerHalf,
                 dividerSqrt,
                 periodSumHalf,
                 subHalf,
                 periodSubSqrt,
                 periodSumSqrt,
-                lookbackHalf,
-                barsUntilAnchorHalf,
-                barsUntilAnchorSqrt,
-                dRing_Idx,
-                maxIdx_dRing,
+                lookbackHalf: lookbackHalf as u32,
+                barsUntilAnchorHalf: barsUntilAnchorHalf as u32,
+                barsUntilAnchorSqrt: barsUntilAnchorSqrt as u32,
+                dRing_Idx: dRing_Idx as u32,
+                maxIdx_dRing: maxIdx_dRing as u32,
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
-                ringPos_trailingIdxFull: 0_usize,
-                ringCap_trailingIdxFull: cap_trailingIdxFull as usize,
+                ringPos_trailingIdxFull: 0,
+                ringCap_trailingIdxFull: cap_trailingIdxFull as u32,
                 ring_trailingIdxFull_inReal: ring_trailingIdxFull_inReal.into_boxed_slice(),
-                ringPos_trailingIdxHalf: 0_usize,
-                ringCap_trailingIdxHalf: cap_trailingIdxHalf as usize,
+                ringPos_trailingIdxHalf: 0,
+                ringCap_trailingIdxHalf: cap_trailingIdxHalf as u32,
                 ring_trailingIdxHalf_inReal: ring_trailingIdxHalf_inReal.into_boxed_slice(),
-                winPos_jFull: 0_usize,
-                winCap_jFull: cap_jFull as usize,
+                winPos_jFull: 0,
+                winCap_jFull: cap_jFull as u32,
                 win_jFull_inReal: win_jFull_inReal.into_boxed_slice(),
-                winPos_jHalf: 0_usize,
-                winCap_jHalf: cap_jHalf as usize,
+                winPos_jHalf: 0,
+                winCap_jHalf: cap_jHalf as u32,
                 win_jHalf_inReal: win_jHalf_inReal.into_boxed_slice(),
                 cb_dRing: dRing.into_boxed_slice(),
             };
-            Ok(HmaStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(HmaStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -1748,7 +1748,7 @@ impl HmaStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_HMA_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -1790,7 +1790,7 @@ impl HmaStream {
                 let mut jFull: usize = 0_usize;
                 let mut tempReal2: f64 = 0.0_f64;
                 let mut rw: f64 = 0.0_f64;
-                let mut barsUntilAnchorFull = sp.barsUntilAnchorFull;
+                let mut barsUntilAnchorFull = sp.barsUntilAnchorFull as usize;
                 let periodSubFull = sp.periodSubFull;
                 let mut periodSumFull = sp.periodSumFull;
                 let mut pkSlot0: usize = usize::MAX;
@@ -1803,9 +1803,9 @@ impl HmaStream {
                     periodSumFull = 0.0;
                     rw = 1.0;
                     // for( jFull = sp.lookbackFull; jFull >= 0; jFull -= 1 )
-                    jFull = sp.lookbackFull;
+                    jFull = sp.lookbackFull as usize;
                     loop {
-                        tempReal2 = if ((if sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull { sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull } else { sp.winPos_jFull + sp.winCap_jFull - jFull }) as usize) != pkSlot0 { sp.win_jFull_inReal[(if sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull { sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull } else { sp.winPos_jFull + sp.winCap_jFull - jFull }) as usize] } else { pkVal0 };
+                        tempReal2 = if ((if (sp.winPos_jFull as usize) + (sp.winCap_jFull as usize) - jFull >= (sp.winCap_jFull as usize) { (sp.winPos_jFull as usize) + (sp.winCap_jFull as usize) - jFull - (sp.winCap_jFull as usize) } else { (sp.winPos_jFull as usize) + (sp.winCap_jFull as usize) - jFull }) as usize) != pkSlot0 { sp.win_jFull_inReal[(if (sp.winPos_jFull as usize) + (sp.winCap_jFull as usize) - jFull >= (sp.winCap_jFull as usize) { (sp.winPos_jFull as usize) + (sp.winCap_jFull as usize) - jFull - (sp.winCap_jFull as usize) } else { (sp.winPos_jFull as usize) + (sp.winCap_jFull as usize) - jFull }) as usize] } else { pkVal0 };
                         periodSumFull += tempReal2 * rw;
                         rw += 1 as f64;
                         if jFull == 0 { break; }
@@ -1828,10 +1828,10 @@ impl HmaStream {
                 let mut tempReal2: f64 = 0.0_f64;
                 let mut windowSum: f64 = 0.0_f64;
                 let mut rw: f64 = 0.0_f64;
-                let mut barsUntilAnchorFull = sp.barsUntilAnchorFull;
-                let mut barsUntilAnchorHalf = sp.barsUntilAnchorHalf;
-                let mut barsUntilAnchorSqrt = sp.barsUntilAnchorSqrt;
-                let dRing_Idx = sp.dRing_Idx;
+                let mut barsUntilAnchorFull = sp.barsUntilAnchorFull as usize;
+                let mut barsUntilAnchorHalf = sp.barsUntilAnchorHalf as usize;
+                let mut barsUntilAnchorSqrt = sp.barsUntilAnchorSqrt as usize;
+                let dRing_Idx = sp.dRing_Idx as usize;
                 let periodSubFull = sp.periodSubFull;
                 let periodSubSqrt = sp.periodSubSqrt;
                 let mut periodSumFull = sp.periodSumFull;
@@ -1847,7 +1847,7 @@ impl HmaStream {
                 pkSlot1 = sp.winPos_jHalf as usize;
                 pkVal1 = inReal;
                 tempReal = inReal;
-                tempReal2 = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull];
+                tempReal2 = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull as usize];
                 barsUntilAnchorFull -= 1;
                 if barsUntilAnchorFull <= 0 {
                     // Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
@@ -1855,9 +1855,9 @@ impl HmaStream {
                     windowSum = 0.0;
                     rw = 1.0;
                     // for( jFull = sp.lookbackFull; jFull >= 0; jFull -= 1 )
-                    jFull = sp.lookbackFull;
+                    jFull = sp.lookbackFull as usize;
                     loop {
-                        tempReal2 = if ((if sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull { sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull } else { sp.winPos_jFull + sp.winCap_jFull - jFull }) as usize) != pkSlot0 { sp.win_jFull_inReal[(if sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull { sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull } else { sp.winPos_jFull + sp.winCap_jFull - jFull }) as usize] } else { pkVal0 };
+                        tempReal2 = if ((if (sp.winPos_jFull as usize) + (sp.winCap_jFull as usize) - jFull >= (sp.winCap_jFull as usize) { (sp.winPos_jFull as usize) + (sp.winCap_jFull as usize) - jFull - (sp.winCap_jFull as usize) } else { (sp.winPos_jFull as usize) + (sp.winCap_jFull as usize) - jFull }) as usize) != pkSlot0 { sp.win_jFull_inReal[(if (sp.winPos_jFull as usize) + (sp.winCap_jFull as usize) - jFull >= (sp.winCap_jFull as usize) { (sp.winPos_jFull as usize) + (sp.winCap_jFull as usize) - jFull - (sp.winCap_jFull as usize) } else { (sp.winPos_jFull as usize) + (sp.winCap_jFull as usize) - jFull }) as usize] } else { pkVal0 };
                         windowSum += tempReal2 * rw;
                         rw += 1 as f64;
                         if jFull == 0 { break; }
@@ -1871,22 +1871,22 @@ impl HmaStream {
                     windowSum = periodSumFull;
                 }
                 fullOut = windowSum / sp.dividerFull;
-                tempReal2 = sp.ring_trailingIdxHalf_inReal[sp.ringPos_trailingIdxHalf];
+                tempReal2 = sp.ring_trailingIdxHalf_inReal[sp.ringPos_trailingIdxHalf as usize];
                 barsUntilAnchorHalf -= 1;
                 if barsUntilAnchorHalf <= 0 {
                     windowSum = 0.0;
                     rw = 1.0;
                     // for( jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1 )
-                    jHalf = sp.lookbackHalf;
+                    jHalf = sp.lookbackHalf as usize;
                     loop {
-                        tempReal2 = if ((if sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf { sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf } else { sp.winPos_jHalf + sp.winCap_jHalf - jHalf }) as usize) != pkSlot1 { sp.win_jHalf_inReal[(if sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf { sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf } else { sp.winPos_jHalf + sp.winCap_jHalf - jHalf }) as usize] } else { pkVal1 };
+                        tempReal2 = if ((if (sp.winPos_jHalf as usize) + (sp.winCap_jHalf as usize) - jHalf >= (sp.winCap_jHalf as usize) { (sp.winPos_jHalf as usize) + (sp.winCap_jHalf as usize) - jHalf - (sp.winCap_jHalf as usize) } else { (sp.winPos_jHalf as usize) + (sp.winCap_jHalf as usize) - jHalf }) as usize) != pkSlot1 { sp.win_jHalf_inReal[(if (sp.winPos_jHalf as usize) + (sp.winCap_jHalf as usize) - jHalf >= (sp.winCap_jHalf as usize) { (sp.winPos_jHalf as usize) + (sp.winCap_jHalf as usize) - jHalf - (sp.winCap_jHalf as usize) } else { (sp.winPos_jHalf as usize) + (sp.winCap_jHalf as usize) - jHalf }) as usize] } else { pkVal1 };
                         windowSum += tempReal2 * rw;
                         rw += 1 as f64;
                         if jHalf == 0 { break; }
                         jHalf -= 1;
                     }
                 } else {
-                    periodSumHalf -= subHalf - tempReal * (sp.halfPeriod as f64);
+                    periodSumHalf -= subHalf - tempReal * ((sp.halfPeriod as usize) as f64);
                     windowSum = periodSumHalf;
                 }
                 halfOut = windowSum / sp.dividerHalf;
@@ -1903,9 +1903,9 @@ impl HmaStream {
                     ringWalk = dRing_Idx;
                     // for( q = 1; q < sp.ringSize; q += 1 )
                     q = 1;
-                    while q < sp.ringSize {
+                    while q < (sp.ringSize as usize) {
                         ringWalk += 1;
-                        if ringWalk >= sp.ringSize {
+                        if ringWalk >= (sp.ringSize as usize) {
                             ringWalk = 0;
                         }
                         tempReal2 = sp.cb_dRing[ringWalk];
@@ -1913,9 +1913,9 @@ impl HmaStream {
                         rw += 1 as f64;
                         q += 1;
                     }
-                    windowSum += diffReal * (sp.sqrtPeriod as f64);
+                    windowSum += diffReal * ((sp.sqrtPeriod as usize) as f64);
                 } else {
-                    periodSumSqrt -= periodSubSqrt - diffReal * (sp.sqrtPeriod as f64);
+                    periodSumSqrt -= periodSubSqrt - diffReal * ((sp.sqrtPeriod as usize) as f64);
                     windowSum = periodSumSqrt;
                 }
                 *outReal = windowSum / sp.dividerSqrt;
@@ -1951,7 +1951,7 @@ impl HmaStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_HMA_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1969,7 +1969,7 @@ impl HmaStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_HMA_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
@@ -1995,7 +1995,7 @@ impl HmaStream {
                 let mut jFull: usize = 0_usize;
                 let mut tempReal2: f64 = 0.0_f64;
                 let mut rw: f64 = 0.0_f64;
-                let mut barsUntilAnchorFull = sp.barsUntilAnchorFull;
+                let mut barsUntilAnchorFull = sp.barsUntilAnchorFull as usize;
                 let periodSubFull = sp.periodSubFull;
                 let mut periodSumFull = sp.periodSumFull;
                 let mut pkSlot0: usize = usize::MAX;
@@ -2008,7 +2008,7 @@ impl HmaStream {
                     periodSumFull = 0.0;
                     rw = 1.0;
                     // for( jFull = sp.lookbackFull; jFull >= 0; jFull -= 1 )
-                    jFull = sp.lookbackFull;
+                    jFull = sp.lookbackFull as usize;
                     loop {
                         tempReal2 = if ((tapeBase - jFull & tapeMask) as usize) != pkSlot0 { tape[(tapeBase - jFull & tapeMask) as usize] } else { pkVal0 };
                         periodSumFull += tempReal2 * rw;
@@ -2033,10 +2033,10 @@ impl HmaStream {
                 let mut tempReal2: f64 = 0.0_f64;
                 let mut windowSum: f64 = 0.0_f64;
                 let mut rw: f64 = 0.0_f64;
-                let mut barsUntilAnchorFull = sp.barsUntilAnchorFull;
-                let mut barsUntilAnchorHalf = sp.barsUntilAnchorHalf;
-                let mut barsUntilAnchorSqrt = sp.barsUntilAnchorSqrt;
-                let dRing_Idx = sp.dRing_Idx;
+                let mut barsUntilAnchorFull = sp.barsUntilAnchorFull as usize;
+                let mut barsUntilAnchorHalf = sp.barsUntilAnchorHalf as usize;
+                let mut barsUntilAnchorSqrt = sp.barsUntilAnchorSqrt as usize;
+                let dRing_Idx = sp.dRing_Idx as usize;
                 let periodSubFull = sp.periodSubFull;
                 let periodSubSqrt = sp.periodSubSqrt;
                 let mut periodSumFull = sp.periodSumFull;
@@ -2048,7 +2048,7 @@ impl HmaStream {
                 pkSlot0 = (tapeBase & tapeMask) as usize;
                 pkVal0 = inReal;
                 tempReal = inReal;
-                tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxFull & tapeMask) as usize];
+                tempReal2 = tape[(tapeBase - (sp.ringCap_trailingIdxFull as usize) & tapeMask) as usize];
                 barsUntilAnchorFull -= 1;
                 if barsUntilAnchorFull <= 0 {
                     // Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
@@ -2056,7 +2056,7 @@ impl HmaStream {
                     windowSum = 0.0;
                     rw = 1.0;
                     // for( jFull = sp.lookbackFull; jFull >= 0; jFull -= 1 )
-                    jFull = sp.lookbackFull;
+                    jFull = sp.lookbackFull as usize;
                     loop {
                         tempReal2 = if ((tapeBase - jFull & tapeMask) as usize) != pkSlot0 { tape[(tapeBase - jFull & tapeMask) as usize] } else { pkVal0 };
                         windowSum += tempReal2 * rw;
@@ -2072,13 +2072,13 @@ impl HmaStream {
                     windowSum = periodSumFull;
                 }
                 fullOut = windowSum / sp.dividerFull;
-                tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxHalf & tapeMask) as usize];
+                tempReal2 = tape[(tapeBase - (sp.ringCap_trailingIdxHalf as usize) & tapeMask) as usize];
                 barsUntilAnchorHalf -= 1;
                 if barsUntilAnchorHalf <= 0 {
                     windowSum = 0.0;
                     rw = 1.0;
                     // for( jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1 )
-                    jHalf = sp.lookbackHalf;
+                    jHalf = sp.lookbackHalf as usize;
                     loop {
                         tempReal2 = if ((tapeBase - jHalf & tapeMask) as usize) != pkSlot0 { tape[(tapeBase - jHalf & tapeMask) as usize] } else { pkVal0 };
                         windowSum += tempReal2 * rw;
@@ -2087,7 +2087,7 @@ impl HmaStream {
                         jHalf -= 1;
                     }
                 } else {
-                    periodSumHalf -= subHalf - tempReal * (sp.halfPeriod as f64);
+                    periodSumHalf -= subHalf - tempReal * ((sp.halfPeriod as usize) as f64);
                     windowSum = periodSumHalf;
                 }
                 halfOut = windowSum / sp.dividerHalf;
@@ -2104,9 +2104,9 @@ impl HmaStream {
                     ringWalk = dRing_Idx;
                     // for( q = 1; q < sp.ringSize; q += 1 )
                     q = 1;
-                    while q < sp.ringSize {
+                    while q < (sp.ringSize as usize) {
                         ringWalk += 1;
-                        if ringWalk >= sp.ringSize {
+                        if ringWalk >= (sp.ringSize as usize) {
                             ringWalk = 0;
                         }
                         tempReal2 = sp.cb_dRing[ringWalk];
@@ -2114,9 +2114,9 @@ impl HmaStream {
                         rw += 1 as f64;
                         q += 1;
                     }
-                    windowSum += diffReal * (sp.sqrtPeriod as f64);
+                    windowSum += diffReal * ((sp.sqrtPeriod as usize) as f64);
                 } else {
-                    periodSumSqrt -= periodSubSqrt - diffReal * (sp.sqrtPeriod as f64);
+                    periodSumSqrt -= periodSubSqrt - diffReal * ((sp.sqrtPeriod as usize) as f64);
                     windowSum = periodSumSqrt;
                 }
                 *outReal = windowSum / sp.dividerSqrt;
@@ -2128,20 +2128,20 @@ impl HmaStream {
     pub(crate) fn tape_detach(&mut self) -> usize {
         let mut reach: usize = 0;
         self.state.ring_trailingIdxFull_inReal = Box::default();
-        if self.state.ringCap_trailingIdxFull > reach {
-            reach = self.state.ringCap_trailingIdxFull;
+        if (self.state.ringCap_trailingIdxFull as usize) > reach {
+            reach = self.state.ringCap_trailingIdxFull as usize;
         }
         self.state.win_jFull_inReal = Box::default();
-        if self.state.winCap_jFull > reach + 1 {
-            reach = self.state.winCap_jFull - 1;
+        if (self.state.winCap_jFull as usize) > reach + 1 {
+            reach = (self.state.winCap_jFull as usize) - 1;
         }
         self.state.ring_trailingIdxHalf_inReal = Box::default();
-        if self.state.ringCap_trailingIdxHalf > reach {
-            reach = self.state.ringCap_trailingIdxHalf;
+        if (self.state.ringCap_trailingIdxHalf as usize) > reach {
+            reach = self.state.ringCap_trailingIdxHalf as usize;
         }
         self.state.win_jHalf_inReal = Box::default();
-        if self.state.winCap_jHalf > reach + 1 {
-            reach = self.state.winCap_jHalf - 1;
+        if (self.state.winCap_jHalf as usize) > reach + 1 {
+            reach = (self.state.winCap_jHalf as usize) - 1;
         }
         reach
     }

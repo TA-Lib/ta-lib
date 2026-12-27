@@ -276,7 +276,9 @@ TA_RetCode rvol_ALT1(int startIdx, int endIdx,
             t3 = tempReal;
          }
          tempReal = (t0+t1)+(t2+t3);
-         tempReal += ((double)(inVolume[i - 1]) - trailingVolume);
+         /* Through j: for a plain i - 1 a stream copies every bar into its handle. */
+         j = 1;
+         tempReal += ((double)(inVolume[i - j]) - trailingVolume);
          if( nullRun >= optInTimePeriod )
             tempReal = 0.0;
          periodTotal = tempReal;

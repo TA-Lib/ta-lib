@@ -1762,6 +1762,7 @@ type KSTStream struct {
 	optInSMA3Period   int32
 	optInSMA4Period   int32
 	optInSignalPeriod int32
+	outRangeBegIdx    int32
 	total1            float64
 	total2            float64
 	total3            float64
@@ -1777,28 +1778,28 @@ type KSTStream struct {
 	maxIdx_ring3      int32
 	maxIdx_ring4      int32
 	maxIdx_sigRing    int32
-	interval1Mask     int
-	barsUntil1Residue int
-	interval2Mask     int
-	barsUntil2Residue int
-	interval3Mask     int
-	barsUntil3Residue int
-	interval4Mask     int
-	barsUntil4Residue int
-	sigIntervalMask   int
-	advancedCount     int
+	interval1Mask     int32
+	barsUntil1Residue int32
+	interval2Mask     int32
+	barsUntil2Residue int32
+	interval3Mask     int32
+	barsUntil3Residue int32
+	interval4Mask     int32
+	barsUntil4Residue int32
+	sigIntervalMask   int32
+	advancedCount     int32
 	ringPos_den1      int32
 	ringCap_den1      int32
 	ring_den1_inReal  []float64
+	ring_den2_inReal  []float64
 	ringPos_den2      int32
 	ringCap_den2      int32
-	ring_den2_inReal  []float64
 	ringPos_den3      int32
 	ringCap_den3      int32
 	ring_den3_inReal  []float64
+	ring_den4_inReal  []float64
 	ringPos_den4      int32
 	ringCap_den4      int32
-	ring_den4_inReal  []float64
 	cb_ring1          []float64
 	cb_ring2          []float64
 	cb_ring3          []float64
@@ -1806,15 +1807,14 @@ type KSTStream struct {
 	cb_sigRing        []float64
 	cur_outKST        float64
 	cur_outKSTSignal  float64
-	nextEvent         int
-	outRangeBegIdx    int
-	outRangeCount     int
+	outRangeCount     int32
+	nextEvent         int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.KST] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *KSTStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -3828,15 +3828,15 @@ func (c *Core) kstOpenImpl(sp *KSTStream, inReal []float64, startIdx, optInROC1P
 	sp.maxIdx_ring3 = maxIdx_ring3
 	sp.maxIdx_ring4 = maxIdx_ring4
 	sp.maxIdx_sigRing = maxIdx_sigRing
-	sp.interval1Mask = int(interval1 - 1)
-	sp.barsUntil1Residue = (int(outIdx) + int(barsUntil1) - 1) & int(interval1-1)
-	sp.interval2Mask = int(interval2 - 1)
-	sp.barsUntil2Residue = (int(outIdx) + int(barsUntil2) - 1) & int(interval2-1)
-	sp.interval3Mask = int(interval3 - 1)
-	sp.barsUntil3Residue = (int(outIdx) + int(barsUntil3) - 1) & int(interval3-1)
-	sp.interval4Mask = int(interval4 - 1)
-	sp.barsUntil4Residue = (int(outIdx) + int(barsUntil4) - 1) & int(interval4-1)
-	sp.sigIntervalMask = int(sigInterval - 1)
+	sp.interval1Mask = int32(interval1 - 1)
+	sp.barsUntil1Residue = (int32(outIdx) + int32(barsUntil1) - 1) & int32(interval1-1)
+	sp.interval2Mask = int32(interval2 - 1)
+	sp.barsUntil2Residue = (int32(outIdx) + int32(barsUntil2) - 1) & int32(interval2-1)
+	sp.interval3Mask = int32(interval3 - 1)
+	sp.barsUntil3Residue = (int32(outIdx) + int32(barsUntil3) - 1) & int32(interval3-1)
+	sp.interval4Mask = int32(interval4 - 1)
+	sp.barsUntil4Residue = (int32(outIdx) + int32(barsUntil4) - 1) & int32(interval4-1)
+	sp.sigIntervalMask = int32(sigInterval - 1)
 	sp.advancedCount = 0
 	sp.ringPos_den1 = 0
 	sp.ringCap_den1 = cap_den1
@@ -3865,8 +3865,8 @@ func (c *Core) kstOpenAndFillInternal(inReal []float64, startIdx, optInROC1Perio
 	if retCode := c.kstOpenImpl(sp, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, outKST, outKSTSignal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	sp.runEvents()
 	return sp, nil
 }
@@ -3879,8 +3879,8 @@ func (c *Core) kstOpenInternal(inReal []float64, startIdx, optInROC1Period, optI
 	if retCode := c.kstOpenImpl(sp, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, &outBegIdx, &outNBElement, sink_outKST[:], sink_outKSTSignal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	sp.runEvents()
 	return sp, nil
 }

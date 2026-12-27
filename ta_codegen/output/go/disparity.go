@@ -227,15 +227,15 @@ type DISPARITYStream struct {
 	windowed       int32
 	zeroRun        int32
 	sub0           *MAStream
-	outRangeBegIdx int
-	outRangeCount  int
+	outRangeBegIdx int32
+	outRangeCount  int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.DISPARITY]
 // reports them over the same bars; each Update and each Advance adds one to
 // NBElement.
 func (sp *DISPARITYStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -445,8 +445,8 @@ func (c *Core) disparityOpenAndFillInternal(inReal []float64, startIdx, optInTim
 	if retCode := c.disparityOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -457,8 +457,8 @@ func (c *Core) disparityOpenInternal(inReal []float64, startIdx, optInTimePeriod
 	if retCode := c.disparityOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

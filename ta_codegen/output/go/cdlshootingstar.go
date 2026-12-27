@@ -316,20 +316,20 @@ func (c *Core) CDLSHOOTINGSTAR(startIdx, endIdx int, inOpen, inHigh, inLow, inCl
 type CDLSHOOTINGSTARStream struct {
 	lag1_inOpen                             float64
 	lag1_inClose                            float64
-	outRangeBegIdx                          int
-	outRangeCount                           int
+	outRangeBegIdx                          int32
+	outRangeCount                           int32
 	BodyPeriodTotal                         float64
 	ShadowLongPeriodTotal                   float64
 	ShadowVeryShortPeriodTotal              float64
+	ring_BodyTrailingIdx_derived            []float64
 	ringPos_BodyTrailingIdx                 int32
 	ringCap_BodyTrailingIdx                 int32
-	ring_BodyTrailingIdx_derived            []float64
 	ringPos_ShadowLongTrailingIdx           int32
 	ringCap_ShadowLongTrailingIdx           int32
 	ring_ShadowLongTrailingIdx_derived      []float64
+	ring_ShadowVeryShortTrailingIdx_derived []float64
 	ringPos_ShadowVeryShortTrailingIdx      int32
 	ringCap_ShadowVeryShortTrailingIdx      int32
-	ring_ShadowVeryShortTrailingIdx_derived []float64
 	cs_BodyShort_rangeType                  int32
 	cs_BodyShort_avgPeriod                  int32
 	cs_BodyShort_factor                     float64
@@ -346,7 +346,7 @@ type CDLSHOOTINGSTARStream struct {
 // [Core.CDLSHOOTINGSTAR] reports them over the same bars; each Update and each
 // Advance adds one to NBElement.
 func (sp *CDLSHOOTINGSTARStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -1184,8 +1184,8 @@ func (c *Core) cdlshootingstarOpenAndFillInternal(inOpen, inHigh, inLow, inClose
 	if retCode := c.cdlshootingstarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -1196,8 +1196,8 @@ func (c *Core) cdlshootingstarOpenInternal(inOpen, inHigh, inLow, inClose []floa
 	if retCode := c.cdlshootingstarOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, &outBegIdx, &outNBElement, sink_outInteger[:]); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

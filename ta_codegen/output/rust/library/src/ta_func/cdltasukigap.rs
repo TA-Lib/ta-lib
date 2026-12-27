@@ -943,7 +943,7 @@ pub struct CdltasukigapStream {
     cs_near: CandleSetting,
     state: CdltasukigapStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -956,11 +956,11 @@ struct CdltasukigapStreamState {
     lag1_inLow: f64,
     lag1_inClose: f64,
     lag2_inClose: f64,
-    ringPos_NearTrailingIdx: usize,
-    NearPeriodTotal: f64,
-    ringCap_NearTrailingIdx: usize,
-    ringLag_NearTrailingIdx: usize,
     ring_NearTrailingIdx_derived: Box<[f64]>,
+    NearPeriodTotal: f64,
+    ringPos_NearTrailingIdx: u32,
+    ringCap_NearTrailingIdx: u32,
+    ringLag_NearTrailingIdx: u32,
     cur_outInteger: i32,
 }
 
@@ -974,9 +974,9 @@ struct CdltasukigapStreamState {
     lag1_inLow: f64,
     lag1_inClose: f64,
     lag2_inClose: f64,
-    ringPos_NearTrailingIdx: usize,
-    ringCap_NearTrailingIdx: usize,
-    ringLag_NearTrailingIdx: usize,
+    ringPos_NearTrailingIdx: u32,
+    ringCap_NearTrailingIdx: u32,
+    ringLag_NearTrailingIdx: u32,
     ring_NearTrailingIdx_derived: Box<[f64]>,
     cur_outInteger: i32,
 }
@@ -1004,7 +1004,7 @@ impl Core {
                 _candlerange_0 = 0.0;
             }
         }
-        sp.ring_NearTrailingIdx_derived[sp.ringPos_NearTrailingIdx] = _candlerange_0;
+        sp.ring_NearTrailingIdx_derived[sp.ringPos_NearTrailingIdx as usize] = _candlerange_0;
         if ((if c_min(sp.lag1_inOpen, sp.lag1_inClose) > c_max(sp.lag2_inOpen, sp.lag2_inClose) { 1 } else { 0 }) != 0) && // upside gap
            (if sp.lag1_inClose >= sp.lag1_inOpen { 1 } else { -1 }) == 1 && // 1st: white
            (if inClose >= inOpen { 1 } else { -1 }) == -1                   // 2nd: black
@@ -1053,7 +1053,7 @@ impl Core {
                 _candlerange_1 = 0.0;
             }
         }
-        sp.NearPeriodTotal += _candlerange_1 - sp.ring_NearTrailingIdx_derived[((sp.ringPos_NearTrailingIdx + sp.ringCap_NearTrailingIdx - sp.ringLag_NearTrailingIdx - 1) % sp.ringCap_NearTrailingIdx) as usize];
+        sp.NearPeriodTotal += _candlerange_1 - sp.ring_NearTrailingIdx_derived[(((sp.ringPos_NearTrailingIdx as usize) + (sp.ringCap_NearTrailingIdx as usize) - (sp.ringLag_NearTrailingIdx as usize) - 1) % (sp.ringCap_NearTrailingIdx as usize)) as usize];
         sp.cur_outInteger = *outInteger;
         sp.lag2_inOpen = sp.lag1_inOpen;
         sp.lag1_inOpen = inOpen;
@@ -1061,12 +1061,12 @@ impl Core {
         sp.lag1_inLow = inLow;
         sp.lag2_inClose = sp.lag1_inClose;
         sp.lag1_inClose = inClose;
-        ringPosL_NearTrailingIdx = sp.ringPos_NearTrailingIdx;
+        ringPosL_NearTrailingIdx = sp.ringPos_NearTrailingIdx as usize;
         ringPosL_NearTrailingIdx = ringPosL_NearTrailingIdx + 1;
-        if ringPosL_NearTrailingIdx >= sp.ringCap_NearTrailingIdx {
+        if ringPosL_NearTrailingIdx >= (sp.ringCap_NearTrailingIdx as usize) {
             ringPosL_NearTrailingIdx = 0;
         }
-        sp.ringPos_NearTrailingIdx = ringPosL_NearTrailingIdx;
+        sp.ringPos_NearTrailingIdx = ringPosL_NearTrailingIdx as u32;
         *outInteger
     }
 
@@ -1277,12 +1277,12 @@ impl Core {
                 lag1_inLow: inLow[historyLen - 1],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
-                ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
-                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
+                ringPos_NearTrailingIdx: (historyLen % cap_NearTrailingIdx as usize) as u32,
+                ringCap_NearTrailingIdx: cap_NearTrailingIdx as u32,
+                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as u32,
                 ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if Near_rangeType == 1 && Near_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1431,12 +1431,12 @@ impl Core {
                 lag1_inLow: inLow[historyLen - 1],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
-                ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
-                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
+                ringPos_NearTrailingIdx: (historyLen % cap_NearTrailingIdx as usize) as u32,
+                ringCap_NearTrailingIdx: cap_NearTrailingIdx as u32,
+                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as u32,
                 ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if Near_rangeType == 2 && Near_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1585,12 +1585,12 @@ impl Core {
                 lag1_inLow: inLow[historyLen - 1],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
-                ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
-                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
+                ringPos_NearTrailingIdx: (historyLen % cap_NearTrailingIdx as usize) as u32,
+                ringCap_NearTrailingIdx: cap_NearTrailingIdx as u32,
+                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as u32,
                 ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -1739,12 +1739,12 @@ impl Core {
                 lag1_inLow: inLow[historyLen - 1],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
-                ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
-                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
+                ringPos_NearTrailingIdx: (historyLen % cap_NearTrailingIdx as usize) as u32,
+                ringCap_NearTrailingIdx: cap_NearTrailingIdx as u32,
+                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as u32,
                 ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -1976,12 +1976,12 @@ impl Core {
                 lag1_inLow: inLow[historyLen - 1],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
-                ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
-                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
+                ringPos_NearTrailingIdx: (historyLen % cap_NearTrailingIdx as usize) as u32,
+                ringCap_NearTrailingIdx: cap_NearTrailingIdx as u32,
+                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as u32,
                 ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if Near_rangeType == 1 && Near_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -2177,12 +2177,12 @@ impl Core {
                 lag1_inLow: inLow[historyLen - 1],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
-                ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
-                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
+                ringPos_NearTrailingIdx: (historyLen % cap_NearTrailingIdx as usize) as u32,
+                ringCap_NearTrailingIdx: cap_NearTrailingIdx as u32,
+                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as u32,
                 ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else if Near_rangeType == 2 && Near_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -2378,12 +2378,12 @@ impl Core {
                 lag1_inLow: inLow[historyLen - 1],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
-                ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
-                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
+                ringPos_NearTrailingIdx: (historyLen % cap_NearTrailingIdx as usize) as u32,
+                ringCap_NearTrailingIdx: cap_NearTrailingIdx as u32,
+                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as u32,
                 ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
@@ -2579,12 +2579,12 @@ impl Core {
                 lag1_inLow: inLow[historyLen - 1],
                 lag1_inClose: inClose[historyLen - 1],
                 lag2_inClose: inClose[historyLen - 2],
-                ringPos_NearTrailingIdx: historyLen % cap_NearTrailingIdx as usize,
-                ringCap_NearTrailingIdx: cap_NearTrailingIdx as usize,
-                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as usize,
+                ringPos_NearTrailingIdx: (historyLen % cap_NearTrailingIdx as usize) as u32,
+                ringCap_NearTrailingIdx: cap_NearTrailingIdx as u32,
+                ringLag_NearTrailingIdx: capLag_NearTrailingIdx as u32,
                 ring_NearTrailingIdx_derived: ring_NearTrailingIdx_derived.into_boxed_slice(),
             };
-            Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+            Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
     }
 
@@ -2731,7 +2731,7 @@ impl CdltasukigapStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CDLTASUKIGAP_Update")]
     pub fn update(&mut self, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64) -> Result<i32, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inOpen.is_finite() || !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -2828,7 +2828,7 @@ impl CdltasukigapStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CDLTASUKIGAP_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -2846,7 +2846,7 @@ impl CdltasukigapStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CDLTASUKIGAP_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

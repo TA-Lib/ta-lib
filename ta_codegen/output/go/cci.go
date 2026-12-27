@@ -298,23 +298,23 @@ func (c *Core) CCI(startIdx, endIdx int, inHigh, inLow, inClose []float64, optIn
 // A stream belongs to one goroutine; [CCIStream.Clone] forks it.
 type CCIStream struct {
 	prevValue         float64
-	outRangeBegIdx    int
-	outRangeCount     int
-	optInTimePeriod   int32
+	outRangeBegIdx    int32
+	outRangeCount     int32
 	periodTotal       float64
 	periodPeak        float64
 	periodReal        float64
 	flatRun           int32
 	circBuffer_Idx    int32
-	maxIdx_circBuffer int32
 	cb_circBuffer     []float64
+	maxIdx_circBuffer int32
+	optInTimePeriod   int32
 	cur_outReal       float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CCI] reports
 // them over the same bars; each Update and each Advance adds one to NBElement.
 func (sp *CCIStream) OutRange() OutRange {
-	return OutRange{BegIdx: sp.outRangeBegIdx, NBElement: sp.outRangeCount}
+	return OutRange{BegIdx: int(sp.outRangeBegIdx), NBElement: int(sp.outRangeCount)}
 }
 
 // Advance counts one bar the stream was not fed: OutRange grows by one and
@@ -782,8 +782,8 @@ func (c *Core) cciOpenAndFillInternal(inHigh, inLow, inClose []float64, startIdx
 	if retCode := c.cciOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(*outBegIdx)
-	sp.outRangeCount = int(*outNBElement)
+	sp.outRangeBegIdx = int32(*outBegIdx)
+	sp.outRangeCount = int32(*outNBElement)
 	return sp, nil
 }
 
@@ -794,8 +794,8 @@ func (c *Core) cciOpenInternal(inHigh, inLow, inClose []float64, startIdx, optIn
 	if retCode := c.cciOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, &outBegIdx, &outNBElement, sink_outReal[:], 0); retCode != Success {
 		return nil, retCode
 	}
-	sp.outRangeBegIdx = int(outBegIdx)
-	sp.outRangeCount = int(outNBElement)
+	sp.outRangeBegIdx = int32(outBegIdx)
+	sp.outRangeCount = int32(outNBElement)
 	return sp, nil
 }
 

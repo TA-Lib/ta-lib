@@ -384,7 +384,7 @@ impl Core {
 pub struct CmouStream {
     state: CmouStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -392,28 +392,29 @@ pub struct CmouStream {
 #[derive(Debug, Clone)]
 struct CmouStreamState {
     upSum: f64,
-    nullRun: usize,
-    downSum: f64,
-    ringPos_trailingIdx: usize,
-    prevValue: f64,
-    ringCap_trailingIdx: usize,
-    trailingValue: f64,
     ring_trailingIdx_inReal: Box<[f64]>,
-    cur_outReal: f64,
+    downSum: f64,
     optInTimePeriod: i32,
+    nullRun: u32,
+    prevValue: f64,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
+    trailingValue: f64,
+    _pad0: u64,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CmouStreamState {
     optInTimePeriod: i32,
-    nullRun: usize,
+    nullRun: u32,
     upSum: f64,
     downSum: f64,
     prevValue: f64,
     trailingValue: f64,
-    ringPos_trailingIdx: usize,
-    ringCap_trailingIdx: usize,
+    ringPos_trailingIdx: u32,
+    ringCap_trailingIdx: u32,
     ring_trailingIdx_inReal: Box<[f64]>,
     cur_outReal: f64,
 }
@@ -440,10 +441,10 @@ impl Core {
         // window is exactly zero, so both sums are known to be exactly zero and
         // the residue can be dropped.
         live = if diff.abs() <= 0.0 { 0 } else { 1 };
-        sp.nullRun = sp.nullRun + 1 & live.wrapping_sub(1);
-        if sp.nullRun >= (sp.optInTimePeriod as usize) {
+        sp.nullRun = ((sp.nullRun as usize) + 1 & live.wrapping_sub(1)) as u32;
+        if (sp.nullRun as usize) >= (sp.optInTimePeriod as usize) {
             unlikely_arm();
-            sp.nullRun = sp.optInTimePeriod as usize;
+            sp.nullRun = (sp.optInTimePeriod as usize) as u32;
             sp.upSum = 0.0;
             sp.downSum = 0.0;
             *outReal = 0.0;
@@ -455,21 +456,21 @@ impl Core {
                 *outReal = 0.0;
             }
         }
-        tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+        tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize];
         diff = tempReal - sp.trailingValue;
         sp.trailingValue = tempReal;
         up = (diff + diff.abs()) * 0.5;
         sp.upSum -= up;
         sp.downSum -= up - diff;
         sp.cur_outReal = *outReal;
-        ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-        ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+        ringCapL_trailingIdx = sp.ringCap_trailingIdx as usize;
+        ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;
         sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
         ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
         if ringPosL_trailingIdx >= ringCapL_trailingIdx {
             ringPosL_trailingIdx = 0;
         }
-        sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+        sp.ringPos_trailingIdx = ringPosL_trailingIdx as u32;
         *outReal
     }
 
@@ -645,17 +646,19 @@ impl Core {
             .copy_from_slice(&inReal[historyLen - cap_trailingIdx as usize..]);
         let state = CmouStreamState {
             optInTimePeriod,
-            nullRun,
+            nullRun: nullRun as u32,
             upSum,
             downSum,
             prevValue,
             trailingValue,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            ringPos_trailingIdx: 0_usize,
-            ringCap_trailingIdx: cap_trailingIdx as usize,
+            ringPos_trailingIdx: 0,
+            ringCap_trailingIdx: cap_trailingIdx as u32,
             ring_trailingIdx_inReal: ring_trailingIdx_inReal.into_boxed_slice(),
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
         };
-        Ok(CmouStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(CmouStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::cmou_open`] (composition seam).
@@ -781,7 +784,7 @@ impl CmouStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_CMOU_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -819,7 +822,7 @@ impl CmouStream {
             let mut up: f64 = 0.0_f64;
             let mut tempReal: f64 = 0.0_f64;
             let mut downSum = sp.downSum;
-            let mut nullRun = sp.nullRun;
+            let mut nullRun = sp.nullRun as usize;
             let prevValue = sp.prevValue;
             let mut upSum = sp.upSum;
             // Add the newest change: inReal[today] - inReal[today-1].
@@ -874,7 +877,7 @@ impl CmouStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_CMOU_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -892,7 +895,7 @@ impl CmouStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_CMOU_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

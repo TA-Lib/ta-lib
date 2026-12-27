@@ -632,7 +632,7 @@ impl Core {
 pub struct UltoscStream {
     state: UltoscStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -640,24 +640,24 @@ pub struct UltoscStream {
 #[derive(Debug, Clone)]
 struct UltoscStreamState {
     lag1_inClose: f64,
-    negSlot: usize,
-    a1Total: f64,
-    trailingPos1: usize,
-    b1Total: f64,
-    trailingPos2: usize,
-    a2Total: f64,
-    trailingPos3: usize,
-    b2Total: f64,
-    nullRun: usize,
-    a3Total: f64,
-    term_Idx: usize,
-    b3Total: f64,
     cb_term_closeMinusTrueLow: Box<[f64]>,
-    cur_outReal: f64,
+    a1Total: f64,
     cb_term_trueRange: Box<[f64]>,
-    optInTimePeriod1: i32,
-    optInTimePeriod2: i32,
+    b1Total: f64,
     optInTimePeriod3: i32,
+    trailingPos3: u32,
+    a2Total: f64,
+    optInTimePeriod1: i32,
+    nullRun: u32,
+    b2Total: f64,
+    negSlot: u32,
+    term_Idx: u32,
+    a3Total: f64,
+    optInTimePeriod2: i32,
+    trailingPos1: u32,
+    b3Total: f64,
+    trailingPos2: u32,
+    cur_outReal: f64,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
@@ -672,12 +672,12 @@ struct UltoscStreamState {
     b2Total: f64,
     a3Total: f64,
     b3Total: f64,
-    negSlot: usize,
-    trailingPos1: usize,
-    trailingPos2: usize,
-    trailingPos3: usize,
-    nullRun: usize,
-    term_Idx: usize,
+    negSlot: u32,
+    trailingPos1: u32,
+    trailingPos2: u32,
+    trailingPos3: u32,
+    nullRun: u32,
+    term_Idx: u32,
     lag1_inClose: f64,
     cb_term_closeMinusTrueLow: Box<[f64]>,
     cb_term_trueRange: Box<[f64]>,
@@ -711,10 +711,10 @@ impl Core {
         trueRange = c_max(tempDouble, trueRange);
         tempDouble = (tempCY - tempLT).abs();
         trueRange = c_max(tempDouble, trueRange);
-        sp.cb_term_closeMinusTrueLow[sp.term_Idx] = closeMinusTrueLow;
-        sp.cb_term_trueRange[sp.term_Idx] = trueRange;
+        sp.cb_term_closeMinusTrueLow[sp.term_Idx as usize] = closeMinusTrueLow;
+        sp.cb_term_trueRange[sp.term_Idx as usize] = trueRange;
         live = if trueRange + closeMinusTrueLow.abs() <= 0.0 { 0 } else { 1 };
-        sp.nullRun = sp.nullRun + 1 & live.wrapping_sub(1);
+        sp.nullRun = ((sp.nullRun as usize) + 1 & live.wrapping_sub(1)) as u32;
         // Once a whole window of no-contribution bars has gone by, every slot it
         // spans is 0.0, so its totals are known to be exactly zero and the
         // residue can be dropped. The periods are sorted shortest-first, so a
@@ -722,9 +722,9 @@ impl Core {
         // one. A run as long as the longest window skips the adds, the output
         // and the retire, which would only add and remove zeros: held prices
         // take this path on most bars.
-        if sp.nullRun >= (sp.optInTimePeriod3 as usize) {
+        if (sp.nullRun as usize) >= (sp.optInTimePeriod3 as usize) {
             unlikely_arm();
-            sp.nullRun = sp.optInTimePeriod3 as usize;
+            sp.nullRun = (sp.optInTimePeriod3 as usize) as u32;
             sp.a1Total = 0.0;
             sp.b1Total = 0.0;
             sp.a2Total = 0.0;
@@ -739,11 +739,11 @@ impl Core {
             sp.b1Total += trueRange;
             sp.b2Total += trueRange;
             sp.b3Total += trueRange;
-            if sp.nullRun >= (sp.optInTimePeriod1 as usize) {
+            if (sp.nullRun as usize) >= (sp.optInTimePeriod1 as usize) {
                 unlikely_arm();
                 sp.a1Total = 0.0;
                 sp.b1Total = 0.0;
-                if sp.nullRun >= (sp.optInTimePeriod2 as usize) {
+                if (sp.nullRun as usize) >= (sp.optInTimePeriod2 as usize) {
                     sp.a2Total = 0.0;
                     sp.b2Total = 0.0;
                 }
@@ -770,24 +770,24 @@ impl Core {
             } else {
                 output += sp.a3Total / sp.b3Total;
             }
-            sp.a1Total -= sp.cb_term_closeMinusTrueLow[sp.trailingPos1];
-            sp.b1Total -= sp.cb_term_trueRange[sp.trailingPos1];
-            sp.a2Total -= sp.cb_term_closeMinusTrueLow[sp.trailingPos2];
-            sp.b2Total -= sp.cb_term_trueRange[sp.trailingPos2];
-            sp.a3Total -= sp.cb_term_closeMinusTrueLow[sp.trailingPos3];
-            sp.b3Total -= sp.cb_term_trueRange[sp.trailingPos3];
+            sp.a1Total -= sp.cb_term_closeMinusTrueLow[sp.trailingPos1 as usize];
+            sp.b1Total -= sp.cb_term_trueRange[sp.trailingPos1 as usize];
+            sp.a2Total -= sp.cb_term_closeMinusTrueLow[sp.trailingPos2 as usize];
+            sp.b2Total -= sp.cb_term_trueRange[sp.trailingPos2 as usize];
+            sp.a3Total -= sp.cb_term_closeMinusTrueLow[sp.trailingPos3 as usize];
+            sp.b3Total -= sp.cb_term_trueRange[sp.trailingPos3 as usize];
         }
         sp.trailingPos1 += 1;
-        if sp.trailingPos1 >= (sp.optInTimePeriod3 as usize) {
+        if (sp.trailingPos1 as usize) >= (sp.optInTimePeriod3 as usize) {
             sp.trailingPos1 = 0;
         }
         sp.trailingPos2 += 1;
-        if sp.trailingPos2 >= (sp.optInTimePeriod3 as usize) {
+        if (sp.trailingPos2 as usize) >= (sp.optInTimePeriod3 as usize) {
             sp.trailingPos2 = 0;
         }
-        sp.term_Idx = sp.trailingPos3;
+        sp.term_Idx = (sp.trailingPos3 as usize) as u32;
         sp.trailingPos3 += 1;
-        if sp.trailingPos3 >= (sp.optInTimePeriod3 as usize) {
+        if (sp.trailingPos3 as usize) >= (sp.optInTimePeriod3 as usize) {
             sp.trailingPos3 = 0;
         }
         // Store only after this bar's last input read: the output array may be
@@ -814,7 +814,7 @@ impl Core {
         lowest = if sp.a3Total < lowest { sp.a3Total } else { lowest };
         if lowest < 0.0 {
             unlikely_arm();
-            if sp.negSlot == sp.term_Idx || sp.cb_term_closeMinusTrueLow[sp.negSlot] >= 0.0 {
+            if (sp.negSlot as usize) == (sp.term_Idx as usize) || sp.cb_term_closeMinusTrueLow[sp.negSlot as usize] >= 0.0 {
                 sp.a1Total = 0.0;
                 sp.b1Total = 0.0;
                 sp.a2Total = 0.0;
@@ -824,7 +824,7 @@ impl Core {
                 // for( i = 1; i < ((sp.optInTimePeriod3) as usize); i += 1 )
                 i = 1;
                 while i < (sp.optInTimePeriod3 as usize) {
-                    j = sp.term_Idx + i;
+                    j = (sp.term_Idx as usize) + i;
                     if j >= (sp.optInTimePeriod3 as usize) {
                         j -= sp.optInTimePeriod3 as usize;
                     }
@@ -839,7 +839,7 @@ impl Core {
                     sp.a3Total += sp.cb_term_closeMinusTrueLow[j];
                     sp.b3Total += sp.cb_term_trueRange[j];
                     if sp.cb_term_closeMinusTrueLow[j] < 0.0 {
-                        sp.negSlot = j;
+                        sp.negSlot = j as u32;
                     }
                     i += 1;
                 }
@@ -1220,18 +1220,18 @@ impl Core {
             b2Total,
             a3Total,
             b3Total,
-            negSlot,
-            trailingPos1,
-            trailingPos2,
-            trailingPos3,
-            nullRun,
-            term_Idx,
+            negSlot: negSlot as u32,
+            trailingPos1: trailingPos1 as u32,
+            trailingPos2: trailingPos2 as u32,
+            trailingPos3: trailingPos3 as u32,
+            nullRun: nullRun as u32,
+            term_Idx: term_Idx as u32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             lag1_inClose: inClose[historyLen - 1],
             cb_term_closeMinusTrueLow: term_closeMinusTrueLow.into_boxed_slice(),
             cb_term_trueRange: term_trueRange.into_boxed_slice(),
         };
-        Ok(UltoscStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(UltoscStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::ultosc_open`] (composition seam).
@@ -1372,7 +1372,7 @@ impl UltoscStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_ULTOSC_Update")]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
@@ -1419,7 +1419,7 @@ impl UltoscStream {
             let mut b1Total = sp.b1Total;
             let mut b2Total = sp.b2Total;
             let mut b3Total = sp.b3Total;
-            let mut nullRun = sp.nullRun;
+            let mut nullRun = sp.nullRun as usize;
             // Add on today's terms
             tempLT = inLow;
             tempHT = inHigh;
@@ -1511,7 +1511,7 @@ impl UltoscStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_ULTOSC_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1529,7 +1529,7 @@ impl UltoscStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_ULTOSC_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;

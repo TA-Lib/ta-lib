@@ -507,7 +507,7 @@ impl Core {
 pub struct CoppockStream {
     state: CoppockStreamState,
     /// The bars this handle has an output for — see [`Self::out_range`].
-    out: OutRange,
+    out: HeldRange,
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -515,41 +515,41 @@ pub struct CoppockStream {
 #[derive(Debug, Clone)]
 struct CoppockStreamState {
     divider: f64,
-    ringSize: usize,
-    periodSum: f64,
-    barsUntilAnchor: usize,
-    periodSub: f64,
-    sRing_Idx: usize,
-    trailingValue: f64,
-    maxIdx_sRing: usize,
-    cur_outReal: f64,
-    ringPos_roc1Idx: usize,
-    ringCap_roc1Idx: usize,
     ring_roc1Idx_inReal: Box<[f64]>,
-    ringPos_roc2Idx: usize,
-    ringCap_roc2Idx: usize,
+    periodSum: f64,
     ring_roc2Idx_inReal: Box<[f64]>,
+    periodSub: f64,
     cb_sRing: Box<[f64]>,
+    trailingValue: f64,
     optInWMAPeriod: i32,
+    maxIdx_sRing: u32,
+    cur_outReal: f64,
+    ringSize: u32,
+    barsUntilAnchor: u32,
+    sRing_Idx: u32,
+    ringPos_roc1Idx: u32,
+    ringCap_roc1Idx: u32,
+    ringPos_roc2Idx: u32,
+    ringCap_roc2Idx: u32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct CoppockStreamState {
     optInWMAPeriod: i32,
-    ringSize: usize,
-    barsUntilAnchor: usize,
+    ringSize: u32,
+    barsUntilAnchor: u32,
     periodSum: f64,
     periodSub: f64,
     trailingValue: f64,
     divider: f64,
-    sRing_Idx: usize,
-    maxIdx_sRing: usize,
-    ringPos_roc1Idx: usize,
-    ringCap_roc1Idx: usize,
+    sRing_Idx: u32,
+    maxIdx_sRing: u32,
+    ringPos_roc1Idx: u32,
+    ringCap_roc1Idx: u32,
     ring_roc1Idx_inReal: Box<[f64]>,
-    ringPos_roc2Idx: usize,
-    ringCap_roc2Idx: usize,
+    ringPos_roc2Idx: u32,
+    ringCap_roc2Idx: u32,
     ring_roc2Idx_inReal: Box<[f64]>,
     cb_sRing: Box<[f64]>,
     cur_outReal: f64,
@@ -572,8 +572,8 @@ impl Core {
         let mut ringPosL_roc2Idx: usize = 0_usize;
         let mut ringCapL_roc1Idx: usize = 0_usize;
         let mut ringCapL_roc2Idx: usize = 0_usize;
-        base1 = sp.ring_roc1Idx_inReal[sp.ringPos_roc1Idx];
-        base2 = sp.ring_roc2Idx_inReal[sp.ringPos_roc2Idx];
+        base1 = sp.ring_roc1Idx_inReal[sp.ringPos_roc1Idx as usize];
+        base2 = sp.ring_roc2Idx_inReal[sp.ringPos_roc2Idx as usize];
         roc1 = if base1 != 0.0 { (inReal / base1 - 1.0) * 100.0 } else { 0.0 };
         roc2 = if base2 != 0.0 { (inReal / base2 - 1.0) * 100.0 } else { 0.0 };
         tempReal = roc1 + roc2;
@@ -583,20 +583,20 @@ impl Core {
         sp.barsUntilAnchor -= 1;
         if sp.barsUntilAnchor <= 0 {
             unlikely_arm();
-            sp.barsUntilAnchor = (6 * sp.optInWMAPeriod) as usize;
+            sp.barsUntilAnchor = ((6 * sp.optInWMAPeriod) as usize) as u32;
             sp.periodSub = 0.0;
             sp.periodSum = 0.0;
             rw = 1.0;
-            ringWalk = sp.sRing_Idx;
+            ringWalk = sp.sRing_Idx as usize;
             // for( q = 0; q < sp.ringSize; q += 1 )
             q = 0;
-            while q < sp.ringSize {
+            while q < (sp.ringSize as usize) {
                 tempReal2 = sp.cb_sRing[ringWalk];
                 sp.periodSub += tempReal2;
                 sp.periodSum += tempReal2 * rw;
                 rw += 1 as f64;
                 ringWalk += 1;
-                if ringWalk >= sp.ringSize {
+                if ringWalk >= (sp.ringSize as usize) {
                     ringWalk = 0;
                 }
                 q += 1;
@@ -610,10 +610,10 @@ impl Core {
         // Read the expiring S value BEFORE overwriting its slot with the
         // current one -- the ring is the aliasing-safe stand-in for TA_WMA's
         // "save the trailing value before the store" rule.
-        sp.trailingValue = sp.cb_sRing[sp.sRing_Idx];
-        sp.cb_sRing[sp.sRing_Idx] = tempReal;
-        sp.sRing_Idx = sp.sRing_Idx + 1;
-        if sp.sRing_Idx > sp.maxIdx_sRing {
+        sp.trailingValue = sp.cb_sRing[sp.sRing_Idx as usize];
+        sp.cb_sRing[sp.sRing_Idx as usize] = tempReal;
+        sp.sRing_Idx = ((sp.sRing_Idx as usize) + 1) as u32;
+        if (sp.sRing_Idx as usize) > (sp.maxIdx_sRing as usize) {
             sp.sRing_Idx = 0;
         }
         // Keep the identity arm, as in the batch body.
@@ -623,22 +623,22 @@ impl Core {
             *outReal = sp.periodSum / sp.divider;
         }
         sp.cur_outReal = *outReal;
-        ringCapL_roc1Idx = sp.ringCap_roc1Idx;
-        ringPosL_roc1Idx = sp.ringPos_roc1Idx;
+        ringCapL_roc1Idx = sp.ringCap_roc1Idx as usize;
+        ringPosL_roc1Idx = sp.ringPos_roc1Idx as usize;
         sp.ring_roc1Idx_inReal[ringPosL_roc1Idx] = inReal;
         ringPosL_roc1Idx = ringPosL_roc1Idx + 1;
         if ringPosL_roc1Idx >= ringCapL_roc1Idx {
             ringPosL_roc1Idx = 0;
         }
-        sp.ringPos_roc1Idx = ringPosL_roc1Idx;
-        ringCapL_roc2Idx = sp.ringCap_roc2Idx;
-        ringPosL_roc2Idx = sp.ringPos_roc2Idx;
+        sp.ringPos_roc1Idx = ringPosL_roc1Idx as u32;
+        ringCapL_roc2Idx = sp.ringCap_roc2Idx as usize;
+        ringPosL_roc2Idx = sp.ringPos_roc2Idx as usize;
         sp.ring_roc2Idx_inReal[ringPosL_roc2Idx] = inReal;
         ringPosL_roc2Idx = ringPosL_roc2Idx + 1;
         if ringPosL_roc2Idx >= ringCapL_roc2Idx {
             ringPosL_roc2Idx = 0;
         }
-        sp.ringPos_roc2Idx = ringPosL_roc2Idx;
+        sp.ringPos_roc2Idx = ringPosL_roc2Idx as u32;
         *outReal
     }
 
@@ -831,24 +831,24 @@ impl Core {
         }
         let state = CoppockStreamState {
             optInWMAPeriod,
-            ringSize,
-            barsUntilAnchor,
+            ringSize: ringSize as u32,
+            barsUntilAnchor: barsUntilAnchor as u32,
             periodSum,
             periodSub,
             trailingValue,
             divider,
-            sRing_Idx,
-            maxIdx_sRing,
+            sRing_Idx: sRing_Idx as u32,
+            maxIdx_sRing: maxIdx_sRing as u32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            ringPos_roc1Idx: 0_usize,
-            ringCap_roc1Idx: cap_roc1Idx as usize,
+            ringPos_roc1Idx: 0,
+            ringCap_roc1Idx: cap_roc1Idx as u32,
             ring_roc1Idx_inReal: ring_roc1Idx_inReal.into_boxed_slice(),
-            ringPos_roc2Idx: 0_usize,
-            ringCap_roc2Idx: cap_roc2Idx as usize,
+            ringPos_roc2Idx: 0,
+            ringCap_roc2Idx: cap_roc2Idx as u32,
             ring_roc2Idx_inReal: ring_roc2Idx_inReal.into_boxed_slice(),
             cb_sRing: sRing.into_boxed_slice(),
         };
-        Ok(CoppockStream { state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
+        Ok(CoppockStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
 
     /// Internal startIdx-anchored open behind [`Core::coppock_open`] (composition seam).
@@ -974,7 +974,7 @@ impl CoppockStream {
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_COPPOCK_Update")]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         if !inReal.is_finite() {
@@ -1015,12 +1015,12 @@ impl CoppockStream {
             let mut base2: f64 = 0.0_f64;
             let mut roc1: f64 = 0.0_f64;
             let mut roc2: f64 = 0.0_f64;
-            let mut barsUntilAnchor = sp.barsUntilAnchor;
+            let mut barsUntilAnchor = sp.barsUntilAnchor as usize;
             let periodSub = sp.periodSub;
             let mut periodSum = sp.periodSum;
-            let sRing_Idx = sp.sRing_Idx;
-            base1 = sp.ring_roc1Idx_inReal[sp.ringPos_roc1Idx];
-            base2 = sp.ring_roc2Idx_inReal[sp.ringPos_roc2Idx];
+            let sRing_Idx = sp.sRing_Idx as usize;
+            base1 = sp.ring_roc1Idx_inReal[sp.ringPos_roc1Idx as usize];
+            base2 = sp.ring_roc2Idx_inReal[sp.ringPos_roc2Idx as usize];
             roc1 = if base1 != 0.0 { (inReal / base1 - 1.0) * 100.0 } else { 0.0 };
             roc2 = if base2 != 0.0 { (inReal / base2 - 1.0) * 100.0 } else { 0.0 };
             tempReal = roc1 + roc2;
@@ -1034,12 +1034,12 @@ impl CoppockStream {
                 ringWalk = sRing_Idx;
                 // for( q = 0; q < sp.ringSize; q += 1 )
                 q = 0;
-                while q < sp.ringSize {
+                while q < (sp.ringSize as usize) {
                     tempReal2 = sp.cb_sRing[ringWalk];
                     periodSum += tempReal2 * rw;
                     rw += 1 as f64;
                     ringWalk += 1;
-                    if ringWalk >= sp.ringSize {
+                    if ringWalk >= (sp.ringSize as usize) {
                         ringWalk = 0;
                     }
                     q += 1;
@@ -1088,7 +1088,7 @@ impl CoppockStream {
     /// and `advance` answer [`RetCode::OutOfRangeEndIndex`].
     #[doc(alias = "TA_COPPOCK_OutRange")]
     pub fn out_range(&self) -> OutRange {
-        self.out
+        self.out.range()
     }
 
     /// Count one bar this stream was not fed: [`Self::out_range`] advances by
@@ -1106,7 +1106,7 @@ impl CoppockStream {
     /// the last this handle will count. `update` answers the same there.
     #[doc(alias = "TA_COPPOCK_Advance")]
     pub fn advance(&mut self) -> Result<(), RetCode> {
-        if self.out.beg_idx + self.out.count > Core::INDEX_MAX {
+        if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
         self.out.count += 1;
