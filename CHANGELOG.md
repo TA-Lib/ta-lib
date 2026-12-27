@@ -22,6 +22,21 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
 - New MAType (for MA, BBANDS, STOCH etc...):
   - TA_MAType_USF Ultimate Smoother (#752)
 
+### Faster
+Batch calls, with factors measured in C:
+- Long series (10,000 bars or more), same values: RMA ~4x, RSI ~3.5x, ADX ~2.5x, ATR ~2x.
+  Also CMO, DX, PLUS_DI, MINUS_DI, PLUS_DM, MINUS_DM, NATR, T3, SSF and Ehlers' SWAK filters
+  (HP, GAUSS, BUTTER, 2PHP). (#748)
+- ~3x to 4x: AROON, AROONOSC, DONCHIAN and MINMAXINDEX (b77b698293)
+- ~3x: ALLIGATOR and GATOR (a8b6c2a5bc)
+- ~2x: HT_DCPHASE, HT_SINE and HT_TRENDMODE (b3b2114975)
+- ~2x: C built with gcc: BOP, MARKETFI, ROC, ROCP, ROCR and ROCR100 (#696)
+- ~1.9x: SMA (#690)
+- ~1.5x: EMA, EFI and ZLEMA (#690)
+- STOCH, OBV, VAR, STDDEV and BBANDS (#691)
+- WMA, HMA and COPPOCK (#692)
+- C built with gcc 11 to 13: CPR (#629). Thanks @Kartikmaheshwari080205 !
+
 ### Numerical Changes
 Values move in the last digits, from floating-point re-ordering (#692):
 - WMA
