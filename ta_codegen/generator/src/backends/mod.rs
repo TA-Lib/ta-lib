@@ -54,6 +54,7 @@ pub mod java_stream;
 pub mod java_doc;
 pub mod java_enums;
 pub(crate) mod java_kernel;
+pub(crate) mod java_scalars;
 pub(crate) mod java_keyscan;
 pub mod java_metadata;
 pub mod java_shipped;

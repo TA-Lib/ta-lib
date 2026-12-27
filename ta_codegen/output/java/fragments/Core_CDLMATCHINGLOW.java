@@ -106,6 +106,15 @@
        * The meaning of "equal" is specified with TA_SetCandleSettings
        */
       outIdx = 0;
+      outIdx = cdlmatchinglowImplLoop1( EqualPeriodTotal, EqualTrailingIdx, Equal_avgPeriod, this.candleSettings[CandleSettingType.EQUAL.ordinal()], Equal_rangeType, endIdx, i, inClose, inHigh, inLow, inOpen, outIdx, outInteger );
+      /* All done. Indicate the output limits and return. */
+      outNBElement.value = outIdx;
+      outBegIdx.value = startIdx;
+      return RetCode.SUCCESS ;
+   }
+   private static int cdlmatchinglowImplLoop1( double EqualPeriodTotal, int EqualTrailingIdx, int Equal_avgPeriod, CandleSetting Equal, int Equal_rangeType, int endIdx, int i, double[] inClose, double[] inHigh, double[] inLow, double[] inOpen, int outIdx, int[] outInteger )
+   {
+      double Equal_factor = Equal.factor;
       do {
          if( ((inClose[i - 1] >= inOpen[i - 1]) ? 1 : -1) == -1 && /* first black */
              ((inClose[i] >= inOpen[i]) ? 1 : -1) == -1 &&         /* second black */
@@ -123,10 +132,7 @@
          i += 1;
          EqualTrailingIdx += 1;
       } while( i <= endIdx );
-      /* All done. Indicate the output limits and return. */
-      outNBElement.value = outIdx;
-      outBegIdx.value = startIdx;
-      return RetCode.SUCCESS ;
+      return outIdx;
    }
    RetCode cdlmatchinglowImpl( int startIdx,
                                int endIdx,
@@ -170,6 +176,14 @@
       }
       i = startIdx;
       outIdx = 0;
+      outIdx = cdlmatchinglowImplSLoop1( EqualPeriodTotal, EqualTrailingIdx, Equal_avgPeriod, this.candleSettings[CandleSettingType.EQUAL.ordinal()], Equal_rangeType, endIdx, i, inClose, inHigh, inLow, inOpen, outIdx, outInteger );
+      outNBElement.value = outIdx;
+      outBegIdx.value = startIdx;
+      return RetCode.SUCCESS ;
+   }
+   private static int cdlmatchinglowImplSLoop1( double EqualPeriodTotal, int EqualTrailingIdx, int Equal_avgPeriod, CandleSetting Equal, int Equal_rangeType, int endIdx, int i, float[] inClose, float[] inHigh, float[] inLow, float[] inOpen, int outIdx, int[] outInteger )
+   {
+      double Equal_factor = Equal.factor;
       do {
          if( (((double)inClose[i - 1] >= (double)inOpen[i - 1]) ? 1 : -1) == -1 && (((double)inClose[i] >= (double)inOpen[i]) ? 1 : -1) == -1 && (double)inClose[i] <= (double)inClose[i - 1] + ((Equal_factor * (((Equal_avgPeriod != 0) ? (EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType == 0) ? (Math.abs((double)inClose[i - 1] - (double)inOpen[i - 1])) : ((Equal_rangeType == 1) ? ((double)inHigh[i - 1] - (double)inLow[i - 1]) : ((Equal_rangeType == 2) ? (((double)inHigh[i - 1] - ((((double)inClose[i - 1]) >= ((double)inOpen[i - 1])) ? ((double)inClose[i - 1]) : ((double)inOpen[i - 1]))) + (((((double)inClose[i - 1]) >= ((double)inOpen[i - 1])) ? ((double)inOpen[i - 1]) : ((double)inClose[i - 1])) - (double)inLow[i - 1])) : 0.0)))) / ((Equal_rangeType == 2) ? 2.0 : 1.0)))) && (double)inClose[i] >= (double)inClose[i - 1] - ((Equal_factor * (((Equal_avgPeriod != 0) ? (EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType == 0) ? (Math.abs((double)inClose[i - 1] - (double)inOpen[i - 1])) : ((Equal_rangeType == 1) ? ((double)inHigh[i - 1] - (double)inLow[i - 1]) : ((Equal_rangeType == 2) ? (((double)inHigh[i - 1] - ((((double)inClose[i - 1]) >= ((double)inOpen[i - 1])) ? ((double)inClose[i - 1]) : ((double)inOpen[i - 1]))) + (((((double)inClose[i - 1]) >= ((double)inOpen[i - 1])) ? ((double)inOpen[i - 1]) : ((double)inClose[i - 1])) - (double)inLow[i - 1])) : 0.0)))) / ((Equal_rangeType == 2) ? 2.0 : 1.0)))) ) {
             outInteger[outIdx++] = 100;
@@ -180,9 +194,7 @@
          i += 1;
          EqualTrailingIdx += 1;
       } while( i <= endIdx );
-      outNBElement.value = outIdx;
-      outBegIdx.value = startIdx;
-      return RetCode.SUCCESS ;
+      return outIdx;
    }
    /**
     * A two-candle pattern of two consecutive black (bearish) candles with equal

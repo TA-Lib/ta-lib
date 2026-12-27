@@ -256,6 +256,11 @@ pub fn emit_rust_unpacking_from(
     out
 }
 
+/// The object holding `setting`, as a method of `Core` reads it.
+pub fn java_setting(setting: &str) -> String {
+    format!("this.candleSettings[CandleSettingType.{}.ordinal()]", pascal_to_snake_case(setting).to_uppercase())
+}
+
 /// Emit Java unpacking lines for the given candle settings.
 ///
 /// ```java
@@ -278,16 +283,10 @@ pub fn emit_java_unpacking(settings: &BTreeSet<String>, indent: usize) -> String
     let mut out = String::new();
     for setting in settings {
         // The local keeps the C spelling; only the enum member is Java-cased.
-        let member = pascal_to_snake_case(setting).to_uppercase();
-        out.push_str(&format!(
-            "{pad}int {setting}_rangeType = this.candleSettings[CandleSettingType.{member}.ordinal()].rangeType.ordinal();\n"
-        ));
-        out.push_str(&format!(
-            "{pad}int {setting}_avgPeriod = this.candleSettings[CandleSettingType.{member}.ordinal()].avgPeriod;\n"
-        ));
-        out.push_str(&format!(
-            "{pad}double {setting}_factor = this.candleSettings[CandleSettingType.{member}.ordinal()].factor;\n"
-        ));
+        let object = java_setting(setting);
+        out.push_str(&format!("{pad}int {setting}_rangeType = {object}.rangeType.ordinal();\n"));
+        out.push_str(&format!("{pad}int {setting}_avgPeriod = {object}.avgPeriod;\n"));
+        out.push_str(&format!("{pad}double {setting}_factor = {object}.factor;\n"));
     }
     out
 }

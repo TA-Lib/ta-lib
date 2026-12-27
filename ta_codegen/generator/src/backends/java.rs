@@ -2,7 +2,7 @@ use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
-use crate::candle_settings::{detect_candle_settings, emit_java_unpacking};
+use crate::candle_settings::{detect_candle_settings, emit_java_unpacking, java_setting};
 use crate::helper_registry::{hoist_block_helpers, try_inline_expr, HelperRegistry};
 use crate::ir::{
     BinOp, CircBuf, CircBufLayout, EnumDef, Expr, FuncDef, LookbackExpr, ParamType, Statement,
@@ -1225,6 +1225,7 @@ fn gen_func_inner(
 
     // Fold before anything below is derived from the body.
     let folded = cleaned(body, registry);
+    let folded = super::java_scalars::run(&folded);
     let folded = match keyed {
         Some(plan) => super::java_keyscan::rewrite(&folded, plan),
         None => folded,
@@ -1458,7 +1459,21 @@ fn gen_func_inner(
         kernel_types.remove(n);
     }
     let kernel_base = if single_precision { format!("{name}S") } else { name.clone() };
-    super::java_kernel::begin(body, &kernel_types, &kernel_base);
+    for c in &candle_used {
+        kernel_types.insert(format!("{c}_rangeType"), "int".into());
+        kernel_types.insert(format!("{c}_avgPeriod"), "int".into());
+        kernel_types.insert(format!("{c}_factor"), "double".into());
+    }
+    let settings: Vec<(String, String)> = candle_used.iter().map(|c| (c.clone(), java_setting(c))).collect();
+    let pure = |f: &str| helpers.get(f).is_some() || JAVA_CANDLE_FNS.contains(&f);
+    let outputs: HashSet<String> = func.outputs.iter().map(|o| o.name.clone()).collect();
+    let render = |s: &Statement| {
+        let at = inline_counter.get();
+        let java = render_statement_ctx(s, 6, &ctx, enums, registry, helpers);
+        inline_counter.set(at);
+        java
+    };
+    super::java_kernel::begin(body, &kernel_types, &kernel_base, &super::java_kernel::Bars { settings: &settings, outputs: &outputs, pure: &pure, render: &render });
 
     // Render body statements (skip VarDecls)
     let mut guard = match key {

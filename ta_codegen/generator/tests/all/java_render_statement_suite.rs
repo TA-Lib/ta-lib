@@ -673,3 +673,37 @@ fn java_run_kernel_only_for_a_bar_loop_holding_a_loop() {
         assert_eq!(java.contains(&format!("private static double {name}ImplRun1(")), kernel, "{name}:\n{java}");
     }
 }
+
+/// The shipped rendering: the candle helpers inline.
+fn with_helpers(name: &str) -> String {
+    let (func, enums) = load_indicator(name);
+    ta_codegen_lib::backends::java::generate(&func, &enums, common::make_registry(), common::make_helpers())
+}
+
+/// A candlestick loop leaves the body, double and float alike, only when it is
+/// too long for C2 to inline back; ADX's is as long but reads no setting.
+#[test]
+fn a_candle_loop_too_long_to_inline_is_outlined() {
+    for (name, kernel) in [("cdlpiercing", true), ("cdlengulfing", false), ("adx", false)] {
+        let java = with_helpers(name);
+        for tier in ["Impl", "ImplS"] {
+            let found = java.matches(&format!(" {name}{tier}Loop1( ")).count();
+            assert_eq!(found > 0, kernel, "{name}{tier}:\n{java}");
+        }
+    }
+}
+
+/// CDLPIERCING's two totals become locals and the count over them unrolls;
+/// CDLADVANCEBLOCK carries more totals than there are registers and keeps its
+/// arrays.
+#[test]
+fn small_arrays_become_locals_while_registers_last() {
+    let java = with_helpers("cdlpiercing");
+    let body = &java[java.find("cdlpiercingImplLoop1( double").expect("the kernel")..];
+    let body = &body[..body.find("return outIdx;").expect("its end")];
+    assert!(body.contains(", CandleSetting BodyLong, ") && body.contains("double BodyLong_factor = BodyLong.factor;"), "{body}");
+    assert!(body.contains("BodyLongPeriodTotal_1 += ") && !body.contains("totIdx") && !body.contains("BodyLongPeriodTotal["), "{body}");
+
+    let java = with_helpers("cdladvanceblock");
+    assert!(java.contains("double[] ShadowShortPeriodTotal = new double[3];"), "{java}");
+}
