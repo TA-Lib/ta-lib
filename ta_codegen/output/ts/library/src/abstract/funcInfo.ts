@@ -193,7 +193,7 @@ export class FuncInfo {
     unstableId: Exclude<FuncUnstId, typeof FuncUnstId.ALL> | undefined,
     dispatch: ReadonlyMap<string, Thunks>,
   ): FuncInfo {
-    return new FuncInfo(name, group, hint, flags, inputs, optInputs, outputs, attributes, unstableId, dispatch);
+    return new this(name, group, hint, flags, inputs, optInputs, outputs, attributes, unstableId, dispatch);
   }
 
   /**

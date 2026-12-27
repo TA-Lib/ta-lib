@@ -6,13 +6,15 @@
      stale, two `tsc` emits into an emptied library/dist (the JavaScript with
      removeComments, so only the one /*! licence notice stays; the declarations
      apart, with their TSDoc), scripts/ts_wasm_bytes.mjs for the engine's bytes
-     module, then `npm pack`. Without --allow-dirty
+     module, scripts/ts_node_bundles.mjs for dist/node/, then `npm pack`. Without --allow-dirty
      the library directory (test/ and dist/ aside) must match HEAD: a stray .ts
      under src/ compiles into dist/ and ships.
 
   2. Contents. The tarball holds exactly package.json, README.md, LICENSE and
      one .js plus one .d.ts per src/ module, a hand-written src/ .d.ts standing
-     for a module the build writes; no packed .js holds a comment but the
+     for a module the build writes, and dist/node/: the bundles `exports` names
+     and the chunks they reach, which import nothing else but enums.js and
+     runtime/, the modules every entry must share; no packed .js holds a comment but the
      licence notice opening enums.js, which imports nothing, and none a class
      static block;
      every part of a function's .d.ts keeps its TSDoc and no routed one repeats it; LICENSE and README are
@@ -59,7 +61,8 @@
      entry its package entry's names less every other function's and its
      function's other half's. Then engine.mjs: in strict mode a
      call through the default entry must run in WASM, with the bits of
-     ta-lib/js. Last, esbuild bundles four consumers for Node: through the
+     ta-lib/js. core.mjs: both Abstract API entries load from dist/node/, and a Core built through any entry, by import or by require(), is accepted
+     by every other. Last, esbuild bundles four consumers for Node: through the
      default entry, and through ta-lib/abstract alone, a routed call with no
      ready() must run in WASM with no fall-through; the metafiles of the
      ta-lib/js and ta-lib/js/abstract bundles must name no engine module, not
@@ -199,6 +202,8 @@ def pack(out_dir, allow_dirty):
         return ["the declarations' {@link}s do not all resolve; see its output above"]
     if run(["node", os.path.join(ROOT, "scripts", "ts_wasm_bytes.mjs"), LIB_DIR]).returncode:
         return ["the WASM engine's bytes module was not written; see its output above"]
+    if run(["node", os.path.join(ROOT, "scripts", "ts_node_bundles.mjs"), LIB_DIR]).returncode:
+        return ["the Abstract API entries were not bundled for Node; see its output above"]
     if run([NPM, "pack", "--pack-destination", out_dir], cwd=LIB_DIR).returncode:
         return ["npm pack failed; see its output above"]
     return []
@@ -897,12 +902,15 @@ def check_package(out_dir, ver, diff_snapshot):
     expected = {"package/package.json", *PACKED_FROM}
     for module in src_modules() + src_modules(".d.ts"):
         expected |= {"package/dist/%s.js" % module, "package/dist/%s.d.ts" % module}
+    bundled, split = node_bundles(entries)
+    expected |= bundled
     missing = sorted(expected - set(entries))
     extra = sorted(set(entries) - expected)
     if missing:
         failures.append("the tarball is missing %s" % ", ".join(missing[:20]))
     if extra:
         failures.append("the tarball carries unexpected %s" % ", ".join(extra[:20]))
+    failures += split
     if failures:
         return failures, None
 
@@ -975,9 +983,10 @@ def check_package(out_dir, ver, diff_snapshot):
     # all re-exported, and with it the engine's bytes.
     effects = [g.removeprefix("./") for g in manifest.get("sideEffects") or []]
     providers = [e for e, data in entries.items() if e.endswith(".js")
-                 and re.search(rb"^\s*provideWasmBytes\(", data, re.M)]
-    if not providers:
-        failures.append("no packed .js calls provideWasmBytes(, so the sideEffects check checked nothing")
+                 and re.search(rb"(?:^|[;}])\s*\$?provideWasmBytes\(", data, re.M)]
+    if not {"package/dist/engine/node.js", "package/dist/node/abstract.js"} <= set(providers):
+        failures.append("no provideWasmBytes( found in dist/engine/node.js or dist/node/abstract.js, "
+                        "so the sideEffects check missed them")
     unnamed = [e.removeprefix("package/") for e in providers
                if not any(re.fullmatch(side_effects_pattern(g), e.removeprefix("package/")) for g in effects)]
     if unnamed:
@@ -1015,6 +1024,31 @@ def check_package(out_dir, ver, diff_snapshot):
     return failures, (manifest, entries, tops)
 
 
+NODE_BUNDLES = ("abstract", "js-abstract")
+SHARED_MODULE = re.compile(r"enums\.js$|runtime/[^/]+\.js$")
+
+
+def node_bundles(entries):
+    """(the packed files dist/node/ should hold, [failures]). A module bundled
+    there that another entry loads by itself exists twice; for enums.js and
+    runtime/ that splits Core."""
+    reached = set()
+    for name in NODE_BUNDLES:
+        reached |= dist_closure(entries, "node/%s.js" % name)
+    bundled = {m for m in reached if m.startswith("node/")}
+    failures = []
+    stray = sorted(m for m in reached - bundled if not SHARED_MODULE.match(m))
+    if stray:
+        failures.append("dist/node/ imports modules that belong inside it: %s" % ", ".join(stray[:5]))
+    if not {"enums.js", "runtime/core.js", "runtime/wasm.js"} <= reached:
+        failures.append("dist/node/ does not import enums.js, runtime/core.js and runtime/wasm.js, so it holds copies")
+    packed = {"package/dist/" + m for m in bundled}
+    longest = max(len(line) for e in packed for line in entries[e].splitlines())
+    if longest > 5000:
+        failures.append("dist/node/ has a line of %d bytes, which Node prints whole for an uncaught error" % longest)
+    return packed, failures
+
+
 # Every entry loads it, and it imports nothing, so Metro keeps its notice.
 LICENCE_NOTICE = "package/dist/enums.js"
 
@@ -1049,7 +1083,7 @@ def dist_comment_failures(entries):
     return failures
 
 
-STATIC_BLOCK = re.compile(rb"^\s*static\s*\{", re.M)
+STATIC_BLOCK = re.compile(rb"(?:^|[;{}])\s*static\s*\{", re.M)
 
 
 def static_block_failures(entries):
@@ -1109,6 +1143,10 @@ def consume(out_dir, manifest, tops):
         if r.returncode:
             return ["engine.mjs: a strict-mode call through the default entry did not run in WASM "
                     "with the bits of ta-lib/js:\n%s%s" % (r.stdout, r.stderr.strip())]
+        print("--- %s" % r.stdout.strip().splitlines()[-1])
+        r = run(["node", "core.mjs"], cwd=work, capture=True)
+        if r.returncode:
+            return ["core.mjs: the entries do not share one Core:\n%s%s" % (r.stdout, r.stderr.strip())]
         print("--- %s" % r.stdout.strip().splitlines()[-1])
         failures = bundles(work)
         if failures:

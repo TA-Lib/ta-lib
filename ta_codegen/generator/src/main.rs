@@ -1827,6 +1827,14 @@ fn build_ts_library(root: &Path, bin_dir: &Path) -> bool {
     if !report(&bytes, true) {
         return false;
     }
+    let bundles = run_build_step(
+        "Bundling the Abstract API entries for Node into dist/node/",
+        "node",
+        std::process::Command::new("node").arg(root.join("scripts/ts_node_bundles.mjs")).arg(&lib_dir),
+    );
+    if !report(&bundles, true) {
+        return false;
+    }
     if !check_dist_comments(&lib_dir.join("dist")) {
         return false;
     }

@@ -507,7 +507,7 @@ export class FuncInfo {
     unstableId: Exclude<FuncUnstId, typeof FuncUnstId.ALL> | undefined,
     dispatch: ReadonlyMap<string, Thunks>,
   ): FuncInfo {
-    return new FuncInfo(name, group, hint, flags, inputs, optInputs, outputs, attributes, unstableId, dispatch);
+    return new this(name, group, hint, flags, inputs, optInputs, outputs, attributes, unstableId, dispatch);
   }
 
   /**
@@ -640,7 +640,7 @@ export class ParamHolder {
 
   /** @internal */
   static create(info: FuncInfo, core: Core, thunks: Thunks): ParamHolder {
-    return new ParamHolder(info, core, thunks);
+    return new this(info, core, thunks);
   }
 
   /**

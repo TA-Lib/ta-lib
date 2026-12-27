@@ -95,7 +95,7 @@ export class ParamHolder {
 
   /** @internal */
   static create(info: FuncInfo, core: Core, thunks: Thunks): ParamHolder {
-    return new ParamHolder(info, core, thunks);
+    return new this(info, core, thunks);
   }
 
   /**

@@ -43,6 +43,25 @@ That is the whole pattern. Every indicator is one function that takes:
 It returns `begIdx`, the index of the first bar that has a value, and the output arrays.
 `values` when there is one output, named arrays when there are several.
 
+## Which import to use
+
+Most projects need only `ta-lib`. The other entries load less.
+
+**Calling functions directly**
+
+| You want | Import | Without WebAssembly |
+|---|---|---|
+| Everything (supports tree shaking) | `ta-lib` | `ta-lib/js` |
+| One function, batch | `ta-lib/batch/sma` | `ta-lib/js/batch/sma` |
+| One function, streaming | `ta-lib/stream/sma` | `ta-lib/js/stream/sma` |
+
+**Abstract API: metadata and calls by name**
+
+| You want | Import | Without WebAssembly |
+|---|---|---|
+| Every function, batch | `ta-lib/abstract` | `ta-lib/js/abstract` |
+| Every function, streaming | `ta-lib/abstract/stream` | `ta-lib/js/abstract/stream` |
+
 ## Common indicators
 
 ```ts
@@ -141,6 +160,8 @@ WebAssembly, when bundle size matters more than speed, or when you want one code
 
 ## One function per import
 
+Node loads only the functions you import this way, so a program starts faster than with `ta-lib`.
+
 Metro does not tree-shake by default, so an import from `ta-lib` or `ta-lib/js` keeps every
 function in a React Native bundle. Import each function's batch or streaming half from its own
 entry instead (Metro needs package exports, on by default since React Native 0.79):
@@ -208,7 +229,8 @@ differently.
 
 - TypeScript 5.7 or later reads the types. A CommonJS TypeScript project needs 5.8 or later with
   `module: nodenext`, or 5.9 or later with `module: node20`.
-- Jest needs its ESM mode.
+- Jest needs Node's `--experimental-vm-modules` flag, for example in `NODE_OPTIONS`. A test that
+  loads `ta-lib` with `require` also needs Node 24.9 or later; on Node 22, write it as an ES module.
 - A library that depends on `ta-lib` should declare it a peer dependency, so the application holds
   one copy: a call rejects a `Core` built by another copy.
 - Versions 0.9.0 to 0.11.0 of this package name were an earlier package by another author, with
