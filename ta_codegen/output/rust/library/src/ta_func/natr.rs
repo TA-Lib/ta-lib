@@ -42,25 +42,40 @@ use super::*;
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 use super::lanes::*;
 
-/// A pass of the function's last loop, on four lanes.
+/// A pass of the function's last loop, on four lanes. A macro because
+/// `inline(always)` is not allowed beside `target_feature`, and a pass left
+/// as a call keeps its carried values in memory.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+macro_rules! lanes_pass {
+    ($c:ident, $k:ident, $x:ident, $bar:expr) => {{
+        let [prevATR] = $c;
+        let inLow = $x[0][$bar];
+        let inHigh = $x[1][$bar];
+        let inClose = $x[2][$bar];
+        let inClose_1 = $x[2][$bar - 1];
+        let v3 = sub(inHigh, inLow);
+        let v5 = abs(sub(inClose_1, inHigh));
+        let v7 = larger(v5, v3);
+        let v9 = abs(sub(inClose_1, inLow));
+        let v16 = fma($k[0], prevATR, mul($k[1], larger(v9, v7)));
+        let v23 = clear(equal(inClose, all(0.0)), mul(div(v16, inClose), all(100.0)));
+        ([v16], v23)
+    }};
+}
+
+/// Four of them.
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
 #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
 #[inline]
-fn lanes_pass(c: &mut [V4; 1], k: &[V4; 2], x: &[[V4; 8]; 3], bar: usize) -> V4 {
-    let [prevATR] = *c;
-    let inLow = x[0][bar];
-    let inHigh = x[1][bar];
-    let inClose = x[2][bar];
-    let inClose_1 = x[2][bar - 1];
-    let v3 = sub(inHigh, inLow);
-    let v5 = abs(sub(inClose_1, inHigh));
-    let v7 = larger(v5, v3);
-    let v9 = abs(sub(inClose_1, inLow));
-    let v16 = fma(k[0], prevATR, mul(k[1], larger(v9, v7)));
-    let v23 = clear(equal(inClose, all(0.0)), mul(div(v16, inClose), all(100.0)));
-    *c = [v16];
-    v23
+fn lanes_block(carried: &mut [V4; 1], k: &[V4; 2], x: &[[V4; 8]; 3]) -> [V4; 4] {
+    let c = *carried;
+    let (c, y0) = lanes_pass!(c, k, x, NEW);
+    let (c, y1) = lanes_pass!(c, k, x, NEW + 1);
+    let (c, y2) = lanes_pass!(c, k, x, NEW + 2);
+    let (c, y3) = lanes_pass!(c, k, x, NEW + 3);
+    *carried = c;
+    [y0, y1, y2, y3]
 }
 
 impl Core {
@@ -116,22 +131,167 @@ impl Core {
         }
         return Ok(0);
     }
-    /// The last loop of [`Core::natr_impl`], all passes of it, or `false`
-    /// and none of them.
+    /// [`Core::natr_impl`] with four stretches of its last loop side by side, or
+    /// `None` where that is not faster. Kept out of it: its own code must stay as
+    /// it is without.
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-    fn natr_lanes(&self, on: Lanes<'_, 3, 1, 2>) -> bool {
+    #[inline(never)]
+    fn natr_long(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        inClose: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> Option<RetCode> {
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 14;
+        } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+            return None;
+        }
+        let lookback = self.natr_lookback(optInTimePeriod).ok()?;
+        if endIdx <= startIdx.max(lookback) || endIdx - startIdx.max(lookback) <= least(warm(if optInTimePeriod > 1 { 44 * optInTimePeriod } else { 0 }, false), 9) {
+            return None;
+        }
         #[cfg(target_arch = "x86_64")]
-        return ta_lib_dispatch::dispatch_fma!(self, natr_lanes_packed, no_lanes, (on));
+        return ta_lib_dispatch::try_fma!(self, natr_long_packed, (startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal));
         #[cfg(target_arch = "aarch64")]
-        return ta_lib_dispatch::dispatch_neon!(self, natr_lanes_packed, no_lanes, (on));
+        return ta_lib_dispatch::try_neon!(self, natr_long_packed, (startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal));
     }
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
     #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
-    #[inline(never)]
-    fn natr_lanes_packed(&self, on: Lanes<'_, 3, 1, 2>) -> bool {
-        on.run(|c, k, x, bar| lanes_pass(c, k, x, bar));
-        true
+    fn natr_long_packed(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        inClose: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 14;
+        } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.natr_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inHigh.len());
+        assert!(_assertStart > endIdx || endIdx < inLow.len());
+        assert!(_assertStart > endIdx || endIdx < inClose.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut i: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut nbATR: usize = 0_usize;
+        let mut prevATR: f64 = 0.0_f64;
+        let mut periodTotal: f64 = 0.0_f64;
+        let mut tempValue: f64 = 0.0_f64;
+        let mut wAlpha: f64 = 0.0_f64;
+        let mut wBeta: f64 = 0.0_f64;
+        let mut val2: f64 = 0.0_f64;
+        let mut val3: f64 = 0.0_f64;
+        let mut greatest: f64 = 0.0_f64;
+        let mut tempCY: f64 = 0.0_f64;
+        let mut tempLT: f64 = 0.0_f64;
+        let mut tempHT: f64 = 0.0_f64;
+        *outBegIdx = 0;
+        *outNBElement = 0;
+        lookbackTotal = self.natr_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        if startIdx > endIdx {
+            return RetCode::Success;
+        }
+        let inHigh = &inHigh[..=endIdx];
+        let inLow = &inLow[..=endIdx];
+        let inClose = &inClose[..=endIdx];
+        wBeta = settled!(((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64));
+        wAlpha = 1.0 - wBeta;
+        today = startIdx - lookbackTotal + 1;
+        periodTotal = 0.0;
+        i = optInTimePeriod as usize;
+        if i > 0 {
+            let _wn: usize = i;
+            let _w0 = &inClose[today - 1..][.._wn];
+            let _w1 = &inHigh[today - 1 + 1..][.._wn];
+            let _w2 = &inLow[today - 1 + 1..][.._wn];
+            for _wk in 0.._wn {
+                tempLT = _w2[_wk];
+                tempHT = _w1[_wk];
+                tempCY = _w0[_wk];
+                greatest = tempHT - tempLT;
+                val2 = (tempCY - tempHT).abs();
+                greatest = c_max(val2, greatest);
+                val3 = (tempCY - tempLT).abs();
+                greatest = c_max(val3, greatest);
+                periodTotal += greatest;
+                today += 1;
+            }
+        }
+        prevATR = periodTotal / (optInTimePeriod as f64);
+        i = lookbackTotal - (optInTimePeriod as usize);
+        carry!(let prevATR_c = prevATR);
+        if i != 0 {
+            let _wn: usize = i;
+            let _w0 = &inClose[today - 1..][.._wn];
+            let _w1 = &inHigh[today - 1 + 1..][.._wn];
+            let _w2 = &inLow[today - 1 + 1..][.._wn];
+            for _wk in 0.._wn {
+                tempLT = _w2[_wk];
+                tempHT = _w1[_wk];
+                tempCY = _w0[_wk];
+                greatest = tempHT - tempLT;
+                val2 = (tempCY - tempHT).abs();
+                greatest = c_max(val2, greatest);
+                val3 = (tempCY - tempLT).abs();
+                greatest = c_max(val3, greatest);
+                prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
+                today += 1;
+            }
+        }
+        outIdx = 1;
+        tempValue = inClose[startIdx];
+        if tempValue != 0.0 {
+            outReal[0] = prevATR / tempValue * 100.0;
+        } else {
+            outReal[0] = 0.0;
+        }
+        nbATR = endIdx - startIdx + 1;
+        let bars = (nbATR - 1) as usize;
+        let warm = warm(if optInTimePeriod > 1 { 44 * optInTimePeriod } else { 0 }, false);
+        Lanes {
+            bars,
+            warm,
+            least: least(warm, 9),
+            inputs: [&inLow[today..], &inHigh[today..], &inClose[today..]],
+            before: [[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [inClose[today - 1], 0.0, 0.0, 0.0]],
+            carried: [prevATR],
+            fixed: [wBeta, wAlpha],
+            out: &mut outReal[outIdx..],
+        }
+        .run(|c, k, x| lanes_block(c, k, x));
+        outIdx += bars;
+        *outBegIdx = startIdx;
+        *outNBElement = outIdx;
+        return RetCode::Success;
     }
     /// C-shaped body behind [`Core::natr`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
@@ -148,6 +308,12 @@ impl Core {
         outNBElement: &mut usize,
         outReal: &mut [f64],
     ) -> RetCode {
+        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+        if endIdx.saturating_sub(startIdx) >= LEAST {
+            if let Some(retCode) = self.natr_long(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal) {
+                return retCode;
+            }
+        }
         #[cfg(target_arch = "x86_64")]
         return ta_lib_dispatch::dispatch_fma!(self, natr_impl_fma, natr_impl_scalar, (startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal));
         #[cfg(not(target_arch = "x86_64"))]
@@ -347,54 +513,27 @@ impl Core {
         }
         // Now do the number of requested NATR.
         nbATR = endIdx - startIdx + 1;
-        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-        let laned = {
-            let bars = if nbATR > 1 { (nbATR - 1) as usize } else { 0 };
-            let warm = (((if optInTimePeriod > 1 { 44 * optInTimePeriod } else { 0 }) + 7) & !3) as usize;
-            let least = (9 * (warm / 2)).max(256);
-            if bars >= least && self.natr_lanes(Lanes {
-                bars,
-                warm,
-                least,
-                inputs: [&inLow[today..], &inHigh[today..], &inClose[today..]],
-                before: [[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [inClose[today - 1], 0.0, 0.0, 0.0]],
-                carried: [prevATR],
-                fixed: [wBeta, wAlpha],
-                out: &mut outReal[outIdx..],
-            }) {
-                nbATR -= bars;
-                outIdx += bars;
-                today += bars;
-                true
+        carry!(let prevATR_c = prevATR);
+        while { nbATR = nbATR.wrapping_sub(1); nbATR } != 0 {
+            // Find the greatest of the 3 values.
+            tempLT = inLow[today];
+            tempHT = inHigh[today];
+            tempCY = inClose[today - 1];
+            greatest = tempHT - tempLT;
+            // val1
+            val2 = (tempCY - tempHT).abs();
+            greatest = c_max(val2, greatest);
+            val3 = (tempCY - tempLT).abs();
+            greatest = c_max(val3, greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
+            tempValue = inClose[today];
+            if tempValue != 0.0 {
+                outReal[outIdx] = prevATR / tempValue * 100.0;
             } else {
-                false
+                outReal[outIdx] = 0.0;
             }
-        };
-        #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-        let laned = false;
-        if !laned {
-            carry!(let prevATR_c = prevATR);
-            while { nbATR = nbATR.wrapping_sub(1); nbATR } != 0 {
-                // Find the greatest of the 3 values.
-                tempLT = inLow[today];
-                tempHT = inHigh[today];
-                tempCY = inClose[today - 1];
-                greatest = tempHT - tempLT;
-                // val1
-                val2 = (tempCY - tempHT).abs();
-                greatest = c_max(val2, greatest);
-                val3 = (tempCY - tempLT).abs();
-                greatest = c_max(val3, greatest);
-                prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
-                tempValue = inClose[today];
-                if tempValue != 0.0 {
-                    outReal[outIdx] = prevATR / tempValue * 100.0;
-                } else {
-                    outReal[outIdx] = 0.0;
-                }
-                outIdx += 1;
-                today += 1;
-            }
+            outIdx += 1;
+            today += 1;
         }
         *outBegIdx = startIdx;
         *outNBElement = outIdx;

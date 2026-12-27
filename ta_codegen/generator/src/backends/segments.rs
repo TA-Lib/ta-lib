@@ -9,9 +9,10 @@
 //! values are the loop's own by construction, never by the warm-up being long
 //! enough.
 //!
-//! The kernel does the whole range or none of it, and the loop stays in the
-//! `else` branch, where no value the kernel produced can reach it: compilers
-//! turned its branches into slower selects when one could.
+//! The kernel does the whole last loop, in a copy of the function made for it.
+//! The function itself only asks, on the way in, whether the copy is faster:
+//! compilers turned its branches into slower selects, or unpaired its totals,
+//! when one of the loop's values had any other use.
 //!
 //! Every loop this cannot prove it reads completely is declined, and declining
 //! is always right.
@@ -31,10 +32,6 @@ use crate::streaming::{names_read, rewrite_expr, walk_expr, walk_stmt_exprs};
 /// seams, never a value.
 const EFOLDS: i64 = 44;
 const DIGITS: i64 = 19;
-/// How many times that for a filter that also carries the bar before last: its
-/// two values must agree at once, and the last bits of a difference live on.
-const DELAYED: i64 = 2;
-
 /// Bars a pass may look back at an input; the block holds four.
 const MAX_BACK: usize = 4;
 
@@ -147,8 +144,11 @@ pub struct Plan {
     /// Whether the loop makes a pass at all, and then how many.
     pub guard: Expr,
     pub trip: Expr,
-    /// Bars two starts of the filter need to reach the same bits.
+    /// Bars after which no bit of a start is left.
     pub warm: Expr,
+    /// Whether the filter also carries the bar before last. Its two values must
+    /// agree at once, which takes longer than `warm`: see `ta_lanes_warm`.
+    pub delayed: bool,
     /// What moves by one per pass, and which way.
     pub steps: Vec<(String, i64)>,
     pub inputs: Vec<Stream>,
@@ -163,7 +163,7 @@ pub struct Plan {
 
 /// The bars the function's own lookback lets its start fade over, at the
 /// e-folds that leave no bit of it.
-pub fn warm_up(func: &FuncDef, helpers: &HelperRegistry, times: i64) -> Option<Expr> {
+pub fn warm_up(func: &FuncDef, helpers: &HelperRegistry) -> Option<Expr> {
     let Some(LookbackExpr::Code(code)) = &func.lookback else { return None };
     let mut counts: Vec<Expr> = Vec::new();
     for s in code {
@@ -172,7 +172,7 @@ pub fn warm_up(func: &FuncDef, helpers: &HelperRegistry, times: i64) -> Option<E
                 if let Expr::FuncCall(name, args) = e {
                     if matches!(SpecialBuiltin::from_name(name), Some(SpecialBuiltin::UnstablePeriod)) {
                         // `TA_UNSTABLE(id, 0)` is the arm of a period that smooths nothing.
-                        counts.extend(unstable_count_at(args, times * DIGITS, times * EFOLDS).filter(|c| *c != Expr::IntLiteral(0)));
+                        counts.extend(unstable_count_at(args, DIGITS, EFOLDS).filter(|c| *c != Expr::IntLiteral(0)));
                     }
                 }
             });
@@ -497,7 +497,7 @@ impl Lower<'_> {
 /// The last loop of `body` as a [`Plan`], or `None` to leave it as written.
 /// `body` is the batch body the backend renders, helpers not yet inlined.
 pub fn plan(func: &FuncDef, body: &[Statement], sets: &FmaVarSets, helpers: &HelperRegistry) -> Option<Plan> {
-    warm_up(func, helpers, 1)?;
+    let warm = warm_up(func, helpers)?;
     let at = body.iter().rposition(|s| matches!(s, Statement::While { .. }))?;
     let Statement::While { condition, body: pass } = &body[at] else { return None };
     let index = |n: &str| sets.index_vars.contains(n) || !sets.real_vars.contains(n);
@@ -566,8 +566,21 @@ pub fn plan(func: &FuncDef, body: &[Statement], sets: &FmaVarSets, helpers: &Hel
         k += 1;
     }
     let delayed = next.iter().enumerate().any(|(k, i)| matches!(l.ops[*i], Op::Carried(j) if j != k));
-    let warm = warm_up(func, helpers, if delayed { DELAYED } else { 1 })?;
-    finish(l, warm, at, &form, steps, outputs, results, &next, &body[at + 1..])
+    if l.carried.iter().any(|c| matches!(c, Slot::LastOutput(_))) && !wrote_one(&body[..at], &outputs[0]) {
+        return None;
+    }
+    finish(l, warm, delayed, at, &form, steps, outputs, results, &next, &body[at + 1..])
+}
+
+/// Whether the output has an element before the one the first pass writes.
+fn wrote_one(before: &[Statement], out: &Stream) -> bool {
+    let sets = |s: &Statement| matches!(s, Statement::Assign { target: Expr::Var(n), .. } if *n == out.cursor);
+    let Some(k) = before.iter().rposition(|s| stmt_names(s).contains(&out.cursor)) else { return false };
+    sets(&before[k]) && matches!(&before[k], Statement::Assign { value: Expr::IntLiteral(v), .. } if v + out.offset >= 1)
+}
+
+fn stmt_names(s: &Statement) -> BTreeSet<String> {
+    super::local_init::names_in(std::slice::from_ref(s))
 }
 
 /// Number the inputs, turn copies of a bar into reads of it, and keep only what
@@ -576,6 +589,7 @@ pub fn plan(func: &FuncDef, body: &[Statement], sets: &FmaVarSets, helpers: &Hel
 fn finish(
     l: Lower,
     warm: Expr,
+    delayed: bool,
     at: usize,
     form: &Form,
     steps: BTreeMap<String, i64>,
@@ -695,6 +709,7 @@ fn finish(
         guard: form.guard.clone(),
         trip: form.trip.clone(),
         warm,
+        delayed,
         steps: steps.into_iter().collect(),
         inputs,
         outputs,
@@ -738,6 +753,22 @@ pub fn nest(plan: &Plan, write: &dyn Fn(&Op, &dyn Fn(Id) -> String) -> String) -
 }
 
 impl Plan {
+    /// The locals of the function the kernel's call reads or moves.
+    pub fn locals(&self) -> BTreeSet<String> {
+        let mut names: BTreeSet<String> = self.steps.iter().map(|(n, _)| n.clone()).collect();
+        names.extend(self.inputs.iter().chain(&self.outputs).map(|s| s.cursor.clone()));
+        names.extend(self.copies.iter().map(|c| c.local.clone()));
+        names.extend(self.carried.iter().filter_map(|c| if let Slot::Local(n) = &c.slot { Some(n.clone()) } else { None }));
+        for e in self.invariants.iter().chain([&self.trip, &self.guard]) {
+            walk_expr(e, &mut |e| {
+                if let Expr::Var(n) = e {
+                    names.insert(n.clone());
+                }
+            });
+        }
+        names
+    }
+
     /// The name of an input's bar `back` before the newest, in a step.
     pub fn input_name(&self, k: usize, back: usize) -> String {
         let name = &self.inputs[k].array;
@@ -760,8 +791,8 @@ impl Plan {
     }
 }
 
-/// Bars below which the kernel would be slower than the loop, in halves of
-/// [`Plan::warm`]: half as many again as the estimated break-even. The estimate
+/// Bars below which the kernel would be slower than the loop, in halves of its
+/// warm-up: half as many again as the estimated break-even. The estimate
 /// was fitted on the CPU with the narrowest vectors (Apple M2: two doubles,
 /// four pipes), where it is the latest.
 #[must_use]

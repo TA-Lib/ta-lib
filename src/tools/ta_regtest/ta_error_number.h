@@ -707,6 +707,11 @@ typedef enum
   TA_MAVP_RESUM_OPEN_REACH     = 1768,
   /* (#690) A server did not Peek before each Update it was asked to. */
   TA_RIDE_PEEK_VACUOUS         = 1769,
+  /* (#748) test_lanes.c: a long call differs from the same call bar by bar, in
+   * its range or in a value; or too few functions were compared. */
+  TA_LANES_RANGE               = 1770,
+  TA_LANES_BITS                = 1771,
+  TA_LANES_VACUOUS             = 1772,
 
   /* Error code related to bug fix documentented on SourceForge. */
   TA_TEST_FAIL_BUG1359452_1  = 2000,

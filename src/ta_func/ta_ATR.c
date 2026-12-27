@@ -71,12 +71,11 @@ TA_LANES_INLINE TA_V4 TA_ATR_LaneStep( TA_V4 c[1], const TA_V4 k[2], TA_V4 inLow
    return v16;
 }
 
-/* The last loop of TA_ATR, all nbBar passes of it: four stretches side by side.
+/* The last loop of TA_ATR, nbBar passes: four stretches side by side while they last.
  * c<n>: what the pass before left. b<n>: the bars before the first.
  */
 TA_LANES_TARGET static void TA_ATR_Lanes( int nbBar,
                                           int warm,
-                                          int least,
                                           const double *inLow,
                                           const double *inHigh,
                                           const double *inClose,
@@ -86,6 +85,7 @@ TA_LANES_TARGET static void TA_ATR_Lanes( int nbBar,
                                           double k1 )
 {
    const TA_V4 k[2] = { ta_v4_all( k0 ), ta_v4_all( k1 ) };
+   const int least = ta_lanes_least( warm, 8 );
    TA_V4 c[1];
    int done = 0;
 
@@ -159,6 +159,114 @@ TA_LANES_TARGET static void TA_ATR_Lanes( int nbBar,
       inClose++;
    }
 }
+
+/* Whether TA_ATR_Long gives what TA_ATR does, and sooner. */
+TA_LANES_NOINLINE static int TA_ATR_IsLong( int startIdx, int endIdx, const double inLow[], const double inHigh[], const double inClose[], int optInTimePeriod, const double outReal[] )
+{
+   const int lookback = TA_ATR_Lookback( optInTimePeriod );
+   return endIdx - max( startIdx, lookback ) > ta_lanes_least( ta_lanes_warm( (optInTimePeriod > 1) ? (44 * (2 * optInTimePeriod - 1) + 1) / 2 : 0, 0 ), 8 ) &&
+          TA_LANES_AVAILABLE &&
+          ta_lanes_apart( inLow, outReal, endIdx+1 ) &&
+          ta_lanes_apart( inHigh, outReal, endIdx+1 ) &&
+          ta_lanes_apart( inClose, outReal, endIdx+1 );
+}
+
+TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_ATR_Long( int    startIdx,
+                                                                 int    endIdx,
+                                                                 const double inHigh[],
+                                                                 const double inLow[],
+                                                                 const double inClose[],
+                                                                 int optInTimePeriod,
+                                                                 int          *outBegIdx,
+                                                                 int          *outNBElement,
+                                                                 double        outReal[] )
+{
+   int i;
+   int outIdx;
+   int today;
+   int lookbackTotal;
+   int nbATR;
+   double prevATR;
+   double periodTotal;
+   double wAlpha;
+   double wBeta;
+   double val2;
+   double val3;
+   double greatest;
+   double tempCY;
+   double tempLT;
+   double tempHT;
+   int nbBar;
+
+   *outBegIdx= 0;
+   *outNBElement= 0;
+   lookbackTotal = TA_ATR_Lookback(optInTimePeriod);
+   if( startIdx < lookbackTotal )
+   {
+      startIdx = lookbackTotal;
+   }
+   if( startIdx > endIdx )
+   {
+      return TA_SUCCESS;
+   }
+   wBeta = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
+   wAlpha = 1.0 - wBeta;
+   today = startIdx - lookbackTotal + 1;
+   periodTotal = 0.0;
+   i = optInTimePeriod;
+   while( i-- > 0 )
+   {
+      tempLT = inLow[today];
+      tempHT = inHigh[today];
+      tempCY = inClose[today - 1];
+      greatest = tempHT - tempLT;
+      val2 = fabs(tempCY - tempHT);
+      if( val2 > greatest )
+      {
+         greatest = val2;
+      }
+      val3 = fabs(tempCY - tempLT);
+      if( val3 > greatest )
+      {
+         greatest = val3;
+      }
+      periodTotal += greatest;
+      today += 1;
+   }
+   prevATR = periodTotal / optInTimePeriod;
+   i = lookbackTotal - optInTimePeriod;
+   while( i != 0 )
+   {
+      tempLT = inLow[today];
+      tempHT = inHigh[today];
+      tempCY = inClose[today - 1];
+      greatest = tempHT - tempLT;
+      val2 = fabs(tempCY - tempHT);
+      if( val2 > greatest )
+      {
+         greatest = val2;
+      }
+      val3 = fabs(tempCY - tempLT);
+      if( val3 > greatest )
+      {
+         greatest = val3;
+      }
+      prevATR = fma(wBeta, prevATR, wAlpha * greatest);
+      today += 1;
+      i -= 1;
+   }
+   outIdx = 1;
+   outReal[0] = prevATR;
+   nbATR = endIdx - startIdx + 1;
+   nbBar = (int)(nbATR - 1);
+   TA_ATR_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? (44 * (2 * optInTimePeriod - 1) + 1) / 2 : 0, 0 ), &inLow[today], &inHigh[today], &inClose[today-1], &outReal[outIdx], prevATR, wBeta, wAlpha );
+   nbATR -= nbBar;
+   outIdx += nbBar;
+   today += nbBar;
+   *outBegIdx= startIdx;
+   *outNBElement= outIdx;
+   return TA_SUCCESS;
+}
 #endif
 
 TA_FMA_MULTIVERSION
@@ -187,9 +295,6 @@ TA_LIB_API TA_RetCode TA_ATR( int    startIdx,
    double tempCY;
    double tempLT;
    double tempHT;
-#if TA_LANES
-   int nbBar, warm, least;
-#endif
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -210,6 +315,11 @@ TA_LIB_API TA_RetCode TA_ATR( int    startIdx,
       return TA_BAD_PARAM;
    if( !outReal )
       return TA_BAD_PARAM;
+
+#if TA_LANES
+   if( endIdx - startIdx >= TA_LANES_LEAST && TA_ATR_IsLong( startIdx, endIdx, inLow, inHigh, inClose, optInTimePeriod, outReal ) )
+      return TA_ATR_Long( startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal );
+#endif
 
    /* Average True Range is the greatest of the following:
     *
@@ -325,23 +435,6 @@ TA_LIB_API TA_RetCode TA_ATR( int    startIdx,
    outReal[0] = prevATR;
    /* Now do the number of requested ATR. */
    nbATR = endIdx - startIdx + 1;
-#if TA_LANES
-   nbBar = (int)(nbATR - 1);
-   warm = (((optInTimePeriod > 1) ? (44 * (2 * optInTimePeriod - 1) + 1) / 2 : 0) + 7) & ~3;
-   least = max( 4*warm, 256 );
-   if( nbBar >= least &&
-       TA_LANES_AVAILABLE &&
-       ta_lanes_apart( &inLow[today], &outReal[outIdx], nbBar ) &&
-       ta_lanes_apart( &inHigh[today], &outReal[outIdx], nbBar ) &&
-       ta_lanes_apart( &inClose[today-1], &outReal[outIdx], nbBar ) )
-   {
-      TA_ATR_Lanes( nbBar, warm, least, &inLow[today], &inHigh[today], &inClose[today-1], &outReal[outIdx], prevATR, wBeta, wAlpha );
-      nbATR -= nbBar;
-      outIdx += nbBar;
-      today += nbBar;
-   }
-   else
-#endif
    while( --nbATR != 0 )
    {
       /* Find the greatest of the 3 values. */

@@ -1,7 +1,7 @@
 //! The C rendering of a [`segments::Plan`], over `ta_lanes.h`.
 
 use super::segments::{least, nest, Op, Plan, Slot, Stream};
-use crate::ir::Expr;
+use crate::ir::{Expr, FuncDef};
 
 /// `TA_<NAME>_LaneStep`: the pass of the loop as arithmetic on four bars.
 fn step(name: &str, plan: &Plan) -> String {
@@ -53,13 +53,17 @@ fn step(name: &str, plan: &Plan) -> String {
     out
 }
 
-/// `TA_<NAME>_LaneStep` and `TA_<NAME>_Lanes`, to go above the function.
-pub(crate) fn kernel(name: &str, plan: &Plan) -> String {
-    let mut out = String::from("#if TA_LANES\n");
-    out.push_str(&step(name, plan));
+/// What goes above the function, `long` being the text of `TA_<NAME>_Long`.
+pub(crate) fn above(func: &FuncDef, plan: &Plan, expr: &dyn Fn(&Expr) -> String, long: &str) -> String {
+    format!("#if TA_LANES\n{}{}{}\n#endif\n\n", kernel(&func.name, plan), is_long(func, plan, expr), long.trim_end())
+}
+
+/// `TA_<NAME>_LaneStep` and `TA_<NAME>_Lanes`.
+fn kernel(name: &str, plan: &Plan) -> String {
+    let mut out = step(name, plan);
     let nc = plan.carried.len();
     let before = plan.before();
-    let mut params = vec!["int nbBar".to_string(), "int warm".to_string(), "int least".to_string()];
+    let mut params = vec!["int nbBar".to_string(), "int warm".to_string()];
     params.extend(plan.inputs.iter().map(|s| format!("const double *{}", s.array)));
     params.push(format!("double *{}", plan.outputs[0].array));
     params.extend((0..nc).map(|k| format!("double c{k}")));
@@ -68,7 +72,7 @@ pub(crate) fn kernel(name: &str, plan: &Plan) -> String {
     let head = format!("TA_LANES_TARGET static void TA_{name}_Lanes( ");
     let wrap = format!(",\n{}", " ".repeat(head.len()));
     out.push_str(&format!(
-        "/* The last loop of TA_{name}, all nbBar passes of it: four stretches side by side.\n\
+        "/* The last loop of TA_{name}, nbBar passes: four stretches side by side while they last.\n\
         \x20* c<n>: what the pass before left. b<n>: the bars before the first.\n\
         \x20*/\n{head}{} )\n{{\n",
         params.join(&wrap)
@@ -77,7 +81,7 @@ pub(crate) fn kernel(name: &str, plan: &Plan) -> String {
         let ks: Vec<String> = (0..plan.invariants.len()).map(|k| format!("ta_v4_all( k{k} )")).collect();
         out.push_str(&format!("   const TA_V4 k[{}] = {{ {} }};\n", ks.len(), ks.join(", ")));
     }
-    out.push_str(&format!("   TA_V4 c[{nc}];\n   int done = 0;\n\n   while( nbBar - done >= least )\n   {{\n"));
+    out.push_str(&format!("   const int least = ta_lanes_least( warm, {} );\n   TA_V4 c[{nc}];\n   int done = 0;\n\n   while( nbBar - done >= least )\n   {{\n", least(plan)));
     out.push_str("      /* Lane 0 goes on from the bar before; a later one starts warm bars early, from zero. */\n");
     out.push_str("      const int len = ((nbBar - done - warm) / 4) & ~3;\n");
     out.push_str(&format!("      double start[{nc}][4], end[{nc}][4];\n"));
@@ -161,7 +165,7 @@ pub(crate) fn kernel(name: &str, plan: &Plan) -> String {
     for s in &plan.inputs {
         out.push_str(&format!("      {}++;\n", s.array));
     }
-    out.push_str("   }\n}\n#endif\n\n");
+    out.push_str("   }\n}\n\n");
     out
 }
 
@@ -181,21 +185,56 @@ fn element(s: &Stream, back: usize) -> String {
     }
 }
 
-/// The locals [`call`] uses, for the top of the function.
-pub(crate) const LOCALS: &str = "#if TA_LANES\n   int nbBar, warm, least;\n#endif\n";
+/// The arguments of `TA_<NAME>_IsLong`, with their types when it is declared.
+fn is_long_args(func: &FuncDef, plan: &Plan, typed: bool) -> String {
+    let t = |ty: &str, name: &str| if typed { format!("{ty} {name}") } else { name.to_string() };
+    let mut v = vec![t("int", "startIdx"), t("int", "endIdx")];
+    v.extend(plan.inputs.iter().map(|s| t("const double", &if typed { format!("{}[]", s.array) } else { s.array.clone() })));
+    v.extend(func.optional_inputs.iter().map(|o| t(&super::c::c_opt_param_type(&o.param_type), &o.name)));
+    v.extend(plan.outputs.iter().map(|s| t("const double", &if typed { format!("{}[]", s.array) } else { s.array.clone() })));
+    v.join(", ")
+}
 
-/// The call, to go right before the loop, which it makes the other branch.
-/// `expr` renders a value of the function's body.
-pub(crate) fn call(name: &str, plan: &Plan, expr: &dyn Fn(&Expr) -> String) -> String {
-    let halves = least(plan);
-    let out = &plan.outputs[0];
-    let mut tests = vec!["nbBar >= least".to_string(), "TA_LANES_AVAILABLE".to_string()];
-    if plan.carried.iter().any(|c| matches!(c.slot, Slot::LastOutput(_))) {
-        tests.push(format!("{} >= {}", out.cursor, 1 - out.offset));
-    }
+fn warm(plan: &Plan, expr: &dyn Fn(&Expr) -> String) -> String {
+    format!("ta_lanes_warm( {}, {} )", expr(&plan.warm), i32::from(plan.delayed))
+}
+
+/// `TA_<NAME>_IsLong`.
+fn is_long(func: &FuncDef, plan: &Plan, expr: &dyn Fn(&Expr) -> String) -> String {
+    let name = &func.name;
+    let opts: Vec<&str> = func.optional_inputs.iter().map(|o| o.name.as_str()).collect();
+    let mut tests = vec![format!("endIdx - max( startIdx, lookback ) > ta_lanes_least( {}, {} )", warm(plan, expr), least(plan)), "TA_LANES_AVAILABLE".to_string()];
     // In place, a lane would read what the one before it wrote.
-    tests.extend(plan.inputs.iter().map(|s| format!("ta_lanes_apart( &{}, &{}, nbBar )", element(s, 0), element(out, 0))));
-    let mut args = vec!["nbBar".to_string(), "warm".into(), "least".into()];
+    tests.extend(plan.inputs.iter().map(|s| format!("ta_lanes_apart( {}, {}, endIdx+1 )", s.array, plan.outputs[0].array)));
+    format!(
+        "/* Whether TA_{name}_Long gives what TA_{name} does, and sooner. */\n\
+        TA_LANES_NOINLINE static int TA_{name}_IsLong( {} )\n{{\n   const int lookback = TA_{name}_Lookback( {} );\n   return {};\n}}\n\n",
+        is_long_args(func, plan, true),
+        opts.join(", "),
+        tests.join(" &&\n          ")
+    )
+}
+
+/// The way into `TA_<NAME>_Long`, for the function's top.
+pub(crate) fn enter(func: &FuncDef, plan: &Plan) -> String {
+    let mut args = vec!["startIdx", "endIdx"];
+    args.extend(func.inputs.iter().map(|i| i.name.as_str()));
+    args.extend(func.optional_inputs.iter().map(|o| o.name.as_str()));
+    args.extend(["outBegIdx", "outNBElement"]);
+    args.extend(func.outputs.iter().map(|o| o.name.as_str()));
+    format!(
+        "#if TA_LANES\n   if( endIdx - startIdx >= TA_LANES_LEAST && TA_{0}_IsLong( {1} ) )\n      return TA_{0}_Long( {2} );\n#endif\n\n",
+        func.name,
+        is_long_args(func, plan, false),
+        args.join(", ")
+    )
+}
+
+/// The kernel's call, in the loop's place. `expr` renders a value of the
+/// function's body.
+pub(crate) fn call(name: &str, plan: &Plan, expr: &dyn Fn(&Expr) -> String) -> String {
+    let out = &plan.outputs[0];
+    let mut args = vec!["nbBar".to_string(), warm(plan, expr)];
     args.extend(plan.inputs.iter().chain(&plan.outputs).map(|s| format!("&{}", element(s, 0))));
     args.extend(plan.carried.iter().map(|c| match &c.slot {
         Slot::Local(n) => n.clone(),
@@ -203,19 +242,9 @@ pub(crate) fn call(name: &str, plan: &Plan, expr: &dyn Fn(&Expr) -> String) -> S
     }));
     args.extend(plan.before().iter().map(|(k, b, held)| held.map_or_else(|| element(&plan.inputs[*k], *b), str::to_string)));
     args.extend(plan.invariants.iter().map(expr));
-    let mut s = String::from("#if TA_LANES\n");
-    s.push_str(&format!("   nbBar = (int)({});\n", expr(&plan.trip)));
-    s.push_str(&format!("   warm = ({} + 7) & ~3;\n", wrapped(expr(&plan.warm))));
-    s.push_str(&format!("   least = max( {}, 256 );\n", if halves % 2 == 0 { format!("{}*warm", halves / 2) } else { format!("{halves}*(warm/2)") }));
-    s.push_str(&format!("   if( {} )\n   {{\n", tests.join(" &&\n       ")));
-    s.push_str(&format!("      TA_{name}_Lanes( {} );\n", args.join(", ")));
+    let mut s = format!("   nbBar = (int)({});\n   TA_{name}_Lanes( {} );\n", expr(&plan.trip), args.join(", "));
     for (v, by) in &plan.steps {
-        s.push_str(&format!("      {v} {} nbBar;\n", if *by > 0 { "+=" } else { "-=" }));
+        s.push_str(&format!("   {v} {} nbBar;\n", if *by > 0 { "+=" } else { "-=" }));
     }
-    s.push_str("   }\n   else\n#endif\n");
     s
-}
-
-fn wrapped(e: String) -> String {
-    if e.contains(' ') { format!("({e})") } else { e }
 }

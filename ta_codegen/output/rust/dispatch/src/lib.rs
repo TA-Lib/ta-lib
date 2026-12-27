@@ -31,17 +31,46 @@ macro_rules! dispatch_fma {
     };
 }
 
-/// The same on AArch64, for a kernel whose only `#[target_feature]`
-/// requirement is `neon`.
+/// `Some` of the call to a clone whose only `#[target_feature]` requirement is
+/// `fma`, or `None` where the CPU has none.
 #[macro_export]
-macro_rules! dispatch_neon {
-    ($core:expr, $neon:ident, $plain:ident, ( $($arg:expr),* $(,)? )) => {
+macro_rules! try_fma {
+    ($core:expr, $fma:ident, ( $($arg:expr),* $(,)? )) => {
+        if std::arch::is_x86_feature_detected!("fma") {
+            // SAFETY: $fma's only target_feature requirement is "fma", proven
+            // present on this CPU by the guard above.
+            Some(unsafe { $core.$fma($($arg),*) })
+        } else {
+            None
+        }
+    };
+}
+
+/// The same on AArch64, where the only requirement is `neon`.
+#[macro_export]
+macro_rules! try_neon {
+    ($core:expr, $neon:ident, ( $($arg:expr),* $(,)? )) => {
         if std::arch::is_aarch64_feature_detected!("neon") {
             // SAFETY: $neon's only target_feature requirement is "neon", proven
             // present on this CPU by the guard above.
-            unsafe { $core.$neon($($arg),*) }
+            Some(unsafe { $core.$neon($($arg),*) })
         } else {
-            $core.$plain($($arg),*)
+            None
         }
     };
+}
+
+/// Writes four values at once, where `Cell::set` for each leaves LLVM with two
+/// writes of two.
+///
+/// # Safety
+///
+/// The CPU must have AVX, which the compiler asks of the caller.
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx")]
+#[inline]
+pub fn store(to: &[core::cell::Cell<f64>; 4], values: core::arch::x86_64::__m256d) {
+    // SAFETY: `to` is four consecutive doubles, writable through their cells,
+    // and the instruction needs no alignment.
+    unsafe { core::arch::x86_64::_mm256_storeu_pd(to.as_ptr().cast::<f64>().cast_mut(), values) }
 }

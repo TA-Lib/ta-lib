@@ -55,12 +55,11 @@ TA_LANES_INLINE TA_V4 TA_RMA_LaneStep( TA_V4 c[1], const TA_V4 k[2], TA_V4 inRea
    return v5;
 }
 
-/* The last loop of TA_RMA, all nbBar passes of it: four stretches side by side.
+/* The last loop of TA_RMA, nbBar passes: four stretches side by side while they last.
  * c<n>: what the pass before left. b<n>: the bars before the first.
  */
 TA_LANES_TARGET static void TA_RMA_Lanes( int nbBar,
                                           int warm,
-                                          int least,
                                           const double *inReal,
                                           double *outReal,
                                           double c0,
@@ -68,6 +67,7 @@ TA_LANES_TARGET static void TA_RMA_Lanes( int nbBar,
                                           double k1 )
 {
    const TA_V4 k[2] = { ta_v4_all( k0 ), ta_v4_all( k1 ) };
+   const int least = ta_lanes_least( warm, 3 );
    TA_V4 c[1];
    int done = 0;
 
@@ -125,6 +125,76 @@ TA_LANES_TARGET static void TA_RMA_Lanes( int nbBar,
       inReal++;
    }
 }
+
+/* Whether TA_RMA_Long gives what TA_RMA does, and sooner. */
+TA_LANES_NOINLINE static int TA_RMA_IsLong( int startIdx, int endIdx, const double inReal[], int optInTimePeriod, const double outReal[] )
+{
+   const int lookback = TA_RMA_Lookback( optInTimePeriod );
+   return endIdx - max( startIdx, lookback ) > ta_lanes_least( ta_lanes_warm( (optInTimePeriod > 1) ? (44 * (2 * optInTimePeriod - 1) + 1) / 2 : 0, 0 ), 3 ) &&
+          TA_LANES_AVAILABLE &&
+          ta_lanes_apart( inReal, outReal, endIdx+1 );
+}
+
+TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_RMA_Long( int    startIdx,
+                                                                 int    endIdx,
+                                                                 const double inReal[],
+                                                                 int optInTimePeriod,
+                                                                 int          *outBegIdx,
+                                                                 int          *outNBElement,
+                                                                 double        outReal[] )
+{
+   int i;
+   int outIdx;
+   int today;
+   int lookbackTotal;
+   int nbRMA;
+   double prevRMA;
+   double periodTotal;
+   double wAlpha;
+   double wBeta;
+   int nbBar;
+
+   *outBegIdx= 0;
+   *outNBElement= 0;
+   lookbackTotal = TA_RMA_Lookback(optInTimePeriod);
+   if( startIdx < lookbackTotal )
+   {
+      startIdx = lookbackTotal;
+   }
+   if( startIdx > endIdx )
+   {
+      return TA_SUCCESS;
+   }
+   wBeta = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
+   wAlpha = 1.0 - wBeta;
+   today = startIdx - lookbackTotal;
+   periodTotal = 0.0;
+   i = optInTimePeriod;
+   while( i-- > 0 )
+   {
+      periodTotal += inReal[today];
+      today += 1;
+   }
+   prevRMA = periodTotal / optInTimePeriod;
+   i = lookbackTotal - (optInTimePeriod - 1);
+   while( i != 0 )
+   {
+      prevRMA = fma(wBeta, prevRMA, wAlpha * inReal[today]);
+      today += 1;
+      i -= 1;
+   }
+   outIdx = 1;
+   outReal[0] = prevRMA;
+   nbRMA = endIdx - startIdx + 1;
+   nbBar = (int)(nbRMA - 1);
+   TA_RMA_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? (44 * (2 * optInTimePeriod - 1) + 1) / 2 : 0, 0 ), &inReal[today], &outReal[outIdx], prevRMA, wBeta, wAlpha );
+   nbRMA -= nbBar;
+   outIdx += nbBar;
+   today += nbBar;
+   *outBegIdx= startIdx;
+   *outNBElement= outIdx;
+   return TA_SUCCESS;
+}
 #endif
 
 TA_FMA_MULTIVERSION
@@ -145,9 +215,6 @@ TA_LIB_API TA_RetCode TA_RMA( int    startIdx,
    double periodTotal;
    double wAlpha;
    double wBeta;
-#if TA_LANES
-   int nbBar, warm, least;
-#endif
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -164,6 +231,11 @@ TA_LIB_API TA_RetCode TA_RMA( int    startIdx,
       return TA_BAD_PARAM;
    if( !outReal )
       return TA_BAD_PARAM;
+
+#if TA_LANES
+   if( endIdx - startIdx >= TA_LANES_LEAST && TA_RMA_IsLong( startIdx, endIdx, inReal, optInTimePeriod, outReal ) )
+      return TA_RMA_Long( startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal );
+#endif
 
    *outBegIdx= 0;
    *outNBElement= 0;
@@ -220,21 +292,6 @@ TA_LIB_API TA_RetCode TA_RMA( int    startIdx,
    outReal[0] = prevRMA;
    /* Now do the number of requested RMA. */
    nbRMA = endIdx - startIdx + 1;
-#if TA_LANES
-   nbBar = (int)(nbRMA - 1);
-   warm = (((optInTimePeriod > 1) ? (44 * (2 * optInTimePeriod - 1) + 1) / 2 : 0) + 7) & ~3;
-   least = max( 3*(warm/2), 256 );
-   if( nbBar >= least &&
-       TA_LANES_AVAILABLE &&
-       ta_lanes_apart( &inReal[today], &outReal[outIdx], nbBar ) )
-   {
-      TA_RMA_Lanes( nbBar, warm, least, &inReal[today], &outReal[outIdx], prevRMA, wBeta, wAlpha );
-      nbRMA -= nbBar;
-      outIdx += nbBar;
-      today += nbBar;
-   }
-   else
-#endif
    while( --nbRMA != 0 )
    {
       prevRMA = fma(wBeta, prevRMA, wAlpha * inReal[today]);

@@ -66,12 +66,11 @@ TA_LANES_INLINE TA_V4 TA_SWAK_BUTTER_LaneStep( TA_V4 c[2], const TA_V4 k[3], TA_
    return v13;
 }
 
-/* The last loop of TA_SWAK_BUTTER, all nbBar passes of it: four stretches side by side.
+/* The last loop of TA_SWAK_BUTTER, nbBar passes: four stretches side by side while they last.
  * c<n>: what the pass before left. b<n>: the bars before the first.
  */
 TA_LANES_TARGET static void TA_SWAK_BUTTER_Lanes( int nbBar,
                                                   int warm,
-                                                  int least,
                                                   const double *inReal,
                                                   double *outReal,
                                                   double c0,
@@ -83,6 +82,7 @@ TA_LANES_TARGET static void TA_SWAK_BUTTER_Lanes( int nbBar,
                                                   double k2 )
 {
    const TA_V4 k[3] = { ta_v4_all( k0 ), ta_v4_all( k1 ), ta_v4_all( k2 ) };
+   const int least = ta_lanes_least( warm, 3 );
    TA_V4 c[2];
    int done = 0;
 
@@ -151,6 +151,88 @@ TA_LANES_TARGET static void TA_SWAK_BUTTER_Lanes( int nbBar,
       inReal++;
    }
 }
+
+/* Whether TA_SWAK_BUTTER_Long gives what TA_SWAK_BUTTER does, and sooner. */
+TA_LANES_NOINLINE static int TA_SWAK_BUTTER_IsLong( int startIdx, int endIdx, const double inReal[], int optInTimePeriod, const double outReal[] )
+{
+   const int lookback = TA_SWAK_BUTTER_Lookback( optInTimePeriod );
+   return endIdx - max( startIdx, lookback ) > ta_lanes_least( ta_lanes_warm( ((44 + 3) * (optInTimePeriod + 2) + 8) / 9, 1 ), 3 ) &&
+          TA_LANES_AVAILABLE &&
+          ta_lanes_apart( inReal, outReal, endIdx+1 );
+}
+
+TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_SWAK_BUTTER_Long( int    startIdx,
+                                                                         int    endIdx,
+                                                                         const double inReal[],
+                                                                         int optInTimePeriod,
+                                                                         int          *outBegIdx,
+                                                                         int          *outNBElement,
+                                                                         double        outReal[] )
+{
+   int i;
+   int outIdx;
+   int today;
+   int lookbackTotal;
+   double s;
+   double b2p;
+   double a2p;
+   double om;
+   double c0;
+   double a1;
+   double a2;
+   double x0;
+   double x1;
+   double x2;
+   double y;
+   double y1;
+   double y2;
+   int nbBar;
+
+   *outBegIdx= 0;
+   *outNBElement= 0;
+   lookbackTotal = TA_SWAK_BUTTER_Lookback(optInTimePeriod);
+   if( startIdx < lookbackTotal )
+   {
+      startIdx = lookbackTotal;
+   }
+   if( startIdx > endIdx )
+   {
+      return TA_SUCCESS;
+   }
+   s = sin(3.141592653589793 / (double)optInTimePeriod);
+   b2p = 2.415 * (2.0 * s * s);
+   a2p = -b2p + sqrt(fma(b2p, b2p, 2.0 * b2p));
+   om = 1.0 - a2p;
+   c0 = a2p * a2p / 4.0;
+   a1 = TA_RELOAD(2.0 * om);
+   a2 = -(om * om);
+   today = startIdx - lookbackTotal;
+   x0 = inReal[today];
+   x1 = x0;
+   x2 = x0;
+   y1 = x0;
+   y2 = x0;
+   i = lookbackTotal;
+   while( i != 0 )
+   {
+      x0 = inReal[today];
+      y = fma(a1, y1, fma(a2, y2, c0 * (fma(2.0, x1, x0) + x2)));
+      x2 = x1;
+      x1 = x0;
+      y2 = y1;
+      y1 = y;
+      today += 1;
+      i -= 1;
+   }
+   outIdx = 0;
+   nbBar = (int)(endIdx - today + 1);
+   TA_SWAK_BUTTER_Lanes( nbBar, ta_lanes_warm( ((44 + 3) * (optInTimePeriod + 2) + 8) / 9, 1 ), &inReal[today], &outReal[outIdx], y1, y2, x1, x2, a1, a2, c0 );
+   outIdx += nbBar;
+   today += nbBar;
+   *outNBElement= outIdx;
+   *outBegIdx= startIdx;
+   return TA_SUCCESS;
+}
 #endif
 
 TA_FMA_MULTIVERSION
@@ -179,9 +261,6 @@ TA_LIB_API TA_RetCode TA_SWAK_BUTTER( int    startIdx,
    double y;
    double y1;
    double y2;
-#if TA_LANES
-   int nbBar, warm, least;
-#endif
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -198,6 +277,11 @@ TA_LIB_API TA_RetCode TA_SWAK_BUTTER( int    startIdx,
       return TA_BAD_PARAM;
    if( !outReal )
       return TA_BAD_PARAM;
+
+#if TA_LANES
+   if( endIdx - startIdx >= TA_LANES_LEAST && TA_SWAK_BUTTER_IsLong( startIdx, endIdx, inReal, optInTimePeriod, outReal ) )
+      return TA_SWAK_BUTTER_Long( startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal );
+#endif
 
    *outBegIdx= 0;
    *outNBElement= 0;
@@ -253,20 +337,6 @@ TA_LIB_API TA_RetCode TA_SWAK_BUTTER( int    startIdx,
       i -= 1;
    }
    outIdx = 0;
-#if TA_LANES
-   nbBar = (int)(endIdx - today + 1);
-   warm = ((((88 + 3) * (optInTimePeriod + 2) + 8) / 9) + 7) & ~3;
-   least = max( 3*(warm/2), 256 );
-   if( nbBar >= least &&
-       TA_LANES_AVAILABLE &&
-       ta_lanes_apart( &inReal[today], &outReal[outIdx], nbBar ) )
-   {
-      TA_SWAK_BUTTER_Lanes( nbBar, warm, least, &inReal[today], &outReal[outIdx], y1, y2, x1, x2, a1, a2, c0 );
-      outIdx += nbBar;
-      today += nbBar;
-   }
-   else
-#endif
    while( today <= endIdx )
    {
       /* a1*y1 stays the outermost term. y1 is the newest output, so the bar

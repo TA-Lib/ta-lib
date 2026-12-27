@@ -31,23 +31,38 @@ use super::*;
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 use super::lanes::*;
 
-/// A pass of the function's last loop, on four lanes.
+/// A pass of the function's last loop, on four lanes. A macro because
+/// `inline(always)` is not allowed beside `target_feature`, and a pass left
+/// as a call keeps its carried values in memory.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+macro_rules! lanes_pass {
+    ($c:ident, $k:ident, $x:ident, $bar:expr) => {{
+        let [y1, y2, diff1, peak] = $c;
+        let inReal = $x[0][$bar];
+        let inReal_2 = $x[0][$bar - 2];
+        let v2 = sub(inReal, inReal_2);
+        let v12 = fma($k[0], y1, fma($k[1], y2, mul($k[2], add(v2, diff1))));
+        let v15 = mul(all(0.991), peak);
+        let v16 = abs(v12);
+        let v18 = larger(v16, v15);
+        let v23 = keep(less_eq(all(2.2250738585072014e-308), v18), div(v12, v18));
+        ([v12, y1, v2, v18], v23)
+    }};
+}
+
+/// Four of them.
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
 #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
 #[inline]
-fn lanes_pass(c: &mut [V4; 4], k: &[V4; 3], x: &[[V4; 8]; 1], bar: usize) -> V4 {
-    let [y1, y2, diff1, peak] = *c;
-    let inReal = x[0][bar];
-    let inReal_2 = x[0][bar - 2];
-    let v2 = sub(inReal, inReal_2);
-    let v12 = fma(k[0], y1, fma(k[1], y2, mul(k[2], add(v2, diff1))));
-    let v15 = mul(all(0.991), peak);
-    let v16 = abs(v12);
-    let v18 = larger(v16, v15);
-    let v23 = keep(less_eq(all(2.2250738585072014e-308), v18), div(v12, v18));
-    *c = [v12, y1, v2, v18];
-    v23
+fn lanes_block(carried: &mut [V4; 4], k: &[V4; 3], x: &[[V4; 8]; 1]) -> [V4; 4] {
+    let c = *carried;
+    let (c, y0) = lanes_pass!(c, k, x, NEW);
+    let (c, y1) = lanes_pass!(c, k, x, NEW + 1);
+    let (c, y2) = lanes_pass!(c, k, x, NEW + 2);
+    let (c, y3) = lanes_pass!(c, k, x, NEW + 3);
+    *carried = c;
+    [y0, y1, y2, y3]
 }
 
 impl Core {
@@ -111,22 +126,142 @@ impl Core {
         }
         return Ok(0);
     }
-    /// The last loop of [`Core::uniosc_impl`], all passes of it, or `false`
-    /// and none of them.
+    /// [`Core::uniosc_impl`] with four stretches of its last loop side by side, or
+    /// `None` where that is not faster. Kept out of it: its own code must stay as
+    /// it is without.
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-    fn uniosc_lanes(&self, on: Lanes<'_, 1, 4, 3>) -> bool {
+    #[inline(never)]
+    fn uniosc_long(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> Option<RetCode> {
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 20;
+        } else if optInTimePeriod < 2 || optInTimePeriod > 2000 {
+            return None;
+        }
+        let lookback = self.uniosc_lookback(optInTimePeriod).ok()?;
+        if endIdx <= startIdx.max(lookback) || endIdx - startIdx.max(lookback) <= least(warm((7 * (44 + 5) * optInTimePeriod + 30) / 31 + 150, true), 3) {
+            return None;
+        }
         #[cfg(target_arch = "x86_64")]
-        return ta_lib_dispatch::dispatch_fma!(self, uniosc_lanes_packed, no_lanes, (on));
+        return ta_lib_dispatch::try_fma!(self, uniosc_long_packed, (startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal));
         #[cfg(target_arch = "aarch64")]
-        return ta_lib_dispatch::dispatch_neon!(self, uniosc_lanes_packed, no_lanes, (on));
+        return ta_lib_dispatch::try_neon!(self, uniosc_long_packed, (startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal));
     }
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
     #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
-    #[inline(never)]
-    fn uniosc_lanes_packed(&self, on: Lanes<'_, 1, 4, 3>) -> bool {
-        on.run(|c, k, x, bar| lanes_pass(c, k, x, bar));
-        true
+    fn uniosc_long_packed(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 20;
+        } else if optInTimePeriod < 2 || optInTimePeriod > 2000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.uniosc_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inReal.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut i: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut a1: f64 = 0.0_f64;
+        let mut s: f64 = 0.0_f64;
+        let mut x0: f64 = 0.0_f64;
+        let mut diff: f64 = 0.0_f64;
+        let mut y: f64 = 0.0_f64;
+        let mut absY: f64 = 0.0_f64;
+        let mut y1: f64 = 0.0_f64;
+        let mut c2: f64 = 0.0_f64;
+        let mut y2: f64 = 0.0_f64;
+        let mut c3: f64 = 0.0_f64;
+        let mut diff1: f64 = 0.0_f64;
+        let mut c1q: f64 = 0.0_f64;
+        let mut peak: f64 = 0.0_f64;
+        let mut x1: f64 = 0.0_f64;
+        let mut x2: f64 = 0.0_f64;
+        *outBegIdx = 0;
+        *outNBElement = 0;
+        lookbackTotal = self.uniosc_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        if startIdx > endIdx {
+            return RetCode::Success;
+        }
+        let inReal = &inReal[..=endIdx];
+        a1 = (-1.414 * 3.14159 / (optInTimePeriod as f64)).exp();
+        s = (1.414 * 3.141592653589793 / (2.0 * (optInTimePeriod as f64))).sin();
+        c2 = 2.0 * a1 * (1.0 - 2.0 * s * s);
+        c3 = -(a1 * a1);
+        c1q = 0.25 * (1.0 - c2 - c3);
+        today = startIdx - lookbackTotal;
+        x2 = inReal[today + 1];
+        x1 = inReal[today + 2];
+        diff1 = x1 - inReal[today];
+        y1 = 0.0;
+        y2 = 0.0;
+        peak = 0.0;
+        today += 3;
+        i = lookbackTotal - 3;
+        while i != 0 {
+            x0 = inReal[today];
+            diff = x0 - x2;
+            y = fmadd!(c2, y1, fmadd!(c3, y2, c1q * (diff + diff1)));
+            x2 = x1;
+            x1 = x0;
+            diff1 = diff;
+            y2 = y1;
+            y1 = y;
+            peak = 0.991 * peak;
+            absY = y.abs();
+            if absY > peak {
+                peak = absY;
+            }
+            today += 1;
+            i -= 1;
+        }
+        outIdx = 0;
+        let bars = (endIdx - today + 1) as usize;
+        let warm = warm((7 * (44 + 5) * optInTimePeriod + 30) / 31 + 150, true);
+        Lanes {
+            bars,
+            warm,
+            least: least(warm, 3),
+            inputs: [&inReal[today..]],
+            before: [[x1, x2, 0.0, 0.0]],
+            carried: [y1, y2, diff1, peak],
+            fixed: [c2, c3, c1q],
+            out: &mut outReal[outIdx..],
+        }
+        .run(|c, k, x| lanes_block(c, k, x));
+        outIdx += bars;
+        *outNBElement = outIdx;
+        *outBegIdx = startIdx;
+        return RetCode::Success;
     }
     /// C-shaped body behind [`Core::uniosc`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
@@ -141,6 +276,12 @@ impl Core {
         outNBElement: &mut usize,
         outReal: &mut [f64],
     ) -> RetCode {
+        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+        if endIdx.saturating_sub(startIdx) >= LEAST {
+            if let Some(retCode) = self.uniosc_long(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal) {
+                return retCode;
+            }
+        }
         #[cfg(target_arch = "x86_64")]
         return ta_lib_dispatch::dispatch_fma!(self, uniosc_impl_fma, uniosc_impl_scalar, (startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal));
         #[cfg(not(target_arch = "x86_64"))]
@@ -259,57 +400,31 @@ impl Core {
             i -= 1;
         }
         outIdx = 0;
-        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-        let laned = {
-            let bars = if today <= endIdx { (endIdx - today + 1) as usize } else { 0 };
-            let warm = ((((7 * (88 + 5) * optInTimePeriod + 30) / 31 + 150) + 7) & !3) as usize;
-            let least = (3 * (warm / 2)).max(256);
-            if bars >= least && self.uniosc_lanes(Lanes {
-                bars,
-                warm,
-                least,
-                inputs: [&inReal[today..]],
-                before: [[x1, x2, 0.0, 0.0]],
-                carried: [y1, y2, diff1, peak],
-                fixed: [c2, c3, c1q],
-                out: &mut outReal[outIdx..],
-            }) {
-                outIdx += bars;
-                today += bars;
-                true
+        while today <= endIdx {
+            // c2*y1 stays the outermost term: y1 is the newest value, so that keeps
+            // the bar rate at one fused step.
+            x0 = inReal[today];
+            diff = x0 - x2;
+            y = fmadd!(c2, y1, fmadd!(c3, y2, c1q * (diff + diff1)));
+            x2 = x1;
+            x1 = x0;
+            diff1 = diff;
+            y2 = y1;
+            y1 = y;
+            peak = 0.991 * peak;
+            absY = y.abs();
+            if absY > peak {
+                peak = absY;
+            }
+            // The smallest normal double: on a long flat run the peak decays to a
+            // subnormal that never reaches 0, and the ratio would freeze there.
+            if peak >= 2.2250738585072014e-308 {
+                outReal[outIdx] = y / peak;
             } else {
-                false
+                outReal[outIdx] = 0.0;
             }
-        };
-        #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-        let laned = false;
-        if !laned {
-            while today <= endIdx {
-                // c2*y1 stays the outermost term: y1 is the newest value, so that keeps
-                // the bar rate at one fused step.
-                x0 = inReal[today];
-                diff = x0 - x2;
-                y = fmadd!(c2, y1, fmadd!(c3, y2, c1q * (diff + diff1)));
-                x2 = x1;
-                x1 = x0;
-                diff1 = diff;
-                y2 = y1;
-                y1 = y;
-                peak = 0.991 * peak;
-                absY = y.abs();
-                if absY > peak {
-                    peak = absY;
-                }
-                // The smallest normal double: on a long flat run the peak decays to a
-                // subnormal that never reaches 0, and the ratio would freeze there.
-                if peak >= 2.2250738585072014e-308 {
-                    outReal[outIdx] = y / peak;
-                } else {
-                    outReal[outIdx] = 0.0;
-                }
-                outIdx = outIdx + 1;
-                today += 1;
-            }
+            outIdx = outIdx + 1;
+            today += 1;
         }
         *outNBElement = outIdx;
         *outBegIdx = startIdx;

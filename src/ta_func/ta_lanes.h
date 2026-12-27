@@ -29,6 +29,9 @@
 
 #if TA_LANES
 
+/* Kept out of the function it serves, whose own code must stay as it is without. */
+#define TA_LANES_NOINLINE __attribute__((noinline))
+
 #if defined( __x86_64__ )
 
 #include <immintrin.h>
@@ -174,11 +177,33 @@ static __inline__ int ta_lanes_joined( double (*start)[4], double (*end)[4], int
    return 4;
 }
 
-/* in[-4..nb) and out[0..nb) share no element. */
+/* in[0..nb) and out[0..nb) share no element. */
 static __inline__ int ta_lanes_apart( const double *in, const double *out, int nb )
 {
-   const uintptr_t a = (uintptr_t)in, b = (uintptr_t)out, bytes = ((uintptr_t)nb + 4)*sizeof(double);
-   return (a > b ? a - b : b - a) >= bytes;
+   const uintptr_t a = (uintptr_t)in, b = (uintptr_t)out;
+   return (a > b ? a - b : b - a) >= (uintptr_t)nb*sizeof(double);
+}
+
+/* The shortest range any function's stretches are for. */
+#define TA_LANES_LEAST 256
+
+/* Bars a stretch starts early. decay: after which no bit of a start is left.
+ * delayed: the filter also carries the bar before last. The two values must
+ * agree at once, and rounding keeps them a few last bits apart for a time that
+ * grows with the square of the period. The 256 is measured: fewer bars cost
+ * stretches done twice, never a value.
+ */
+static __inline__ int ta_lanes_warm( int decay, int delayed )
+{
+   const int64_t bars = decay + (delayed ? (int64_t)decay*decay/256 : 0);
+   return ((int)(bars < (1<<27) ? bars : (1<<27)) + 7) & ~3;
+}
+
+/* Bars from which the stretches are faster than the loop. */
+static __inline__ int ta_lanes_least( int warm, int halves )
+{
+   const int bars = halves*(warm/2);
+   return bars > TA_LANES_LEAST ? bars : TA_LANES_LEAST;
 }
 
 #endif

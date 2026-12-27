@@ -70,12 +70,11 @@ TA_LANES_INLINE TA_V4 TA_SSF_LaneStep( TA_V4 c[2], const TA_V4 k[3], TA_V4 inRea
    return v10;
 }
 
-/* The last loop of TA_SSF, all nbBar passes of it: four stretches side by side.
+/* The last loop of TA_SSF, nbBar passes: four stretches side by side while they last.
  * c<n>: what the pass before left. b<n>: the bars before the first.
  */
 TA_LANES_TARGET static void TA_SSF_Lanes( int nbBar,
                                           int warm,
-                                          int least,
                                           const double *inReal,
                                           double *outReal,
                                           double c0,
@@ -86,6 +85,7 @@ TA_LANES_TARGET static void TA_SSF_Lanes( int nbBar,
                                           double k2 )
 {
    const TA_V4 k[3] = { ta_v4_all( k0 ), ta_v4_all( k1 ), ta_v4_all( k2 ) };
+   const int least = ta_lanes_least( warm, 3 );
    TA_V4 c[2];
    int done = 0;
 
@@ -151,6 +151,93 @@ TA_LANES_TARGET static void TA_SSF_Lanes( int nbBar,
       inReal++;
    }
 }
+
+/* Whether TA_SSF_Long gives what TA_SSF does, and sooner. */
+TA_LANES_NOINLINE static int TA_SSF_IsLong( int startIdx, int endIdx, const double inReal[], int optInTimePeriod, const double outReal[] )
+{
+   const int lookback = TA_SSF_Lookback( optInTimePeriod );
+   return endIdx - max( startIdx, lookback ) > ta_lanes_least( ta_lanes_warm( (optInTimePeriod > 1) ? (7 * (44 + 2) * optInTimePeriod + 30) / 31 : 0, 1 ), 3 ) &&
+          TA_LANES_AVAILABLE &&
+          ta_lanes_apart( inReal, outReal, endIdx+1 );
+}
+
+TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_SSF_Long( int    startIdx,
+                                                                 int    endIdx,
+                                                                 const double inReal[],
+                                                                 int optInTimePeriod,
+                                                                 int          *outBegIdx,
+                                                                 int          *outNBElement,
+                                                                 double        outReal[] )
+{
+   int i;
+   int outIdx;
+   int today;
+   int lookbackTotal;
+   double a1;
+   double s;
+   double c1h;
+   double c2;
+   double c3;
+   double x0;
+   double x1;
+   double y;
+   double y1;
+   double y2;
+   int nbBar;
+
+   *outBegIdx= 0;
+   *outNBElement= 0;
+   lookbackTotal = TA_SSF_Lookback(optInTimePeriod);
+   if( startIdx < lookbackTotal )
+   {
+      startIdx = lookbackTotal;
+   }
+   if( startIdx > endIdx )
+   {
+      return TA_SUCCESS;
+   }
+   if( optInTimePeriod == 1 )
+   {
+      *outBegIdx= startIdx;
+      outIdx = 0;
+      today = startIdx;
+      while( today <= endIdx )
+      {
+         outReal[outIdx++] = inReal[today++];
+      }
+      *outNBElement= outIdx;
+      return TA_SUCCESS;
+   }
+   a1 = exp(-1.414 * 3.14159 / (double)optInTimePeriod);
+   s = sin(1.414 * 3.141592653589793 / (2.0 * (double)optInTimePeriod));
+   c2 = 2.0 * a1 * (1.0 - 2.0 * s * s);
+   c3 = -(a1 * a1);
+   c1h = 0.5 * (1.0 - c2 - c3);
+   today = startIdx - lookbackTotal;
+   y2 = inReal[today + 1];
+   y1 = inReal[today + 2];
+   x1 = y1;
+   today += 3;
+   i = lookbackTotal - 3;
+   while( i != 0 )
+   {
+      x0 = inReal[today];
+      y = fma(c2, y1, fma(c3, y2, c1h * (x0 + x1)));
+      x1 = x0;
+      y2 = y1;
+      y1 = y;
+      today += 1;
+      i -= 1;
+   }
+   outIdx = 0;
+   nbBar = (int)(endIdx - today + 1);
+   TA_SSF_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? (7 * (44 + 2) * optInTimePeriod + 30) / 31 : 0, 1 ), &inReal[today], &outReal[outIdx], y1, y2, x1, c2, c3, c1h );
+   outIdx += nbBar;
+   today += nbBar;
+   *outNBElement= outIdx;
+   *outBegIdx= startIdx;
+   return TA_SUCCESS;
+}
 #endif
 
 TA_FMA_MULTIVERSION
@@ -176,9 +263,6 @@ TA_LIB_API TA_RetCode TA_SSF( int    startIdx,
    double y;
    double y1;
    double y2;
-#if TA_LANES
-   int nbBar, warm, least;
-#endif
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -195,6 +279,11 @@ TA_LIB_API TA_RetCode TA_SSF( int    startIdx,
       return TA_BAD_PARAM;
    if( !outReal )
       return TA_BAD_PARAM;
+
+#if TA_LANES
+   if( endIdx - startIdx >= TA_LANES_LEAST && TA_SSF_IsLong( startIdx, endIdx, inReal, optInTimePeriod, outReal ) )
+      return TA_SSF_Long( startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal );
+#endif
 
    *outBegIdx= 0;
    *outNBElement= 0;
@@ -259,20 +348,6 @@ TA_LIB_API TA_RetCode TA_SSF( int    startIdx,
       i -= 1;
    }
    outIdx = 0;
-#if TA_LANES
-   nbBar = (int)(endIdx - today + 1);
-   warm = (((optInTimePeriod > 1) ? (7 * (88 + 2) * optInTimePeriod + 30) / 31 : 0) + 7) & ~3;
-   least = max( 3*(warm/2), 256 );
-   if( nbBar >= least &&
-       TA_LANES_AVAILABLE &&
-       ta_lanes_apart( &inReal[today], &outReal[outIdx], nbBar ) )
-   {
-      TA_SSF_Lanes( nbBar, warm, least, &inReal[today], &outReal[outIdx], y1, y2, x1, c2, c3, c1h );
-      outIdx += nbBar;
-      today += nbBar;
-   }
-   else
-#endif
    while( today <= endIdx )
    {
       /* c2*y1 stays the outermost term: y1 is the newest output, so that keeps

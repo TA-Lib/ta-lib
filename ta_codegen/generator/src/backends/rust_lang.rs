@@ -718,10 +718,6 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
         }
         *body = super::rust_respell::rewrite(body, &sets.view(), helpers, &sets.recurrent_select_targets, &sets.ordered_step_targets, true);
     }
-    // The rewrites above may add or drop statements, never the last loop.
-    if let Some(plan) = &mut lanes {
-        plan.at = elected.body.iter().rposition(|s| matches!(s, Statement::While { .. })).unwrap_or_else(|| panic!("{}: the loop its kernel stands for is gone", func.name));
-    }
     let func = &elected;
 
     out.push_str(
@@ -733,15 +729,19 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
 
     // Guarded public entry: validates params, then either renders the algorithm
     // inline or delegates to `_private`.
-    if let Some(plan) = &lanes {
+    let plain = fma_dispatch_wrap(gen_guarded_func(func, &snake, None, enums, registry, helpers), &format!("{snake}_impl"), "pub(crate) ");
+    if let Some(plan) = &mut lanes {
         out.insert_str(0, &super::rust_lanes::step(plan));
-        out.push_str(&super::rust_lanes::kernel(&snake, plan));
+        // The comments are the plain one's. This and the rewrites above move
+        // statements, never the last loop.
+        let mut bare = func.clone();
+        bare.body = super::stmt_walk::strip_comments(&func.body);
+        plan.at = bare.body.iter().rposition(|s| matches!(s, Statement::While { .. })).unwrap_or_else(|| panic!("{}: the loop its kernel stands for is gone", func.name));
+        let long = gen_guarded_func(&bare, &snake, Some(plan), enums, registry, helpers);
+        out.push_str(&super::rust_lanes::pair(func, &snake, plan, &plain, &long, enums));
+    } else {
+        out.push_str(&plain);
     }
-    out.push_str(&fma_dispatch_wrap(
-        gen_guarded_func(func, &snake, lanes.as_ref(), enums, registry, helpers),
-        &format!("{snake}_impl"),
-        "pub(crate) ",
-    ));
     out.push_str(&gen_public_entry(func, &snake, enums, registry));
 
     // Build a temporary FuncDef with private_body for the `_private` variant
@@ -1127,6 +1127,7 @@ fn gen_argument_checks(func: &FuncDef, snake: &str) -> String {
 fn gen_guarded_func(
     func: &FuncDef,
     snake: &str,
+    // The kernel to put in the last loop's place.
     lanes: Option<&super::segments::Plan>,
     enums: &HashMap<String, EnumDef>,
     registry: &Registry,
@@ -1544,9 +1545,7 @@ fn gen_guarded_func(
             out.push_str("        }\n");
         } else if let Some(plan) = lanes {
             render_top(&func.body[..plan.at], 8, &mut out);
-            let mut the_loop = String::new();
-            render_top(&func.body[plan.at..=plan.at], 12, &mut the_loop);
-            out.push_str(&super::rust_lanes::call(snake, plan, &|e| render_expr(e, &g_ctx, &g_opt_real_params, registry, helpers), &the_loop));
+            out.push_str(&super::rust_lanes::call(plan, &|e| render_expr(e, &g_ctx, &g_opt_real_params, registry, helpers)));
             render_top(&func.body[plan.at + 1..], 8, &mut out);
         } else {
             render_top(&func.body, 8, &mut out);

@@ -77,12 +77,11 @@ TA_LANES_INLINE TA_V4 TA_RSI_LaneStep( TA_V4 c[2], const TA_V4 k[2], TA_V4 inRea
    return v24;
 }
 
-/* The last loop of TA_RSI, all nbBar passes of it: four stretches side by side.
+/* The last loop of TA_RSI, nbBar passes: four stretches side by side while they last.
  * c<n>: what the pass before left. b<n>: the bars before the first.
  */
 TA_LANES_TARGET static void TA_RSI_Lanes( int nbBar,
                                           int warm,
-                                          int least,
                                           const double *inReal,
                                           double *outReal,
                                           double c0,
@@ -92,6 +91,7 @@ TA_LANES_TARGET static void TA_RSI_Lanes( int nbBar,
                                           double k1 )
 {
    const TA_V4 k[2] = { ta_v4_all( k0 ), ta_v4_all( k1 ) };
+   const int least = ta_lanes_least( warm, 3 );
    TA_V4 c[2];
    int done = 0;
 
@@ -157,6 +157,104 @@ TA_LANES_TARGET static void TA_RSI_Lanes( int nbBar,
       inReal++;
    }
 }
+
+/* Whether TA_RSI_Long gives what TA_RSI does, and sooner. */
+TA_LANES_NOINLINE static int TA_RSI_IsLong( int startIdx, int endIdx, const double inReal[], int optInTimePeriod, const double outReal[] )
+{
+   const int lookback = TA_RSI_Lookback( optInTimePeriod );
+   return endIdx - max( startIdx, lookback ) > ta_lanes_least( ta_lanes_warm( (optInTimePeriod > 1) ? 44 * optInTimePeriod : 0, 0 ), 3 ) &&
+          TA_LANES_AVAILABLE &&
+          ta_lanes_apart( inReal, outReal, endIdx+1 );
+}
+
+TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_RSI_Long( int    startIdx,
+                                                                 int    endIdx,
+                                                                 const double inReal[],
+                                                                 int optInTimePeriod,
+                                                                 int          *outBegIdx,
+                                                                 int          *outNBElement,
+                                                                 double        outReal[] )
+{
+   int outIdx;
+   int today;
+   int lookbackTotal;
+   int i;
+   double gainDelta;
+   double invPeriod;
+   double prevGain;
+   double prevLoss;
+   double prevValue;
+   double tempValue1;
+   double tempValue2;
+   int nbBar;
+
+   *outBegIdx= 0;
+   *outNBElement= 0;
+   lookbackTotal = (int)TA_RSI_Lookback(optInTimePeriod);
+   if( startIdx < lookbackTotal )
+   {
+      startIdx = lookbackTotal;
+   }
+   if( startIdx > endIdx )
+   {
+      return TA_SUCCESS;
+   }
+   outIdx = 0;
+   invPeriod = 1.0 / (double)optInTimePeriod;
+   today = startIdx - lookbackTotal;
+   prevValue = (double)inReal[today];
+   prevGain = 0.0;
+   prevLoss = 0.0;
+   today = today + 1;
+   for( i = optInTimePeriod; i > 0; i -= 1 )
+   {
+      tempValue1 = (double)inReal[today];
+      today = today + 1;
+      tempValue2 = tempValue1 - prevValue;
+      gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
+      prevValue = tempValue1;
+      prevGain += gainDelta;
+      prevLoss += gainDelta - tempValue2;
+   }
+   prevLoss *= invPeriod;
+   prevGain *= invPeriod;
+   if( today > startIdx )
+   {
+      tempValue1 = prevGain + prevLoss;
+      if( tempValue1 >= 2.2250738585072014e-308 )
+      {
+         outReal[outIdx] = 100.0 * (prevGain / tempValue1);
+         outIdx = outIdx + 1;
+      } else 
+      {
+         outReal[outIdx] = 50.0;
+         outIdx = outIdx + 1;
+      }
+   } else 
+   {
+      while( today < startIdx )
+      {
+         tempValue1 = (double)inReal[today];
+         tempValue2 = tempValue1 - prevValue;
+         gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
+         prevValue = tempValue1;
+         prevLoss *= (double)(optInTimePeriod - 1);
+         prevGain *= (double)(optInTimePeriod - 1);
+         prevGain += gainDelta;
+         prevLoss += gainDelta - tempValue2;
+         prevLoss *= invPeriod;
+         prevGain *= invPeriod;
+         today = today + 1;
+      }
+   }
+   nbBar = (int)(endIdx - today + 1);
+   TA_RSI_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? 44 * optInTimePeriod : 0, 0 ), &inReal[today], &outReal[outIdx], prevLoss, prevGain, prevValue, (double)(optInTimePeriod - 1), invPeriod );
+   outIdx += nbBar;
+   today += nbBar;
+   *outBegIdx= startIdx;
+   *outNBElement= outIdx;
+   return TA_SUCCESS;
+}
 #endif
 
 TA_LIB_API TA_RetCode TA_RSI( int    startIdx,
@@ -178,9 +276,6 @@ TA_LIB_API TA_RetCode TA_RSI( int    startIdx,
    double prevValue;
    double tempValue1;
    double tempValue2;
-#if TA_LANES
-   int nbBar, warm, least;
-#endif
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -197,6 +292,11 @@ TA_LIB_API TA_RetCode TA_RSI( int    startIdx,
       return TA_BAD_PARAM;
    if( !outReal )
       return TA_BAD_PARAM;
+
+#if TA_LANES
+   if( endIdx - startIdx >= TA_LANES_LEAST && TA_RSI_IsLong( startIdx, endIdx, inReal, optInTimePeriod, outReal ) )
+      return TA_RSI_Long( startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal );
+#endif
 
    /* The following algorithm is base on the original
     * work from Wilder's and shall represent the
@@ -302,20 +402,6 @@ TA_LIB_API TA_RetCode TA_RSI( int    startIdx,
    /* Unstable period skipped... now continue
     * processing if needed.
     */
-#if TA_LANES
-   nbBar = (int)(endIdx - today + 1);
-   warm = (((optInTimePeriod > 1) ? 44 * optInTimePeriod : 0) + 7) & ~3;
-   least = max( 3*(warm/2), 256 );
-   if( nbBar >= least &&
-       TA_LANES_AVAILABLE &&
-       ta_lanes_apart( &inReal[today], &outReal[outIdx], nbBar ) )
-   {
-      TA_RSI_Lanes( nbBar, warm, least, &inReal[today], &outReal[outIdx], prevLoss, prevGain, prevValue, (double)(optInTimePeriod - 1), invPeriod );
-      outIdx += nbBar;
-      today += nbBar;
-   }
-   else
-#endif
    while( today <= endIdx )
    {
       tempValue1 = (double)inReal[today];

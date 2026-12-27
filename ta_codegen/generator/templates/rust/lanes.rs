@@ -64,6 +64,12 @@ packed! {
         };
         [vgetq_lane_f64::<0>(a.0), vgetq_lane_f64::<1>(a.0), vgetq_lane_f64::<0>(a.1), vgetq_lane_f64::<1>(a.1)]
     }
+    fn put(a: V4, to: &[Cell<f64>; 4]) -> () {
+        ta_lib_dispatch::store(to, a.0);
+        for (to, y) in to.iter().zip(values(a)) {
+            to.set(y);
+        }
+    }
     fn add(a: V4, b: V4) -> V4 { V4(_mm256_add_pd(a.0, b.0)); V4(vaddq_f64(a.0, b.0), vaddq_f64(a.1, b.1)) }
     fn sub(a: V4, b: V4) -> V4 { V4(_mm256_sub_pd(a.0, b.0)); V4(vsubq_f64(a.0, b.0), vsubq_f64(a.1, b.1)) }
     fn mul(a: V4, b: V4) -> V4 { V4(_mm256_mul_pd(a.0, b.0)); V4(vmulq_f64(a.0, b.0), vmulq_f64(a.1, b.1)) }
@@ -122,11 +128,28 @@ packed! {
     }
 }
 
-/// Where a block starts in a pass's window: the bars before it are the last of
-/// the block before.
-const NEW: usize = 4;
+/// Where a block starts in its window: the bars before it are the last of the
+/// block before.
+pub(crate) const NEW: usize = 4;
 
-const LANES: [usize; 4] = [0, 1, 2, 3];
+/// The shortest range any function's stretches are for.
+pub(crate) const LEAST: usize = 256;
+
+/// Bars a stretch starts early. `decay`: after which no bit of a start is left.
+/// `delayed`: the filter also carries the bar before last. The two values must
+/// agree at once, and rounding keeps them a few last bits apart for a time that
+/// grows with the square of the period. The 256 is measured: fewer bars cost
+/// stretches done twice, never a value.
+pub(crate) fn warm(decay: i32, delayed: bool) -> usize {
+    let decay = i64::from(decay);
+    let bars = decay + if delayed { decay * decay / 256 } else { 0 };
+    ((bars.clamp(0, 1 << 27) + 7) & !3) as usize
+}
+
+/// Bars from which the stretches are faster than the loop.
+pub(crate) fn least(warm: usize, halves: usize) -> usize {
+    (halves * (warm / 2)).max(LEAST)
+}
 
 /// A loop's remaining passes: `I` inputs, `C` values carried from pass to pass
 /// and `K` that no pass changes.
@@ -135,7 +158,7 @@ pub(crate) struct Lanes<'a, const I: usize, const C: usize, const K: usize> {
     pub(crate) bars: usize,
     /// Passes a lane makes before its output counts, a multiple of 4.
     pub(crate) warm: usize,
-    /// Passes below which the loop itself is faster, at least `warm + 16`.
+    /// Passes from which to split, at least `warm + 16`.
     pub(crate) least: usize,
     /// Each from the bar the first pass reads newest.
     pub(crate) inputs: [&'a [f64]; I],
@@ -153,96 +176,94 @@ impl<const I: usize, const C: usize, const K: usize> Lanes<'_, I, C, K> {
     /// from zero, and counts only if it takes over on the bits the lane before
     /// it ended on. From the first that does not, the rest is split again.
     ///
-    /// `pass(carried, fixed, inputs, bar)` answers the value to write, and reads
-    /// the bar `k` before its own at `inputs[_][bar - k]`.
+    /// `block(carried, fixed, inputs)` makes four passes and answers the values
+    /// to write. Bar `k` of the four, and of those before them, is at
+    /// `inputs[_][NEW + k]`. Call it from one place: LLVM inlines it for that.
     #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
     #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
     #[inline]
-    pub(crate) fn run(self, pass: impl Fn(&mut [V4; C], &[V4; K], &[[V4; 8]; I], usize) -> V4) {
+    pub(crate) fn run(self, block: impl Fn(&mut [V4; C], &[V4; K], &[[V4; 8]; I]) -> [V4; 4]) {
         let Lanes { bars, warm, least, inputs, mut before, mut carried, fixed, out } = self;
+        let out = Cell::from_mut(out).as_slice_of_cells();
         let mut k = [all(0.0); K];
         for (k, fixed) in k.iter_mut().zip(fixed) {
             *k = all(fixed);
         }
-        let out = Cell::from_mut(out).as_slice_of_cells();
-        let mut c = [all(0.0); C];
+        let mut short = [[[0.0; 4]]; I];
+        let short_out = [[0.0; 4].map(Cell::new)];
         let mut done = 0;
-        while bars - done >= least {
-            let len = ((bars - done - warm) / 4) & !3;
+        while done < bars {
+            let left = bars - done;
+            // Too few to split: the same bars in every lane, and the last one to
+            // three filled up to four.
+            let split = left >= least;
+            let filled = left < 4;
+            let (lead, len) = if split { (warm, ((left - warm) / 4) & !3) } else { (0, left & !3) };
+            let apart = if split { len } else { 0 };
+            let fours = if filled { 1 } else { (lead + len) / 4 };
+            if filled {
+                for (short, input) in short.iter_mut().zip(inputs) {
+                    short[0][..left].copy_from_slice(&input[done..bars]);
+                }
+            }
+
+            let mut c = [all(0.0); C];
             for (c, carried) in c.iter_mut().zip(carried) {
-                *c = of([carried, 0.0, 0.0, 0.0]);
+                *c = if split { of([carried, 0.0, 0.0, 0.0]) } else { all(carried) };
             }
             let mut last = [[all(0.0); NEW]; I];
             for ((last, input), before) in last.iter_mut().zip(inputs).zip(before) {
                 for (b, (last, before)) in last.iter_mut().rev().zip(before).enumerate() {
-                    let bar = |lane: usize| input[done + lane * len - 1 - b];
+                    let bar = |lane: usize| if split { input[done + lane * apart - 1 - b] } else { before };
                     *last = of([before, bar(1), bar(2), bar(3)]);
                 }
             }
             // Fours of one length, sliced here: no check is left in the loop.
-            let fours = (warm + len) / 4;
-            let from = inputs.map(|input| LANES.map(|lane| &input[done + lane * len..].as_chunks::<4>().0[..fours]));
-            let to = LANES.map(|lane| &out[done + lane * len..].as_chunks::<4>().0[..fours]);
+            // Not `array::map`, which LLVM leaves in memory, and the checks in
+            // place.
+            let mut from: [[&[[f64; 4]]; 4]; I] = [[&[]; 4]; I];
+            for ((from, input), short) in from.iter_mut().zip(inputs).zip(&short) {
+                let lane = |lane: usize| if filled { &short[..fours] } else { &input[done + lane * apart..].as_chunks::<4>().0[..fours] };
+                *from = [lane(0), lane(1), lane(2), lane(3)];
+            }
+            let lane = |lane: usize| if filled { &short_out[..fours] } else { &out[done + lane * apart..].as_chunks::<4>().0[..fours] };
+            let to = [lane(0), lane(1), lane(2), lane(3)];
+
             let mut start = c;
-            for part in [0..warm / 4, warm / 4..fours] {
+            for part in [0..lead / 4, lead / 4..fours] {
                 start = c;
                 for i in part {
                     let mut x = [[all(0.0); 8]; I];
-                    for ((x, from), last) in x.iter_mut().zip(from).zip(&mut last) {
+                    for n in 0..I {
+                        let (from, old) = (&from[n], last[n]);
                         let new = turn([of(from[0][i]), of(from[1][i]), of(from[2][i]), of(from[3][i])]);
-                        *x = [last[0], last[1], last[2], last[3], new[0], new[1], new[2], new[3]];
-                        *last = new;
-                    }
-                    let mut y = [all(0.0); 4];
-                    for (b, y) in y.iter_mut().enumerate() {
-                        *y = pass(&mut c, &k, &x, NEW + b);
+                        x[n] = [old[0], old[1], old[2], old[3], new[0], new[1], new[2], new[3]];
+                        last[n] = new;
                     }
                     // What a lane writes while it warms up, the lane before it
                     // writes again later.
-                    for (to, y) in to.iter().zip(turn(y)) {
-                        for (to, y) in to[i].iter().zip(values(y)) {
-                            to.set(y);
-                        }
+                    for (to, y) in to.iter().zip(turn(block(&mut c, &k, &x))) {
+                        put(y, &to[i]);
                     }
                 }
             }
+
             let (mut begun, mut ended) = ([[0.0; 4]; C], [[0.0; 4]; C]);
             for n in 0..C {
                 begun[n] = values(start[n]);
                 ended[n] = values(c[n]);
             }
             let joined = |lane: usize| (0..C).all(|n| begun[n][lane].to_bits() == ended[n][lane - 1].to_bits());
-            let good = (1..4).find(|lane| !joined(*lane)).unwrap_or(4);
+            let good = if split { (1..4).find(|lane| !joined(*lane)).unwrap_or(4) } else { 1 };
             carried = ended.map(|c| c[good - 1]);
-            done += warm + good * len;
+            if filled {
+                for (out, short) in out[done..bars].iter().zip(&short_out[0]) {
+                    out.set(short.get());
+                }
+                break;
+            }
+            done += lead + good * len;
             before = inputs.map(|input| core::array::from_fn(|b| input[done - 1 - b]));
         }
-
-        // The bars left over, the same in every lane.
-        for (c, carried) in c.iter_mut().zip(carried) {
-            *c = all(carried);
-        }
-        let mut x = [[all(0.0); 8]; I];
-        for (x, before) in x.iter_mut().zip(before) {
-            for (x, before) in x[..NEW].iter_mut().rev().zip(before) {
-                *x = all(before);
-            }
-        }
-        for i in done..bars {
-            for (x, input) in x.iter_mut().zip(inputs) {
-                x[NEW] = all(input[i]);
-            }
-            out[i].set(values(pass(&mut c, &k, &x, NEW))[0]);
-            for x in &mut x {
-                x.copy_within(1..=NEW, 0);
-            }
-        }
-    }
-}
-
-impl super::Core {
-    /// The kernel of a CPU without the vectors: none.
-    pub(crate) fn no_lanes<const I: usize, const C: usize, const K: usize>(&self, _: Lanes<'_, I, C, K>) -> bool {
-        false
     }
 }

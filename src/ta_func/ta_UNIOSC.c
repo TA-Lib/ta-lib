@@ -82,12 +82,11 @@ TA_LANES_INLINE TA_V4 TA_UNIOSC_LaneStep( TA_V4 c[4], const TA_V4 k[3], TA_V4 in
    return v23;
 }
 
-/* The last loop of TA_UNIOSC, all nbBar passes of it: four stretches side by side.
+/* The last loop of TA_UNIOSC, nbBar passes: four stretches side by side while they last.
  * c<n>: what the pass before left. b<n>: the bars before the first.
  */
 TA_LANES_TARGET static void TA_UNIOSC_Lanes( int nbBar,
                                              int warm,
-                                             int least,
                                              const double *inReal,
                                              double *outReal,
                                              double c0,
@@ -101,6 +100,7 @@ TA_LANES_TARGET static void TA_UNIOSC_Lanes( int nbBar,
                                              double k2 )
 {
    const TA_V4 k[3] = { ta_v4_all( k0 ), ta_v4_all( k1 ), ta_v4_all( k2 ) };
+   const int least = ta_lanes_least( warm, 3 );
    TA_V4 c[4];
    int done = 0;
 
@@ -179,6 +179,98 @@ TA_LANES_TARGET static void TA_UNIOSC_Lanes( int nbBar,
       inReal++;
    }
 }
+
+/* Whether TA_UNIOSC_Long gives what TA_UNIOSC does, and sooner. */
+TA_LANES_NOINLINE static int TA_UNIOSC_IsLong( int startIdx, int endIdx, const double inReal[], int optInTimePeriod, const double outReal[] )
+{
+   const int lookback = TA_UNIOSC_Lookback( optInTimePeriod );
+   return endIdx - max( startIdx, lookback ) > ta_lanes_least( ta_lanes_warm( (7 * (44 + 5) * optInTimePeriod + 30) / 31 + 150, 1 ), 3 ) &&
+          TA_LANES_AVAILABLE &&
+          ta_lanes_apart( inReal, outReal, endIdx+1 );
+}
+
+TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_UNIOSC_Long( int    startIdx,
+                                                                    int    endIdx,
+                                                                    const double inReal[],
+                                                                    int optInTimePeriod,
+                                                                    int          *outBegIdx,
+                                                                    int          *outNBElement,
+                                                                    double        outReal[] )
+{
+   int i;
+   int outIdx;
+   int today;
+   int lookbackTotal;
+   double a1;
+   double s;
+   double x0;
+   double diff;
+   double y;
+   double absY;
+   double y1;
+   double c2;
+   double y2;
+   double c3;
+   double diff1;
+   double c1q;
+   double peak;
+   double x1;
+   double x2;
+   int nbBar;
+
+   *outBegIdx= 0;
+   *outNBElement= 0;
+   lookbackTotal = TA_UNIOSC_Lookback(optInTimePeriod);
+   if( startIdx < lookbackTotal )
+   {
+      startIdx = lookbackTotal;
+   }
+   if( startIdx > endIdx )
+   {
+      return TA_SUCCESS;
+   }
+   a1 = exp(-1.414 * 3.14159 / (double)optInTimePeriod);
+   s = sin(1.414 * 3.141592653589793 / (2.0 * (double)optInTimePeriod));
+   c2 = 2.0 * a1 * (1.0 - 2.0 * s * s);
+   c3 = -(a1 * a1);
+   c1q = 0.25 * (1.0 - c2 - c3);
+   today = startIdx - lookbackTotal;
+   x2 = inReal[today + 1];
+   x1 = inReal[today + 2];
+   diff1 = x1 - inReal[today];
+   y1 = 0.0;
+   y2 = 0.0;
+   peak = 0.0;
+   today += 3;
+   i = lookbackTotal - 3;
+   while( i != 0 )
+   {
+      x0 = inReal[today];
+      diff = x0 - x2;
+      y = fma(c2, y1, fma(c3, y2, c1q * (diff + diff1)));
+      x2 = x1;
+      x1 = x0;
+      diff1 = diff;
+      y2 = y1;
+      y1 = y;
+      peak = 0.991 * peak;
+      absY = fabs(y);
+      if( absY > peak )
+      {
+         peak = absY;
+      }
+      today += 1;
+      i -= 1;
+   }
+   outIdx = 0;
+   nbBar = (int)(endIdx - today + 1);
+   TA_UNIOSC_Lanes( nbBar, ta_lanes_warm( (7 * (44 + 5) * optInTimePeriod + 30) / 31 + 150, 1 ), &inReal[today], &outReal[outIdx], y1, y2, diff1, peak, x1, x2, c2, c3, c1q );
+   outIdx += nbBar;
+   today += nbBar;
+   *outNBElement= outIdx;
+   *outBegIdx= startIdx;
+   return TA_SUCCESS;
+}
 #endif
 
 TA_FMA_MULTIVERSION
@@ -209,9 +301,6 @@ TA_LIB_API TA_RetCode TA_UNIOSC( int    startIdx,
    double peak;
    double x1;
    double x2;
-#if TA_LANES
-   int nbBar, warm, least;
-#endif
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -228,6 +317,11 @@ TA_LIB_API TA_RetCode TA_UNIOSC( int    startIdx,
       return TA_BAD_PARAM;
    if( !outReal )
       return TA_BAD_PARAM;
+
+#if TA_LANES
+   if( endIdx - startIdx >= TA_LANES_LEAST && TA_UNIOSC_IsLong( startIdx, endIdx, inReal, optInTimePeriod, outReal ) )
+      return TA_UNIOSC_Long( startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal );
+#endif
 
    /* y1, y2, diff1 and peak are declared between constants for the C stream
     * handle: side by side, gcc stores them as one vector, and the next bar's
@@ -288,20 +382,6 @@ TA_LIB_API TA_RetCode TA_UNIOSC( int    startIdx,
       i -= 1;
    }
    outIdx = 0;
-#if TA_LANES
-   nbBar = (int)(endIdx - today + 1);
-   warm = (((7 * (88 + 5) * optInTimePeriod + 30) / 31 + 150) + 7) & ~3;
-   least = max( 3*(warm/2), 256 );
-   if( nbBar >= least &&
-       TA_LANES_AVAILABLE &&
-       ta_lanes_apart( &inReal[today], &outReal[outIdx], nbBar ) )
-   {
-      TA_UNIOSC_Lanes( nbBar, warm, least, &inReal[today], &outReal[outIdx], y1, y2, diff1, peak, x1, x2, c2, c3, c1q );
-      outIdx += nbBar;
-      today += nbBar;
-   }
-   else
-#endif
    while( today <= endIdx )
    {
       /* c2*y1 stays the outermost term: y1 is the newest value, so that keeps

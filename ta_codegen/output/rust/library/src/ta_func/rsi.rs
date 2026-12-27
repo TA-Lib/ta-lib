@@ -46,23 +46,38 @@ use super::*;
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 use super::lanes::*;
 
-/// A pass of the function's last loop, on four lanes.
+/// A pass of the function's last loop, on four lanes. A macro because
+/// `inline(always)` is not allowed beside `target_feature`, and a pass left
+/// as a call keeps its carried values in memory.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+macro_rules! lanes_pass {
+    ($c:ident, $k:ident, $x:ident, $bar:expr) => {{
+        let [prevLoss, prevGain] = $c;
+        let inReal = $x[0][$bar];
+        let inReal_1 = $x[0][$bar - 1];
+        let v2 = sub(inReal, inReal_1);
+        let v5 = larger(v2, all(0.0));
+        let v15 = mul(add(mul(prevLoss, $k[0]), sub(v5, v2)), $k[1]);
+        let v16 = mul(add(mul(prevGain, $k[0]), v5), $k[1]);
+        let v17 = add(v16, v15);
+        let v24 = pick(less_eq(all(2.2250738585072014e-308), v17), mul(all(100.0), div(v16, v17)), all(50.0));
+        ([v15, v16], v24)
+    }};
+}
+
+/// Four of them.
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
 #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
 #[inline]
-fn lanes_pass(c: &mut [V4; 2], k: &[V4; 2], x: &[[V4; 8]; 1], bar: usize) -> V4 {
-    let [prevLoss, prevGain] = *c;
-    let inReal = x[0][bar];
-    let inReal_1 = x[0][bar - 1];
-    let v2 = sub(inReal, inReal_1);
-    let v5 = larger(v2, all(0.0));
-    let v15 = mul(add(mul(prevLoss, k[0]), sub(v5, v2)), k[1]);
-    let v16 = mul(add(mul(prevGain, k[0]), v5), k[1]);
-    let v17 = add(v16, v15);
-    let v24 = pick(less_eq(all(2.2250738585072014e-308), v17), mul(all(100.0), div(v16, v17)), all(50.0));
-    *c = [v15, v16];
-    v24
+fn lanes_block(carried: &mut [V4; 2], k: &[V4; 2], x: &[[V4; 8]; 1]) -> [V4; 4] {
+    let c = *carried;
+    let (c, y0) = lanes_pass!(c, k, x, NEW);
+    let (c, y1) = lanes_pass!(c, k, x, NEW + 1);
+    let (c, y2) = lanes_pass!(c, k, x, NEW + 2);
+    let (c, y3) = lanes_pass!(c, k, x, NEW + 3);
+    *carried = c;
+    [y0, y1, y2, y3]
 }
 
 impl Core {
@@ -110,22 +125,149 @@ impl Core {
         }
         return Ok(0);
     }
-    /// The last loop of [`Core::rsi_impl`], all passes of it, or `false`
-    /// and none of them.
+    /// [`Core::rsi_impl`] with four stretches of its last loop side by side, or
+    /// `None` where that is not faster. Kept out of it: its own code must stay as
+    /// it is without.
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-    fn rsi_lanes(&self, on: Lanes<'_, 1, 2, 2>) -> bool {
+    #[inline(never)]
+    fn rsi_long(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> Option<RetCode> {
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 14;
+        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+            return None;
+        }
+        let lookback = self.rsi_lookback(optInTimePeriod).ok()?;
+        if endIdx <= startIdx.max(lookback) || endIdx - startIdx.max(lookback) <= least(warm(if optInTimePeriod > 1 { 44 * optInTimePeriod } else { 0 }, false), 3) {
+            return None;
+        }
         #[cfg(target_arch = "x86_64")]
-        return ta_lib_dispatch::dispatch_fma!(self, rsi_lanes_packed, no_lanes, (on));
+        return ta_lib_dispatch::try_fma!(self, rsi_long_packed, (startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal));
         #[cfg(target_arch = "aarch64")]
-        return ta_lib_dispatch::dispatch_neon!(self, rsi_lanes_packed, no_lanes, (on));
+        return ta_lib_dispatch::try_neon!(self, rsi_long_packed, (startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal));
     }
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
     #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
-    #[inline(never)]
-    fn rsi_lanes_packed(&self, on: Lanes<'_, 1, 2, 2>) -> bool {
-        on.run(|c, k, x, bar| lanes_pass(c, k, x, bar));
-        true
+    fn rsi_long_packed(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 14;
+        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.rsi_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inReal.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut outIdx: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut i: usize = 0_usize;
+        let mut gainDelta: f64 = 0.0_f64;
+        let mut invPeriod: f64 = 0.0_f64;
+        let mut prevGain: f64 = 0.0_f64;
+        let mut prevLoss: f64 = 0.0_f64;
+        let mut prevValue: f64 = 0.0_f64;
+        let mut tempValue1: f64 = 0.0_f64;
+        let mut tempValue2: f64 = 0.0_f64;
+        *outBegIdx = 0;
+        *outNBElement = 0;
+        lookbackTotal = (self.rsi_lookback(optInTimePeriod).unwrap_or(usize::MAX) as usize) as usize;
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        if startIdx > endIdx {
+            return RetCode::Success;
+        }
+        let inReal = &inReal[..=endIdx];
+        outIdx = 0;
+        invPeriod = settled!(1.0 / (optInTimePeriod as f64));
+        today = startIdx - lookbackTotal;
+        prevValue = inReal[today] as f64;
+        prevGain = 0.0;
+        prevLoss = 0.0;
+        today = today + 1;
+        i = optInTimePeriod as usize;
+        if i > 0 {
+            let _wn: usize = i;
+            let _w0 = &inReal[today..][.._wn];
+            for _wk in 0.._wn {
+                tempValue1 = _w0[_wk] as f64;
+                today = today + 1;
+                tempValue2 = tempValue1 - prevValue;
+                gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
+                prevValue = tempValue1;
+                prevGain += gainDelta;
+                prevLoss += gainDelta - tempValue2;
+            }
+        }
+        prevLoss *= invPeriod;
+        prevGain *= invPeriod;
+        if today > startIdx {
+            tempValue1 = prevGain + prevLoss;
+            if tempValue1 >= 2.2250738585072014e-308 {
+                outReal[outIdx] = 100.0 * (prevGain / tempValue1);
+                outIdx = outIdx + 1;
+            } else {
+                outReal[outIdx] = 50.0;
+                outIdx = outIdx + 1;
+            }
+        } else {
+            while today < startIdx {
+                tempValue1 = inReal[today] as f64;
+                tempValue2 = tempValue1 - prevValue;
+                gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
+                prevValue = tempValue1;
+                prevLoss *= (optInTimePeriod - 1) as f64;
+                prevGain *= (optInTimePeriod - 1) as f64;
+                prevGain += gainDelta;
+                prevLoss += gainDelta - tempValue2;
+                prevLoss *= invPeriod;
+                prevGain *= invPeriod;
+                today = today + 1;
+            }
+        }
+        let bars = (endIdx - today + 1) as usize;
+        let warm = warm(if optInTimePeriod > 1 { 44 * optInTimePeriod } else { 0 }, false);
+        Lanes {
+            bars,
+            warm,
+            least: least(warm, 3),
+            inputs: [&inReal[today..]],
+            before: [[prevValue, 0.0, 0.0, 0.0]],
+            carried: [prevLoss, prevGain],
+            fixed: [(optInTimePeriod - 1) as f64, invPeriod],
+            out: &mut outReal[outIdx..],
+        }
+        .run(|c, k, x| lanes_block(c, k, x));
+        outIdx += bars;
+        *outBegIdx = startIdx;
+        *outNBElement = outIdx;
+        return RetCode::Success;
     }
     /// C-shaped body behind [`Core::rsi`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
@@ -140,6 +282,12 @@ impl Core {
         outNBElement: &mut usize,
         outReal: &mut [f64],
     ) -> RetCode {
+        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+        if endIdx.saturating_sub(startIdx) >= LEAST {
+            if let Some(retCode) = self.rsi_long(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal) {
+                return retCode;
+            }
+        }
         if startIdx > Self::INDEX_MAX {
             return RetCode::OutOfRangeStartIndex;
         }
@@ -263,51 +411,25 @@ impl Core {
         }
         // Unstable period skipped... now continue
         // processing if needed.
-        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-        let laned = {
-            let bars = if today <= endIdx { (endIdx - today + 1) as usize } else { 0 };
-            let warm = (((if optInTimePeriod > 1 { 44 * optInTimePeriod } else { 0 }) + 7) & !3) as usize;
-            let least = (3 * (warm / 2)).max(256);
-            if bars >= least && self.rsi_lanes(Lanes {
-                bars,
-                warm,
-                least,
-                inputs: [&inReal[today..]],
-                before: [[prevValue, 0.0, 0.0, 0.0]],
-                carried: [prevLoss, prevGain],
-                fixed: [(optInTimePeriod - 1) as f64, invPeriod],
-                out: &mut outReal[outIdx..],
-            }) {
-                outIdx += bars;
-                today += bars;
-                true
+        while today <= endIdx {
+            tempValue1 = inReal[today] as f64;
+            today = today + 1;
+            tempValue2 = tempValue1 - prevValue;
+            gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
+            prevValue = tempValue1;
+            prevLoss *= (optInTimePeriod - 1) as f64;
+            prevGain *= (optInTimePeriod - 1) as f64;
+            prevGain += gainDelta;
+            prevLoss += gainDelta - tempValue2;
+            prevLoss *= invPeriod;
+            prevGain *= invPeriod;
+            tempValue1 = prevGain + prevLoss;
+            if tempValue1 >= 2.2250738585072014e-308 {
+                outReal[outIdx] = 100.0 * (prevGain / tempValue1);
+                outIdx = outIdx + 1;
             } else {
-                false
-            }
-        };
-        #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-        let laned = false;
-        if !laned {
-            while today <= endIdx {
-                tempValue1 = inReal[today] as f64;
-                today = today + 1;
-                tempValue2 = tempValue1 - prevValue;
-                gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
-                prevValue = tempValue1;
-                prevLoss *= (optInTimePeriod - 1) as f64;
-                prevGain *= (optInTimePeriod - 1) as f64;
-                prevGain += gainDelta;
-                prevLoss += gainDelta - tempValue2;
-                prevLoss *= invPeriod;
-                prevGain *= invPeriod;
-                tempValue1 = prevGain + prevLoss;
-                if tempValue1 >= 2.2250738585072014e-308 {
-                    outReal[outIdx] = 100.0 * (prevGain / tempValue1);
-                    outIdx = outIdx + 1;
-                } else {
-                    outReal[outIdx] = 50.0;
-                    outIdx = outIdx + 1;
-                }
+                outReal[outIdx] = 50.0;
+                outIdx = outIdx + 1;
             }
         }
         *outBegIdx = startIdx;

@@ -34,19 +34,34 @@ use super::*;
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 use super::lanes::*;
 
-/// A pass of the function's last loop, on four lanes.
+/// A pass of the function's last loop, on four lanes. A macro because
+/// `inline(always)` is not allowed beside `target_feature`, and a pass left
+/// as a call keeps its carried values in memory.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+macro_rules! lanes_pass {
+    ($c:ident, $k:ident, $x:ident, $bar:expr) => {{
+        let [y1, y2] = $c;
+        let inReal = $x[0][$bar];
+        let inReal_1 = $x[0][$bar - 1];
+        let inReal_2 = $x[0][$bar - 2];
+        let v14 = fma($k[0], y1, fma($k[1], y2, mul($k[2], add(sub(inReal, mul(all(2.0), inReal_1)), inReal_2))));
+        ([v14, y1], v14)
+    }};
+}
+
+/// Four of them.
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
 #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
 #[inline]
-fn lanes_pass(c: &mut [V4; 2], k: &[V4; 3], x: &[[V4; 8]; 1], bar: usize) -> V4 {
-    let [y1, y2] = *c;
-    let inReal = x[0][bar];
-    let inReal_1 = x[0][bar - 1];
-    let inReal_2 = x[0][bar - 2];
-    let v14 = fma(k[0], y1, fma(k[1], y2, mul(k[2], add(sub(inReal, mul(all(2.0), inReal_1)), inReal_2))));
-    *c = [v14, y1];
-    v14
+fn lanes_block(carried: &mut [V4; 2], k: &[V4; 3], x: &[[V4; 8]; 1]) -> [V4; 4] {
+    let c = *carried;
+    let (c, y0) = lanes_pass!(c, k, x, NEW);
+    let (c, y1) = lanes_pass!(c, k, x, NEW + 1);
+    let (c, y2) = lanes_pass!(c, k, x, NEW + 2);
+    let (c, y3) = lanes_pass!(c, k, x, NEW + 3);
+    *carried = c;
+    [y0, y1, y2, y3]
 }
 
 impl Core {
@@ -99,22 +114,135 @@ impl Core {
         }
         return Ok(0);
     }
-    /// The last loop of [`Core::swak_2php_impl`], all passes of it, or `false`
-    /// and none of them.
+    /// [`Core::swak_2php_impl`] with four stretches of its last loop side by side, or
+    /// `None` where that is not faster. Kept out of it: its own code must stay as
+    /// it is without.
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-    fn swak_2php_lanes(&self, on: Lanes<'_, 1, 2, 3>) -> bool {
+    #[inline(never)]
+    fn swak_2php_long(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> Option<RetCode> {
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 20;
+        } else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
+            return None;
+        }
+        let lookback = self.swak_2php_lookback(optInTimePeriod).ok()?;
+        if endIdx <= startIdx.max(lookback) || endIdx - startIdx.max(lookback) <= least(warm(((44 + 3) * (optInTimePeriod + 2) + 8) / 9, true), 3) {
+            return None;
+        }
         #[cfg(target_arch = "x86_64")]
-        return ta_lib_dispatch::dispatch_fma!(self, swak_2php_lanes_packed, no_lanes, (on));
+        return ta_lib_dispatch::try_fma!(self, swak_2php_long_packed, (startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal));
         #[cfg(target_arch = "aarch64")]
-        return ta_lib_dispatch::dispatch_neon!(self, swak_2php_lanes_packed, no_lanes, (on));
+        return ta_lib_dispatch::try_neon!(self, swak_2php_long_packed, (startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal));
     }
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
     #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
-    #[inline(never)]
-    fn swak_2php_lanes_packed(&self, on: Lanes<'_, 1, 2, 3>) -> bool {
-        on.run(|c, k, x, bar| lanes_pass(c, k, x, bar));
-        true
+    fn swak_2php_long_packed(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 20;
+        } else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.swak_2php_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inReal.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut i: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut s: f64 = 0.0_f64;
+        let mut b2p: f64 = 0.0_f64;
+        let mut a2p: f64 = 0.0_f64;
+        let mut om: f64 = 0.0_f64;
+        let mut c0: f64 = 0.0_f64;
+        let mut a1: f64 = 0.0_f64;
+        let mut a2: f64 = 0.0_f64;
+        let mut x0: f64 = 0.0_f64;
+        let mut x1: f64 = 0.0_f64;
+        let mut x2: f64 = 0.0_f64;
+        let mut y: f64 = 0.0_f64;
+        let mut y1: f64 = 0.0_f64;
+        let mut y2: f64 = 0.0_f64;
+        *outBegIdx = 0;
+        *outNBElement = 0;
+        lookbackTotal = self.swak_2php_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        if startIdx > endIdx {
+            return RetCode::Success;
+        }
+        let inReal = &inReal[..=endIdx];
+        s = (3.141592653589793 / (optInTimePeriod as f64)).sin();
+        b2p = 2.415 * (2.0 * s * s);
+        a2p = -b2p + fmadd!(b2p, b2p, 2.0 * b2p).sqrt();
+        om = 1.0 - a2p;
+        c0 = settled!((1.0 - a2p / 2.0) * (1.0 - a2p / 2.0));
+        a1 = reload!(2.0 * om);
+        a2 = -(om * om);
+        today = startIdx - lookbackTotal;
+        x1 = inReal[today];
+        x2 = x1;
+        y1 = 0.0;
+        y2 = 0.0;
+        i = lookbackTotal;
+        if i != 0 {
+            let _wn: usize = i;
+            let _w0 = &inReal[today..][.._wn];
+            for _wk in 0.._wn {
+                x0 = _w0[_wk];
+                y = fmadd!(a1, y1, fmadd!(a2, y2, c0 * (x0 - 2.0 * x1 + x2)));
+                x2 = x1;
+                x1 = x0;
+                y2 = y1;
+                y1 = y;
+                today += 1;
+            }
+        }
+        outIdx = 0;
+        let bars = (endIdx - today + 1) as usize;
+        let warm = warm(((44 + 3) * (optInTimePeriod + 2) + 8) / 9, true);
+        Lanes {
+            bars,
+            warm,
+            least: least(warm, 3),
+            inputs: [&inReal[today..]],
+            before: [[x1, x2, 0.0, 0.0]],
+            carried: [y1, y2],
+            fixed: [a1, a2, c0],
+            out: &mut outReal[outIdx..],
+        }
+        .run(|c, k, x| lanes_block(c, k, x));
+        outIdx += bars;
+        *outNBElement = outIdx;
+        *outBegIdx = startIdx;
+        return RetCode::Success;
     }
     /// C-shaped body behind [`Core::swak_2php`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
@@ -129,6 +257,12 @@ impl Core {
         outNBElement: &mut usize,
         outReal: &mut [f64],
     ) -> RetCode {
+        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+        if endIdx.saturating_sub(startIdx) >= LEAST {
+            if let Some(retCode) = self.swak_2php_long(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal) {
+                return retCode;
+            }
+        }
         #[cfg(target_arch = "x86_64")]
         return ta_lib_dispatch::dispatch_fma!(self, swak_2php_impl_fma, swak_2php_impl_scalar, (startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal));
         #[cfg(not(target_arch = "x86_64"))]
@@ -246,49 +380,23 @@ impl Core {
             }
         }
         outIdx = 0;
-        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-        let laned = {
-            let bars = if today <= endIdx { (endIdx - today + 1) as usize } else { 0 };
-            let warm = (((((88 + 3) * (optInTimePeriod + 2) + 8) / 9) + 7) & !3) as usize;
-            let least = (3 * (warm / 2)).max(256);
-            if bars >= least && self.swak_2php_lanes(Lanes {
-                bars,
-                warm,
-                least,
-                inputs: [&inReal[today..]],
-                before: [[x1, x2, 0.0, 0.0]],
-                carried: [y1, y2],
-                fixed: [a1, a2, c0],
-                out: &mut outReal[outIdx..],
-            }) {
-                outIdx += bars;
-                today += bars;
-                true
-            } else {
-                false
-            }
-        };
-        #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-        let laned = false;
-        if !laned {
-            if today <= endIdx {
-                let _wn: usize = endIdx - today + 1;
-                let _w0 = &inReal[today..][.._wn];
-                let _w1 = &mut outReal[outIdx..][.._wn];
-                for _wk in 0.._wn {
-                    // a1*y1 stays the outermost term. y1 is the newest output, so the bar
-                    // rate is the latency of whatever y1 crosses to become y: outermost, that
-                    // is one fused step. Nested inside, it is three, and every backend's last
-                    // bit moves with it.
-                    x0 = _w0[_wk];
-                    y = fmadd!(a1, y1, fmadd!(a2, y2, c0 * (x0 - 2.0 * x1 + x2)));
-                    x2 = x1;
-                    x1 = x0;
-                    y2 = y1;
-                    y1 = y;
-                    _w1[_wk] = y;
-                    outIdx = outIdx + 1;
-                }
+        if today <= endIdx {
+            let _wn: usize = endIdx - today + 1;
+            let _w0 = &inReal[today..][.._wn];
+            let _w1 = &mut outReal[outIdx..][.._wn];
+            for _wk in 0.._wn {
+                // a1*y1 stays the outermost term. y1 is the newest output, so the bar
+                // rate is the latency of whatever y1 crosses to become y: outermost, that
+                // is one fused step. Nested inside, it is three, and every backend's last
+                // bit moves with it.
+                x0 = _w0[_wk];
+                y = fmadd!(a1, y1, fmadd!(a2, y2, c0 * (x0 - 2.0 * x1 + x2)));
+                x2 = x1;
+                x1 = x0;
+                y2 = y1;
+                y1 = y;
+                _w1[_wk] = y;
+                outIdx = outIdx + 1;
             }
         }
         *outNBElement = outIdx;

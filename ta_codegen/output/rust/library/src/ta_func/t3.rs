@@ -45,23 +45,38 @@ use super::*;
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 use super::lanes::*;
 
-/// A pass of the function's last loop, on four lanes.
+/// A pass of the function's last loop, on four lanes. A macro because
+/// `inline(always)` is not allowed beside `target_feature`, and a pass left
+/// as a call keeps its carried values in memory.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+macro_rules! lanes_pass {
+    ($c:ident, $k:ident, $x:ident, $bar:expr) => {{
+        let [e1, e2, e3, e4, e5, e6] = $c;
+        let inReal = $x[0][$bar];
+        let v5 = fma($k[0], e1, mul($k[1], inReal));
+        let v8 = fma($k[0], e2, mul($k[1], v5));
+        let v11 = fma($k[0], e3, mul($k[1], v8));
+        let v14 = fma($k[0], e4, mul($k[1], v11));
+        let v17 = fma($k[0], e5, mul($k[1], v14));
+        let v20 = fma($k[0], e6, mul($k[1], v17));
+        let v28 = fma($k[2], v11, fma($k[3], v14, fma($k[4], v20, mul($k[5], v17))));
+        ([v5, v8, v11, v14, v17, v20], v28)
+    }};
+}
+
+/// Four of them.
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
 #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
 #[inline]
-fn lanes_pass(c: &mut [V4; 6], k: &[V4; 6], x: &[[V4; 8]; 1], bar: usize) -> V4 {
-    let [e1, e2, e3, e4, e5, e6] = *c;
-    let inReal = x[0][bar];
-    let v5 = fma(k[0], e1, mul(k[1], inReal));
-    let v8 = fma(k[0], e2, mul(k[1], v5));
-    let v11 = fma(k[0], e3, mul(k[1], v8));
-    let v14 = fma(k[0], e4, mul(k[1], v11));
-    let v17 = fma(k[0], e5, mul(k[1], v14));
-    let v20 = fma(k[0], e6, mul(k[1], v17));
-    let v28 = fma(k[2], v11, fma(k[3], v14, fma(k[4], v20, mul(k[5], v17))));
-    *c = [v5, v8, v11, v14, v17, v20];
-    v28
+fn lanes_block(carried: &mut [V4; 6], k: &[V4; 6], x: &[[V4; 8]; 1]) -> [V4; 4] {
+    let c = *carried;
+    let (c, y0) = lanes_pass!(c, k, x, NEW);
+    let (c, y1) = lanes_pass!(c, k, x, NEW + 1);
+    let (c, y2) = lanes_pass!(c, k, x, NEW + 2);
+    let (c, y3) = lanes_pass!(c, k, x, NEW + 3);
+    *carried = c;
+    [y0, y1, y2, y3]
 }
 
 impl Core {
@@ -122,22 +137,234 @@ impl Core {
         }
         return Ok(0);
     }
-    /// The last loop of [`Core::t3_impl`], all passes of it, or `false`
-    /// and none of them.
+    /// [`Core::t3_impl`] with four stretches of its last loop side by side, or
+    /// `None` where that is not faster. Kept out of it: its own code must stay as
+    /// it is without.
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-    fn t3_lanes(&self, on: Lanes<'_, 1, 6, 6>) -> bool {
+    #[inline(never)]
+    fn t3_long(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        mut optInVFactor: f64,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> Option<RetCode> {
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 5;
+        } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+            return None;
+        }
+        if optInVFactor == Self::REAL_DEFAULT {
+            optInVFactor = 7e-1;
+        } else if !((optInVFactor >= 0e0) && (optInVFactor <= 1e0)) {
+            return None;
+        }
+        let lookback = self.t3_lookback(optInTimePeriod, optInVFactor).ok()?;
+        if endIdx <= startIdx.max(lookback) || endIdx - startIdx.max(lookback) <= least(warm(if optInTimePeriod > 1 { (11 * (19 + 4) * optInTimePeriod + 7) / 8 } else { 0 }, false), 9) {
+            return None;
+        }
         #[cfg(target_arch = "x86_64")]
-        return ta_lib_dispatch::dispatch_fma!(self, t3_lanes_packed, no_lanes, (on));
+        return ta_lib_dispatch::try_fma!(self, t3_long_packed, (startIdx, endIdx, inReal, optInTimePeriod, optInVFactor, outBegIdx, outNBElement, outReal));
         #[cfg(target_arch = "aarch64")]
-        return ta_lib_dispatch::dispatch_neon!(self, t3_lanes_packed, no_lanes, (on));
+        return ta_lib_dispatch::try_neon!(self, t3_long_packed, (startIdx, endIdx, inReal, optInTimePeriod, optInVFactor, outBegIdx, outNBElement, outReal));
     }
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
     #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
-    #[inline(never)]
-    fn t3_lanes_packed(&self, on: Lanes<'_, 1, 6, 6>) -> bool {
-        on.run(|c, k, x, bar| lanes_pass(c, k, x, bar));
-        true
+    fn t3_long_packed(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        mut optInVFactor: f64,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 5;
+        } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        if optInVFactor == Self::REAL_DEFAULT {
+            optInVFactor = 7e-1;
+        } else if !((optInVFactor >= 0e0) && (optInVFactor <= 1e0)) {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.t3_lookback(optInTimePeriod, optInVFactor).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inReal.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut outIdx: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut i: usize = 0_usize;
+        let mut k: f64 = 0.0_f64;
+        let mut one_minus_k: f64 = 0.0_f64;
+        let mut e1: f64 = 0.0_f64;
+        let mut e2: f64 = 0.0_f64;
+        let mut e3: f64 = 0.0_f64;
+        let mut e4: f64 = 0.0_f64;
+        let mut e5: f64 = 0.0_f64;
+        let mut e6: f64 = 0.0_f64;
+        let mut c1: f64 = 0.0_f64;
+        let mut c2: f64 = 0.0_f64;
+        let mut c3: f64 = 0.0_f64;
+        let mut c4: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        lookbackTotal = self.t3_lookback(optInTimePeriod, optInVFactor).unwrap_or(usize::MAX);
+        if startIdx <= lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        if startIdx > endIdx {
+            *outNBElement = 0;
+            *outBegIdx = 0;
+            return RetCode::Success;
+        }
+        let inReal = &inReal[..=endIdx];
+        if optInTimePeriod == 1 {
+            *outBegIdx = startIdx;
+            outIdx = 0;
+            today = startIdx;
+            while today <= endIdx {
+                outReal[outIdx] = inReal[{ let _v = today; today += 1; _v }] as f64;
+                outIdx += 1;
+            }
+            *outNBElement = outIdx;
+            return RetCode::Success;
+        }
+        *outBegIdx = startIdx;
+        today = startIdx - lookbackTotal;
+        k = settled!(2.0 / (((optInTimePeriod) as f64) + 1.0));
+        one_minus_k = reload!(1.0 - k);
+        tempReal = inReal[{ let _v = today; today += 1; _v }];
+        // for( i = (optInTimePeriod - 1) as usize; i > 0; i -= 1 )
+        i = (optInTimePeriod - 1) as usize;
+        while i > 0 {
+            tempReal += inReal[{ let _v = today; today += 1; _v }];
+            i -= 1;
+        }
+        e1 = tempReal / (optInTimePeriod as f64);
+        tempReal = e1;
+        carry!(let e1_c = e1);
+        // for( i = (optInTimePeriod - 1) as usize; i > 0; i -= 1 )
+        i = (optInTimePeriod - 1) as usize;
+        while i > 0 {
+            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
+            tempReal += e1;
+            i -= 1;
+        }
+        e2 = tempReal / (optInTimePeriod as f64);
+        tempReal = e2;
+        carry!(let e1_c = e1);
+        carry!(let e2_c = e2);
+        // for( i = (optInTimePeriod - 1) as usize; i > 0; i -= 1 )
+        i = (optInTimePeriod - 1) as usize;
+        while i > 0 {
+            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
+            e2 = fmadd!(one_minus_k, e2 @ e2_c, k * e1);
+            tempReal += e2;
+            i -= 1;
+        }
+        e3 = tempReal / (optInTimePeriod as f64);
+        tempReal = e3;
+        carry!(let e1_c = e1);
+        carry!(let e2_c = e2);
+        carry!(let e3_c = e3);
+        // for( i = (optInTimePeriod - 1) as usize; i > 0; i -= 1 )
+        i = (optInTimePeriod - 1) as usize;
+        while i > 0 {
+            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
+            e2 = fmadd!(one_minus_k, e2 @ e2_c, k * e1);
+            e3 = fmadd!(one_minus_k, e3 @ e3_c, k * e2);
+            tempReal += e3;
+            i -= 1;
+        }
+        e4 = tempReal / (optInTimePeriod as f64);
+        tempReal = e4;
+        carry!(let e1_c = e1);
+        carry!(let e2_c = e2);
+        carry!(let e3_c = e3);
+        carry!(let e4_c = e4);
+        // for( i = (optInTimePeriod - 1) as usize; i > 0; i -= 1 )
+        i = (optInTimePeriod - 1) as usize;
+        while i > 0 {
+            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
+            e2 = fmadd!(one_minus_k, e2 @ e2_c, k * e1);
+            e3 = fmadd!(one_minus_k, e3 @ e3_c, k * e2);
+            e4 = fmadd!(one_minus_k, e4 @ e4_c, k * e3);
+            tempReal += e4;
+            i -= 1;
+        }
+        e5 = tempReal / (optInTimePeriod as f64);
+        tempReal = e5;
+        carry!(let e1_c = e1);
+        carry!(let e2_c = e2);
+        carry!(let e3_c = e3);
+        carry!(let e4_c = e4);
+        carry!(let e5_c = e5);
+        // for( i = (optInTimePeriod - 1) as usize; i > 0; i -= 1 )
+        i = (optInTimePeriod - 1) as usize;
+        while i > 0 {
+            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
+            e2 = fmadd!(one_minus_k, e2 @ e2_c, k * e1);
+            e3 = fmadd!(one_minus_k, e3 @ e3_c, k * e2);
+            e4 = fmadd!(one_minus_k, e4 @ e4_c, k * e3);
+            e5 = fmadd!(one_minus_k, e5 @ e5_c, k * e4);
+            tempReal += e5;
+            i -= 1;
+        }
+        e6 = tempReal / (optInTimePeriod as f64);
+        carry!(let e1_c = e1);
+        carry!(let e2_c = e2);
+        carry!(let e3_c = e3);
+        carry!(let e4_c = e4);
+        carry!(let e5_c = e5);
+        carry!(let e6_c = e6);
+        while today <= startIdx {
+            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
+            e2 = fmadd!(one_minus_k, e2 @ e2_c, k * e1);
+            e3 = fmadd!(one_minus_k, e3 @ e3_c, k * e2);
+            e4 = fmadd!(one_minus_k, e4 @ e4_c, k * e3);
+            e5 = fmadd!(one_minus_k, e5 @ e5_c, k * e4);
+            e6 = fmadd!(one_minus_k, e6 @ e6_c, k * e5);
+        }
+        tempReal = optInVFactor * optInVFactor;
+        c1 = -(tempReal * optInVFactor);
+        c2 = 3.0 * (tempReal - c1);
+        c3 = -6.0 * tempReal - 3.0 * (optInVFactor - c1);
+        c4 = fmadd!(3.0 as f64, tempReal, fmadd!(3.0 as f64, optInVFactor, 1.0) - c1);
+        outIdx = 0;
+        outReal[outIdx] = fmadd!(c4, e3, fmadd!(c3, e4, fmadd!(c1, e6, c2 * e5)));
+        outIdx += 1;
+        let bars = (endIdx - today + 1) as usize;
+        let warm = warm(if optInTimePeriod > 1 { (11 * (19 + 4) * optInTimePeriod + 7) / 8 } else { 0 }, false);
+        Lanes {
+            bars,
+            warm,
+            least: least(warm, 9),
+            inputs: [&inReal[today..]],
+            before: [[0.0, 0.0, 0.0, 0.0]],
+            carried: [e1, e2, e3, e4, e5, e6],
+            fixed: [one_minus_k, k, c4, c3, c1, c2],
+            out: &mut outReal[outIdx..],
+        }
+        .run(|c, k, x| lanes_block(c, k, x));
+        outIdx += bars;
+        *outNBElement = outIdx;
+        return RetCode::Success;
     }
     /// C-shaped body behind [`Core::t3`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
@@ -153,6 +380,12 @@ impl Core {
         outNBElement: &mut usize,
         outReal: &mut [f64],
     ) -> RetCode {
+        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+        if endIdx.saturating_sub(startIdx) >= LEAST {
+            if let Some(retCode) = self.t3_long(startIdx, endIdx, inReal, optInTimePeriod, optInVFactor, outBegIdx, outNBElement, outReal) {
+                return retCode;
+            }
+        }
         #[cfg(target_arch = "x86_64")]
         return ta_lib_dispatch::dispatch_fma!(self, t3_impl_fma, t3_impl_scalar, (startIdx, endIdx, inReal, optInTimePeriod, optInVFactor, outBegIdx, outNBElement, outReal));
         #[cfg(not(target_arch = "x86_64"))]
@@ -379,47 +612,21 @@ impl Core {
         outReal[outIdx] = fmadd!(c4, e3, fmadd!(c3, e4, fmadd!(c1, e6, c2 * e5)));
         outIdx += 1;
         // Calculate and output the remaining of the range.
-        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-        let laned = {
-            let bars = if today <= endIdx { (endIdx - today + 1) as usize } else { 0 };
-            let warm = (((if optInTimePeriod > 1 { (11 * (19 + 4) * optInTimePeriod + 7) / 8 } else { 0 }) + 7) & !3) as usize;
-            let least = (9 * (warm / 2)).max(256);
-            if bars >= least && self.t3_lanes(Lanes {
-                bars,
-                warm,
-                least,
-                inputs: [&inReal[today..]],
-                before: [[0.0, 0.0, 0.0, 0.0]],
-                carried: [e1, e2, e3, e4, e5, e6],
-                fixed: [one_minus_k, k, c4, c3, c1, c2],
-                out: &mut outReal[outIdx..],
-            }) {
-                outIdx += bars;
-                today += bars;
-                true
-            } else {
-                false
-            }
-        };
-        #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-        let laned = false;
-        if !laned {
-            carry!(let e1_c = e1);
-            carry!(let e2_c = e2);
-            carry!(let e3_c = e3);
-            carry!(let e4_c = e4);
-            carry!(let e5_c = e5);
-            carry!(let e6_c = e6);
-            while today <= endIdx {
-                e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
-                e2 = fmadd!(one_minus_k, e2 @ e2_c, k * e1);
-                e3 = fmadd!(one_minus_k, e3 @ e3_c, k * e2);
-                e4 = fmadd!(one_minus_k, e4 @ e4_c, k * e3);
-                e5 = fmadd!(one_minus_k, e5 @ e5_c, k * e4);
-                e6 = fmadd!(one_minus_k, e6 @ e6_c, k * e5);
-                outReal[outIdx] = fmadd!(c4, e3, fmadd!(c3, e4, fmadd!(c1, e6, c2 * e5)));
-                outIdx += 1;
-            }
+        carry!(let e1_c = e1);
+        carry!(let e2_c = e2);
+        carry!(let e3_c = e3);
+        carry!(let e4_c = e4);
+        carry!(let e5_c = e5);
+        carry!(let e6_c = e6);
+        while today <= endIdx {
+            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
+            e2 = fmadd!(one_minus_k, e2 @ e2_c, k * e1);
+            e3 = fmadd!(one_minus_k, e3 @ e3_c, k * e2);
+            e4 = fmadd!(one_minus_k, e4 @ e4_c, k * e3);
+            e5 = fmadd!(one_minus_k, e5 @ e5_c, k * e4);
+            e6 = fmadd!(one_minus_k, e6 @ e6_c, k * e5);
+            outReal[outIdx] = fmadd!(c4, e3, fmadd!(c3, e4, fmadd!(c1, e6, c2 * e5)));
+            outIdx += 1;
         }
         // Indicates to the caller the number of output
         // successfully calculated.
