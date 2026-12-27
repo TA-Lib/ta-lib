@@ -21,7 +21,7 @@ const DROPPED: &str = "\u{0}";
 
 /// The generated macros whose every fragment is `$x:expr`, so parentheses
 /// inside their arguments group exactly as they would in a call.
-const EXPR_MACROS: &[&str] = &["c_color_max", "c_color_min", "fmadd"];
+const EXPR_MACROS: &[&str] = &["c_color_max", "c_color_min", "fmadd", "released_max", "released_min"];
 
 /// Methods a generated body calls on a local that leave it unchanged.
 const READ_ONLY_METHODS: &[&str] = &[

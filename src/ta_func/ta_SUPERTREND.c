@@ -239,14 +239,8 @@ TA_LIB_API TA_RetCode TA_SUPERTREND( int    startIdx,
        * always say which side of the line price is on; both read as invariants
        * and neither is one.
        */
-      if( basicUpper < finalUpper || prevClose > finalUpper )
-      {
-         finalUpper = basicUpper;
-      }
-      if( basicLower > finalLower || prevClose < finalLower )
-      {
-         finalLower = basicLower;
-      }
+      finalUpper = TA_RELEASED_MIN(basicUpper, finalUpper, prevClose);
+      finalLower = TA_RELEASED_MAX(basicLower, finalLower, prevClose);
       closeToday = inClose[today];
       /* The trend is carried in its own variable rather than recovered by
        * comparing the previous output against the previous bands. The two
@@ -436,14 +430,8 @@ TA_RetCode TA_S_SUPERTREND( int    startIdx,
       band = optInMultiplier * prevATR;
       basicUpper = medianPrice + band;
       basicLower = medianPrice - band;
-      if( basicUpper < finalUpper || prevClose > finalUpper )
-      {
-         finalUpper = basicUpper;
-      }
-      if( basicLower > finalLower || prevClose < finalLower )
-      {
-         finalLower = basicLower;
-      }
+      finalUpper = TA_RELEASED_MIN(basicUpper, finalUpper, prevClose);
+      finalLower = TA_RELEASED_MAX(basicLower, finalLower, prevClose);
       closeToday = (double)inClose[today];
       if( isUptrend )
       {
@@ -539,14 +527,8 @@ static TA_FMA_STEP_INLINE void TA_SUPERTREND_StepImpl( struct TA_SUPERTREND_Stre
     * always say which side of the line price is on; both read as invariants
     * and neither is one.
     */
-   if( basicUpper < sp->finalUpper || sp->prevClose > sp->finalUpper )
-   {
-      sp->finalUpper = basicUpper;
-   }
-   if( basicLower > sp->finalLower || sp->prevClose < sp->finalLower )
-   {
-      sp->finalLower = basicLower;
-   }
+   sp->finalUpper = TA_RELEASED_MIN(basicUpper, sp->finalUpper, sp->prevClose);
+   sp->finalLower = TA_RELEASED_MAX(basicLower, sp->finalLower, sp->prevClose);
    closeToday = inClose;
    /* The trend is carried in its own variable rather than recovered by
     * comparing the previous output against the previous bands. The two
@@ -750,14 +732,8 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_SUPERTREND_OpenImpl( struct TA_SUPERTREN
           * always say which side of the line price is on; both read as invariants
           * and neither is one.
           */
-         if( basicUpper < finalUpper || prevClose > finalUpper )
-         {
-            finalUpper = basicUpper;
-         }
-         if( basicLower > finalLower || prevClose < finalLower )
-         {
-            finalLower = basicLower;
-         }
+         finalUpper = TA_RELEASED_MIN(basicUpper, finalUpper, prevClose);
+         finalLower = TA_RELEASED_MAX(basicLower, finalLower, prevClose);
          closeToday = inClose[today];
          /* The trend is carried in its own variable rather than recovered by
           * comparing the previous output against the previous bands. The two

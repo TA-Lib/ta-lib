@@ -1923,6 +1923,15 @@ impl StatementEmitter for CStmt<'_> {
                 return format!("{pad}{target}= {step}({});\n", args.join(", "));
             }
         }
+        if let (Some(sets), Some((max, args))) = (self.ctx.fma, super::select_rule::released_clamp(condition, then_body, else_body)) {
+            let fs = sets.view();
+            if args.iter().all(|e| !fma::is_definitely_integer(e, &fs) && fma::expr_is_float_typed(e, Some(&fs))) {
+                let target = render_assign_target(args[1], self.ctx, self.registry, self.helpers);
+                let args = args.map(|e| render_expr(e, self.ctx, self.registry, self.helpers));
+                let name = if max { "TA_RELEASED_MAX" } else { "TA_RELEASED_MIN" };
+                return format!("{pad}{target}= {name}({});\n", args.join(", "));
+            }
+        }
         // Split `if(A && B)` into nested `if(A) { if(B)` when either side
         // contains a candle macro call (ta_candlerange/ta_candleaverage).
         // This prevents the compiler from speculatively computing both sides

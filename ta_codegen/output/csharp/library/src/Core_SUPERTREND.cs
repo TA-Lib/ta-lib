@@ -240,12 +240,8 @@ public partial class Core
           * always say which side of the line price is on; both read as invariants
           * and neither is one.
           */
-         if( basicUpper < finalUpper || prevClose > finalUpper ) {
-            finalUpper = basicUpper;
-         }
-         if( basicLower > finalLower || prevClose < finalLower ) {
-            finalLower = basicLower;
-         }
+         finalUpper = MinLt(basicUpper, (prevClose > finalUpper) ? basicUpper : finalUpper);
+         finalLower = MaxGt(basicLower, (prevClose < finalLower) ? basicLower : finalLower);
          closeToday = inClose[today];
          /* The trend is carried in its own variable rather than recovered by
           * comparing the previous output against the previous bands. The two
@@ -400,12 +396,8 @@ public partial class Core
          band = optInMultiplier * prevATR;
          basicUpper = medianPrice + band;
          basicLower = medianPrice - band;
-         if( basicUpper < finalUpper || prevClose > finalUpper ) {
-            finalUpper = basicUpper;
-         }
-         if( basicLower > finalLower || prevClose < finalLower ) {
-            finalLower = basicLower;
-         }
+         finalUpper = MinLt(basicUpper, (prevClose > finalUpper) ? basicUpper : finalUpper);
+         finalLower = MaxGt(basicLower, (prevClose < finalLower) ? basicLower : finalLower);
          closeToday = (double)inClose[today];
          if( (isUptrend) != 0 ) {
             if( closeToday < finalLower ) {
@@ -913,12 +905,8 @@ public partial class Core
        * always say which side of the line price is on; both read as invariants
        * and neither is one.
        */
-      if( basicUpper < sp.finalUpper || sp.prevClose > sp.finalUpper ) {
-         sp.finalUpper = basicUpper;
-      }
-      if( basicLower > sp.finalLower || sp.prevClose < sp.finalLower ) {
-         sp.finalLower = basicLower;
-      }
+      sp.finalUpper = MinLt(basicUpper, (sp.prevClose > sp.finalUpper) ? basicUpper : sp.finalUpper);
+      sp.finalLower = MaxGt(basicLower, (sp.prevClose < sp.finalLower) ? basicLower : sp.finalLower);
       closeToday = inClose;
       /* The trend is carried in its own variable rather than recovered by
        * comparing the previous output against the previous bands. The two
@@ -1092,12 +1080,8 @@ public partial class Core
           * always say which side of the line price is on; both read as invariants
           * and neither is one.
           */
-         if( basicUpper < finalUpper || prevClose > finalUpper ) {
-            finalUpper = basicUpper;
-         }
-         if( basicLower > finalLower || prevClose < finalLower ) {
-            finalLower = basicLower;
-         }
+         finalUpper = MinLt(basicUpper, (prevClose > finalUpper) ? basicUpper : finalUpper);
+         finalLower = MaxGt(basicLower, (prevClose < finalLower) ? basicLower : finalLower);
          closeToday = inClose[today];
          /* The trend is carried in its own variable rather than recovered by
           * comparing the previous output against the previous bands. The two

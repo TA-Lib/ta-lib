@@ -298,12 +298,8 @@ impl Core {
             // The line is therefore NOT monotone within a trend, and the flag does not
             // always say which side of the line price is on; both read as invariants
             // and neither is one.
-            if basicUpper < finalUpper || prevClose > finalUpper {
-                finalUpper = basicUpper;
-            }
-            if basicLower > finalLower || prevClose < finalLower {
-                finalLower = basicLower;
-            }
+            finalUpper = released_min!(basicUpper, finalUpper, prevClose);
+            finalLower = released_max!(basicLower, finalLower, prevClose);
             closeToday = inClose[today];
             // The trend is carried in its own variable rather than recovered by
             // comparing the previous output against the previous bands. The two
@@ -574,12 +570,8 @@ impl Core {
         // The line is therefore NOT monotone within a trend, and the flag does not
         // always say which side of the line price is on; both read as invariants
         // and neither is one.
-        if basicUpper < sp.finalUpper || sp.prevClose > sp.finalUpper {
-            sp.finalUpper = basicUpper;
-        }
-        if basicLower > sp.finalLower || sp.prevClose < sp.finalLower {
-            sp.finalLower = basicLower;
-        }
+        sp.finalUpper = released_min!(basicUpper, sp.finalUpper, sp.prevClose);
+        sp.finalLower = released_max!(basicLower, sp.finalLower, sp.prevClose);
         closeToday = inClose;
         // The trend is carried in its own variable rather than recovered by
         // comparing the previous output against the previous bands. The two
@@ -773,12 +765,8 @@ impl Core {
             // The line is therefore NOT monotone within a trend, and the flag does not
             // always say which side of the line price is on; both read as invariants
             // and neither is one.
-            if basicUpper < finalUpper || prevClose > finalUpper {
-                finalUpper = basicUpper;
-            }
-            if basicLower > finalLower || prevClose < finalLower {
-                finalLower = basicLower;
-            }
+            finalUpper = released_min!(basicUpper, finalUpper, prevClose);
+            finalLower = released_max!(basicLower, finalLower, prevClose);
             closeToday = inClose[today];
             // The trend is carried in its own variable rather than recovered by
             // comparing the previous output against the previous bands. The two

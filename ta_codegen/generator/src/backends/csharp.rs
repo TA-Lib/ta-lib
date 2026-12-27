@@ -2359,6 +2359,15 @@ impl StatementEmitter for CsStmt<'_> {
                 return self.assign(&target, &value, false, indent);
             }
         }
+        if let Some((max, [fresh, bound, x])) = super::select_rule::released_clamp(condition, then_body, else_body) {
+            if compares_reals(fresh, bound, self.ctx) {
+                let (b, op) = (Box::new(bound.clone()), if max { BinOp::Less } else { BinOp::Greater });
+                let pick = Expr::Ternary(Box::new(Expr::BinOp(Box::new(x.clone()), op, b.clone())), Box::new(fresh.clone()), b);
+                let helper = if max { "MaxGt" } else { "MinLt" };
+                let r = |e: &Expr| render_expr(e, self.ctx, self.registry, self.helpers);
+                return format!("{pad}{} = {helper}({}, {});\n", r(bound), r(fresh), r(&pick));
+            }
+        }
         if let Some(out) = self.if_as_select(condition, then_body, else_body, cond_comments, indent) {
             return out;
         }

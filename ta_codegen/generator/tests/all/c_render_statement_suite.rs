@@ -1422,3 +1422,27 @@ fn java_array_access() {
 }
 
 // ---------------------------------------------------------------------------
+
+/// SUPERTREND's bands, in batch and in the stream step. As an `if`
+/// each is a branch the bar's data decides: slower, not wrong, so nothing else
+/// fails. A peek keeps the branch.
+#[test]
+fn a_released_clamp_is_a_pick_in_c_rust_and_csharp() {
+    let enums = common::load_enums();
+    let (supertrend, _) = common::load_indicator("supertrend");
+    let out = common::generate_all(&supertrend, &enums);
+    let (registry, helpers) = (common::make_registry(), common::make_helpers());
+    let csharp = backends::csharp::generate(&supertrend, &enums, registry, helpers);
+    for (src, want) in [
+        (&out.c, "finalUpper = TA_RELEASED_MIN(basicUpper, finalUpper, prevClose);"),
+        (&out.c, "sp->finalLower = TA_RELEASED_MAX(basicLower, sp->finalLower, sp->prevClose);"),
+        (&out.rust, "finalUpper = released_min!(basicUpper, finalUpper, prevClose);"),
+        (&out.rust, "sp.finalLower = released_max!(basicLower, sp.finalLower, sp.prevClose);"),
+        (&csharp, "finalUpper = MinLt(basicUpper, (prevClose > finalUpper) ? basicUpper : finalUpper);"),
+    ] {
+        assert!(src.contains(want), "{want}");
+    }
+    assert!(out.c.contains("if( basicUpper < finalUpper || sp->prevClose > finalUpper )"), "C peek");
+    assert!(out.rust.contains("if basicUpper < finalUpper || sp.prevClose > finalUpper {"), "Rust peek");
+    assert!(csharp.contains("if( basicUpper < finalUpper || sp.prevClose > finalUpper )"), "C# peek");
+}

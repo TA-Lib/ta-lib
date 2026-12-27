@@ -229,6 +229,40 @@ macro_rules! c_color_min {
 }
 pub(crate) use c_color_min;
 
+/// `fresh < bound || x > bound ? fresh : bound`: the lower of the two, unless
+/// `x` crossed the bound. `released_max!` is the mirror. AArch64 selects on both
+/// compares at once, with `|` so that no branch guards a load; elsewhere LLVM makes
+/// a branch of that, but not of two picks in a row.
+#[cfg(target_arch = "aarch64")]
+macro_rules! released_min {
+    ($fresh:expr, $bound:expr, $x:expr) => {
+        if ($fresh < $bound) | ($x > $bound) { $fresh } else { $bound }
+    };
+}
+#[cfg(not(target_arch = "aarch64"))]
+macro_rules! released_min {
+    ($fresh:expr, $bound:expr, $x:expr) => {{
+        let t = if $x > $bound { $fresh } else { $bound };
+        if $fresh < t { $fresh } else { t }
+    }};
+}
+pub(crate) use released_min;
+
+#[cfg(target_arch = "aarch64")]
+macro_rules! released_max {
+    ($fresh:expr, $bound:expr, $x:expr) => {
+        if ($fresh > $bound) | ($x < $bound) { $fresh } else { $bound }
+    };
+}
+#[cfg(not(target_arch = "aarch64"))]
+macro_rules! released_max {
+    ($fresh:expr, $bound:expr, $x:expr) => {{
+        let t = if $x < $bound { $fresh } else { $bound };
+        if $fresh > t { $fresh } else { t }
+    }};
+}
+pub(crate) use released_max;
+
 /// Without SSE4.1 `f64::floor` is a libm call per element; gcc inlines it.
 #[inline(always)]
 #[allow(clippy::disallowed_methods)]

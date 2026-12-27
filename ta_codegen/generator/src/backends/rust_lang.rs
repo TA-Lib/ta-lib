@@ -4497,6 +4497,14 @@ impl StatementEmitter for RustStmt<'_, '_> {
         if contains_alloc_err_return(then_body) {
             return String::new();
         }
+        if let Some((max, args)) = super::select_rule::released_clamp(condition, then_body, else_body) {
+            if args.iter().all(|e| expr_is_float_typed_ctx(e, Some(self.ctx))) {
+                let target = render_assign_target(args[1], self.ctx, self.opt_real_params, self.registry, self.helpers);
+                let args = args.map(|e| render_expr(e, self.ctx, self.opt_real_params, self.registry, self.helpers));
+                let name = if max { "released_max" } else { "released_min" };
+                return format!("{pad}{target} = {name}!({});\n", args.join(", "));
+            }
+        }
         let cold_else = super::divisor_guard::is_divisor_guard(condition, then_body, else_body);
         let then_hint = if unlikely {
             Some("unlikely_arm();")
