@@ -154,6 +154,111 @@ TA_RetCode ema_ALT1(int startIdx, int endIdx,
    double *outReal)
 {
    double prevMA, emaBeta2, backMA, emaK, held, emaBackK;
+   double emaBeta, tempReal, tempK;
+   int i, today, outIdx, lookbackTotal;
+
+   lookbackTotal = ema_lookback( optInTimePeriod );
+
+   emaBeta  = ((double)(optInTimePeriod - 1)) / ((double)(optInTimePeriod + 1));
+   emaBeta2 = emaBeta * emaBeta;
+   emaBackK = 1.0 - emaBeta2;
+   emaK     = emaBackK / (1.0 + emaBeta);
+   emaBackK = emaBackK - emaK;
+
+   if( startIdx < lookbackTotal )
+      startIdx = lookbackTotal;
+
+   if( startIdx > endIdx )
+   {
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return TA_SUCCESS;
+   }
+
+   if( optInTimePeriod == 1 )
+   {
+      *outBegIdx = startIdx;
+      outIdx = 0;
+      today = startIdx;
+      while( today <= endIdx )
+         outReal[outIdx++] = inReal[today++];
+      *outNBElement = outIdx;
+      return TA_SUCCESS;
+   }
+
+   *outBegIdx = startIdx;
+
+   if( TA_GetEMAVariation() == TA_EMAVariation_FIRST_BAR_SEED )
+   {
+      prevMA = inReal[0];
+      today = 1;
+   }
+   else
+   {
+      today = startIdx-lookbackTotal;
+      i = optInTimePeriod;
+      tempReal = 0.0;
+      while( i-- > 0 )
+         tempReal += inReal[today++];
+
+      prevMA = tempReal / optInTimePeriod;
+   }
+
+   held   = emaBeta * prevMA;
+   backMA = emaBeta * 0.0;
+
+   while( today < startIdx )
+   {
+      tempReal = inReal[today];
+      tempK = emaK * tempReal;
+      backMA = emaBeta2 * backMA + (held + tempK);
+      held = emaBackK * tempReal;
+      tempReal = inReal[today+1];
+      tempK = emaK * tempReal;
+      prevMA = emaBeta2 * prevMA + (held + tempK);
+      held = emaBackK * tempReal;
+      today += 2;
+   }
+
+   /* An even count ends at startIdx: the loop below takes that bar. */
+   outIdx = 0;
+   if( today > startIdx )
+      outReal[outIdx++] = prevMA;
+
+   while( today < endIdx )
+   {
+      tempReal = inReal[today];
+      tempK = emaK * tempReal;
+      backMA = emaBeta2 * backMA + (held + tempK);
+      held = emaBackK * tempReal;
+      tempReal = inReal[today+1];
+      tempK = emaK * tempReal;
+      prevMA = emaBeta2 * prevMA + (held + tempK);
+      held = emaBackK * tempReal;
+      outReal[outIdx] = backMA;
+      outReal[outIdx+1] = prevMA;
+      outIdx += 2;
+      today += 2;
+   }
+   if( today <= endIdx )
+   {
+      tempK = emaK * inReal[today];
+      outReal[outIdx++] = emaBeta2 * backMA + (held + tempK);
+   }
+
+   *outNBElement = outIdx;
+
+   return TA_SUCCESS;
+}
+
+/* PRAGMA TA_ALT={BATCH,TS} V8 gains nothing from pairs before the first output: two more emulated fmas cost the loop after it */
+TA_RetCode ema_ALT2(int startIdx, int endIdx,
+   const double *inReal,
+   int optInTimePeriod,
+   int *outBegIdx, int *outNBElement,
+   double *outReal)
+{
+   double prevMA, emaBeta2, backMA, emaK, held, emaBackK;
    double emaBeta, tempReal, tempK, newMA;
    int i, today, outIdx, lookbackTotal;
 

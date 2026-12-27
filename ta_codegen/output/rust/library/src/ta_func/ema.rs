@@ -150,7 +150,6 @@ impl Core {
         let mut emaBeta: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
         let mut tempK: f64 = 0.0_f64;
-        let mut newMA: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         let mut today: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
@@ -196,17 +195,25 @@ impl Core {
         }
         held = emaBeta * prevMA;
         backMA = emaBeta * 0.0;
-        while today <= startIdx {
-            tempReal = inReal[{ let _v = today; today += 1; _v }];
+        carry!(let backMA_c = backMA);
+        carry!(let prevMA_c = prevMA);
+        while today < startIdx {
+            tempReal = inReal[today];
             tempK = emaK * tempReal;
-            newMA = held + tempK;
+            backMA = fmadd!(emaBeta2, backMA @ backMA_c, held + tempK);
             held = emaBackK * tempReal;
-            newMA = fmadd!(emaBeta2, backMA, newMA);
-            backMA = prevMA;
-            prevMA = newMA;
+            tempReal = inReal[today + 1];
+            tempK = emaK * tempReal;
+            prevMA = fmadd!(emaBeta2, prevMA @ prevMA_c, held + tempK);
+            held = emaBackK * tempReal;
+            today += 2;
         }
-        outReal[0] = prevMA;
-        outIdx = 1;
+        // An even count ends at startIdx: the loop below takes that bar.
+        outIdx = 0;
+        if today > startIdx {
+            outReal[outIdx] = prevMA;
+            outIdx += 1;
+        }
         carry!(let backMA_c = backMA);
         carry!(let prevMA_c = prevMA);
         while today < endIdx {

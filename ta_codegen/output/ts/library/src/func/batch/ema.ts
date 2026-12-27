@@ -31,7 +31,7 @@ import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.t
 import { PARAM_RANGES, emaLookbackPositional, emaOptionsOf } from '../shared/ema.ts';
 import type { EmaOptions, EmaResult, emaLookback } from '../shared/ema.ts';
 
-/* Using ema_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
+/* Using ema_ALT2 for TA_ALT={BATCH,TS} */
 
 /** @internal */
 export function emaImpl(

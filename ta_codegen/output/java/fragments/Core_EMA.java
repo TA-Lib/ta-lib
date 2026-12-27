@@ -84,7 +84,6 @@
       double emaBeta;
       double tempReal;
       double tempK;
-      double newMA;
       int i;
       int today;
       int outIdx;
@@ -139,17 +138,22 @@
       }
       held = emaBeta * prevMA;
       backMA = emaBeta * 0.0;
-      while( today <= startIdx ) {
-         tempReal = inReal[today++];
+      while( today < startIdx ) {
+         tempReal = inReal[today];
          tempK = emaK * tempReal;
-         newMA = held + tempK;
+         backMA = Math.fma(emaBeta2, backMA, held + tempK);
          held = emaBackK * tempReal;
-         newMA = Math.fma(emaBeta2, backMA, newMA);
-         backMA = prevMA;
-         prevMA = newMA;
+         tempReal = inReal[today + 1];
+         tempK = emaK * tempReal;
+         prevMA = Math.fma(emaBeta2, prevMA, held + tempK);
+         held = emaBackK * tempReal;
+         today += 2;
       }
-      outReal[0] = prevMA;
-      outIdx = 1;
+      /* An even count ends at startIdx: the loop below takes that bar. */
+      outIdx = 0;
+      if( today > startIdx ) {
+         outReal[outIdx++] = prevMA;
+      }
       while( today < endIdx ) {
          tempReal = inReal[today];
          tempK = emaK * tempReal;
@@ -188,7 +192,6 @@
       double emaBeta;
       double tempReal;
       double tempK;
-      double newMA;
       int i;
       int today;
       int outIdx;
@@ -243,17 +246,21 @@
       }
       held = emaBeta * prevMA;
       backMA = emaBeta * 0.0;
-      while( today <= startIdx ) {
-         tempReal = (double)inReal[today++];
+      while( today < startIdx ) {
+         tempReal = (double)inReal[today];
          tempK = emaK * tempReal;
-         newMA = held + tempK;
+         backMA = Math.fma(emaBeta2, backMA, held + tempK);
          held = emaBackK * tempReal;
-         newMA = Math.fma(emaBeta2, backMA, newMA);
-         backMA = prevMA;
-         prevMA = newMA;
+         tempReal = (double)inReal[today + 1];
+         tempK = emaK * tempReal;
+         prevMA = Math.fma(emaBeta2, prevMA, held + tempK);
+         held = emaBackK * tempReal;
+         today += 2;
       }
-      outReal[0] = prevMA;
-      outIdx = 1;
+      outIdx = 0;
+      if( today > startIdx ) {
+         outReal[outIdx++] = prevMA;
+      }
       while( today < endIdx ) {
          tempReal = (double)inReal[today];
          tempK = emaK * tempReal;

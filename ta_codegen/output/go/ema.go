@@ -45,7 +45,6 @@ func (c *Core) emaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 	var emaBeta float64
 	var tempReal float64
 	var tempK float64
-	var newMA float64
 	var i int32
 	var today int32
 	var outIdx int32
@@ -126,18 +125,22 @@ func (c *Core) emaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 	}
 	held = float64(emaBeta * prevMA)
 	backMA = float64(emaBeta * 0.0)
-	for today <= startIdx {
+	for today < startIdx {
 		tempReal = inReal[today]
-		today++
 		tempK = float64(emaK * tempReal)
-		newMA = held + tempK
+		backMA = math.FMA(emaBeta2, backMA, held+tempK)
 		held = float64(emaBackK * tempReal)
-		newMA = math.FMA(emaBeta2, backMA, newMA)
-		backMA = prevMA
-		prevMA = newMA
+		tempReal = inReal[today+1]
+		tempK = float64(emaK * tempReal)
+		prevMA = math.FMA(emaBeta2, prevMA, held+tempK)
+		held = float64(emaBackK * tempReal)
+		today += 2
 	}
-	outReal[0] = prevMA
-	outIdx = 1
+	outIdx = 0
+	if today > startIdx {
+		outReal[outIdx] = prevMA
+		outIdx++
+	}
 	if _n10 := (int(endIdx) - int(today) + 1) &^ 1; _n10 > 0 {
 		_r12 := inReal[today:][:_n10]
 		_r13 := outReal[outIdx:][:_n10]
