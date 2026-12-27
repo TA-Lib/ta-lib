@@ -66,7 +66,7 @@ A bar is counted when it enters the range, by an accepted `Update` or by `Advanc
 
 ## Discovery
 
-<a id="rh9"></a>**rH9** Every function streams, in every language, and carries the [metadata flag](/spec/abstract/#flags) `TA_FUNC_FLG_STREAM`. The Abstract API opens no stream.
+<a id="rh9"></a>**rH9** Every function streams, in every language, and carries the [metadata flag](/spec/abstract/#flags) `TA_FUNC_FLG_STREAM`. In TypeScript the Abstract API opens a stream by name (`ta-lib/abstract/stream`), with the values and the codes of the function's own stream; in the other languages it opens none.
 
 ## Release
 

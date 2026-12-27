@@ -6,6 +6,7 @@
 import { DISPATCH } from '../../abstract/dispatch.ts';
 import { answerRuntimeInfo, type RuntimeInfoKey } from '../../abstract/runtimeInfo.ts';
 import { noEngine } from '../../runtime/plain.ts';
+import { FuncInfo } from '../../abstract/funcInfo.ts';
 import { catalog, type FunctionCatalog } from '../../abstract/functions.ts';
 
 export { TALibError, RetCode } from '../../runtime/errors.ts';
@@ -14,7 +15,6 @@ export { OutRange } from '../../runtime/outRange.ts';
 export { Core, CoreBuilder, CandleSetting, CandleSettingType, RangeType } from '../../runtime/core.ts';
 export { MAType, FuncUnstId, EMAVariation } from '../../enums.ts';
 export { FuncFlags, InputFlags, InputType, OptInputFlags, OptInputType, OutputFlags, OutputType } from '../../abstract/flags.ts';
-export { FuncInfo } from '../../abstract/funcInfo.ts';
 export type {
   InputInfo,
   IntegerListInfo,
@@ -26,6 +26,7 @@ export type {
   RealListInfo,
   RealRangeInfo,
 } from '../../abstract/funcInfo.ts';
+export { FuncInfo } from '../../abstract/funcInfo.ts';
 export { FunctionDescription } from '../../abstract/functionDescription.ts';
 export type { FunctionCatalog } from '../../abstract/functions.ts';
 export { ParamHolder } from '../../abstract/paramHolder.ts';
@@ -33,7 +34,7 @@ export type { PriceInput } from '../../abstract/paramHolder.ts';
 export type { RuntimeInfoKey } from '../../abstract/runtimeInfo.ts';
 
 /** The catalogue of every function, for an application that picks one at run time. */
-export const Functions: FunctionCatalog = catalog(DISPATCH);
+export const Functions: FunctionCatalog = catalog((...row) => FuncInfo.of(...row, DISPATCH));
 
 /**
  * Run-time state of this library, by key: the TypeScript analog of C's

@@ -86,6 +86,7 @@ pub mod ta_defs;
 pub mod ctype;
 pub mod ts;
 pub mod ts_abstract;
+mod ts_abstract_stream;
 pub mod ts_doc;
 pub mod ts_engine;
 pub mod ts_enums;

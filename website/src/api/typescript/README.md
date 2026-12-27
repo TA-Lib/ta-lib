@@ -198,7 +198,7 @@ A `NaN` or `±Inf` inside an input series is not detected, and neither is an ele
 
 ### 4.1 Abstract API {#abstract}
 
-The `ta-lib/abstract` entry point describes every function at run time and calls it without naming it at compile time, routing each call as `ta-lib` does ([2.1](#wasm)); `ta-lib/js/abstract` is the same API without `ready`, with WebAssembly never loaded. Either one references every function. Useful for a UI, a scripting bridge, or anything that enumerates indicators. See the [Abstract API](/api/abstract/) page.
+The `ta-lib/abstract` entry point describes every function at run time and calls it without naming it at compile time, routing each call as `ta-lib` does ([2.1](#wasm)); `ta-lib/js/abstract` is the same API without `ready`, with WebAssembly never loaded. Either one references every function. Useful for a UI, a scripting bridge, or anything that enumerates indicators. Both call in batch; `ta-lib/abstract/stream` [opens streams by name](/api/typescript/stream/#by-name). See the [Abstract API](/api/abstract/) page.
 
 ### 4.2 Numerical Stability {#numerical_stability}
 

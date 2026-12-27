@@ -3492,6 +3492,14 @@ pub fn render_package_json(version: &str) -> String {
 {js_abstract},
       "default": "./dist/js/abstract/index.js"
     }},
+    "./abstract/stream": {{
+      "types": "./dist/abstract/stream.d.ts",
+      "default": "./dist/abstract/stream.js"
+    }},
+    "./js/abstract/stream": {{
+      "types": "./dist/abstract/stream.d.ts",
+      "default": "./dist/abstract/stream.js"
+    }},
     "./js/batch/*": {{
       "types": "./dist/js/batch/*.d.ts",
       "default": "./dist/js/batch/*.js"
@@ -3520,6 +3528,12 @@ pub fn render_package_json(version: &str) -> String {
       ],
       "js/abstract": [
         "./dist/js/abstract/index.d.ts"
+      ],
+      "abstract/stream": [
+        "./dist/abstract/stream.d.ts"
+      ],
+      "js/abstract/stream": [
+        "./dist/abstract/stream.d.ts"
       ],
       "js/batch/*": [
         "./dist/js/batch/*.d.ts"

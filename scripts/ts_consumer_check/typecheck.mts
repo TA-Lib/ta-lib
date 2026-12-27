@@ -3,6 +3,8 @@ import type { EngineStatus, FailureRetCode, MacdResult, RetCodeName, SmaOptions,
 import * as js from 'ta-lib/js';
 import { Functions, ready as abstractReady } from 'ta-lib/abstract';
 import { Functions as JsFunctions, getRuntimeInfo } from 'ta-lib/js/abstract';
+import { Functions as StreamFunctions, type FuncStream, type OpenAndFillResult, type PriceBar } from 'ta-lib/abstract/stream';
+import { Functions as JsStreamFunctions } from 'ta-lib/js/abstract/stream';
 import { callHolder } from './abstract_only.mjs';
 import { MAType as SmaMAType, ready as smaReady, sma as smaOnly } from 'ta-lib/batch/sma';
 import { macdext, type MacdextResult } from 'ta-lib/js/batch/macdext';
@@ -54,5 +56,24 @@ const dc: Float64Array = htDcperiod(close).values;
 const filled: SmaStream = smaOpenAndFill(close, { timePeriod: 3 }).stream;
 const next: number = filled.update(11);
 const rsiNext: number = rsiOpen(close, { timePeriod: rsiLookback() }).update(11);
+const byName: FuncStream = StreamFunctions.byName('MACD')!.newStream().setInput(0, close).open();
+const list: number[] = byName.update([1]);
+const reused: Float64Array = byName.peek([1], new Float64Array(3));
+const maybe: Float64Array | undefined = names.length > 0 ? new Float64Array(3) : undefined;
+const either: Float64Array | number[] = byName.update([1], maybe);
+const plain: number[] = byName.value(undefined);
+// @ts-expect-error without an out the answer is a plain array
+const notTyped: Float64Array = byName.update([1]);
+// @ts-expect-error nor is it certain with one that may be missing
+const notCertain: Float64Array = byName.update([1], maybe);
+const priceBar: PriceBar = { high: 2, low: 1 };
+const opened: OpenAndFillResult = JsStreamFunctions.byName('ATR')!.newStream().openAndFill();
+const sameList: number[] = opened.stream.value();
+const held: number = opened.begIdx + opened.count;
+// @ts-expect-error the streaming catalogue makes no batch call
+StreamFunctions.byName('SMA')!.newCall();
+// @ts-expect-error the batch catalogue opens no stream
+Functions.byName('SMA')!.newStream();
+export { either, plain, notTyped, notCertain, list, reused, priceBar, sameList, held };
 export { notInSma, notInBatch, notInStream, onlySma, smaStatus, ext, sameMAType, dc, next, rsiNext };
 export { r, values, e, lb, m, sink, a, t, codeOf, retCodeOf, status, sameCore, jsValues, names, jsNames, abstractStatus, engineInfo, holderRange };

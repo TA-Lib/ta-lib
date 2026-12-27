@@ -12,8 +12,9 @@ This is a **per-release** procedure. The package version is locked to the repo `
 ## What ships
 
 One package publishes: `ta_codegen/output/ts/library/`, with the entry points `ta-lib`,
-`ta-lib/js`, `ta-lib/abstract` and `ta-lib/js/abstract`, and one per function under each of
-`ta-lib/batch/`, `ta-lib/stream/`, `ta-lib/js/batch/` and `ta-lib/js/stream/`. The tarball
+`ta-lib/js`, `ta-lib/abstract`, `ta-lib/js/abstract`, `ta-lib/abstract/stream` and
+`ta-lib/js/abstract/stream`, and one per function under each of `ta-lib/batch/`,
+`ta-lib/stream/`, `ta-lib/js/batch/` and `ta-lib/js/stream/`. The tarball
 holds `package.json`, `README.md`, `LICENSE` and the compiled `dist/`; sources and tests stay
 out. The tooling root, `ta_codegen/output/ts/package.json`, is private and never publishes.
 

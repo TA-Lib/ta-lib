@@ -118,6 +118,48 @@ Every rejection is a `TALibError`; branch on its `code`.
 | `advance` | `'TA_OUT_OF_RANGE_END_INDEX'` once the range has reached bar `Core.INDEX_MAX`, the last index the batch API addresses. |
 | `value` / `clone` / `outRange` | Never throw, except `value(out)` on a multi-output stream: it rejects the same sink as `update` and `peek` do. |
 
-## Discovering streamable functions
+## Streaming by name {#by-name}
 
-When driving TA-Lib through the [Abstract API](/api/typescript/#abstract), streamable functions carry the `FuncFlags.STREAMING` bit in `FuncInfo.flags`.
+`ta-lib/abstract/stream` opens a stream of a function chosen at run time. It has the function list of the [Abstract API](/api/typescript/#abstract), with `newStream` in place of `newCall`:
+
+```ts
+import { Functions } from 'ta-lib/abstract/stream';
+
+const atr = Functions.byName('ATR')!.newStream()
+  .setPriceInput(0, { high, low, close })   // the history
+  .setOptInput('timePeriod', 14)
+  .open();
+
+const [forming] = atr.peek([{ high: 101.2, low: 99.8, close: 100.9 }]);
+const [closed] = atr.update([{ high: 101.4, low: 99.8, close: 101.1 }]);
+```
+
+- `update` and `peek` take the bar as a list with one entry per input, in the order of `info.inputs`: an object of prices for a price input, which may hold more prices than the function reads, and a number for any other. They return one number per output, in the order of `info.outputs`.
+- `openAndFill()` also writes the outputs over the history into the arrays bound with `setOutput`, and returns `{ stream, begIdx, count }`: the stream, and the bars those arrays hold.
+- `value`, `clone`, `outRange` and `advance` work as above.
+- The values and the errors are those of the function's own stream. A bar of the wrong shape, such as a candle outside a list, throws `'TA_INVALID_PARAM_HOLDER_TYPE'`, so a price that is not finite is the only bar `'TA_BAD_PARAM'` rejects.
+
+One loop serves every function and every candle:
+
+```ts
+import { Functions, InputType } from 'ta-lib/abstract/stream';
+
+const streams = ['ATR', 'RSI', 'CDLDOJI'].map((name) => {
+  const holder = Functions.byName(name)!.newStream();
+  holder.info.inputs.forEach((input, i) => {
+    if (input.type === InputType.PRICE) holder.setPriceInput(i, { open, high, low, close, volume });
+    else holder.setInput(i, close);
+  });
+  return holder.open();
+});
+
+function onClosed(candle: { open: number; high: number; low: number; close: number; volume: number }) {
+  for (const s of streams) {
+    s.update(s.info.inputs.map((input) => (input.type === InputType.PRICE ? candle : candle.close)));
+  }
+}
+```
+
+With many streams, share one `[candle]` and one `[candle.close]` per bar between them, and pass an array or a `Float64Array` as the second argument of `update` and `peek` to reuse it for the outputs: a call then creates no list.
+
+`ta-lib/js/abstract/stream` is the same entry: a stream never runs in WebAssembly.

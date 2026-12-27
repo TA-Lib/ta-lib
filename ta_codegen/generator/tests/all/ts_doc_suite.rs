@@ -192,13 +192,18 @@ fn sweep_module(module: &str, src: &str, public: &BTreeSet<String>, sweep: &mut 
                 .fold(trimmed, |t, m| t.strip_prefix(m).unwrap_or(t));
             let name = ident_after(bare, "").expect("a member starts with an identifier");
             let label = format!("{module}: {owner}.{name}");
+            // tsc publishes the overload signatures and drops the implementation after them.
+            let overloads = i > 0
+                && lines[i - 1].ends_with(';')
+                && lines[i - 1].trim_start().strip_prefix(name).is_some_and(|r| r.starts_with(['(', '<']));
             match &taken {
+                None if overloads && line.ends_with('{') => {}
                 None => sweep.failures.push(format!("{label}: no TSDoc block")),
                 Some(d) if d.contains("@internal") => sweep.internal += 1,
                 Some(d) if !has_prose(d) => sweep.failures.push(format!("{label}: its block has no prose")),
                 Some(d) => {
                     sweep.members += 1;
-                    let is_method = bare[name.len()..].starts_with('(');
+                    let is_method = bare[name.len()..].starts_with(['(', '<']);
                     if is_method {
                         check_params(&label, d, &params(&lines, i), sweep);
                     }
@@ -306,9 +311,16 @@ fn sweep_abstract(funcs: &[ir::FuncDef], enums: &HashMap<String, ir::EnumDef>, s
             plain_public.difference(&public).collect::<Vec<_>>()
         ));
     }
+    let stream = &files.iter().find(|(n, _)| *n == "stream.ts").expect("abstract/stream.ts").1;
+    let stream_public = entry_exports(stream);
+    let unexported: Vec<&String> = runtime.difference(&stream_public).collect();
+    if !unexported.is_empty() || !stream_public.contains("FuncStream") {
+        sweep.failures.push(format!("abstract/stream.ts exports {stream_public:?}, without {unexported:?}"));
+    }
+    let every: BTreeSet<String> = public.union(&stream_public).cloned().collect();
     let before: usize = sweep.public_exports.values().sum();
     for (name, text) in &files {
-        sweep_module(&format!("abstract/{name}"), text, &public, sweep);
+        sweep_module(&format!("abstract/{name}"), text, &every, sweep);
     }
     let documented: usize = sweep.public_exports.values().sum::<usize>() - before;
     if documented < public.len() - engine.len() - runtime.len() {

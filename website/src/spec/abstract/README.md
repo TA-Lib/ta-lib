@@ -5,7 +5,7 @@ description: "The rules of the Abstract API in C, Rust, Java, C#, TypeScript and
 
 *Part of TA-Lib's [specification](/spec/), a reference for AI-agent-driven integration.*
 
-The Abstract API describes every function at run time and calls it by name ([rA6](/spec/abstract/#ra6)). The description is the metadata: a function's group, inputs, optional parameters, outputs and flags. The call runs the function's double-precision batch call through a parameter holder, and opens no stream ([rH9](/spec/streaming/#rh9)). From the metadata alone a program can list the functions, build a dialog for their parameters and call any of them, with no code written per function. Examples in each language: [Abstract API](/api/abstract/).
+The Abstract API describes every function at run time and calls it by name ([rA6](/spec/abstract/#ra6)). The description is the metadata: a function's group, inputs, optional parameters, outputs and flags. The call runs the function's double-precision batch call through a parameter holder; only TypeScript also opens a stream by name ([rH9](/spec/streaming/#rh9)). From the metadata alone a program can list the functions, build a dialog for their parameters and call any of them, with no code written per function. Examples in each language: [Abstract API](/api/abstract/).
 
 ## The caller must {#caller}
 
@@ -83,7 +83,7 @@ Besides the codes a function call returns ([return codes](/spec/errors/#return-c
 | 5 | `TA_FUNC_NOT_FOUND` | No function has that name. |
 | 6 | `TA_INVALID_HANDLE` | Not a function handle the Abstract API gave out. |
 | 7 | `TA_INVALID_PARAM_HOLDER` | Not a parameter holder it made, `TA_CallFunc` given no holder, or [rA1](/spec/abstract/#ra1)'s exception. |
-| 8 | `TA_INVALID_PARAM_HOLDER_TYPE` | A bind call given a value of another kind than the slot it names. |
+| 8 | `TA_INVALID_PARAM_HOLDER_TYPE` | A bind call given a value of another kind than the slot it names. In TypeScript also a bar of another shape than the stream's inputs. |
 | 10 | `TA_INPUT_NOT_ALL_INITIALIZE` | A call with an input left unbound. |
 | 11 | `TA_OUTPUT_NOT_ALL_INITIALIZE` | A call with an output left unbound. |
 | 15 | `TA_BAD_OBJECT` | Not a table it made, or a table given to the other kind's free call. |

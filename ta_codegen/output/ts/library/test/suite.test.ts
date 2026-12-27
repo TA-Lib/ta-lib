@@ -29,6 +29,7 @@ import { FuncFlags, Functions } from '../src/js/abstract/index.ts';
 const TESTS: Record<string, number> = {
   'abstract.test.ts': 13,
   'abstractEngine.test.ts': 2,
+  'abstractStream.test.ts': 13,
   'abstractSweep.test.ts': 6,
   'batchArgs.test.ts': 11,
   'batchContract.test.ts': 10,

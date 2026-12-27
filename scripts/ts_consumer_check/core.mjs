@@ -10,7 +10,7 @@ const close = Float64Array.from({ length: 50 }, (_, i) => 1 + i);
 const failures = [];
 
 const modules = [];
-for (const spec of ['ta-lib', 'ta-lib/js', ...BUNDLED, 'ta-lib/batch/sma', 'ta-lib/js/batch/sma', 'ta-lib/stream/sma']) {
+for (const spec of ['ta-lib', 'ta-lib/js', ...BUNDLED, 'ta-lib/abstract/stream', 'ta-lib/js/abstract/stream', 'ta-lib/batch/sma', 'ta-lib/js/batch/sma', 'ta-lib/stream/sma']) {
   modules.push([`import ${spec}`, await import(spec)], [`require ${spec}`, require(spec)]);
 }
 for (const spec of BUNDLED) {
@@ -23,14 +23,16 @@ for (const [name, m] of modules) {
   if (m.TALibError !== modules[0][1].TALibError) failures.push(`${name} has a TALibError of its own`);
   if (!m.Functions) continue;
   const info = m.Functions.byName('SMA');
-  const names = [info, info.newCall()].map((o) => o.constructor.name).join();
-  if (names !== 'FuncInfo,ParamHolder') failures.push(`${name} names its classes ${names}`);
+  const streams = name.endsWith('/stream');
+  const holder = streams ? info.newStream().setInput(0, close) : info.newCall();
+  const names = [info, holder, ...(streams ? [holder.open()] : [])].map((o) => o.constructor.name).join();
+  if (names !== (streams ? 'StreamFuncInfo,StreamHolder,FuncStream' : 'FuncInfo,ParamHolder')) failures.push(`${name} names its classes ${names}`);
 }
 
 const makers = modules.filter(([, m]) => m.CoreBuilder);
 const takers = modules.flatMap(([name, m]) => [
   ...(m.sma ? [[name, (core) => m.sma(close, { timePeriod: 3, core })]] : []),
-  ...(m.Functions ? [[name, (core) => m.Functions.byName('SMA').newCall(core)]] : []),
+  ...(m.Functions ? [[name, (core) => (name.endsWith('/stream') ? m.Functions.byName('SMA').newStream(core) : m.Functions.byName('SMA').newCall(core))]] : []),
   ...(m.smaOpen ? [[name, (core) => m.smaOpen(close, { timePeriod: 3, core })]] : []),
 ]);
 for (const [maker, { CoreBuilder }] of makers) {

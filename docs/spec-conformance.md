@@ -473,6 +473,8 @@ With `ride_peek`, both legs `Peek` each bar before its `Update` and require the 
 
 rH9: `test_open_contract.c` requires `TA_FUNC_FLG_STREAM` on every function
 `TA_ForEachFunc` lists and as many entries in the stream table.
+`abstractStream.test.ts` compares TypeScript's streams by name with each
+function's own, bit for bit, over every function.
 
 A bar whose output is not finite: `dz_stream` (`test_div_zero.c`) and the
 streaming halves of the Rust, Java and C# DivZero tests drive DIV, which

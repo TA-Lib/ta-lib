@@ -103,12 +103,12 @@ TA-Lib names in lower case; your editor lists every option with its default and 
 A bad argument throws a `TALibError`. Check its `code`:
 
 ```ts
-import { sma, type TALibError } from 'ta-lib';
+import { sma, TALibError } from 'ta-lib';
 
 try {
   sma(close, { timePeriod: 0 });
 } catch (e) {
-  if ((e as TALibError)?.code === 'TA_BAD_PARAM') {
+  if (e instanceof TALibError && e.code === 'TA_BAD_PARAM') {
     // handle it
   }
 }
@@ -219,7 +219,23 @@ const { values } = ema(close, { timePeriod: 30, core });
 **A sub-range.** `startIdx` and `endIdx` (inclusive) compute part of the input only.
 
 **Calling by name.** `ta-lib/abstract` describes every function and calls it by name, for
-tools that build their indicator list at run time.
+tools that build their indicator list at run time. `ta-lib/abstract/stream` opens a stream by name:
+
+```ts
+import { Functions } from 'ta-lib/abstract/stream';
+
+const info = Functions.byName('MACD'); // undefined for a name it does not know
+if (info) {
+  const macd = info.newStream()
+    .setInput(0, close) // the history
+    .setOptInput('fastPeriod', 12)
+    .open();
+  const [line, signal, hist] = macd.update([101.5]); // one entry per input, one per output
+}
+```
+
+Price inputs take objects: `setPriceInput(0, { high, low, close })` for the history, then
+`update([{ high: 102, low: 100, close: 101 }])`. The object may be your whole candle.
 
 **Exactness.** Results are bit-identical to the C library, except where a calculation calls a
 transcendental function such as `exp` or `log`: JavaScript's `Math` may round the last bit

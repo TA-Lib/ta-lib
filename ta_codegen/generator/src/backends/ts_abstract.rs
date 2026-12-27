@@ -49,6 +49,7 @@ pub fn render_all(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>) -> Vec<(&
     };
     vec![
         ("flags.ts", flags()),
+        ("arguments.ts", header() + ARGUMENTS),
         ("funcInfo.ts", func_info()),
         ("paramHolder.ts", render_param_holder()),
         ("dispatch.ts", dispatch(&rows, &by_name, &pure, true)),
@@ -59,6 +60,11 @@ pub fn render_all(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>) -> Vec<(&
         ("index.ts", render_routed_entry()),
         ("node.ts", header() + &super::ts_engine::node_entry_body("../", "./index.ts")),
         ("plain.ts", render_plain_entry()),
+        ("streamDispatch.ts", super::ts_abstract_stream::dispatch(&rows, &by_name)),
+        ("streamFuncInfo.ts", super::ts_abstract_stream::func_info()),
+        ("streamHolder.ts", super::ts_abstract_stream::holder()),
+        ("funcStream.ts", super::ts_abstract_stream::func_stream()),
+        ("stream.ts", super::ts_abstract_stream::entry()),
     ]
 }
 
@@ -80,7 +86,7 @@ fn clean_stale(dir: &Path, keep: &[&str]) {
     }
 }
 
-fn header() -> String {
+pub(super) fn header() -> String {
     format!("{}\n{MARKER}\n\n", super::ts::ts_license())
 }
 
@@ -314,13 +320,18 @@ fn flags() -> String {
 // ---------------------------------------------------------------------------
 
 fn func_info() -> String {
-    header() + FUNC_INFO
+    header() + FUNC_INFO + "\n" + &info_class("FuncInfo", "batch", "Thunks") + NEW_CALL
+}
+
+pub(super) fn info_class(class: &str, form: &str, thunks: &str) -> String {
+    FUNC_INFO_CLASS.replace("@@CLASS@@", class).replace("@@FORM@@", form).replace("@@THUNKS@@", thunks)
 }
 
 const FUNC_INFO: &str = r"import { Core } from '../runtime/core.ts';
 import { RetCode, TALibError } from '../runtime/errors.ts';
 import type { FuncUnstId } from '../enums.ts';
 import type { Thunks } from './dispatch.ts';
+import { freezeAll } from './arguments.ts';
 import type { InputType, OptInputType, OutputType } from './flags.ts';
 import { ParamHolder } from './paramHolder.ts';
 
@@ -428,21 +439,12 @@ export interface IntegerListInfo extends OptInputInfoBase {
 
 /** One optional parameter of a function; `type` says which fields it carries. */
 export type OptInputInfo = RealRangeInfo | RealListInfo | IntegerRangeInfo | IntegerListInfo;
+";
 
-function freezeAll<T extends object>(items: readonly T[]): readonly T[] {
-  for (const item of items) {
-    const values = (item as { values?: readonly object[] }).values;
-    if (values !== undefined) {
-      for (const v of values) Object.freeze(v);
-      Object.freeze(values);
-    }
-    Object.freeze(item);
-  }
-  return Object.freeze(items);
-}
-
-/** Everything the library knows about one function's batch form. Obtain one from `Functions`. */
-export class FuncInfo {
+/// The metadata class, `@@CLASS@@` over `@@THUNKS@@`; `FuncInfo` and
+/// `StreamFuncInfo` differ only in the method that ends each.
+pub(super) const FUNC_INFO_CLASS: &str = r"/** Everything the library knows about one function's @@FORM@@ form. Obtain one from `Functions`. */
+export class @@CLASS@@ {
   /** The canonical upper-case name, e.g. `SMA`. */
   readonly name: string;
   /** The functional group, e.g. `Overlap Studies`. */
@@ -467,7 +469,7 @@ export class FuncInfo {
   readonly attributes: string;
   /** The id `CoreBuilder.unstablePeriod` takes for this function; `undefined` when it has no unstable period. */
   readonly unstableId: Exclude<FuncUnstId, typeof FuncUnstId.ALL> | undefined;
-  readonly #dispatch: ReadonlyMap<string, Thunks>;
+  readonly #dispatch: ReadonlyMap<string, @@THUNKS@@>;
 
   private constructor(
     name: string,
@@ -479,7 +481,7 @@ export class FuncInfo {
     outputs: readonly OutputInfo[],
     attributes: string,
     unstableId: Exclude<FuncUnstId, typeof FuncUnstId.ALL> | undefined,
-    dispatch: ReadonlyMap<string, Thunks>,
+    dispatch: ReadonlyMap<string, @@THUNKS@@>,
   ) {
     this.name = name;
     this.group = group;
@@ -505,8 +507,8 @@ export class FuncInfo {
     outputs: readonly OutputInfo[],
     attributes: string,
     unstableId: Exclude<FuncUnstId, typeof FuncUnstId.ALL> | undefined,
-    dispatch: ReadonlyMap<string, Thunks>,
-  ): FuncInfo {
+    dispatch: ReadonlyMap<string, @@THUNKS@@>,
+  ): @@CLASS@@ {
     return new this(name, group, hint, flags, inputs, optInputs, outputs, attributes, unstableId, dispatch);
   }
 
@@ -519,7 +521,9 @@ export class FuncInfo {
     return (this.flags & mask) === mask;
   }
 
-  /**
+";
+
+const NEW_CALL: &str = r"  /**
    * A holder to bind this function's arguments into at run time, then call it.
    *
    * @param core - Unstable periods and candle settings to compute with; `Core.DEFAULT` when omitted.
@@ -539,21 +543,120 @@ export class FuncInfo {
 ";
 
 // ---------------------------------------------------------------------------
+// arguments.ts: what the batch and the streaming holder share
+// ---------------------------------------------------------------------------
+
+const ARGUMENTS: &str = r"import { Core } from '../runtime/core.ts';
+import { RetCode, TALibError } from '../runtime/errors.ts';
+import type { InputInfo, OptInputInfo } from './funcInfo.ts';
+import type { PriceBar } from './funcStream.ts';
+import { InputFlags, InputType, OptInputType } from './flags.ts';
+
+/** @internal */
+export const COMPONENTS = [
+  ['open', InputFlags.PRICE_OPEN],
+  ['high', InputFlags.PRICE_HIGH],
+  ['low', InputFlags.PRICE_LOW],
+  ['close', InputFlags.PRICE_CLOSE],
+  ['volume', InputFlags.PRICE_VOLUME],
+  ['openInterest', InputFlags.PRICE_OPENINTEREST],
+] as const;
+
+/** @internal */
+export function isSeries(v: unknown): v is ArrayLike<number> {
+  return typeof v === 'object' && v !== null && typeof (v as { length?: unknown }).length === 'number';
+}
+
+/** @internal */
+export function bad(code: typeof RetCode.BAD_PARAM | typeof RetCode.INVALID_PARAM_HOLDER_TYPE, message: string): TALibError {
+  return new TALibError(code, message);
+}
+
+/** @internal */
+export function checkIndex(name: string, what: string, idx: number, count: number): void {
+  if (!Number.isInteger(idx) || idx < 0 || idx >= count) {
+    throw bad(RetCode.BAD_PARAM, `${name}: ${what} index ${idx} out of range [0, ${count})`);
+  }
+}
+
+/** @internal */
+export function unsetValue(o: OptInputInfo): number {
+  return o.type === OptInputType.REAL_RANGE || o.type === OptInputType.REAL_LIST
+    ? Core.REAL_DEFAULT
+    : Core.INTEGER_DEFAULT;
+}
+
+/** @internal */
+export function isBar(v: unknown, n: number): boolean {
+  return typeof v === 'object' && v !== null && (v as { length?: unknown }).length === n;
+}
+
+/** @internal */
+export function isPrices(v: number | PriceBar): v is PriceBar {
+  return typeof v === 'object' && v !== null;
+}
+
+/** @internal `null` passes, for the stream to reject as a missing value. */
+export function isValue(v: number | PriceBar): v is number {
+  return typeof v !== 'object' || v === null;
+}
+
+interface Bound {
+  readonly info: { readonly name: string; readonly inputs: readonly InputInfo[] };
+  readonly inputs: readonly unknown[];
+  readonly prices: readonly unknown[];
+  readonly outputs: readonly unknown[];
+}
+
+/** @internal */
+export function requireInputs(h: Bound): void {
+  const { name, inputs } = h.info;
+  for (let i = 0; i < inputs.length; i++) {
+    if ((inputs[i].type === InputType.PRICE ? h.prices[i] : h.inputs[i]) === null) {
+      throw new TALibError(RetCode.INPUT_NOT_ALL_INITIALIZE, `${name}: input ${i} is not set`);
+    }
+  }
+}
+
+/** @internal */
+export function requireOutputs(h: Bound): void {
+  const i = h.outputs.indexOf(null);
+  if (i >= 0) {
+    throw new TALibError(RetCode.OUTPUT_NOT_ALL_INITIALIZE, `${h.info.name}: output ${i} is not set`);
+  }
+}
+
+/** @internal */
+export function freezeAll<T extends object>(items: readonly T[]): readonly T[] {
+  for (const item of items) {
+    const values = (item as { values?: readonly object[] }).values;
+    if (values !== undefined) {
+      for (const v of values) Object.freeze(v);
+      Object.freeze(values);
+    }
+    Object.freeze(item);
+  }
+  return Object.freeze(items);
+}
+";
+
+// ---------------------------------------------------------------------------
 // paramHolder.ts
 // ---------------------------------------------------------------------------
 
 /// `paramHolder.ts`'s text, so a test can assert on the emitted binder.
 #[must_use]
 pub fn render_param_holder() -> String {
-    header() + PARAM_HOLDER
+    header() + PARAM_HOLDER + "\n" + SETTERS + HOLDER_CALL
 }
 
 const PARAM_HOLDER: &str = r"import { Core } from '../runtime/core.ts';
-import { RetCode, TALibError } from '../runtime/errors.ts';
+import { RetCode } from '../runtime/errors.ts';
 import type { OutRange } from '../runtime/outRange.ts';
 import type { Thunks } from './dispatch.ts';
-import type { FuncInfo, OptInputInfo } from './funcInfo.ts';
-import { InputFlags, InputType, OptInputType, OutputType } from './flags.ts';
+import { bad, checkIndex, COMPONENTS, isSeries, requireInputs, requireOutputs, unsetValue } from './arguments.ts';
+import type { FuncInfo } from './funcInfo.ts';
+import { InputType, OptInputType, OutputType } from './flags.ts';
 
 /** The OHLCV components of a price input. Omit any the input's `flags` do not name. */
 export interface PriceInput {
@@ -569,35 +672,6 @@ export interface PriceInput {
   readonly volume?: ArrayLike<number> | undefined;
   /** Open interest. */
   readonly openInterest?: ArrayLike<number> | undefined;
-}
-
-const COMPONENTS = [
-  ['open', InputFlags.PRICE_OPEN],
-  ['high', InputFlags.PRICE_HIGH],
-  ['low', InputFlags.PRICE_LOW],
-  ['close', InputFlags.PRICE_CLOSE],
-  ['volume', InputFlags.PRICE_VOLUME],
-  ['openInterest', InputFlags.PRICE_OPENINTEREST],
-] as const;
-
-function isSeries(v: unknown): v is ArrayLike<number> {
-  return typeof v === 'object' && v !== null && typeof (v as { length?: unknown }).length === 'number';
-}
-
-function bad(code: typeof RetCode.BAD_PARAM | typeof RetCode.INVALID_PARAM_HOLDER_TYPE, message: string): TALibError {
-  return new TALibError(code, message);
-}
-
-function checkIndex(name: string, what: string, idx: number, count: number): void {
-  if (!Number.isInteger(idx) || idx < 0 || idx >= count) {
-    throw bad(RetCode.BAD_PARAM, `${name}: ${what} index ${idx} out of range [0, ${count})`);
-  }
-}
-
-function unsetValue(o: OptInputInfo): number {
-  return o.type === OptInputType.REAL_RANGE || o.type === OptInputType.REAL_LIST
-    ? Core.REAL_DEFAULT
-    : Core.INTEGER_DEFAULT;
 }
 
 /**
@@ -642,8 +716,10 @@ export class ParamHolder {
   static create(info: FuncInfo, core: Core, thunks: Thunks): ParamHolder {
     return new this(info, core, thunks);
   }
+";
 
-  /**
+/// The setters, `lookback` and `displayShift` of `ParamHolder` and `StreamHolder`.
+pub(super) const SETTERS: &str = r"  /**
    * Binds a real or integer input.
    *
    * @param idx - The input's position in `FuncInfo.inputs`.
@@ -702,16 +778,16 @@ export class ParamHolder {
     const name = this.info.name;
     const idx = typeof slot === 'string' ? this.info.optInputs.findIndex((o) => o.key === slot) : slot;
     if (idx < 0 && typeof slot === 'string') {
-      throw bad(RetCode.BAD_PARAM, `${name}: no optional parameter keyed ${JSON.stringify(slot)}`);
+      throw bad(RetCode.BAD_PARAM, `${name}: no optional parameter keyed ${JSON.stringify(slot)}; it has ${this.info.optInputs.map((o) => o.key).join(', ') || 'none'}`);
     }
     checkIndex(name, 'optInput', idx, this.info.optInputs.length);
     const type = this.info.optInputs[idx].type;
     if (type === OptInputType.INTEGER_RANGE || type === OptInputType.INTEGER_LIST) {
       if (typeof value !== 'number' || (value | 0) !== value) {
-        throw bad(RetCode.BAD_PARAM, `${name}: optInput ${idx} needs an int32, got ${String(value)}`);
+        throw bad(RetCode.BAD_PARAM, `${name}: ${this.info.optInputs[idx].key} needs an int32, got ${typeof value === 'string' ? JSON.stringify(value) : String(value)}`);
       }
     } else if (typeof value !== 'number') {
-      throw bad(RetCode.BAD_PARAM, `${name}: optInput ${idx} needs a number`);
+      throw bad(RetCode.BAD_PARAM, `${name}: ${this.info.optInputs[idx].key} needs a number`);
     }
     this.opts[idx] = value;
     return this;
@@ -757,7 +833,9 @@ export class ParamHolder {
     return this.thunks.displayShift(this, outputIdx);
   }
 
-  /**
+";
+
+const HOLDER_CALL: &str = r"  /**
    * Calls the function over `[startIdx, endIdx]` through its public batch form,
    * which then throws exactly as a direct call does.
    *
@@ -769,23 +847,13 @@ export class ParamHolder {
    *   `TA_OUTPUT_NOT_ALL_INITIALIZE` for an unbound input or output.
    */
   call(startIdx = 0, endIdx?: number): OutRange {
-    const name = this.info.name;
-    for (let i = 0; i < this.info.inputs.length; i++) {
-      const bound = this.info.inputs[i].type === InputType.PRICE ? this.prices[i] !== null : this.inputs[i] !== null;
-      if (!bound) {
-        throw new TALibError(RetCode.INPUT_NOT_ALL_INITIALIZE, `${name}: input ${i} is not set`);
-      }
-    }
-    for (let i = 0; i < this.info.outputs.length; i++) {
-      if (this.outputs[i] === null) {
-        throw new TALibError(RetCode.OUTPUT_NOT_ALL_INITIALIZE, `${name}: output ${i} is not set`);
-      }
-    }
+    requireInputs(this);
+    requireOutputs(this);
     if (endIdx === undefined) {
       const first = this.info.inputs[0]?.type === InputType.PRICE ? this.prices[0]?.find((c) => c !== undefined) : this.inputs[0];
       const length = first?.length ?? 0;
       if (length === 0) {
-        throw new TALibError(RetCode.BAD_PARAM, `${name}: input 0 is empty`);
+        throw bad(RetCode.BAD_PARAM, `${this.info.name}: input 0 is empty`);
       }
       endIdx = length - 1;
     }
@@ -892,8 +960,7 @@ fn functions(rows: &[FuncRow]) -> String {
     let mut s = header();
     s.push_str(
         r"import { FuncUnstId } from '../enums.ts';
-import type { Thunks } from './dispatch.ts';
-import { FuncInfo } from './funcInfo.ts';
+import type { FuncInfo, InputInfo, OptInputInfo, OutputInfo } from './funcInfo.ts';
 import { InputType, OptInputType, OutputType } from './flags.ts';
 
 /** The catalogue of every function, for an application that picks one at run time. */
@@ -915,9 +982,26 @@ function asciiUpper(s: string): string {
   return s.replace(/[a-z]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 32));
 }
 
-/** @internal Every function, each `FuncInfo` calling through `dispatch`. */
-export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog {
-  const all: readonly FuncInfo[] = Object.freeze([
+/** @internal */
+export type Row = [
+  name: string,
+  group: string,
+  hint: string,
+  flags: number,
+  inputs: readonly InputInfo[],
+  optInputs: readonly OptInputInfo[],
+  outputs: readonly OutputInfo[],
+  attributes: string,
+  unstableId: Exclude<FuncUnstId, typeof FuncUnstId.ALL> | undefined,
+];
+
+/** @internal Every function, each row made by `of`. */
+export function catalog<I extends { readonly name: string }>(of: (...row: Row) => I): {
+  all(): readonly I[];
+  byName(name: string): I | undefined;
+  groups(): readonly string[];
+} {
+  const all: readonly I[] = Object.freeze([
 ",
     );
     let mut body = String::new();
@@ -929,13 +1013,13 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
     }
     s.push_str(
         r"  ]);
-  const byName: ReadonlyMap<string, FuncInfo> = new Map(all.map((f) => [f.name, f]));
+  const byName: ReadonlyMap<string, I> = new Map(all.map((f) => [f.name, f]));
   const groups: readonly string[] = Object.freeze([@@GROUPS@@]);
   return Object.freeze({
-    all(): readonly FuncInfo[] {
+    all(): readonly I[] {
       return all;
     },
-    byName(name: string): FuncInfo | undefined {
+    byName(name: string): I | undefined {
       return typeof name === 'string' ? byName.get(asciiUpper(name)) : undefined;
     },
     groups(): readonly string[] {
@@ -969,7 +1053,7 @@ fn output_row_key(single: bool, param_name: &str) -> String {
 fn emit_row(s: &mut String, r: &FuncRow) {
     let _ = writeln!(
         s,
-        "  FuncInfo.of({}, {}, {}, 0x{:08X},",
+        "  of({}, {}, {}, 0x{:08X},",
         lit(&r.name),
         lit(r.group.as_str()),
         lit(&r.hint),
@@ -1065,7 +1149,7 @@ fn emit_row(s: &mut String, r: &FuncRow) {
         }
     }
     let unst = r.unst.as_ref().map_or_else(|| "undefined".to_string(), |u| format!("FuncUnstId.{}", u.name));
-    let _ = writeln!(s, "    {}, {unst}, dispatch),", lit(&r.attributes));
+    let _ = writeln!(s, "    {}, {unst}),", lit(&r.attributes));
 }
 
 // ---------------------------------------------------------------------------
@@ -1102,10 +1186,9 @@ fn runtime_info() -> String {
     s
 }
 
-/// What both entries export from the shared modules.
-const SHARED_EXPORTS: &str = "\
+/// The row types every entry exports.
+pub(super) const ROW_EXPORTS: &str = "\
 export { FuncFlags, InputFlags, InputType, OptInputFlags, OptInputType, OutputFlags, OutputType } from '{d}flags.ts';
-export { FuncInfo } from '{d}funcInfo.ts';
 export type {
   InputInfo,
   IntegerListInfo,
@@ -1117,6 +1200,11 @@ export type {
   RealListInfo,
   RealRangeInfo,
 } from '{d}funcInfo.ts';
+";
+
+/// What both batch entries export besides.
+const SHARED_EXPORTS: &str = "\
+export { FuncInfo } from '{d}funcInfo.ts';
 export { FunctionDescription } from '{d}functionDescription.ts';
 export type { FunctionCatalog } from '{d}functions.ts';
 export { ParamHolder } from '{d}paramHolder.ts';
@@ -1130,14 +1218,14 @@ export type { RuntimeInfoKey } from '{d}runtimeInfo.ts';
 fn entry(imports: &str, d: &str, runtime: &str, extra: &str, status: &str) -> String {
     let mut s = header();
     s.push_str(imports);
-    let _ = writeln!(s, "import {{ catalog, type FunctionCatalog }} from '{d}functions.ts';");
+    let _ = writeln!(s, "import {{ FuncInfo }} from '{d}funcInfo.ts';\nimport {{ catalog, type FunctionCatalog }} from '{d}functions.ts';");
     s.push('\n');
     s.push_str(&super::ts::runtime_exports(runtime));
-    s.push_str(&SHARED_EXPORTS.replace("{d}", d));
+    s.push_str(&(ROW_EXPORTS.to_string() + SHARED_EXPORTS).replace("{d}", d));
     s.push_str(extra);
     s.push_str(
         "\n/** The catalogue of every function, for an application that picks one at run time. */\n\
-         export const Functions: FunctionCatalog = catalog(DISPATCH);\n",
+         export const Functions: FunctionCatalog = catalog((...row) => FuncInfo.of(...row, DISPATCH));\n",
     );
     s.push_str(&super::runtime_info::ts_entry_fn(status));
     s

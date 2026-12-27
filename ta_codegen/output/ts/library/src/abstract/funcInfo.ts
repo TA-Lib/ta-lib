@@ -7,6 +7,7 @@ import { Core } from '../runtime/core.ts';
 import { RetCode, TALibError } from '../runtime/errors.ts';
 import type { FuncUnstId } from '../enums.ts';
 import type { Thunks } from './dispatch.ts';
+import { freezeAll } from './arguments.ts';
 import type { InputType, OptInputType, OutputType } from './flags.ts';
 import { ParamHolder } from './paramHolder.ts';
 
@@ -114,18 +115,6 @@ export interface IntegerListInfo extends OptInputInfoBase {
 
 /** One optional parameter of a function; `type` says which fields it carries. */
 export type OptInputInfo = RealRangeInfo | RealListInfo | IntegerRangeInfo | IntegerListInfo;
-
-function freezeAll<T extends object>(items: readonly T[]): readonly T[] {
-  for (const item of items) {
-    const values = (item as { values?: readonly object[] }).values;
-    if (values !== undefined) {
-      for (const v of values) Object.freeze(v);
-      Object.freeze(values);
-    }
-    Object.freeze(item);
-  }
-  return Object.freeze(items);
-}
 
 /** Everything the library knows about one function's batch form. Obtain one from `Functions`. */
 export class FuncInfo {

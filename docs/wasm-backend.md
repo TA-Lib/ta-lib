@@ -4,7 +4,7 @@
 
 ## 1. Scope
 
-- **What ships.** One package, four entries. `ta-lib` runs a batch call in WASM when the routing table names it (W12), the call meets W13 and the runtime passed the load checks (W4), and in the `./js` function otherwise; its lookbacks and streams are the `./js` ones. `ta-lib/abstract` is the Abstract API over the same routed calls (W18). `ta-lib/js` and `ta-lib/js/abstract` are the TypeScript library alone and never load WASM.
+- **What ships.** One package. Its entries for every function: `ta-lib` runs a batch call in WASM when the routing table names it (W12), the call meets W13 and the runtime passed the load checks (W4), and in the `./js` function otherwise; its lookbacks and streams are the `./js` ones. `ta-lib/abstract` is the Abstract API over the same routed calls (W18). `ta-lib/js` and `ta-lib/js/abstract` are the TypeScript library alone and never load WASM, and so is `ta-lib/abstract/stream`, streams by name.
 - **Same values.** The two engines are bit-identical on every call a routed entry sends to WASM, so which one answers changes speed only, and the routed entries choose by themselves. On a non-finite input the sign and payload of a NaN result may differ between the engines, and on an input holding a NaN, whose batch result is unspecified, so may a value, such as the index MAXINDEX returns. A call that can reach a transcendental function stays in TypeScript (W10).
 - **What does not ship:** a WASM-only entry, an API that must be awaited before its first call, one WASM module per function.
 

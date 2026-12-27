@@ -996,6 +996,7 @@ def check_package(out_dir, ver, diff_snapshot):
     failures += dist_comment_failures(entries)
     failures += static_block_failures(entries)
     failures += function_entry_failures(entries)
+    failures += stream_registry_failures(entries)
 
     tops, members, parse_failures = internal_names()
     failures += parse_failures
@@ -1301,6 +1302,25 @@ def function_entry_failures(entries):
         failures.append("only %d function entries had their imports checked" % checked)
     print("--- imports checked: %d function entries reach only their half, the runtime and the engine where due"
           % checked)
+    return failures
+
+
+def stream_registry_failures(entries):
+    """The by-name streaming entry loads every function's stream, no engine and
+    no batch registry, which would load every batch function."""
+    reached = dist_closure(entries, "abstract/stream.js")
+    streams = {m for m in reached if m.startswith("func/stream/")}
+    want = {"func/stream/%s.js" % stem for stem in function_stems()}
+    stray = sorted(m for m in reached if ENGINE.search(m) or m.startswith("engine/")
+                   or m in ("abstract/dispatch.js", "abstract/routedDispatch.js", "abstract/paramHolder.js",
+                            "abstract/funcInfo.js", "abstract/functionDescription.js"))
+    failures = []
+    if stray:
+        failures.append("abstract/stream.js reaches %s" % ", ".join(stray[:5]))
+    if streams != want or len(want) < 200:
+        failures.append("abstract/stream.js loads %d streams of %d functions" % (len(streams), len(want)))
+    print("--- abstract/stream.js loads %d streams, %d batch modules and no batch registry"
+          % (len(streams), sum(m.startswith("func/batch/") for m in reached)))
     return failures
 
 

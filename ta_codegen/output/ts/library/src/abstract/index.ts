@@ -6,6 +6,7 @@
 import { engineStatus } from '../runtime/wasm.ts';
 import { answerRuntimeInfo, type RuntimeInfoKey } from './runtimeInfo.ts';
 import { DISPATCH } from './routedDispatch.ts';
+import { FuncInfo } from './funcInfo.ts';
 import { catalog, type FunctionCatalog } from './functions.ts';
 
 export { TALibError, RetCode } from '../runtime/errors.ts';
@@ -14,7 +15,6 @@ export { OutRange } from '../runtime/outRange.ts';
 export { Core, CoreBuilder, CandleSetting, CandleSettingType, RangeType } from '../runtime/core.ts';
 export { MAType, FuncUnstId, EMAVariation } from '../enums.ts';
 export { FuncFlags, InputFlags, InputType, OptInputFlags, OptInputType, OutputFlags, OutputType } from './flags.ts';
-export { FuncInfo } from './funcInfo.ts';
 export type {
   InputInfo,
   IntegerListInfo,
@@ -26,6 +26,7 @@ export type {
   RealListInfo,
   RealRangeInfo,
 } from './funcInfo.ts';
+export { FuncInfo } from './funcInfo.ts';
 export { FunctionDescription } from './functionDescription.ts';
 export type { FunctionCatalog } from './functions.ts';
 export { ParamHolder } from './paramHolder.ts';
@@ -35,7 +36,7 @@ export { ready } from '../runtime/wasm.ts';
 export type { EngineReason, EngineStatus } from '../runtime/wasm.ts';
 
 /** The catalogue of every function, for an application that picks one at run time. */
-export const Functions: FunctionCatalog = catalog(DISPATCH);
+export const Functions: FunctionCatalog = catalog((...row) => FuncInfo.of(...row, DISPATCH));
 
 /**
  * Run-time state of this library, by key: the TypeScript analog of C's
