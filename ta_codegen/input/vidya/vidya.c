@@ -74,15 +74,14 @@ TA_RetCode vidya(int startIdx, int endIdx,
 
    alpha = 2.0 / ((double)(optInTimePeriod + 1));
 
-   /* The CMO below is TA_CMOU's loop, spelling and nullRun reset included, so
-    * that from the first full window on VIDYA equals the composite of TA_CMOU,
-    * capped at 100, bit for bit. The recursion is seeded on the window's first
-    * price and steps through the warm-up with the CMO of the changes seen so far. The
-    * unstable period enters it that many bars before startIdx.
+   /* The sums below are TA_CMOU's loop, spelling and nullRun reset included, so
+    * that from the first full window on VIDYA follows TA_CMOU, capped at
+    * 100, to the last digits. The recursion is seeded on the window's first
+    * price and steps through the warm-up with the CMO of the changes seen so
+    * far. The unstable period enters it that many bars before startIdx.
     *
-    * |CMO| cannot exceed 100 in exact arithmetic, but the sums drift once the
-    * changes shrink below their rounding, so the ratio is capped at 1. While
-    * sum > |up - down| it needs no cap, and the hot arm pays no extra test.
+    * The divisor is |up| + |down|: rounding can leave a sum below 0, and over
+    * up + down the ratio then passes 1 and the recursion can diverge.
     */
    today = startIdx - lookbackTotal;
    trailingIdx = today + 1;
@@ -107,7 +106,7 @@ TA_RetCode vidya(int startIdx, int endIdx,
 
       sum = upSum + downSum;
       if( sum > 0.0 )
-         k = alpha * (fabs((100.0 * (upSum - downSum)) / sum) / 100.0);
+         k = alpha * (fabs(upSum - downSum) / sum);
       else
          k = 0.0;
       prevVIDYA = ((prevValue - prevVIDYA) * k) + prevVIDYA;
@@ -136,29 +135,15 @@ TA_RetCode vidya(int startIdx, int endIdx,
 
       live = fabs(diff) <= 0.0 ? 0 : 1;
       nullRun = (nullRun + 1) & (live - 1);
+      k = 0.0;
       if( TA_UNLIKELY(nullRun >= optInCMOPeriod) )
       {
          nullRun = optInCMOPeriod;
          upSum = 0.0;
          downSum = 0.0;
-         k = 0.0;
       }
-      else
-      {
-         sum = upSum + downSum;
-         diff = fabs(upSum - downSum);
-         if( sum > diff )
-            k = alpha * (((100.0 * diff) / sum) / 100.0);
-         else if( sum > 0.0 )
-         {
-            k = ((100.0 * diff) / sum) / 100.0;
-            if( k > 1.0 )
-               k = 1.0;
-            k = alpha * k;
-         }
-         else
-            k = 0.0;
-      }
+      else if( upSum + downSum > 0.0 )
+         k = alpha * (fabs(upSum - downSum) / (fabs(upSum) + fabs(downSum)));
       prevVIDYA = ((prevValue - prevVIDYA) * k) + prevVIDYA;
       tempReal = inReal[trailingIdx];
       diff = tempReal - trailingValue;
@@ -184,29 +169,15 @@ TA_RetCode vidya(int startIdx, int endIdx,
 
       live = fabs(diff) <= 0.0 ? 0 : 1;
       nullRun = (nullRun + 1) & (live - 1);
+      k = 0.0;
       if( TA_UNLIKELY(nullRun >= optInCMOPeriod) )
       {
          nullRun = optInCMOPeriod;
          upSum = 0.0;
          downSum = 0.0;
-         k = 0.0;
       }
-      else
-      {
-         sum = upSum + downSum;
-         diff = fabs(upSum - downSum);
-         if( sum > diff )
-            k = alpha * (((100.0 * diff) / sum) / 100.0);
-         else if( sum > 0.0 )
-         {
-            k = ((100.0 * diff) / sum) / 100.0;
-            if( k > 1.0 )
-               k = 1.0;
-            k = alpha * k;
-         }
-         else
-            k = 0.0;
-      }
+      else if( upSum + downSum > 0.0 )
+         k = alpha * (fabs(upSum - downSum) / (fabs(upSum) + fabs(downSum)));
       prevVIDYA = ((prevValue - prevVIDYA) * k) + prevVIDYA;
       outReal[outIdx++] = prevVIDYA;
       tempReal = inReal[trailingIdx];

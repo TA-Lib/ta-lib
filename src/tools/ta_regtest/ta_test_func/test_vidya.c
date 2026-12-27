@@ -24,7 +24,7 @@
  *   Legs:
  *     1. Frozen goldens on the issue's 1200-bar series: a 60-digit reference
  *        on the exact binary inputs.
- *     2. Composite, bit-exact: the warm-up re-derived from the window's first
+ *     2. Composite: the warm-up re-derived from the window's first
  *        price with the CMO of the changes seen so far, then the recursion over
  *        TA_CMOU's own output, entered unst bars before startIdx, over periods,
  *        unstable periods and start indexes.
@@ -58,6 +58,7 @@
 /**** Local declarations. ****/
 #define VIDYA_NB        1200
 #define VIDYA_GOLD_REL  1e-14
+#define VIDYA_COMPOSITE_TOL 1e-14   /* of the input's largest value */
 
 #define VIDYA_COMPOSITE_CMP 357183
 #define VIDYA_FLAT_CMP      1921
@@ -354,9 +355,10 @@ static ErrorNumber test_vidya_oracles( void )
           ? TA_TEST_PASS : TA_VIDYA_VACUOUS;
 }
 
-/* (2) From the first full window on, VIDYA is the composite of TA_CMOU, bit
- * for bit; before it, the warm-up runs from the window's first price with the
- * CMO of the changes seen so far. The step is fused, as TA_EMA's is. The
+/* (2) From the first full window on, VIDYA is the composite of TA_CMOU, capped
+ * at 100, but for the rounding of the CMO's factor of 100; before it, the
+ * warm-up runs from the window's first price with the CMO of the changes seen
+ * so far. The step is fused, as TA_EMA's is. The
  * callee is entered unst bars before the first emitted bar, so the reference
  * is compared from ref + unst: dropping that offset, or seeding a bar off,
  * reads red. */
@@ -369,7 +371,7 @@ static ErrorNumber vidyaComposite( const char *tag, const double *c, int nb,
    int first = startIdx < m + unst ? m + unst : startIdx;
    int a = first - unst;
    int j;
-   double v, su = 0.0, sd = 0.0, d, t;
+   double v, su = 0.0, sd = 0.0, d, t, scale = 0.0;
 
    rc = TA_VIDYA( startIdx, nb-1, c, n, m, &begIdx, &nbElement, out );
    if( rc != TA_SUCCESS || begIdx != first || nbElement != nb - first )
@@ -396,7 +398,7 @@ static ErrorNumber vidyaComposite( const char *tag, const double *c, int nb,
          sd -= d;
       t = su + sd;
       v = fma( c[a-m+j] - v,
-               t > 0.0 ? (2.0/((double)(n+1))) * (fabs((100.0*(su-sd))/t) / 100.0) : 0.0,
+               t > 0.0 ? (2.0/((double)(n+1))) * (fabs(su-sd)/t) : 0.0,
                v );
    }
    for( j = 0; j < cmNb; j++ )
@@ -407,16 +409,16 @@ static ErrorNumber vidyaComposite( const char *tag, const double *c, int nb,
       ref[j] = v;
    }
 
-   if( memcmp( out, ref + unst, (size_t)nbElement * sizeof(double) ) != 0 )
-   {
-      for( j = 0; j < nbElement; j++ )
-         if( out[j] != ref[j+unst] )
-            break;
-      printf( "VIDYA %s Fail [%d,%d unst %d start %d] at bar %d: %.17g != %.17g "
-              "(must be BIT-exact)\n", tag, n, m, unst, startIdx, first + j, out[j],
-              ref[j+unst] );
-      return TA_TESTUTIL_TFRR_BAD_CALCULATION;
-   }
+   for( j = 0; j < nb; j++ )
+      if( fabs(c[j]) > scale )
+         scale = fabs(c[j]);
+   for( j = 0; j < nbElement; j++ )
+      if( !( fabs(out[j] - ref[j+unst]) <= VIDYA_COMPOSITE_TOL * scale ) )
+      {
+         printf( "VIDYA %s Fail [%d,%d unst %d start %d] at bar %d: %.17g != %.17g\n",
+                 tag, n, m, unst, startIdx, first + j, out[j], ref[j+unst] );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
    g_vidyaCompositeCmp += nbElement;
    return TA_TEST_PASS;
 }
@@ -602,22 +604,26 @@ static ErrorNumber test_vidya_flat( void )
 
 /* (9) Each step moves the line towards the input by at most alpha, so it cannot
  * leave the input's range: uncapped, this series ends in NaN or past 1e90. The
- * second pass runs the decay inside the skipped unstable period, which has its
- * own copy of the step. */
+ * unstable period of 300 runs the decay inside the skipped bars, which have
+ * their own copy of the step. The mirrored series drives the other sum
+ * negative. */
 static ErrorNumber test_vidya_decay( void )
 {
    static double x[400], out[400];
    TA_Integer begIdx, nbElement;
    TA_RetCode rc;
-   int i, im, u, overshoot = 0;
+   int i, im, u, mirror, overshoot = 0;
    ErrorNumber e;
 
-   for( i = 0; i < 400; i++ )
-      x[i] = i < 60 ? floor( (50.0 + 45.0*sin(i*1.71))*100.0 + 0.5 ) / 100.0 : x[i-1] * 0.5;
-
+   for( mirror = 0; mirror < 2; mirror++ )
    for( im = 0; im < 4; im++ )
    {
       int m = vidyaGridM[im];
+      double sign = mirror ? -1.0 : 1.0;
+
+      for( i = 0; i < 400; i++ )
+         x[i] = i < 60 ? sign * floor( (50.0 + 45.0*sin(i*1.71))*100.0 + 0.5 ) / 100.0
+                       : x[i-1] * 0.5;
 
       e = vidyaCall( "decay", x, 400, 3, m, out, &begIdx, &nbElement );
       if( e != TA_TEST_PASS )
@@ -631,10 +637,10 @@ static ErrorNumber test_vidya_decay( void )
          if( rc != TA_SUCCESS || begIdx != m + u )
             return TA_TESTUTIL_TFRR_BAD_BEGIDX;
          for( i = 0; i < nbElement; i++ )
-            if( !( out[i] >= -1e-6 && out[i] <= 95.0 + 1e-6 ) )
+            if( !( sign*out[i] >= -1e-6 && sign*out[i] <= 95.0 + 1e-6 ) )
             {
-               printf( "VIDYA decay Fail [3,%d unst %d] at bar %d: %.17g outside [0,95]\n",
-                       m, u, begIdx+i, out[i] );
+               printf( "VIDYA decay Fail [3,%d unst %d] at bar %d: %.17g outside %s\n",
+                       m, u, begIdx+i, out[i], mirror ? "[-95,0]" : "[0,95]" );
                return TA_TESTUTIL_TFRR_BAD_CALCULATION;
             }
       }
@@ -652,8 +658,7 @@ static ErrorNumber test_vidya_decay( void )
 
 /* (5) On a strictly rising series |CMO| is 100 over every window, the partial
  * ones included, so k is alpha and VIDYA is a plain alpha-EMA seeded on x[0]
- * (not TA_EMA, which seeds on an SMA). The ramp's steps are integers so that
- * 100*Su/Su is exactly 100. Period 1 is the identity copy. */
+ * (not TA_EMA, which seeds on an SMA). Period 1 is the identity copy. */
 static ErrorNumber test_vidya_ramp( void )
 {
    static const int ns[] = { 2, 12, 30 }, ms[] = { 2, 9, 40 };

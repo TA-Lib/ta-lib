@@ -264732,15 +264732,14 @@ class Core {
              return RetCode.SUCCESS ;
           }
           alpha = 2.0 / (double)(optInTimePeriod + 1);
-          /* The CMO below is TA_CMOU's loop, spelling and nullRun reset included, so
-           * that from the first full window on VIDYA equals the composite of TA_CMOU,
-           * capped at 100, bit for bit. The recursion is seeded on the window's first
-           * price and steps through the warm-up with the CMO of the changes seen so far. The
-           * unstable period enters it that many bars before startIdx.
+          /* The sums below are TA_CMOU's loop, spelling and nullRun reset included, so
+           * that from the first full window on VIDYA follows TA_CMOU, capped at
+           * 100, to the last digits. The recursion is seeded on the window's first
+           * price and steps through the warm-up with the CMO of the changes seen so
+           * far. The unstable period enters it that many bars before startIdx.
            *
-           * |CMO| cannot exceed 100 in exact arithmetic, but the sums drift once the
-           * changes shrink below their rounding, so the ratio is capped at 1. While
-           * sum > |up - down| it needs no cap, and the hot arm pays no extra test.
+           * The divisor is |up| + |down|: rounding can leave a sum below 0, and over
+           * up + down the ratio then passes 1 and the recursion can diverge.
            */
           today = startIdx - lookbackTotal;
           trailingIdx = today + 1;
@@ -264762,7 +264761,7 @@ class Core {
              nullRun = (nullRun + 1) & (live - 1);
              sum = upSum + downSum;
              if( sum > 0.0 ) {
-                k = alpha * (Math.abs(100.0 * (upSum - downSum) / sum) / 100.0);
+                k = alpha * (Math.abs(upSum - downSum) / sum);
              } else {
                 k = 0.0;
              }
@@ -264789,25 +264788,13 @@ class Core {
              downSum += up - diff;
              live = (Math.abs(diff) <= 0.0) ? 0 : 1;
              nullRun = (nullRun + 1) & (live - 1);
+             k = 0.0;
              if( nullRun >= optInCMOPeriod ) {
                 nullRun = optInCMOPeriod;
                 upSum = 0.0;
                 downSum = 0.0;
-                k = 0.0;
-             } else {
-                sum = upSum + downSum;
-                diff = Math.abs(upSum - downSum);
-                if( sum > diff ) {
-                   k = alpha * (100.0 * diff / sum / 100.0);
-                } else if( sum > 0.0 ) {
-                   k = 100.0 * diff / sum / 100.0;
-                   if( k > 1.0 ) {
-                      k = 1.0;
-                   }
-                   k = alpha * k;
-                } else {
-                   k = 0.0;
-                }
+             } else if( upSum + downSum > 0.0 ) {
+                k = alpha * (Math.abs(upSum - downSum) / (Math.abs(upSum) + Math.abs(downSum)));
              }
              prevVIDYA = Math.fma(prevValue - prevVIDYA, k, prevVIDYA);
              tempReal = inReal[trailingIdx];
@@ -264830,25 +264817,13 @@ class Core {
              downSum += up - diff;
              live = (Math.abs(diff) <= 0.0) ? 0 : 1;
              nullRun = (nullRun + 1) & (live - 1);
+             k = 0.0;
              if( nullRun >= optInCMOPeriod ) {
                 nullRun = optInCMOPeriod;
                 upSum = 0.0;
                 downSum = 0.0;
-                k = 0.0;
-             } else {
-                sum = upSum + downSum;
-                diff = Math.abs(upSum - downSum);
-                if( sum > diff ) {
-                   k = alpha * (100.0 * diff / sum / 100.0);
-                } else if( sum > 0.0 ) {
-                   k = 100.0 * diff / sum / 100.0;
-                   if( k > 1.0 ) {
-                      k = 1.0;
-                   }
-                   k = alpha * k;
-                } else {
-                   k = 0.0;
-                }
+             } else if( upSum + downSum > 0.0 ) {
+                k = alpha * (Math.abs(upSum - downSum) / (Math.abs(upSum) + Math.abs(downSum)));
              }
              prevVIDYA = Math.fma(prevValue - prevVIDYA, k, prevVIDYA);
              outReal[outIdx++] = prevVIDYA;
@@ -264955,7 +264930,7 @@ class Core {
              nullRun = (nullRun + 1) & (live - 1);
              sum = upSum + downSum;
              if( sum > 0.0 ) {
-                k = alpha * (Math.abs(100.0 * (upSum - downSum) / sum) / 100.0);
+                k = alpha * (Math.abs(upSum - downSum) / sum);
              } else {
                 k = 0.0;
              }
@@ -264978,25 +264953,13 @@ class Core {
              downSum += up - diff;
              live = (Math.abs(diff) <= 0.0) ? 0 : 1;
              nullRun = (nullRun + 1) & (live - 1);
+             k = 0.0;
              if( nullRun >= optInCMOPeriod ) {
                 nullRun = optInCMOPeriod;
                 upSum = 0.0;
                 downSum = 0.0;
-                k = 0.0;
-             } else {
-                sum = upSum + downSum;
-                diff = Math.abs(upSum - downSum);
-                if( sum > diff ) {
-                   k = alpha * (100.0 * diff / sum / 100.0);
-                } else if( sum > 0.0 ) {
-                   k = 100.0 * diff / sum / 100.0;
-                   if( k > 1.0 ) {
-                      k = 1.0;
-                   }
-                   k = alpha * k;
-                } else {
-                   k = 0.0;
-                }
+             } else if( upSum + downSum > 0.0 ) {
+                k = alpha * (Math.abs(upSum - downSum) / (Math.abs(upSum) + Math.abs(downSum)));
              }
              prevVIDYA = Math.fma(prevValue - prevVIDYA, k, prevVIDYA);
              tempReal = (double)inReal[trailingIdx];
@@ -265019,25 +264982,13 @@ class Core {
              downSum += up - diff;
              live = (Math.abs(diff) <= 0.0) ? 0 : 1;
              nullRun = (nullRun + 1) & (live - 1);
+             k = 0.0;
              if( nullRun >= optInCMOPeriod ) {
                 nullRun = optInCMOPeriod;
                 upSum = 0.0;
                 downSum = 0.0;
-                k = 0.0;
-             } else {
-                sum = upSum + downSum;
-                diff = Math.abs(upSum - downSum);
-                if( sum > diff ) {
-                   k = alpha * (100.0 * diff / sum / 100.0);
-                } else if( sum > 0.0 ) {
-                   k = 100.0 * diff / sum / 100.0;
-                   if( k > 1.0 ) {
-                      k = 1.0;
-                   }
-                   k = alpha * k;
-                } else {
-                   k = 0.0;
-                }
+             } else if( upSum + downSum > 0.0 ) {
+                k = alpha * (Math.abs(upSum - downSum) / (Math.abs(upSum) + Math.abs(downSum)));
              }
              prevVIDYA = Math.fma(prevValue - prevVIDYA, k, prevVIDYA);
              outReal[outIdx++] = prevVIDYA;
@@ -265335,7 +265286,6 @@ class Core {
                 throw nonFiniteBar("VIDYA peek", "inReal");
              VidyaStream sp = this;
              int live;
-             double sum;
              double diff;
              double up;
              double tempReal;
@@ -265358,22 +265308,10 @@ class Core {
              downSum += up - diff;
              live = (Math.abs(diff) <= 0.0) ? 0 : 1;
              nullRun = (nullRun + 1) & (live - 1);
+             k = 0.0;
              if( nullRun >= sp.optInCMOPeriod ) {
-                k = 0.0;
-             } else {
-                sum = upSum + downSum;
-                diff = Math.abs(upSum - downSum);
-                if( sum > diff ) {
-                   k = sp.alpha * (100.0 * diff / sum / 100.0);
-                } else if( sum > 0.0 ) {
-                   k = 100.0 * diff / sum / 100.0;
-                   if( k > 1.0 ) {
-                      k = 1.0;
-                   }
-                   k = sp.alpha * k;
-                } else {
-                   k = 0.0;
-                }
+             } else if( upSum + downSum > 0.0 ) {
+                k = sp.alpha * (Math.abs(upSum - downSum) / (Math.abs(upSum) + Math.abs(downSum)));
              }
              prevVIDYA = Math.fma(prevValue - prevVIDYA, k, prevVIDYA);
              cur_outReal = prevVIDYA;
@@ -265407,7 +265345,6 @@ class Core {
        private static void vidyaStepImpl( VidyaStream sp, double inReal )
        {
           int live;
-          double sum;
           double diff;
           double up;
           double tempReal;
@@ -265422,25 +265359,13 @@ class Core {
           sp.downSum += up - diff;
           live = (Math.abs(diff) <= 0.0) ? 0 : 1;
           sp.nullRun = (sp.nullRun + 1) & (live - 1);
+          k = 0.0;
           if( sp.nullRun >= sp.optInCMOPeriod ) {
              sp.nullRun = sp.optInCMOPeriod;
              sp.upSum = 0.0;
              sp.downSum = 0.0;
-             k = 0.0;
-          } else {
-             sum = sp.upSum + sp.downSum;
-             diff = Math.abs(sp.upSum - sp.downSum);
-             if( sum > diff ) {
-                k = sp.alpha * (100.0 * diff / sum / 100.0);
-             } else if( sum > 0.0 ) {
-                k = 100.0 * diff / sum / 100.0;
-                if( k > 1.0 ) {
-                   k = 1.0;
-                }
-                k = sp.alpha * k;
-             } else {
-                k = 0.0;
-             }
+          } else if( sp.upSum + sp.downSum > 0.0 ) {
+             k = sp.alpha * (Math.abs(sp.upSum - sp.downSum) / (Math.abs(sp.upSum) + Math.abs(sp.downSum)));
           }
           sp.prevVIDYA = Math.fma(sp.prevValue - sp.prevVIDYA, k, sp.prevVIDYA);
           sp.cur_outReal = sp.prevVIDYA;
@@ -265540,15 +265465,14 @@ class Core {
              return RetCode.INSUFFICIENT_HISTORY ;
           }
           alpha = 2.0 / (double)(optInTimePeriod + 1);
-          /* The CMO below is TA_CMOU's loop, spelling and nullRun reset included, so
-           * that from the first full window on VIDYA equals the composite of TA_CMOU,
-           * capped at 100, bit for bit. The recursion is seeded on the window's first
-           * price and steps through the warm-up with the CMO of the changes seen so far. The
-           * unstable period enters it that many bars before startIdx.
+          /* The sums below are TA_CMOU's loop, spelling and nullRun reset included, so
+           * that from the first full window on VIDYA follows TA_CMOU, capped at
+           * 100, to the last digits. The recursion is seeded on the window's first
+           * price and steps through the warm-up with the CMO of the changes seen so
+           * far. The unstable period enters it that many bars before startIdx.
            *
-           * |CMO| cannot exceed 100 in exact arithmetic, but the sums drift once the
-           * changes shrink below their rounding, so the ratio is capped at 1. While
-           * sum > |up - down| it needs no cap, and the hot arm pays no extra test.
+           * The divisor is |up| + |down|: rounding can leave a sum below 0, and over
+           * up + down the ratio then passes 1 and the recursion can diverge.
            */
           today = startIdx - lookbackTotal;
           trailingIdx = today + 1;
@@ -265570,7 +265494,7 @@ class Core {
              nullRun = (nullRun + 1) & (live - 1);
              sum = upSum + downSum;
              if( sum > 0.0 ) {
-                k = alpha * (Math.abs(100.0 * (upSum - downSum) / sum) / 100.0);
+                k = alpha * (Math.abs(upSum - downSum) / sum);
              } else {
                 k = 0.0;
              }
@@ -265597,25 +265521,13 @@ class Core {
              downSum += up - diff;
              live = (Math.abs(diff) <= 0.0) ? 0 : 1;
              nullRun = (nullRun + 1) & (live - 1);
+             k = 0.0;
              if( nullRun >= optInCMOPeriod ) {
                 nullRun = optInCMOPeriod;
                 upSum = 0.0;
                 downSum = 0.0;
-                k = 0.0;
-             } else {
-                sum = upSum + downSum;
-                diff = Math.abs(upSum - downSum);
-                if( sum > diff ) {
-                   k = alpha * (100.0 * diff / sum / 100.0);
-                } else if( sum > 0.0 ) {
-                   k = 100.0 * diff / sum / 100.0;
-                   if( k > 1.0 ) {
-                      k = 1.0;
-                   }
-                   k = alpha * k;
-                } else {
-                   k = 0.0;
-                }
+             } else if( upSum + downSum > 0.0 ) {
+                k = alpha * (Math.abs(upSum - downSum) / (Math.abs(upSum) + Math.abs(downSum)));
              }
              prevVIDYA = Math.fma(prevValue - prevVIDYA, k, prevVIDYA);
              tempReal = inReal[trailingIdx];
@@ -265638,25 +265550,13 @@ class Core {
              downSum += up - diff;
              live = (Math.abs(diff) <= 0.0) ? 0 : 1;
              nullRun = (nullRun + 1) & (live - 1);
+             k = 0.0;
              if( nullRun >= optInCMOPeriod ) {
                 nullRun = optInCMOPeriod;
                 upSum = 0.0;
                 downSum = 0.0;
-                k = 0.0;
-             } else {
-                sum = upSum + downSum;
-                diff = Math.abs(upSum - downSum);
-                if( sum > diff ) {
-                   k = alpha * (100.0 * diff / sum / 100.0);
-                } else if( sum > 0.0 ) {
-                   k = 100.0 * diff / sum / 100.0;
-                   if( k > 1.0 ) {
-                      k = 1.0;
-                   }
-                   k = alpha * k;
-                } else {
-                   k = 0.0;
-                }
+             } else if( upSum + downSum > 0.0 ) {
+                k = alpha * (Math.abs(upSum - downSum) / (Math.abs(upSum) + Math.abs(downSum)));
              }
              prevVIDYA = Math.fma(prevValue - prevVIDYA, k, prevVIDYA);
              outReal[outIdx++ * outStride] = prevVIDYA;
@@ -265770,7 +265670,6 @@ class Core {
        private double vidyaStepTape( VidyaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
        {
           int live;
-          double sum;
           double diff;
           double up;
           double tempReal;
@@ -265783,25 +265682,13 @@ class Core {
           sp.downSum += up - diff;
           live = (Math.abs(diff) <= 0.0) ? 0 : 1;
           sp.nullRun = (sp.nullRun + 1) & (live - 1);
+          k = 0.0;
           if( sp.nullRun >= sp.optInCMOPeriod ) {
              sp.nullRun = sp.optInCMOPeriod;
              sp.upSum = 0.0;
              sp.downSum = 0.0;
-             k = 0.0;
-          } else {
-             sum = sp.upSum + sp.downSum;
-             diff = Math.abs(sp.upSum - sp.downSum);
-             if( sum > diff ) {
-                k = sp.alpha * (100.0 * diff / sum / 100.0);
-             } else if( sum > 0.0 ) {
-                k = 100.0 * diff / sum / 100.0;
-                if( k > 1.0 ) {
-                   k = 1.0;
-                }
-                k = sp.alpha * k;
-             } else {
-                k = 0.0;
-             }
+          } else if( sp.upSum + sp.downSum > 0.0 ) {
+             k = sp.alpha * (Math.abs(sp.upSum - sp.downSum) / (Math.abs(sp.upSum) + Math.abs(sp.downSum)));
           }
           sp.prevVIDYA = Math.fma(sp.prevValue - sp.prevVIDYA, k, sp.prevVIDYA);
           sp.cur_outReal = sp.prevVIDYA;
@@ -265817,7 +265704,6 @@ class Core {
        private double vidyaPeekTape( VidyaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
        {
           int live;
-          double sum;
           double diff;
           double up;
           double tempReal;
@@ -265836,22 +265722,10 @@ class Core {
           downSum += up - diff;
           live = (Math.abs(diff) <= 0.0) ? 0 : 1;
           nullRun = (nullRun + 1) & (live - 1);
+          k = 0.0;
           if( nullRun >= sp.optInCMOPeriod ) {
-             k = 0.0;
-          } else {
-             sum = upSum + downSum;
-             diff = Math.abs(upSum - downSum);
-             if( sum > diff ) {
-                k = sp.alpha * (100.0 * diff / sum / 100.0);
-             } else if( sum > 0.0 ) {
-                k = 100.0 * diff / sum / 100.0;
-                if( k > 1.0 ) {
-                   k = 1.0;
-                }
-                k = sp.alpha * k;
-             } else {
-                k = 0.0;
-             }
+          } else if( upSum + downSum > 0.0 ) {
+             k = sp.alpha * (Math.abs(upSum - downSum) / (Math.abs(upSum) + Math.abs(downSum)));
           }
           prevVIDYA = Math.fma(prevValue - prevVIDYA, k, prevVIDYA);
           cur_outReal = prevVIDYA;
@@ -278201,7 +278075,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "a7e9374f90fe253b";
+    static final String SPLICED_GENCODE_DIGEST = "c9c9728cff6911c9";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

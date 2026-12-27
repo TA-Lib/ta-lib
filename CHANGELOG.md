@@ -56,6 +56,8 @@ SMA and EMA use a faster running arithmetic, so values also move in the last dig
 Rust on Apple Silicon: batch SIN, COS, TAN, ASIN, ACOS, ATAN, SINH, COSH, TANH, EXP, LN and LOG10
 now use Apple's vForce, as C does. Values can differ in the last digits. (#701)
 
+VIDYA, and any function with an MAType set to `TA_MAType_VIDYA`: values move in the last digits. (#761)
+
 EMV: a bad tick no longer makes the values after it less accurate. Other values can differ in the
 last digits. (#742)
 
@@ -68,6 +70,7 @@ of 0: 50, -50 for WILLR, and 0.5 for each period of ULTOSC. (#763)
 ### Fixed
 - (#735) PLUS_DI and MINUS_DI at a period of 1 return a percentage, as every other period does, instead of a ratio.
 - (#738) NATR at a period of 1 returns a percentage, as every other period does, instead of the raw true range.
+- (#761) VIDYA, and STOCH, STOCHF, STOCHRSI or KDJ smoothed with it, could diverge on a long flat stretch.
 - (#765, #766) Abstract API: SQZMOM, ULCER, ULCER_ROLL and HT_TRENDMODE declare the signs of their output. Values are unchanged. Thanks @henrivalle and @KangW1201 !
 
 ## [0.8.4] 2026-12-04

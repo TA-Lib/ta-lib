@@ -148,7 +148,7 @@ func (c *Core) vidyaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeri
 			nullRun = (nullRun + 1) & (live - 1)
 			sum = upSum + downSum
 			if sum > 0.0 {
-				k = float64(alpha * (math.Abs(float64(100.0*(upSum-downSum))/sum) / 100.0))
+				k = float64(alpha * (math.Abs(upSum-downSum) / sum))
 			} else {
 				k = 0.0
 			}
@@ -177,25 +177,13 @@ func (c *Core) vidyaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeri
 			downSum += up - diff
 			live = b2i(!(_e2 <= 0.0))
 			nullRun = (nullRun + 1) & (live - 1)
+			k = 0.0
 			if nullRun >= optInCMOPeriod {
 				nullRun = optInCMOPeriod
 				upSum = 0.0
 				downSum = 0.0
-				k = 0.0
-			} else {
-				sum = upSum + downSum
-				diff = math.Abs(upSum - downSum)
-				if sum > diff {
-					k = float64(alpha * (float64(100.0*diff) / sum / 100.0))
-				} else if sum > 0.0 {
-					k = float64(100.0*diff) / sum / 100.0
-					if k > 1.0 {
-						k = 1.0
-					}
-					k = float64(alpha * k)
-				} else {
-					k = 0.0
-				}
+			} else if upSum+downSum > 0.0 {
+				k = float64(alpha * (math.Abs(upSum-downSum) / (math.Abs(upSum) + math.Abs(downSum))))
 			}
 			prevVIDYA = math.FMA(prevValue-prevVIDYA, k, prevVIDYA)
 			tempReal = _r15[_k13]
@@ -224,25 +212,13 @@ func (c *Core) vidyaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeri
 			downSum += up - diff
 			live = b2i(!(_e3 <= 0.0))
 			nullRun = (nullRun + 1) & (live - 1)
+			k = 0.0
 			if nullRun >= optInCMOPeriod {
 				nullRun = optInCMOPeriod
 				upSum = 0.0
 				downSum = 0.0
-				k = 0.0
-			} else {
-				sum = upSum + downSum
-				diff = math.Abs(upSum - downSum)
-				if sum > diff {
-					k = float64(alpha * (float64(100.0*diff) / sum / 100.0))
-				} else if sum > 0.0 {
-					k = float64(100.0*diff) / sum / 100.0
-					if k > 1.0 {
-						k = 1.0
-					}
-					k = float64(alpha * k)
-				} else {
-					k = 0.0
-				}
+			} else if upSum+downSum > 0.0 {
+				k = float64(alpha * (math.Abs(upSum-downSum) / (math.Abs(upSum) + math.Abs(downSum))))
 			}
 			prevVIDYA = math.FMA(prevValue-prevVIDYA, k, prevVIDYA)
 			_r19[_k17] = prevVIDYA
@@ -435,7 +411,6 @@ func (sp *VIDYAStream) Update(inReal float64) (float64, error) {
 	}
 	sp.left = left - 1
 	var live int32
-	var sum float64
 	var diff float64
 	var up float64
 	var tempReal float64
@@ -451,25 +426,13 @@ func (sp *VIDYAStream) Update(inReal float64) (float64, error) {
 	sp.downSum += up - diff
 	live = b2i(!(_e6 <= 0.0))
 	sp.nullRun = (sp.nullRun + 1) & (live - 1)
+	k = 0.0
 	if sp.nullRun >= sp.optInCMOPeriod {
 		sp.nullRun = sp.optInCMOPeriod
 		sp.upSum = 0.0
 		sp.downSum = 0.0
-		k = 0.0
-	} else {
-		sum = sp.upSum + sp.downSum
-		diff = math.Abs(sp.upSum - sp.downSum)
-		if sum > diff {
-			k = float64(sp.alpha * (float64(100.0*diff) / sum / 100.0))
-		} else if sum > 0.0 {
-			k = float64(100.0*diff) / sum / 100.0
-			if k > 1.0 {
-				k = 1.0
-			}
-			k = float64(sp.alpha * k)
-		} else {
-			k = 0.0
-		}
+	} else if sp.upSum+sp.downSum > 0.0 {
+		k = float64(sp.alpha * (math.Abs(sp.upSum-sp.downSum) / (math.Abs(sp.upSum) + math.Abs(sp.downSum))))
 	}
 	sp.prevVIDYA = math.FMA(sp.prevValue-sp.prevVIDYA, k, sp.prevVIDYA)
 	sp.cur_outReal = sp.prevVIDYA
@@ -497,7 +460,6 @@ func (sp *VIDYAStream) Peek(inReal float64) (float64, error) {
 		return 0, BadParam
 	}
 	var live int32
-	var sum float64
 	var diff float64
 	var up float64
 	var tempReal float64
@@ -521,22 +483,10 @@ func (sp *VIDYAStream) Peek(inReal float64) (float64, error) {
 	downSum += up - diff
 	live = b2i(!(_e4 <= 0.0))
 	nullRun = (nullRun + 1) & (live - 1)
+	k = 0.0
 	if nullRun >= sp.optInCMOPeriod {
-		k = 0.0
-	} else {
-		sum = upSum + downSum
-		diff = math.Abs(upSum - downSum)
-		if sum > diff {
-			k = float64(sp.alpha * (float64(100.0*diff) / sum / 100.0))
-		} else if sum > 0.0 {
-			k = float64(100.0*diff) / sum / 100.0
-			if k > 1.0 {
-				k = 1.0
-			}
-			k = float64(sp.alpha * k)
-		} else {
-			k = 0.0
-		}
+	} else if upSum+downSum > 0.0 {
+		k = float64(sp.alpha * (math.Abs(upSum-downSum) / (math.Abs(upSum) + math.Abs(downSum))))
 	}
 	prevVIDYA = math.FMA(prevValue-prevVIDYA, k, prevVIDYA)
 	cur_outReal = prevVIDYA
@@ -658,7 +608,7 @@ func (c *Core) vidyaOpenImpl(sp *VIDYAStream, inReal []float64, startIdx, optInT
 		nullRun = (nullRun + 1) & (live - 1)
 		sum = upSum + downSum
 		if sum > 0.0 {
-			k = float64(alpha * (math.Abs(float64(100.0*(upSum-downSum))/sum) / 100.0))
+			k = float64(alpha * (math.Abs(upSum-downSum) / sum))
 		} else {
 			k = 0.0
 		}
@@ -682,25 +632,13 @@ func (c *Core) vidyaOpenImpl(sp *VIDYAStream, inReal []float64, startIdx, optInT
 		downSum += up - diff
 		live = b2i(!(_e8 <= 0.0))
 		nullRun = (nullRun + 1) & (live - 1)
+		k = 0.0
 		if nullRun >= optInCMOPeriod {
 			nullRun = optInCMOPeriod
 			upSum = 0.0
 			downSum = 0.0
-			k = 0.0
-		} else {
-			sum = upSum + downSum
-			diff = math.Abs(upSum - downSum)
-			if sum > diff {
-				k = float64(alpha * (float64(100.0*diff) / sum / 100.0))
-			} else if sum > 0.0 {
-				k = float64(100.0*diff) / sum / 100.0
-				if k > 1.0 {
-					k = 1.0
-				}
-				k = float64(alpha * k)
-			} else {
-				k = 0.0
-			}
+		} else if upSum+downSum > 0.0 {
+			k = float64(alpha * (math.Abs(upSum-downSum) / (math.Abs(upSum) + math.Abs(downSum))))
 		}
 		prevVIDYA = math.FMA(prevValue-prevVIDYA, k, prevVIDYA)
 		tempReal = inReal[trailingIdx]
@@ -724,25 +662,13 @@ func (c *Core) vidyaOpenImpl(sp *VIDYAStream, inReal []float64, startIdx, optInT
 		downSum += up - diff
 		live = b2i(!(_e9 <= 0.0))
 		nullRun = (nullRun + 1) & (live - 1)
+		k = 0.0
 		if nullRun >= optInCMOPeriod {
 			nullRun = optInCMOPeriod
 			upSum = 0.0
 			downSum = 0.0
-			k = 0.0
-		} else {
-			sum = upSum + downSum
-			diff = math.Abs(upSum - downSum)
-			if sum > diff {
-				k = float64(alpha * (float64(100.0*diff) / sum / 100.0))
-			} else if sum > 0.0 {
-				k = float64(100.0*diff) / sum / 100.0
-				if k > 1.0 {
-					k = 1.0
-				}
-				k = float64(alpha * k)
-			} else {
-				k = 0.0
-			}
+		} else if upSum+downSum > 0.0 {
+			k = float64(alpha * (math.Abs(upSum-downSum) / (math.Abs(upSum) + math.Abs(downSum))))
 		}
 		prevVIDYA = math.FMA(prevValue-prevVIDYA, k, prevVIDYA)
 		outReal[outIdx*outStride] = prevVIDYA
@@ -875,7 +801,6 @@ func (c *Core) VIDYAOpenAndFill(inReal []float64, optInTimePeriod, optInCMOPerio
 
 func vidyaStepTape(sp *VIDYAStream, tape []float64, tapeBase, tapeMask int32, inReal float64) float64 {
 	var live int32
-	var sum float64
 	var diff float64
 	var up float64
 	var tempReal float64
@@ -889,25 +814,13 @@ func vidyaStepTape(sp *VIDYAStream, tape []float64, tapeBase, tapeMask int32, in
 	sp.downSum += up - diff
 	live = b2i(!(_e10 <= 0.0))
 	sp.nullRun = (sp.nullRun + 1) & (live - 1)
+	k = 0.0
 	if sp.nullRun >= sp.optInCMOPeriod {
 		sp.nullRun = sp.optInCMOPeriod
 		sp.upSum = 0.0
 		sp.downSum = 0.0
-		k = 0.0
-	} else {
-		sum = sp.upSum + sp.downSum
-		diff = math.Abs(sp.upSum - sp.downSum)
-		if sum > diff {
-			k = float64(sp.alpha * (float64(100.0*diff) / sum / 100.0))
-		} else if sum > 0.0 {
-			k = float64(100.0*diff) / sum / 100.0
-			if k > 1.0 {
-				k = 1.0
-			}
-			k = float64(sp.alpha * k)
-		} else {
-			k = 0.0
-		}
+	} else if sp.upSum+sp.downSum > 0.0 {
+		k = float64(sp.alpha * (math.Abs(sp.upSum-sp.downSum) / (math.Abs(sp.upSum) + math.Abs(sp.downSum))))
 	}
 	sp.prevVIDYA = math.FMA(sp.prevValue-sp.prevVIDYA, k, sp.prevVIDYA)
 	sp.cur_outReal = sp.prevVIDYA
@@ -923,7 +836,6 @@ func vidyaStepTape(sp *VIDYAStream, tape []float64, tapeBase, tapeMask int32, in
 
 func vidyaPeekTape(sp *VIDYAStream, tape []float64, tapeBase, tapeMask int32, inReal float64) (float64, error) {
 	var live int32
-	var sum float64
 	var diff float64
 	var up float64
 	var tempReal float64
@@ -943,22 +855,10 @@ func vidyaPeekTape(sp *VIDYAStream, tape []float64, tapeBase, tapeMask int32, in
 	downSum += up - diff
 	live = b2i(!(_e11 <= 0.0))
 	nullRun = (nullRun + 1) & (live - 1)
+	k = 0.0
 	if nullRun >= sp.optInCMOPeriod {
-		k = 0.0
-	} else {
-		sum = upSum + downSum
-		diff = math.Abs(upSum - downSum)
-		if sum > diff {
-			k = float64(sp.alpha * (float64(100.0*diff) / sum / 100.0))
-		} else if sum > 0.0 {
-			k = float64(100.0*diff) / sum / 100.0
-			if k > 1.0 {
-				k = 1.0
-			}
-			k = float64(sp.alpha * k)
-		} else {
-			k = 0.0
-		}
+	} else if upSum+downSum > 0.0 {
+		k = float64(sp.alpha * (math.Abs(upSum-downSum) / (math.Abs(upSum) + math.Abs(downSum))))
 	}
 	prevVIDYA = math.FMA(prevValue-prevVIDYA, k, prevVIDYA)
 	cur_outReal = prevVIDYA

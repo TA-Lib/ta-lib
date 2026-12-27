@@ -117,15 +117,14 @@ export function vidyaImpl(
     return RetCode.SUCCESS;
   }
   alpha = 2.0 / (optInTimePeriod + 1);
-  /* The CMO below is TA_CMOU's loop, spelling and nullRun reset included, so
-   * that from the first full window on VIDYA equals the composite of TA_CMOU,
-   * capped at 100, bit for bit. The recursion is seeded on the window's first
-   * price and steps through the warm-up with the CMO of the changes seen so far. The
-   * unstable period enters it that many bars before startIdx.
+  /* The sums below are TA_CMOU's loop, spelling and nullRun reset included, so
+   * that from the first full window on VIDYA follows TA_CMOU, capped at
+   * 100, to the last digits. The recursion is seeded on the window's first
+   * price and steps through the warm-up with the CMO of the changes seen so
+   * far. The unstable period enters it that many bars before startIdx.
    *
-   * |CMO| cannot exceed 100 in exact arithmetic, but the sums drift once the
-   * changes shrink below their rounding, so the ratio is capped at 1. While
-   * sum > |up - down| it needs no cap, and the hot arm pays no extra test.
+   * The divisor is |up| + |down|: rounding can leave a sum below 0, and over
+   * up + down the ratio then passes 1 and the recursion can diverge.
    */
   today = startIdx - lookbackTotal;
   trailingIdx = today + 1;
@@ -147,7 +146,7 @@ export function vidyaImpl(
     nullRun = (nullRun + 1) & (live - 1);
     sum = upSum + downSum;
     if (sum > 0.0) {
-      k = alpha * (Math.abs(100.0 * (upSum - downSum) / sum) / 100.0);
+      k = alpha * (Math.abs(upSum - downSum) / sum);
     } else {
       k = 0.0;
     }
@@ -188,25 +187,13 @@ export function vidyaImpl(
     downSum += up - diff;
     live = +(!(Math.abs(diff) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
+    k = 0.0;
     if (nullRun >= optInCMOPeriod) {
       nullRun = optInCMOPeriod;
       upSum = 0.0;
       downSum = 0.0;
-      k = 0.0;
-    } else {
-      sum = upSum + downSum;
-      diff = Math.abs(upSum - downSum);
-      if (sum > diff) {
-        k = alpha * (100.0 * diff / sum / 100.0);
-      } else if (sum > 0.0) {
-        k = 100.0 * diff / sum / 100.0;
-        if (k > 1.0) {
-          k = 1.0;
-        }
-        k = alpha * k;
-      } else {
-        k = 0.0;
-      }
+    } else if (upSum + downSum > 0.0) {
+      k = alpha * (Math.abs(upSum - downSum) / (Math.abs(upSum) + Math.abs(downSum)));
     }
     {
       const _a: number = prevValue - prevVIDYA, _b: number = k, _c: number = prevVIDYA;
@@ -243,25 +230,13 @@ export function vidyaImpl(
     downSum += up - diff;
     live = +(!(Math.abs(diff) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
+    k = 0.0;
     if (nullRun >= optInCMOPeriod) {
       nullRun = optInCMOPeriod;
       upSum = 0.0;
       downSum = 0.0;
-      k = 0.0;
-    } else {
-      sum = upSum + downSum;
-      diff = Math.abs(upSum - downSum);
-      if (sum > diff) {
-        k = alpha * (100.0 * diff / sum / 100.0);
-      } else if (sum > 0.0) {
-        k = 100.0 * diff / sum / 100.0;
-        if (k > 1.0) {
-          k = 1.0;
-        }
-        k = alpha * k;
-      } else {
-        k = 0.0;
-      }
+    } else if (upSum + downSum > 0.0) {
+      k = alpha * (Math.abs(upSum - downSum) / (Math.abs(upSum) + Math.abs(downSum)));
     }
     {
       const _a: number = prevValue - prevVIDYA, _b: number = k, _c: number = prevVIDYA;
