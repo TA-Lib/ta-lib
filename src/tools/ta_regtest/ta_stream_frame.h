@@ -8472,6 +8472,42 @@ static TA_RetCode TA_SINH_SFrameClose( void *stream )
    return TA_SINH_Close( (TA_SINH_Stream *)stream );
 }
 
+static TA_RetCode TA_SINWMA_SFrameOpen( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SINWMA_Open(
+               (TA_SINWMA_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_SINWMA_SFrameFill( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SINWMA_OpenAndFill(
+               (TA_SINWMA_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_SINWMA_SFrameClose( void *stream )
+{
+   return TA_SINWMA_Close( (TA_SINWMA_Stream *)stream );
+}
+
 static TA_RetCode TA_SKEW_SFrameOpen( void **stream,
                   const double *const in[], int historyLen,
                   const double optIn[],
@@ -10835,6 +10871,8 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_SIN, 0, NULL, 1, TA_VOutIsInt_SIN, 0, { -1, -1, -1 } },
    { "SINH", TA_SINH_SFrameOpen, TA_SINH_SFrameFill, TA_SINH_SFrameClose,
      1, TA_VIn_SINH, 0, NULL, 1, TA_VOutIsInt_SINH, 0, { -1, -1, -1 } },
+   { "SINWMA", TA_SINWMA_SFrameOpen, TA_SINWMA_SFrameFill, TA_SINWMA_SFrameClose,
+     1, TA_VIn_SINWMA, 1, TA_VOpt_SINWMA, 1, TA_VOutIsInt_SINWMA, 0, { -1, -1, -1 } },
    { "SKEW", TA_SKEW_SFrameOpen, TA_SKEW_SFrameFill, TA_SKEW_SFrameClose,
      1, TA_VIn_SKEW, 1, TA_VOpt_SKEW, 1, TA_VOutIsInt_SKEW, 0, { -1, -1, -1 } },
    { "SMA", TA_SMA_SFrameOpen, TA_SMA_SFrameFill, TA_SMA_SFrameClose,
@@ -10937,6 +10975,6 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_ZSCORE, 1, TA_VOpt_ZSCORE, 1, TA_VOutIsInt_ZSCORE, 0, { -1, -1, -1 } },
 };
 
-#define TA_STREAM_TABLE_SIZE 259
+#define TA_STREAM_TABLE_SIZE 260
 
 #endif /* TA_STREAM_FRAME_H */

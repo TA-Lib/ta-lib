@@ -2328,6 +2328,17 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
 		"{}", lookbackSINH, displayShiftSINH, callSINH},
+	{"SINWMA", GroupOverlapStudies, "Sine Weighted Moving Average", 0x03000005, -1,
+		[]InputInfo{
+			{InputReal, "inReal", 0x00000700},
+		},
+		[]OptInputInfo{
+			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{1, 100000, 14, 1, 200, 1}},
+		},
+		[]OutputInfo{
+			{OutputReal, "outReal", 0x00000001},
+		},
+		"{}", lookbackSINWMA, displayShiftSINWMA, callSINWMA},
 	{"SKEW", GroupStatisticFunctions, "Rolling Skewness", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -5411,6 +5422,18 @@ func displayShiftSINH(c *talib.Core, h *ParamHolder, outputIdx int) (int, error)
 
 func callSINH(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
 	return c.SINH(startIdx, endIdx, h.reals[0], h.realOuts[0])
+}
+
+func lookbackSINWMA(c *talib.Core, h *ParamHolder) (int, error) {
+	return c.SINWMALookback(h.intOpts[0])
+}
+
+func displayShiftSINWMA(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) {
+	return c.SINWMADisplayShift(h.intOpts[0], outputIdx)
+}
+
+func callSINWMA(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
+	return c.SINWMA(startIdx, endIdx, h.reals[0], h.intOpts[0], h.realOuts[0])
 }
 
 func lookbackSKEW(c *talib.Core, h *ParamHolder) (int, error) {

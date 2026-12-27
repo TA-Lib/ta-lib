@@ -8974,6 +8974,45 @@ static TA_RetCode TA_SINH_VFrameS( int startIdx, int endIdx,
 static const TA_VInputKind TA_VIn_SINH[] = { TA_VIN_REAL };
 static const int TA_VOutIsInt_SINH[] = { 0 };
 
+static TA_RetCode TA_SINWMA_VFrameD( int startIdx, int endIdx,
+                  const double *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SINWMA(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_SINWMA_VFrameS( int startIdx, int endIdx,
+                  const float *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_S_SINWMA(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+
+static const TA_VInputKind TA_VIn_SINWMA[] = { TA_VIN_REAL };
+static const int TA_VOutIsInt_SINWMA[] = { 0 };
+static const TA_VOptSpec TA_VOpt_SINWMA[] = {
+   { "optInTimePeriod", TA_VOPT_INT, 1.0, 100000.0, 14.0 },
+};
+
 static TA_RetCode TA_SKEW_VFrameD( int startIdx, int endIdx,
                   const double *const in[], const double optIn[],
                   int *outBegIdx, int *outNBElement,
@@ -11490,6 +11529,8 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_SIN, 0, NULL, 1, TA_VOutIsInt_SIN, 0 },
    { "SINH", TA_SINH_VFrameD, TA_SINH_VFrameS,
      1, TA_VIn_SINH, 0, NULL, 1, TA_VOutIsInt_SINH, 0 },
+   { "SINWMA", TA_SINWMA_VFrameD, TA_SINWMA_VFrameS,
+     1, TA_VIn_SINWMA, 1, TA_VOpt_SINWMA, 1, TA_VOutIsInt_SINWMA, 0 },
    { "SKEW", TA_SKEW_VFrameD, TA_SKEW_VFrameS,
      1, TA_VIn_SKEW, 1, TA_VOpt_SKEW, 1, TA_VOutIsInt_SKEW, 0 },
    { "SMA", TA_SMA_VFrameD, TA_SMA_VFrameS,
@@ -11592,6 +11633,6 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_ZSCORE, 1, TA_VOpt_ZSCORE, 1, TA_VOutIsInt_ZSCORE, 0 },
 };
 
-#define TA_VARIANT_TABLE_SIZE 259
+#define TA_VARIANT_TABLE_SIZE 260
 
 #endif /* TA_VARIANT_FRAME_H */

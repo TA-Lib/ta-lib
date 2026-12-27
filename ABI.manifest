@@ -4,7 +4,7 @@ format 9
 soname libta-lib.so.1
 version-info 5:0:4
 headers ta_abstract.h ta_common.h ta_defs.h ta_func.h ta_libc.h
-function-count 3411
+function-count 3424
 platform pointer=8 long=8 int=4 enum=4
 type TA_FuncInfo sizeof=48 name:const_char_*=0 group:const_char_*=8 hint:const_char_*=16 flags:TA_FuncFlags=24 nbInput:unsigned_int=28 nbOptInput:unsigned_int=32 nbOutput:unsigned_int=36 handle:const_TA_FuncHandle_*=40
 type TA_InputParameterInfo sizeof=24 type:TA_InputParameterType=0 paramName:const_char_*=8 flags:TA_InputFlags=16
@@ -2301,6 +2301,16 @@ function TA_RetCode TA_SINH_OutRange(const TA_SINH_Stream *, int *, int *)
 function TA_RetCode TA_SINH_Peek(const TA_SINH_Stream *, double, double *)
 function TA_RetCode TA_SINH_Update(TA_SINH_Stream *, double, double *)
 function TA_RetCode TA_SINH_Value(const TA_SINH_Stream *, double *)
+function TA_RetCode TA_SINWMA(int, int, const double *, int, int *, int *, double *)
+function TA_RetCode TA_SINWMA_Advance(TA_SINWMA_Stream *)
+function TA_RetCode TA_SINWMA_Clone(const TA_SINWMA_Stream *, TA_SINWMA_Stream **)
+function TA_RetCode TA_SINWMA_Close(TA_SINWMA_Stream *)
+function TA_RetCode TA_SINWMA_Open(TA_SINWMA_Stream **, const double *, int, int, double *)
+function TA_RetCode TA_SINWMA_OpenAndFill(TA_SINWMA_Stream **, const double *, int, int, int *, int *, double *)
+function TA_RetCode TA_SINWMA_OutRange(const TA_SINWMA_Stream *, int *, int *)
+function TA_RetCode TA_SINWMA_Peek(const TA_SINWMA_Stream *, double, double *)
+function TA_RetCode TA_SINWMA_Update(TA_SINWMA_Stream *, double, double *)
+function TA_RetCode TA_SINWMA_Value(const TA_SINWMA_Stream *, double *)
 function TA_RetCode TA_SIN_Advance(TA_SIN_Stream *)
 function TA_RetCode TA_SIN_Clone(const TA_SIN_Stream *, TA_SIN_Stream **)
 function TA_RetCode TA_SIN_Close(TA_SIN_Stream *)
@@ -2738,6 +2748,7 @@ function TA_RetCode TA_S_SHARPE(int, int, const float *, int, double, double, in
 function TA_RetCode TA_S_SI(int, int, const float *, const float *, const float *, const float *, double, int *, int *, double *)
 function TA_RetCode TA_S_SIN(int, int, const float *, int *, int *, double *)
 function TA_RetCode TA_S_SINH(int, int, const float *, int *, int *, double *)
+function TA_RetCode TA_S_SINWMA(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_SKEW(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_SMA(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_SMI(int, int, const float *, const float *, const float *, int, int, int, int, int *, int *, double *, double *)
@@ -3513,6 +3524,8 @@ function int TA_SHARPE_DisplayShift(int, double, double, int)
 function int TA_SHARPE_Lookback(int, double, double)
 function int TA_SINH_DisplayShift(int)
 function int TA_SINH_Lookback(void)
+function int TA_SINWMA_DisplayShift(int, int)
+function int TA_SINWMA_Lookback(int)
 function int TA_SIN_DisplayShift(int)
 function int TA_SIN_Lookback(void)
 function int TA_SI_DisplayShift(double, int)

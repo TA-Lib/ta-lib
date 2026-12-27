@@ -61,6 +61,18 @@ fn server(lang: &str) -> &'static str {
     servers().find(|(l, _)| *l == lang).expect("a generated server").1
 }
 
+/// On 32-bit Go, narrowing a raw i64 can wrap an invalid offset into the
+/// replay window. Both offsets must use the bounded parser on every ride.
+#[test]
+fn go_ride_offsets_are_bounded_before_conversion_to_int() {
+    let go = server("go");
+    let rides = corpus().0.iter().filter(|f| f.streaming).count();
+    for field in ["ride_open_at", "ride_advance_at"] {
+        let read = format!("int(p.i32(\"{field}\", 0))");
+        assert_eq!(go.matches(&read).count(), rides, "{field}");
+    }
+}
+
 /// Every streaming function rides in every backend, and every one of its real
 /// outputs is compared on all four sites (the open anchor, each update, the fill
 /// array, and each update after the fill). The expected count is DERIVED from the corpus, so it moves with

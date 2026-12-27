@@ -2312,6 +2312,17 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
       '{}', undefined, dispatch),
+    FuncInfo.of('SINWMA', 'Overlap Studies', 'Sine Weighted Moving Average', 0x03000005,
+      [
+        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
+      ],
+      [
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInTimePeriod', key: 'timePeriod', flags: 0x00000000, displayName: 'Time Period', hint: 'Time period', defaultValue: 14.0, min: 1, max: 100000, suggestedStart: 1, suggestedEnd: 200, suggestedIncrement: 1 },
+      ],
+      [
+        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
+      ],
+      '{}', undefined, dispatch),
     FuncInfo.of('SKEW', 'Statistic Functions', 'Rolling Skewness', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },

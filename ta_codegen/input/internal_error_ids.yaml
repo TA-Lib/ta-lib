@@ -18,7 +18,7 @@
 # Written by `ta_codegen generate`. Do not renumber by hand -- the number is
 # the only thing a bug report carries, and it has to mean the same guard in the
 # next release as it did in the last.
-next: 609
+next: 612
 sites:
   AC.cbsize.oscBuffer: 184
   AC.circbuf.oscBuffer: 181
@@ -357,6 +357,9 @@ sites:
   RVOL.ringcap.trailingIdx: 408
   RVOL.winring.j: 580
   SHARPE.extrema: 516
+  SINWMA.cbsize.weights: 611
+  SINWMA.circbuf.weights: 609
+  SINWMA.wincap.j: 610
   SKEW.extrema: 503
   SMA.ringcap.trailingIdx: 383
   SMA.winring.j: 578

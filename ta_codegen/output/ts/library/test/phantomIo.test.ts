@@ -220,6 +220,7 @@ import * as m_sharpe from '../src/func/sharpe.ts';
 import * as m_si from '../src/func/si.ts';
 import * as m_sin from '../src/func/sin.ts';
 import * as m_sinh from '../src/func/sinh.ts';
+import * as m_sinwma from '../src/func/sinwma.ts';
 import * as m_skew from '../src/func/skew.ts';
 import * as m_sma from '../src/func/sma.ts';
 import * as m_smi from '../src/func/smi.ts';
@@ -3922,6 +3923,20 @@ const PROBES: Probe[] = [
     ],
   },
   {
+    name: 'SINWMA',
+    batch: m_sinwma.sinwmaPositional,
+    body: m_sinwma.sinwmaImpl,
+    lookback: m_sinwma.sinwmaLookbackPositional,
+    open: m_sinwma.sinwmaOpenPositional,
+    fill: m_sinwma.sinwmaOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f'],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT],
+      ['minimums', 1],
+    ],
+  },
+  {
     name: 'SKEW',
     batch: m_skew.skewPositional,
     body: m_skew.skewImpl,
@@ -4757,7 +4772,7 @@ const PROBES: Probe[] = [
   },
 ];
 
-const CORPUS = 259;
+const CORPUS = 260;
 
 test('the sweep covers every function module', () => {
   const modules = readdirSync(new URL('../src/func/', import.meta.url)).filter((f) => f.endsWith('.ts')).length;

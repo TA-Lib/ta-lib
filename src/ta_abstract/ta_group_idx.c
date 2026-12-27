@@ -220,6 +220,7 @@ extern const TA_FuncDef TA_DEF_SHARPE;
 extern const TA_FuncDef TA_DEF_SI;
 extern const TA_FuncDef TA_DEF_SIN;
 extern const TA_FuncDef TA_DEF_SINH;
+extern const TA_FuncDef TA_DEF_SINWMA;
 extern const TA_FuncDef TA_DEF_SKEW;
 extern const TA_FuncDef TA_DEF_SMA;
 extern const TA_FuncDef TA_DEF_SMI;
@@ -333,6 +334,7 @@ const TA_FuncDef *TA_PerGroupFunc_2[] = {
 &TA_DEF_RMA,
 &TA_DEF_SAR,
 &TA_DEF_SAREXT,
+&TA_DEF_SINWMA,
 &TA_DEF_SMA,
 &TA_DEF_SSF,
 &TA_DEF_SUPERTREND,

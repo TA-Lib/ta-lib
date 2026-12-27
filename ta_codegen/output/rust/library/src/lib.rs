@@ -265,7 +265,7 @@
 //! * [`WAVETREND`](Core::wavetrend) — WaveTrend Oscillator
 //! * [`WILLR`](Core::willr) — Williams' %R
 //!
-//! ## Overlap Studies (41)
+//! ## Overlap Studies (42)
 //!
 //! * [`ACCBANDS`](Core::accbands) — Acceleration Bands
 //! * [`ALLIGATOR`](Core::alligator) — Williams Alligator
@@ -293,6 +293,7 @@
 //! * [`RMA`](Core::rma) — Wilder's Smoothed Moving Average
 //! * [`SAR`](Core::sar) — Parabolic SAR
 //! * [`SAREXT`](Core::sarext) — Parabolic SAR - Extended
+//! * [`SINWMA`](Core::sinwma) — Sine Weighted Moving Average
 //! * [`SMA`](Core::sma) — Simple Moving Average
 //! * [`SSF`](Core::ssf) — Ehlers SuperSmoother Filter
 //! * [`SUPERTREND`](Core::supertrend) — SuperTrend

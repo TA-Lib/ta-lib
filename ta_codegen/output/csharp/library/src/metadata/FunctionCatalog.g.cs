@@ -297,6 +297,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             MakeSi(),
             MakeSin(),
             MakeSinh(),
+            MakeSinwma(),
             MakeSkew(),
             MakeSma(),
             MakeSmi(),
@@ -5508,6 +5509,31 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         invoke: static (core, c, startIdx, endIdx) =>
             core.Sinh(
                 startIdx, endIdx, c.Series(0), c.RealOut(0)));
+
+    private static FuncInfo MakeSinwma() => new(
+        name: "SINWMA",
+        group: FunctionGroup.OverlapStudies,
+        hint: "Sine Weighted Moving Average",
+        flags: FuncFlags.Overlap | FuncFlags.Stream | FuncFlags.Period1Identity | FuncFlags.UsesTranscendental,
+        unstableId: null,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInTimePeriod", "Time Period", "Time period", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 14, 1, 200, 1)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
+        ],
+        attributes: "{}",
+        lookback: static (core, c) => core.SinwmaLookback(c.IntOpt(0)),
+        displayShift: static (core, c, outputIdx) => core.SinwmaDisplayShift(c.IntOpt(0), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.Sinwma(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOut(0)));
 
     private static FuncInfo MakeSkew() => new(
         name: "SKEW",

@@ -212,6 +212,7 @@ libta_func_la_SOURCES = ta_utility.c \
 	ta_SI.c \
 	ta_SIN.c \
 	ta_SINH.c \
+	ta_SINWMA.c \
 	ta_SKEW.c \
 	ta_SMA.c \
 	ta_SMI.c \

@@ -214,6 +214,7 @@ import * as SHARPE from '../engine/func/sharpe.ts';
 import * as SI from '../engine/func/si.ts';
 import * as SIN from '../func/sin.ts';
 import * as SINH from '../func/sinh.ts';
+import * as SINWMA from '../func/sinwma.ts';
 import * as SKEW from '../engine/func/skew.ts';
 import * as SMA from '../engine/func/sma.ts';
 import * as SMI from '../engine/func/smi.ts';
@@ -1311,6 +1312,11 @@ export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
     lookback: (h) => SINH.sinhLookbackPositional(h.core),
     displayShift: (h, o) => SINH.sinhDisplayShiftPositional(o, h.core),
     call: (h, s, e) => SINH.sinhPositional(s, e, h.inputs[0]!, h.outputs[0] as Float64Array, h.core),
+  }],
+  ['SINWMA', {
+    lookback: (h) => SINWMA.sinwmaLookbackPositional(h.opts[0], h.core),
+    displayShift: (h, o) => SINWMA.sinwmaDisplayShiftPositional(h.opts[0], o, h.core),
+    call: (h, s, e) => SINWMA.sinwmaPositional(s, e, h.inputs[0]!, h.opts[0], h.outputs[0] as Float64Array, h.core),
   }],
   ['SKEW', {
     lookback: (h) => SKEW.skewLookbackPositional(h.opts[0], h.core),

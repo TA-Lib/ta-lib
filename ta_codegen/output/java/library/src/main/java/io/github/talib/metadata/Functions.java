@@ -382,6 +382,7 @@ public final class Functions {
       put(m, f_SI());
       put(m, f_SIN());
       put(m, f_SINH());
+      put(m, f_SINWMA());
       put(m, f_SKEW());
       put(m, f_SMA());
       put(m, f_SMI());
@@ -4029,6 +4030,23 @@ public final class Functions {
          List.of(),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
+         ));
+   }
+
+   private static FuncInfo f_SINWMA() {
+      return new FuncInfo(
+         "SINWMA", "Overlap Studies", "Sine Weighted Moving Average", 0x03000005,
+         List.of(
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
+         ),
+         List.of(
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
+               "Time Period", "Time period", 14.0,
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
+         ),
+         List.of(
+            new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
          ));
    }
 
