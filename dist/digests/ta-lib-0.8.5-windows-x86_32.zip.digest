@@ -1,9 +1,9 @@
 {
     "asset_file_name": "ta-lib-0.8.5-windows-x86_32.zip",
-    "sources_digest": "cdd7b841937c929749c64b372e6f3180",
+    "sources_digest": "f6f58a85a605f86f070901a43b5f85c0",
     "builder_id": "github-actions[bot]",
     "built_success": "True",
-    "package_sha256": "5a839ae5e230debef5b38e73b809c9630d8924d53c7b28fd6825faad8092b66d",
+    "package_sha256": "a875f4161910923f5a10aac725112622b0407cc4f6a2cd7e3480f6a6fb889d3f",
     "ta_regtest_pass": "Disabled",
     "dist_test_pass": "True"
 }
