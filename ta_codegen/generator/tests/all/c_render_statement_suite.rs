@@ -1423,9 +1423,9 @@ fn java_array_access() {
 
 // ---------------------------------------------------------------------------
 
-/// SUPERTREND's bands, in batch and in the stream step. As an `if`
-/// each is a branch the bar's data decides: slower, not wrong, so nothing else
-/// fails. A peek keeps the branch.
+/// SUPERTREND's bands, in batch and in the stream step. As an `if` each is a
+/// branch the bar's data decides: slower, not wrong, so nothing else fails. A
+/// peek keeps the `if`, and so does Rust's batch loop, where LLVM selects.
 #[test]
 fn a_released_clamp_is_a_pick_in_c_rust_and_csharp() {
     let enums = common::load_enums();
@@ -1436,7 +1436,6 @@ fn a_released_clamp_is_a_pick_in_c_rust_and_csharp() {
     for (src, want) in [
         (&out.c, "finalUpper = TA_RELEASED_MIN(basicUpper, finalUpper, prevClose);"),
         (&out.c, "sp->finalLower = TA_RELEASED_MAX(basicLower, sp->finalLower, sp->prevClose);"),
-        (&out.rust, "finalUpper = released_min!(basicUpper, finalUpper, prevClose);"),
         (&out.rust, "sp.finalLower = released_max!(basicLower, sp.finalLower, sp.prevClose);"),
         (&csharp, "finalUpper = MinLt(basicUpper, (prevClose > finalUpper) ? basicUpper : finalUpper);"),
         (&csharp, "sp.finalLower = MaxGt(basicLower, (sp.prevClose < sp.finalLower) ? basicLower : sp.finalLower);"),
@@ -1445,5 +1444,6 @@ fn a_released_clamp_is_a_pick_in_c_rust_and_csharp() {
     }
     assert!(out.c.contains("if( basicUpper < finalUpper || sp->prevClose > finalUpper )"), "C peek");
     assert!(out.rust.contains("if basicUpper < finalUpper || sp.prevClose > finalUpper {"), "Rust peek");
+    assert!(out.rust.contains("if basicUpper < finalUpper || prevClose > finalUpper {"), "Rust batch");
     assert!(csharp.contains("if( basicUpper < finalUpper || sp.prevClose > finalUpper )"), "C# peek");
 }

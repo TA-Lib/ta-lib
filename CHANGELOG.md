@@ -32,6 +32,7 @@ Batch calls, with factors measured in C:
 - ~2x: HT_DCPHASE, HT_SINE and HT_TRENDMODE (b3b2114975)
 - ~2x: C built with gcc: BOP, MARKETFI, ROC, ROCP, ROCR and ROCR100 (#696)
 - ~1.9x: SMA (#690)
+- ~1.9x on x86-64: SUPERTREND. Its stream updates are ~1.8x faster, on Apple Silicon too. (#774)
 - ~1.5x: EMA, EFI and ZLEMA (#690)
 - STOCH, OBV, VAR, STDDEV and BBANDS (#691)
 - WMA: ~2.3x on Apple Silicon, about level on Intel. Also HMA and COPPOCK. (#692)
