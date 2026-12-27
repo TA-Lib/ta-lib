@@ -4,6 +4,7 @@ use super::segments::{least, nest, Op, Plan, Slot, Stream};
 use crate::ir::{Expr, FuncDef};
 
 /// `TA_<NAME>_LaneStep`: the pass of the loop as arithmetic on four bars.
+#[allow(clippy::many_single_char_names)] // an operation's operands
 fn step(name: &str, plan: &Plan) -> String {
     let zero = |k: usize| plan.ops[k] == Op::Const(0);
     let body = nest(plan, &|op, t| match *op {
@@ -59,6 +60,7 @@ pub(crate) fn above(func: &FuncDef, plan: &Plan, expr: &dyn Fn(&Expr) -> String,
 }
 
 /// `TA_<NAME>_LaneStep` and `TA_<NAME>_Lanes`.
+#[allow(clippy::too_many_lines)]
 fn kernel(name: &str, plan: &Plan) -> String {
     let mut out = step(name, plan);
     let nc = plan.carried.len();
@@ -203,7 +205,7 @@ fn warm(plan: &Plan, expr: &dyn Fn(&Expr) -> String) -> String {
 fn is_long(func: &FuncDef, plan: &Plan, expr: &dyn Fn(&Expr) -> String) -> String {
     let name = &func.name;
     let opts: Vec<&str> = func.optional_inputs.iter().map(|o| o.name.as_str()).collect();
-    let mut tests = vec![format!("endIdx - max( startIdx, lookback ) > ta_lanes_least( {}, {} )", warm(plan, expr), least(plan)), "TA_LANES_AVAILABLE".to_string()];
+    let mut tests = vec![format!("endIdx - max( startIdx, lookback ) > ta_lanes_least( {}, {} )", warm(plan, expr), least(plan)), "TA_LANES_AVAILABLE".to_string(), "ta_lanes_unfused()".to_string()];
     // In place, a lane would read what the one before it wrote.
     tests.extend(plan.inputs.iter().map(|s| format!("ta_lanes_apart( {}, {}, endIdx+1 )", s.array, plan.outputs[0].array)));
     format!(
@@ -242,9 +244,9 @@ pub(crate) fn call(name: &str, plan: &Plan, expr: &dyn Fn(&Expr) -> String) -> S
     }));
     args.extend(plan.before().iter().map(|(k, b, held)| held.map_or_else(|| element(&plan.inputs[*k], *b), str::to_string)));
     args.extend(plan.invariants.iter().map(expr));
-    let mut s = format!("   nbBar = (int)({});\n   TA_{name}_Lanes( {} );\n", expr(&plan.trip), args.join(", "));
+    let mut s = format!("   if( {} )\n   {{\n      nbBar = (int)({});\n      TA_{name}_Lanes( {} );\n", expr(&plan.guard), expr(&plan.trip), args.join(", "));
     for (v, by) in &plan.steps {
-        s.push_str(&format!("   {v} {} nbBar;\n", if *by > 0 { "+=" } else { "-=" }));
+        s.push_str(&format!("      {v} {} nbBar;\n", if *by > 0 { "+=" } else { "-=" }));
     }
-    s
+    s + "   }\n"
 }

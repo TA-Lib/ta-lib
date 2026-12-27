@@ -8037,7 +8037,7 @@ int codegen_call_is_transcendental(const TA_FuncHandle *handle,
  * `codegen_output_field`, which ranks per type. A longer output is truncated
  * and fails as a count mismatch, so keep this above the longest call either
  * gate makes. */
-#define CODEGEN_TOL_MAX_OUT 4096
+#define CODEGEN_TOL_MAX_OUT 8192
 CTolVerdict codegen_compare_tol(const char *resp,
                                 unsigned int nbOutput, const int *outIsInteger,
                                 const void *const *outBufs,

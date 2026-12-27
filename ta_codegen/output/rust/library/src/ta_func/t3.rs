@@ -349,20 +349,22 @@ impl Core {
         outIdx = 0;
         outReal[outIdx] = fmadd!(c4, e3, fmadd!(c3, e4, fmadd!(c1, e6, c2 * e5)));
         outIdx += 1;
-        let bars = (endIdx - today + 1) as usize;
-        let warm = warm(if optInTimePeriod > 1 { (11 * (19 + 4) * optInTimePeriod + 7) / 8 } else { 0 }, false);
-        Lanes {
-            bars,
-            warm,
-            least: least(warm, 9),
-            inputs: [&inReal[today..]],
-            before: [[0.0, 0.0, 0.0, 0.0]],
-            carried: [e1, e2, e3, e4, e5, e6],
-            fixed: [one_minus_k, k, c4, c3, c1, c2],
-            out: &mut outReal[outIdx..],
+        if today <= endIdx {
+            let bars = (endIdx - today + 1) as usize;
+            let warm = warm(if optInTimePeriod > 1 { (11 * (19 + 4) * optInTimePeriod + 7) / 8 } else { 0 }, false);
+            Lanes {
+                bars,
+                warm,
+                least: least(warm, 9),
+                inputs: [&inReal[today..]],
+                before: [[0.0, 0.0, 0.0, 0.0]],
+                carried: [e1, e2, e3, e4, e5, e6],
+                fixed: [one_minus_k, k, c4, c3, c1, c2],
+                out: &mut outReal[outIdx..],
+            }
+            .run(|c, k, x| lanes_block(c, k, x));
+            outIdx += bars;
         }
-        .run(|c, k, x| lanes_block(c, k, x));
-        outIdx += bars;
         *outNBElement = outIdx;
         return RetCode::Success;
     }

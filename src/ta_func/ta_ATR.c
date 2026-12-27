@@ -166,6 +166,7 @@ TA_LANES_NOINLINE static int TA_ATR_IsLong( int startIdx, int endIdx, const doub
    const int lookback = TA_ATR_Lookback( optInTimePeriod );
    return endIdx - max( startIdx, lookback ) > ta_lanes_least( ta_lanes_warm( (optInTimePeriod > 1) ? (44 * (2 * optInTimePeriod - 1) + 1) / 2 : 0, 0 ), 8 ) &&
           TA_LANES_AVAILABLE &&
+          ta_lanes_unfused() &&
           ta_lanes_apart( inLow, outReal, endIdx+1 ) &&
           ta_lanes_apart( inHigh, outReal, endIdx+1 ) &&
           ta_lanes_apart( inClose, outReal, endIdx+1 );
@@ -258,11 +259,14 @@ TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_ATR_Long( int    startIdx
    outIdx = 1;
    outReal[0] = prevATR;
    nbATR = endIdx - startIdx + 1;
-   nbBar = (int)(nbATR - 1);
-   TA_ATR_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? (44 * (2 * optInTimePeriod - 1) + 1) / 2 : 0, 0 ), &inLow[today], &inHigh[today], &inClose[today-1], &outReal[outIdx], prevATR, wBeta, wAlpha );
-   nbATR -= nbBar;
-   outIdx += nbBar;
-   today += nbBar;
+   if( nbATR > 1 )
+   {
+      nbBar = (int)(nbATR - 1);
+      TA_ATR_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? (44 * (2 * optInTimePeriod - 1) + 1) / 2 : 0, 0 ), &inLow[today], &inHigh[today], &inClose[today-1], &outReal[outIdx], prevATR, wBeta, wAlpha );
+      nbATR -= nbBar;
+      outIdx += nbBar;
+      today += nbBar;
+   }
    *outBegIdx= startIdx;
    *outNBElement= outIdx;
    return TA_SUCCESS;

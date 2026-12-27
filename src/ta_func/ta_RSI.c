@@ -164,6 +164,7 @@ TA_LANES_NOINLINE static int TA_RSI_IsLong( int startIdx, int endIdx, const doub
    const int lookback = TA_RSI_Lookback( optInTimePeriod );
    return endIdx - max( startIdx, lookback ) > ta_lanes_least( ta_lanes_warm( (optInTimePeriod > 1) ? 44 * optInTimePeriod : 0, 0 ), 3 ) &&
           TA_LANES_AVAILABLE &&
+          ta_lanes_unfused() &&
           ta_lanes_apart( inReal, outReal, endIdx+1 );
 }
 
@@ -247,10 +248,13 @@ TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_RSI_Long( int    startIdx
          today = today + 1;
       }
    }
-   nbBar = (int)(endIdx - today + 1);
-   TA_RSI_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? 44 * optInTimePeriod : 0, 0 ), &inReal[today], &outReal[outIdx], prevLoss, prevGain, prevValue, (double)(optInTimePeriod - 1), invPeriod );
-   outIdx += nbBar;
-   today += nbBar;
+   if( today <= endIdx )
+   {
+      nbBar = (int)(endIdx - today + 1);
+      TA_RSI_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? 44 * optInTimePeriod : 0, 0 ), &inReal[today], &outReal[outIdx], prevLoss, prevGain, prevValue, (double)(optInTimePeriod - 1), invPeriod );
+      outIdx += nbBar;
+      today += nbBar;
+   }
    *outBegIdx= startIdx;
    *outNBElement= outIdx;
    return TA_SUCCESS;

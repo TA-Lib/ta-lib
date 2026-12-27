@@ -70,8 +70,15 @@ impl Op {
         match *self {
             Op::In(..) | Op::Carried(_) | Op::Inv(_) | Op::Const(_) => vec![],
             Op::Neg(a) | Op::Abs(a) | Op::Not(a) => vec![a],
-            Op::Add(a, b) | Op::Sub(a, b) | Op::Mul(a, b) | Op::Div(a, b) => vec![a, b],
-            Op::Less(a, b) | Op::LessEq(a, b) | Op::Equal(a, b) | Op::And(a, b) | Op::Or(a, b) => vec![a, b],
+            Op::Add(a, b)
+            | Op::Sub(a, b)
+            | Op::Mul(a, b)
+            | Op::Div(a, b)
+            | Op::Less(a, b)
+            | Op::LessEq(a, b)
+            | Op::Equal(a, b)
+            | Op::And(a, b)
+            | Op::Or(a, b) => vec![a, b],
             Op::Fma(a, b, c) | Op::Select(a, b, c) => vec![a, b, c],
         }
     }
@@ -207,6 +214,12 @@ struct Lower<'a> {
     /// `(array, cursor, offset)` per raw input read; [`Op::In`]'s first field
     /// indexes it until [`plan`] numbers the inputs.
     reads: Vec<(String, String, i64)>,
+    /// Whether every pass comes by here, and the reads of which that is true:
+    /// the kernel makes them all, and one the loop skips can be out of bounds.
+    sure: bool,
+    sure_reads: BTreeSet<usize>,
+    /// The reals declared inside the pass, inlined helpers' included.
+    pass_reals: BTreeSet<String>,
     outputs: Vec<Stream>,
     invariants: Vec<Expr>,
     carried: Vec<Slot>,
@@ -258,6 +271,7 @@ impl Lower<'_> {
     }
 
     /// `e` as a real, or `None`.
+    #[allow(clippy::many_single_char_names)] // operands
     fn real(&mut self, e: &Expr, env: &Env) -> Option<Id> {
         match e {
             Expr::Literal(v) => return Some(self.op(Op::Const(v.to_bits()))),
@@ -288,6 +302,9 @@ impl Lower<'_> {
                         self.reads.push(read);
                         self.reads.len() - 1
                     });
+                    if self.sure {
+                        self.sure_reads.insert(k);
+                    }
                     return Some(self.op(Op::In(k, 0)));
                 }
                 let (k, back) = self.output_at(a, idx)?;
@@ -303,7 +320,11 @@ impl Lower<'_> {
                 Some(self.op(Op::Neg(x)))
             }
             Expr::Ternary(c, a, b) => {
-                let (c, a, b) = (self.mask(c, env)?, self.real(a, env)?, self.real(b, env)?);
+                let c = self.mask(c, env)?;
+                let sure = std::mem::replace(&mut self.sure, false);
+                let (a, b) = (self.real(a, env), self.real(b, env));
+                self.sure = sure;
+                let (a, b) = (a?, b?);
                 Some(self.select(c, a, b))
             }
             Expr::BinOp(l, op, r) => {
@@ -355,17 +376,21 @@ impl Lower<'_> {
     /// alone) and no array, so its value at entry is its
     /// value on every pass.
     fn settled(&self, e: &Expr, env: &Env) -> bool {
-        let mut ok = true;
-        walk_expr(e, &mut |x| {
-            ok &= match x {
-                Expr::Var(n) => !env.contains_key(n) && !self.facts.assigned.contains(n) && !self.steps.contains_key(n),
-                Expr::Literal(_) | Expr::IntLiteral(_) | Expr::Neg(_) => true,
-                Expr::Cast(VarType::Real, _) => true,
-                Expr::BinOp(_, op, _) => matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div),
-                _ => false,
-            };
-        });
-        ok
+        self.settled_as(e, env, true)
+    }
+
+    /// `real`: whether an integer variable must be under a cast.
+    fn settled_as(&self, e: &Expr, env: &Env, real: bool) -> bool {
+        match e {
+            Expr::Var(n) => {
+                (!real || self.real_local(n)) && !env.contains_key(n) && !self.facts.assigned.contains(n) && !self.steps.contains_key(n)
+            }
+            Expr::Literal(_) | Expr::IntLiteral(_) => true,
+            Expr::Neg(x) => self.settled_as(x, env, real),
+            Expr::Cast(VarType::Real, x) => self.settled_as(x, env, false),
+            Expr::BinOp(l, BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div, r) => self.settled_as(l, env, real) && self.settled_as(r, env, real),
+            _ => false,
+        }
     }
 
     fn mask(&mut self, e: &Expr, env: &Env) -> Option<Id> {
@@ -375,7 +400,11 @@ impl Lower<'_> {
                 Some(self.op(Op::Not(x)))
             }
             Expr::BinOp(l, op @ (BinOp::And | BinOp::Or), r) => {
-                let (l, r) = (self.mask(l, env)?, self.mask(r, env)?);
+                let l = self.mask(l, env)?;
+                let sure = std::mem::replace(&mut self.sure, false);
+                let r = self.mask(r, env);
+                self.sure = sure;
+                let r = r?;
                 Some(self.op(if matches!(op, BinOp::And) { Op::And(l, r) } else { Op::Or(l, r) }))
             }
             Expr::BinOp(l, op, r) => {
@@ -413,10 +442,11 @@ impl Lower<'_> {
         let mut counter = self.counter;
         let value = hoist_block_helpers(value, self.helpers, &mut hoisted, &mut counter, &[]);
         self.counter = counter;
-        for (_, var_type, body) in &hoisted {
+        for (name, var_type, body) in &hoisted {
             if *var_type != VarType::Real {
                 return None;
             }
+            self.pass_reals.insert(name.clone());
             self.block(body, env, arm)?;
         }
         let value = if fma::EMIT_FMA { fma::canonicalize_accumulator_add(target, &value) } else { value };
@@ -429,7 +459,8 @@ impl Lower<'_> {
             _ => self.real(&value, env)?,
         };
         match target {
-            Expr::Var(t) if !self.steps.contains_key(t) => {
+            // An integer would divide and truncate as a real here.
+            Expr::Var(t) if !self.steps.contains_key(t) && (self.real_local(t) || self.pass_reals.contains(t)) => {
                 env.insert(t.clone(), folded);
             }
             Expr::ArrayAccess(a, idx) => {
@@ -447,6 +478,7 @@ impl Lower<'_> {
     }
 
     /// `arm`: under a condition, where a step would not be taken on every pass.
+    #[allow(clippy::many_single_char_names)] // operands
     fn block(&mut self, body: &[Statement], env: &mut Env, arm: bool) -> Option<()> {
         for s in body {
             if let Some((v, d)) = as_step(s) {
@@ -459,8 +491,12 @@ impl Lower<'_> {
                 }
             }
             match s {
-                Statement::Comment(_) | Statement::VarDecl { init: None, var_type: VarType::Real, .. } => {}
+                Statement::Comment(_) => {}
+                Statement::VarDecl { name, init: None, var_type: VarType::Real } => {
+                    self.pass_reals.insert(name.clone());
+                }
                 Statement::VarDecl { name, init: Some(init), var_type: VarType::Real } => {
+                    self.pass_reals.insert(name.clone());
                     self.assign(&Expr::Var(name.clone()), init, false, env, arm)?;
                 }
                 Statement::Assign { target, value, compound } => self.assign(target, value, *compound, env, arm)?,
@@ -468,8 +504,10 @@ impl Lower<'_> {
                 Statement::If { condition, then_body, else_body, .. } => {
                     let c = self.mask(condition, env)?;
                     let (mut a, mut b) = (env.clone(), env.clone());
+                    let sure = std::mem::replace(&mut self.sure, false);
                     self.block(then_body, &mut a, true)?;
                     self.block(else_body, &mut b, true)?;
+                    self.sure = sure;
                     let names: BTreeSet<String> = a.keys().chain(b.keys()).cloned().collect();
                     for n in names {
                         let (x, y) = match (a.get(&n).copied(), b.get(&n).copied()) {
@@ -497,6 +535,9 @@ impl Lower<'_> {
 /// The last loop of `body` as a [`Plan`], or `None` to leave it as written.
 /// `body` is the batch body the backend renders, helpers not yet inlined.
 pub fn plan(func: &FuncDef, body: &[Statement], sets: &FmaVarSets, helpers: &HelperRegistry) -> Option<Plan> {
+    if func.has_explicit_private || takes_a_name(func, body) {
+        return None;
+    }
     let warm = warm_up(func, helpers)?;
     let at = body.iter().rposition(|s| matches!(s, Statement::While { .. }))?;
     let Statement::While { condition, body: pass } = &body[at] else { return None };
@@ -522,6 +563,17 @@ pub fn plan(func: &FuncDef, body: &[Statement], sets: &FmaVarSets, helpers: &Hel
     if !steps.contains_key(&form.counter) || steps[&form.counter] != form.step {
         return None;
     }
+    let mut fixed = true;
+    for e in [&form.trip, &form.guard] {
+        walk_expr(e, &mut |e| match e {
+            Expr::Var(n) => fixed &= *n == form.counter || !(facts.assigned.contains(n) || steps.contains_key(n)),
+            Expr::IntLiteral(_) | Expr::BinOp(..) | Expr::Cast(..) => {}
+            _ => fixed = false,
+        });
+    }
+    if !fixed {
+        return None;
+    }
     let mut moved = BTreeMap::new();
     if let Some(c) = &form.cond_step {
         moved.insert(c.clone(), form.step);
@@ -535,6 +587,9 @@ pub fn plan(func: &FuncDef, body: &[Statement], sets: &FmaVarSets, helpers: &Hel
         moved,
         ops: Vec::new(),
         reads: Vec::new(),
+        sure: true,
+        sure_reads: BTreeSet::new(),
+        pass_reals: BTreeSet::new(),
         outputs: Vec::new(),
         invariants: Vec::new(),
         carried: Vec::new(),
@@ -569,7 +624,17 @@ pub fn plan(func: &FuncDef, body: &[Statement], sets: &FmaVarSets, helpers: &Hel
     if l.carried.iter().any(|c| matches!(c, Slot::LastOutput(_))) && !wrote_one(&body[..at], &outputs[0]) {
         return None;
     }
-    finish(l, warm, delayed, at, &form, steps, outputs, results, &next, &body[at + 1..])
+    finish(&l, warm, delayed, at, &form, steps, outputs, results, &next, &body[at + 1..])
+}
+
+/// Whether the function uses a name the kernel's call or its passes bring.
+fn takes_a_name(func: &FuncDef, body: &[Statement]) -> bool {
+    let mut names = super::local_init::names_in(body);
+    names.extend(func.inputs.iter().map(|i| i.name.clone()));
+    names.extend(func.outputs.iter().map(|o| o.name.clone()));
+    names.extend(func.optional_inputs.iter().map(|o| o.name.clone()));
+    let value = |n: &str| n.strip_prefix('v').is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()));
+    names.iter().any(|n| matches!(n.as_str(), "bars" | "warm" | "nbBar") || value(n))
 }
 
 /// Whether the output has an element before the one the first pass writes.
@@ -583,11 +648,16 @@ fn stmt_names(s: &Statement) -> BTreeSet<String> {
     super::local_init::names_in(std::slice::from_ref(s))
 }
 
+/// How many bars back the passes read input `j` themselves.
+fn ops_back(ops: &[Op], read: &dyn Fn(usize) -> (usize, usize), j: usize) -> usize {
+    ops.iter().filter_map(|o| if let Op::In(k, _) = o { Some(read(*k)) } else { None }).filter(|r| r.0 == j).map(|r| r.1).max().unwrap_or(0)
+}
+
 /// Number the inputs, turn copies of a bar into reads of it, and keep only what
 /// the outputs need.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 fn finish(
-    l: Lower,
+    l: &Lower,
     warm: Expr,
     delayed: bool,
     at: usize,
@@ -613,6 +683,11 @@ fn finish(
     };
     let mut ops: Vec<Op> = l.ops.iter().map(|o| if let Op::In(k, _) = o { let (j, b) = read(*k); Op::In(j, b) } else { o.clone() }).collect();
 
+    if (0..l.reads.len()).any(|k| !l.sure_reads.contains(&k)) {
+        return None;
+    }
+    let deepest = |j: usize| ops_back(&l.ops, &read, j);
+
     // A carried value whose exit value is a bar of an input is, on entry, that
     // input one bar further back. A chain of them resolves in as many rounds.
     let mut copies: Vec<Copy> = Vec::new();
@@ -622,8 +697,8 @@ fn finish(
             if copies.iter().any(|c| c.local == *n) {
                 continue;
             }
-            // Read both ways, the first pass could find two values for one bar.
-            if ops.contains(&Op::In(j, b + 1)) {
+            // Read both ways, the first passes could find two values for one bar.
+            if deepest(j) > b {
                 return None;
             }
             copies.push(Copy { local: n.clone(), input: j, back: b + 1 });
@@ -654,12 +729,13 @@ fn finish(
     if kept.is_empty() {
         return None;
     }
-    // A value the pass sets on some passes only and nothing here needs is still
-    // the loop's to leave behind.
     // The kernel hands nothing on but its output and how far it got.
     let mut read_after = BTreeSet::new();
     names_read(after, &mut read_after);
-    if l.facts.assigned.iter().any(|n| read_after.contains(n) && !steps.contains_key(n)) {
+    // The test that ends the loop moves its own counter once more.
+    if l.facts.assigned.iter().any(|n| read_after.contains(n) && !steps.contains_key(n))
+        || form.cond_step.as_ref().is_some_and(|c| read_after.contains(c))
+    {
         return None;
     }
 
@@ -730,8 +806,10 @@ pub struct Step {
     pub text: Vec<String>,
 }
 
-/// `write` spells one operation from its operands' text.
-pub fn nest(plan: &Plan, write: &dyn Fn(&Op, &dyn Fn(Id) -> String) -> String) -> Step {
+/// Spells one operation from its operands' text.
+type Write<'a> = dyn Fn(&Op, &dyn Fn(Id) -> String) -> String + 'a;
+
+pub fn nest(plan: &Plan, write: &Write) -> Step {
     const WIDTH: usize = 96;
     let mut uses = vec![0usize; plan.ops.len()];
     for i in plan.ops.iter().flat_map(Op::operands) {
@@ -798,9 +876,10 @@ impl Plan {
 #[must_use]
 pub fn least(plan: &Plan) -> i64 {
     let chain = f64::from(chain(plan));
-    let work = f64::from(u32::try_from(plan.ops.iter().filter(|o| costs(o)).count()).unwrap_or(u32::MAX));
-    let streams = f64::from(u32::try_from(plan.inputs.len() + plan.outputs.len()).unwrap_or(u32::MAX));
-    let ratio = chain.max((work + streams) / 2.0) / chain.max((work + streams) / 4.0);
+    // Loads and stores count too.
+    let ops = plan.ops.iter().filter(|o| costs(o)).count() + plan.inputs.len() + plan.outputs.len();
+    let ops = f64::from(u32::try_from(ops).unwrap_or(u32::MAX));
+    let ratio = chain.max(ops / 2.0) / chain.max(ops / 4.0);
     #[allow(clippy::cast_possible_truncation)]
     let halves = (1.5 * 3.0 * ratio / (4.0 - ratio) * 2.0).ceil() as i64;
     halves

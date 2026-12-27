@@ -687,6 +687,7 @@ fn fma_dispatch_wrap(text: String, fn_name: &str, vis: &str) -> String {
     out
 }
 
+#[allow(clippy::too_many_lines)]
 fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &Registry, helpers: &HelperRegistry) -> String {
     let mut out = String::new();
     let snake = super::common::snake_words(&func.name);

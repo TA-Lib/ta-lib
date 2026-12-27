@@ -18,8 +18,8 @@
 #include <stdint.h>
 #include <string.h>
 
-/* Not _WIN32: gcc there spills 32-byte vectors to a 16-byte aligned stack. */
-#if defined( __GNUC__ ) && defined( __x86_64__ ) && !defined( _WIN32 )
+/* Not Windows: gcc there spills 32-byte vectors to a 16-byte aligned stack. */
+#if defined( __GNUC__ ) && defined( __x86_64__ ) && !defined( _WIN32 ) && !defined( __CYGWIN__ )
    #define TA_LANES 1
 #elif defined( __GNUC__ ) && defined( __aarch64__ ) && defined( __ARM_NEON ) && !defined( _WIN32 )
    #define TA_LANES 1
@@ -175,6 +175,16 @@ static __inline__ int ta_lanes_joined( double (*start)[4], double (*end)[4], int
          if( memcmp( &start[i][lane], &end[i][lane-1], sizeof(double) ) != 0 )
             return lane;
    return 4;
+}
+
+/* Whether this file was built with -ffp-contract=off, or by a compiler that does
+ * not fuse a product into a sum unasked. One that does would fuse in the kernel,
+ * whose target has the instruction, and not in the function it stands for. */
+TA_LANES_NOINLINE TA_LANES_TARGET static int ta_lanes_unfused( void )
+{
+   volatile double x = 1.0 + 1.0/134217728.0, y = 1.0 + 1.0/67108864.0;
+   const double a = x, b = y;
+   return a*a - b == 0.0;
 }
 
 /* in[0..nb) and out[0..nb) share no element. */

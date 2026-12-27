@@ -157,6 +157,7 @@ TA_LANES_NOINLINE static int TA_SWAK_2PHP_IsLong( int startIdx, int endIdx, cons
    const int lookback = TA_SWAK_2PHP_Lookback( optInTimePeriod );
    return endIdx - max( startIdx, lookback ) > ta_lanes_least( ta_lanes_warm( ((44 + 3) * (optInTimePeriod + 2) + 8) / 9, 1 ), 3 ) &&
           TA_LANES_AVAILABLE &&
+          ta_lanes_unfused() &&
           ta_lanes_apart( inReal, outReal, endIdx+1 );
 }
 
@@ -223,10 +224,13 @@ TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_SWAK_2PHP_Long( int    st
       i -= 1;
    }
    outIdx = 0;
-   nbBar = (int)(endIdx - today + 1);
-   TA_SWAK_2PHP_Lanes( nbBar, ta_lanes_warm( ((44 + 3) * (optInTimePeriod + 2) + 8) / 9, 1 ), &inReal[today], &outReal[outIdx], y1, y2, x1, x2, a1, a2, c0 );
-   outIdx += nbBar;
-   today += nbBar;
+   if( today <= endIdx )
+   {
+      nbBar = (int)(endIdx - today + 1);
+      TA_SWAK_2PHP_Lanes( nbBar, ta_lanes_warm( ((44 + 3) * (optInTimePeriod + 2) + 8) / 9, 1 ), &inReal[today], &outReal[outIdx], y1, y2, x1, x2, a1, a2, c0 );
+      outIdx += nbBar;
+      today += nbBar;
+   }
    *outNBElement= outIdx;
    *outBegIdx= startIdx;
    return TA_SUCCESS;

@@ -245,20 +245,22 @@ impl Core {
             i -= 1;
         }
         outIdx = 0;
-        let bars = (endIdx - today + 1) as usize;
-        let warm = warm((7 * (44 + 5) * optInTimePeriod + 30) / 31 + 150, true);
-        Lanes {
-            bars,
-            warm,
-            least: least(warm, 3),
-            inputs: [&inReal[today..]],
-            before: [[x1, x2, 0.0, 0.0]],
-            carried: [y1, y2, diff1, peak],
-            fixed: [c2, c3, c1q],
-            out: &mut outReal[outIdx..],
+        if today <= endIdx {
+            let bars = (endIdx - today + 1) as usize;
+            let warm = warm((7 * (44 + 5) * optInTimePeriod + 30) / 31 + 150, true);
+            Lanes {
+                bars,
+                warm,
+                least: least(warm, 3),
+                inputs: [&inReal[today..]],
+                before: [[x1, x2, 0.0, 0.0]],
+                carried: [y1, y2, diff1, peak],
+                fixed: [c2, c3, c1q],
+                out: &mut outReal[outIdx..],
+            }
+            .run(|c, k, x| lanes_block(c, k, x));
+            outIdx += bars;
         }
-        .run(|c, k, x| lanes_block(c, k, x));
-        outIdx += bars;
         *outNBElement = outIdx;
         *outBegIdx = startIdx;
         return RetCode::Success;

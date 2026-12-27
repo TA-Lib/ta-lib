@@ -205,6 +205,7 @@ TA_LANES_NOINLINE static int TA_T3_IsLong( int startIdx, int endIdx, const doubl
    const int lookback = TA_T3_Lookback( optInTimePeriod, optInVFactor );
    return endIdx - max( startIdx, lookback ) > ta_lanes_least( ta_lanes_warm( (optInTimePeriod > 1) ? (11 * (19 + 4) * optInTimePeriod + 7) / 8 : 0, 0 ), 9 ) &&
           TA_LANES_AVAILABLE &&
+          ta_lanes_unfused() &&
           ta_lanes_apart( inReal, outReal, endIdx+1 );
 }
 
@@ -330,10 +331,13 @@ TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_T3_Long( int    startIdx,
    c4 = fma(3.0, tempReal, fma(3.0, optInVFactor, 1.0) - c1);
    outIdx = 0;
    outReal[outIdx++] = fma(c4, e3, fma(c3, e4, fma(c1, e6, c2 * e5)));
-   nbBar = (int)(endIdx - today + 1);
-   TA_T3_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? (11 * (19 + 4) * optInTimePeriod + 7) / 8 : 0, 0 ), &inReal[today], &outReal[outIdx], e1, e2, e3, e4, e5, e6, one_minus_k, k, c4, c3, c1, c2 );
-   outIdx += nbBar;
-   today += nbBar;
+   if( today <= endIdx )
+   {
+      nbBar = (int)(endIdx - today + 1);
+      TA_T3_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? (11 * (19 + 4) * optInTimePeriod + 7) / 8 : 0, 0 ), &inReal[today], &outReal[outIdx], e1, e2, e3, e4, e5, e6, one_minus_k, k, c4, c3, c1, c2 );
+      outIdx += nbBar;
+      today += nbBar;
+   }
    *outNBElement= outIdx;
    return TA_SUCCESS;
 }

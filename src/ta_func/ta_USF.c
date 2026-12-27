@@ -162,6 +162,7 @@ TA_LANES_NOINLINE static int TA_USF_IsLong( int startIdx, int endIdx, const doub
    const int lookback = TA_USF_Lookback( optInTimePeriod );
    return endIdx - max( startIdx, lookback ) > ta_lanes_least( ta_lanes_warm( (optInTimePeriod > 1) ? (7 * (44 + 2) * optInTimePeriod + 30) / 31 : 0, 1 ), 4 ) &&
           TA_LANES_AVAILABLE &&
+          ta_lanes_unfused() &&
           ta_lanes_apart( inReal, outReal, endIdx+1 );
 }
 
@@ -237,10 +238,13 @@ TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_USF_Long( int    startIdx
       i -= 1;
    }
    outIdx = 0;
-   nbBar = (int)(endIdx - today + 1);
-   TA_USF_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? (7 * (44 + 2) * optInTimePeriod + 30) / 31 : 0, 1 ), &inReal[today], &outReal[outIdx], hp1, hp2, x1, x2, c2, c3, c1 );
-   outIdx += nbBar;
-   today += nbBar;
+   if( today <= endIdx )
+   {
+      nbBar = (int)(endIdx - today + 1);
+      TA_USF_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? (7 * (44 + 2) * optInTimePeriod + 30) / 31 : 0, 1 ), &inReal[today], &outReal[outIdx], hp1, hp2, x1, x2, c2, c3, c1 );
+      outIdx += nbBar;
+      today += nbBar;
+   }
    *outNBElement= outIdx;
    *outBegIdx= startIdx;
    return TA_SUCCESS;

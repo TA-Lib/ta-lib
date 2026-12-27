@@ -5,11 +5,12 @@ use super::segments::{least as least_halves, nest, Op, Plan, Slot, Stream};
 use crate::ir::{EnumDef, Expr, FuncDef};
 use std::collections::HashMap;
 
-/// Where the kernels run: LLVM packs four doubles there. Not WebAssembly, whose
-/// module carries every function it holds to the page.
+/// Where `lanes.rs` has vectors. Not WebAssembly, whose module carries every
+/// function it holds to the page.
 const WHERE: &str = "#[cfg(any(target_arch = \"x86_64\", target_arch = \"aarch64\"))]";
 
 /// The loop's passes, to go right above the function's `impl` block.
+#[allow(clippy::many_single_char_names)] // an operation's operands
 pub(crate) fn step(plan: &Plan) -> String {
     let zero = |k: usize| plan.ops[k] == Op::Const(0);
     let body = nest(plan, &|op, t| {
@@ -108,20 +109,29 @@ fn params(text: &str) -> (&str, String) {
     (lines, names.join(", "))
 }
 
-/// `plain` is `{snake}_impl`, and `long` the same with [`call`] in the last
+/// `short` is `{snake}_impl`, and `long` the same with [`call`] in the last
 /// loop's place: the two, with the way from the one into the other.
-pub(crate) fn pair(func: &FuncDef, snake: &str, plan: &Plan, plain: &str, long: &str, enums: &HashMap<String, EnumDef>) -> String {
+pub(crate) fn pair(func: &FuncDef, snake: &str, plan: &Plan, short: &str, long: &str, enums: &HashMap<String, EnumDef>) -> String {
     let (lines, names) = params(long);
     // Of parameters alone, so it reads the same out here.
     let warm = long.lines().find_map(|l| l.trim().strip_prefix(WARM)).and_then(|l| l.strip_suffix(';')).expect("the kernel's warm-up");
     let opts: Vec<&str> = func.optional_inputs.iter().map(|o| o.name.as_str()).collect();
     let checks: String = func.optional_inputs.iter().map(|o| super::rust_lang::gen_opt_param_validation_with(o, "        ", "return None;", enums)).collect();
     let body = &long[long.find("    ) -> RetCode {\n").expect("a signature")..];
+    // The check stays out of the loop's own function, where it costs the loop
+    // registers. A function dispatched on FMA is apart already.
+    let apart = if short.contains(&format!("fn {snake}_impl_scalar(")) {
+        String::new()
+    } else {
+        let inline = WHERE.replace("cfg(", "cfg_attr(").replace(")]", ", inline(never))]");
+        format!("        self.{snake}_impl_plain({names})\n    }}\n    {inline}\n    fn {snake}_impl_plain(\n        &self,\n{}    ) -> RetCode {{\n", params(short).0)
+    };
+    let (entry_sig, rest) = short.split_once("    ) -> RetCode {\n").expect("a signature");
     let enter = format!(
         "    ) -> RetCode {{\n        {WHERE}\n\
         \x20       if endIdx.saturating_sub(startIdx) >= LEAST {{\n\
         \x20           if let Some(retCode) = self.{snake}_long({names}) {{\n\
-        \x20               return retCode;\n            }}\n        }}\n"
+        \x20               return retCode;\n            }}\n        }}\n{apart}"
     );
     format!(
         "    /// [`Core::{snake}_impl`] with four stretches of its last loop side by side, or\n\
@@ -142,7 +152,7 @@ pub(crate) fn pair(func: &FuncDef, snake: &str, plan: &Plan, plain: &str, long: 
         opts.join(", "),
         warm,
         least_halves(plan),
-        plain.replacen("    ) -> RetCode {\n", &enter, 1),
+        entry_sig.replace("        mut ", "        ") + &enter + rest,
     )
 }
 
@@ -162,19 +172,21 @@ pub(crate) fn call(plan: &Plan, expr: &dyn Fn(&Expr) -> String) -> String {
         before[k][b - 1] = held.map_or_else(|| entry(&plan.inputs[k], b), str::to_string);
     }
     let mut s = format!(
-        "        let bars = ({}) as usize;\n\
-        \x20       {WARM}warm({}, {});\n\
-        \x20       Lanes {{\n\
-        \x20           bars,\n\
-        \x20           warm,\n\
-        \x20           least: least(warm, {}),\n\
-        \x20           inputs: [{}],\n\
-        \x20           before: [{}],\n\
-        \x20           carried: [{}],\n\
-        \x20           fixed: [{}],\n\
-        \x20           out: &mut {}[{}..],\n\
-        \x20       }}\n\
-        \x20       .run(|c, k, x| lanes_block(c, k, x));\n",
+        "        if {} {{\n\
+        \x20           let bars = ({}) as usize;\n\
+        \x20           {WARM}warm({}, {});\n\
+        \x20           Lanes {{\n\
+        \x20               bars,\n\
+        \x20               warm,\n\
+        \x20               least: least(warm, {}),\n\
+        \x20               inputs: [{}],\n\
+        \x20               before: [{}],\n\
+        \x20               carried: [{}],\n\
+        \x20               fixed: [{}],\n\
+        \x20               out: &mut {}[{}..],\n\
+        \x20           }}\n\
+        \x20           .run(|c, k, x| lanes_block(c, k, x));\n",
+        expr(&plan.guard),
         expr(&plan.trip),
         expr(&plan.warm),
         plan.delayed,
@@ -187,7 +199,7 @@ pub(crate) fn call(plan: &Plan, expr: &dyn Fn(&Expr) -> String) -> String {
         at(out, 0),
     );
     for (v, by) in &plan.steps {
-        s.push_str(&format!("        {v} {} bars;\n", if *by > 0 { "+=" } else { "-=" }));
+        s.push_str(&format!("            {v} {} bars;\n", if *by > 0 { "+=" } else { "-=" }));
     }
-    s
+    s + "        }\n"
 }

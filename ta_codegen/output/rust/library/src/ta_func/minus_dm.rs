@@ -274,20 +274,22 @@ impl Core {
         }
         outReal[0] = prevMinusDM;
         outIdx = 1;
-        let bars = (endIdx - today) as usize;
-        let warm = warm(if optInTimePeriod > 1 { (44 * (2 * optInTimePeriod - 1) + 1) / 2 } else { 0 }, false);
-        Lanes {
-            bars,
-            warm,
-            least: least(warm, 3),
-            inputs: [&inHigh[today + 1..], &inLow[today + 1..]],
-            before: [[prevHigh, 0.0, 0.0, 0.0], [prevLow, 0.0, 0.0, 0.0]],
-            carried: [prevMinusDM],
-            fixed: [invPeriod],
-            out: &mut outReal[outIdx..],
+        if today < endIdx {
+            let bars = (endIdx - today) as usize;
+            let warm = warm(if optInTimePeriod > 1 { (44 * (2 * optInTimePeriod - 1) + 1) / 2 } else { 0 }, false);
+            Lanes {
+                bars,
+                warm,
+                least: least(warm, 3),
+                inputs: [&inHigh[today + 1..], &inLow[today + 1..]],
+                before: [[prevHigh, 0.0, 0.0, 0.0], [prevLow, 0.0, 0.0, 0.0]],
+                carried: [prevMinusDM],
+                fixed: [invPeriod],
+                out: &mut outReal[outIdx..],
+            }
+            .run(|c, k, x| lanes_block(c, k, x));
+            outIdx += bars;
         }
-        .run(|c, k, x| lanes_block(c, k, x));
-        outIdx += bars;
         *outNBElement = outIdx;
         return RetCode::Success;
     }
@@ -300,7 +302,7 @@ impl Core {
         endIdx: usize,
         inHigh: &[f64],
         inLow: &[f64],
-        mut optInTimePeriod: i32,
+        optInTimePeriod: i32,
         outBegIdx: &mut usize,
         outNBElement: &mut usize,
         outReal: &mut [f64],
@@ -311,6 +313,20 @@ impl Core {
                 return retCode;
             }
         }
+        self.minus_dm_impl_plain(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, outReal)
+    }
+    #[cfg_attr(any(target_arch = "x86_64", target_arch = "aarch64"), inline(never))]
+    fn minus_dm_impl_plain(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
         if startIdx > Self::INDEX_MAX {
             return RetCode::OutOfRangeStartIndex;
         }
