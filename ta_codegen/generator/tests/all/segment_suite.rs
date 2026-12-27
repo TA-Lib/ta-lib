@@ -1,7 +1,7 @@
 //! Which functions have a kernel for long ranges. A change to a function's loop
 //! or to the analysis that loses one costs no value and no other test.
 
-use crate::common::{discover_indicators, load_indicator, load_indicator_with_source, make_helpers};
+use crate::common::{discover_indicators, load_indicator, load_indicator_with_source, make_helpers, sweep_filtered};
 use ta_codegen_lib::backends::{fma, segments};
 use ta_codegen_lib::ir::Lang;
 
@@ -31,6 +31,9 @@ const KERNELS: &[(&str, usize, bool, i64)] = &[
 
 #[test]
 fn every_kernel_is_accounted_for() {
+    if sweep_filtered() {
+        return;
+    }
     let mut found = Vec::new();
     for name in discover_indicators() {
         let (f, _) = load_indicator(&name);
