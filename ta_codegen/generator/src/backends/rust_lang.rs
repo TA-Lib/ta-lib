@@ -705,6 +705,7 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
     // the same admission test the renderer uses -- see its doc for why it is not
     // shared with Java and C#.
     let admits = |f: &str, args: &[Expr]| cross_call_split(f, args, registry).is_some();
+    let mut lanes = None;
     for body in [&mut elected.body, &mut elected.private_body] {
         *body = ir_cleanup::drop_answered_cross_call_guards(body, &admits, None);
         *body = ir_cleanup::drop_answered_lookback_guards(body);
@@ -712,7 +713,14 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
         *body = ir_cleanup::drop_inert_guards(body);
         *body = super::eager_select::rewrite(body, &super::eager_select::Declared::of(func), &func.outputs, helpers);
         let sets = super::fma::build_fma_var_sets(body, &func.outputs, &super::fma::INDEX_PARAM_SEEDS);
+        if !func.has_explicit_private && lanes.is_none() {
+            lanes = super::segments::plan(func, body, &sets, helpers);
+        }
         *body = super::rust_respell::rewrite(body, &sets.view(), helpers, &sets.recurrent_select_targets, &sets.ordered_step_targets, true);
+    }
+    // The rewrites above may add or drop statements, never the last loop.
+    if let Some(plan) = &mut lanes {
+        plan.at = elected.body.iter().rposition(|s| matches!(s, Statement::While { .. })).unwrap_or_else(|| panic!("{}: the loop its kernel stands for is gone", func.name));
     }
     let func = &elected;
 
@@ -725,8 +733,12 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
 
     // Guarded public entry: validates params, then either renders the algorithm
     // inline or delegates to `_private`.
+    if let Some(plan) = &lanes {
+        out.insert_str(0, &super::rust_lanes::step(plan));
+        out.push_str(&super::rust_lanes::kernel(&snake, plan));
+    }
     out.push_str(&fma_dispatch_wrap(
-        gen_guarded_func(func, &snake, enums, registry, helpers),
+        gen_guarded_func(func, &snake, lanes.as_ref(), enums, registry, helpers),
         &format!("{snake}_impl"),
         "pub(crate) ",
     ));
@@ -1115,6 +1127,7 @@ fn gen_argument_checks(func: &FuncDef, snake: &str) -> String {
 fn gen_guarded_func(
     func: &FuncDef,
     snake: &str,
+    lanes: Option<&super::segments::Plan>,
     enums: &HashMap<String, EnumDef>,
     registry: &Registry,
     helpers: &HelperRegistry,
@@ -1529,6 +1542,12 @@ fn gen_guarded_func(
                 render_top(&arm.body, 12, &mut out);
             }
             out.push_str("        }\n");
+        } else if let Some(plan) = lanes {
+            render_top(&func.body[..plan.at], 8, &mut out);
+            let mut the_loop = String::new();
+            render_top(&func.body[plan.at..=plan.at], 12, &mut the_loop);
+            out.push_str(&super::rust_lanes::call(snake, plan, &|e| render_expr(e, &g_ctx, &g_opt_real_params, registry, helpers), &the_loop));
+            render_top(&func.body[plan.at + 1..], 8, &mut out);
         } else {
             render_top(&func.body, 8, &mut out);
         }

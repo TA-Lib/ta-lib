@@ -20,6 +20,9 @@ whichever of two compiled clones — one built with
 `#[target_feature(enable = "fma")]`, one without — matches the CPU. Both
 produce identical, correctly-rounded results; only speed changes.
 
+`dispatch_neon!` does the same on AArch64 for a kernel written with NEON
+vectors, which every such CPU this crate runs on has.
+
 ## Vector math
 
 On macOS on Apple Silicon, the `vmath` module gives slice-to-slice `sin`,

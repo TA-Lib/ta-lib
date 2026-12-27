@@ -43,6 +43,28 @@
 // Import types from parent module
 use super::*;
 
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+use super::lanes::*;
+
+/// A pass of the function's last loop, on four lanes.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+#[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[inline]
+fn lanes_pass(c: &mut [V4; 2], k: &[V4; 2], x: &[[V4; 8]; 1], bar: usize) -> V4 {
+    let [prevLoss, prevGain] = *c;
+    let inReal = x[0][bar];
+    let inReal_1 = x[0][bar - 1];
+    let v2 = sub(inReal, inReal_1);
+    let v5 = larger(v2, all(0.0));
+    let v15 = mul(add(mul(prevLoss, k[0]), sub(v5, v2)), k[1]);
+    let v16 = mul(add(mul(prevGain, k[0]), v5), k[1]);
+    let v17 = add(v16, v15);
+    let v24 = pick(less_eq(all(2.2250738585072014e-308), v17), mul(all(100.0), div(v16, v17)), all(50.0));
+    *c = [v15, v16];
+    v24
+}
+
 impl Core {
     /// Lookback period for [`Core::rsi`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -87,6 +109,23 @@ impl Core {
             return Err(RetCode::BadParam);
         }
         return Ok(0);
+    }
+    /// The last loop of [`Core::rsi_impl`], all passes of it, or `false`
+    /// and none of them.
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    fn rsi_lanes(&self, on: Lanes<'_, 1, 2, 2>) -> bool {
+        #[cfg(target_arch = "x86_64")]
+        return ta_lib_dispatch::dispatch_fma!(self, rsi_lanes_packed, no_lanes, (on));
+        #[cfg(target_arch = "aarch64")]
+        return ta_lib_dispatch::dispatch_neon!(self, rsi_lanes_packed, no_lanes, (on));
+    }
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
+    #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+    #[inline(never)]
+    fn rsi_lanes_packed(&self, on: Lanes<'_, 1, 2, 2>) -> bool {
+        on.run(|c, k, x, bar| lanes_pass(c, k, x, bar));
+        true
     }
     /// C-shaped body behind [`Core::rsi`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
@@ -224,25 +263,51 @@ impl Core {
         }
         // Unstable period skipped... now continue
         // processing if needed.
-        while today <= endIdx {
-            tempValue1 = inReal[today] as f64;
-            today = today + 1;
-            tempValue2 = tempValue1 - prevValue;
-            gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
-            prevValue = tempValue1;
-            prevLoss *= (optInTimePeriod - 1) as f64;
-            prevGain *= (optInTimePeriod - 1) as f64;
-            prevGain += gainDelta;
-            prevLoss += gainDelta - tempValue2;
-            prevLoss *= invPeriod;
-            prevGain *= invPeriod;
-            tempValue1 = prevGain + prevLoss;
-            if tempValue1 >= 2.2250738585072014e-308 {
-                outReal[outIdx] = 100.0 * (prevGain / tempValue1);
-                outIdx = outIdx + 1;
+        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+        let laned = {
+            let bars = if today <= endIdx { (endIdx - today + 1) as usize } else { 0 };
+            let warm = (((if optInTimePeriod > 1 { 44 * optInTimePeriod } else { 0 }) + 7) & !3) as usize;
+            let least = (3 * (warm / 2)).max(256);
+            if bars >= least && self.rsi_lanes(Lanes {
+                bars,
+                warm,
+                least,
+                inputs: [&inReal[today..]],
+                before: [[prevValue, 0.0, 0.0, 0.0]],
+                carried: [prevLoss, prevGain],
+                fixed: [(optInTimePeriod - 1) as f64, invPeriod],
+                out: &mut outReal[outIdx..],
+            }) {
+                outIdx += bars;
+                today += bars;
+                true
             } else {
-                outReal[outIdx] = 50.0;
-                outIdx = outIdx + 1;
+                false
+            }
+        };
+        #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+        let laned = false;
+        if !laned {
+            while today <= endIdx {
+                tempValue1 = inReal[today] as f64;
+                today = today + 1;
+                tempValue2 = tempValue1 - prevValue;
+                gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
+                prevValue = tempValue1;
+                prevLoss *= (optInTimePeriod - 1) as f64;
+                prevGain *= (optInTimePeriod - 1) as f64;
+                prevGain += gainDelta;
+                prevLoss += gainDelta - tempValue2;
+                prevLoss *= invPeriod;
+                prevGain *= invPeriod;
+                tempValue1 = prevGain + prevLoss;
+                if tempValue1 >= 2.2250738585072014e-308 {
+                    outReal[outIdx] = 100.0 * (prevGain / tempValue1);
+                    outIdx = outIdx + 1;
+                } else {
+                    outReal[outIdx] = 50.0;
+                    outIdx = outIdx + 1;
+                }
             }
         }
         *outBegIdx = startIdx;

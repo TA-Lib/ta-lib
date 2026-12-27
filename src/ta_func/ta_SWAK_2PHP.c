@@ -65,20 +65,24 @@ TA_LANES_INLINE TA_V4 TA_SWAK_2PHP_LaneStep( TA_V4 c[2], const TA_V4 k[3], TA_V4
    return v14;
 }
 
-/* The last loop of TA_SWAK_2PHP for up to nbBar passes, four stretches of it side by side.
- * Returns the passes done, with carried as the last of them left it.
+/* The last loop of TA_SWAK_2PHP, all nbBar passes of it: four stretches side by side.
+ * c<n>: what the pass before left. b<n>: the bars before the first.
  */
-TA_LANES_TARGET static int TA_SWAK_2PHP_Lanes( int nbBar,
-                                               int warm,
-                                               int least,
-                                               const double *inReal,
-                                               double *outReal,
-                                               double carried[2],
-                                               double k0,
-                                               double k1,
-                                               double k2 )
+TA_LANES_TARGET static void TA_SWAK_2PHP_Lanes( int nbBar,
+                                                int warm,
+                                                int least,
+                                                const double *inReal,
+                                                double *outReal,
+                                                double c0,
+                                                double c1,
+                                                double b0,
+                                                double b1,
+                                                double k0,
+                                                double k1,
+                                                double k2 )
 {
    const TA_V4 k[3] = { ta_v4_all( k0 ), ta_v4_all( k1 ), ta_v4_all( k2 ) };
+   TA_V4 c[2];
    int done = 0;
 
    while( nbBar - done >= least )
@@ -86,15 +90,14 @@ TA_LANES_TARGET static int TA_SWAK_2PHP_Lanes( int nbBar,
       /* Lane 0 goes on from the bar before; a later one starts warm bars early, from zero. */
       const int len = ((nbBar - done - warm) / 4) & ~3;
       double start[2][4], end[2][4];
-      TA_V4 c[2];
       TA_V4 inReal4[4];
-      TA_V4 inReal_1 = ta_v4_of( inReal[-1], inReal[len-1], inReal[2*len-1], inReal[3*len-1] );
-      TA_V4 inReal_2 = ta_v4_of( inReal[-2], inReal[len-2], inReal[2*len-2], inReal[3*len-2] );
+      TA_V4 inReal_1 = ta_v4_of( b0, inReal[len-1], inReal[2*len-1], inReal[3*len-1] );
+      TA_V4 inReal_2 = ta_v4_of( b1, inReal[len-2], inReal[2*len-2], inReal[3*len-2] );
       TA_V4 out4[4];
       int i, lane;
 
-      c[0] = ta_v4_of( carried[0], 0.0, 0.0, 0.0 );
-      c[1] = ta_v4_of( carried[1], 0.0, 0.0, 0.0 );
+      c[0] = ta_v4_of( c0, 0.0, 0.0, 0.0 );
+      c[1] = ta_v4_of( c1, 0.0, 0.0, 0.0 );
       for( i = 0; ; i += 4 )
       {
          if( i == warm )
@@ -126,14 +129,26 @@ TA_LANES_TARGET static int TA_SWAK_2PHP_Lanes( int nbBar,
       ta_v4_store( end[1], c[1] );
 
       lane = ta_lanes_joined( start, end, 2 );
-      carried[0] = end[0][lane-1];
-      carried[1] = end[1][lane-1];
+      c0 = end[0][lane-1];
+      c1 = end[1][lane-1];
       i = warm + lane*len;
       inReal += i;
       outReal += i;
+      b0 = inReal[-1];
+      b1 = inReal[-2];
       done += i;
    }
-   return done;
+
+   /* The bars left over, the same in every lane. */
+   c[0] = ta_v4_all( c0 );
+   c[1] = ta_v4_all( c1 );
+   for( ; done < nbBar; done++ )
+   {
+      double out4[4];
+      ta_v4_store( out4, TA_SWAK_2PHP_LaneStep( c, k, ta_v4_all( *inReal ), ta_v4_all( inReal[-1] ), ta_v4_all( inReal[-2] ) ) );
+      *outReal++ = out4[0];
+      inReal++;
+   }
 }
 #endif
 
@@ -163,6 +178,9 @@ TA_LIB_API TA_RetCode TA_SWAK_2PHP( int    startIdx,
    double y;
    double y1;
    double y2;
+#if TA_LANES
+   int nbBar, warm, least;
+#endif
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -237,32 +255,18 @@ TA_LIB_API TA_RetCode TA_SWAK_2PHP( int    startIdx,
    }
    outIdx = 0;
 #if TA_LANES
+   nbBar = (int)(endIdx - today + 1);
+   warm = ((((88 + 3) * (optInTimePeriod + 2) + 8) / 9) + 7) & ~3;
+   least = max( 3*(warm/2), 256 );
+   if( nbBar >= least &&
+       TA_LANES_AVAILABLE &&
+       ta_lanes_apart( &inReal[today], &outReal[outIdx], nbBar ) )
    {
-      const int nbBar = (int)(endIdx - today + 1);
-      const int warm = ((((88 + 3) * (optInTimePeriod + 2) + 8) / 9) + 7) & ~3;
-      const int least = max( 3*(warm/2), 256 );
-
-      if( nbBar >= least &&
-          TA_LANES_AVAILABLE &&
-          today >= 2 &&
-          ta_lanes_same( x1, inReal[today-1] ) &&
-          ta_lanes_same( x2, inReal[today-2] ) &&
-          ta_lanes_apart( &inReal[today-2], nbBar+2, &outReal[outIdx], nbBar ) )
-      {
-         double carried[2];
-         int done;
-
-         carried[0] = y1;
-         carried[1] = y2;
-         done = TA_SWAK_2PHP_Lanes( nbBar, warm, least, &inReal[today], &outReal[outIdx], carried, a1, a2, c0 );
-         outIdx += done;
-         today += done;
-         y1 = carried[0];
-         y2 = carried[1];
-         x1 = inReal[today-1];
-         x2 = inReal[today-2];
-      }
+      TA_SWAK_2PHP_Lanes( nbBar, warm, least, &inReal[today], &outReal[outIdx], y1, y2, x1, x2, a1, a2, c0 );
+      outIdx += nbBar;
+      today += nbBar;
    }
+   else
 #endif
    while( today <= endIdx )
    {

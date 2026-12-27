@@ -71,6 +71,7 @@ pub mod rust_abstract;
 pub mod rust_doc;
 pub mod rust_enums;
 pub mod rust_lang;
+mod rust_lanes;
 pub mod rust_phantom_io;
 pub mod rust_prune;
 pub mod rust_respell;
@@ -360,6 +361,7 @@ impl LanguageBackend for RustBackend {
         &[
             "types.rs",
             "c_math.rs",
+            "lanes.rs",
             "div_zero.rs",
             "scratch_election.rs",
             "stream_finite.rs",

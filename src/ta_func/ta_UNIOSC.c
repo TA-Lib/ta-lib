@@ -82,20 +82,26 @@ TA_LANES_INLINE TA_V4 TA_UNIOSC_LaneStep( TA_V4 c[4], const TA_V4 k[3], TA_V4 in
    return v23;
 }
 
-/* The last loop of TA_UNIOSC for up to nbBar passes, four stretches of it side by side.
- * Returns the passes done, with carried as the last of them left it.
+/* The last loop of TA_UNIOSC, all nbBar passes of it: four stretches side by side.
+ * c<n>: what the pass before left. b<n>: the bars before the first.
  */
-TA_LANES_TARGET static int TA_UNIOSC_Lanes( int nbBar,
-                                            int warm,
-                                            int least,
-                                            const double *inReal,
-                                            double *outReal,
-                                            double carried[4],
-                                            double k0,
-                                            double k1,
-                                            double k2 )
+TA_LANES_TARGET static void TA_UNIOSC_Lanes( int nbBar,
+                                             int warm,
+                                             int least,
+                                             const double *inReal,
+                                             double *outReal,
+                                             double c0,
+                                             double c1,
+                                             double c2,
+                                             double c3,
+                                             double b0,
+                                             double b1,
+                                             double k0,
+                                             double k1,
+                                             double k2 )
 {
    const TA_V4 k[3] = { ta_v4_all( k0 ), ta_v4_all( k1 ), ta_v4_all( k2 ) };
+   TA_V4 c[4];
    int done = 0;
 
    while( nbBar - done >= least )
@@ -103,17 +109,16 @@ TA_LANES_TARGET static int TA_UNIOSC_Lanes( int nbBar,
       /* Lane 0 goes on from the bar before; a later one starts warm bars early, from zero. */
       const int len = ((nbBar - done - warm) / 4) & ~3;
       double start[4][4], end[4][4];
-      TA_V4 c[4];
       TA_V4 inReal4[4];
-      TA_V4 inReal_1 = ta_v4_of( inReal[-1], inReal[len-1], inReal[2*len-1], inReal[3*len-1] );
-      TA_V4 inReal_2 = ta_v4_of( inReal[-2], inReal[len-2], inReal[2*len-2], inReal[3*len-2] );
+      TA_V4 inReal_1 = ta_v4_of( b0, inReal[len-1], inReal[2*len-1], inReal[3*len-1] );
+      TA_V4 inReal_2 = ta_v4_of( b1, inReal[len-2], inReal[2*len-2], inReal[3*len-2] );
       TA_V4 out4[4];
       int i, lane;
 
-      c[0] = ta_v4_of( carried[0], 0.0, 0.0, 0.0 );
-      c[1] = ta_v4_of( carried[1], 0.0, 0.0, 0.0 );
-      c[2] = ta_v4_of( carried[2], 0.0, 0.0, 0.0 );
-      c[3] = ta_v4_of( carried[3], 0.0, 0.0, 0.0 );
+      c[0] = ta_v4_of( c0, 0.0, 0.0, 0.0 );
+      c[1] = ta_v4_of( c1, 0.0, 0.0, 0.0 );
+      c[2] = ta_v4_of( c2, 0.0, 0.0, 0.0 );
+      c[3] = ta_v4_of( c3, 0.0, 0.0, 0.0 );
       for( i = 0; ; i += 4 )
       {
          if( i == warm )
@@ -149,16 +154,30 @@ TA_LANES_TARGET static int TA_UNIOSC_Lanes( int nbBar,
       ta_v4_store( end[3], c[3] );
 
       lane = ta_lanes_joined( start, end, 4 );
-      carried[0] = end[0][lane-1];
-      carried[1] = end[1][lane-1];
-      carried[2] = end[2][lane-1];
-      carried[3] = end[3][lane-1];
+      c0 = end[0][lane-1];
+      c1 = end[1][lane-1];
+      c2 = end[2][lane-1];
+      c3 = end[3][lane-1];
       i = warm + lane*len;
       inReal += i;
       outReal += i;
+      b0 = inReal[-1];
+      b1 = inReal[-2];
       done += i;
    }
-   return done;
+
+   /* The bars left over, the same in every lane. */
+   c[0] = ta_v4_all( c0 );
+   c[1] = ta_v4_all( c1 );
+   c[2] = ta_v4_all( c2 );
+   c[3] = ta_v4_all( c3 );
+   for( ; done < nbBar; done++ )
+   {
+      double out4[4];
+      ta_v4_store( out4, TA_UNIOSC_LaneStep( c, k, ta_v4_all( *inReal ), ta_v4_all( inReal[-1] ), ta_v4_all( inReal[-2] ) ) );
+      *outReal++ = out4[0];
+      inReal++;
+   }
 }
 #endif
 
@@ -190,6 +209,9 @@ TA_LIB_API TA_RetCode TA_UNIOSC( int    startIdx,
    double peak;
    double x1;
    double x2;
+#if TA_LANES
+   int nbBar, warm, least;
+#endif
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -267,36 +289,18 @@ TA_LIB_API TA_RetCode TA_UNIOSC( int    startIdx,
    }
    outIdx = 0;
 #if TA_LANES
+   nbBar = (int)(endIdx - today + 1);
+   warm = (((7 * (88 + 5) * optInTimePeriod + 30) / 31 + 150) + 7) & ~3;
+   least = max( 3*(warm/2), 256 );
+   if( nbBar >= least &&
+       TA_LANES_AVAILABLE &&
+       ta_lanes_apart( &inReal[today], &outReal[outIdx], nbBar ) )
    {
-      const int nbBar = (int)(endIdx - today + 1);
-      const int warm = (((7 * (88 + 5) * optInTimePeriod + 30) / 31 + 150) + 7) & ~3;
-      const int least = max( 3*(warm/2), 256 );
-
-      if( nbBar >= least &&
-          TA_LANES_AVAILABLE &&
-          today >= 2 &&
-          ta_lanes_same( x1, inReal[today-1] ) &&
-          ta_lanes_same( x2, inReal[today-2] ) &&
-          ta_lanes_apart( &inReal[today-2], nbBar+2, &outReal[outIdx], nbBar ) )
-      {
-         double carried[4];
-         int done;
-
-         carried[0] = y1;
-         carried[1] = y2;
-         carried[2] = diff1;
-         carried[3] = peak;
-         done = TA_UNIOSC_Lanes( nbBar, warm, least, &inReal[today], &outReal[outIdx], carried, c2, c3, c1q );
-         outIdx += done;
-         today += done;
-         y1 = carried[0];
-         y2 = carried[1];
-         diff1 = carried[2];
-         peak = carried[3];
-         x1 = inReal[today-1];
-         x2 = inReal[today-2];
-      }
+      TA_UNIOSC_Lanes( nbBar, warm, least, &inReal[today], &outReal[outIdx], y1, y2, diff1, peak, x1, x2, c2, c3, c1q );
+      outIdx += nbBar;
+      today += nbBar;
    }
+   else
 #endif
    while( today <= endIdx )
    {

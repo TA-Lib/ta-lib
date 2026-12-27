@@ -94,23 +94,29 @@ TA_LANES_INLINE TA_V4 TA_T3_LaneStep( TA_V4 c[6], const TA_V4 k[6], TA_V4 inReal
    return v28;
 }
 
-/* The last loop of TA_T3 for up to nbBar passes, four stretches of it side by side.
- * Returns the passes done, with carried as the last of them left it.
+/* The last loop of TA_T3, all nbBar passes of it: four stretches side by side.
+ * c<n>: what the pass before left. b<n>: the bars before the first.
  */
-TA_LANES_TARGET static int TA_T3_Lanes( int nbBar,
-                                        int warm,
-                                        int least,
-                                        const double *inReal,
-                                        double *outReal,
-                                        double carried[6],
-                                        double k0,
-                                        double k1,
-                                        double k2,
-                                        double k3,
-                                        double k4,
-                                        double k5 )
+TA_LANES_TARGET static void TA_T3_Lanes( int nbBar,
+                                         int warm,
+                                         int least,
+                                         const double *inReal,
+                                         double *outReal,
+                                         double c0,
+                                         double c1,
+                                         double c2,
+                                         double c3,
+                                         double c4,
+                                         double c5,
+                                         double k0,
+                                         double k1,
+                                         double k2,
+                                         double k3,
+                                         double k4,
+                                         double k5 )
 {
    const TA_V4 k[6] = { ta_v4_all( k0 ), ta_v4_all( k1 ), ta_v4_all( k2 ), ta_v4_all( k3 ), ta_v4_all( k4 ), ta_v4_all( k5 ) };
+   TA_V4 c[6];
    int done = 0;
 
    while( nbBar - done >= least )
@@ -118,17 +124,16 @@ TA_LANES_TARGET static int TA_T3_Lanes( int nbBar,
       /* Lane 0 goes on from the bar before; a later one starts warm bars early, from zero. */
       const int len = ((nbBar - done - warm) / 4) & ~3;
       double start[6][4], end[6][4];
-      TA_V4 c[6];
       TA_V4 inReal4[4];
       TA_V4 out4[4];
       int i, lane;
 
-      c[0] = ta_v4_of( carried[0], 0.0, 0.0, 0.0 );
-      c[1] = ta_v4_of( carried[1], 0.0, 0.0, 0.0 );
-      c[2] = ta_v4_of( carried[2], 0.0, 0.0, 0.0 );
-      c[3] = ta_v4_of( carried[3], 0.0, 0.0, 0.0 );
-      c[4] = ta_v4_of( carried[4], 0.0, 0.0, 0.0 );
-      c[5] = ta_v4_of( carried[5], 0.0, 0.0, 0.0 );
+      c[0] = ta_v4_of( c0, 0.0, 0.0, 0.0 );
+      c[1] = ta_v4_of( c1, 0.0, 0.0, 0.0 );
+      c[2] = ta_v4_of( c2, 0.0, 0.0, 0.0 );
+      c[3] = ta_v4_of( c3, 0.0, 0.0, 0.0 );
+      c[4] = ta_v4_of( c4, 0.0, 0.0, 0.0 );
+      c[5] = ta_v4_of( c5, 0.0, 0.0, 0.0 );
       for( i = 0; ; i += 4 )
       {
          if( i == warm )
@@ -166,18 +171,32 @@ TA_LANES_TARGET static int TA_T3_Lanes( int nbBar,
       ta_v4_store( end[5], c[5] );
 
       lane = ta_lanes_joined( start, end, 6 );
-      carried[0] = end[0][lane-1];
-      carried[1] = end[1][lane-1];
-      carried[2] = end[2][lane-1];
-      carried[3] = end[3][lane-1];
-      carried[4] = end[4][lane-1];
-      carried[5] = end[5][lane-1];
+      c0 = end[0][lane-1];
+      c1 = end[1][lane-1];
+      c2 = end[2][lane-1];
+      c3 = end[3][lane-1];
+      c4 = end[4][lane-1];
+      c5 = end[5][lane-1];
       i = warm + lane*len;
       inReal += i;
       outReal += i;
       done += i;
    }
-   return done;
+
+   /* The bars left over, the same in every lane. */
+   c[0] = ta_v4_all( c0 );
+   c[1] = ta_v4_all( c1 );
+   c[2] = ta_v4_all( c2 );
+   c[3] = ta_v4_all( c3 );
+   c[4] = ta_v4_all( c4 );
+   c[5] = ta_v4_all( c5 );
+   for( ; done < nbBar; done++ )
+   {
+      double out4[4];
+      ta_v4_store( out4, TA_T3_LaneStep( c, k, ta_v4_all( *inReal ) ) );
+      *outReal++ = out4[0];
+      inReal++;
+   }
 }
 #endif
 
@@ -208,6 +227,9 @@ TA_LIB_API TA_RetCode TA_T3( int    startIdx,
    double c3;
    double c4;
    double tempReal;
+#if TA_LANES
+   int nbBar, warm, least;
+#endif
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -357,35 +379,18 @@ TA_LIB_API TA_RetCode TA_T3( int    startIdx,
    outReal[outIdx++] = fma(c4, e3, fma(c3, e4, fma(c1, e6, c2 * e5)));
    /* Calculate and output the remaining of the range. */
 #if TA_LANES
+   nbBar = (int)(endIdx - today + 1);
+   warm = (((optInTimePeriod > 1) ? (11 * (19 + 4) * optInTimePeriod + 7) / 8 : 0) + 7) & ~3;
+   least = max( 9*(warm/2), 256 );
+   if( nbBar >= least &&
+       TA_LANES_AVAILABLE &&
+       ta_lanes_apart( &inReal[today], &outReal[outIdx], nbBar ) )
    {
-      const int nbBar = (int)(endIdx - today + 1);
-      const int warm = (((optInTimePeriod > 1) ? (11 * (19 + 4) * optInTimePeriod + 7) / 8 : 0) + 7) & ~3;
-      const int least = max( 4*warm, 256 );
-
-      if( nbBar >= least &&
-          TA_LANES_AVAILABLE &&
-          ta_lanes_apart( &inReal[today], nbBar+0, &outReal[outIdx], nbBar ) )
-      {
-         double carried[6];
-         int done;
-
-         carried[0] = e1;
-         carried[1] = e2;
-         carried[2] = e3;
-         carried[3] = e4;
-         carried[4] = e5;
-         carried[5] = e6;
-         done = TA_T3_Lanes( nbBar, warm, least, &inReal[today], &outReal[outIdx], carried, one_minus_k, k, c4, c3, c1, c2 );
-         outIdx += done;
-         today += done;
-         e1 = carried[0];
-         e2 = carried[1];
-         e3 = carried[2];
-         e4 = carried[3];
-         e5 = carried[4];
-         e6 = carried[5];
-      }
+      TA_T3_Lanes( nbBar, warm, least, &inReal[today], &outReal[outIdx], e1, e2, e3, e4, e5, e6, one_minus_k, k, c4, c3, c1, c2 );
+      outIdx += nbBar;
+      today += nbBar;
    }
+   else
 #endif
    while( today <= endIdx )
    {

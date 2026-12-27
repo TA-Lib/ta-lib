@@ -71,18 +71,21 @@ TA_LANES_INLINE TA_V4 TA_CMO_LaneStep( TA_V4 c[2], const TA_V4 k[1], TA_V4 inRea
    return v25;
 }
 
-/* The last loop of TA_CMO for up to nbBar passes, four stretches of it side by side.
- * Returns the passes done, with carried as the last of them left it.
+/* The last loop of TA_CMO, all nbBar passes of it: four stretches side by side.
+ * c<n>: what the pass before left. b<n>: the bars before the first.
  */
-TA_LANES_TARGET static int TA_CMO_Lanes( int nbBar,
-                                         int warm,
-                                         int least,
-                                         const double *inReal,
-                                         double *outReal,
-                                         double carried[2],
-                                         double k0 )
+TA_LANES_TARGET static void TA_CMO_Lanes( int nbBar,
+                                          int warm,
+                                          int least,
+                                          const double *inReal,
+                                          double *outReal,
+                                          double c0,
+                                          double c1,
+                                          double b0,
+                                          double k0 )
 {
    const TA_V4 k[1] = { ta_v4_all( k0 ) };
+   TA_V4 c[2];
    int done = 0;
 
    while( nbBar - done >= least )
@@ -90,14 +93,13 @@ TA_LANES_TARGET static int TA_CMO_Lanes( int nbBar,
       /* Lane 0 goes on from the bar before; a later one starts warm bars early, from zero. */
       const int len = ((nbBar - done - warm) / 4) & ~3;
       double start[2][4], end[2][4];
-      TA_V4 c[2];
       TA_V4 inReal4[4];
-      TA_V4 inReal_1 = ta_v4_of( inReal[-1], inReal[len-1], inReal[2*len-1], inReal[3*len-1] );
+      TA_V4 inReal_1 = ta_v4_of( b0, inReal[len-1], inReal[2*len-1], inReal[3*len-1] );
       TA_V4 out4[4];
       int i, lane;
 
-      c[0] = ta_v4_of( carried[0], 0.0, 0.0, 0.0 );
-      c[1] = ta_v4_of( carried[1], 0.0, 0.0, 0.0 );
+      c[0] = ta_v4_of( c0, 0.0, 0.0, 0.0 );
+      c[1] = ta_v4_of( c1, 0.0, 0.0, 0.0 );
       for( i = 0; ; i += 4 )
       {
          if( i == warm )
@@ -128,14 +130,25 @@ TA_LANES_TARGET static int TA_CMO_Lanes( int nbBar,
       ta_v4_store( end[1], c[1] );
 
       lane = ta_lanes_joined( start, end, 2 );
-      carried[0] = end[0][lane-1];
-      carried[1] = end[1][lane-1];
+      c0 = end[0][lane-1];
+      c1 = end[1][lane-1];
       i = warm + lane*len;
       inReal += i;
       outReal += i;
+      b0 = inReal[-1];
       done += i;
    }
-   return done;
+
+   /* The bars left over, the same in every lane. */
+   c[0] = ta_v4_all( c0 );
+   c[1] = ta_v4_all( c1 );
+   for( ; done < nbBar; done++ )
+   {
+      double out4[4];
+      ta_v4_store( out4, TA_CMO_LaneStep( c, k, ta_v4_all( *inReal ), ta_v4_all( inReal[-1] ) ) );
+      *outReal++ = out4[0];
+      inReal++;
+   }
 }
 #endif
 
@@ -158,6 +171,9 @@ TA_LIB_API TA_RetCode TA_CMO( int    startIdx,
    double prevValue;
    double tempValue1;
    double tempValue2;
+#if TA_LANES
+   int nbBar, warm, least;
+#endif
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -268,30 +284,18 @@ TA_LIB_API TA_RetCode TA_CMO( int    startIdx,
     * processing if needed.
     */
 #if TA_LANES
+   nbBar = (int)(endIdx - today + 1);
+   warm = (((optInTimePeriod > 1) ? 44 * optInTimePeriod : 0) + 7) & ~3;
+   least = max( 3*(warm/2), 256 );
+   if( nbBar >= least &&
+       TA_LANES_AVAILABLE &&
+       ta_lanes_apart( &inReal[today], &outReal[outIdx], nbBar ) )
    {
-      const int nbBar = (int)(endIdx - today + 1);
-      const int warm = (((optInTimePeriod > 1) ? 44 * optInTimePeriod : 0) + 7) & ~3;
-      const int least = max( 3*(warm/2), 256 );
-
-      if( nbBar >= least &&
-          TA_LANES_AVAILABLE &&
-          today >= 1 &&
-          ta_lanes_same( prevValue, inReal[today-1] ) &&
-          ta_lanes_apart( &inReal[today-1], nbBar+1, &outReal[outIdx], nbBar ) )
-      {
-         double carried[2];
-         int done;
-
-         carried[0] = prevGain;
-         carried[1] = prevLoss;
-         done = TA_CMO_Lanes( nbBar, warm, least, &inReal[today], &outReal[outIdx], carried, invPeriod );
-         outIdx += done;
-         today += done;
-         prevGain = carried[0];
-         prevLoss = carried[1];
-         prevValue = inReal[today-1];
-      }
+      TA_CMO_Lanes( nbBar, warm, least, &inReal[today], &outReal[outIdx], prevGain, prevLoss, prevValue, invPeriod );
+      outIdx += nbBar;
+      today += nbBar;
    }
+   else
 #endif
    while( today <= endIdx )
    {

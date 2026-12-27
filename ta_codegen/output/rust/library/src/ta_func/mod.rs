@@ -10,6 +10,8 @@ mod types;
 pub use types::*;
 mod c_math;
 pub(crate) use c_math::*;
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+mod lanes;
 
 /// Moving-average type selected by an `optInMAType` parameter.
 ///

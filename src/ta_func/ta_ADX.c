@@ -91,20 +91,27 @@ TA_LANES_INLINE TA_V4 TA_ADX_LaneStep( TA_V4 c[4], const TA_V4 k[1], TA_V4 inHig
    return v62;
 }
 
-/* The last loop of TA_ADX for up to nbBar passes, four stretches of it side by side.
- * Returns the passes done, with carried as the last of them left it.
+/* The last loop of TA_ADX, all nbBar passes of it: four stretches side by side.
+ * c<n>: what the pass before left. b<n>: the bars before the first.
  */
-TA_LANES_TARGET static int TA_ADX_Lanes( int nbBar,
-                                         int warm,
-                                         int least,
-                                         const double *inHigh,
-                                         const double *inLow,
-                                         const double *inClose,
-                                         double *outReal,
-                                         double carried[4],
-                                         double k0 )
+TA_LANES_TARGET static void TA_ADX_Lanes( int nbBar,
+                                          int warm,
+                                          int least,
+                                          const double *inHigh,
+                                          const double *inLow,
+                                          const double *inClose,
+                                          double *outReal,
+                                          double c0,
+                                          double c1,
+                                          double c2,
+                                          double c3,
+                                          double b0,
+                                          double b1,
+                                          double b2,
+                                          double k0 )
 {
    const TA_V4 k[1] = { ta_v4_all( k0 ) };
+   TA_V4 c[4];
    int done = 0;
 
    while( nbBar - done >= least )
@@ -112,20 +119,19 @@ TA_LANES_TARGET static int TA_ADX_Lanes( int nbBar,
       /* Lane 0 goes on from the bar before; a later one starts warm bars early, from zero. */
       const int len = ((nbBar - done - warm) / 4) & ~3;
       double start[4][4], end[4][4];
-      TA_V4 c[4];
       TA_V4 inHigh4[4];
-      TA_V4 inHigh_1 = ta_v4_of( inHigh[-1], inHigh[len-1], inHigh[2*len-1], inHigh[3*len-1] );
+      TA_V4 inHigh_1 = ta_v4_of( b0, inHigh[len-1], inHigh[2*len-1], inHigh[3*len-1] );
       TA_V4 inLow4[4];
-      TA_V4 inLow_1 = ta_v4_of( inLow[-1], inLow[len-1], inLow[2*len-1], inLow[3*len-1] );
+      TA_V4 inLow_1 = ta_v4_of( b1, inLow[len-1], inLow[2*len-1], inLow[3*len-1] );
       TA_V4 inClose4[4];
-      TA_V4 inClose_1 = ta_v4_of( inClose[-1], inClose[len-1], inClose[2*len-1], inClose[3*len-1] );
+      TA_V4 inClose_1 = ta_v4_of( b2, inClose[len-1], inClose[2*len-1], inClose[3*len-1] );
       TA_V4 out4[4];
       int i, lane;
 
-      c[0] = ta_v4_of( carried[0], 0.0, 0.0, 0.0 );
-      c[1] = ta_v4_of( carried[1], 0.0, 0.0, 0.0 );
-      c[2] = ta_v4_of( carried[2], 0.0, 0.0, 0.0 );
-      c[3] = ta_v4_of( carried[3], 0.0, 0.0, 0.0 );
+      c[0] = ta_v4_of( c0, 0.0, 0.0, 0.0 );
+      c[1] = ta_v4_of( c1, 0.0, 0.0, 0.0 );
+      c[2] = ta_v4_of( c2, 0.0, 0.0, 0.0 );
+      c[3] = ta_v4_of( c3, 0.0, 0.0, 0.0 );
       for( i = 0; ; i += 4 )
       {
          if( i == warm )
@@ -172,18 +178,35 @@ TA_LANES_TARGET static int TA_ADX_Lanes( int nbBar,
       ta_v4_store( end[3], c[3] );
 
       lane = ta_lanes_joined( start, end, 4 );
-      carried[0] = end[0][lane-1];
-      carried[1] = end[1][lane-1];
-      carried[2] = end[2][lane-1];
-      carried[3] = end[3][lane-1];
+      c0 = end[0][lane-1];
+      c1 = end[1][lane-1];
+      c2 = end[2][lane-1];
+      c3 = end[3][lane-1];
       i = warm + lane*len;
       inHigh += i;
       inLow += i;
       inClose += i;
       outReal += i;
+      b0 = inHigh[-1];
+      b1 = inLow[-1];
+      b2 = inClose[-1];
       done += i;
    }
-   return done;
+
+   /* The bars left over, the same in every lane. */
+   c[0] = ta_v4_all( c0 );
+   c[1] = ta_v4_all( c1 );
+   c[2] = ta_v4_all( c2 );
+   c[3] = ta_v4_all( c3 );
+   for( ; done < nbBar; done++ )
+   {
+      double out4[4];
+      ta_v4_store( out4, TA_ADX_LaneStep( c, k, ta_v4_all( *inHigh ), ta_v4_all( inHigh[-1] ), ta_v4_all( *inLow ), ta_v4_all( inLow[-1] ), ta_v4_all( *inClose ), ta_v4_all( inClose[-1] ) ) );
+      *outReal++ = out4[0];
+      inHigh++;
+      inLow++;
+      inClose++;
+   }
 }
 #endif
 
@@ -219,6 +242,9 @@ TA_LIB_API TA_RetCode TA_ADX( int    startIdx,
    double sumDX;
    double prevADX;
    int i;
+#if TA_LANES
+   int nbBar, warm, least;
+#endif
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -543,39 +569,20 @@ TA_LIB_API TA_RetCode TA_ADX( int    startIdx,
    outIdx = 1;
    /* Calculate and output subsequent ADX */
 #if TA_LANES
+   nbBar = (int)(endIdx - today);
+   warm = (((44 + 6) * optInTimePeriod) + 7) & ~3;
+   least = max( 4*warm, 256 );
+   if( nbBar >= least &&
+       TA_LANES_AVAILABLE &&
+       ta_lanes_apart( &inHigh[today+1], &outReal[outIdx], nbBar ) &&
+       ta_lanes_apart( &inLow[today+1], &outReal[outIdx], nbBar ) &&
+       ta_lanes_apart( &inClose[today+1], &outReal[outIdx], nbBar ) )
    {
-      const int nbBar = (int)(endIdx - today);
-      const int warm = (((44 + 6) * optInTimePeriod) + 7) & ~3;
-      const int least = max( 3*warm, 256 );
-
-      if( nbBar >= least &&
-          TA_LANES_AVAILABLE &&
-          ta_lanes_same( prevHigh, inHigh[today] ) &&
-          ta_lanes_same( prevLow, inLow[today] ) &&
-          ta_lanes_same( prevClose, inClose[today] ) &&
-          ta_lanes_apart( &inHigh[today], nbBar+1, &outReal[outIdx], nbBar ) &&
-          ta_lanes_apart( &inLow[today], nbBar+1, &outReal[outIdx], nbBar ) &&
-          ta_lanes_apart( &inClose[today], nbBar+1, &outReal[outIdx], nbBar ) )
-      {
-         double carried[4];
-         int done;
-
-         carried[0] = prevMinusDM;
-         carried[1] = prevPlusDM;
-         carried[2] = prevTR;
-         carried[3] = prevADX;
-         done = TA_ADX_Lanes( nbBar, warm, least, &inHigh[today+1], &inLow[today+1], &inClose[today+1], &outReal[outIdx], carried, invPeriod );
-         outIdx += done;
-         today += done;
-         prevMinusDM = carried[0];
-         prevPlusDM = carried[1];
-         prevTR = carried[2];
-         prevADX = carried[3];
-         prevHigh = inHigh[today];
-         prevLow = inLow[today];
-         prevClose = inClose[today];
-      }
+      TA_ADX_Lanes( nbBar, warm, least, &inHigh[today+1], &inLow[today+1], &inClose[today+1], &outReal[outIdx], prevMinusDM, prevPlusDM, prevTR, prevADX, prevHigh, prevLow, prevClose, invPeriod );
+      outIdx += nbBar;
+      today += nbBar;
    }
+   else
 #endif
    while( today < endIdx )
    {

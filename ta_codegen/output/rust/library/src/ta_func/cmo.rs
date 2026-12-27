@@ -37,6 +37,28 @@
 // Import types from parent module
 use super::*;
 
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+use super::lanes::*;
+
+/// A pass of the function's last loop, on four lanes.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+#[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[inline]
+fn lanes_pass(c: &mut [V4; 2], k: &[V4; 1], x: &[[V4; 8]; 1], bar: usize) -> V4 {
+    let [prevGain, prevLoss] = *c;
+    let inReal = x[0][bar];
+    let inReal_1 = x[0][bar - 1];
+    let v2 = sub(inReal, inReal_1);
+    let v5 = larger(v2, all(0.0));
+    let v11 = add(prevGain, sub(mul(v5, k[0]), mul(prevGain, k[0])));
+    let v17 = add(prevLoss, sub(mul(sub(v5, v2), k[0]), mul(prevLoss, k[0])));
+    let v18 = add(v11, v17);
+    let v25 = keep(less_eq(all(2.2250738585072014e-308), v18), mul(all(100.0), div(sub(v11, v17), v18)));
+    *c = [v11, v17];
+    v25
+}
+
 impl Core {
     /// Lookback period for [`Core::cmo`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -83,6 +105,23 @@ impl Core {
             return Err(RetCode::BadParam);
         }
         return Ok(0);
+    }
+    /// The last loop of [`Core::cmo_impl`], all passes of it, or `false`
+    /// and none of them.
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    fn cmo_lanes(&self, on: Lanes<'_, 1, 2, 1>) -> bool {
+        #[cfg(target_arch = "x86_64")]
+        return ta_lib_dispatch::dispatch_fma!(self, cmo_lanes_packed, no_lanes, (on));
+        #[cfg(target_arch = "aarch64")]
+        return ta_lib_dispatch::dispatch_neon!(self, cmo_lanes_packed, no_lanes, (on));
+    }
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
+    #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+    #[inline(never)]
+    fn cmo_lanes_packed(&self, on: Lanes<'_, 1, 2, 1>) -> bool {
+        on.run(|c, k, x, bar| lanes_pass(c, k, x, bar));
+        true
     }
     /// C-shaped body behind [`Core::cmo`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
@@ -211,20 +250,46 @@ impl Core {
         }
         // Unstable period skipped... now continue
         // processing if needed.
-        while today <= endIdx {
-            tempValue1 = inReal[{ let _v = today; today += 1; _v }];
-            tempValue2 = tempValue1 - prevValue;
-            prevValue = tempValue1;
-            gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
-            prevGain += gainDelta * invPeriod - prevGain * invPeriod;
-            prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
-            tempValue1 = prevGain + prevLoss;
-            if tempValue1 >= 2.2250738585072014e-308 {
-                outReal[outIdx] = 100.0 * ((prevGain - prevLoss) / tempValue1);
-                outIdx += 1;
+        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+        let laned = {
+            let bars = if today <= endIdx { (endIdx - today + 1) as usize } else { 0 };
+            let warm = (((if optInTimePeriod > 1 { 44 * optInTimePeriod } else { 0 }) + 7) & !3) as usize;
+            let least = (3 * (warm / 2)).max(256);
+            if bars >= least && self.cmo_lanes(Lanes {
+                bars,
+                warm,
+                least,
+                inputs: [&inReal[today..]],
+                before: [[prevValue, 0.0, 0.0, 0.0]],
+                carried: [prevGain, prevLoss],
+                fixed: [invPeriod],
+                out: &mut outReal[outIdx..],
+            }) {
+                outIdx += bars;
+                today += bars;
+                true
             } else {
-                outReal[outIdx] = 0.0;
-                outIdx += 1;
+                false
+            }
+        };
+        #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+        let laned = false;
+        if !laned {
+            while today <= endIdx {
+                tempValue1 = inReal[{ let _v = today; today += 1; _v }];
+                tempValue2 = tempValue1 - prevValue;
+                prevValue = tempValue1;
+                gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
+                prevGain += gainDelta * invPeriod - prevGain * invPeriod;
+                prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
+                tempValue1 = prevGain + prevLoss;
+                if tempValue1 >= 2.2250738585072014e-308 {
+                    outReal[outIdx] = 100.0 * ((prevGain - prevLoss) / tempValue1);
+                    outIdx += 1;
+                } else {
+                    outReal[outIdx] = 0.0;
+                    outIdx += 1;
+                }
             }
         }
         *outBegIdx = startIdx;

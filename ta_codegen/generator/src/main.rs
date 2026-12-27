@@ -3441,7 +3441,7 @@ fn csharp_tfms(csproj: &Path) -> Vec<String> {
 /// #241). All are listed in the Rust backend's `clean_keep`, so `generate` never
 /// deletes them.
 const RUST_TEMPLATE_MODULES: &[&str] =
-    &["types", "c_math", "div_zero", "scratch_election", "stream_finite", "stream_out_range"];
+    &["types", "c_math", "lanes", "div_zero", "scratch_election", "stream_finite", "stream_out_range"];
 
 /// Of [`RUST_TEMPLATE_MODULES`], the ones that exist only for `cargo test` and so
 /// are declared `#[cfg(test)]` in the generated `mod.rs`.
@@ -3717,6 +3717,9 @@ whichever of two compiled clones — one built with
 `#[target_feature(enable = "fma")]`, one without — matches the CPU. Both
 produce identical, correctly-rounded results; only speed changes.
 
+`dispatch_neon!` does the same on AArch64 for a kernel written with NEON
+vectors, which every such CPU this crate runs on has.
+
 ## Vector math
 
 On macOS on Apple Silicon, the `vmath` module gives slice-to-slice `sin`,
@@ -3762,6 +3765,21 @@ macro_rules! dispatch_fma {
             // SAFETY: $fma's only target_feature requirement is "fma", proven
             // present on this CPU by the guard above.
             unsafe { $core.$fma($($arg),*) }
+        } else {
+            $core.$plain($($arg),*)
+        }
+    };
+}
+
+/// The same on AArch64, for a kernel whose only `#[target_feature]`
+/// requirement is `neon`.
+#[macro_export]
+macro_rules! dispatch_neon {
+    ($core:expr, $neon:ident, $plain:ident, ( $($arg:expr),* $(,)? )) => {
+        if std::arch::is_aarch64_feature_detected!("neon") {
+            // SAFETY: $neon's only target_feature requirement is "neon", proven
+            // present on this CPU by the guard above.
+            unsafe { $core.$neon($($arg),*) }
         } else {
             $core.$plain($($arg),*)
         }
@@ -4128,6 +4146,8 @@ mod types;
 pub use types::*;
 mod c_math;
 pub(crate) use c_math::*;
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+mod lanes;
 "#,
     );
 

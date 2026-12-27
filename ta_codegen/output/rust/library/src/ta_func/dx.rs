@@ -40,6 +40,39 @@
 // Import types from parent module
 use super::*;
 
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+use super::lanes::*;
+
+/// A pass of the function's last loop, on four lanes.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+#[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[inline]
+fn lanes_pass(c: &mut [V4; 4], k: &[V4; 1], x: &[[V4; 8]; 3], bar: usize) -> V4 {
+    let [prevMinusDM, prevPlusDM, prevTR, outReal_1] = *c;
+    let inHigh = x[0][bar];
+    let inHigh_1 = x[0][bar - 1];
+    let inLow = x[1][bar];
+    let inLow_1 = x[1][bar - 1];
+    let inClose_1 = x[2][bar - 1];
+    let v2 = sub(inHigh, inHigh_1);
+    let v5 = sub(inLow_1, inLow);
+    let v24 = add(sub(prevMinusDM, mul(prevMinusDM, k[0])), keep(less(all(0.0), v5), keep(less(all(0.0), sub(v5, v2)), v5)));
+    let v25 = add(sub(prevPlusDM, mul(prevPlusDM, k[0])), keep(less(all(0.0), v2), keep(less(all(0.0), sub(v2, v5)), v2)));
+    let v26 = sub(inHigh, inLow);
+    let v29 = abs(sub(inHigh, inClose_1));
+    let v31 = larger(v29, v26);
+    let v33 = abs(sub(inLow, inClose_1));
+    let v39 = add(sub(prevTR, mul(prevTR, k[0])), larger(v33, v31));
+    let v44 = mul(all(100.0), div(v24, v39));
+    let v46 = mul(all(100.0), div(v25, v39));
+    let v47 = add(v44, v46);
+    let v58 = pick(and(less(all(-1e-14), v47), less(v47, all(1e-14))), outReal_1, mul(all(100.0), div(abs(sub(v44, v46)), v47)));
+    let v59 = pick(less_eq(all(2.2250738585072014e-308), v39), v58, outReal_1);
+    *c = [v24, v25, v39, v59];
+    v59
+}
+
 impl Core {
     /// Lookback period for [`Core::dx`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -90,6 +123,23 @@ impl Core {
             return Err(RetCode::BadParam);
         }
         return Ok(0);
+    }
+    /// The last loop of [`Core::dx_impl`], all passes of it, or `false`
+    /// and none of them.
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    fn dx_lanes(&self, on: Lanes<'_, 3, 4, 1>) -> bool {
+        #[cfg(target_arch = "x86_64")]
+        return ta_lib_dispatch::dispatch_fma!(self, dx_lanes_packed, no_lanes, (on));
+        #[cfg(target_arch = "aarch64")]
+        return ta_lib_dispatch::dispatch_neon!(self, dx_lanes_packed, no_lanes, (on));
+    }
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
+    #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+    #[inline(never)]
+    fn dx_lanes_packed(&self, on: Lanes<'_, 3, 4, 1>) -> bool {
+        on.run(|c, k, x, bar| lanes_pass(c, k, x, bar));
+        true
     }
     /// C-shaped body behind [`Core::dx`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
@@ -375,55 +425,81 @@ impl Core {
             outReal[0] = 0.0;
         }
         outIdx = 1;
-        while today < endIdx {
-            // Calculate the prevMinusDM and prevPlusDM
-            today += 1;
-            tempReal = inHigh[today];
-            diffP = tempReal - prevHigh;
-            // Plus Delta
-            prevHigh = tempReal;
-            tempReal = inLow[today];
-            diffM = prevLow - tempReal;
-            // Minus Delta
-            prevLow = tempReal;
-            prevMinusDM -= prevMinusDM * invPeriod;
-            prevPlusDM -= prevPlusDM * invPeriod;
-            minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
-            plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
-            minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
-            plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
-            prevMinusDM += minusDM1;
-            prevPlusDM += plusDM1;
-            // Calculate the prevTR
-            let _true_range_2: f64;
-            let mut range_2: f64 = prevHigh - prevLow;
-            let mut tmp_2: f64 = (prevHigh - prevClose).abs();
-            if tmp_2 > range_2 {
-                range_2 = tmp_2;
+        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+        let laned = {
+            let bars = if today < endIdx { (endIdx - today) as usize } else { 0 };
+            let warm = (((if optInTimePeriod > 1 { 44 * optInTimePeriod } else { 0 }) + 7) & !3) as usize;
+            let least = (9 * (warm / 2)).max(256);
+            if bars >= least && outIdx >= 1 && self.dx_lanes(Lanes {
+                bars,
+                warm,
+                least,
+                inputs: [&inHigh[today + 1..], &inLow[today + 1..], &inClose[today + 1..]],
+                before: [[prevHigh, 0.0, 0.0, 0.0], [prevLow, 0.0, 0.0, 0.0], [prevClose, 0.0, 0.0, 0.0]],
+                carried: [prevMinusDM, prevPlusDM, prevTR, outReal[outIdx - 1]],
+                fixed: [invPeriod],
+                out: &mut outReal[outIdx..],
+            }) {
+                outIdx += bars;
+                today += bars;
+                true
+            } else {
+                false
             }
-            tmp_2 = (prevLow - prevClose).abs();
-            if tmp_2 > range_2 {
-                range_2 = tmp_2;
-            }
-            _true_range_2 = range_2;
-            tempReal = _true_range_2;
-            prevTR = prevTR - prevTR * invPeriod + tempReal;
-            prevClose = inClose[today];
-            // Calculate the DX. The value is rounded (see Wilder book).
-            if prevTR >= 2.2250738585072014e-308 {
-                minusDI = 100.0 * (prevMinusDM / prevTR);
-                plusDI = 100.0 * (prevPlusDM / prevTR);
-                // This loop is just to accumulate the initial DX
-                tempReal = minusDI + plusDI;
-                if !(tempReal.abs() < 1e-14) {
-                    outReal[outIdx] = 100.0 * ((minusDI - plusDI).abs() / tempReal);
+        };
+        #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+        let laned = false;
+        if !laned {
+            while today < endIdx {
+                // Calculate the prevMinusDM and prevPlusDM
+                today += 1;
+                tempReal = inHigh[today];
+                diffP = tempReal - prevHigh;
+                // Plus Delta
+                prevHigh = tempReal;
+                tempReal = inLow[today];
+                diffM = prevLow - tempReal;
+                // Minus Delta
+                prevLow = tempReal;
+                prevMinusDM -= prevMinusDM * invPeriod;
+                prevPlusDM -= prevPlusDM * invPeriod;
+                minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
+                plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
+                minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
+                plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+                prevMinusDM += minusDM1;
+                prevPlusDM += plusDM1;
+                // Calculate the prevTR
+                let _true_range_2: f64;
+                let mut range_2: f64 = prevHigh - prevLow;
+                let mut tmp_2: f64 = (prevHigh - prevClose).abs();
+                if tmp_2 > range_2 {
+                    range_2 = tmp_2;
+                }
+                tmp_2 = (prevLow - prevClose).abs();
+                if tmp_2 > range_2 {
+                    range_2 = tmp_2;
+                }
+                _true_range_2 = range_2;
+                tempReal = _true_range_2;
+                prevTR = prevTR - prevTR * invPeriod + tempReal;
+                prevClose = inClose[today];
+                // Calculate the DX. The value is rounded (see Wilder book).
+                if prevTR >= 2.2250738585072014e-308 {
+                    minusDI = 100.0 * (prevMinusDM / prevTR);
+                    plusDI = 100.0 * (prevPlusDM / prevTR);
+                    // This loop is just to accumulate the initial DX
+                    tempReal = minusDI + plusDI;
+                    if !(tempReal.abs() < 1e-14) {
+                        outReal[outIdx] = 100.0 * ((minusDI - plusDI).abs() / tempReal);
+                    } else {
+                        outReal[outIdx] = outReal[outIdx - 1] as f64;
+                    }
                 } else {
                     outReal[outIdx] = outReal[outIdx - 1] as f64;
                 }
-            } else {
-                outReal[outIdx] = outReal[outIdx - 1] as f64;
+                outIdx += 1;
             }
-            outIdx += 1;
         }
         *outNBElement = outIdx;
         return RetCode::Success;

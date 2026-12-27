@@ -42,6 +42,28 @@
 // Import types from parent module
 use super::*;
 
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+use super::lanes::*;
+
+/// A pass of the function's last loop, on four lanes.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+#[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[inline]
+fn lanes_pass(c: &mut [V4; 6], k: &[V4; 6], x: &[[V4; 8]; 1], bar: usize) -> V4 {
+    let [e1, e2, e3, e4, e5, e6] = *c;
+    let inReal = x[0][bar];
+    let v5 = fma(k[0], e1, mul(k[1], inReal));
+    let v8 = fma(k[0], e2, mul(k[1], v5));
+    let v11 = fma(k[0], e3, mul(k[1], v8));
+    let v14 = fma(k[0], e4, mul(k[1], v11));
+    let v17 = fma(k[0], e5, mul(k[1], v14));
+    let v20 = fma(k[0], e6, mul(k[1], v17));
+    let v28 = fma(k[2], v11, fma(k[3], v14, fma(k[4], v20, mul(k[5], v17))));
+    *c = [v5, v8, v11, v14, v17, v20];
+    v28
+}
+
 impl Core {
     /// Lookback period for [`Core::t3`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -99,6 +121,23 @@ impl Core {
             return Err(RetCode::BadParam);
         }
         return Ok(0);
+    }
+    /// The last loop of [`Core::t3_impl`], all passes of it, or `false`
+    /// and none of them.
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    fn t3_lanes(&self, on: Lanes<'_, 1, 6, 6>) -> bool {
+        #[cfg(target_arch = "x86_64")]
+        return ta_lib_dispatch::dispatch_fma!(self, t3_lanes_packed, no_lanes, (on));
+        #[cfg(target_arch = "aarch64")]
+        return ta_lib_dispatch::dispatch_neon!(self, t3_lanes_packed, no_lanes, (on));
+    }
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
+    #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+    #[inline(never)]
+    fn t3_lanes_packed(&self, on: Lanes<'_, 1, 6, 6>) -> bool {
+        on.run(|c, k, x, bar| lanes_pass(c, k, x, bar));
+        true
     }
     /// C-shaped body behind [`Core::t3`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
@@ -340,21 +379,47 @@ impl Core {
         outReal[outIdx] = fmadd!(c4, e3, fmadd!(c3, e4, fmadd!(c1, e6, c2 * e5)));
         outIdx += 1;
         // Calculate and output the remaining of the range.
-        carry!(let e1_c = e1);
-        carry!(let e2_c = e2);
-        carry!(let e3_c = e3);
-        carry!(let e4_c = e4);
-        carry!(let e5_c = e5);
-        carry!(let e6_c = e6);
-        while today <= endIdx {
-            e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
-            e2 = fmadd!(one_minus_k, e2 @ e2_c, k * e1);
-            e3 = fmadd!(one_minus_k, e3 @ e3_c, k * e2);
-            e4 = fmadd!(one_minus_k, e4 @ e4_c, k * e3);
-            e5 = fmadd!(one_minus_k, e5 @ e5_c, k * e4);
-            e6 = fmadd!(one_minus_k, e6 @ e6_c, k * e5);
-            outReal[outIdx] = fmadd!(c4, e3, fmadd!(c3, e4, fmadd!(c1, e6, c2 * e5)));
-            outIdx += 1;
+        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+        let laned = {
+            let bars = if today <= endIdx { (endIdx - today + 1) as usize } else { 0 };
+            let warm = (((if optInTimePeriod > 1 { (11 * (19 + 4) * optInTimePeriod + 7) / 8 } else { 0 }) + 7) & !3) as usize;
+            let least = (9 * (warm / 2)).max(256);
+            if bars >= least && self.t3_lanes(Lanes {
+                bars,
+                warm,
+                least,
+                inputs: [&inReal[today..]],
+                before: [[0.0, 0.0, 0.0, 0.0]],
+                carried: [e1, e2, e3, e4, e5, e6],
+                fixed: [one_minus_k, k, c4, c3, c1, c2],
+                out: &mut outReal[outIdx..],
+            }) {
+                outIdx += bars;
+                today += bars;
+                true
+            } else {
+                false
+            }
+        };
+        #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+        let laned = false;
+        if !laned {
+            carry!(let e1_c = e1);
+            carry!(let e2_c = e2);
+            carry!(let e3_c = e3);
+            carry!(let e4_c = e4);
+            carry!(let e5_c = e5);
+            carry!(let e6_c = e6);
+            while today <= endIdx {
+                e1 = fmadd!(one_minus_k, e1 @ e1_c, k * inReal[{ let _v = today; today += 1; _v }]);
+                e2 = fmadd!(one_minus_k, e2 @ e2_c, k * e1);
+                e3 = fmadd!(one_minus_k, e3 @ e3_c, k * e2);
+                e4 = fmadd!(one_minus_k, e4 @ e4_c, k * e3);
+                e5 = fmadd!(one_minus_k, e5 @ e5_c, k * e4);
+                e6 = fmadd!(one_minus_k, e6 @ e6_c, k * e5);
+                outReal[outIdx] = fmadd!(c4, e3, fmadd!(c3, e4, fmadd!(c1, e6, c2 * e5)));
+                outIdx += 1;
+            }
         }
         // Indicates to the caller the number of output
         // successfully calculated.

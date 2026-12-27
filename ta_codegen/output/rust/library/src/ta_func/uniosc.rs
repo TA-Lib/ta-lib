@@ -28,6 +28,28 @@
 // Import types from parent module
 use super::*;
 
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+use super::lanes::*;
+
+/// A pass of the function's last loop, on four lanes.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+#[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+#[inline]
+fn lanes_pass(c: &mut [V4; 4], k: &[V4; 3], x: &[[V4; 8]; 1], bar: usize) -> V4 {
+    let [y1, y2, diff1, peak] = *c;
+    let inReal = x[0][bar];
+    let inReal_2 = x[0][bar - 2];
+    let v2 = sub(inReal, inReal_2);
+    let v12 = fma(k[0], y1, fma(k[1], y2, mul(k[2], add(v2, diff1))));
+    let v15 = mul(all(0.991), peak);
+    let v16 = abs(v12);
+    let v18 = larger(v16, v15);
+    let v23 = keep(less_eq(all(2.2250738585072014e-308), v18), div(v12, v18));
+    *c = [v12, y1, v2, v18];
+    v23
+}
+
 impl Core {
     /// Lookback period for [`Core::uniosc`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -88,6 +110,23 @@ impl Core {
             return Err(RetCode::BadParam);
         }
         return Ok(0);
+    }
+    /// The last loop of [`Core::uniosc_impl`], all passes of it, or `false`
+    /// and none of them.
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    fn uniosc_lanes(&self, on: Lanes<'_, 1, 4, 3>) -> bool {
+        #[cfg(target_arch = "x86_64")]
+        return ta_lib_dispatch::dispatch_fma!(self, uniosc_lanes_packed, no_lanes, (on));
+        #[cfg(target_arch = "aarch64")]
+        return ta_lib_dispatch::dispatch_neon!(self, uniosc_lanes_packed, no_lanes, (on));
+    }
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
+    #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+    #[inline(never)]
+    fn uniosc_lanes_packed(&self, on: Lanes<'_, 1, 4, 3>) -> bool {
+        on.run(|c, k, x, bar| lanes_pass(c, k, x, bar));
+        true
     }
     /// C-shaped body behind [`Core::uniosc`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
@@ -220,31 +259,57 @@ impl Core {
             i -= 1;
         }
         outIdx = 0;
-        while today <= endIdx {
-            // c2*y1 stays the outermost term: y1 is the newest value, so that keeps
-            // the bar rate at one fused step.
-            x0 = inReal[today];
-            diff = x0 - x2;
-            y = fmadd!(c2, y1, fmadd!(c3, y2, c1q * (diff + diff1)));
-            x2 = x1;
-            x1 = x0;
-            diff1 = diff;
-            y2 = y1;
-            y1 = y;
-            peak = 0.991 * peak;
-            absY = y.abs();
-            if absY > peak {
-                peak = absY;
-            }
-            // The smallest normal double: on a long flat run the peak decays to a
-            // subnormal that never reaches 0, and the ratio would freeze there.
-            if peak >= 2.2250738585072014e-308 {
-                outReal[outIdx] = y / peak;
+        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+        let laned = {
+            let bars = if today <= endIdx { (endIdx - today + 1) as usize } else { 0 };
+            let warm = ((((7 * (88 + 5) * optInTimePeriod + 30) / 31 + 150) + 7) & !3) as usize;
+            let least = (3 * (warm / 2)).max(256);
+            if bars >= least && self.uniosc_lanes(Lanes {
+                bars,
+                warm,
+                least,
+                inputs: [&inReal[today..]],
+                before: [[x1, x2, 0.0, 0.0]],
+                carried: [y1, y2, diff1, peak],
+                fixed: [c2, c3, c1q],
+                out: &mut outReal[outIdx..],
+            }) {
+                outIdx += bars;
+                today += bars;
+                true
             } else {
-                outReal[outIdx] = 0.0;
+                false
             }
-            outIdx = outIdx + 1;
-            today += 1;
+        };
+        #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+        let laned = false;
+        if !laned {
+            while today <= endIdx {
+                // c2*y1 stays the outermost term: y1 is the newest value, so that keeps
+                // the bar rate at one fused step.
+                x0 = inReal[today];
+                diff = x0 - x2;
+                y = fmadd!(c2, y1, fmadd!(c3, y2, c1q * (diff + diff1)));
+                x2 = x1;
+                x1 = x0;
+                diff1 = diff;
+                y2 = y1;
+                y1 = y;
+                peak = 0.991 * peak;
+                absY = y.abs();
+                if absY > peak {
+                    peak = absY;
+                }
+                // The smallest normal double: on a long flat run the peak decays to a
+                // subnormal that never reaches 0, and the ratio would freeze there.
+                if peak >= 2.2250738585072014e-308 {
+                    outReal[outIdx] = y / peak;
+                } else {
+                    outReal[outIdx] = 0.0;
+                }
+                outIdx = outIdx + 1;
+                today += 1;
+            }
         }
         *outNBElement = outIdx;
         *outBegIdx = startIdx;

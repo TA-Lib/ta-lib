@@ -62,19 +62,21 @@ TA_LANES_INLINE TA_V4 TA_SWAK_HP_LaneStep( TA_V4 c[1], const TA_V4 k[2], TA_V4 i
    return v7;
 }
 
-/* The last loop of TA_SWAK_HP for up to nbBar passes, four stretches of it side by side.
- * Returns the passes done, with carried as the last of them left it.
+/* The last loop of TA_SWAK_HP, all nbBar passes of it: four stretches side by side.
+ * c<n>: what the pass before left. b<n>: the bars before the first.
  */
-TA_LANES_TARGET static int TA_SWAK_HP_Lanes( int nbBar,
-                                             int warm,
-                                             int least,
-                                             const double *inReal,
-                                             double *outReal,
-                                             double carried[1],
-                                             double k0,
-                                             double k1 )
+TA_LANES_TARGET static void TA_SWAK_HP_Lanes( int nbBar,
+                                              int warm,
+                                              int least,
+                                              const double *inReal,
+                                              double *outReal,
+                                              double c0,
+                                              double b0,
+                                              double k0,
+                                              double k1 )
 {
    const TA_V4 k[2] = { ta_v4_all( k0 ), ta_v4_all( k1 ) };
+   TA_V4 c[1];
    int done = 0;
 
    while( nbBar - done >= least )
@@ -82,13 +84,12 @@ TA_LANES_TARGET static int TA_SWAK_HP_Lanes( int nbBar,
       /* Lane 0 goes on from the bar before; a later one starts warm bars early, from zero. */
       const int len = ((nbBar - done - warm) / 4) & ~3;
       double start[1][4], end[1][4];
-      TA_V4 c[1];
       TA_V4 inReal4[4];
-      TA_V4 inReal_1 = ta_v4_of( inReal[-1], inReal[len-1], inReal[2*len-1], inReal[3*len-1] );
+      TA_V4 inReal_1 = ta_v4_of( b0, inReal[len-1], inReal[2*len-1], inReal[3*len-1] );
       TA_V4 out4[4];
       int i, lane;
 
-      c[0] = ta_v4_of( carried[0], 0.0, 0.0, 0.0 );
+      c[0] = ta_v4_of( c0, 0.0, 0.0, 0.0 );
       for( i = 0; ; i += 4 )
       {
          if( i == warm )
@@ -117,13 +118,23 @@ TA_LANES_TARGET static int TA_SWAK_HP_Lanes( int nbBar,
       ta_v4_store( end[0], c[0] );
 
       lane = ta_lanes_joined( start, end, 1 );
-      carried[0] = end[0][lane-1];
+      c0 = end[0][lane-1];
       i = warm + lane*len;
       inReal += i;
       outReal += i;
+      b0 = inReal[-1];
       done += i;
    }
-   return done;
+
+   /* The bars left over, the same in every lane. */
+   c[0] = ta_v4_all( c0 );
+   for( ; done < nbBar; done++ )
+   {
+      double out4[4];
+      ta_v4_store( out4, TA_SWAK_HP_LaneStep( c, k, ta_v4_all( *inReal ), ta_v4_all( inReal[-1] ) ) );
+      *outReal++ = out4[0];
+      inReal++;
+   }
 }
 #endif
 
@@ -150,6 +161,9 @@ TA_LIB_API TA_RetCode TA_SWAK_HP( int    startIdx,
    double x1;
    double y;
    double y1;
+#if TA_LANES
+   int nbBar, warm, least;
+#endif
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -223,28 +237,18 @@ TA_LIB_API TA_RetCode TA_SWAK_HP( int    startIdx,
    }
    outIdx = 0;
 #if TA_LANES
+   nbBar = (int)(endIdx - today + 1);
+   warm = (((44 * optInTimePeriod + 5) / 6) + 7) & ~3;
+   least = max( 3*(warm/2), 256 );
+   if( nbBar >= least &&
+       TA_LANES_AVAILABLE &&
+       ta_lanes_apart( &inReal[today], &outReal[outIdx], nbBar ) )
    {
-      const int nbBar = (int)(endIdx - today + 1);
-      const int warm = (((44 * optInTimePeriod + 5) / 6) + 7) & ~3;
-      const int least = max( 3*(warm/2), 256 );
-
-      if( nbBar >= least &&
-          TA_LANES_AVAILABLE &&
-          today >= 1 &&
-          ta_lanes_same( x1, inReal[today-1] ) &&
-          ta_lanes_apart( &inReal[today-1], nbBar+1, &outReal[outIdx], nbBar ) )
-      {
-         double carried[1];
-         int done;
-
-         carried[0] = y1;
-         done = TA_SWAK_HP_Lanes( nbBar, warm, least, &inReal[today], &outReal[outIdx], carried, a1, c0 );
-         outIdx += done;
-         today += done;
-         y1 = carried[0];
-         x1 = inReal[today-1];
-      }
+      TA_SWAK_HP_Lanes( nbBar, warm, least, &inReal[today], &outReal[outIdx], y1, x1, a1, c0 );
+      outIdx += nbBar;
+      today += nbBar;
    }
+   else
 #endif
    while( today <= endIdx )
    {

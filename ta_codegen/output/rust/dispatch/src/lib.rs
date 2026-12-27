@@ -30,3 +30,18 @@ macro_rules! dispatch_fma {
         }
     };
 }
+
+/// The same on AArch64, for a kernel whose only `#[target_feature]`
+/// requirement is `neon`.
+#[macro_export]
+macro_rules! dispatch_neon {
+    ($core:expr, $neon:ident, $plain:ident, ( $($arg:expr),* $(,)? )) => {
+        if std::arch::is_aarch64_feature_detected!("neon") {
+            // SAFETY: $neon's only target_feature requirement is "neon", proven
+            // present on this CPU by the guard above.
+            unsafe { $core.$neon($($arg),*) }
+        } else {
+            $core.$plain($($arg),*)
+        }
+    };
+}

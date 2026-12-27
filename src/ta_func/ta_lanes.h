@@ -63,6 +63,7 @@ TA_LANES_INLINE TA_V4 ta_v4_and( TA_V4 m, TA_V4 a ) { return _mm256_and_pd( m, a
 TA_LANES_INLINE TA_V4 ta_v4_or( TA_V4 m, TA_V4 a ) { return _mm256_or_pd( m, a ); }
 /* a where m is false, +0.0 where it is true */
 TA_LANES_INLINE TA_V4 ta_v4_andnot( TA_V4 m, TA_V4 a ) { return _mm256_andnot_pd( m, a ); }
+TA_LANES_INLINE TA_V4 ta_v4_not( TA_V4 m ) { return _mm256_xor_pd( m, _mm256_castsi256_pd( _mm256_set1_epi32( -1 ) ) ); }
 /* m ? a : b */
 TA_LANES_INLINE TA_V4 ta_v4_select( TA_V4 m, TA_V4 a, TA_V4 b ) { return _mm256_blendv_pd( b, a, m ); }
 
@@ -118,6 +119,13 @@ TA_LANES_INLINE TA_V4 ta_v4_and( TA_V4 m, TA_V4 a ) { TA_V4_BITS2( vandq_u64, m,
 TA_LANES_INLINE TA_V4 ta_v4_or( TA_V4 m, TA_V4 a ) { TA_V4_BITS2( vorrq_u64, m, a ); }
 /* a where m is false, +0.0 where it is true */
 TA_LANES_INLINE TA_V4 ta_v4_andnot( TA_V4 m, TA_V4 a ) { TA_V4_BITS2( vbicq_u64, a, m ); }
+TA_LANES_INLINE TA_V4 ta_v4_not( TA_V4 m )
+{
+   TA_V4 r;
+   r.lo = vreinterpretq_f64_u32( vmvnq_u32( vreinterpretq_u32_f64( m.lo ) ) );
+   r.hi = vreinterpretq_f64_u32( vmvnq_u32( vreinterpretq_u32_f64( m.hi ) ) );
+   return r;
+}
 /* m ? a : b */
 TA_LANES_INLINE TA_V4 ta_v4_select( TA_V4 m, TA_V4 a, TA_V4 b )
 {
@@ -166,15 +174,11 @@ static __inline__ int ta_lanes_joined( double (*start)[4], double (*end)[4], int
    return 4;
 }
 
-static __inline__ int ta_lanes_apart( const double *in, int nbIn, const double *out, int nbOut )
+/* in[-4..nb) and out[0..nb) share no element. */
+static __inline__ int ta_lanes_apart( const double *in, const double *out, int nb )
 {
-   const uintptr_t a = (uintptr_t)in, b = (uintptr_t)out;
-   return a + (uintptr_t)nbIn*sizeof(double) <= b || b + (uintptr_t)nbOut*sizeof(double) <= a;
-}
-
-static __inline__ int ta_lanes_same( double a, double b )
-{
-   return memcmp( &a, &b, sizeof(double) ) == 0;
+   const uintptr_t a = (uintptr_t)in, b = (uintptr_t)out, bytes = ((uintptr_t)nb + 4)*sizeof(double);
+   return (a > b ? a - b : b - a) >= bytes;
 }
 
 #endif

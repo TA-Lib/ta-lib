@@ -4,10 +4,14 @@
 //! most of the CPU idle. The kernel this plans runs four stretches of the
 //! output range in the lanes of one vector. A lane after the first starts
 //! [`Plan::warm`] bars early from zero, and its output counts only if, where it
-//! takes over, its state has the same bits as the lane before it ended on. The
-//! kernel stops at the first seam where it does not, and the loop as written
-//! goes on from there: the values are the loop's own by construction, never by
-//! the warm-up being long enough.
+//! takes over, its state has the same bits as the lane before it ended on. At
+//! the first seam where it does not, the kernel splits again from there: the
+//! values are the loop's own by construction, never by the warm-up being long
+//! enough.
+//!
+//! The kernel does the whole range or none of it, and the loop stays in the
+//! `else` branch, where no value the kernel produced can reach it: compilers
+//! turned its branches into slower selects when one could.
 //!
 //! Every loop this cannot prove it reads completely is declined, and declining
 //! is always right.
@@ -16,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use super::builtins::{unstable_count_at, SpecialBuiltin};
 use super::fma::{self, FmaVarSets};
-use super::lockstep::{as_step, form, inline, linear, Facts, Names};
+use super::lockstep::{as_step, form, inline, linear, Facts, Form, Names};
 use crate::helper_registry::{hoist_block_helpers, try_inline_expr, HelperRegistry};
 use crate::ir::{BinOp, Expr, FuncDef, LookbackExpr, ParamType, Statement, VarType};
 use crate::streaming::{names_read, rewrite_expr, walk_expr, walk_stmt_exprs};
@@ -115,8 +119,8 @@ pub struct Carried {
     pub next: Id,
 }
 
-/// A local that only ever holds an input's bar: read from the input instead,
-/// once the kernel has seen that it holds that bar at entry too.
+/// A local that a pass leaves holding a bar of an input: the kernel reads the
+/// input instead, but for the first pass, which finds what the local was given.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Copy {
     pub local: String,
@@ -140,7 +144,8 @@ pub struct Stream {
 pub struct Plan {
     /// The loop, as an index into the body.
     pub at: usize,
-    /// How many passes the loop makes from here.
+    /// Whether the loop makes a pass at all, and then how many.
+    pub guard: Expr,
     pub trip: Expr,
     /// Bars two starts of the filter need to reach the same bits.
     pub warm: Expr,
@@ -562,7 +567,7 @@ pub fn plan(func: &FuncDef, body: &[Statement], sets: &FmaVarSets, helpers: &Hel
     }
     let delayed = next.iter().enumerate().any(|(k, i)| matches!(l.ops[*i], Op::Carried(j) if j != k));
     let warm = warm_up(func, helpers, if delayed { DELAYED } else { 1 })?;
-    finish(l, warm, at, &form.trip, steps, outputs, results, &next, &body[at + 1..])
+    finish(l, warm, at, &form, steps, outputs, results, &next, &body[at + 1..])
 }
 
 /// Number the inputs, turn copies of a bar into reads of it, and keep only what
@@ -572,7 +577,7 @@ fn finish(
     l: Lower,
     warm: Expr,
     at: usize,
-    trip: &Expr,
+    form: &Form,
     steps: BTreeMap<String, i64>,
     outputs: Vec<Stream>,
     mut results: Vec<Id>,
@@ -602,6 +607,10 @@ fn finish(
             let (Slot::Local(n), Op::In(j, b)) = (slot, ops[next[k]].clone()) else { continue };
             if copies.iter().any(|c| c.local == *n) {
                 continue;
+            }
+            // Read both ways, the first pass could find two values for one bar.
+            if ops.contains(&Op::In(j, b + 1)) {
+                return None;
             }
             copies.push(Copy { local: n.clone(), input: j, back: b + 1 });
             for o in &mut ops {
@@ -633,15 +642,10 @@ fn finish(
     }
     // A value the pass sets on some passes only and nothing here needs is still
     // the loop's to leave behind.
-    // What the kernel does not carry it cannot leave behind.
+    // The kernel hands nothing on but its output and how far it got.
     let mut read_after = BTreeSet::new();
     names_read(after, &mut read_after);
-    let left = |n: &String| {
-        steps.contains_key(n)
-            || copies.iter().any(|c| c.local == *n)
-            || kept.iter().any(|k| l.carried[*k] == Slot::Local(n.clone()))
-    };
-    if l.facts.assigned.iter().any(|n| read_after.contains(n) && !left(n)) {
+    if l.facts.assigned.iter().any(|n| read_after.contains(n) && !steps.contains_key(n)) {
         return None;
     }
 
@@ -688,7 +692,8 @@ fn finish(
     }
     Some(Plan {
         at,
-        trip: trip.clone(),
+        guard: form.guard.clone(),
+        trip: form.trip.clone(),
         warm,
         steps: steps.into_iter().collect(),
         inputs,
@@ -701,18 +706,73 @@ fn finish(
     })
 }
 
-/// Bars below which the kernel would be slower than the loop, as `.0 / .1` of
-/// [`Plan::warm`]: a quarter above the break-even of the estimate, which was
-/// fitted on the CPU with the narrowest vectors (Apple M2: two doubles, four
-/// pipes).
+/// A step as nested expressions, with a value named where it is used again, is
+/// one the pass leaves behind, or would make the line too long.
+pub struct Step {
+    /// The named values, as `(entry of ops, its expression)`.
+    pub named: Vec<(Id, String)>,
+    /// What to write for each entry of [`Plan::ops`].
+    pub text: Vec<String>,
+}
+
+/// `write` spells one operation from its operands' text.
+pub fn nest(plan: &Plan, write: &dyn Fn(&Op, &dyn Fn(Id) -> String) -> String) -> Step {
+    const WIDTH: usize = 96;
+    let mut uses = vec![0usize; plan.ops.len()];
+    for i in plan.ops.iter().flat_map(Op::operands) {
+        uses[i] += 1;
+    }
+    let mut ends = plan.carried.iter().map(|c| c.next).chain(plan.results.iter().copied()).collect::<Vec<_>>();
+    ends.dedup();
+    let mut step = Step { named: Vec::new(), text: Vec::with_capacity(plan.ops.len()) };
+    for (i, op) in plan.ops.iter().enumerate() {
+        let one = write(op, &|k| step.text[k].clone());
+        if op.operands().is_empty() || (uses[i] <= 1 && !ends.contains(&i) && one.len() <= WIDTH) {
+            step.text.push(one);
+        } else {
+            step.named.push((i, one));
+            step.text.push(format!("v{i}"));
+        }
+    }
+    step
+}
+
+impl Plan {
+    /// The name of an input's bar `back` before the newest, in a step.
+    pub fn input_name(&self, k: usize, back: usize) -> String {
+        let name = &self.inputs[k].array;
+        if back == 0 { name.clone() } else { format!("{name}_{back}") }
+    }
+
+    /// Per input and bar before the first pass, the local that holds it, if one
+    /// does: input, bars back, local.
+    pub fn before(&self) -> Vec<(usize, usize, Option<&str>)> {
+        let held = |k: usize, b: usize| self.copies.iter().find(|c| (c.input, c.back) == (k, b)).map(|c| c.local.as_str());
+        self.inputs.iter().enumerate().flat_map(|(k, s)| (1..=s.back).map(move |b| (k, b, held(k, b)))).collect()
+    }
+
+    /// The name of what a step finds carried.
+    pub fn carried_name(&self, k: usize) -> String {
+        match &self.carried[k].slot {
+            Slot::Local(n) => n.clone(),
+            Slot::LastOutput(o) => format!("{}_1", self.outputs[*o].array),
+        }
+    }
+}
+
+/// Bars below which the kernel would be slower than the loop, in halves of
+/// [`Plan::warm`]: half as many again as the estimated break-even. The estimate
+/// was fitted on the CPU with the narrowest vectors (Apple M2: two doubles,
+/// four pipes), where it is the latest.
 #[must_use]
-pub fn least(plan: &Plan) -> (i64, i64) {
+pub fn least(plan: &Plan) -> i64 {
     let chain = f64::from(chain(plan));
     let work = f64::from(u32::try_from(plan.ops.iter().filter(|o| costs(o)).count()).unwrap_or(u32::MAX));
-    let ratio = chain.max(work / 2.0) / chain.max(work / 4.0);
-    let halves = (1.25 * 3.0 * ratio / (4.0 - ratio) * 2.0).ceil();
+    let streams = f64::from(u32::try_from(plan.inputs.len() + plan.outputs.len()).unwrap_or(u32::MAX));
+    let ratio = chain.max((work + streams) / 2.0) / chain.max((work + streams) / 4.0);
     #[allow(clippy::cast_possible_truncation)]
-    (halves as i64, 2)
+    let halves = (1.5 * 3.0 * ratio / (4.0 - ratio) * 2.0).ceil() as i64;
+    halves
 }
 
 fn costs(op: &Op) -> bool {

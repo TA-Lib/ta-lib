@@ -1029,6 +1029,10 @@ fn gen_func_inner(
         looped: false,
     };
 
+    if lanes.is_some() {
+        out.push_str(super::c_lanes::LOCALS);
+    }
+
     // For S_ variants with explicit _private: the extra params (e.g. EMA's k
     // factor) the inlined private body needs. DECLARED here, ASSIGNED after the
     // validation prologue — the initialiser reads an optional parameter, and the
@@ -1246,7 +1250,11 @@ fn gen_func_inner(
     } else if let Some(plan) = &lanes {
         render_top(&body[..plan.at], &mut body_seen, &mut out);
         out.push_str(&super::c_lanes::call(&func.name, plan, &|e| render_expr(e, ctx, registry, helpers)));
-        render_top(&body[plan.at..], &mut body_seen, &mut out);
+        let mut the_loop = String::new();
+        render_top(&body[plan.at..=plan.at], &mut body_seen, &mut the_loop);
+        assert!(the_loop.starts_with("   while(") || the_loop.starts_with("   for("), "{}: the loop is no single statement to put after `else`:\n{the_loop}", func.name);
+        out.push_str(&the_loop);
+        render_top(&body[plan.at + 1..], &mut body_seen, &mut out);
     } else {
         render_top(body, &mut body_seen, &mut out);
     }
