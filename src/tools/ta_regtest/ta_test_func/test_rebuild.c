@@ -261,8 +261,17 @@ static ErrorNumber rb_call( const char *name, const char *param, const RsSet *se
    call->nbInt = 0;
    n = snprintf( call->what, sizeof(call->what), "%s", name );
    for( ; sets && nbSets < RS_SETS && sets[nbSets].param; nbSets++ )
+   {
+      if( n < 0 || n >= (int)sizeof(call->what) )
+         break;
       n += snprintf( call->what + n, sizeof(call->what) - (size_t)n, " %s=%d",
                      sets[nbSets].param, sets[nbSets].value );
+   }
+   if( n < 0 || n >= (int)sizeof(call->what) )
+   {
+      printf( "REBUILD [%s]: the label is longer than this test holds\n", name );
+      return TA_TESTUTIL_TFRR_BAD_PARAM;
+   }
    if( nbSets == 0 )
       snprintf( call->what + n, sizeof(call->what) - (size_t)n, " defaults" );
    realSeries[0] = s->close;
