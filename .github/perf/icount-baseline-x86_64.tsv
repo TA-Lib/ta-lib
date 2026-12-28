@@ -6,8 +6,8 @@
 #policy	monotone
 #toolchain	x86_64/x86_64-linux-gnu/15.2.0
 #corpus	points=20000 regime_period=14 seed=42 shape=randwalk stream_iters=1024 trend_strength=0.500000
-#commit	86fa11e216ed8f77bc5b19a7af0a79aca0e4945e
-#generated	2026-12-27T11:32:06Z
+#commit	f60070e9562439f0eebef4d384f1713bb3c643a7
+#generated	2026-12-28T13:49:34Z
 AC	batch	0	625190
 AC	open	0	564093
 AC	openfill	0	604575
@@ -609,10 +609,10 @@ FLOOR	openfill	0	120127
 FLOOR	peek	0	28688
 FLOOR	update	0	38929
 FOSC	batch	0	766683
-FOSC	open	0	747041
+FOSC	open	0	747037
 FOSC	openfill	0	767092
 FOSC	peek	0	82960
-FOSC	update	0	112316
+FOSC	update	0	110233
 FRACTAL	batch	0	1699801
 FRACTAL	open	0	1480102
 FRACTAL	openfill	0	1600064
@@ -1012,17 +1012,17 @@ RVI	batch	0	897999
 RVI	open	0	919114
 RVI	openfill	0	938974
 RVI	peek	0	89442
-RVI	update	0	123984
+RVI	update	0	121939
 RVIR	batch	0	1831695
 RVIR	open	0	1914234
 RVIR	openfill	0	1913638
 RVIR	peek	0	215097
-RVIR	update	0	292009
+RVIR	update	0	287919
 RVOL	batch	0	379967
 RVOL	open	0	320220
 RVOL	openfill	0	380163
 RVOL	peek	0	32784
-RVOL	update	0	71694
+RVOL	update	0	71101
 SAR	batch	0	360651
 SAR	open	0	368082
 SAR	openfill	0	389008
@@ -1128,11 +1128,11 @@ SUM	open	0	100213
 SUM	openfill	0	120180
 SUM	peek	0	28688
 SUM	update	0	51214
-SUPERTREND	batch	0	757921
-SUPERTREND	open	0	698034
-SUPERTREND	openfill	0	803983
+SUPERTREND	batch	0	749673
+SUPERTREND	open	0	689786
+SUPERTREND	openfill	0	789764
 SUPERTREND	peek	0	81160
-SUPERTREND	update	0	96779
+SUPERTREND	update	0	96061
 SWAK_2PHP	batch	0	71036
 SWAK_2PHP	open	0	280267
 SWAK_2PHP	openfill	0	320314
@@ -1251,7 +1251,7 @@ VHF	update	0	562979
 VIDYA	batch	0	840474
 VIDYA	open	0	800697
 VIDYA	openfill	0	840697
-VIDYA	peek	0	63504
+VIDYA	peek	0	62480
 VIDYA	update	0	95290
 VORTEX	batch	0	1199660
 VORTEX	open	0	1140448
