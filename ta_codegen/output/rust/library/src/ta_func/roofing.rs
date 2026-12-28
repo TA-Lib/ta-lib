@@ -821,6 +821,7 @@ impl RoofingStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_ROOFING_Peek")]
+    #[inline]
     pub fn peek(&self, inReal: f64) -> Result<f64, RetCode> {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);

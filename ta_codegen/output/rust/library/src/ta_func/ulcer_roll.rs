@@ -704,6 +704,7 @@ impl UlcerRollStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_ULCER_ROLL_Update")]
+    #[inline]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
         if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);

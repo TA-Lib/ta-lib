@@ -499,11 +499,12 @@ impl MarketfiStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_MARKETFI_Update")]
+    #[inline]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inVolume: f64) -> Result<f64, RetCode> {
         if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
-        if !inHigh.is_finite() || !inLow.is_finite() || !inVolume.is_finite() {
+        if not_finite(inHigh) || not_finite(inLow) || not_finite(inVolume) {
             return Err(RetCode::BadParam);
         }
         let outReal = Core::marketfi_step_impl(&mut self.state, inHigh, inLow, inVolume);
@@ -524,8 +525,9 @@ impl MarketfiStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_MARKETFI_Peek")]
+    #[inline]
     pub fn peek(&self, inHigh: f64, inLow: f64, inVolume: f64) -> Result<f64, RetCode> {
-        if !inHigh.is_finite() || !inLow.is_finite() || !inVolume.is_finite() {
+        if not_finite(inHigh) || not_finite(inLow) || not_finite(inVolume) {
             return Err(RetCode::BadParam);
         }
         let mut outReal: f64 = 0.0_f64;

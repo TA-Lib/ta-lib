@@ -38,6 +38,9 @@ Batch calls, with factors measured in C:
 - WMA: ~2.3x on Apple Silicon, about level on Intel. Also HMA and COPPOCK. (#692)
 - C built with gcc 11 to 13: CPR (#629). Thanks @Kartikmaheshwari080205 !
 
+Rust streams, built as a dependency with cargo's default release profile:
+- `update` is at least 10% faster for about a third of the functions, `peek` for about a quarter (#777)
+
 ### Numerical Changes
 Values move in the last digits, from floating-point re-ordering (#692):
 - WMA

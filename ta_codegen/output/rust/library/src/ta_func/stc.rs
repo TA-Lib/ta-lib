@@ -738,8 +738,8 @@ struct StcStreamState {
 #[derive(Debug, Clone)]
 struct StcStreamScalars {
     fastK: f64,
-    slowK: f64,
     fastBeta: f64,
+    slowK: f64,
     slowBeta: f64,
     lastIdx: u32,
     pfRing_Idx: u32,
@@ -1500,6 +1500,7 @@ impl StcStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_STC_Update")]
+    #[inline]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
         if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);

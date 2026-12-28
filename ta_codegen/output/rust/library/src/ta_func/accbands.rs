@@ -1238,6 +1238,7 @@ impl AccbandsStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_ACCBANDS_Update")]
+    #[inline]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, f64, f64), RetCode> {
         if self.out.count >= self.next_event {
             let ((outRealUpperBand, outRealMiddleBand, outRealLowerBand), retCode) = self.update_event(inHigh, inLow, inClose);

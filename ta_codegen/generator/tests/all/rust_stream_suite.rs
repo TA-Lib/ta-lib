@@ -1221,36 +1221,50 @@ fn an_opener_frame_weights_a_counted_pair_with_a_compound_term_on_every_target()
     assert!(plain.contains("COUNT_W * u32::from(") && !plain.contains("2 * u32::from("), "{plain}");
 }
 
-/// The mark costs a step that needs every register, so only the functions whose
-/// `update` leaves for a period of 1 carry it, with KC, which steps one of them,
-/// and the two others it steps. A `peek` that keeps its step's rare arm carries it
-/// alone.
+/// Every `update` that is not dispatched is offered to the caller, and every `peek`
+/// that does not loop. So is a composed step; any other is not, unless it is beside a
+/// period-1 exit or KC steps it. The short finite test goes with that exit, with KC and what it
+/// steps, and with the formulas of one bar.
 #[test]
-fn only_a_step_with_a_period_1_exit_is_offered_to_the_caller() {
-    let (mut offered, mut looping, mut composed) = (0, 0, 0);
+fn update_and_peek_are_offered_to_the_caller_and_the_step_is_not() {
+    let (mut offered, mut dispatched, mut looping_steps, mut looping_peeks, mut formulas) = (0, 0, 0, 0, Vec::new());
     for name in streaming_indicators() {
         let s = rust_stream_section(&name);
         let step_sig = format!("    fn {name}_step_impl(");
         let marked = |sig: &str| s.contains(&format!("    #[inline]\n{sig}"));
-        let rare = s.contains(&format!("    fn {name}_rare_step_impl("));
-        let near = ["kc", "atr", "typprice"].contains(&name.as_str());
-        let rare = rare || near;
-        composed += usize::from(near);
+        let exits = s.contains(&format!("    fn {name}_rare_step_impl("));
+        let composed = s.contains(&step_sig) && body_of(&s, &step_sig).contains("sp.sub0.");
+        let step_offered = exits || ["atr", "typprice"].contains(&name.as_str());
         let loops = |sig: &str| {
             body_of(&s, sig).lines().map(str::trim_start).any(|l| ["while ", "for ", "loop {"].iter().any(|k| l.starts_with(k)))
         };
         let (update, peek) = ("    pub fn update(", "    pub fn peek(");
-        let dispatched = s.contains("fn update_scalar(");
-        assert_eq!(marked(update), rare && !dispatched, "{name}: update");
-        let keeps_arm = ["accbands", "mfi"].contains(&name.as_str());
-        assert_eq!(marked(peek), (rare || keeps_arm) && !loops(peek), "{name}: peek");
-        if rare && !dispatched {
-            assert_eq!(marked(&step_sig), !loops(&step_sig), "{name}: the step");
-            offered += 1;
-            looping += usize::from(loops(&step_sig));
+        let is_dispatched = s.contains("fn update_scalar(");
+        if ["kc", "atr", "typprice"].contains(&name.as_str()) {
+            assert!([update, peek].iter().all(|m| !body_of(&s, m).contains("is_finite()")), "{name}: tests its bar two ways");
+        }
+        assert_eq!(marked(update), !is_dispatched, "{name}: update");
+        assert_eq!(marked(peek), !loops(peek), "{name}: peek");
+        offered += usize::from(marked(update));
+        dispatched += usize::from(is_dispatched);
+        looping_peeks += usize::from(loops(peek));
+        if composed && !is_dispatched {
+            assert!(marked(&step_sig) || s.contains(&format!("    #[inline(always)]\n{step_sig}")), "{name}: the composed step");
+        } else if s.contains(&step_sig) && !is_dispatched {
+            assert_eq!(marked(&step_sig), step_offered && !loops(&step_sig), "{name}: the step");
+            looping_steps += usize::from(step_offered && loops(&step_sig));
+        }
+        if body_of(&s, update).contains("not_finite(") && !exits && !["kc", "atr"].contains(&name.as_str()) {
+            formulas.push(name);
         }
     }
-    assert!(common::sweep_filtered() || (offered > looping && looping > 0 && composed == 3), "{offered} offered, {looping} looping, {composed} for KC");
+    formulas.sort();
+    let bar = ["add", "avgprice", "bop", "div", "ibs", "marketfi", "medprice", "mult", "sub", "typprice", "wclprice"];
+    assert!(common::sweep_filtered() || formulas == bar, "a new formula of one bar belongs in the list: {formulas:?}");
+    assert!(
+        common::sweep_filtered() || (offered > 0 && dispatched > 0 && looping_steps > 0 && looping_peeks > 0),
+        "{offered} offered, {dispatched} dispatched, {looping_steps} looping steps, {looping_peeks} looping peeks"
+    );
 }
 
 /// Every `MA` handle, and each that holds one, is as large as the largest variant
@@ -1261,4 +1275,6 @@ fn ma_holds_its_large_type_behind_a_pointer() {
     let body = s.split("enum MaSub {").nth(1).and_then(|b| b.split("\n}").next()).expect("MaSub");
     let boxed: Vec<&str> = body.lines().filter(|l| l.contains("(Box<")).map(|l| l.trim().split('(').next().expect("a variant")).collect();
     assert_eq!(boxed, ["Mama"]);
+    assert!(body_of(&s, "    pub fn peek(").contains("Self::peek_mama(sub, "), "peeked in line, it slows every other type's peek");
+    assert!(s.contains("    #[inline(never)]\n    fn peek_mama("));
 }

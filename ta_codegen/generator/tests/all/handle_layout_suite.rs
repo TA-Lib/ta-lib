@@ -1,7 +1,7 @@
 //! A stream handle's input copies, declared apart from its other reals.
 
 use crate::common;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use ta_codegen_lib::backends;
 
 /// `(name, is a double)` of each member of `struct TA_<N>_Stream`, in order.
@@ -140,6 +140,33 @@ enum Role {
     Constant,
     Carried,
     Echo,
+}
+
+/// `constants` in declaration order, but those one store reads beside the previous
+/// value of the field it stores follow the first of them.
+fn rust_constants_by_recurrence(src: &str, constants: &[String]) -> Vec<String> {
+    let store = regex::Regex::new(r"(?s)\bsp\.(\w+) ([-+*/]?)= ([^;]*);").expect("a pattern");
+    let field = regex::Regex::new(r"\bsp\.(\w+)\b").expect("a pattern");
+    let steps: String = src.split("\n    }\n").filter(|f| f.contains("_step_impl(\n") || f.contains("_step_impl(sp")).collect();
+    let mut home: HashMap<String, usize> = HashMap::new();
+    for (k, c) in store.captures_iter(&steps).enumerate() {
+        let reads: Vec<String> = field.captures_iter(&c[3]).map(|f| f[1].to_string()).collect();
+        if !c[2].is_empty() || reads.contains(&c[1].to_string()) {
+            for m in reads {
+                home.entry(m).or_insert(k);
+            }
+        }
+    }
+    let mut out: Vec<String> = Vec::new();
+    for m in constants {
+        let mates = constants.iter().filter(|n| *n == m || home.get(m).is_some_and(|k| home.get(*n) == Some(k)));
+        for n in mates {
+            if !out.contains(n) {
+                out.push(n.clone());
+            }
+        }
+    }
+    out
 }
 
 /// `(stored, read)` field names over the step functions and `update` of `src`.
@@ -522,7 +549,7 @@ fn a_rust_state_keeps_every_carried_real_apart_on_aarch64() {
     let wide = |t: &str| t == "u64" || t.starts_with("Box<[");
     let (mut twins, mut singles, mut led, mut carried, mut constant_pairs, mut echo_pairs) = (0usize, 0usize, 0usize, 0usize, 0usize, 0usize);
     let (mut padded, mut exhausted, mut ints, mut ordered, mut pinned_orders) = (0usize, 0usize, 0usize, 0usize, 0usize);
-    let mut doubled = 0usize;
+    let (mut doubled, mut regrouped) = (0usize, 0usize);
     let (mut padded_literals, mut padded_scalars) = (0usize, 0usize);
     for name in common::discover_indicators() {
         let (func, enums) = common::load_indicator(&name);
@@ -607,7 +634,14 @@ fn a_rust_state_keeps_every_carried_real_apart_on_aarch64() {
         assert!(tail.iter().all(|(_, t)| !int(t)) || gaps.iter().filter(|g| g.len() == 2).count() == bare, "{name}: a hole an integer could fill: {arm:?}");
         let at = |m: &str| other.iter().position(|(o, _)| o == m);
         let ranks: Vec<(Role, Option<usize>)> = (0..arm.len()).filter_map(|i| real(i).map(|r| (r, at(&arm[i].0)))).collect();
-        assert!(ranks.windows(2).all(|w| w[0] < w[1]), "{name}: reals out of role or declaration order: {arm:?}");
+        let sorted = ranks.windows(2).all(|w| w[0].0 < w[1].0 || (w[0].0 == w[1].0 && (w[0].0 == Role::Constant || w[0] < w[1])));
+        assert!(sorted, "{name}: reals out of role or declaration order: {arm:?}");
+        let constants = |of: &[(String, String)]| -> Vec<String> {
+            of.iter().filter(|(m, t)| rust_real(t) && role(m, t) == Role::Constant).map(|(m, _)| m.clone()).collect()
+        };
+        let want = rust_constants_by_recurrence(&src, &constants(&other));
+        assert_eq!(constants(&arm), want, "{name}: the constants of one average apart");
+        regrouped += usize::from(want != constants(&other));
         let sep_order: Vec<&str> = arm.iter().filter(|(m, t)| wide(t) && !rust_pad(m, t)).map(|(m, _)| m.as_str()).collect();
         let sep_declared: Vec<&str> = other.iter().filter(|(_, t)| wide(t)).map(|(m, _)| m.as_str()).collect();
         assert_eq!(sep_order, sep_declared, "{name}: aarch64 reorders its separators");
@@ -635,12 +669,13 @@ fn a_rust_state_keeps_every_carried_real_apart_on_aarch64() {
                 && ints >= 60
                 && doubled >= 60
                 && ordered >= 150
+                && regrouped >= 8
                 && pinned_orders == 4
                 && padded_literals >= 1
                 && padded_scalars >= 1),
         "{twins} aarch64 states, {singles} one-declaration states, {led} led, {carried} carried reals, {constant_pairs} \
          constant pairs, {echo_pairs} echo pairs, {padded} pads, {exhausted} states padding past their separators, {ints} \
-         closing with an integer, {doubled} gaps with two, {ordered} ordered, {pinned_orders} orders pinned, {padded_literals} padded literals, \
+         closing with an integer, {doubled} gaps with two, {ordered} ordered, {regrouped} with constants regrouped, {pinned_orders} orders pinned, {padded_literals} padded literals, \
          {padded_scalars} of them `scalars:`"
     );
 }

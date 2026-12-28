@@ -5,7 +5,7 @@
 //! that field wait for this bar's whole chain. Those backends keep every
 //! [`lead_fields`] member from sitting next to any other real field.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::ir::{BinOp, Expr, FuncDef, ParamType, Statement, VarType};
 use crate::streaming::{self, StreamModel};
@@ -161,6 +161,9 @@ pub struct StepAccess {
     pub read: BTreeSet<String>,
     /// The real fields this analysis covers; a real outside it is unclassified.
     pub known: BTreeSet<String>,
+    /// Each field a store of another field's next value reads beside its previous
+    /// one, by the ordinal of the first such store.
+    pub recurrence: BTreeMap<String, usize>,
 }
 
 /// [`StepAccess`] over the transitions of `models` (both modes of a
@@ -187,6 +190,16 @@ pub fn step_access(func: &FuncDef, models: &[&StreamModel]) -> StepAccess {
                 Statement::Assign { target, value, compound } => {
                     match target {
                         Expr::Var(n) | Expr::PointerDeref(n) => {
+                            if let Some(own) = field(n) {
+                                let mut reads = Vec::new();
+                                streaming::walk_expr(value, &mut |x| if let Expr::Var(v) = x { reads.extend(field(v)) });
+                                if *compound || reads.contains(&own) {
+                                    let at = acc.recurrence.values().max().map_or(0, |k| k + 1);
+                                    for v in reads.into_iter().filter(|v| *v != own) {
+                                        acc.recurrence.entry(v).or_insert(at);
+                                    }
+                                }
+                            }
                             acc.stored.extend(field(n));
                             if *compound {
                                 acc.read.extend(field(n));

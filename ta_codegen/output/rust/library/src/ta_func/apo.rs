@@ -955,6 +955,7 @@ impl ApoStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_APO_Update")]
+    #[inline]
     pub fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
         if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
@@ -989,6 +990,7 @@ impl ApoStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_APO_Peek")]
+    #[inline]
     pub fn peek(&self, inReal: f64) -> Result<f64, RetCode> {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);
@@ -1086,8 +1088,8 @@ struct ApoArmStream {
 #[derive(Debug, Clone)]
 struct ApoArmStreamState {
     _eFastK: f64,
-    _eSlowK: f64,
     _eFastBeta: f64,
+    _eSlowK: f64,
     _eSlowBeta: f64,
     _pad0: u64,
     _eFast: f64,
@@ -1304,6 +1306,7 @@ impl Core {
 }
 
 impl ApoArmStream {
+    #[inline]
     fn update(&mut self, inReal: f64) -> Result<f64, RetCode> {
         if self.out.beg_idx + self.out.count > ((Core::INDEX_MAX as u32) as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
@@ -1316,6 +1319,7 @@ impl ApoArmStream {
         Ok(outReal)
     }
 
+    #[inline]
     fn peek(&self, inReal: f64) -> Result<f64, RetCode> {
         if !inReal.is_finite() {
             return Err(RetCode::BadParam);

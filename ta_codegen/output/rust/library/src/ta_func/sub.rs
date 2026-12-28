@@ -399,11 +399,12 @@ impl SubStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_SUB_Update")]
+    #[inline]
     pub fn update(&mut self, inReal0: f64, inReal1: f64) -> Result<f64, RetCode> {
         if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
-        if !inReal0.is_finite() || !inReal1.is_finite() {
+        if not_finite(inReal0) || not_finite(inReal1) {
             return Err(RetCode::BadParam);
         }
         let outReal = Core::sub_step_impl(&mut self.state, inReal0, inReal1);
@@ -424,8 +425,9 @@ impl SubStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_SUB_Peek")]
+    #[inline]
     pub fn peek(&self, inReal0: f64, inReal1: f64) -> Result<f64, RetCode> {
-        if !inReal0.is_finite() || !inReal1.is_finite() {
+        if not_finite(inReal0) || not_finite(inReal1) {
             return Err(RetCode::BadParam);
         }
         let mut outReal: f64 = 0.0_f64;

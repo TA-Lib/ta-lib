@@ -563,10 +563,10 @@ struct KvoStreamState {
     prevDm: f64,
     _pad0: u64,
     kFast: f64,
-    kSlow: f64,
-    kSignal: f64,
     betaFast: f64,
+    kSlow: f64,
     betaSlow: f64,
+    kSignal: f64,
     betaSignal: f64,
     _pad1: u64,
     emaFast: f64,
@@ -1101,6 +1101,7 @@ impl KvoStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_KVO_Peek")]
+    #[inline]
     pub fn peek(&self, inHigh: f64, inLow: f64, inClose: f64, inVolume: f64) -> Result<(f64, f64), RetCode> {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() || !inVolume.is_finite() {
             return Err(RetCode::BadParam);

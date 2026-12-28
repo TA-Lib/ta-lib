@@ -755,10 +755,10 @@ pub struct SmiStream {
 #[derive(Debug, Clone)]
 struct SmiStreamState {
     kSlow: f64,
-    kFast: f64,
-    kSignal: f64,
     betaSlow: f64,
+    kFast: f64,
     betaFast: f64,
+    kSignal: f64,
     betaSignal: f64,
     x_inHigh: Box<[f64]>,
     highest: f64,
@@ -1508,6 +1508,7 @@ impl SmiStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_SMI_Update")]
+    #[inline]
     pub fn update(&mut self, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, f64), RetCode> {
         if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);

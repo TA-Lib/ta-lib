@@ -725,10 +725,10 @@ struct MacdvStreamState {
     lag1_inClose: f64,
     _pad0: u64,
     slowK: f64,
-    fastK: f64,
-    signalK: f64,
     slowBeta: f64,
+    fastK: f64,
     fastBeta: f64,
+    signalK: f64,
     signalBeta: f64,
     wAlpha: f64,
     wBeta: f64,
@@ -1427,6 +1427,7 @@ impl MacdvStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_MACDV_Peek")]
+    #[inline]
     pub fn peek(&self, inHigh: f64, inLow: f64, inClose: f64) -> Result<(f64, f64, f64), RetCode> {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);

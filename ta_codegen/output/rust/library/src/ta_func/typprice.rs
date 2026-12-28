@@ -431,7 +431,7 @@ impl TyppriceStream {
         if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
         }
-        if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
+        if not_finite(inHigh) || not_finite(inLow) || not_finite(inClose) {
             return Err(RetCode::BadParam);
         }
         let outReal = Core::typprice_step_impl(&mut self.state, inHigh, inLow, inClose);
@@ -454,7 +454,7 @@ impl TyppriceStream {
     #[doc(alias = "TA_TYPPRICE_Peek")]
     #[inline]
     pub fn peek(&self, inHigh: f64, inLow: f64, inClose: f64) -> Result<f64, RetCode> {
-        if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
+        if not_finite(inHigh) || not_finite(inLow) || not_finite(inClose) {
             return Err(RetCode::BadParam);
         }
         let mut outReal: f64 = 0.0_f64;

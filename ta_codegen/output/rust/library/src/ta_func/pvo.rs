@@ -1087,6 +1087,7 @@ impl PvoStream {
     /// bar [`Core::INDEX_MAX`], which no re-feed clears: the handle has run
     /// out of index domain and only a shorter history can start a new one.
     #[doc(alias = "TA_PVO_Update")]
+    #[inline]
     pub fn update(&mut self, inVolume: f64) -> Result<f64, RetCode> {
         if self.out.beg_idx + self.out.count > (Core::INDEX_MAX as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
@@ -1121,6 +1122,7 @@ impl PvoStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_PVO_Peek")]
+    #[inline]
     pub fn peek(&self, inVolume: f64) -> Result<f64, RetCode> {
         if !inVolume.is_finite() {
             return Err(RetCode::BadParam);
@@ -1240,8 +1242,8 @@ struct PvoArmStream {
 #[derive(Debug, Clone)]
 struct PvoArmStreamState {
     _eFastK: f64,
-    _eSlowK: f64,
     _eFastBeta: f64,
+    _eSlowK: f64,
     _eSlowBeta: f64,
     _pad0: u64,
     _eFast: f64,
@@ -1470,6 +1472,7 @@ impl Core {
 }
 
 impl PvoArmStream {
+    #[inline]
     fn update(&mut self, inVolume: f64) -> Result<f64, RetCode> {
         if self.out.beg_idx + self.out.count > ((Core::INDEX_MAX as u32) as u32) {
             return Err(RetCode::OutOfRangeEndIndex);
@@ -1482,6 +1485,7 @@ impl PvoArmStream {
         Ok(outReal)
     }
 
+    #[inline]
     fn peek(&self, inVolume: f64) -> Result<f64, RetCode> {
         if !inVolume.is_finite() {
             return Err(RetCode::BadParam);

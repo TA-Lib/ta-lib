@@ -624,15 +624,16 @@ pub fn generate(
             emit_composed(&mut o, func, cp, enums, registry, helpers, &counter);
         }
     }
-    shorten_bar_check(&mut o, func);
+    let key = func.name.to_lowercase();
+    let near_exit = registry.is_near_rare_arm(&key, &RustStreamNames { bare_bufs: false });
+    shorten_bar_check(&mut o, func, near_exit);
     if leaves_for_rare_arm(&o, func) {
         let lag = countdown::lag_pair_of(&plan);
         let handle = stream_type_name(func);
         o = countdown::rust(&o, handle.strip_suffix("Stream").expect("a stream type"), lag.as_ref());
     }
-    let key = func.name.to_lowercase();
-    let offered = leaves_for_rare_arm(&o, func) || registry.is_near_rare_arm(&key, &RustStreamNames { bare_bufs: false });
-    fma_dispatch_stream(&mut o, func, open_keeps_one_path(func, &plan), offered);
+    let step_offered = leaves_for_rare_arm(&o, func) || near_exit;
+    fma_dispatch_stream(&mut o, func, open_keeps_one_path(func, &plan), step_offered);
     if func.outputs.len() >= 2 && registry.is_composed_tuple_sub(&key, crate::ir::Lang::Rust) {
         inline_into_composer(&mut o, func);
     }
@@ -734,32 +735,26 @@ pub const STREAM_FMA_MIN_SITES: usize = 3;
 /// `peek` stays single-path: a peek frame can fuse arithmetic whose result it
 /// never returns (SAR's next stop), so its fused-site count says nothing about
 /// what dispatch would save.
-fn fma_dispatch_stream(o: &mut String, func: &FuncDef, open_keeps_one_path: bool, offered: bool) {
+fn fma_dispatch_stream(o: &mut String, func: &FuncDef, open_keeps_one_path: bool, step_offered: bool) {
     if !fma::EMIT_FMA {
         return;
     }
     if !open_keeps_one_path {
         fma_dispatch_open(o, func);
     }
-    if offered || peek_keeps_rare_arm(o, func) {
-        let (line, end) = method_at(o, "    pub fn peek(").unwrap_or_else(|| panic!("{}: no `peek`", func.name));
-        if !has_loop(&o[line..end]) {
+    let (line, end) = method_at(o, "    pub fn peek(").unwrap_or_else(|| panic!("{}: no `peek`", func.name));
+    if !has_loop(&o[line..end]) {
+        mark_inline(o, line);
+    }
+    let step = method_at(o, &format!("    fn {}_step_impl(", snake(func)));
+    let Some((line, _)) = step.filter(|&(line, end)| step_pays_for_dispatch(&o[line..end])) else {
+        if let Some((line, _)) = step.filter(|&(line, end)| step_offered && !has_loop(&o[line..end])) {
             mark_inline(o, line);
         }
-    }
-    let Some((line, end)) = method_at(o, &format!("    fn {}_step_impl(", snake(func))) else {
+        let (line, _) = method_at(o, "    pub fn update(").unwrap_or_else(|| panic!("{}: no `update`", func.name));
+        mark_inline(o, line);
         return;
     };
-    if !step_pays_for_dispatch(&o[line..end]) {
-        if offered {
-            if !has_loop(&o[line..end]) {
-                mark_inline(o, line);
-            }
-            let (line, _) = method_at(o, "    pub fn update(").unwrap_or_else(|| panic!("{}: no `update`", func.name));
-            mark_inline(o, line);
-        }
-        return;
-    }
     o.insert_str(line, "    #[inline(always)]\n");
     let Some((line, end)) = method_at(o, "    pub fn update(") else {
         panic!("{}: stream section has no `update`", func.name);
@@ -768,29 +763,16 @@ fn fma_dispatch_stream(o: &mut String, func: &FuncDef, open_keeps_one_path: bool
     o.replace_range(line..end, &trio);
 }
 
-/// Whether `peek` evaluates a branch the step marks rare: that arm alone can take
-/// it past the size rustc offers another crate unasked, which doubles its time.
-fn peek_keeps_rare_arm(o: &str, func: &FuncDef) -> bool {
-    let (Some((s, s_end)), Some((p, p_end))) =
-        (method_at(o, &format!("    fn {}_step_impl(", snake(func))), method_at(o, "    pub fn peek("))
-    else {
-        return false;
-    };
-    let step: Vec<&str> = o[s..s_end].lines().map(str::trim).collect();
-    step.windows(2).any(|w| {
-        w[1] == "unlikely_arm();" && w[0].starts_with("if ") && o[p..p_end].lines().any(|l| l.trim() == w[0])
-    })
-}
-
-/// `#[inline]` on the method at `line`, for the functions whose `update` leaves
-/// for a period of 1: their `update` and `peek` are past the size rustc offers
-/// another crate unasked, and the caller would then pay a call every bar and read
-/// the `Result` back from memory. A composed stream over
-/// one of them, KC, needs it on all it steps, or it runs up to 20% slower. No
-/// other function: STDDEV's `update` loses 8% to the mark.
+/// `#[inline]` on the method at `line`: past a small size rustc offers a method to
+/// another crate only when it is marked, and a call reads the `Result` back from memory.
 ///
-/// A step or a `peek` that holds a loop stays a call: compiled into the caller,
-/// the loop loses the registers it had to itself.
+/// Every `update` that is not dispatched carries it, and its step stays a call:
+/// with the step in the caller too, MAVP runs 20% slower on an Apple core. The
+/// exceptions are a composed step and, unless it loops, one beside a period-1 exit
+/// or stepped by KC, which steps such a one and runs up to 20% slower without it.
+///
+/// A `peek` holds its own copy of the step, and carries the mark unless it loops:
+/// compiled into the caller, the loop loses the registers it had to itself.
 fn mark_inline(o: &mut String, line: usize) {
     if !o[..line].ends_with("    #[inline]\n") && !o[..line].ends_with("    #[inline(always)]\n") {
         o.insert_str(line, "    #[inline]\n");
@@ -1769,14 +1751,28 @@ impl StateSplit {
 
     /// The members of the aarch64 declaration of the struct `sp` names: the
     /// lead, the constants, each carried real alone, then the echoes, every
-    /// group in declaration order. `None` where the reals form one group, which
-    /// one declaration lays out as well for every target.
+    /// group in declaration order, but the constants one [`StepAccess::recurrence`]
+    /// store reads side by side: with those of two averages interleaved, LLVM runs
+    /// both as one vector, and APO's next bar waits for the slower lane. `None`
+    /// where the reals form one group, which one declaration lays out as well for
+    /// every target.
     fn aarch64_order(&self, func: &FuncDef) -> Option<Vec<(String, String)>> {
         let (reals, rest): (Vec<_>, Vec<_>) = self.members.iter().cloned().partition(|(_, t)| is_real(t));
         let (lead, reals): (Vec<_>, Vec<_>) = reals.into_iter().partition(|(n, _)| self.lead.contains(n));
         assert_eq!(lead.len(), self.lead.len(), "{}: a lead field the state does not declare: {:?}", func.name, self.lead);
         let of = |role: RealRole| -> Vec<(String, String)> { reals.iter().filter(|(n, t)| self.role(n, t) == role).cloned().collect() };
-        let mut groups = vec![lead, of(RealRole::Constant)];
+        let mut constants = of(RealRole::Constant);
+        let first: Vec<(String, usize)> = constants
+            .iter()
+            .enumerate()
+            .map(|(k, (n, _))| {
+                let own = self.access.recurrence.get(n);
+                let with = constants.iter().position(|(m, _)| own.is_some() && self.access.recurrence.get(m) == own);
+                (n.clone(), with.unwrap_or(k))
+            })
+            .collect();
+        constants.sort_by_key(|(n, _)| first.iter().find(|(m, _)| m == n).map(|(_, k)| *k));
+        let mut groups = vec![lead, constants];
         groups.extend(of(RealRole::Carried).into_iter().map(|r| vec![r]));
         groups.push(of(RealRole::Echo));
         (groups.iter().filter(|g| !g.is_empty()).count() > 1).then(|| aarch64_layout(&groups, &rest, &|n| self.access.stored.contains(n), &[]))
@@ -2050,12 +2046,24 @@ fn leaves_for_rare_arm(o: &str, func: &FuncDef) -> bool {
     o.contains(&format!("    fn {}_rare_step_impl(", snake(func)))
 }
 
-/// Gives the functions whose `update` leaves for a period of 1 the shorter test
-/// of their bars, `peek` too unless it loops. No other function: each gains or
-/// loses with the registers it is given, and DONCHIAN's `update` loses 18%.
-/// KAMA's `peek` keeps the long one by measurement: 12% on an Apple core.
-fn shorten_bar_check(o: &mut String, func: &FuncDef) {
-    if !leaves_for_rare_arm(o, func) {
+/// Whether a bar's output comes from two or more of its own values and nothing else:
+/// `peek` then reads nothing from the handle.
+fn is_bar_formula(o: &str, func: &FuncDef) -> bool {
+    let (line, end) = method_at(o, "    pub fn peek(").unwrap_or_else(|| panic!("{}: no `peek`", func.name));
+    let body = o[line..end].split_once('\n').expect("a method has a body").1;
+    let reads_handle = body.lines().any(|l| !l.trim_start().starts_with("//") && l.contains("self."));
+    streaming::input_array_names(func).len() >= 2 && !reads_handle && !has_loop(body)
+}
+
+/// Gives the shorter test of their bars to the functions whose `update` leaves for
+/// a period of 1, `peek` too unless it loops, to KC and all it steps, and to the
+/// formulas of one bar, where the test is most of the call. KC and what it steps test
+/// the same bar: spelled two ways, the compiler keeps both tests. No other function:
+/// each gains or loses with the registers it is given, and on an Apple core GATOR's
+/// `peek` loses 25%. KAMA's `peek` keeps the long one by measurement: 12% on an
+/// Apple core.
+fn shorten_bar_check(o: &mut String, func: &FuncDef, near_exit: bool) {
+    if !leaves_for_rare_arm(o, func) && !near_exit && !is_bar_formula(o, func) {
         return;
     }
     for sig in ["    pub fn update(", "    pub fn peek("] {
@@ -5183,6 +5191,10 @@ fn emit_dispatch(
         let _ = writeln!(frame, "            }}");
     }
     let _ = writeln!(frame, "            match &sp.sub {{");
+    // Inlined here, a large callee's peek makes every other type's peek save its registers.
+    let peek_of = |callee: &str| {
+        if boxed(callee) { format!("Self::peek_{}(sub, {bar_args})", common::snake_words(callee)) } else { format!("sub.peek({bar_args})") }
+    };
     if let Some(idp) = &dp.identity {
         let mut ident = String::new();
         for (out, inp) in &idp.pairs {
@@ -5200,14 +5212,15 @@ fn emit_dispatch(
             };
             let _ = writeln!(
                 frame,
-                "                {sub_enum}::{variant}(sub) => {{ {} = sub.peek({bar_args})?; }}",
-                outputs[k]
+                "                {sub_enum}::{variant}(sub) => {{ {} = {}?; }}",
+                outputs[k],
+                peek_of(&arm.callee)
             );
         } else {
             // The callee answers a tuple; the arm's OutSlot map says which
             // component lands where, and which the dispatch drops.
             let _ = writeln!(frame, "                {sub_enum}::{variant}(sub) => {{");
-            let _ = writeln!(frame, "                    let subValue = sub.peek({bar_args})?;");
+            let _ = writeln!(frame, "                    let subValue = {}?;", peek_of(&arm.callee));
             for (i, slot) in arm.out_map.iter().enumerate() {
                 if let streaming::OutSlot::Forward(k) = slot {
                     let _ = writeln!(frame, "                    {} = subValue.{i};", outputs[*k]);
@@ -5488,6 +5501,16 @@ fn emit_dispatch(
 
     let at = o.len();
     emit_update_and_peek(o, func, &split, true, dispatch_frame.as_deref(), None);
+    let bars = inputs.iter().map(|i| format!("{i}: f64")).collect::<Vec<_>>().join(", ");
+    for arm in dp.arms.iter().filter(|a| a.supported && boxed(&a.callee)) {
+        let value = if arm.out_map.len() == 1 { "f64".to_string() } else { format!("({})", vec!["f64"; arm.out_map.len()].join(", ")) };
+        let _ = writeln!(
+            o,
+            "impl {handle} {{\n    #[inline(never)]\n    fn peek_{}(sub: &{}, {bars}) -> Result<{value}, RetCode> {{\n        sub.peek({bar_args})\n    }}\n}}\n",
+            common::snake_words(&arm.callee),
+            callee_stream_type(&arm.callee)
+        );
+    }
     let peek = at + o[at..].find("    pub fn peek(").expect("the dispatcher's peek");
     let first = finite_bar_check(func, "        ");
     let tested = peek + o[peek..].find(&first).expect("peek's bar test");
