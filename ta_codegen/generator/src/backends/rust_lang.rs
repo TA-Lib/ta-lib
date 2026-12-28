@@ -4497,8 +4497,8 @@ impl StatementEmitter for RustStmt<'_, '_> {
         if contains_alloc_err_return(then_body) {
             return String::new();
         }
-        // Not in a loop: LLVM already makes one select of the `if` there, with a
-        // shorter chain than two picks.
+        // Handle fields only: in a batch loop LLVM compiles the `if` without a
+        // branch, on a shorter chain than the macro's.
         if let Some((max, args)) = super::select_rule::released_clamp(condition, then_body, else_body, false) {
             if cond_comments.is_empty() && !unlikely && args.iter().all(|e| expr_is_float_typed_ctx(e, Some(self.ctx))) {
                 let target = render_assign_target(args[1], self.ctx, self.opt_real_params, self.registry, self.helpers);
