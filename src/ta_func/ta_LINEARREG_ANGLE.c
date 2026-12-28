@@ -415,7 +415,7 @@ static void TA_LINEARREG_ANGLE_StepImpl( struct TA_LINEARREG_ANGLE_Stream *sp, d
    double weightedTrailing;
 
    sp->x_inReal[sp->today & sp->xMask] = inReal;
-   weightedTrailing = (double)sp->optInTimePeriod * sp->trailingValue;
+   weightedTrailing = TA_INT_TO_REAL(sp->optInTimePeriod) * sp->trailingValue;
    sp->SumXY = sp->SumXY + sp->SumY - weightedTrailing;
    sp->SumY = sp->SumY - sp->trailingValue + sp->x_inReal[sp->today & sp->xMask];
    sp->sumAbs = sp->sumAbs - fabs(sp->trailingValue) + fabs(sp->x_inReal[sp->today & sp->xMask]);
@@ -485,7 +485,7 @@ static void TA_LINEARREG_ANGLE_StepImpl( struct TA_LINEARREG_ANGLE_Stream *sp, d
       sp->SumY = 0;
       sp->SumXY = 0;
       sp->sumAbs = 0;
-      tempValue2 = (double)sp->lookbackTotal;
+      tempValue2 = TA_INT_TO_REAL(sp->lookbackTotal);
       for( sp->j = windowStart; sp->j <= sp->today; sp->j += 1 )
       {
          tempValue1 = sp->x_inReal[sp->j & sp->xMask];
@@ -495,7 +495,7 @@ static void TA_LINEARREG_ANGLE_StepImpl( struct TA_LINEARREG_ANGLE_Stream *sp, d
          tempValue2 -= 1.0;
       }
    }
-   m = (sp->optInTimePeriod * sp->SumXY - sp->SumX * sp->SumY) / sp->Divisor;
+   m = (TA_INT_TO_REAL(sp->optInTimePeriod) * sp->SumXY - sp->SumX * sp->SumY) / sp->Divisor;
    sp->trailingValue = sp->x_inReal[sp->trailingIdx & sp->xMask];
    sp->trailingIdx += 1;
    *outReal= atan(m) * (180.0 / 3.141592653589793);
@@ -843,7 +843,7 @@ TA_LIB_API TA_RetCode TA_LINEARREG_ANGLE_Peek( const TA_LINEARREG_ANGLE_Stream *
    x_inReal = sp->x_inReal;
    pkSlot0 = sp->today & sp->xMask;
    pkVal0 = inReal;
-   weightedTrailing = (double)sp->optInTimePeriod * trailingValue;
+   weightedTrailing = TA_INT_TO_REAL(sp->optInTimePeriod) * trailingValue;
    SumXY = SumXY + SumY - weightedTrailing;
    SumY = SumY - trailingValue + pkVal0;
    sumAbs = sumAbs - fabs(trailingValue) + fabs(pkVal0);
@@ -913,7 +913,7 @@ TA_LIB_API TA_RetCode TA_LINEARREG_ANGLE_Peek( const TA_LINEARREG_ANGLE_Stream *
       SumY = 0;
       SumXY = 0;
       sumAbs = 0;
-      tempValue2 = (double)sp->lookbackTotal;
+      tempValue2 = TA_INT_TO_REAL(sp->lookbackTotal);
       for( j = windowStart; j <= sp->today; j += 1 )
       {
          tempValue1 = ((j & sp->xMask) != pkSlot0) ? x_inReal[j & sp->xMask] : pkVal0;
@@ -923,7 +923,7 @@ TA_LIB_API TA_RetCode TA_LINEARREG_ANGLE_Peek( const TA_LINEARREG_ANGLE_Stream *
          tempValue2 -= 1.0;
       }
    }
-   m = (sp->optInTimePeriod * SumXY - sp->SumX * SumY) / sp->Divisor;
+   m = (TA_INT_TO_REAL(sp->optInTimePeriod) * SumXY - sp->SumX * SumY) / sp->Divisor;
    trailingValue = ((trailingIdx & sp->xMask) != pkSlot0) ? x_inReal[trailingIdx & sp->xMask] : pkVal0;
    trailingIdx += 1;
    *outReal= atan(m) * (180.0 / 3.141592653589793);

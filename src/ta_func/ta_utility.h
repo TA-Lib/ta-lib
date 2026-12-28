@@ -583,6 +583,25 @@ static inline unsigned long long taBitsOf( double v )
 #define TA_CANDLEGAPUP(IDX2,IDX1)       ( inLow[IDX2] > inHigh[IDX1] )
 #define TA_CANDLEGAPDOWN(IDX2,IDX1)     ( inHigh[IDX2] < inLow[IDX1] )
 
+/* An int as a double. clang often converts into a register it has not cleared,
+ * and the call then waits for whatever wrote that register last. Only for a step
+ * where that was measured: elsewhere clang's own conversion is the faster one.
+ */
+#if defined(__clang__) && defined(__x86_64__) && !defined(__arm64ec__)
+static __inline__ __attribute__((always_inline)) double TA_INT_TO_REAL( int n )
+{
+   double d;
+   #ifdef __AVX__
+   __asm__( "vxorps {%0, %0, %0|%0, %0, %0}\n\tvcvtsi2sd {%1, %0, %0|%0, %0, %1}" : "=x"(d) : "r"(n) );
+   #else
+   __asm__( "xorps {%0, %0|%0, %0}\n\tcvtsi2sd {%1, %0|%0, %1}" : "=x"(d) : "r"(n) );
+   #endif
+   return d;
+}
+#else
+   #define TA_INT_TO_REAL(n) ((double)(n))
+#endif
+
 /* Scalar-argument candle macros for the generated streaming API.
  * These MUST mirror TA_CANDLERANGE/TA_CANDLEAVERAGE above exactly (same
  * operations in the same order) with the bar's OHLC supplied as scalar

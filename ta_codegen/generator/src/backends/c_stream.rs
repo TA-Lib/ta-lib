@@ -1321,7 +1321,55 @@ pub fn generate(
         o = countdown::c(&o, &uname(func), lag.as_ref());
     }
 
-    o
+    without_waits(&uname(func), o)
+}
+
+/// The functions whose step was measured to wait on a conversion with clang on
+/// x86-64. Time one before adding it: most lose by it.
+const WAITING: [&str; 6] = ["DOSC", "FOSC", "LINEARREG", "LINEARREG_ANGLE", "LINEARREG_INTERCEPT", "TSF"];
+
+fn without_waits(name: &str, text: String) -> String {
+    if !WAITING.contains(&name) {
+        return text;
+    }
+    let converted = convert_periods(&text);
+    assert_ne!(converted, text, "TA_{name}: no period to convert");
+    converted
+}
+
+/// `text` with the `int` periods a step scales a real by converted through
+/// `TA_INT_TO_REAL`: the same value, and but for clang on x86-64 the same machine
+/// code. Without a cast, only where it multiplies a name declared `double`.
+fn convert_periods(text: &str) -> String {
+    let re = |p: &str| regex::Regex::new(p).expect("a valid pattern");
+    let declared = |text: &str, ty: &str| -> BTreeSet<String> { re(&format!(r"\b{ty} (\w+)")).captures_iter(text).map(|c| c[1].to_string()).collect() };
+    let (reals, ints) = (declared(text, "double"), declared(text, "int"));
+    let real = |name: &str| reals.contains(name) && !ints.contains(name);
+    let fields = re(r"(?ms)^struct TA_\w+_Stream \{.*?^\}").find(text).map_or(BTreeSet::new(), |s| declared(s.as_str(), "int"));
+    let period = |name: &str| (name.ends_with("Period") || name == "lookbackTotal") && fields.contains(name) && !reals.contains(name);
+
+    let hot = re(r"(?ms)^(?:static )?[\w ]*\bTA_[A-Z0-9_]+_(?:Step|Update|Peek|RunEvents)\w*\([^;{]*\)\s*^\{.*?^\}");
+    let cast = re(r"\(double\)(?:sp->(\w+)|\(sp->(\w+) [-+] \d+\))");
+    let scales = re(r"([=(+-] ?)sp->(\w+) \* ((?:sp->)?(\w+))");
+    hot.replace_all(text, |f: &regex::Captures| {
+        let o = cast.replace_all(&f[0], |c: &regex::Captures| {
+            if !period(c.get(1).or(c.get(2)).unwrap().as_str()) {
+                return c[0].to_string();
+            }
+            let x = &c[0]["(double)".len()..];
+            format!("TA_INT_TO_REAL({})", x.strip_prefix('(').and_then(|x| x.strip_suffix(')')).unwrap_or(x))
+        });
+        scales
+            .replace_all(&o, |c: &regex::Captures| {
+                if period(&c[2]) && real(&c[4]) {
+                    format!("{}TA_INT_TO_REAL(sp->{}) * {}", &c[1], &c[2], &c[3])
+                } else {
+                    c[0].to_string()
+                }
+            })
+            .into_owned()
+    })
+    .into_owned()
 }
 
 /// `TA_<CALLEE>` or `TA_<N>_ARM`: the stream an arm runs.
@@ -6941,6 +6989,36 @@ mod tests {
         ];
         for (case, (out, input)) in kept {
             assert_eq!(format!("{out:?}"), format!("{input:?}"), "{case}: rewritten");
+        }
+    }
+
+    #[test]
+    fn a_step_converts_only_its_int_periods() {
+        let text = |step: &str| {
+            format!(
+                "struct TA_X_Stream {{\n   int optInTimePeriod;\n   double smoothPeriod;\n   double sum;\n}};\n\n\
+                 static void TA_X_StepImpl( struct TA_X_Stream *sp, double inReal )\n{{\n   int count;\n   {step}\n}}\n\n\
+                 TA_RetCode TA_X_Open( struct TA_X_Stream *sp )\n{{\n   int smoothPeriod;\n   x = inReal / (double)sp->optInTimePeriod;\n}}\n"
+            )
+        };
+        for (step, want) in [
+            ("x = (double)count / (double)sp->optInTimePeriod;", "x = (double)count / TA_INT_TO_REAL(sp->optInTimePeriod);"),
+            ("x *= (double)(sp->optInTimePeriod - 1);", "x *= TA_INT_TO_REAL(sp->optInTimePeriod - 1);"),
+            ("x = (sp->optInTimePeriod * sp->sum - y);", "x = (TA_INT_TO_REAL(sp->optInTimePeriod) * sp->sum - y);"),
+        ] {
+            assert_eq!(super::convert_periods(&text(step)), text(want));
+        }
+        for kept in [
+            "n = 32 * sp->optInTimePeriod;",
+            "x = 100.0 * (count / sp->optInTimePeriod);",
+            "n = sp->optInTimePeriod * count;",
+            "n = sp->optInTimePeriod * sp->optInTimePeriod;",
+            "x = count / sp->optInTimePeriod * inReal;",
+            "x = inReal / sp->smoothPeriod;",
+            "x = sp->smoothPeriod * inReal;",
+            "x = inReal / (double)sp->smoothPeriod;",
+        ] {
+            assert_eq!(super::convert_periods(&text(kept)), text(kept));
         }
     }
 }

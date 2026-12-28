@@ -1071,8 +1071,8 @@ static TA_FMA_STEP_INLINE void TA_DOSC_StepImpl( struct TA_DOSC_Stream *sp, doub
    tempValue1 = inReal;
    tempValue2 = tempValue1 - sp->prevValue;
    sp->prevValue = tempValue1;
-   sp->prevLoss *= (double)(sp->optInTimePeriod - 1);
-   sp->prevGain *= (double)(sp->optInTimePeriod - 1);
+   sp->prevLoss *= TA_INT_TO_REAL(sp->optInTimePeriod - 1);
+   sp->prevGain *= TA_INT_TO_REAL(sp->optInTimePeriod - 1);
    gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
    sp->prevGain += gainDelta;
    sp->prevLoss += gainDelta - tempValue2;
@@ -1091,7 +1091,7 @@ static TA_FMA_STEP_INLINE void TA_DOSC_StepImpl( struct TA_DOSC_Stream *sp, doub
    sp->cb_dsBuffer[sp->dsBuffer_Idx] = ema2;
    signalSum = sp->sumSignal + (ema2 - sp->trailingDS);
    sp->sumSignal = signalSum;
-   *outReal= ema2 - signalSum / (double)sp->optInSignalPeriod;
+   *outReal= ema2 - signalSum / TA_INT_TO_REAL(sp->optInSignalPeriod);
    sp->dsBuffer_Idx = sp->dsBuffer_Idx + 1;
    if( sp->dsBuffer_Idx > sp->maxIdx_dsBuffer )
    {
@@ -1646,8 +1646,8 @@ TA_LIB_API TA_RetCode TA_DOSC_Peek( const TA_DOSC_Stream *stream, double inReal,
    tempValue1 = inReal;
    tempValue2 = tempValue1 - prevValue;
    prevValue = tempValue1;
-   prevLoss *= (double)(sp->optInTimePeriod - 1);
-   prevGain *= (double)(sp->optInTimePeriod - 1);
+   prevLoss *= TA_INT_TO_REAL(sp->optInTimePeriod - 1);
+   prevGain *= TA_INT_TO_REAL(sp->optInTimePeriod - 1);
    gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
    prevGain += gainDelta;
    prevLoss += gainDelta - tempValue2;
@@ -1665,7 +1665,7 @@ TA_LIB_API TA_RetCode TA_DOSC_Peek( const TA_DOSC_Stream *stream, double inReal,
    ema2 = fma(sp->beta2, ema2, sp->k2 * ema1);
    signalSum = sumSignal + (ema2 - sp->trailingDS);
    sumSignal = signalSum;
-   *outReal= ema2 - signalSum / (double)sp->optInSignalPeriod;
+   *outReal= ema2 - signalSum / TA_INT_TO_REAL(sp->optInSignalPeriod);
    return TA_SUCCESS;
 }
 

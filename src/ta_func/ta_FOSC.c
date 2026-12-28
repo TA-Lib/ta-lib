@@ -371,7 +371,7 @@ static TA_FMA_STEP_INLINE void TA_FOSC_StepImpl( struct TA_FOSC_Stream *sp, doub
    double weightedTrailing;
 
    sp->x_inReal[sp->today & sp->xMask] = inReal;
-   weightedTrailing = (double)sp->optInTimePeriod * sp->trailingValue;
+   weightedTrailing = TA_INT_TO_REAL(sp->optInTimePeriod) * sp->trailingValue;
    sp->SumXY = sp->SumXY + sp->SumY - weightedTrailing;
    sp->SumY = sp->SumY - sp->trailingValue + sp->x_inReal[(sp->today - 1) & sp->xMask];
    sp->sumAbs = sp->sumAbs - fabs(sp->trailingValue) + fabs(sp->x_inReal[(sp->today - 1) & sp->xMask]);
@@ -383,7 +383,7 @@ static TA_FMA_STEP_INLINE void TA_FOSC_StepImpl( struct TA_FOSC_Stream *sp, doub
       sp->SumY = 0;
       sp->SumXY = 0;
       sp->sumAbs = 0;
-      tempValue2 = (double)(sp->optInTimePeriod - 1);
+      tempValue2 = TA_INT_TO_REAL(sp->optInTimePeriod - 1);
       for( sp->j = windowStart; sp->j < sp->today; sp->j += 1 )
       {
          tempValue1 = sp->x_inReal[sp->j & sp->xMask];
@@ -393,14 +393,14 @@ static TA_FMA_STEP_INLINE void TA_FOSC_StepImpl( struct TA_FOSC_Stream *sp, doub
          tempValue2 -= 1.0;
       }
    }
-   m = (sp->optInTimePeriod * sp->SumXY - sp->SumX * sp->SumY) / sp->Divisor;
-   b = (sp->SumY - m * sp->SumX) / (double)sp->optInTimePeriod;
+   m = (TA_INT_TO_REAL(sp->optInTimePeriod) * sp->SumXY - sp->SumX * sp->SumY) / sp->Divisor;
+   b = (sp->SumY - m * sp->SumX) / TA_INT_TO_REAL(sp->optInTimePeriod);
    sp->trailingValue = sp->x_inReal[sp->trailingIdx & sp->xMask];
    sp->trailingIdx += 1;
    closeValue = sp->x_inReal[sp->today & sp->xMask];
    if( closeValue != 0.0 )
    {
-      *outReal= 100.0 * (closeValue - (fma(m, (double)sp->optInTimePeriod, b))) / closeValue;
+      *outReal= 100.0 * (closeValue - (fma(m, TA_INT_TO_REAL(sp->optInTimePeriod), b))) / closeValue;
    } else 
    {
       *outReal= 0.0;
@@ -699,7 +699,7 @@ TA_LIB_API TA_RetCode TA_FOSC_Peek( const TA_FOSC_Stream *stream, double inReal,
    x_inReal = sp->x_inReal;
    pkSlot0 = sp->today & sp->xMask;
    pkVal0 = inReal;
-   weightedTrailing = (double)sp->optInTimePeriod * trailingValue;
+   weightedTrailing = TA_INT_TO_REAL(sp->optInTimePeriod) * trailingValue;
    SumXY = SumXY + SumY - weightedTrailing;
    SumY = SumY - trailingValue + ((((sp->today - 1) & sp->xMask) != pkSlot0) ? x_inReal[(sp->today - 1) & sp->xMask] : pkVal0);
    sumAbs = sumAbs - fabs(trailingValue) + fabs((((sp->today - 1) & sp->xMask) != pkSlot0) ? x_inReal[(sp->today - 1) & sp->xMask] : pkVal0);
@@ -711,7 +711,7 @@ TA_LIB_API TA_RetCode TA_FOSC_Peek( const TA_FOSC_Stream *stream, double inReal,
       SumY = 0;
       SumXY = 0;
       sumAbs = 0;
-      tempValue2 = (double)(sp->optInTimePeriod - 1);
+      tempValue2 = TA_INT_TO_REAL(sp->optInTimePeriod - 1);
       for( j = windowStart; j < sp->today; j += 1 )
       {
          tempValue1 = ((j & sp->xMask) != pkSlot0) ? x_inReal[j & sp->xMask] : pkVal0;
@@ -721,14 +721,14 @@ TA_LIB_API TA_RetCode TA_FOSC_Peek( const TA_FOSC_Stream *stream, double inReal,
          tempValue2 -= 1.0;
       }
    }
-   m = (sp->optInTimePeriod * SumXY - sp->SumX * SumY) / sp->Divisor;
-   b = (SumY - m * sp->SumX) / (double)sp->optInTimePeriod;
+   m = (TA_INT_TO_REAL(sp->optInTimePeriod) * SumXY - sp->SumX * SumY) / sp->Divisor;
+   b = (SumY - m * sp->SumX) / TA_INT_TO_REAL(sp->optInTimePeriod);
    trailingValue = ((trailingIdx & sp->xMask) != pkSlot0) ? x_inReal[trailingIdx & sp->xMask] : pkVal0;
    trailingIdx += 1;
    closeValue = pkVal0;
    if( closeValue != 0.0 )
    {
-      *outReal= 100.0 * (closeValue - (fma(m, (double)sp->optInTimePeriod, b))) / closeValue;
+      *outReal= 100.0 * (closeValue - (fma(m, TA_INT_TO_REAL(sp->optInTimePeriod), b))) / closeValue;
    } else 
    {
       *outReal= 0.0;

@@ -41,6 +41,9 @@ Batch calls, with factors measured in C:
 Rust streams, built as a dependency with cargo's default release profile:
 - `update` is at least 10% faster for about a third of the functions, `peek` for about a quarter (#777)
 
+Stream calls, in C built with clang for x86-64: LINEARREG_ANGLE update ~1.6x. With AVX2 also DOSC
+peek ~4x, LINEARREG and TSF update ~2.5x. (#778)
+
 ### Numerical Changes
 Values move in the last digits, from floating-point re-ordering (#692):
 - WMA
