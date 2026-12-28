@@ -165,6 +165,19 @@ public partial class Core
       }
       held = emaBeta * prevMA;
       backMA = emaBeta * 0.0;
+      while( today < startIdx ) {
+         tempReal = (inClose[today] - prevClose) * inVolume[today];
+         prevClose = inClose[today];
+         tempK = emaK * tempReal;
+         backMA = Math.FusedMultiplyAdd(emaBeta2, backMA, held + tempK);
+         held = emaBackK * tempReal;
+         tempReal = (inClose[today + 1] - prevClose) * inVolume[today + 1];
+         prevClose = inClose[today + 1];
+         tempK = emaK * tempReal;
+         prevMA = Math.FusedMultiplyAdd(emaBeta2, prevMA, held + tempK);
+         held = emaBackK * tempReal;
+         today = today + 2;
+      }
       while( today <= startIdx ) {
          tempReal = (inClose[today] - prevClose) * inVolume[today];
          prevClose = inClose[today];
@@ -296,6 +309,19 @@ public partial class Core
       }
       held = emaBeta * prevMA;
       backMA = emaBeta * 0.0;
+      while( today < startIdx ) {
+         tempReal = ((double)inClose[today] - prevClose) * (double)inVolume[today];
+         prevClose = (double)inClose[today];
+         tempK = emaK * tempReal;
+         backMA = Math.FusedMultiplyAdd(emaBeta2, backMA, held + tempK);
+         held = emaBackK * tempReal;
+         tempReal = ((double)inClose[today + 1] - prevClose) * (double)inVolume[today + 1];
+         prevClose = (double)inClose[today + 1];
+         tempK = emaK * tempReal;
+         prevMA = Math.FusedMultiplyAdd(emaBeta2, prevMA, held + tempK);
+         held = emaBackK * tempReal;
+         today = today + 2;
+      }
       while( today <= startIdx ) {
          tempReal = ((double)inClose[today] - prevClose) * (double)inVolume[today];
          prevClose = (double)inClose[today];

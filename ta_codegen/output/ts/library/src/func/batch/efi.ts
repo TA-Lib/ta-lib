@@ -27,7 +27,7 @@ import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.t
 import { PARAM_RANGES, efiLookbackPositional, efiOptionsOf } from '../shared/efi.ts';
 import type { EfiOptions, EfiResult, efiLookback } from '../shared/efi.ts';
 
-/* Using efi_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
+/* Using efi_ALT2 for TA_ALT={BATCH,TS} */
 
 /** @internal */
 export function efiImpl(

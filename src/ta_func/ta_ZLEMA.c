@@ -147,6 +147,19 @@ TA_LIB_API TA_RetCode TA_ZLEMA( int    startIdx,
    }
    held = emaBeta * prevMA;
    backMA = emaBeta * 0.0;
+   while( today < startIdx )
+   {
+      tempReal = 2.0 * inReal[today] - inReal[trailingIdx];
+      tempK = emaK * tempReal;
+      backMA = fma(emaBeta2, backMA, held + tempK);
+      held = emaBackK * tempReal;
+      tempReal = 2.0 * inReal[today + 1] - inReal[trailingIdx + 1];
+      tempK = emaK * tempReal;
+      prevMA = fma(emaBeta2, prevMA, held + tempK);
+      held = emaBackK * tempReal;
+      today += 2;
+      trailingIdx += 2;
+   }
    while( today <= startIdx )
    {
       tempReal = 2.0 * inReal[today] - inReal[trailingIdx];
@@ -283,6 +296,19 @@ TA_RetCode TA_S_ZLEMA( int    startIdx,
    }
    held = emaBeta * prevMA;
    backMA = emaBeta * 0.0;
+   while( today < startIdx )
+   {
+      tempReal = 2.0 * (double)inReal[today] - (double)inReal[trailingIdx];
+      tempK = emaK * tempReal;
+      backMA = fma(emaBeta2, backMA, held + tempK);
+      held = emaBackK * tempReal;
+      tempReal = 2.0 * (double)inReal[today + 1] - (double)inReal[trailingIdx + 1];
+      tempK = emaK * tempReal;
+      prevMA = fma(emaBeta2, prevMA, held + tempK);
+      held = emaBackK * tempReal;
+      today += 2;
+      trailingIdx += 2;
+   }
    while( today <= startIdx )
    {
       tempReal = 2.0 * (double)inReal[today] - (double)inReal[trailingIdx];

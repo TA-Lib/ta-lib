@@ -152,6 +152,20 @@ TA_LIB_API TA_RetCode TA_EFI( int    startIdx,
    }
    held = emaBeta * prevMA;
    backMA = emaBeta * 0.0;
+   while( today < startIdx )
+   {
+      tempReal = (inClose[today] - prevClose) * inVolume[today];
+      prevClose = inClose[today];
+      tempK = emaK * tempReal;
+      backMA = fma(emaBeta2, backMA, held + tempK);
+      held = emaBackK * tempReal;
+      tempReal = (inClose[today + 1] - prevClose) * inVolume[today + 1];
+      prevClose = inClose[today + 1];
+      tempK = emaK * tempReal;
+      prevMA = fma(emaBeta2, prevMA, held + tempK);
+      held = emaBackK * tempReal;
+      today = today + 2;
+   }
    while( today <= startIdx )
    {
       tempReal = (inClose[today] - prevClose) * inVolume[today];
@@ -298,6 +312,20 @@ TA_RetCode TA_S_EFI( int    startIdx,
    }
    held = emaBeta * prevMA;
    backMA = emaBeta * 0.0;
+   while( today < startIdx )
+   {
+      tempReal = ((double)inClose[today] - prevClose) * (double)inVolume[today];
+      prevClose = (double)inClose[today];
+      tempK = emaK * tempReal;
+      backMA = fma(emaBeta2, backMA, held + tempK);
+      held = emaBackK * tempReal;
+      tempReal = ((double)inClose[today + 1] - prevClose) * (double)inVolume[today + 1];
+      prevClose = (double)inClose[today + 1];
+      tempK = emaK * tempReal;
+      prevMA = fma(emaBeta2, prevMA, held + tempK);
+      held = emaBackK * tempReal;
+      today = today + 2;
+   }
    while( today <= startIdx )
    {
       tempReal = ((double)inClose[today] - prevClose) * (double)inVolume[today];

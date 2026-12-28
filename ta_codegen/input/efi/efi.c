@@ -255,6 +255,147 @@ TA_RetCode efi_ALT1(int startIdx, int endIdx,
    held   = emaBeta * prevMA;
    backMA = emaBeta * 0.0;
 
+   while( today < startIdx )
+   {
+      tempReal = (inClose[today] - prevClose) * inVolume[today];
+      prevClose = inClose[today];
+      tempK = emaK * tempReal;
+      backMA = emaBeta2 * backMA + (held + tempK);
+      held = emaBackK * tempReal;
+      tempReal = (inClose[today+1] - prevClose) * inVolume[today+1];
+      prevClose = inClose[today+1];
+      tempK = emaK * tempReal;
+      prevMA = emaBeta2 * prevMA + (held + tempK);
+      held = emaBackK * tempReal;
+      today = today + 2;
+   }
+   while( today <= startIdx )
+   {
+      tempReal = (inClose[today] - prevClose) * inVolume[today];
+      prevClose = inClose[today];
+      tempK = emaK * tempReal;
+      newMA = held + tempK;
+      held = emaBackK * tempReal;
+      newMA = emaBeta2 * backMA + newMA;
+      backMA = prevMA;
+      prevMA = newMA;
+      today = today + 1;
+   }
+
+   outReal[0] = prevMA;
+   outIdx = 1;
+
+   while( today < endIdx )
+   {
+      tempReal = (inClose[today] - prevClose) * inVolume[today];
+      prevClose = inClose[today];
+      tempK = emaK * tempReal;
+      backMA = emaBeta2 * backMA + (held + tempK);
+      held = emaBackK * tempReal;
+      tempReal = (inClose[today+1] - prevClose) * inVolume[today+1];
+      prevClose = inClose[today+1];
+      tempK = emaK * tempReal;
+      prevMA = emaBeta2 * prevMA + (held + tempK);
+      held = emaBackK * tempReal;
+      outReal[outIdx] = backMA;
+      outReal[outIdx+1] = prevMA;
+      outIdx = outIdx + 2;
+      today = today + 2;
+   }
+   if( today <= endIdx )
+   {
+      tempReal = (inClose[today] - prevClose) * inVolume[today];
+      tempK = emaK * tempReal;
+      backMA = emaBeta2 * backMA + (held + tempK);
+      outReal[outIdx] = backMA;
+      outIdx = outIdx + 1;
+   }
+
+   *outNBElement = outIdx;
+
+   return TA_SUCCESS;
+}
+
+/* PRAGMA TA_ALT={BATCH,TS} V8 gains nothing from pairs before the first output, and can make slower code of the loop after them */
+/* PRAGMA TA_ALT={BATCH,GO} pairs before the first output slow the output loop on x86-64, from bar 0 too */
+/* PRAGMA TA_ALT={BATCH,JAVA} pairs before the first output slow the output loop on x86-64, from bar 0 too */
+TA_RetCode efi_ALT2(int startIdx, int endIdx,
+   const double inClose[],
+   const double inVolume[],
+   int optInTimePeriod,
+   int *outBegIdx, int *outNBElement,
+   double outReal[])
+{
+   double prevMA, emaBeta2, backMA, emaK, held, emaBackK;
+   double emaBeta, tempReal, tempK, newMA, prevClose, force;
+   int i, today, outIdx, lookbackTotal;
+
+   lookbackTotal = efi_lookback( optInTimePeriod );
+
+   if( startIdx < lookbackTotal )
+      startIdx = lookbackTotal;
+
+   if( startIdx > endIdx )
+   {
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return TA_SUCCESS;
+   }
+
+   if( optInTimePeriod == 1 )
+   {
+      *outBegIdx = startIdx;
+      outIdx = 0;
+      today = startIdx;
+      prevClose = inClose[today-1];
+      while( today <= endIdx )
+      {
+         force = (inClose[today] - prevClose) * inVolume[today];
+         prevClose = inClose[today];
+         outReal[outIdx] = force;
+         outIdx = outIdx + 1;
+         today = today + 1;
+      }
+      *outNBElement = outIdx;
+      return TA_SUCCESS;
+   }
+
+   emaBeta  = ((double)(optInTimePeriod - 1)) / ((double)(optInTimePeriod + 1));
+   emaBeta2 = emaBeta * emaBeta;
+   emaBackK = 1.0 - emaBeta2;
+   emaK     = emaBackK / (1.0 + emaBeta);
+   emaBackK = emaBackK - emaK;
+
+   *outBegIdx = startIdx;
+
+   if( TA_GetEMAVariation() == TA_EMAVariation_FIRST_BAR_SEED )
+   {
+      prevClose = inClose[0];
+      force = (inClose[1] - prevClose) * inVolume[1];
+      prevClose = inClose[1];
+      prevMA = force;
+      today = 2;
+   }
+   else
+   {
+      today = startIdx - lookbackTotal + 1;
+      prevClose = inClose[today-1];
+      i = optInTimePeriod;
+      tempReal = 0.0;
+      while( i-- > 0 )
+      {
+         force = (inClose[today] - prevClose) * inVolume[today];
+         prevClose = inClose[today];
+         tempReal += force;
+         today = today + 1;
+      }
+
+      prevMA = tempReal / optInTimePeriod;
+   }
+
+   held   = emaBeta * prevMA;
+   backMA = emaBeta * 0.0;
+
    while( today <= startIdx )
    {
       tempReal = (inClose[today] - prevClose) * inVolume[today];

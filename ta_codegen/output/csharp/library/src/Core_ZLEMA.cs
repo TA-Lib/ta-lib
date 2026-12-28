@@ -8,7 +8,7 @@
 using System;
 using System.Runtime.CompilerServices;
 
-/* Using zlema_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
+/* Using zlema_ALT2 for TA_ALT={BATCH,CSHARP} */
 
 namespace TALib;
 

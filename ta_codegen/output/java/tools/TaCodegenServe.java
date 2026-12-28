@@ -114601,7 +114601,7 @@ class Core {
      *  122226 MF,CC Fix #690. Faster: each output from the one two bars back.
      */
 
-    /* Using efi_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
+    /* Using efi_ALT2 for TA_ALT={BATCH,JAVA} */
 
        /**
         * Number of leading input bars {@link Core#efi} consumes before it can
@@ -275720,7 +275720,7 @@ class Core {
      *  122226 MF,CC  Fix #690. Faster: each output from the one two bars back.
      */
 
-    /* Using zlema_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
+    /* Using zlema_ALT2 for TA_ALT={BATCH,JAVA} */
 
        /**
         * Number of leading input bars {@link Core#zlema} consumes before it can
@@ -278075,7 +278075,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "c9c9728cff6911c9";
+    static final String SPLICED_GENCODE_DIGEST = "cd4d45694cec2ac5";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

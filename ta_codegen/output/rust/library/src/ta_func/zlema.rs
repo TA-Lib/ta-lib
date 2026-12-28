@@ -209,6 +209,20 @@ impl Core {
         }
         held = emaBeta * prevMA;
         backMA = emaBeta * 0.0;
+        carry!(let backMA_c = backMA);
+        carry!(let prevMA_c = prevMA);
+        while today < startIdx {
+            tempReal = 2.0 * inReal[today] - inReal[trailingIdx];
+            tempK = emaK * tempReal;
+            backMA = fmadd!(emaBeta2, backMA @ backMA_c, held + tempK);
+            held = emaBackK * tempReal;
+            tempReal = 2.0 * inReal[today + 1] - inReal[trailingIdx + 1];
+            tempK = emaK * tempReal;
+            prevMA = fmadd!(emaBeta2, prevMA @ prevMA_c, held + tempK);
+            held = emaBackK * tempReal;
+            today += 2;
+            trailingIdx += 2;
+        }
         if today <= startIdx {
             let _wn: usize = startIdx - today + 1;
             let _w0 = &inReal[today..][.._wn];

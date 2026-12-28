@@ -28,7 +28,7 @@ import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.t
 import { PARAM_RANGES, zlemaLookbackPositional, zlemaOptionsOf } from '../shared/zlema.ts';
 import type { ZlemaOptions, ZlemaResult, zlemaLookback } from '../shared/zlema.ts';
 
-/* Using zlema_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
+/* Using zlema_ALT2 for TA_ALT={BATCH,TS} */
 
 /** @internal */
 export function zlemaImpl(

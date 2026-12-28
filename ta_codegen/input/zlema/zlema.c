@@ -226,6 +226,138 @@ TA_RetCode zlema_ALT1(int startIdx, int endIdx,
    held   = emaBeta * prevMA;
    backMA = emaBeta * 0.0;
 
+   while( today < startIdx )
+   {
+      tempReal = 2.0 * inReal[today] - inReal[trailingIdx];
+      tempK = emaK * tempReal;
+      backMA = emaBeta2 * backMA + (held + tempK);
+      held = emaBackK * tempReal;
+      tempReal = 2.0 * inReal[today+1] - inReal[trailingIdx+1];
+      tempK = emaK * tempReal;
+      prevMA = emaBeta2 * prevMA + (held + tempK);
+      held = emaBackK * tempReal;
+      today += 2;
+      trailingIdx += 2;
+   }
+   while( today <= startIdx )
+   {
+      tempReal = 2.0 * inReal[today] - inReal[trailingIdx];
+      tempK = emaK * tempReal;
+      newMA = held + tempK;
+      held = emaBackK * tempReal;
+      newMA = emaBeta2 * backMA + newMA;
+      backMA = prevMA;
+      prevMA = newMA;
+      today++;
+      trailingIdx++;
+   }
+
+   outReal[0] = prevMA;
+   outIdx = 1;
+
+   while( today < endIdx )
+   {
+      tempReal = 2.0 * inReal[today] - inReal[trailingIdx];
+      tempK = emaK * tempReal;
+      backMA = emaBeta2 * backMA + (held + tempK);
+      held = emaBackK * tempReal;
+      tempReal = 2.0 * inReal[today+1] - inReal[trailingIdx+1];
+      tempK = emaK * tempReal;
+      prevMA = emaBeta2 * prevMA + (held + tempK);
+      held = emaBackK * tempReal;
+      outReal[outIdx] = backMA;
+      outReal[outIdx+1] = prevMA;
+      outIdx += 2;
+      today += 2;
+      trailingIdx += 2;
+   }
+   if( today <= endIdx )
+   {
+      tempReal = 2.0 * inReal[today] - inReal[trailingIdx];
+      tempK = emaK * tempReal;
+      backMA = emaBeta2 * backMA + (held + tempK);
+      outReal[outIdx++] = backMA;
+   }
+
+   *outNBElement = outIdx;
+
+   return TA_SUCCESS;
+}
+
+/* PRAGMA TA_ALT={BATCH,TS} V8 gains nothing from pairs before the first output, and can make slower code of the loop after them */
+/* PRAGMA TA_ALT={BATCH,JAVA} C2 unrolls the pairs before the first output past its registers */
+/* PRAGMA TA_ALT={BATCH,CSHARP} pairs before the first output slow the output loop on x86-64, from bar 0 too */
+TA_RetCode zlema_ALT2(int startIdx, int endIdx,
+   const double inReal[],
+   int optInTimePeriod,
+   int *outBegIdx, int *outNBElement,
+   double outReal[])
+{
+   double prevMA;
+   double emaBeta = ((double)(optInTimePeriod - 1)) / ((double)(optInTimePeriod + 1));
+   double backMA, emaBeta2, held, emaK, emaBackK;
+   double tempReal, tempK, newMA;
+   int i, today, trailingIdx, outIdx, lag, lookbackTotal;
+
+   emaBeta2 = emaBeta * emaBeta;
+   emaBackK = 1.0 - emaBeta2;
+   emaK     = emaBackK / (1.0 + emaBeta);
+   emaBackK = emaBackK - emaK;
+
+   lag = (optInTimePeriod - 1) / 2;
+   lookbackTotal = zlema_lookback( optInTimePeriod );
+
+   if( startIdx < lookbackTotal )
+      startIdx = lookbackTotal;
+
+   if( startIdx > endIdx )
+   {
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return TA_SUCCESS;
+   }
+
+   if( optInTimePeriod == 1 )
+   {
+      *outBegIdx = startIdx;
+      outIdx = 0;
+      today = startIdx;
+      while( today <= endIdx )
+         outReal[outIdx++] = inReal[today++];
+      *outNBElement = outIdx;
+      return TA_SUCCESS;
+   }
+
+   *outBegIdx = startIdx;
+
+   if( TA_GetEMAVariation() == TA_EMAVariation_FIRST_BAR_SEED )
+   {
+      trailingIdx = 0;
+      today = lag;
+      prevMA = 2.0 * inReal[today] - inReal[trailingIdx];
+      today++;
+      trailingIdx++;
+   }
+   else
+   {
+      trailingIdx = startIdx - lookbackTotal;
+      today = trailingIdx + lag;
+
+      i = optInTimePeriod;
+      tempReal = 0.0;
+      while( i-- > 0 )
+      {
+         tempReal += 2.0 * inReal[today] - inReal[trailingIdx];
+         today++;
+         trailingIdx++;
+      }
+
+      prevMA = tempReal / optInTimePeriod;
+   }
+
+   held   = emaBeta * prevMA;
+   backMA = emaBeta * 0.0;
+
    while( today <= startIdx )
    {
       tempReal = 2.0 * inReal[today] - inReal[trailingIdx];

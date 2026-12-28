@@ -221,6 +221,21 @@ impl Core {
         }
         held = emaBeta * prevMA;
         backMA = emaBeta * 0.0;
+        carry!(let backMA_c = backMA);
+        carry!(let prevMA_c = prevMA);
+        while today < startIdx {
+            tempReal = (inClose[today] - prevClose) * inVolume[today];
+            prevClose = inClose[today];
+            tempK = emaK * tempReal;
+            backMA = fmadd!(emaBeta2, backMA @ backMA_c, held + tempK);
+            held = emaBackK * tempReal;
+            tempReal = (inClose[today + 1] - prevClose) * inVolume[today + 1];
+            prevClose = inClose[today + 1];
+            tempK = emaK * tempReal;
+            prevMA = fmadd!(emaBeta2, prevMA @ prevMA_c, held + tempK);
+            held = emaBackK * tempReal;
+            today = today + 2;
+        }
         while today <= startIdx {
             tempReal = (inClose[today] - prevClose) * inVolume[today];
             prevClose = inClose[today];

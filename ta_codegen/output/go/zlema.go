@@ -122,6 +122,18 @@ func (c *Core) zlemaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeri
 	}
 	held = float64(emaBeta * prevMA)
 	backMA = float64(emaBeta * 0.0)
+	for today < startIdx {
+		tempReal = float64(2.0*inReal[today]) - inReal[trailingIdx]
+		tempK = float64(emaK * tempReal)
+		backMA = math.FMA(emaBeta2, backMA, held+tempK)
+		held = float64(emaBackK * tempReal)
+		tempReal = float64(2.0*inReal[today+1]) - inReal[trailingIdx+1]
+		tempK = float64(emaK * tempReal)
+		prevMA = math.FMA(emaBeta2, prevMA, held+tempK)
+		held = float64(emaBackK * tempReal)
+		today += 2
+		trailingIdx += 2
+	}
 	for today <= startIdx {
 		tempReal = float64(2.0*inReal[today]) - inReal[trailingIdx]
 		tempK = float64(emaK * tempReal)

@@ -8,7 +8,7 @@ package talib
 
 import "math"
 
-// Using efi_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES}
+// Using efi_ALT2 for TA_ALT={BATCH,GO}
 
 // float64(x*y) and float64(<literal>) round where C rounds: without the
 // conversion Go may fuse a product into a multiply-add, or fold a constant

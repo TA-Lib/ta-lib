@@ -14,7 +14,7 @@
  *  122226 MF,CC  Fix #690. Faster: each output from the one two bars back.
  */
 
-/* Using zlema_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
+/* Using zlema_ALT2 for TA_ALT={BATCH,JAVA} */
 
    /**
     * Number of leading input bars {@link Core#zlema} consumes before it can
