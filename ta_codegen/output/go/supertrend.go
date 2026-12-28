@@ -158,12 +158,8 @@ func (c *Core) supertrendImpl(startIdx, endIdx int32, inHigh, inLow, inClose []f
 			band = float64(optInMultiplier * prevATR)
 			basicUpper = medianPrice + band
 			basicLower = medianPrice - band
-			if basicUpper < finalUpper || prevClose > finalUpper {
-				finalUpper = basicUpper
-			}
-			if basicLower > finalLower || prevClose < finalLower {
-				finalLower = basicLower
-			}
+			finalUpper = selF2(basicUpper < finalUpper, basicUpper, prevClose > finalUpper, basicUpper, finalUpper)
+			finalLower = selF2(basicLower > finalLower, basicLower, prevClose < finalLower, basicLower, finalLower)
 			closeToday = _r11[_k7]
 			if isUptrend != 0 {
 				if closeToday < finalLower {
@@ -384,12 +380,8 @@ func (sp *SUPERTRENDStream) Update(inHigh, inLow, inClose float64) (float64, int
 	band = float64(sp.optInMultiplier * sp.prevATR)
 	basicUpper = medianPrice + band
 	basicLower = medianPrice - band
-	if basicUpper < sp.finalUpper || sp.prevClose > sp.finalUpper {
-		sp.finalUpper = basicUpper
-	}
-	if basicLower > sp.finalLower || sp.prevClose < sp.finalLower {
-		sp.finalLower = basicLower
-	}
+	sp.finalUpper = selF2(basicUpper < sp.finalUpper, basicUpper, sp.prevClose > sp.finalUpper, basicUpper, sp.finalUpper)
+	sp.finalLower = selF2(basicLower > sp.finalLower, basicLower, sp.prevClose < sp.finalLower, basicLower, sp.finalLower)
 	closeToday = inClose
 	if sp.isUptrend != 0 {
 		if closeToday < sp.finalLower {
@@ -613,12 +605,8 @@ func (c *Core) supertrendOpenImpl(sp *SUPERTRENDStream, inHigh, inLow, inClose [
 		band = float64(optInMultiplier * prevATR)
 		basicUpper = medianPrice + band
 		basicLower = medianPrice - band
-		if basicUpper < finalUpper || prevClose > finalUpper {
-			finalUpper = basicUpper
-		}
-		if basicLower > finalLower || prevClose < finalLower {
-			finalLower = basicLower
-		}
+		finalUpper = selF2(basicUpper < finalUpper, basicUpper, prevClose > finalUpper, basicUpper, finalUpper)
+		finalLower = selF2(basicLower > finalLower, basicLower, prevClose < finalLower, basicLower, finalLower)
 		closeToday = inClose[today]
 		if isUptrend != 0 {
 			if closeToday < finalLower {

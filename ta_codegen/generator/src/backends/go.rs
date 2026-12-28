@@ -2511,7 +2511,10 @@ impl<'a> Ctx<'a> {
         }
         let (condition, _) = super::builtins::strip_unlikely(condition);
         self.check_steps(&[condition]);
-        if self.if_as_select(condition, then_body, else_body, out) || self.if_as_accrual(condition, then_body, else_body, out) {
+        if self.if_as_released_clamp(condition, then_body, else_body, out)
+            || self.if_as_select(condition, then_body, else_body, out)
+            || self.if_as_accrual(condition, then_body, else_body, out)
+        {
             return;
         }
         let (condition, hoisted) = self.hoist(condition);
@@ -2549,6 +2552,24 @@ impl<'a> Ctx<'a> {
         out.push("} else {".to_string());
         out.extend(indented(&self.block(else_body)));
         out.push("}".to_string());
+    }
+
+    /// A [`super::select_rule::released_clamp`] of reals, as one `selF2`: two
+    /// `selF` would pass the bound through the stack on arm64, on its chain from
+    /// bar to bar.
+    fn if_as_released_clamp(&self, condition: &Expr, then_body: &[Statement], else_body: &[Statement], out: &mut Vec<String>) -> bool {
+        let clamp = super::select_rule::released_clamp(condition, then_body, else_body, self.loop_depth.get() > 0);
+        let (Some((_, [fresh, bound, _])), Expr::BinOp(tighter, _, crossed)) = (clamp, condition) else { return false };
+        let mut sc = Scope::default();
+        let (t, tt) = self.target(bound, &mut sc);
+        let (f, b) = (self.store_value(bound, tt, fresh, &mut sc), self.store_value(bound, tt, bound, &mut sc));
+        let (c1, c2) = (self.cond(tighter, &mut sc), self.cond(crossed, &mut sc));
+        if tt != CType::Real || !sc.is_empty() {
+            return false;
+        }
+        let args = vec![strip_paren(c1), f.clone(), strip_paren(c2), f, b];
+        out.push(format!("{} = {}", t.render(), GExpr::call("selF2", args).render()));
+        true
     }
 
     /// `if c { v = a } [else { v = b }]` over a real local or field `v`, as

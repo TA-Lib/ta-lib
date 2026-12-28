@@ -1427,18 +1427,21 @@ fn java_array_access() {
 /// branch the bar's data decides: slower, not wrong, so nothing else fails. A
 /// peek keeps the `if`, and so does Rust's batch loop, where LLVM selects.
 #[test]
-fn a_released_clamp_is_a_pick_in_c_rust_and_csharp() {
+fn a_released_clamp_is_a_pick() {
     let enums = common::load_enums();
     let (supertrend, _) = common::load_indicator("supertrend");
     let out = common::generate_all(&supertrend, &enums);
     let (registry, helpers) = (common::make_registry(), common::make_helpers());
     let csharp = backends::csharp::generate(&supertrend, &enums, registry, helpers);
+    let go = backends::go::generate(&supertrend, &enums, registry, helpers);
     for (src, want) in [
         (&out.c, "finalUpper = TA_RELEASED_MIN(basicUpper, finalUpper, prevClose);"),
         (&out.c, "sp->finalLower = TA_RELEASED_MAX(basicLower, sp->finalLower, sp->prevClose);"),
         (&out.rust, "sp.finalLower = released_max!(basicLower, sp.finalLower, sp.prevClose);"),
         (&csharp, "finalUpper = MinLt(basicUpper, (prevClose > finalUpper) ? basicUpper : finalUpper);"),
         (&csharp, "sp.finalLower = MaxGt(basicLower, (sp.prevClose < sp.finalLower) ? basicLower : sp.finalLower);"),
+        (&go, "\tfinalUpper = selF2(basicUpper < finalUpper, basicUpper, prevClose > finalUpper, basicUpper, finalUpper)"),
+        (&go, "sp.finalLower = selF2(basicLower > sp.finalLower, basicLower, sp.prevClose < sp.finalLower, basicLower, sp.finalLower)"),
     ] {
         assert!(src.contains(want), "{want}");
     }
@@ -1446,4 +1449,5 @@ fn a_released_clamp_is_a_pick_in_c_rust_and_csharp() {
     assert!(out.rust.contains("if basicUpper < finalUpper || sp.prevClose > finalUpper {"), "Rust peek");
     assert!(out.rust.contains("if basicUpper < finalUpper || prevClose > finalUpper {"), "Rust batch");
     assert!(csharp.contains("if( basicUpper < finalUpper || sp.prevClose > finalUpper )"), "C# peek");
+    assert!(go.contains("if basicUpper < finalUpper || sp.prevClose > finalUpper {"), "Go peek");
 }
