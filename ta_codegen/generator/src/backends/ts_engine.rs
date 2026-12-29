@@ -1557,8 +1557,11 @@ test('every routed function rejects a key that is not one of its option keys bef
   assert.equal(ran, ROWS.length);
 });
 
-/** Its WASM and TypeScript bodies scan the window in a different order, and equal zeros of opposite sign tie. */
-const ZERO_SIGN_VARIES = ['DONCHIAN'];
+/**
+ * Where equal zeros of opposite sign tie, DONCHIAN's WASM and TypeScript bodies scan the window in a different
+ * order, and SYNTH7, a gate fixture, picks on `>=`, for which LLVM's vector maximum returns the other zero.
+ */
+const ZERO_SIGN_VARIES = ['DONCHIAN', 'SYNTH7'];
 
 test('ties and zeros of either sign give the bits of ta-lib/js', () => {
   const rnd = rng(20261228);
