@@ -22,10 +22,6 @@ import type { cmo } from '../batch/cmo.ts';
  */
 export class CmoStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   prevGain: number = 0;
   /** @internal */
   prevLoss: number = 0;
@@ -40,13 +36,11 @@ export class CmoStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CmoStream {
-    return new CmoStream(core);
+  static of(): CmoStream {
+    return new CmoStream();
   }
 
   /**
@@ -135,13 +129,12 @@ export class CmoStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CmoStream {
-    const c = new CmoStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new CmoStream();
     c.prevGain = this.prevGain;
     c.prevLoss = this.prevLoss;
     c.invPeriod = this.invPeriod;
@@ -173,6 +166,7 @@ function cmoStepImpl(sp: CmoStream, inReal: number): void {
 
 function cmoOpenImpl(
   sp: CmoStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -181,7 +175,6 @@ function cmoOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let today = 0;
   let lookbackTotal = 0;
@@ -308,7 +301,6 @@ function cmoOpenImpl(
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;
-  sp.optInTimePeriod = optInTimePeriod;
   sp.prevGain = prevGain;
   sp.prevLoss = prevLoss;
   sp.invPeriod = invPeriod;
@@ -327,8 +319,8 @@ export function cmoOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): CmoStream {
-  const sp = CmoStream.of(core);
-  const retCode = cmoOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = CmoStream.of();
+  const retCode = cmoOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -350,11 +342,11 @@ export function cmoOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): CmoStream {
-  const sp = CmoStream.of(core);
+  const sp = CmoStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = cmoOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = cmoOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

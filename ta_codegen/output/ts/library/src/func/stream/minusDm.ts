@@ -22,8 +22,6 @@ import type { minusDm } from '../batch/minusDm.ts';
  */
 export class MinusDmStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   prevHigh: number = 0;
@@ -40,13 +38,11 @@ export class MinusDmStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MinusDmStream {
-    return new MinusDmStream(core);
+  static of(): MinusDmStream {
+    return new MinusDmStream();
   }
 
   /**
@@ -158,12 +154,12 @@ export class MinusDmStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MinusDmStream {
-    const c = new MinusDmStream(this.core);
+    const c = new MinusDmStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.prevHigh = this.prevHigh;
     c.prevLow = this.prevLow;
@@ -217,6 +213,7 @@ function minusDmStepImpl(sp: MinusDmStream, inHigh: number, inLow: number): void
 
 function minusDmOpenImpl(
   sp: MinusDmStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   startIdx: number,
@@ -226,7 +223,6 @@ function minusDmOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -546,8 +542,8 @@ export function minusDmOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): MinusDmStream {
-  const sp = MinusDmStream.of(core);
-  const retCode = minusDmOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = MinusDmStream.of();
+  const retCode = minusDmOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -570,11 +566,11 @@ export function minusDmOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): MinusDmStream {
-  const sp = MinusDmStream.of(core);
+  const sp = MinusDmStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = minusDmOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = minusDmOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

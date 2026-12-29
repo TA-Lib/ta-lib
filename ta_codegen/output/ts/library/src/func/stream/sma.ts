@@ -24,8 +24,6 @@ import type { sma } from '../batch/sma.ts';
  */
 export class SmaStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   periodTotal: number = 0;
@@ -50,13 +48,11 @@ export class SmaStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SmaStream {
-    return new SmaStream(core);
+  static of(): SmaStream {
+    return new SmaStream();
   }
 
   /**
@@ -140,12 +136,12 @@ export class SmaStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SmaStream {
-    const c = new SmaStream(this.core);
+    const c = new SmaStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.periodTotal = this.periodTotal;
     c.resumIntervalMask = this.resumIntervalMask;
@@ -230,6 +226,7 @@ function smaStepImpl(sp: SmaStream, inReal: number): void {
 
 function smaOpenImpl(
   sp: SmaStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -238,7 +235,6 @@ function smaOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let periodTotal = 0;
   let sum = 0;
   let tempReal = 0;
@@ -377,8 +373,8 @@ export function smaOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): SmaStream {
-  const sp = SmaStream.of(core);
-  const retCode = smaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = SmaStream.of();
+  const retCode = smaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -401,11 +397,11 @@ export function smaOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): SmaStream {
-  const sp = SmaStream.of(core);
+  const sp = SmaStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = smaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = smaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

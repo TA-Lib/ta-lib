@@ -23,10 +23,6 @@ import type { supertrend } from '../batch/supertrend.ts';
  */
 export class SupertrendStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   optInMultiplier: number = 0;
   /** @internal */
   isUptrend: number = 0;
@@ -53,13 +49,11 @@ export class SupertrendStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SupertrendStream {
-    return new SupertrendStream(core);
+  static of(): SupertrendStream {
+    return new SupertrendStream();
   }
 
   /**
@@ -244,13 +238,12 @@ export class SupertrendStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SupertrendStream {
-    const c = new SupertrendStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new SupertrendStream();
     c.optInMultiplier = this.optInMultiplier;
     c.isUptrend = this.isUptrend;
     c.prevATR = this.prevATR;
@@ -356,6 +349,7 @@ function supertrendStepImpl(sp: SupertrendStream, inHigh: number, inLow: number,
 
 function supertrendOpenImpl(
   sp: SupertrendStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -368,7 +362,6 @@ function supertrendOpenImpl(
   outTrend: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let today = 0;
   let outIdx = 0;
@@ -558,7 +551,6 @@ function supertrendOpenImpl(
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;
-  sp.optInTimePeriod = optInTimePeriod;
   sp.optInMultiplier = optInMultiplier;
   sp.isUptrend = isUptrend;
   sp.prevATR = prevATR;
@@ -587,8 +579,8 @@ export function supertrendOpenAndFillInternal(
   outSupertrend: Float64Array,
   outTrend: Int32Array,
 ): SupertrendStream {
-  const sp = SupertrendStream.of(core);
-  const retCode = supertrendOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outSupertrend, outTrend, 1);
+  const sp = SupertrendStream.of();
+  const retCode = supertrendOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outSupertrend, outTrend, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -613,12 +605,12 @@ export function supertrendOpenInternal(
   optInTimePeriod: number,
   optInMultiplier: number,
 ): SupertrendStream {
-  const sp = SupertrendStream.of(core);
+  const sp = SupertrendStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outSupertrend = new Float64Array(1);
   const sink_outTrend = new Int32Array(1);
-  const retCode = supertrendOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, sink_outSupertrend, sink_outTrend, 0);
+  const retCode = supertrendOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, sink_outSupertrend, sink_outTrend, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

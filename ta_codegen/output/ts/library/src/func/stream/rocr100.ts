@@ -22,10 +22,6 @@ import type { rocr100 } from '../batch/rocr100.ts';
  */
 export class Rocr100Stream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   ringPos_trailingIdx: number = 0;
   /** @internal */
   ringCap_trailingIdx: number = 0;
@@ -38,13 +34,11 @@ export class Rocr100Stream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): Rocr100Stream {
-    return new Rocr100Stream(core);
+  static of(): Rocr100Stream {
+    return new Rocr100Stream();
   }
 
   /**
@@ -123,13 +117,12 @@ export class Rocr100Stream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): Rocr100Stream {
-    const c = new Rocr100Stream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new Rocr100Stream();
     c.ringPos_trailingIdx = this.ringPos_trailingIdx;
     c.ringCap_trailingIdx = this.ringCap_trailingIdx;
     c.ring_trailingIdx_inReal = this.ring_trailingIdx_inReal.slice();
@@ -253,7 +246,6 @@ function rocr100OpenImpl(
   const allocN_trailingIdx = cap_trailingIdx > 0 ? cap_trailingIdx : 1;
   const capRing_trailingIdx_inReal = new Float64Array(allocN_trailingIdx);
   capRing_trailingIdx_inReal.set(inReal.subarray(historyLen - cap_trailingIdx, historyLen), 0);
-  sp.optInTimePeriod = optInTimePeriod;
   sp.ringPos_trailingIdx = 0;
   sp.ringCap_trailingIdx = cap_trailingIdx;
   sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal;
@@ -271,7 +263,7 @@ export function rocr100OpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): Rocr100Stream {
-  const sp = Rocr100Stream.of(core);
+  const sp = Rocr100Stream.of();
   const retCode = rocr100OpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -294,7 +286,7 @@ export function rocr100OpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): Rocr100Stream {
-  const sp = Rocr100Stream.of(core);
+  const sp = Rocr100Stream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

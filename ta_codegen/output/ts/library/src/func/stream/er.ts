@@ -22,8 +22,6 @@ import type { er } from '../batch/er.ts';
  */
 export class ErStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   nullRun: number = 0;
@@ -46,13 +44,11 @@ export class ErStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): ErStream {
-    return new ErStream(core);
+  static of(): ErStream {
+    return new ErStream();
   }
 
   /**
@@ -155,12 +151,12 @@ export class ErStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): ErStream {
-    const c = new ErStream(this.core);
+    const c = new ErStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.nullRun = this.nullRun;
     c.sumROC1 = this.sumROC1;
@@ -224,6 +220,7 @@ function erStepImpl(sp: ErStream, inReal: number): void {
 
 function erOpenImpl(
   sp: ErStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -232,7 +229,6 @@ function erOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let today = 0;
   let trailingIdx = 0;
@@ -408,8 +404,8 @@ export function erOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): ErStream {
-  const sp = ErStream.of(core);
-  const retCode = erOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = ErStream.of();
+  const retCode = erOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -431,11 +427,11 @@ export function erOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): ErStream {
-  const sp = ErStream.of(core);
+  const sp = ErStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = erOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = erOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

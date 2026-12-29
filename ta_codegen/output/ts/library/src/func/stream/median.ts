@@ -22,10 +22,6 @@ import type { median } from '../batch/median.ts';
  */
 export class MedianStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   lookbackTotal: number = 0;
   /** @internal */
   lowerIdx: number = 0;
@@ -35,10 +31,6 @@ export class MedianStream {
   ring_Idx: number = 0;
   /** @internal */
   maxIdx_ring: number = 0;
-  /** @internal */
-  sorted_Idx: number = 0;
-  /** @internal */
-  maxIdx_sorted: number = 0;
   /** @internal */
   cb_ring: Float64Array = new Float64Array(1);
   /** @internal */
@@ -50,13 +42,11 @@ export class MedianStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MedianStream {
-    return new MedianStream(core);
+  static of(): MedianStream {
+    return new MedianStream();
   }
 
   /**
@@ -181,20 +171,17 @@ export class MedianStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MedianStream {
-    const c = new MedianStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new MedianStream();
     c.lookbackTotal = this.lookbackTotal;
     c.lowerIdx = this.lowerIdx;
     c.upperIdx = this.upperIdx;
     c.ring_Idx = this.ring_Idx;
     c.maxIdx_ring = this.maxIdx_ring;
-    c.sorted_Idx = this.sorted_Idx;
-    c.maxIdx_sorted = this.maxIdx_sorted;
     c.cb_ring = this.cb_ring.slice();
     c.cb_sorted = this.cb_sorted.slice();
     c.cur_outReal = this.cur_outReal;
@@ -338,7 +325,6 @@ function medianOpenImpl(
   let ring_Idx = 0;
   let maxIdx_ring = 0;
   let sorted!: Float64Array;
-  let sorted_Idx = 0;
   let maxIdx_sorted = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
@@ -376,7 +362,6 @@ function medianOpenImpl(
   }
   sorted = new Float64Array(optInTimePeriod);
   maxIdx_sorted = optInTimePeriod - 1;
-  sorted_Idx = 0;
   /* Never read: set so two handles opened over the same bars hold the same
    * state.
    */
@@ -536,14 +521,11 @@ function medianOpenImpl(
   if (capCb_sorted > historyLen + 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.lookbackTotal = lookbackTotal;
   sp.lowerIdx = lowerIdx;
   sp.upperIdx = upperIdx;
   sp.ring_Idx = ring_Idx;
   sp.maxIdx_ring = maxIdx_ring;
-  sp.sorted_Idx = sorted_Idx;
-  sp.maxIdx_sorted = maxIdx_sorted;
   sp.cb_ring = ring;
   sp.cb_sorted = sorted;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -579,7 +561,6 @@ function medianOpenSinkFrame(
   let ring_Idx = 0;
   let maxIdx_ring = 0;
   let sorted!: Float64Array;
-  let sorted_Idx = 0;
   let maxIdx_sorted = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
@@ -617,7 +598,6 @@ function medianOpenSinkFrame(
   }
   sorted = new Float64Array(optInTimePeriod);
   maxIdx_sorted = optInTimePeriod - 1;
-  sorted_Idx = 0;
   /* Never read: set so two handles opened over the same bars hold the same
    * state.
    */
@@ -869,14 +849,11 @@ function medianOpenSinkFrame(
   if (capCb_sorted > historyLen + 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.lookbackTotal = lookbackTotal;
   sp.lowerIdx = lowerIdx;
   sp.upperIdx = upperIdx;
   sp.ring_Idx = ring_Idx;
   sp.maxIdx_ring = maxIdx_ring;
-  sp.sorted_Idx = sorted_Idx;
-  sp.maxIdx_sorted = maxIdx_sorted;
   sp.cb_ring = ring;
   sp.cb_sorted = sorted;
   sp.cur_outReal = outReal[0];
@@ -893,7 +870,7 @@ export function medianOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): MedianStream {
-  const sp = MedianStream.of(core);
+  const sp = MedianStream.of();
   const retCode = medianOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -916,7 +893,7 @@ export function medianOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): MedianStream {
-  const sp = MedianStream.of(core);
+  const sp = MedianStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

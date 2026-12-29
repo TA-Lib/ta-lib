@@ -22,21 +22,17 @@ import type { div } from '../batch/div.ts';
  */
 export class DivStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): DivStream {
-    return new DivStream(core);
+  static of(): DivStream {
+    return new DivStream();
   }
 
   /**
@@ -111,12 +107,12 @@ export class DivStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): DivStream {
-    const c = new DivStream(this.core);
+    const c = new DivStream();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -172,7 +168,7 @@ export function divOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): DivStream {
-  const sp = DivStream.of(core);
+  const sp = DivStream.of();
   const retCode = divOpenImpl(sp, inReal0, inReal1, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -192,7 +188,7 @@ export function divOpenInternal(
   inReal1: Float64Array,
   startIdx: number,
 ): DivStream {
-  const sp = DivStream.of(core);
+  const sp = DivStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

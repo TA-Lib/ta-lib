@@ -22,8 +22,6 @@ import type { cpr } from '../batch/cpr.ts';
  */
 export class CprStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   lag1_inHigh: number = 0;
   /** @internal */
   lag1_inLow: number = 0;
@@ -40,13 +38,11 @@ export class CprStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CprStream {
-    return new CprStream(core);
+  static of(): CprStream {
+    return new CprStream();
   }
 
   /**
@@ -181,12 +177,12 @@ export class CprStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CprStream {
-    const c = new CprStream(this.core);
+    const c = new CprStream();
     c.lag1_inHigh = this.lag1_inHigh;
     c.lag1_inLow = this.lag1_inLow;
     c.lag1_inClose = this.lag1_inClose;
@@ -320,7 +316,7 @@ export function cprOpenAndFillInternal(
   outRealMiddleBand: Float64Array,
   outRealLowerBand: Float64Array,
 ): CprStream {
-  const sp = CprStream.of(core);
+  const sp = CprStream.of();
   const retCode = cprOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -341,7 +337,7 @@ export function cprOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CprStream {
-  const sp = CprStream.of(core);
+  const sp = CprStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outRealUpperBand = new Float64Array(1);

@@ -22,8 +22,6 @@ import type { cmf } from '../batch/cmf.ts';
  */
 export class CmfStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   sumMFV: number = 0;
@@ -46,13 +44,11 @@ export class CmfStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CmfStream {
-    return new CmfStream(core);
+  static of(): CmfStream {
+    return new CmfStream();
   }
 
   /**
@@ -166,12 +162,12 @@ export class CmfStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CmfStream {
-    const c = new CmfStream(this.core);
+    const c = new CmfStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.sumMFV = this.sumMFV;
     c.sumVol = this.sumVol;
@@ -421,7 +417,7 @@ export function cmfOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): CmfStream {
-  const sp = CmfStream.of(core);
+  const sp = CmfStream.of();
   const retCode = cmfOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -447,7 +443,7 @@ export function cmfOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): CmfStream {
-  const sp = CmfStream.of(core);
+  const sp = CmfStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

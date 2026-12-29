@@ -26,10 +26,6 @@ import type { trix } from '../batch/trix.ts';
  */
 export class TrixStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   prevEMA1: number = 0;
   /** @internal */
   emaBeta: number = 0;
@@ -44,13 +40,11 @@ export class TrixStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): TrixStream {
-    return new TrixStream(core);
+  static of(): TrixStream {
+    return new TrixStream();
   }
 
   /**
@@ -177,13 +171,12 @@ export class TrixStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): TrixStream {
-    const c = new TrixStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new TrixStream();
     c.prevEMA1 = this.prevEMA1;
     c.emaBeta = this.emaBeta;
     c.prevEMA2 = this.prevEMA2;
@@ -252,6 +245,7 @@ function trixStepImpl(sp: TrixStream, inReal: number): void {
 
 function trixOpenImpl(
   sp: TrixStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -260,7 +254,6 @@ function trixOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let prevEMA1 = 0;
   let emaBeta = 0;
   let prevEMA2 = 0;
@@ -583,7 +576,6 @@ function trixOpenImpl(
    */
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;
-  sp.optInTimePeriod = optInTimePeriod;
   sp.prevEMA1 = prevEMA1;
   sp.emaBeta = emaBeta;
   sp.prevEMA2 = prevEMA2;
@@ -602,8 +594,8 @@ export function trixOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): TrixStream {
-  const sp = TrixStream.of(core);
-  const retCode = trixOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = TrixStream.of();
+  const retCode = trixOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -625,11 +617,11 @@ export function trixOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): TrixStream {
-  const sp = TrixStream.of(core);
+  const sp = TrixStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = trixOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = trixOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

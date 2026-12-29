@@ -23,8 +23,6 @@ import type { cdldarkcloudcover } from '../batch/cdldarkcloudcover.ts';
  */
 export class CdldarkcloudcoverStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInPenetration: number = 0;
   /** @internal */
   BodyLongPeriodTotal: number = 0;
@@ -57,13 +55,11 @@ export class CdldarkcloudcoverStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdldarkcloudcoverStream {
-    return new CdldarkcloudcoverStream(core);
+  static of(): CdldarkcloudcoverStream {
+    return new CdldarkcloudcoverStream();
   }
 
   /**
@@ -156,12 +152,12 @@ export class CdldarkcloudcoverStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdldarkcloudcoverStream {
-    const c = new CdldarkcloudcoverStream(this.core);
+    const c = new CdldarkcloudcoverStream();
     c.optInPenetration = this.optInPenetration;
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
     c.lag1_inOpen = this.lag1_inOpen;
@@ -215,6 +211,7 @@ function cdldarkcloudcoverStepImpl(sp: CdldarkcloudcoverStream, inOpen: number, 
 
 function cdldarkcloudcoverOpenImpl(
   sp: CdldarkcloudcoverStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -226,7 +223,6 @@ function cdldarkcloudcoverOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyLongPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -339,6 +335,7 @@ function cdldarkcloudcoverOpenImpl(
 
 function cdldarkcloudcoverOpenSinkFrame(
   sp: CdldarkcloudcoverStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -349,7 +346,6 @@ function cdldarkcloudcoverOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyLongPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -482,8 +478,8 @@ export function cdldarkcloudcoverOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdldarkcloudcoverStream {
-  const sp = CdldarkcloudcoverStream.of(core);
-  const retCode = cdldarkcloudcoverOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdldarkcloudcoverStream.of();
+  const retCode = cdldarkcloudcoverOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -508,11 +504,11 @@ export function cdldarkcloudcoverOpenInternal(
   startIdx: number,
   optInPenetration: number,
 ): CdldarkcloudcoverStream {
-  const sp = CdldarkcloudcoverStream.of(core);
+  const sp = CdldarkcloudcoverStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdldarkcloudcoverOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdldarkcloudcoverOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

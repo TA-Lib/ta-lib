@@ -25,8 +25,6 @@ import type { hma } from '../batch/hma.ts';
  */
 export class HmaStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   dividerFull: number = 0;
@@ -101,13 +99,11 @@ export class HmaStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): HmaStream {
-    return new HmaStream(core);
+  static of(): HmaStream {
+    return new HmaStream();
   }
 
   /**
@@ -320,12 +316,12 @@ export class HmaStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): HmaStream {
-    const c = new HmaStream(this.core);
+    const c = new HmaStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.dividerFull = this.dividerFull;
     c.periodSubFull = this.periodSubFull;
@@ -544,6 +540,7 @@ function hmaStepImpl(sp: HmaStream, inReal: number): void {
 
 function hmaOpenImpl(
   sp: HmaStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -552,7 +549,6 @@ function hmaOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -1104,8 +1100,8 @@ export function hmaOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): HmaStream {
-  const sp = HmaStream.of(core);
-  const retCode = hmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = HmaStream.of();
+  const retCode = hmaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -1127,11 +1123,11 @@ export function hmaOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): HmaStream {
-  const sp = HmaStream.of(core);
+  const sp = HmaStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = hmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = hmaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

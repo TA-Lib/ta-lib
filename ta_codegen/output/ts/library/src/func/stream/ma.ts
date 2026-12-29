@@ -39,12 +39,6 @@ import type { ma } from '../batch/ma.ts';
  */
 export class MaStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
-  optInMAType: number = 0;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   sub: SmaStream | EmaStream | WmaStream | DemaStream | TemaStream | TrimaStream | KamaStream | MamaStream | T3Stream | HmaStream | ZlemaStream | RmaStream | VidyaStream | AlmaStream | SsfStream | UsfStream | null = null;
@@ -55,13 +49,11 @@ export class MaStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MaStream {
-    return new MaStream(core);
+  static of(): MaStream {
+    return new MaStream();
   }
 
   /**
@@ -223,14 +215,12 @@ export class MaStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MaStream {
-    const c = new MaStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
-    c.optInMAType = this.optInMAType;
+    const c = new MaStream();
     c.cur_outReal = this.cur_outReal;
     c.sub = this.sub === null ? null : this.sub.clone();
     c.arm = this.arm;
@@ -337,12 +327,12 @@ function maStepImpl(sp: MaStream): void {
 
 function maOpenImpl(
   sp: MaStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
   optInMAType: number,
 ): RetCode {
-  const core = sp.core;
   const historyLen = inReal.length;
   if (historyLen > Core.INDEX_MAX + 1) {
     return RetCode.OUT_OF_RANGE_END_INDEX;
@@ -364,8 +354,6 @@ function maOpenImpl(
     if (historyLen < maLookbackPositional(optInTimePeriod, optInMAType as MAType, core) + 1) {
       return RetCode.INSUFFICIENT_HISTORY;
     }
-    sp.optInTimePeriod = optInTimePeriod;
-    sp.optInMAType = optInMAType;
     sp.sub = null;
     sp.arm = -1;
     sp.cur_outReal = inReal[historyLen - 1];
@@ -528,13 +516,12 @@ function maOpenImpl(
     default:
       return RetCode.BAD_PARAM;
   }
-  sp.optInTimePeriod = optInTimePeriod;
-  sp.optInMAType = optInMAType;
   return RetCode.SUCCESS;
 }
 
 function maOpenAndFillImpl(
   sp: MaStream,
+  core: Core,
   inReal: Float64Array,
   optInTimePeriod: number,
   optInMAType: number,
@@ -542,7 +529,6 @@ function maOpenAndFillImpl(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): RetCode {
-  const core = sp.core;
   const historyLen = inReal.length;
   if (historyLen > Core.INDEX_MAX + 1) {
     return RetCode.OUT_OF_RANGE_END_INDEX;
@@ -570,8 +556,6 @@ function maOpenAndFillImpl(
     if (historyLen < maLookbackPositional(optInTimePeriod, optInMAType as MAType, core) + 1) {
       return RetCode.INSUFFICIENT_HISTORY;
     }
-    sp.optInTimePeriod = optInTimePeriod;
-    sp.optInMAType = optInMAType;
     sp.sub = null;
     sp.arm = -1;
     let fillLb = maLookbackPositional(optInTimePeriod, optInMAType as MAType, core);
@@ -731,13 +715,12 @@ function maOpenAndFillImpl(
     default:
       return RetCode.BAD_PARAM;
   }
-  sp.optInTimePeriod = optInTimePeriod;
-  sp.optInMAType = optInMAType;
   return RetCode.SUCCESS;
 }
 
 function maOpenAndFillInternalImpl(
   sp: MaStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -746,7 +729,6 @@ function maOpenAndFillInternalImpl(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): RetCode {
-  const core = sp.core;
   const historyLen = inReal.length;
   if (historyLen > Core.INDEX_MAX + 1) {
     return RetCode.OUT_OF_RANGE_END_INDEX;
@@ -768,8 +750,6 @@ function maOpenAndFillInternalImpl(
     if (historyLen < maLookbackPositional(optInTimePeriod, optInMAType as MAType, core) + 1) {
       return RetCode.INSUFFICIENT_HISTORY;
     }
-    sp.optInTimePeriod = optInTimePeriod;
-    sp.optInMAType = optInMAType;
     sp.sub = null;
     sp.arm = -1;
     let fillLb = maLookbackPositional(optInTimePeriod, optInMAType as MAType, core);
@@ -903,8 +883,6 @@ function maOpenAndFillInternalImpl(
     default:
       return RetCode.BAD_PARAM;
   }
-  sp.optInTimePeriod = optInTimePeriod;
-  sp.optInMAType = optInMAType;
   return RetCode.SUCCESS;
 }
 
@@ -916,8 +894,8 @@ export function maOpenInternal(
   optInTimePeriod: number,
   optInMAType: number,
 ): MaStream {
-  const sp = MaStream.of(core);
-  const retCode = maOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType);
+  const sp = MaStream.of();
+  const retCode = maOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInMAType);
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -969,10 +947,10 @@ export function maOpenAndFillPositional(
   if (guardOutLen > 0 && overlaps(outReal, inRealF64)) {
     throw sharedMemory('MA openAndFill', 'outReal', 'real');
   }
-  const sp = MaStream.of(core);
+  const sp = MaStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
-  const retCode = maOpenAndFillImpl(sp, inRealF64, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal);
+  const retCode = maOpenAndFillImpl(sp, core, inRealF64, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -1075,8 +1053,8 @@ export function maOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): MaStream {
-  const sp = MaStream.of(core);
-  const retCode = maOpenAndFillInternalImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal);
+  const sp = MaStream.of();
+  const retCode = maOpenAndFillInternalImpl(sp, core, inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

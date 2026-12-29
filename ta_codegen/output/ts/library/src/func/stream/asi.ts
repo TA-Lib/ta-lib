@@ -22,8 +22,6 @@ import type { asi } from '../batch/asi.ts';
  */
 export class AsiStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInLimitMove: number = 0;
   /** @internal */
   prevClose: number = 0;
@@ -38,13 +36,11 @@ export class AsiStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): AsiStream {
-    return new AsiStream(core);
+  static of(): AsiStream {
+    return new AsiStream();
   }
 
   /**
@@ -160,12 +156,12 @@ export class AsiStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): AsiStream {
-    const c = new AsiStream(this.core);
+    const c = new AsiStream();
     c.optInLimitMove = this.optInLimitMove;
     c.prevClose = this.prevClose;
     c.prevBody = this.prevBody;
@@ -323,7 +319,7 @@ export function asiOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): AsiStream {
-  const sp = AsiStream.of(core);
+  const sp = AsiStream.of();
   const retCode = asiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInLimitMove, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -349,7 +345,7 @@ export function asiOpenInternal(
   startIdx: number,
   optInLimitMove: number,
 ): AsiStream {
-  const sp = AsiStream.of(core);
+  const sp = AsiStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

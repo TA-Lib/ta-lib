@@ -22,8 +22,6 @@ import type { cdlbelthold } from '../batch/cdlbelthold.ts';
  */
 export class CdlbeltholdStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyLongPeriodTotal: number = 0;
   /** @internal */
   ShadowVeryShortPeriodTotal: number = 0;
@@ -58,13 +56,11 @@ export class CdlbeltholdStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlbeltholdStream {
-    return new CdlbeltholdStream(core);
+  static of(): CdlbeltholdStream {
+    return new CdlbeltholdStream();
   }
 
   /**
@@ -161,12 +157,12 @@ export class CdlbeltholdStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlbeltholdStream {
-    const c = new CdlbeltholdStream(this.core);
+    const c = new CdlbeltholdStream();
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
     c.ShadowVeryShortPeriodTotal = this.ShadowVeryShortPeriodTotal;
     c.ringPos_BodyLongTrailingIdx = this.ringPos_BodyLongTrailingIdx;
@@ -232,6 +228,7 @@ function cdlbeltholdStepImpl(sp: CdlbeltholdStream, inOpen: number, inHigh: numb
 
 function cdlbeltholdOpenImpl(
   sp: CdlbeltholdStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -242,7 +239,6 @@ function cdlbeltholdOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyLongPeriodTotal = 0;
   let ShadowVeryShortPeriodTotal = 0;
   let i = 0;
@@ -369,6 +365,7 @@ function cdlbeltholdOpenImpl(
 
 function cdlbeltholdOpenSinkFrame(
   sp: CdlbeltholdStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -378,7 +375,6 @@ function cdlbeltholdOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyLongPeriodTotal = 0;
   let ShadowVeryShortPeriodTotal = 0;
   let i = 0;
@@ -526,8 +522,8 @@ export function cdlbeltholdOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlbeltholdStream {
-  const sp = CdlbeltholdStream.of(core);
-  const retCode = cdlbeltholdOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlbeltholdStream.of();
+  const retCode = cdlbeltholdOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -548,11 +544,11 @@ export function cdlbeltholdOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlbeltholdStream {
-  const sp = CdlbeltholdStream.of(core);
+  const sp = CdlbeltholdStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlbeltholdOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlbeltholdOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

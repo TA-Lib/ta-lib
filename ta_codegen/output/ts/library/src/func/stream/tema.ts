@@ -25,8 +25,6 @@ import type { tema } from '../batch/tema.ts';
  */
 export class TemaStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   prevEMA1: number = 0;
@@ -53,13 +51,11 @@ export class TemaStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): TemaStream {
-    return new TemaStream(core);
+  static of(): TemaStream {
+    return new TemaStream();
   }
 
   /**
@@ -190,12 +186,12 @@ export class TemaStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): TemaStream {
-    const c = new TemaStream(this.core);
+    const c = new TemaStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.prevEMA1 = this.prevEMA1;
     c.prevEMA2 = this.prevEMA2;
@@ -340,6 +336,7 @@ function temaStepImpl(sp: TemaStream, inReal: number): void {
 
 function temaOpenImpl(
   sp: TemaStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -348,7 +345,6 @@ function temaOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let prevEMA1 = 0;
   let prevEMA2 = 0;
   let prevEMA3 = 0;
@@ -763,8 +759,8 @@ export function temaOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): TemaStream {
-  const sp = TemaStream.of(core);
-  const retCode = temaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = TemaStream.of();
+  const retCode = temaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
@@ -787,11 +783,11 @@ export function temaOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): TemaStream {
-  const sp = TemaStream.of(core);
+  const sp = TemaStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = temaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = temaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;

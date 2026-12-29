@@ -23,8 +23,6 @@ import type { efi } from '../batch/efi.ts';
  * [ta-lib.org/functions/efi](https://ta-lib.org/functions/efi).
  */
 export class EfiStream {
-  /** @internal */
-  core: Core;
   // The first outRangeCount `update` cannot take its fast path at: 0 where a
   // period of 1 leaves the step, else the ceiling.
   /** @internal */
@@ -46,13 +44,11 @@ export class EfiStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): EfiStream {
-    return new EfiStream(core);
+  static of(): EfiStream {
+    return new EfiStream();
   }
 
   /**
@@ -141,12 +137,12 @@ export class EfiStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): EfiStream {
-    const c = new EfiStream(this.core);
+    const c = new EfiStream();
     c.prevClose = this.prevClose;
     c.emaBeta2 = this.emaBeta2;
     c.backMA = this.backMA;
@@ -209,6 +205,7 @@ function efiStepImpl(sp: EfiStream, inClose: number, inVolume: number): void {
 
 function efiOpenImpl(
   sp: EfiStream,
+  core: Core,
   inClose: Float64Array,
   inVolume: Float64Array,
   startIdx: number,
@@ -218,7 +215,6 @@ function efiOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   const historyLen = inClose.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -452,8 +448,8 @@ export function efiOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): EfiStream {
-  const sp = EfiStream.of(core);
-  const retCode = efiOpenImpl(sp, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = EfiStream.of();
+  const retCode = efiOpenImpl(sp, core, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
@@ -477,11 +473,11 @@ export function efiOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): EfiStream {
-  const sp = EfiStream.of(core);
+  const sp = EfiStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = efiOpenImpl(sp, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = efiOpenImpl(sp, core, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;

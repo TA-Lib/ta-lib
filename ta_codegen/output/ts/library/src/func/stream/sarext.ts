@@ -24,10 +24,6 @@ import type { sarext } from '../batch/sarext.ts';
  */
 export class SarextStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInStartValue: number = 0;
-  /** @internal */
   optInOffsetOnReverse: number = 0;
   /** @internal */
   optInAccelerationInitLong: number = 0;
@@ -62,13 +58,11 @@ export class SarextStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SarextStream {
-    return new SarextStream(core);
+  static of(): SarextStream {
+    return new SarextStream();
   }
 
   /**
@@ -301,13 +295,12 @@ export class SarextStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SarextStream {
-    const c = new SarextStream(this.core);
-    c.optInStartValue = this.optInStartValue;
+    const c = new SarextStream();
     c.optInOffsetOnReverse = this.optInOffsetOnReverse;
     c.optInAccelerationInitLong = this.optInAccelerationInitLong;
     c.optInAccelerationLong = this.optInAccelerationLong;
@@ -511,6 +504,7 @@ function sarextStepImpl(sp: SarextStream, inHigh: number, inLow: number): void {
 
 function sarextOpenImpl(
   sp: SarextStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   startIdx: number,
@@ -527,7 +521,6 @@ function sarextOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let isLong = 0;
   let todayIdx = 0;
   let outIdx = 0;
@@ -918,7 +911,6 @@ function sarextOpenImpl(
     }
   }
   outNBElement.value = outIdx;
-  sp.optInStartValue = optInStartValue;
   sp.optInOffsetOnReverse = optInOffsetOnReverse;
   sp.optInAccelerationInitLong = optInAccelerationInitLong;
   sp.optInAccelerationLong = optInAccelerationLong;
@@ -955,8 +947,8 @@ export function sarextOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): SarextStream {
-  const sp = SarextStream.of(core);
-  const retCode = sarextOpenImpl(sp, inHigh, inLow, startIdx, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, outReal, 1);
+  const sp = SarextStream.of();
+  const retCode = sarextOpenImpl(sp, core, inHigh, inLow, startIdx, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -986,11 +978,11 @@ export function sarextOpenInternal(
   optInAccelerationShort: number,
   optInAccelerationMaxShort: number,
 ): SarextStream {
-  const sp = SarextStream.of(core);
+  const sp = SarextStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = sarextOpenImpl(sp, inHigh, inLow, startIdx, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = sarextOpenImpl(sp, core, inHigh, inLow, startIdx, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

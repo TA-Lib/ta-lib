@@ -24,8 +24,6 @@ import type { cdlmorningdojistar } from '../batch/cdlmorningdojistar.ts';
  */
 export class CdlmorningdojistarStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInPenetration: number = 0;
   /** @internal */
   BodyDojiPeriodTotal: number = 0;
@@ -92,13 +90,11 @@ export class CdlmorningdojistarStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlmorningdojistarStream {
-    return new CdlmorningdojistarStream(core);
+  static of(): CdlmorningdojistarStream {
+    return new CdlmorningdojistarStream();
   }
 
   /**
@@ -200,12 +196,12 @@ export class CdlmorningdojistarStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlmorningdojistarStream {
-    const c = new CdlmorningdojistarStream(this.core);
+    const c = new CdlmorningdojistarStream();
     c.optInPenetration = this.optInPenetration;
     c.BodyDojiPeriodTotal = this.BodyDojiPeriodTotal;
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
@@ -310,6 +306,7 @@ function cdlmorningdojistarStepImpl(sp: CdlmorningdojistarStream, inOpen: number
 
 function cdlmorningdojistarOpenImpl(
   sp: CdlmorningdojistarStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -321,7 +318,6 @@ function cdlmorningdojistarOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyDojiPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let BodyShortPeriodTotal = 0;
@@ -499,6 +495,7 @@ function cdlmorningdojistarOpenImpl(
 
 function cdlmorningdojistarOpenSinkFrame(
   sp: CdlmorningdojistarStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -509,7 +506,6 @@ function cdlmorningdojistarOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyDojiPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let BodyShortPeriodTotal = 0;
@@ -711,8 +707,8 @@ export function cdlmorningdojistarOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlmorningdojistarStream {
-  const sp = CdlmorningdojistarStream.of(core);
-  const retCode = cdlmorningdojistarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlmorningdojistarStream.of();
+  const retCode = cdlmorningdojistarOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -737,11 +733,11 @@ export function cdlmorningdojistarOpenInternal(
   startIdx: number,
   optInPenetration: number,
 ): CdlmorningdojistarStream {
-  const sp = CdlmorningdojistarStream.of(core);
+  const sp = CdlmorningdojistarStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlmorningdojistarOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlmorningdojistarOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

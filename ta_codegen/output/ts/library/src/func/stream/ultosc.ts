@@ -22,8 +22,6 @@ import type { ultosc } from '../batch/ultosc.ts';
  */
 export class UltoscStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod1: number = 0;
   /** @internal */
   optInTimePeriod2: number = 0;
@@ -54,8 +52,6 @@ export class UltoscStream {
   /** @internal */
   term_Idx: number = 0;
   /** @internal */
-  maxIdx_term: number = 0;
-  /** @internal */
   lag1_inClose: number = 0;
   /** @internal */
   cb_term_closeMinusTrueLow: Float64Array = new Float64Array(1);
@@ -68,13 +64,11 @@ export class UltoscStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): UltoscStream {
-    return new UltoscStream(core);
+  static of(): UltoscStream {
+    return new UltoscStream();
   }
 
   /**
@@ -254,12 +248,12 @@ export class UltoscStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): UltoscStream {
-    const c = new UltoscStream(this.core);
+    const c = new UltoscStream();
     c.optInTimePeriod1 = this.optInTimePeriod1;
     c.optInTimePeriod2 = this.optInTimePeriod2;
     c.optInTimePeriod3 = this.optInTimePeriod3;
@@ -275,7 +269,6 @@ export class UltoscStream {
     c.trailingPos3 = this.trailingPos3;
     c.nullRun = this.nullRun;
     c.term_Idx = this.term_Idx;
-    c.maxIdx_term = this.maxIdx_term;
     c.lag1_inClose = this.lag1_inClose;
     c.cb_term_closeMinusTrueLow = this.cb_term_closeMinusTrueLow.slice();
     c.cb_term_trueRange = this.cb_term_trueRange.slice();
@@ -447,6 +440,7 @@ function ultoscStepImpl(sp: UltoscStream, inHigh: number, inLow: number, inClose
 
 function ultoscOpenImpl(
   sp: UltoscStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -459,7 +453,6 @@ function ultoscOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let a1Total = 0;
   let b1Total = 0;
   let a2Total = 0;
@@ -829,7 +822,6 @@ function ultoscOpenImpl(
   sp.trailingPos3 = trailingPos3;
   sp.nullRun = nullRun;
   sp.term_Idx = term_Idx;
-  sp.maxIdx_term = maxIdx_term;
   sp.lag1_inClose = inClose[historyLen - 1];
   sp.cb_term_closeMinusTrueLow = term_closeMinusTrueLow;
   sp.cb_term_trueRange = term_trueRange;
@@ -851,8 +843,8 @@ export function ultoscOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): UltoscStream {
-  const sp = UltoscStream.of(core);
-  const retCode = ultoscOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outBegIdx, outNBElement, outReal, 1);
+  const sp = UltoscStream.of();
+  const retCode = ultoscOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -878,11 +870,11 @@ export function ultoscOpenInternal(
   optInTimePeriod2: number,
   optInTimePeriod3: number,
 ): UltoscStream {
-  const sp = UltoscStream.of(core);
+  const sp = UltoscStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = ultoscOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = ultoscOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

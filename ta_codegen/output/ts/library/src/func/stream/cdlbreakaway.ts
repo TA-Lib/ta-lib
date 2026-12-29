@@ -22,8 +22,6 @@ import type { cdlbreakaway } from '../batch/cdlbreakaway.ts';
  */
 export class CdlbreakawayStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyLongPeriodTotal: number = 0;
   /** @internal */
   lag1_inOpen: number = 0;
@@ -78,13 +76,11 @@ export class CdlbreakawayStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlbreakawayStream {
-    return new CdlbreakawayStream(core);
+  static of(): CdlbreakawayStream {
+    return new CdlbreakawayStream();
   }
 
   /**
@@ -191,12 +187,12 @@ export class CdlbreakawayStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlbreakawayStream {
-    const c = new CdlbreakawayStream(this.core);
+    const c = new CdlbreakawayStream();
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
     c.lag1_inOpen = this.lag1_inOpen;
     c.lag2_inOpen = this.lag2_inOpen;
@@ -287,6 +283,7 @@ function cdlbreakawayStepImpl(sp: CdlbreakawayStream, inOpen: number, inHigh: nu
 
 function cdlbreakawayOpenImpl(
   sp: CdlbreakawayStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -297,7 +294,6 @@ function cdlbreakawayOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyLongPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -431,6 +427,7 @@ function cdlbreakawayOpenImpl(
 
 function cdlbreakawayOpenSinkFrame(
   sp: CdlbreakawayStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -440,7 +437,6 @@ function cdlbreakawayOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyLongPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -593,8 +589,8 @@ export function cdlbreakawayOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlbreakawayStream {
-  const sp = CdlbreakawayStream.of(core);
-  const retCode = cdlbreakawayOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlbreakawayStream.of();
+  const retCode = cdlbreakawayOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -615,11 +611,11 @@ export function cdlbreakawayOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlbreakawayStream {
-  const sp = CdlbreakawayStream.of(core);
+  const sp = CdlbreakawayStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlbreakawayOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlbreakawayOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

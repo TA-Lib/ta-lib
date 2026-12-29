@@ -23,10 +23,6 @@ import type { swakGauss } from '../batch/swakGauss.ts';
  */
 export class SwakGaussStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   c0: number = 0;
   /** @internal */
   a1: number = 0;
@@ -43,13 +39,11 @@ export class SwakGaussStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SwakGaussStream {
-    return new SwakGaussStream(core);
+  static of(): SwakGaussStream {
+    return new SwakGaussStream();
   }
 
   /**
@@ -133,13 +127,12 @@ export class SwakGaussStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SwakGaussStream {
-    const c = new SwakGaussStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new SwakGaussStream();
     c.c0 = this.c0;
     c.a1 = this.a1;
     c.a2 = this.a2;
@@ -167,6 +160,7 @@ function swakGaussStepImpl(sp: SwakGaussStream, inReal: number): void {
 
 function swakGaussOpenImpl(
   sp: SwakGaussStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -175,7 +169,6 @@ function swakGaussOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let today = 0;
@@ -323,7 +316,6 @@ function swakGaussOpenImpl(
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
-  sp.optInTimePeriod = optInTimePeriod;
   sp.c0 = c0;
   sp.a1 = a1;
   sp.a2 = a2;
@@ -343,8 +335,8 @@ export function swakGaussOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): SwakGaussStream {
-  const sp = SwakGaussStream.of(core);
-  const retCode = swakGaussOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = SwakGaussStream.of();
+  const retCode = swakGaussOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -366,11 +358,11 @@ export function swakGaussOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): SwakGaussStream {
-  const sp = SwakGaussStream.of(core);
+  const sp = SwakGaussStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = swakGaussOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = swakGaussOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

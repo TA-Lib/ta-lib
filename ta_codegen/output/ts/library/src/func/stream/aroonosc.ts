@@ -22,10 +22,6 @@ import type { aroonosc } from '../batch/aroonosc.ts';
  */
 export class AroonoscStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   lowest: number = 0;
   /** @internal */
   highest: number = 0;
@@ -54,13 +50,11 @@ export class AroonoscStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): AroonoscStream {
-    return new AroonoscStream(core);
+  static of(): AroonoscStream {
+    return new AroonoscStream();
   }
 
   /**
@@ -205,13 +199,12 @@ export class AroonoscStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): AroonoscStream {
-    const c = new AroonoscStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new AroonoscStream();
     c.lowest = this.lowest;
     c.highest = this.highest;
     c.factor = this.factor;
@@ -433,7 +426,6 @@ function aroonoscOpenImpl(
     capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
     capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.lowest = lowest;
   sp.highest = highest;
   sp.factor = factor;
@@ -460,7 +452,7 @@ export function aroonoscOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): AroonoscStream {
-  const sp = AroonoscStream.of(core);
+  const sp = AroonoscStream.of();
   const retCode = aroonoscOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -484,7 +476,7 @@ export function aroonoscOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): AroonoscStream {
-  const sp = AroonoscStream.of(core);
+  const sp = AroonoscStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

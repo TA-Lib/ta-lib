@@ -22,10 +22,6 @@ import type { sum } from '../batch/sum.ts';
  */
 export class SumStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   periodTotal: number = 0;
   /** @internal */
   ringPos_trailingIdx: number = 0;
@@ -40,13 +36,11 @@ export class SumStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SumStream {
-    return new SumStream(core);
+  static of(): SumStream {
+    return new SumStream();
   }
 
   /**
@@ -124,13 +118,12 @@ export class SumStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SumStream {
-    const c = new SumStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new SumStream();
     c.periodTotal = this.periodTotal;
     c.ringPos_trailingIdx = this.ringPos_trailingIdx;
     c.ringCap_trailingIdx = this.ringCap_trailingIdx;
@@ -236,7 +229,6 @@ function sumOpenImpl(
   const allocN_trailingIdx = cap_trailingIdx > 0 ? cap_trailingIdx : 1;
   const capRing_trailingIdx_inReal = new Float64Array(allocN_trailingIdx);
   capRing_trailingIdx_inReal.set(inReal.subarray(historyLen - cap_trailingIdx, historyLen), 0);
-  sp.optInTimePeriod = optInTimePeriod;
   sp.periodTotal = periodTotal;
   sp.ringPos_trailingIdx = 0;
   sp.ringCap_trailingIdx = cap_trailingIdx;
@@ -255,7 +247,7 @@ export function sumOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): SumStream {
-  const sp = SumStream.of(core);
+  const sp = SumStream.of();
   const retCode = sumOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -278,7 +270,7 @@ export function sumOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): SumStream {
-  const sp = SumStream.of(core);
+  const sp = SumStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

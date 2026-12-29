@@ -22,8 +22,6 @@ import type { cti } from '../batch/cti.ts';
  */
 export class CtiStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   sumX: number = 0;
@@ -64,13 +62,11 @@ export class CtiStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CtiStream {
-    return new CtiStream(core);
+  static of(): CtiStream {
+    return new CtiStream();
   }
 
   /**
@@ -247,12 +243,12 @@ export class CtiStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CtiStream {
-    const c = new CtiStream(this.core);
+    const c = new CtiStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.sumX = this.sumX;
     c.sumX2 = this.sumX2;
@@ -647,7 +643,7 @@ export function ctiOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): CtiStream {
-  const sp = CtiStream.of(core);
+  const sp = CtiStream.of();
   const retCode = ctiOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -670,7 +666,7 @@ export function ctiOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): CtiStream {
-  const sp = CtiStream.of(core);
+  const sp = CtiStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

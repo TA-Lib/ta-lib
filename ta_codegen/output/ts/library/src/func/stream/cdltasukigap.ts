@@ -22,8 +22,6 @@ import type { cdltasukigap } from '../batch/cdltasukigap.ts';
  */
 export class CdltasukigapStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   NearPeriodTotal: number = 0;
   /** @internal */
   lag1_inOpen: number = 0;
@@ -58,13 +56,11 @@ export class CdltasukigapStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdltasukigapStream {
-    return new CdltasukigapStream(core);
+  static of(): CdltasukigapStream {
+    return new CdltasukigapStream();
   }
 
   /**
@@ -177,12 +173,12 @@ export class CdltasukigapStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdltasukigapStream {
-    const c = new CdltasukigapStream(this.core);
+    const c = new CdltasukigapStream();
     c.NearPeriodTotal = this.NearPeriodTotal;
     c.lag1_inOpen = this.lag1_inOpen;
     c.lag2_inOpen = this.lag2_inOpen;
@@ -259,6 +255,7 @@ function cdltasukigapStepImpl(sp: CdltasukigapStream, inOpen: number, inHigh: nu
 
 function cdltasukigapOpenImpl(
   sp: CdltasukigapStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -269,7 +266,6 @@ function cdltasukigapOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let NearPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -399,6 +395,7 @@ function cdltasukigapOpenImpl(
 
 function cdltasukigapOpenSinkFrame(
   sp: CdltasukigapStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -408,7 +405,6 @@ function cdltasukigapOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let NearPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -560,8 +556,8 @@ export function cdltasukigapOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdltasukigapStream {
-  const sp = CdltasukigapStream.of(core);
-  const retCode = cdltasukigapOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdltasukigapStream.of();
+  const retCode = cdltasukigapOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -582,11 +578,11 @@ export function cdltasukigapOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdltasukigapStream {
-  const sp = CdltasukigapStream.of(core);
+  const sp = CdltasukigapStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdltasukigapOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdltasukigapOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

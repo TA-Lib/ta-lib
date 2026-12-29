@@ -23,10 +23,6 @@ import type { rma } from '../batch/rma.ts';
  */
 export class RmaStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   prevRMA: number = 0;
   /** @internal */
   wAlpha: number = 0;
@@ -39,13 +35,11 @@ export class RmaStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): RmaStream {
-    return new RmaStream(core);
+  static of(): RmaStream {
+    return new RmaStream();
   }
 
   /**
@@ -120,13 +114,12 @@ export class RmaStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): RmaStream {
-    const c = new RmaStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new RmaStream();
     c.prevRMA = this.prevRMA;
     c.wAlpha = this.wAlpha;
     c.wBeta = this.wBeta;
@@ -144,6 +137,7 @@ function rmaStepImpl(sp: RmaStream, inReal: number): void {
 
 function rmaOpenImpl(
   sp: RmaStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -152,7 +146,6 @@ function rmaOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let today = 0;
@@ -235,7 +228,6 @@ function rmaOpenImpl(
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;
-  sp.optInTimePeriod = optInTimePeriod;
   sp.prevRMA = prevRMA;
   sp.wAlpha = wAlpha;
   sp.wBeta = wBeta;
@@ -253,8 +245,8 @@ export function rmaOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): RmaStream {
-  const sp = RmaStream.of(core);
-  const retCode = rmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = RmaStream.of();
+  const retCode = rmaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -276,11 +268,11 @@ export function rmaOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): RmaStream {
-  const sp = RmaStream.of(core);
+  const sp = RmaStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = rmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = rmaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

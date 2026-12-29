@@ -22,8 +22,6 @@ import type { cmou } from '../batch/cmou.ts';
  */
 export class CmouStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   nullRun: number = 0;
@@ -48,13 +46,11 @@ export class CmouStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CmouStream {
-    return new CmouStream(core);
+  static of(): CmouStream {
+    return new CmouStream();
   }
 
   /**
@@ -157,12 +153,12 @@ export class CmouStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CmouStream {
-    const c = new CmouStream(this.core);
+    const c = new CmouStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.nullRun = this.nullRun;
     c.upSum = this.upSum;
@@ -229,6 +225,7 @@ function cmouStepImpl(sp: CmouStream, inReal: number): void {
 
 function cmouOpenImpl(
   sp: CmouStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -237,7 +234,6 @@ function cmouOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let today = 0;
   let trailingIdx = 0;
@@ -424,8 +420,8 @@ export function cmouOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): CmouStream {
-  const sp = CmouStream.of(core);
-  const retCode = cmouOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = CmouStream.of();
+  const retCode = cmouOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -447,11 +443,11 @@ export function cmouOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): CmouStream {
-  const sp = CmouStream.of(core);
+  const sp = CmouStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = cmouOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = cmouOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

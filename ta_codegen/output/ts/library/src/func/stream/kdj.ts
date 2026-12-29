@@ -24,18 +24,6 @@ import type { kdj } from '../batch/kdj.ts';
  */
 export class KdjStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInFastK_Period: number = 0;
-  /** @internal */
-  optInSlowK_Period: number = 0;
-  /** @internal */
-  optInSlowK_MAType: number = 0;
-  /** @internal */
-  optInSlowD_Period: number = 0;
-  /** @internal */
-  optInSlowD_MAType: number = 0;
-  /** @internal */
   cur_outK: number = 0;
   /** @internal */
   cur_outD: number = 0;
@@ -48,13 +36,11 @@ export class KdjStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): KdjStream {
-    return new KdjStream(core);
+  static of(): KdjStream {
+    return new KdjStream();
   }
 
   /**
@@ -181,17 +167,12 @@ export class KdjStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): KdjStream {
-    const c = new KdjStream(this.core);
-    c.optInFastK_Period = this.optInFastK_Period;
-    c.optInSlowK_Period = this.optInSlowK_Period;
-    c.optInSlowK_MAType = this.optInSlowK_MAType;
-    c.optInSlowD_Period = this.optInSlowD_Period;
-    c.optInSlowD_MAType = this.optInSlowD_MAType;
+    const c = new KdjStream();
     c.cur_outK = this.cur_outK;
     c.cur_outD = this.cur_outD;
     c.cur_outJ = this.cur_outJ;
@@ -235,6 +216,7 @@ function kdjStepImpl(sp: KdjStream, inHigh: number, inLow: number, inClose: numb
 
 function kdjOpenImpl(
   sp: KdjStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -251,7 +233,6 @@ function kdjOpenImpl(
   outJ: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let lookbackTotal = 0;
   const historyLen = inHigh.length;
@@ -323,11 +304,6 @@ function kdjOpenImpl(
   if (outNBElement.value < 1) {
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  sp.optInFastK_Period = optInFastK_Period;
-  sp.optInSlowK_Period = optInSlowK_Period;
-  sp.optInSlowK_MAType = optInSlowK_MAType;
-  sp.optInSlowD_Period = optInSlowD_Period;
-  sp.optInSlowD_MAType = optInSlowD_MAType;
   sp.sub0 = sub0;
   sp.cur_outK = sc_outK[outNBElement.value - 1];
   sp.cur_outD = sc_outD[outNBElement.value - 1];
@@ -353,8 +329,8 @@ export function kdjOpenAndFillInternal(
   outD: Float64Array,
   outJ: Float64Array,
 ): KdjStream {
-  const sp = KdjStream.of(core);
-  const retCode = kdjOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outK, outD, outJ, 1);
+  const sp = KdjStream.of();
+  const retCode = kdjOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outK, outD, outJ, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -382,13 +358,13 @@ export function kdjOpenInternal(
   optInSlowD_Period: number,
   optInSlowD_MAType: number,
 ): KdjStream {
-  const sp = KdjStream.of(core);
+  const sp = KdjStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outK = new Float64Array(1);
   const sink_outD = new Float64Array(1);
   const sink_outJ = new Float64Array(1);
-  const retCode = kdjOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, sink_outK, sink_outD, sink_outJ, 0);
+  const retCode = kdjOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, sink_outK, sink_outD, sink_outJ, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

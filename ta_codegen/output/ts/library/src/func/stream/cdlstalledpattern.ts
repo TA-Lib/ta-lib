@@ -23,8 +23,6 @@ import type { cdlstalledpattern } from '../batch/cdlstalledpattern.ts';
  */
 export class CdlstalledpatternStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyLongPeriodTotal: Float64Array = new Float64Array(3);
   /** @internal */
   NearPeriodTotal: Float64Array = new Float64Array(3);
@@ -117,13 +115,11 @@ export class CdlstalledpatternStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlstalledpatternStream {
-    return new CdlstalledpatternStream(core);
+  static of(): CdlstalledpatternStream {
+    return new CdlstalledpatternStream();
   }
 
   /**
@@ -233,12 +229,12 @@ export class CdlstalledpatternStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlstalledpatternStream {
-    const c = new CdlstalledpatternStream(this.core);
+    const c = new CdlstalledpatternStream();
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal.slice();
     c.NearPeriodTotal = this.NearPeriodTotal.slice();
     c.BodyLongPeriodTotalRange2 = this.BodyLongPeriodTotalRange2;
@@ -379,6 +375,7 @@ function cdlstalledpatternStepImpl(sp: CdlstalledpatternStream, inOpen: number, 
 
 function cdlstalledpatternOpenImpl(
   sp: CdlstalledpatternStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -389,7 +386,6 @@ function cdlstalledpatternOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   const BodyLongPeriodTotal = new Float64Array(3);
   const NearPeriodTotal = new Float64Array(3);
   let BodyLongPeriodTotalRange1 = 0;
@@ -634,6 +630,7 @@ function cdlstalledpatternOpenImpl(
 
 function cdlstalledpatternOpenSinkFrame(
   sp: CdlstalledpatternStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -643,7 +640,6 @@ function cdlstalledpatternOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   const BodyLongPeriodTotal = new Float64Array(3);
   const NearPeriodTotal = new Float64Array(3);
   let BodyLongPeriodTotalRange1 = 0;
@@ -923,8 +919,8 @@ export function cdlstalledpatternOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlstalledpatternStream {
-  const sp = CdlstalledpatternStream.of(core);
-  const retCode = cdlstalledpatternOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlstalledpatternStream.of();
+  const retCode = cdlstalledpatternOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -945,11 +941,11 @@ export function cdlstalledpatternOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlstalledpatternStream {
-  const sp = CdlstalledpatternStream.of(core);
+  const sp = CdlstalledpatternStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlstalledpatternOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlstalledpatternOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

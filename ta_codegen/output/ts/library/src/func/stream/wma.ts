@@ -24,8 +24,6 @@ import type { wma } from '../batch/wma.ts';
  */
 export class WmaStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   barsUntilAnchor: number = 0;
@@ -62,13 +60,11 @@ export class WmaStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): WmaStream {
-    return new WmaStream(core);
+  static of(): WmaStream {
+    return new WmaStream();
   }
 
   /**
@@ -182,12 +178,12 @@ export class WmaStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): WmaStream {
-    const c = new WmaStream(this.core);
+    const c = new WmaStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.barsUntilAnchor = this.barsUntilAnchor;
     c.trailingValue = this.trailingValue;
@@ -329,6 +325,7 @@ function wmaStepImpl(sp: WmaStream, inReal: number): void {
 
 function wmaOpenImpl(
   sp: WmaStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -337,7 +334,6 @@ function wmaOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let inIdx = 0;
   let outIdx = 0;
   let trailingIdx = 0;
@@ -505,8 +501,8 @@ export function wmaOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): WmaStream {
-  const sp = WmaStream.of(core);
-  const retCode = wmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = WmaStream.of();
+  const retCode = wmaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
@@ -529,11 +525,11 @@ export function wmaOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): WmaStream {
-  const sp = WmaStream.of(core);
+  const sp = WmaStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = wmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = wmaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;

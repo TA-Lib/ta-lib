@@ -22,8 +22,6 @@ import type { cdlengulfing } from '../batch/cdlengulfing.ts';
  */
 export class CdlengulfingStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   lag1_inOpen: number = 0;
   /** @internal */
   lag1_inClose: number = 0;
@@ -34,13 +32,11 @@ export class CdlengulfingStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlengulfingStream {
-    return new CdlengulfingStream(core);
+  static of(): CdlengulfingStream {
+    return new CdlengulfingStream();
   }
 
   /**
@@ -140,12 +136,12 @@ export class CdlengulfingStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlengulfingStream {
-    const c = new CdlengulfingStream(this.core);
+    const c = new CdlengulfingStream();
     c.lag1_inOpen = this.lag1_inOpen;
     c.lag1_inClose = this.lag1_inClose;
     c.cur_outInteger = this.cur_outInteger;
@@ -183,6 +179,7 @@ function cdlengulfingStepImpl(sp: CdlengulfingStream, inOpen: number, _inHigh: n
 
 function cdlengulfingOpenImpl(
   sp: CdlengulfingStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -193,7 +190,6 @@ function cdlengulfingOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
@@ -270,6 +266,7 @@ function cdlengulfingOpenImpl(
 
 function cdlengulfingOpenSinkFrame(
   sp: CdlengulfingStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -279,7 +276,6 @@ function cdlengulfingOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
@@ -371,8 +367,8 @@ export function cdlengulfingOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlengulfingStream {
-  const sp = CdlengulfingStream.of(core);
-  const retCode = cdlengulfingOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlengulfingStream.of();
+  const retCode = cdlengulfingOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -393,11 +389,11 @@ export function cdlengulfingOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlengulfingStream {
-  const sp = CdlengulfingStream.of(core);
+  const sp = CdlengulfingStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlengulfingOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlengulfingOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

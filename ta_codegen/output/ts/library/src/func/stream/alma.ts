@@ -22,19 +22,9 @@ import type { alma } from '../batch/alma.ts';
  */
 export class AlmaStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
-  optInSigma: number = 0;
-  /** @internal */
-  optInOffset: number = 0;
-  /** @internal */
   lookbackTotal: number = 0;
-  /** @internal */
-  weights_Idx: number = 0;
-  /** @internal */
-  maxIdx_weights: number = 0;
   /** @internal */
   winPos_j: number = 0;
   /** @internal */
@@ -54,13 +44,11 @@ export class AlmaStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): AlmaStream {
-    return new AlmaStream(core);
+  static of(): AlmaStream {
+    return new AlmaStream();
   }
 
   /**
@@ -152,18 +140,14 @@ export class AlmaStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): AlmaStream {
-    const c = new AlmaStream(this.core);
+    const c = new AlmaStream();
     c.optInTimePeriod = this.optInTimePeriod;
-    c.optInSigma = this.optInSigma;
-    c.optInOffset = this.optInOffset;
     c.lookbackTotal = this.lookbackTotal;
-    c.weights_Idx = this.weights_Idx;
-    c.maxIdx_weights = this.maxIdx_weights;
     c.winPos_j = this.winPos_j;
     c.winCap_j = this.winCap_j;
     c.win_j_inReal = this.win_j_inReal.slice();
@@ -230,6 +214,7 @@ function almaStepImpl(sp: AlmaStream, inReal: number): void {
 
 function almaOpenImpl(
   sp: AlmaStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -240,7 +225,6 @@ function almaOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let sum = 0;
   let s = 0;
   let twoSSq = 0;
@@ -253,7 +237,6 @@ function almaOpenImpl(
   let w = 0;
   let m = 0;
   let weights!: Float64Array;
-  let weights_Idx = 0;
   let maxIdx_weights = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
@@ -289,11 +272,7 @@ function almaOpenImpl(
       return RetCode.INSUFFICIENT_HISTORY;
     }
     sp.optInTimePeriod = optInTimePeriod;
-    sp.optInSigma = optInSigma;
-    sp.optInOffset = optInOffset;
     sp.lookbackTotal = 0;
-    sp.weights_Idx = 0;
-    sp.maxIdx_weights = 0;
     sp.winPos_j = 0;
     sp.winCap_j = 1;
     sp.win_j_inReal = new Float64Array(1);
@@ -325,7 +304,6 @@ function almaOpenImpl(
   }
   weights = new Float64Array(optInTimePeriod);
   maxIdx_weights = optInTimePeriod - 1;
-  weights_Idx = 0;
   /* The expression order is the spec: it is what makes the output bitwise
    * equal to Tulip's beta/alma.c. Keep the floor in binary64 and (j-m) squared
    * in double (an int square overflows at large periods).
@@ -370,11 +348,7 @@ function almaOpenImpl(
     return RetCode.INTERNAL_ERROR;
   }
   sp.optInTimePeriod = optInTimePeriod;
-  sp.optInSigma = optInSigma;
-  sp.optInOffset = optInOffset;
   sp.lookbackTotal = lookbackTotal;
-  sp.weights_Idx = weights_Idx;
-  sp.maxIdx_weights = maxIdx_weights;
   sp.winPos_j = 0;
   sp.winCap_j = cap_j;
   sp.win_j_inReal = capWin_j_inReal;
@@ -395,8 +369,8 @@ export function almaOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): AlmaStream {
-  const sp = AlmaStream.of(core);
-  const retCode = almaOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInSigma, optInOffset, outBegIdx, outNBElement, outReal, 1);
+  const sp = AlmaStream.of();
+  const retCode = almaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInSigma, optInOffset, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
@@ -421,11 +395,11 @@ export function almaOpenInternal(
   optInSigma: number,
   optInOffset: number,
 ): AlmaStream {
-  const sp = AlmaStream.of(core);
+  const sp = AlmaStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = almaOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInSigma, optInOffset, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = almaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInSigma, optInOffset, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;

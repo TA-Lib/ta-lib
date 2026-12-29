@@ -22,8 +22,6 @@ import type { pvt } from '../batch/pvt.ts';
  */
 export class PvtStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   prevPVT: number = 0;
   /** @internal */
   prevClose: number = 0;
@@ -34,13 +32,11 @@ export class PvtStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): PvtStream {
-    return new PvtStream(core);
+  static of(): PvtStream {
+    return new PvtStream();
   }
 
   /**
@@ -126,12 +122,12 @@ export class PvtStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): PvtStream {
-    const c = new PvtStream(this.core);
+    const c = new PvtStream();
     c.prevPVT = this.prevPVT;
     c.prevClose = this.prevClose;
     c.cur_outReal = this.cur_outReal;
@@ -216,7 +212,7 @@ export function pvtOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): PvtStream {
-  const sp = PvtStream.of(core);
+  const sp = PvtStream.of();
   const retCode = pvtOpenImpl(sp, inClose, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -236,7 +232,7 @@ export function pvtOpenInternal(
   inVolume: Float64Array,
   startIdx: number,
 ): PvtStream {
-  const sp = PvtStream.of(core);
+  const sp = PvtStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

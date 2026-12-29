@@ -22,8 +22,6 @@ import type { cci } from '../batch/cci.ts';
  */
 export class CciStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   periodTotal: number = 0;
@@ -48,13 +46,11 @@ export class CciStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CciStream {
-    return new CciStream(core);
+  static of(): CciStream {
+    return new CciStream();
   }
 
   /**
@@ -246,12 +242,12 @@ export class CciStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CciStream {
-    const c = new CciStream(this.core);
+    const c = new CciStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.periodTotal = this.periodTotal;
     c.periodPeak = this.periodPeak;
@@ -641,7 +637,7 @@ export function cciOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): CciStream {
-  const sp = CciStream.of(core);
+  const sp = CciStream.of();
   const retCode = cciOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -666,7 +662,7 @@ export function cciOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): CciStream {
-  const sp = CciStream.of(core);
+  const sp = CciStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

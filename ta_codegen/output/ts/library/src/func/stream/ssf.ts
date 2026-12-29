@@ -23,8 +23,6 @@ import type { ssf } from '../batch/ssf.ts';
  */
 export class SsfStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   c1h: number = 0;
@@ -49,13 +47,11 @@ export class SsfStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SsfStream {
-    return new SsfStream(core);
+  static of(): SsfStream {
+    return new SsfStream();
   }
 
   /**
@@ -144,12 +140,12 @@ export class SsfStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SsfStream {
-    const c = new SsfStream(this.core);
+    const c = new SsfStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.c1h = this.c1h;
     c.c2 = this.c2;
@@ -211,6 +207,7 @@ function ssfStepImpl(sp: SsfStream, inReal: number): void {
 
 function ssfOpenImpl(
   sp: SsfStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -219,7 +216,6 @@ function ssfOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let today = 0;
@@ -417,8 +413,8 @@ export function ssfOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): SsfStream {
-  const sp = SsfStream.of(core);
-  const retCode = ssfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = SsfStream.of();
+  const retCode = ssfOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
@@ -441,11 +437,11 @@ export function ssfOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): SsfStream {
-  const sp = SsfStream.of(core);
+  const sp = SsfStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = ssfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = ssfOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;

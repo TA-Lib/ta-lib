@@ -24,8 +24,6 @@ import type { qstick } from '../batch/qstick.ts';
  */
 export class QstickStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   periodTotal: number = 0;
@@ -54,13 +52,11 @@ export class QstickStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): QstickStream {
-    return new QstickStream(core);
+  static of(): QstickStream {
+    return new QstickStream();
   }
 
   /**
@@ -145,12 +141,12 @@ export class QstickStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): QstickStream {
-    const c = new QstickStream(this.core);
+    const c = new QstickStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.periodTotal = this.periodTotal;
     c.periodReal = this.periodReal;
@@ -365,7 +361,7 @@ export function qstickOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): QstickStream {
-  const sp = QstickStream.of(core);
+  const sp = QstickStream.of();
   const retCode = qstickOpenImpl(sp, inOpen, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -390,7 +386,7 @@ export function qstickOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): QstickStream {
-  const sp = QstickStream.of(core);
+  const sp = QstickStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

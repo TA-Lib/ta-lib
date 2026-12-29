@@ -22,10 +22,6 @@ import type { dx } from '../batch/dx.ts';
  */
 export class DxStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   prevHigh: number = 0;
   /** @internal */
   prevLow: number = 0;
@@ -48,13 +44,11 @@ export class DxStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): DxStream {
-    return new DxStream(core);
+  static of(): DxStream {
+    return new DxStream();
   }
 
   /**
@@ -191,13 +185,12 @@ export class DxStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): DxStream {
-    const c = new DxStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new DxStream();
     c.prevHigh = this.prevHigh;
     c.prevLow = this.prevLow;
     c.invPeriod = this.invPeriod;
@@ -274,6 +267,7 @@ function dxStepImpl(sp: DxStream, inHigh: number, inLow: number, inClose: number
 
 function dxOpenImpl(
   sp: DxStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -284,7 +278,6 @@ function dxOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let today = 0;
   let lookbackTotal = 0;
   let outIdx = 0;
@@ -596,7 +589,6 @@ function dxOpenImpl(
     outIdx += 1;
   }
   outNBElement.value = outIdx;
-  sp.optInTimePeriod = optInTimePeriod;
   sp.prevHigh = prevHigh;
   sp.prevLow = prevLow;
   sp.invPeriod = invPeriod;
@@ -621,8 +613,8 @@ export function dxOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): DxStream {
-  const sp = DxStream.of(core);
-  const retCode = dxOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = DxStream.of();
+  const retCode = dxOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -646,11 +638,11 @@ export function dxOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): DxStream {
-  const sp = DxStream.of(core);
+  const sp = DxStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = dxOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = dxOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

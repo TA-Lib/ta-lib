@@ -22,10 +22,6 @@ import type { psy } from '../batch/psy.ts';
  */
 export class PsyStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   count: number = 0;
   /** @internal */
   period: number = 0;
@@ -46,13 +42,11 @@ export class PsyStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): PsyStream {
-    return new PsyStream(core);
+  static of(): PsyStream {
+    return new PsyStream();
   }
 
   /**
@@ -133,13 +127,12 @@ export class PsyStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): PsyStream {
-    const c = new PsyStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new PsyStream();
     c.count = this.count;
     c.period = this.period;
     c.prevValue = this.prevValue;
@@ -175,6 +168,7 @@ function psyStepImpl(sp: PsyStream, inReal: number): void {
 
 function psyOpenImpl(
   sp: PsyStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -183,7 +177,6 @@ function psyOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let today = 0;
   let trailingIdx = 0;
@@ -261,7 +254,6 @@ function psyOpenImpl(
   const allocN_trailingIdx = cap_trailingIdx > 0 ? cap_trailingIdx : 1;
   const capRing_trailingIdx_inReal = new Float64Array(allocN_trailingIdx);
   capRing_trailingIdx_inReal.set(inReal.subarray(historyLen - cap_trailingIdx, historyLen), 0);
-  sp.optInTimePeriod = optInTimePeriod;
   sp.count = count;
   sp.period = period;
   sp.prevValue = prevValue;
@@ -283,8 +275,8 @@ export function psyOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): PsyStream {
-  const sp = PsyStream.of(core);
-  const retCode = psyOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = PsyStream.of();
+  const retCode = psyOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -306,11 +298,11 @@ export function psyOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): PsyStream {
-  const sp = PsyStream.of(core);
+  const sp = PsyStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = psyOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = psyOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

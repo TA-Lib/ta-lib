@@ -23,8 +23,6 @@ import type { htPhasor } from '../batch/htPhasor.ts';
  */
 export class HtPhasorStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   period: number = 0;
   /** @internal */
   periodWMASum: number = 0;
@@ -121,13 +119,11 @@ export class HtPhasorStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): HtPhasorStream {
-    return new HtPhasorStream(core);
+  static of(): HtPhasorStream {
+    return new HtPhasorStream();
   }
 
   /**
@@ -313,12 +309,12 @@ export class HtPhasorStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): HtPhasorStream {
-    const c = new HtPhasorStream(this.core);
+    const c = new HtPhasorStream();
     c.period = this.period;
     c.periodWMASum = this.periodWMASum;
     c.periodWMASub = this.periodWMASub;
@@ -674,6 +670,7 @@ function htPhasorStepImpl(sp: HtPhasorStream, inReal: number): void {
 
 function htPhasorOpenImpl(
   sp: HtPhasorStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   outBegIdx: MInteger,
@@ -682,7 +679,6 @@ function htPhasorOpenImpl(
   outQuadrature: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let i = 0;
   let lookbackTotal = 0;
@@ -1215,8 +1211,8 @@ export function htPhasorOpenAndFillInternal(
   outInPhase: Float64Array,
   outQuadrature: Float64Array,
 ): HtPhasorStream {
-  const sp = HtPhasorStream.of(core);
-  const retCode = htPhasorOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outInPhase, outQuadrature, 1);
+  const sp = HtPhasorStream.of();
+  const retCode = htPhasorOpenImpl(sp, core, inReal, startIdx, outBegIdx, outNBElement, outInPhase, outQuadrature, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -1234,12 +1230,12 @@ export function htPhasorOpenInternal(
   inReal: Float64Array,
   startIdx: number,
 ): HtPhasorStream {
-  const sp = HtPhasorStream.of(core);
+  const sp = HtPhasorStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInPhase = new Float64Array(1);
   const sink_outQuadrature = new Float64Array(1);
-  const retCode = htPhasorOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, sink_outInPhase, sink_outQuadrature, 0);
+  const retCode = htPhasorOpenImpl(sp, core, inReal, startIdx, outBegIdx, outNBElement, sink_outInPhase, sink_outQuadrature, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

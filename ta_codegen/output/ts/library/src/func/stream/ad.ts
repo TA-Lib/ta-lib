@@ -22,8 +22,6 @@ import type { ad } from '../batch/ad.ts';
  */
 export class AdStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   ad: number = 0;
   /** @internal */
   cur_outReal: number = 0;
@@ -32,13 +30,11 @@ export class AdStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): AdStream {
-    return new AdStream(core);
+  static of(): AdStream {
+    return new AdStream();
   }
 
   /**
@@ -134,12 +130,12 @@ export class AdStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): AdStream {
-    const c = new AdStream(this.core);
+    const c = new AdStream();
     c.ad = this.ad;
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -246,7 +242,7 @@ export function adOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): AdStream {
-  const sp = AdStream.of(core);
+  const sp = AdStream.of();
   const retCode = adOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -268,7 +264,7 @@ export function adOpenInternal(
   inVolume: Float64Array,
   startIdx: number,
 ): AdStream {
-  const sp = AdStream.of(core);
+  const sp = AdStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

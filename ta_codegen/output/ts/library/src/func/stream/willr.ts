@@ -24,10 +24,6 @@ import type { willr } from '../batch/willr.ts';
  */
 export class WillrStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   lowest: number = 0;
   /** @internal */
   highest: number = 0;
@@ -56,13 +52,11 @@ export class WillrStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): WillrStream {
-    return new WillrStream(core);
+  static of(): WillrStream {
+    return new WillrStream();
   }
 
   /**
@@ -211,13 +205,12 @@ export class WillrStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): WillrStream {
-    const c = new WillrStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new WillrStream();
     c.lowest = this.lowest;
     c.highest = this.highest;
     c.trailingIdx = this.trailingIdx;
@@ -449,7 +442,6 @@ function willrOpenImpl(
     capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
     capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.lowest = lowest;
   sp.highest = highest;
   sp.trailingIdx = trailingIdx;
@@ -477,7 +469,7 @@ export function willrOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): WillrStream {
-  const sp = WillrStream.of(core);
+  const sp = WillrStream.of();
   const retCode = willrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -502,7 +494,7 @@ export function willrOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): WillrStream {
-  const sp = WillrStream.of(core);
+  const sp = WillrStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

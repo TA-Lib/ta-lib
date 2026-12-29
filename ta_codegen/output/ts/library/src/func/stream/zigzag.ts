@@ -22,10 +22,6 @@ import type { zigzag } from '../batch/zigzag.ts';
  */
 export class ZigzagStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInSensitivity: number = 0;
-  /** @internal */
   optInMinTrendLength: number = 0;
   /** @internal */
   trend: number = 0;
@@ -50,13 +46,11 @@ export class ZigzagStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): ZigzagStream {
-    return new ZigzagStream(core);
+  static of(): ZigzagStream {
+    return new ZigzagStream();
   }
 
   /**
@@ -217,13 +211,12 @@ export class ZigzagStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): ZigzagStream {
-    const c = new ZigzagStream(this.core);
-    c.optInSensitivity = this.optInSensitivity;
+    const c = new ZigzagStream();
     c.optInMinTrendLength = this.optInMinTrendLength;
     c.trend = this.trend;
     c.barsSincePivot = this.barsSincePivot;
@@ -300,6 +293,7 @@ function zigzagStepImpl(sp: ZigzagStream, inHigh: number, inLow: number): void {
 
 function zigzagOpenImpl(
   sp: ZigzagStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   startIdx: number,
@@ -312,7 +306,6 @@ function zigzagOpenImpl(
   outPivotIdx: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let lookbackTotal = 0;
   let today = 0;
   let outIdx = 0;
@@ -422,7 +415,6 @@ function zigzagOpenImpl(
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;
-  sp.optInSensitivity = optInSensitivity;
   sp.optInMinTrendLength = optInMinTrendLength;
   sp.trend = trend;
   sp.barsSincePivot = barsSincePivot;
@@ -450,8 +442,8 @@ export function zigzagOpenAndFillInternal(
   outTrend: Int32Array,
   outPivotIdx: Int32Array,
 ): ZigzagStream {
-  const sp = ZigzagStream.of(core);
-  const retCode = zigzagOpenImpl(sp, inHigh, inLow, startIdx, optInSensitivity, optInMinTrendLength, outBegIdx, outNBElement, outZigZag, outTrend, outPivotIdx, 1);
+  const sp = ZigzagStream.of();
+  const retCode = zigzagOpenImpl(sp, core, inHigh, inLow, startIdx, optInSensitivity, optInMinTrendLength, outBegIdx, outNBElement, outZigZag, outTrend, outPivotIdx, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -475,13 +467,13 @@ export function zigzagOpenInternal(
   optInSensitivity: number,
   optInMinTrendLength: number,
 ): ZigzagStream {
-  const sp = ZigzagStream.of(core);
+  const sp = ZigzagStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outZigZag = new Float64Array(1);
   const sink_outTrend = new Int32Array(1);
   const sink_outPivotIdx = new Int32Array(1);
-  const retCode = zigzagOpenImpl(sp, inHigh, inLow, startIdx, optInSensitivity, optInMinTrendLength, outBegIdx, outNBElement, sink_outZigZag, sink_outTrend, sink_outPivotIdx, 0);
+  const retCode = zigzagOpenImpl(sp, core, inHigh, inLow, startIdx, optInSensitivity, optInMinTrendLength, outBegIdx, outNBElement, sink_outZigZag, sink_outTrend, sink_outPivotIdx, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

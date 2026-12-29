@@ -22,21 +22,17 @@ import type { tanh } from '../batch/tanh.ts';
  */
 export class TanhStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): TanhStream {
-    return new TanhStream(core);
+  static of(): TanhStream {
+    return new TanhStream();
   }
 
   /**
@@ -108,12 +104,12 @@ export class TanhStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): TanhStream {
-    const c = new TanhStream(this.core);
+    const c = new TanhStream();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -164,7 +160,7 @@ export function tanhOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): TanhStream {
-  const sp = TanhStream.of(core);
+  const sp = TanhStream.of();
   const retCode = tanhOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -183,7 +179,7 @@ export function tanhOpenInternal(
   inReal: Float64Array,
   startIdx: number,
 ): TanhStream {
-  const sp = TanhStream.of(core);
+  const sp = TanhStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

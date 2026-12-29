@@ -23,8 +23,6 @@ import type { usf } from '../batch/usf.ts';
  */
 export class UsfStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   hp1: number = 0;
@@ -51,13 +49,11 @@ export class UsfStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): UsfStream {
-    return new UsfStream(core);
+  static of(): UsfStream {
+    return new UsfStream();
   }
 
   /**
@@ -148,12 +144,12 @@ export class UsfStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): UsfStream {
-    const c = new UsfStream(this.core);
+    const c = new UsfStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.hp1 = this.hp1;
     c.c2 = this.c2;
@@ -220,6 +216,7 @@ function usfStepImpl(sp: UsfStream, inReal: number): void {
 
 function usfOpenImpl(
   sp: UsfStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -228,7 +225,6 @@ function usfOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let today = 0;
@@ -431,8 +427,8 @@ export function usfOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): UsfStream {
-  const sp = UsfStream.of(core);
-  const retCode = usfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = UsfStream.of();
+  const retCode = usfOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
@@ -455,11 +451,11 @@ export function usfOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): UsfStream {
-  const sp = UsfStream.of(core);
+  const sp = UsfStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = usfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = usfOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;

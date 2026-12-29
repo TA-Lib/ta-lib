@@ -24,8 +24,6 @@ import type { cdlabandonedbaby } from '../batch/cdlabandonedbaby.ts';
  */
 export class CdlabandonedbabyStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInPenetration: number = 0;
   /** @internal */
   BodyDojiPeriodTotal: number = 0;
@@ -92,13 +90,11 @@ export class CdlabandonedbabyStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlabandonedbabyStream {
-    return new CdlabandonedbabyStream(core);
+  static of(): CdlabandonedbabyStream {
+    return new CdlabandonedbabyStream();
   }
 
   /**
@@ -219,12 +215,12 @@ export class CdlabandonedbabyStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlabandonedbabyStream {
-    const c = new CdlabandonedbabyStream(this.core);
+    const c = new CdlabandonedbabyStream();
     c.optInPenetration = this.optInPenetration;
     c.BodyDojiPeriodTotal = this.BodyDojiPeriodTotal;
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
@@ -348,6 +344,7 @@ function cdlabandonedbabyStepImpl(sp: CdlabandonedbabyStream, inOpen: number, in
 
 function cdlabandonedbabyOpenImpl(
   sp: CdlabandonedbabyStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -359,7 +356,6 @@ function cdlabandonedbabyOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyDojiPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let BodyShortPeriodTotal = 0;
@@ -558,6 +554,7 @@ function cdlabandonedbabyOpenImpl(
 
 function cdlabandonedbabyOpenSinkFrame(
   sp: CdlabandonedbabyStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -568,7 +565,6 @@ function cdlabandonedbabyOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyDojiPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let BodyShortPeriodTotal = 0;
@@ -794,8 +790,8 @@ export function cdlabandonedbabyOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlabandonedbabyStream {
-  const sp = CdlabandonedbabyStream.of(core);
-  const retCode = cdlabandonedbabyOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlabandonedbabyStream.of();
+  const retCode = cdlabandonedbabyOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -820,11 +816,11 @@ export function cdlabandonedbabyOpenInternal(
   startIdx: number,
   optInPenetration: number,
 ): CdlabandonedbabyStream {
-  const sp = CdlabandonedbabyStream.of(core);
+  const sp = CdlabandonedbabyStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlabandonedbabyOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlabandonedbabyOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

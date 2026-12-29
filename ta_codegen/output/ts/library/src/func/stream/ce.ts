@@ -23,10 +23,6 @@ import type { ce } from '../batch/ce.ts';
  */
 export class CeStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   optInMultiplier: number = 0;
   /** @internal */
   lastP: number = 0;
@@ -45,10 +41,6 @@ export class CeStream {
   /** @internal */
   maxIdx_hhBuf: number = 0;
   /** @internal */
-  llBuf_Idx: number = 0;
-  /** @internal */
-  maxIdx_llBuf: number = 0;
-  /** @internal */
   lag1_inClose: number = 0;
   /** @internal */
   cb_hhBuf: Float64Array = new Float64Array(1);
@@ -63,13 +55,11 @@ export class CeStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CeStream {
-    return new CeStream(core);
+  static of(): CeStream {
+    return new CeStream();
   }
 
   /**
@@ -243,13 +233,12 @@ export class CeStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CeStream {
-    const c = new CeStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new CeStream();
     c.optInMultiplier = this.optInMultiplier;
     c.lastP = this.lastP;
     c.prevATR = this.prevATR;
@@ -259,8 +248,6 @@ export class CeStream {
     c.llPre = this.llPre;
     c.hhBuf_Idx = this.hhBuf_Idx;
     c.maxIdx_hhBuf = this.maxIdx_hhBuf;
-    c.llBuf_Idx = this.llBuf_Idx;
-    c.maxIdx_llBuf = this.maxIdx_llBuf;
     c.lag1_inClose = this.lag1_inClose;
     c.cb_hhBuf = this.cb_hhBuf.slice();
     c.cb_llBuf = this.cb_llBuf.slice();
@@ -385,6 +372,7 @@ function ceStepImpl(sp: CeStream, inHigh: number, inLow: number, inClose: number
 
 function ceOpenImpl(
   sp: CeStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -397,12 +385,10 @@ function ceOpenImpl(
   outRealShort: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let hhBuf!: Float64Array;
   let hhBuf_Idx = 0;
   let maxIdx_hhBuf = 0;
   let llBuf!: Float64Array;
-  let llBuf_Idx = 0;
   let maxIdx_llBuf = 0;
   let i = 0;
   let ip = 0;
@@ -483,7 +469,6 @@ function ceOpenImpl(
   }
   llBuf = new Float64Array(optInTimePeriod);
   maxIdx_llBuf = optInTimePeriod - 1;
-  llBuf_Idx = 0;
   lastP = optInTimePeriod - 1;
   /* The Average True Range is carried inline rather than taken from a call,
    * so that the extreme window and the average advance together one bar at
@@ -662,7 +647,6 @@ function ceOpenImpl(
   if (capCb_llBuf > historyLen + 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.optInMultiplier = optInMultiplier;
   sp.lastP = lastP;
   sp.prevATR = prevATR;
@@ -672,8 +656,6 @@ function ceOpenImpl(
   sp.llPre = llPre;
   sp.hhBuf_Idx = hhBuf_Idx;
   sp.maxIdx_hhBuf = maxIdx_hhBuf;
-  sp.llBuf_Idx = llBuf_Idx;
-  sp.maxIdx_llBuf = maxIdx_llBuf;
   sp.lag1_inClose = inClose[historyLen - 1];
   sp.cb_hhBuf = hhBuf;
   sp.cb_llBuf = llBuf;
@@ -696,8 +678,8 @@ export function ceOpenAndFillInternal(
   outRealLong: Float64Array,
   outRealShort: Float64Array,
 ): CeStream {
-  const sp = CeStream.of(core);
-  const retCode = ceOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outRealLong, outRealShort, 1);
+  const sp = CeStream.of();
+  const retCode = ceOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outRealLong, outRealShort, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -722,12 +704,12 @@ export function ceOpenInternal(
   optInTimePeriod: number,
   optInMultiplier: number,
 ): CeStream {
-  const sp = CeStream.of(core);
+  const sp = CeStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outRealLong = new Float64Array(1);
   const sink_outRealShort = new Float64Array(1);
-  const retCode = ceOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, sink_outRealLong, sink_outRealShort, 0);
+  const retCode = ceOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, sink_outRealLong, sink_outRealShort, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

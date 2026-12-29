@@ -22,8 +22,6 @@ import type { minusDi } from '../batch/minusDi.ts';
  */
 export class MinusDiStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   prevHigh: number = 0;
@@ -44,13 +42,11 @@ export class MinusDiStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MinusDiStream {
-    return new MinusDiStream(core);
+  static of(): MinusDiStream {
+    return new MinusDiStream();
   }
 
   /**
@@ -208,12 +204,12 @@ export class MinusDiStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MinusDiStream {
-    const c = new MinusDiStream(this.core);
+    const c = new MinusDiStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.prevHigh = this.prevHigh;
     c.prevLow = this.prevLow;
@@ -309,6 +305,7 @@ function minusDiStepImpl(sp: MinusDiStream, inHigh: number, inLow: number, inClo
 
 function minusDiOpenImpl(
   sp: MinusDiStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -319,7 +316,6 @@ function minusDiOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -796,8 +792,8 @@ export function minusDiOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): MinusDiStream {
-  const sp = MinusDiStream.of(core);
-  const retCode = minusDiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = MinusDiStream.of();
+  const retCode = minusDiOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -821,11 +817,11 @@ export function minusDiOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): MinusDiStream {
-  const sp = MinusDiStream.of(core);
+  const sp = MinusDiStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = minusDiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = minusDiOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

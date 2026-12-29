@@ -23,10 +23,6 @@ import type { adxr } from '../batch/adxr.ts';
  */
 export class AdxrStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   lagPos0: number = 0;
@@ -41,13 +37,11 @@ export class AdxrStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): AdxrStream {
-    return new AdxrStream(core);
+  static of(): AdxrStream {
+    return new AdxrStream();
   }
 
   /**
@@ -130,13 +124,12 @@ export class AdxrStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): AdxrStream {
-    const c = new AdxrStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new AdxrStream();
     c.cur_outReal = this.cur_outReal;
     c.lagPos0 = this.lagPos0;
     c.lagCap0 = this.lagCap0;
@@ -170,6 +163,7 @@ function adxrStepImpl(sp: AdxrStream, inHigh: number, inLow: number, inClose: nu
 
 function adxrOpenImpl(
   sp: AdxrStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -180,7 +174,6 @@ function adxrOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let adx!: Float64Array;
   let adxrLookback = 0;
   let outIdx = 0;
@@ -268,7 +261,6 @@ function adxrOpenImpl(
   if (outNBElement.value < 1) {
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.sub0 = sub0;
   sp.lagPos0 = lagPos0;
   sp.lagCap0 = lagCap0;
@@ -289,8 +281,8 @@ export function adxrOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): AdxrStream {
-  const sp = AdxrStream.of(core);
-  const retCode = adxrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = AdxrStream.of();
+  const retCode = adxrOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -314,11 +306,11 @@ export function adxrOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): AdxrStream {
-  const sp = AdxrStream.of(core);
+  const sp = AdxrStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = adxrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = adxrOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

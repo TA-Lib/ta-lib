@@ -23,8 +23,6 @@ import type { cdl3whitesoldiers } from '../batch/cdl3whitesoldiers.ts';
  */
 export class Cdl3whitesoldiersStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   ShadowVeryShortPeriodTotal: Float64Array = new Float64Array(3);
   /** @internal */
   NearPeriodTotal: Float64Array = new Float64Array(3);
@@ -123,13 +121,11 @@ export class Cdl3whitesoldiersStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): Cdl3whitesoldiersStream {
-    return new Cdl3whitesoldiersStream(core);
+  static of(): Cdl3whitesoldiersStream {
+    return new Cdl3whitesoldiersStream();
   }
 
   /**
@@ -242,12 +238,12 @@ export class Cdl3whitesoldiersStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): Cdl3whitesoldiersStream {
-    const c = new Cdl3whitesoldiersStream(this.core);
+    const c = new Cdl3whitesoldiersStream();
     c.ShadowVeryShortPeriodTotal = this.ShadowVeryShortPeriodTotal.slice();
     c.NearPeriodTotal = this.NearPeriodTotal.slice();
     c.FarPeriodTotal = this.FarPeriodTotal.slice();
@@ -407,6 +403,7 @@ function cdl3whitesoldiersStepImpl(sp: Cdl3whitesoldiersStream, inOpen: number, 
 
 function cdl3whitesoldiersOpenImpl(
   sp: Cdl3whitesoldiersStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -417,7 +414,6 @@ function cdl3whitesoldiersOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   const ShadowVeryShortPeriodTotal = new Float64Array(3);
   const NearPeriodTotal = new Float64Array(3);
   const FarPeriodTotal = new Float64Array(3);
@@ -689,6 +685,7 @@ function cdl3whitesoldiersOpenImpl(
 
 function cdl3whitesoldiersOpenSinkFrame(
   sp: Cdl3whitesoldiersStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -698,7 +695,6 @@ function cdl3whitesoldiersOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   const ShadowVeryShortPeriodTotal = new Float64Array(3);
   const NearPeriodTotal = new Float64Array(3);
   const FarPeriodTotal = new Float64Array(3);
@@ -1013,8 +1009,8 @@ export function cdl3whitesoldiersOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): Cdl3whitesoldiersStream {
-  const sp = Cdl3whitesoldiersStream.of(core);
-  const retCode = cdl3whitesoldiersOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = Cdl3whitesoldiersStream.of();
+  const retCode = cdl3whitesoldiersOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -1035,11 +1031,11 @@ export function cdl3whitesoldiersOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): Cdl3whitesoldiersStream {
-  const sp = Cdl3whitesoldiersStream.of(core);
+  const sp = Cdl3whitesoldiersStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdl3whitesoldiersOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdl3whitesoldiersOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

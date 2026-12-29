@@ -22,8 +22,6 @@ import type { nvi } from '../batch/nvi.ts';
  */
 export class NviStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   prevNVI: number = 0;
   /** @internal */
   prevClose: number = 0;
@@ -36,13 +34,11 @@ export class NviStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): NviStream {
-    return new NviStream(core);
+  static of(): NviStream {
+    return new NviStream();
   }
 
   /**
@@ -146,12 +142,12 @@ export class NviStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): NviStream {
-    const c = new NviStream(this.core);
+    const c = new NviStream();
     c.prevNVI = this.prevNVI;
     c.prevClose = this.prevClose;
     c.prevVolume = this.prevVolume;
@@ -281,7 +277,7 @@ export function nviOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): NviStream {
-  const sp = NviStream.of(core);
+  const sp = NviStream.of();
   const retCode = nviOpenImpl(sp, inClose, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -301,7 +297,7 @@ export function nviOpenInternal(
   inVolume: Float64Array,
   startIdx: number,
 ): NviStream {
-  const sp = NviStream.of(core);
+  const sp = NviStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

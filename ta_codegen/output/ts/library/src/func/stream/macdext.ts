@@ -26,20 +26,6 @@ import type { macdext } from '../batch/macdext.ts';
  */
 export class MacdextStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInFastPeriod: number = 0;
-  /** @internal */
-  optInFastMAType: number = 0;
-  /** @internal */
-  optInSlowPeriod: number = 0;
-  /** @internal */
-  optInSlowMAType: number = 0;
-  /** @internal */
-  optInSignalPeriod: number = 0;
-  /** @internal */
-  optInSignalMAType: number = 0;
-  /** @internal */
   cur_outMACD: number = 0;
   /** @internal */
   cur_outMACDSignal: number = 0;
@@ -59,13 +45,11 @@ export class MacdextStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MacdextStream {
-    return new MacdextStream(core);
+  static of(): MacdextStream {
+    return new MacdextStream();
   }
 
   /**
@@ -204,18 +188,12 @@ export class MacdextStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MacdextStream {
-    const c = new MacdextStream(this.core);
-    c.optInFastPeriod = this.optInFastPeriod;
-    c.optInFastMAType = this.optInFastMAType;
-    c.optInSlowPeriod = this.optInSlowPeriod;
-    c.optInSlowMAType = this.optInSlowMAType;
-    c.optInSignalPeriod = this.optInSignalPeriod;
-    c.optInSignalMAType = this.optInSignalMAType;
+    const c = new MacdextStream();
     c.cur_outMACD = this.cur_outMACD;
     c.cur_outMACDSignal = this.cur_outMACDSignal;
     c.cur_outMACDHist = this.cur_outMACDHist;
@@ -264,6 +242,7 @@ function macdextStepImpl(sp: MacdextStream, inReal: number): void {
 
 function macdextOpenImpl(
   sp: MacdextStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInFastPeriod: number,
@@ -279,7 +258,6 @@ function macdextOpenImpl(
   outMACDHist: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let slowMABuffer!: Float64Array;
   let fastMABuffer!: Float64Array;
   let tempInteger = 0;
@@ -342,12 +320,6 @@ function macdextOpenImpl(
     outBegIdx.value = arm.outRangeBegIdx;
     outNBElement.value = arm.outRangeCount;
     sp.arm = arm;
-    sp.optInFastPeriod = optInFastPeriod;
-    sp.optInFastMAType = optInFastMAType;
-    sp.optInSlowPeriod = optInSlowPeriod;
-    sp.optInSlowMAType = optInSlowMAType;
-    sp.optInSignalPeriod = optInSignalPeriod;
-    sp.optInSignalMAType = optInSignalMAType;
     sp.cur_outMACD = arm.cur_outMACD;
     sp.cur_outMACDSignal = arm.cur_outMACDSignal;
     sp.cur_outMACDHist = arm.cur_outMACDHist;
@@ -457,12 +429,6 @@ function macdextOpenImpl(
   if (lagNb2 - outNBElement.value !== 0) {
     return RetCode.INTERNAL_ERROR;
   }
-  sp.optInFastPeriod = optInFastPeriod;
-  sp.optInFastMAType = optInFastMAType;
-  sp.optInSlowPeriod = optInSlowPeriod;
-  sp.optInSlowMAType = optInSlowMAType;
-  sp.optInSignalPeriod = optInSignalPeriod;
-  sp.optInSignalMAType = optInSignalMAType;
   sp.sub0 = sub0;
   sp.sub1 = sub1;
   sp.sub2 = sub2;
@@ -489,8 +455,8 @@ export function macdextOpenAndFillInternal(
   outMACDSignal: Float64Array,
   outMACDHist: Float64Array,
 ): MacdextStream {
-  const sp = MacdextStream.of(core);
-  const retCode = macdextOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist, 1);
+  const sp = MacdextStream.of();
+  const retCode = macdextOpenImpl(sp, core, inReal, startIdx, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -517,13 +483,13 @@ export function macdextOpenInternal(
   optInSignalPeriod: number,
   optInSignalMAType: number,
 ): MacdextStream {
-  const sp = MacdextStream.of(core);
+  const sp = MacdextStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outMACD = new Float64Array(1);
   const sink_outMACDSignal = new Float64Array(1);
   const sink_outMACDHist = new Float64Array(1);
-  const retCode = macdextOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outBegIdx, outNBElement, sink_outMACD, sink_outMACDSignal, sink_outMACDHist, 0);
+  const retCode = macdextOpenImpl(sp, core, inReal, startIdx, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outBegIdx, outNBElement, sink_outMACD, sink_outMACDSignal, sink_outMACDHist, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

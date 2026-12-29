@@ -23,8 +23,6 @@ import type { cdlpiercing } from '../batch/cdlpiercing.ts';
  */
 export class CdlpiercingStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyLongPeriodTotal: Float64Array = new Float64Array(2);
   /** @internal */
   lag1_inOpen: number = 0;
@@ -55,13 +53,11 @@ export class CdlpiercingStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlpiercingStream {
-    return new CdlpiercingStream(core);
+  static of(): CdlpiercingStream {
+    return new CdlpiercingStream();
   }
 
   /**
@@ -157,12 +153,12 @@ export class CdlpiercingStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlpiercingStream {
-    const c = new CdlpiercingStream(this.core);
+    const c = new CdlpiercingStream();
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal.slice();
     c.lag1_inOpen = this.lag1_inOpen;
     c.lag1_inHigh = this.lag1_inHigh;
@@ -219,6 +215,7 @@ function cdlpiercingStepImpl(sp: CdlpiercingStream, inOpen: number, inHigh: numb
 
 function cdlpiercingOpenImpl(
   sp: CdlpiercingStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -229,7 +226,6 @@ function cdlpiercingOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   const BodyLongPeriodTotal = new Float64Array(2);
   let i = 0;
   let outIdx = 0;
@@ -341,6 +337,7 @@ function cdlpiercingOpenImpl(
 
 function cdlpiercingOpenSinkFrame(
   sp: CdlpiercingStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -350,7 +347,6 @@ function cdlpiercingOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   const BodyLongPeriodTotal = new Float64Array(2);
   let i = 0;
   let outIdx = 0;
@@ -483,8 +479,8 @@ export function cdlpiercingOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlpiercingStream {
-  const sp = CdlpiercingStream.of(core);
-  const retCode = cdlpiercingOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlpiercingStream.of();
+  const retCode = cdlpiercingOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -505,11 +501,11 @@ export function cdlpiercingOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlpiercingStream {
-  const sp = CdlpiercingStream.of(core);
+  const sp = CdlpiercingStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlpiercingOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlpiercingOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

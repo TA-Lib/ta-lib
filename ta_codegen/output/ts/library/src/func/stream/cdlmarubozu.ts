@@ -22,8 +22,6 @@ import type { cdlmarubozu } from '../batch/cdlmarubozu.ts';
  */
 export class CdlmarubozuStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyLongPeriodTotal: number = 0;
   /** @internal */
   ShadowVeryShortPeriodTotal: number = 0;
@@ -58,13 +56,11 @@ export class CdlmarubozuStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlmarubozuStream {
-    return new CdlmarubozuStream(core);
+  static of(): CdlmarubozuStream {
+    return new CdlmarubozuStream();
   }
 
   /**
@@ -156,12 +152,12 @@ export class CdlmarubozuStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlmarubozuStream {
-    const c = new CdlmarubozuStream(this.core);
+    const c = new CdlmarubozuStream();
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
     c.ShadowVeryShortPeriodTotal = this.ShadowVeryShortPeriodTotal;
     c.ringPos_BodyLongTrailingIdx = this.ringPos_BodyLongTrailingIdx;
@@ -222,6 +218,7 @@ function cdlmarubozuStepImpl(sp: CdlmarubozuStream, inOpen: number, inHigh: numb
 
 function cdlmarubozuOpenImpl(
   sp: CdlmarubozuStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -232,7 +229,6 @@ function cdlmarubozuOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyLongPeriodTotal = 0;
   let ShadowVeryShortPeriodTotal = 0;
   let i = 0;
@@ -354,6 +350,7 @@ function cdlmarubozuOpenImpl(
 
 function cdlmarubozuOpenSinkFrame(
   sp: CdlmarubozuStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -363,7 +360,6 @@ function cdlmarubozuOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyLongPeriodTotal = 0;
   let ShadowVeryShortPeriodTotal = 0;
   let i = 0;
@@ -506,8 +502,8 @@ export function cdlmarubozuOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlmarubozuStream {
-  const sp = CdlmarubozuStream.of(core);
-  const retCode = cdlmarubozuOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlmarubozuStream.of();
+  const retCode = cdlmarubozuOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -528,11 +524,11 @@ export function cdlmarubozuOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlmarubozuStream {
-  const sp = CdlmarubozuStream.of(core);
+  const sp = CdlmarubozuStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlmarubozuOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlmarubozuOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

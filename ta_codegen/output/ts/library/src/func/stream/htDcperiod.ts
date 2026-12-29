@@ -23,8 +23,6 @@ import type { htDcperiod } from '../batch/htDcperiod.ts';
  */
 export class HtDcperiodStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   period: number = 0;
   /** @internal */
   periodWMASum: number = 0;
@@ -121,13 +119,11 @@ export class HtDcperiodStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): HtDcperiodStream {
-    return new HtDcperiodStream(core);
+  static of(): HtDcperiodStream {
+    return new HtDcperiodStream();
   }
 
   /**
@@ -488,12 +484,12 @@ export class HtDcperiodStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): HtDcperiodStream {
-    const c = new HtDcperiodStream(this.core);
+    const c = new HtDcperiodStream();
     c.period = this.period;
     c.periodWMASum = this.periodWMASum;
     c.periodWMASub = this.periodWMASub;
@@ -848,6 +844,7 @@ function htDcperiodStepImpl(sp: HtDcperiodStream, inReal: number): void {
 
 function htDcperiodOpenImpl(
   sp: HtDcperiodStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   outBegIdx: MInteger,
@@ -855,7 +852,6 @@ function htDcperiodOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let i = 0;
   let lookbackTotal = 0;
@@ -1398,8 +1394,8 @@ export function htDcperiodOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): HtDcperiodStream {
-  const sp = HtDcperiodStream.of(core);
-  const retCode = htDcperiodOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
+  const sp = HtDcperiodStream.of();
+  const retCode = htDcperiodOpenImpl(sp, core, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -1417,11 +1413,11 @@ export function htDcperiodOpenInternal(
   inReal: Float64Array,
   startIdx: number,
 ): HtDcperiodStream {
-  const sp = HtDcperiodStream.of(core);
+  const sp = HtDcperiodStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = htDcperiodOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = htDcperiodOpenImpl(sp, core, inReal, startIdx, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -22,8 +22,6 @@ import type { sinwma } from '../batch/sinwma.ts';
  */
 export class SinwmaStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   midWeight: number = 0;
@@ -35,14 +33,6 @@ export class SinwmaStream {
   midOffset: number = 0;
   /** @internal */
   oldest: number = 0;
-  /** @internal */
-  weights_Idx: number = 0;
-  /** @internal */
-  maxIdx_weights: number = 0;
-  /** @internal */
-  window_Idx: number = 0;
-  /** @internal */
-  maxIdx_window: number = 0;
   /** @internal */
   cb_weights: Float64Array = new Float64Array(1);
   /** @internal */
@@ -58,13 +48,11 @@ export class SinwmaStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SinwmaStream {
-    return new SinwmaStream(core);
+  static of(): SinwmaStream {
+    return new SinwmaStream();
   }
 
   /**
@@ -161,22 +149,18 @@ export class SinwmaStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SinwmaStream {
-    const c = new SinwmaStream(this.core);
+    const c = new SinwmaStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.midWeight = this.midWeight;
     c.lookbackTotal = this.lookbackTotal;
     c.halfPeriod = this.halfPeriod;
     c.midOffset = this.midOffset;
     c.oldest = this.oldest;
-    c.weights_Idx = this.weights_Idx;
-    c.maxIdx_weights = this.maxIdx_weights;
-    c.window_Idx = this.window_Idx;
-    c.maxIdx_window = this.maxIdx_window;
     c.cb_weights = this.cb_weights.slice();
     c.cb_window = this.cb_window.slice();
     c.cur_outReal = this.cur_outReal;
@@ -261,6 +245,7 @@ function sinwmaStepImpl(sp: SinwmaStream, inReal: number): void {
 
 function sinwmaOpenImpl(
   sp: SinwmaStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -269,7 +254,6 @@ function sinwmaOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let sum = 0;
   let norm = 0;
   let midWeight = 0;
@@ -282,10 +266,8 @@ function sinwmaOpenImpl(
   let j = 0;
   let oldest = 0;
   let weights!: Float64Array;
-  let weights_Idx = 0;
   let maxIdx_weights = 0;
   let window!: Float64Array;
-  let window_Idx = 0;
   let maxIdx_window = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
@@ -316,10 +298,6 @@ function sinwmaOpenImpl(
     sp.halfPeriod = 0;
     sp.midOffset = 0;
     sp.oldest = 0;
-    sp.weights_Idx = 0;
-    sp.maxIdx_weights = 0;
-    sp.window_Idx = 0;
-    sp.maxIdx_window = 0;
     sp.cb_weights = new Float64Array(1);
     sp.cb_window = new Float64Array(1);
     outBegIdx.value = fillLb;
@@ -353,13 +331,11 @@ function sinwmaOpenImpl(
   }
   weights = new Float64Array(halfPeriod);
   maxIdx_weights = halfPeriod - 1;
-  weights_Idx = 0;
   if (((2 * lookbackTotal) | 0) < 1) {
     return RetCode.INTERNAL_ERROR;
   }
   window = new Float64Array(((2 * lookbackTotal) | 0));
   maxIdx_window = ((2 * lookbackTotal) | 0) - 1;
-  window_Idx = 0;
   norm = 0.0;
   for (j = 0; j < halfPeriod; j += 1) {
     weights[j] = Math.sin((halfPeriod - j) * 3.141592653589793 / (optInTimePeriod + 1));
@@ -432,10 +408,6 @@ function sinwmaOpenImpl(
   sp.halfPeriod = halfPeriod;
   sp.midOffset = midOffset;
   sp.oldest = oldest;
-  sp.weights_Idx = weights_Idx;
-  sp.maxIdx_weights = maxIdx_weights;
-  sp.window_Idx = window_Idx;
-  sp.maxIdx_window = maxIdx_window;
   sp.cb_weights = weights;
   sp.cb_window = window;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -452,8 +424,8 @@ export function sinwmaOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): SinwmaStream {
-  const sp = SinwmaStream.of(core);
-  const retCode = sinwmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = SinwmaStream.of();
+  const retCode = sinwmaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
@@ -476,11 +448,11 @@ export function sinwmaOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): SinwmaStream {
-  const sp = SinwmaStream.of(core);
+  const sp = SinwmaStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = sinwmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = sinwmaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;

@@ -22,8 +22,6 @@ import type { choptr } from '../batch/choptr.ts';
  */
 export class ChoptrStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   logPeriod: number = 0;
@@ -44,13 +42,11 @@ export class ChoptrStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): ChoptrStream {
-    return new ChoptrStream(core);
+  static of(): ChoptrStream {
+    return new ChoptrStream();
   }
 
   /**
@@ -193,12 +189,12 @@ export class ChoptrStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): ChoptrStream {
-    const c = new ChoptrStream(this.core);
+    const c = new ChoptrStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.logPeriod = this.logPeriod;
     c.winPos_i = this.winPos_i;
@@ -278,6 +274,7 @@ function choptrStepImpl(sp: ChoptrStream, inHigh: number, inLow: number, inClose
 
 function choptrOpenImpl(
   sp: ChoptrStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -288,7 +285,6 @@ function choptrOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let today = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
@@ -413,8 +409,8 @@ export function choptrOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): ChoptrStream {
-  const sp = ChoptrStream.of(core);
-  const retCode = choptrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = ChoptrStream.of();
+  const retCode = choptrOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -438,11 +434,11 @@ export function choptrOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): ChoptrStream {
-  const sp = ChoptrStream.of(core);
+  const sp = ChoptrStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = choptrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = choptrOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -22,21 +22,17 @@ import type { ln } from '../batch/ln.ts';
  */
 export class LnStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): LnStream {
-    return new LnStream(core);
+  static of(): LnStream {
+    return new LnStream();
   }
 
   /**
@@ -108,12 +104,12 @@ export class LnStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): LnStream {
-    const c = new LnStream(this.core);
+    const c = new LnStream();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -164,7 +160,7 @@ export function lnOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): LnStream {
-  const sp = LnStream.of(core);
+  const sp = LnStream.of();
   const retCode = lnOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -183,7 +179,7 @@ export function lnOpenInternal(
   inReal: Float64Array,
   startIdx: number,
 ): LnStream {
-  const sp = LnStream.of(core);
+  const sp = LnStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

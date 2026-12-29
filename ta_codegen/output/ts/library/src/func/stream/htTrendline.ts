@@ -23,8 +23,6 @@ import type { htTrendline } from '../batch/htTrendline.ts';
  */
 export class HtTrendlineStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   period: number = 0;
   /** @internal */
   periodWMASum: number = 0;
@@ -133,13 +131,11 @@ export class HtTrendlineStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): HtTrendlineStream {
-    return new HtTrendlineStream(core);
+  static of(): HtTrendlineStream {
+    return new HtTrendlineStream();
   }
 
   /**
@@ -534,12 +530,12 @@ export class HtTrendlineStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): HtTrendlineStream {
-    const c = new HtTrendlineStream(this.core);
+    const c = new HtTrendlineStream();
     c.period = this.period;
     c.periodWMASum = this.periodWMASum;
     c.periodWMASub = this.periodWMASub;
@@ -933,6 +929,7 @@ function htTrendlineStepImpl(sp: HtTrendlineStream, inReal: number): void {
 
 function htTrendlineOpenImpl(
   sp: HtTrendlineStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   outBegIdx: MInteger,
@@ -940,7 +937,6 @@ function htTrendlineOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let i = 0;
   let lookbackTotal = 0;
@@ -1531,8 +1527,8 @@ export function htTrendlineOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): HtTrendlineStream {
-  const sp = HtTrendlineStream.of(core);
-  const retCode = htTrendlineOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
+  const sp = HtTrendlineStream.of();
+  const retCode = htTrendlineOpenImpl(sp, core, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -1550,11 +1546,11 @@ export function htTrendlineOpenInternal(
   inReal: Float64Array,
   startIdx: number,
 ): HtTrendlineStream {
-  const sp = HtTrendlineStream.of(core);
+  const sp = HtTrendlineStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = htTrendlineOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = htTrendlineOpenImpl(sp, core, inReal, startIdx, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

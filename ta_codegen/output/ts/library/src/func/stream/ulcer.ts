@@ -22,8 +22,6 @@ import type { ulcer } from '../batch/ulcer.ts';
  */
 export class UlcerStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   winPos_i: number = 0;
@@ -38,13 +36,11 @@ export class UlcerStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): UlcerStream {
-    return new UlcerStream(core);
+  static of(): UlcerStream {
+    return new UlcerStream();
   }
 
   /**
@@ -144,12 +140,12 @@ export class UlcerStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): UlcerStream {
-    const c = new UlcerStream(this.core);
+    const c = new UlcerStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.winPos_i = this.winPos_i;
     c.winCap_i = this.winCap_i;
@@ -285,7 +281,7 @@ export function ulcerOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): UlcerStream {
-  const sp = UlcerStream.of(core);
+  const sp = UlcerStream.of();
   const retCode = ulcerOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -308,7 +304,7 @@ export function ulcerOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): UlcerStream {
-  const sp = UlcerStream.of(core);
+  const sp = UlcerStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

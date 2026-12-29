@@ -23,8 +23,6 @@ import type { cdlseparatinglines } from '../batch/cdlseparatinglines.ts';
  */
 export class CdlseparatinglinesStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   ShadowVeryShortPeriodTotal: number = 0;
   /** @internal */
   BodyLongPeriodTotal: number = 0;
@@ -83,13 +81,11 @@ export class CdlseparatinglinesStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlseparatinglinesStream {
-    return new CdlseparatinglinesStream(core);
+  static of(): CdlseparatinglinesStream {
+    return new CdlseparatinglinesStream();
   }
 
   /**
@@ -192,12 +188,12 @@ export class CdlseparatinglinesStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlseparatinglinesStream {
-    const c = new CdlseparatinglinesStream(this.core);
+    const c = new CdlseparatinglinesStream();
     c.ShadowVeryShortPeriodTotal = this.ShadowVeryShortPeriodTotal;
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
     c.EqualPeriodTotal = this.EqualPeriodTotal;
@@ -292,6 +288,7 @@ function cdlseparatinglinesStepImpl(sp: CdlseparatinglinesStream, inOpen: number
 
 function cdlseparatinglinesOpenImpl(
   sp: CdlseparatinglinesStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -302,7 +299,6 @@ function cdlseparatinglinesOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let ShadowVeryShortPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let EqualPeriodTotal = 0;
@@ -469,6 +465,7 @@ function cdlseparatinglinesOpenImpl(
 
 function cdlseparatinglinesOpenSinkFrame(
   sp: CdlseparatinglinesStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -478,7 +475,6 @@ function cdlseparatinglinesOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let ShadowVeryShortPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let EqualPeriodTotal = 0;
@@ -668,8 +664,8 @@ export function cdlseparatinglinesOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlseparatinglinesStream {
-  const sp = CdlseparatinglinesStream.of(core);
-  const retCode = cdlseparatinglinesOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlseparatinglinesStream.of();
+  const retCode = cdlseparatinglinesOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -690,11 +686,11 @@ export function cdlseparatinglinesOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlseparatinglinesStream {
-  const sp = CdlseparatinglinesStream.of(core);
+  const sp = CdlseparatinglinesStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlseparatinglinesOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlseparatinglinesOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

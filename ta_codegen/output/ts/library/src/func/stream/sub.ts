@@ -22,21 +22,17 @@ import type { sub } from '../batch/sub.ts';
  */
 export class SubStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SubStream {
-    return new SubStream(core);
+  static of(): SubStream {
+    return new SubStream();
   }
 
   /**
@@ -111,12 +107,12 @@ export class SubStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SubStream {
-    const c = new SubStream(this.core);
+    const c = new SubStream();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -173,7 +169,7 @@ export function subOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): SubStream {
-  const sp = SubStream.of(core);
+  const sp = SubStream.of();
   const retCode = subOpenImpl(sp, inReal0, inReal1, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -193,7 +189,7 @@ export function subOpenInternal(
   inReal1: Float64Array,
   startIdx: number,
 ): SubStream {
-  const sp = SubStream.of(core);
+  const sp = SubStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

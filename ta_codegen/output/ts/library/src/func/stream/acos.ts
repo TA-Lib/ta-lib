@@ -22,21 +22,17 @@ import type { acos } from '../batch/acos.ts';
  */
 export class AcosStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): AcosStream {
-    return new AcosStream(core);
+  static of(): AcosStream {
+    return new AcosStream();
   }
 
   /**
@@ -108,12 +104,12 @@ export class AcosStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): AcosStream {
-    const c = new AcosStream(this.core);
+    const c = new AcosStream();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -164,7 +160,7 @@ export function acosOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): AcosStream {
-  const sp = AcosStream.of(core);
+  const sp = AcosStream.of();
   const retCode = acosOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -183,7 +179,7 @@ export function acosOpenInternal(
   inReal: Float64Array,
   startIdx: number,
 ): AcosStream {
-  const sp = AcosStream.of(core);
+  const sp = AcosStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

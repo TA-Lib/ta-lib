@@ -22,21 +22,17 @@ import type { sqrt } from '../batch/sqrt.ts';
  */
 export class SqrtStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SqrtStream {
-    return new SqrtStream(core);
+  static of(): SqrtStream {
+    return new SqrtStream();
   }
 
   /**
@@ -108,12 +104,12 @@ export class SqrtStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SqrtStream {
-    const c = new SqrtStream(this.core);
+    const c = new SqrtStream();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -164,7 +160,7 @@ export function sqrtOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): SqrtStream {
-  const sp = SqrtStream.of(core);
+  const sp = SqrtStream.of();
   const retCode = sqrtOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -183,7 +179,7 @@ export function sqrtOpenInternal(
   inReal: Float64Array,
   startIdx: number,
 ): SqrtStream {
-  const sp = SqrtStream.of(core);
+  const sp = SqrtStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

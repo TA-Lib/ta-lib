@@ -22,8 +22,6 @@ import type { cdlhikkake } from '../batch/cdlhikkake.ts';
  */
 export class CdlhikkakeStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   patternResult: number = 0;
   /** @internal */
   cd: number = 0;
@@ -46,13 +44,11 @@ export class CdlhikkakeStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlhikkakeStream {
-    return new CdlhikkakeStream(core);
+  static of(): CdlhikkakeStream {
+    return new CdlhikkakeStream();
   }
 
   /**
@@ -155,12 +151,12 @@ export class CdlhikkakeStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlhikkakeStream {
-    const c = new CdlhikkakeStream(this.core);
+    const c = new CdlhikkakeStream();
     c.patternResult = this.patternResult;
     c.cd = this.cd;
     c.savedHigh = this.savedHigh;
@@ -211,6 +207,7 @@ function cdlhikkakeStepImpl(sp: CdlhikkakeStream, _inOpen: number, inHigh: numbe
 
 function cdlhikkakeOpenImpl(
   sp: CdlhikkakeStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -221,7 +218,6 @@ function cdlhikkakeOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
@@ -359,8 +355,8 @@ export function cdlhikkakeOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlhikkakeStream {
-  const sp = CdlhikkakeStream.of(core);
-  const retCode = cdlhikkakeOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlhikkakeStream.of();
+  const retCode = cdlhikkakeOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -381,11 +377,11 @@ export function cdlhikkakeOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlhikkakeStream {
-  const sp = CdlhikkakeStream.of(core);
+  const sp = CdlhikkakeStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlhikkakeOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger, 0);
+  const retCode = cdlhikkakeOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

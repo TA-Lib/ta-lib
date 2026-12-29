@@ -22,8 +22,6 @@ import type { correl } from '../batch/correl.ts';
  */
 export class CorrelStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   sumXY: number = 0;
@@ -68,13 +66,11 @@ export class CorrelStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CorrelStream {
-    return new CorrelStream(core);
+  static of(): CorrelStream {
+    return new CorrelStream();
   }
 
   /**
@@ -328,12 +324,12 @@ export class CorrelStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CorrelStream {
-    const c = new CorrelStream(this.core);
+    const c = new CorrelStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.sumXY = this.sumXY;
     c.sumX = this.sumX;
@@ -876,7 +872,7 @@ export function correlOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): CorrelStream {
-  const sp = CorrelStream.of(core);
+  const sp = CorrelStream.of();
   const retCode = correlOpenImpl(sp, inReal0, inReal1, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -900,7 +896,7 @@ export function correlOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): CorrelStream {
-  const sp = CorrelStream.of(core);
+  const sp = CorrelStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

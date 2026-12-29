@@ -22,8 +22,6 @@ import type { fractal } from '../batch/fractal.ts';
  */
 export class FractalStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInLeftBars: number = 0;
   /** @internal */
   optInRightBars: number = 0;
@@ -44,13 +42,11 @@ export class FractalStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): FractalStream {
-    return new FractalStream(core);
+  static of(): FractalStream {
+    return new FractalStream();
   }
 
   /**
@@ -213,12 +209,12 @@ export class FractalStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): FractalStream {
-    const c = new FractalStream(this.core);
+    const c = new FractalStream();
     c.optInLeftBars = this.optInLeftBars;
     c.optInRightBars = this.optInRightBars;
     c.winPos_i = this.winPos_i;
@@ -299,6 +295,7 @@ function fractalStepImpl(sp: FractalStream, inHigh: number, inLow: number): void
 
 function fractalOpenImpl(
   sp: FractalStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   startIdx: number,
@@ -310,7 +307,6 @@ function fractalOpenImpl(
   outSwingLow: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let today = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
@@ -427,8 +423,8 @@ export function fractalOpenAndFillInternal(
   outSwingHigh: Int32Array,
   outSwingLow: Int32Array,
 ): FractalStream {
-  const sp = FractalStream.of(core);
-  const retCode = fractalOpenImpl(sp, inHigh, inLow, startIdx, optInLeftBars, optInRightBars, outBegIdx, outNBElement, outSwingHigh, outSwingLow, 1);
+  const sp = FractalStream.of();
+  const retCode = fractalOpenImpl(sp, core, inHigh, inLow, startIdx, optInLeftBars, optInRightBars, outBegIdx, outNBElement, outSwingHigh, outSwingLow, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -452,12 +448,12 @@ export function fractalOpenInternal(
   optInLeftBars: number,
   optInRightBars: number,
 ): FractalStream {
-  const sp = FractalStream.of(core);
+  const sp = FractalStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outSwingHigh = new Int32Array(1);
   const sink_outSwingLow = new Int32Array(1);
-  const retCode = fractalOpenImpl(sp, inHigh, inLow, startIdx, optInLeftBars, optInRightBars, outBegIdx, outNBElement, sink_outSwingHigh, sink_outSwingLow, 0);
+  const retCode = fractalOpenImpl(sp, core, inHigh, inLow, startIdx, optInLeftBars, optInRightBars, outBegIdx, outNBElement, sink_outSwingHigh, sink_outSwingLow, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -22,8 +22,6 @@ import type { trima } from '../batch/trima.ts';
  */
 export class TrimaStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   numerator: number = 0;
@@ -54,13 +52,11 @@ export class TrimaStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): TrimaStream {
-    return new TrimaStream(core);
+  static of(): TrimaStream {
+    return new TrimaStream();
   }
 
   /**
@@ -177,12 +173,12 @@ export class TrimaStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): TrimaStream {
-    const c = new TrimaStream(this.core);
+    const c = new TrimaStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.numerator = this.numerator;
     c.numeratorSub = this.numeratorSub;
@@ -735,7 +731,7 @@ export function trimaOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): TrimaStream {
-  const sp = TrimaStream.of(core);
+  const sp = TrimaStream.of();
   const retCode = trimaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -758,7 +754,7 @@ export function trimaOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): TrimaStream {
-  const sp = TrimaStream.of(core);
+  const sp = TrimaStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

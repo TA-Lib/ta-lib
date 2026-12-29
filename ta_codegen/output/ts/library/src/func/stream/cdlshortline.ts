@@ -22,8 +22,6 @@ import type { cdlshortline } from '../batch/cdlshortline.ts';
  */
 export class CdlshortlineStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyPeriodTotal: number = 0;
   /** @internal */
   ShadowPeriodTotal: number = 0;
@@ -58,13 +56,11 @@ export class CdlshortlineStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlshortlineStream {
-    return new CdlshortlineStream(core);
+  static of(): CdlshortlineStream {
+    return new CdlshortlineStream();
   }
 
   /**
@@ -156,12 +152,12 @@ export class CdlshortlineStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlshortlineStream {
-    const c = new CdlshortlineStream(this.core);
+    const c = new CdlshortlineStream();
     c.BodyPeriodTotal = this.BodyPeriodTotal;
     c.ShadowPeriodTotal = this.ShadowPeriodTotal;
     c.ringPos_BodyTrailingIdx = this.ringPos_BodyTrailingIdx;
@@ -222,6 +218,7 @@ function cdlshortlineStepImpl(sp: CdlshortlineStream, inOpen: number, inHigh: nu
 
 function cdlshortlineOpenImpl(
   sp: CdlshortlineStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -232,7 +229,6 @@ function cdlshortlineOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyPeriodTotal = 0;
   let ShadowPeriodTotal = 0;
   let i = 0;
@@ -354,6 +350,7 @@ function cdlshortlineOpenImpl(
 
 function cdlshortlineOpenSinkFrame(
   sp: CdlshortlineStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -363,7 +360,6 @@ function cdlshortlineOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyPeriodTotal = 0;
   let ShadowPeriodTotal = 0;
   let i = 0;
@@ -506,8 +502,8 @@ export function cdlshortlineOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlshortlineStream {
-  const sp = CdlshortlineStream.of(core);
-  const retCode = cdlshortlineOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlshortlineStream.of();
+  const retCode = cdlshortlineOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -528,11 +524,11 @@ export function cdlshortlineOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlshortlineStream {
-  const sp = CdlshortlineStream.of(core);
+  const sp = CdlshortlineStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlshortlineOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlshortlineOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

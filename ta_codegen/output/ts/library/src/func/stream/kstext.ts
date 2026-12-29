@@ -28,30 +28,6 @@ import type { kstext } from '../batch/kstext.ts';
  */
 export class KstextStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInROC1Period: number = 0;
-  /** @internal */
-  optInROC2Period: number = 0;
-  /** @internal */
-  optInROC3Period: number = 0;
-  /** @internal */
-  optInROC4Period: number = 0;
-  /** @internal */
-  optInMA1Period: number = 0;
-  /** @internal */
-  optInMA2Period: number = 0;
-  /** @internal */
-  optInMA3Period: number = 0;
-  /** @internal */
-  optInMA4Period: number = 0;
-  /** @internal */
-  optInSignalPeriod: number = 0;
-  /** @internal */
-  optInROCMAType: number = 0;
-  /** @internal */
-  optInSignalMAType: number = 0;
-  /** @internal */
   cur_outKST: number = 0;
   /** @internal */
   cur_outKSTSignal: number = 0;
@@ -78,13 +54,11 @@ export class KstextStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): KstextStream {
-    return new KstextStream(core);
+  static of(): KstextStream {
+    return new KstextStream();
   }
 
   /**
@@ -225,23 +199,12 @@ export class KstextStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): KstextStream {
-    const c = new KstextStream(this.core);
-    c.optInROC1Period = this.optInROC1Period;
-    c.optInROC2Period = this.optInROC2Period;
-    c.optInROC3Period = this.optInROC3Period;
-    c.optInROC4Period = this.optInROC4Period;
-    c.optInMA1Period = this.optInMA1Period;
-    c.optInMA2Period = this.optInMA2Period;
-    c.optInMA3Period = this.optInMA3Period;
-    c.optInMA4Period = this.optInMA4Period;
-    c.optInSignalPeriod = this.optInSignalPeriod;
-    c.optInROCMAType = this.optInROCMAType;
-    c.optInSignalMAType = this.optInSignalMAType;
+    const c = new KstextStream();
     c.cur_outKST = this.cur_outKST;
     c.cur_outKSTSignal = this.cur_outKSTSignal;
     c.sub0 = this.sub0.clone();
@@ -308,6 +271,7 @@ function kstextStepImpl(sp: KstextStream, inReal: number): void {
 
 function kstextOpenImpl(
   sp: KstextStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInROC1Period: number,
@@ -327,7 +291,6 @@ function kstextOpenImpl(
   outKSTSignal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let kstBuffer!: Float64Array;
   let tempBuffer!: Float64Array;
   let lookbackTotal = 0;
@@ -571,17 +534,6 @@ function kstextOpenImpl(
   if (lagNb4 - outNBElement.value !== 0) {
     return RetCode.INTERNAL_ERROR;
   }
-  sp.optInROC1Period = optInROC1Period;
-  sp.optInROC2Period = optInROC2Period;
-  sp.optInROC3Period = optInROC3Period;
-  sp.optInROC4Period = optInROC4Period;
-  sp.optInMA1Period = optInMA1Period;
-  sp.optInMA2Period = optInMA2Period;
-  sp.optInMA3Period = optInMA3Period;
-  sp.optInMA4Period = optInMA4Period;
-  sp.optInSignalPeriod = optInSignalPeriod;
-  sp.optInROCMAType = optInROCMAType;
-  sp.optInSignalMAType = optInSignalMAType;
   sp.sub0 = sub0;
   sp.sub1 = sub1;
   sp.sub2 = sub2;
@@ -617,8 +569,8 @@ export function kstextOpenAndFillInternal(
   outKST: Float64Array,
   outKSTSignal: Float64Array,
 ): KstextStream {
-  const sp = KstextStream.of(core);
-  const retCode = kstextOpenImpl(sp, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outBegIdx, outNBElement, outKST, outKSTSignal, 1);
+  const sp = KstextStream.of();
+  const retCode = kstextOpenImpl(sp, core, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outBegIdx, outNBElement, outKST, outKSTSignal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -650,12 +602,12 @@ export function kstextOpenInternal(
   optInROCMAType: number,
   optInSignalMAType: number,
 ): KstextStream {
-  const sp = KstextStream.of(core);
+  const sp = KstextStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outKST = new Float64Array(1);
   const sink_outKSTSignal = new Float64Array(1);
-  const retCode = kstextOpenImpl(sp, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outBegIdx, outNBElement, sink_outKST, sink_outKSTSignal, 0);
+  const retCode = kstextOpenImpl(sp, core, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outBegIdx, outNBElement, sink_outKST, sink_outKSTSignal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -22,8 +22,6 @@ import type { maxdd } from '../batch/maxdd.ts';
  */
 export class MaxddStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   winPos_i: number = 0;
@@ -38,13 +36,11 @@ export class MaxddStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MaxddStream {
-    return new MaxddStream(core);
+  static of(): MaxddStream {
+    return new MaxddStream();
   }
 
   /**
@@ -153,12 +149,12 @@ export class MaxddStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MaxddStream {
-    const c = new MaxddStream(this.core);
+    const c = new MaxddStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.winPos_i = this.winPos_i;
     c.winCap_i = this.winCap_i;
@@ -313,7 +309,7 @@ export function maxddOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): MaxddStream {
-  const sp = MaxddStream.of(core);
+  const sp = MaxddStream.of();
   const retCode = maxddOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -336,7 +332,7 @@ export function maxddOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): MaxddStream {
-  const sp = MaxddStream.of(core);
+  const sp = MaxddStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

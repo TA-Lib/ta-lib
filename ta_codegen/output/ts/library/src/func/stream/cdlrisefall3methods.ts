@@ -23,8 +23,6 @@ import type { cdlrisefall3methods } from '../batch/cdlrisefall3methods.ts';
  */
 export class Cdlrisefall3methodsStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyPeriodTotal: Float64Array = new Float64Array(5);
   /** @internal */
   BodyPeriodTotalRange2: number = 0;
@@ -101,13 +99,11 @@ export class Cdlrisefall3methodsStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): Cdlrisefall3methodsStream {
-    return new Cdlrisefall3methodsStream(core);
+  static of(): Cdlrisefall3methodsStream {
+    return new Cdlrisefall3methodsStream();
   }
 
   /**
@@ -218,12 +214,12 @@ export class Cdlrisefall3methodsStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): Cdlrisefall3methodsStream {
-    const c = new Cdlrisefall3methodsStream(this.core);
+    const c = new Cdlrisefall3methodsStream();
     c.BodyPeriodTotal = this.BodyPeriodTotal.slice();
     c.BodyPeriodTotalRange2 = this.BodyPeriodTotalRange2;
     c.BodyPeriodTotalTrailRange2 = this.BodyPeriodTotalTrailRange2;
@@ -345,6 +341,7 @@ function cdlrisefall3methodsStepImpl(sp: Cdlrisefall3methodsStream, inOpen: numb
 
 function cdlrisefall3methodsOpenImpl(
   sp: Cdlrisefall3methodsStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -355,7 +352,6 @@ function cdlrisefall3methodsOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   const BodyPeriodTotal = new Float64Array(5);
   let BodyPeriodTotalRange1 = 0;
   let BodyPeriodTotalTrailRange1 = 0;
@@ -548,6 +544,7 @@ function cdlrisefall3methodsOpenImpl(
 
 function cdlrisefall3methodsOpenSinkFrame(
   sp: Cdlrisefall3methodsStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -557,7 +554,6 @@ function cdlrisefall3methodsOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   const BodyPeriodTotal = new Float64Array(5);
   let BodyPeriodTotalRange1 = 0;
   let BodyPeriodTotalTrailRange1 = 0;
@@ -780,8 +776,8 @@ export function cdlrisefall3methodsOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): Cdlrisefall3methodsStream {
-  const sp = Cdlrisefall3methodsStream.of(core);
-  const retCode = cdlrisefall3methodsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = Cdlrisefall3methodsStream.of();
+  const retCode = cdlrisefall3methodsOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -802,11 +798,11 @@ export function cdlrisefall3methodsOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): Cdlrisefall3methodsStream {
-  const sp = Cdlrisefall3methodsStream.of(core);
+  const sp = Cdlrisefall3methodsStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlrisefall3methodsOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlrisefall3methodsOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

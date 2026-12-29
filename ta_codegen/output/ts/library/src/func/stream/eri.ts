@@ -24,8 +24,6 @@ import type { eri } from '../batch/eri.ts';
  */
 export class EriStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   prevMA: number = 0;
@@ -46,13 +44,11 @@ export class EriStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): EriStream {
-    return new EriStream(core);
+  static of(): EriStream {
+    return new EriStream();
   }
 
   /**
@@ -187,12 +183,12 @@ export class EriStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): EriStream {
-    const c = new EriStream(this.core);
+    const c = new EriStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.prevMA = this.prevMA;
     c.k = this.k;
@@ -272,6 +268,7 @@ function eriStepImpl(sp: EriStream, inHigh: number, inLow: number, inClose: numb
 
 function eriOpenImpl(
   sp: EriStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -283,7 +280,6 @@ function eriOpenImpl(
   outBearPower: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -464,8 +460,8 @@ export function eriOpenAndFillInternal(
   outBullPower: Float64Array,
   outBearPower: Float64Array,
 ): EriStream {
-  const sp = EriStream.of(core);
-  const retCode = eriOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outBullPower, outBearPower, 1);
+  const sp = EriStream.of();
+  const retCode = eriOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outBullPower, outBearPower, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
@@ -490,12 +486,12 @@ export function eriOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): EriStream {
-  const sp = EriStream.of(core);
+  const sp = EriStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outBullPower = new Float64Array(1);
   const sink_outBearPower = new Float64Array(1);
-  const retCode = eriOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outBullPower, sink_outBearPower, 0);
+  const retCode = eriOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outBullPower, sink_outBearPower, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;

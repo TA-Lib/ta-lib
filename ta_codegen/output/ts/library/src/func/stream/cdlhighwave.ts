@@ -22,8 +22,6 @@ import type { cdlhighwave } from '../batch/cdlhighwave.ts';
  */
 export class CdlhighwaveStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyPeriodTotal: number = 0;
   /** @internal */
   ShadowPeriodTotal: number = 0;
@@ -58,13 +56,11 @@ export class CdlhighwaveStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlhighwaveStream {
-    return new CdlhighwaveStream(core);
+  static of(): CdlhighwaveStream {
+    return new CdlhighwaveStream();
   }
 
   /**
@@ -156,12 +152,12 @@ export class CdlhighwaveStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlhighwaveStream {
-    const c = new CdlhighwaveStream(this.core);
+    const c = new CdlhighwaveStream();
     c.BodyPeriodTotal = this.BodyPeriodTotal;
     c.ShadowPeriodTotal = this.ShadowPeriodTotal;
     c.ringPos_BodyTrailingIdx = this.ringPos_BodyTrailingIdx;
@@ -222,6 +218,7 @@ function cdlhighwaveStepImpl(sp: CdlhighwaveStream, inOpen: number, inHigh: numb
 
 function cdlhighwaveOpenImpl(
   sp: CdlhighwaveStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -232,7 +229,6 @@ function cdlhighwaveOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyPeriodTotal = 0;
   let ShadowPeriodTotal = 0;
   let i = 0;
@@ -354,6 +350,7 @@ function cdlhighwaveOpenImpl(
 
 function cdlhighwaveOpenSinkFrame(
   sp: CdlhighwaveStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -363,7 +360,6 @@ function cdlhighwaveOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyPeriodTotal = 0;
   let ShadowPeriodTotal = 0;
   let i = 0;
@@ -506,8 +502,8 @@ export function cdlhighwaveOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlhighwaveStream {
-  const sp = CdlhighwaveStream.of(core);
-  const retCode = cdlhighwaveOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlhighwaveStream.of();
+  const retCode = cdlhighwaveOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -528,11 +524,11 @@ export function cdlhighwaveOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlhighwaveStream {
-  const sp = CdlhighwaveStream.of(core);
+  const sp = CdlhighwaveStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlhighwaveOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlhighwaveOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

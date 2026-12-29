@@ -23,8 +23,6 @@ import type { cdlconcealbabyswall } from '../batch/cdlconcealbabyswall.ts';
  */
 export class CdlconcealbabyswallStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   ShadowVeryShortPeriodTotal: Float64Array = new Float64Array(4);
   /** @internal */
   ShadowVeryShortPeriodTotalRange2: number = 0;
@@ -79,13 +77,11 @@ export class CdlconcealbabyswallStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlconcealbabyswallStream {
-    return new CdlconcealbabyswallStream(core);
+  static of(): CdlconcealbabyswallStream {
+    return new CdlconcealbabyswallStream();
   }
 
   /**
@@ -187,12 +183,12 @@ export class CdlconcealbabyswallStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlconcealbabyswallStream {
-    const c = new CdlconcealbabyswallStream(this.core);
+    const c = new CdlconcealbabyswallStream();
     c.ShadowVeryShortPeriodTotal = this.ShadowVeryShortPeriodTotal.slice();
     c.ShadowVeryShortPeriodTotalRange2 = this.ShadowVeryShortPeriodTotalRange2;
     c.ShadowVeryShortPeriodTotalTrailRange2 = this.ShadowVeryShortPeriodTotalTrailRange2;
@@ -282,6 +278,7 @@ function cdlconcealbabyswallStepImpl(sp: CdlconcealbabyswallStream, inOpen: numb
 
 function cdlconcealbabyswallOpenImpl(
   sp: CdlconcealbabyswallStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -292,7 +289,6 @@ function cdlconcealbabyswallOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   const ShadowVeryShortPeriodTotal = new Float64Array(4);
   let ShadowVeryShortPeriodTotalRange1 = 0;
   let ShadowVeryShortPeriodTotalTrailRange1 = 0;
@@ -440,6 +436,7 @@ function cdlconcealbabyswallOpenImpl(
 
 function cdlconcealbabyswallOpenSinkFrame(
   sp: CdlconcealbabyswallStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -449,7 +446,6 @@ function cdlconcealbabyswallOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   const ShadowVeryShortPeriodTotal = new Float64Array(4);
   let ShadowVeryShortPeriodTotalRange1 = 0;
   let ShadowVeryShortPeriodTotalTrailRange1 = 0;
@@ -624,8 +620,8 @@ export function cdlconcealbabyswallOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlconcealbabyswallStream {
-  const sp = CdlconcealbabyswallStream.of(core);
-  const retCode = cdlconcealbabyswallOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlconcealbabyswallStream.of();
+  const retCode = cdlconcealbabyswallOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -646,11 +642,11 @@ export function cdlconcealbabyswallOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlconcealbabyswallStream {
-  const sp = CdlconcealbabyswallStream.of(core);
+  const sp = CdlconcealbabyswallStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlconcealbabyswallOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlconcealbabyswallOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

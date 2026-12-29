@@ -23,8 +23,6 @@ import type { cdlharamicross } from '../batch/cdlharamicross.ts';
  */
 export class CdlharamicrossStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyDojiPeriodTotal: number = 0;
   /** @internal */
   BodyLongPeriodTotal: number = 0;
@@ -67,13 +65,11 @@ export class CdlharamicrossStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlharamicrossStream {
-    return new CdlharamicrossStream(core);
+  static of(): CdlharamicrossStream {
+    return new CdlharamicrossStream();
   }
 
   /**
@@ -181,12 +177,12 @@ export class CdlharamicrossStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlharamicrossStream {
-    const c = new CdlharamicrossStream(this.core);
+    const c = new CdlharamicrossStream();
     c.BodyDojiPeriodTotal = this.BodyDojiPeriodTotal;
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
     c.lag1_inOpen = this.lag1_inOpen;
@@ -271,6 +267,7 @@ function cdlharamicrossStepImpl(sp: CdlharamicrossStream, inOpen: number, inHigh
 
 function cdlharamicrossOpenImpl(
   sp: CdlharamicrossStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -281,7 +278,6 @@ function cdlharamicrossOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyDojiPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let i = 0;
@@ -424,6 +420,7 @@ function cdlharamicrossOpenImpl(
 
 function cdlharamicrossOpenSinkFrame(
   sp: CdlharamicrossStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -433,7 +430,6 @@ function cdlharamicrossOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyDojiPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let i = 0;
@@ -600,8 +596,8 @@ export function cdlharamicrossOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlharamicrossStream {
-  const sp = CdlharamicrossStream.of(core);
-  const retCode = cdlharamicrossOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlharamicrossStream.of();
+  const retCode = cdlharamicrossOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -622,11 +618,11 @@ export function cdlharamicrossOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlharamicrossStream {
-  const sp = CdlharamicrossStream.of(core);
+  const sp = CdlharamicrossStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlharamicrossOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlharamicrossOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

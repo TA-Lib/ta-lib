@@ -23,8 +23,6 @@ import type { cdlinvertedhammer } from '../batch/cdlinvertedhammer.ts';
  */
 export class CdlinvertedhammerStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyPeriodTotal: number = 0;
   /** @internal */
   ShadowLongPeriodTotal: number = 0;
@@ -77,13 +75,11 @@ export class CdlinvertedhammerStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlinvertedhammerStream {
-    return new CdlinvertedhammerStream(core);
+  static of(): CdlinvertedhammerStream {
+    return new CdlinvertedhammerStream();
   }
 
   /**
@@ -182,12 +178,12 @@ export class CdlinvertedhammerStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlinvertedhammerStream {
-    const c = new CdlinvertedhammerStream(this.core);
+    const c = new CdlinvertedhammerStream();
     c.BodyPeriodTotal = this.BodyPeriodTotal;
     c.ShadowLongPeriodTotal = this.ShadowLongPeriodTotal;
     c.ShadowVeryShortPeriodTotal = this.ShadowVeryShortPeriodTotal;
@@ -276,6 +272,7 @@ function cdlinvertedhammerStepImpl(sp: CdlinvertedhammerStream, inOpen: number, 
 
 function cdlinvertedhammerOpenImpl(
   sp: CdlinvertedhammerStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -286,7 +283,6 @@ function cdlinvertedhammerOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyPeriodTotal = 0;
   let ShadowLongPeriodTotal = 0;
   let ShadowVeryShortPeriodTotal = 0;
@@ -446,6 +442,7 @@ function cdlinvertedhammerOpenImpl(
 
 function cdlinvertedhammerOpenSinkFrame(
   sp: CdlinvertedhammerStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -455,7 +452,6 @@ function cdlinvertedhammerOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyPeriodTotal = 0;
   let ShadowLongPeriodTotal = 0;
   let ShadowVeryShortPeriodTotal = 0;
@@ -638,8 +634,8 @@ export function cdlinvertedhammerOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlinvertedhammerStream {
-  const sp = CdlinvertedhammerStream.of(core);
-  const retCode = cdlinvertedhammerOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlinvertedhammerStream.of();
+  const retCode = cdlinvertedhammerOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -660,11 +656,11 @@ export function cdlinvertedhammerOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlinvertedhammerStream {
-  const sp = CdlinvertedhammerStream.of(core);
+  const sp = CdlinvertedhammerStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlinvertedhammerOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlinvertedhammerOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

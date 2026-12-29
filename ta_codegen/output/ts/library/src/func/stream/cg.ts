@@ -22,10 +22,6 @@ import type { cg } from '../batch/cg.ts';
  */
 export class CgStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   lookbackTotal: number = 0;
   /** @internal */
   limbs: number = 0;
@@ -96,13 +92,11 @@ export class CgStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CgStream {
-    return new CgStream(core);
+  static of(): CgStream {
+    return new CgStream();
   }
 
   /**
@@ -498,13 +492,12 @@ export class CgStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CgStream {
-    const c = new CgStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new CgStream();
     c.lookbackTotal = this.lookbackTotal;
     c.limbs = this.limbs;
     c.stickyBars = this.stickyBars;
@@ -865,6 +858,7 @@ function cgStepImpl(sp: CgStream, inReal: number): void {
 
 function cgOpenImpl(
   sp: CgStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -873,7 +867,6 @@ function cgOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let today = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
@@ -1311,7 +1304,6 @@ function cgOpenImpl(
     return RetCode.INTERNAL_ERROR;
   }
   const capWin_j_inReal = inReal.slice(historyLen - cap_j, historyLen);
-  sp.optInTimePeriod = optInTimePeriod;
   sp.lookbackTotal = lookbackTotal;
   sp.limbs = limbs;
   sp.stickyBars = stickyBars;
@@ -1358,8 +1350,8 @@ export function cgOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): CgStream {
-  const sp = CgStream.of(core);
-  const retCode = cgOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = CgStream.of();
+  const retCode = cgOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -1381,11 +1373,11 @@ export function cgOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): CgStream {
-  const sp = CgStream.of(core);
+  const sp = CgStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = cgOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = cgOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

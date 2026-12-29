@@ -22,13 +22,9 @@ import type { sharpe } from '../batch/sharpe.ts';
  */
 export class SharpeStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   optInRiskFreeRate: number = 0;
-  /** @internal */
-  optInAnnualization: number = 0;
   /** @internal */
   shift: number = 0;
   /** @internal */
@@ -66,13 +62,11 @@ export class SharpeStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SharpeStream {
-    return new SharpeStream(core);
+  static of(): SharpeStream {
+    return new SharpeStream();
   }
 
   /**
@@ -276,15 +270,14 @@ export class SharpeStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SharpeStream {
-    const c = new SharpeStream(this.core);
+    const c = new SharpeStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.optInRiskFreeRate = this.optInRiskFreeRate;
-    c.optInAnnualization = this.optInAnnualization;
     c.shift = this.shift;
     c.periodTotal1 = this.periodTotal1;
     c.periodTotal2 = this.periodTotal2;
@@ -670,7 +663,6 @@ function sharpeOpenImpl(
   }
   sp.optInTimePeriod = optInTimePeriod;
   sp.optInRiskFreeRate = optInRiskFreeRate;
-  sp.optInAnnualization = optInAnnualization;
   sp.shift = shift;
   sp.periodTotal1 = periodTotal1;
   sp.periodTotal2 = periodTotal2;
@@ -1040,7 +1032,6 @@ function sharpeOpenSinkFrame(
   }
   sp.optInTimePeriod = optInTimePeriod;
   sp.optInRiskFreeRate = optInRiskFreeRate;
-  sp.optInAnnualization = optInAnnualization;
   sp.shift = shift;
   sp.periodTotal1 = periodTotal1;
   sp.periodTotal2 = periodTotal2;
@@ -1072,7 +1063,7 @@ export function sharpeOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): SharpeStream {
-  const sp = SharpeStream.of(core);
+  const sp = SharpeStream.of();
   const retCode = sharpeOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInRiskFreeRate, optInAnnualization, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -1097,7 +1088,7 @@ export function sharpeOpenInternal(
   optInRiskFreeRate: number,
   optInAnnualization: number,
 ): SharpeStream {
-  const sp = SharpeStream.of(core);
+  const sp = SharpeStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

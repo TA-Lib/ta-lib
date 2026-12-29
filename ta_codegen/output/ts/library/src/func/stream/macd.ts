@@ -25,12 +25,6 @@ import type { macd } from '../batch/macd.ts';
  */
 export class MacdStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInFastPeriod: number = 0;
-  /** @internal */
-  optInSlowPeriod: number = 0;
-  /** @internal */
   optInSignalPeriod: number = 0;
   /** @internal */
   prevFast: number = 0;
@@ -65,13 +59,11 @@ export class MacdStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MacdStream {
-    return new MacdStream(core);
+  static of(): MacdStream {
+    return new MacdStream();
   }
 
   /**
@@ -245,14 +237,12 @@ export class MacdStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MacdStream {
-    const c = new MacdStream(this.core);
-    c.optInFastPeriod = this.optInFastPeriod;
-    c.optInSlowPeriod = this.optInSlowPeriod;
+    const c = new MacdStream();
     c.optInSignalPeriod = this.optInSignalPeriod;
     c.prevFast = this.prevFast;
     c.prevSlow = this.prevSlow;
@@ -428,6 +418,7 @@ function macdStepImpl(sp: MacdStream, inReal: number): void {
 
 function macdOpenImpl(
   sp: MacdStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInFastPeriod: number,
@@ -440,7 +431,6 @@ function macdOpenImpl(
   outMACDHist: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let prevFast = 0;
   let prevSlow = 0;
   let prevSignal = 0;
@@ -853,8 +843,6 @@ function macdOpenImpl(
   /* All done! Indicate the output limits and return success. */
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;
-  sp.optInFastPeriod = optInFastPeriod;
-  sp.optInSlowPeriod = optInSlowPeriod;
   sp.optInSignalPeriod = optInSignalPeriod;
   sp.prevFast = prevFast;
   sp.prevSlow = prevSlow;
@@ -885,8 +873,8 @@ export function macdOpenAndFillInternal(
   outMACDSignal: Float64Array,
   outMACDHist: Float64Array,
 ): MacdStream {
-  const sp = MacdStream.of(core);
-  const retCode = macdOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist, 1);
+  const sp = MacdStream.of();
+  const retCode = macdOpenImpl(sp, core, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInSignalPeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
@@ -911,13 +899,13 @@ export function macdOpenInternal(
   optInSlowPeriod: number,
   optInSignalPeriod: number,
 ): MacdStream {
-  const sp = MacdStream.of(core);
+  const sp = MacdStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outMACD = new Float64Array(1);
   const sink_outMACDSignal = new Float64Array(1);
   const sink_outMACDHist = new Float64Array(1);
-  const retCode = macdOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, sink_outMACD, sink_outMACDSignal, sink_outMACDHist, 0);
+  const retCode = macdOpenImpl(sp, core, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, sink_outMACD, sink_outMACDSignal, sink_outMACDHist, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInSignalPeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;

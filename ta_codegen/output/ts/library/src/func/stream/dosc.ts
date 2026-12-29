@@ -28,13 +28,7 @@ import type { dosc } from '../batch/dosc.ts';
  */
 export class DoscStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
-  /** @internal */
-  optInFirstPeriod: number = 0;
-  /** @internal */
-  optInSecondPeriod: number = 0;
   /** @internal */
   optInSignalPeriod: number = 0;
   /** @internal */
@@ -82,13 +76,11 @@ export class DoscStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): DoscStream {
-    return new DoscStream(core);
+  static of(): DoscStream {
+    return new DoscStream();
   }
 
   /**
@@ -194,15 +186,13 @@ export class DoscStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): DoscStream {
-    const c = new DoscStream(this.core);
+    const c = new DoscStream();
     c.optInTimePeriod = this.optInTimePeriod;
-    c.optInFirstPeriod = this.optInFirstPeriod;
-    c.optInSecondPeriod = this.optInSecondPeriod;
     c.optInSignalPeriod = this.optInSignalPeriod;
     c.k1 = this.k1;
     c.beta1 = this.beta1;
@@ -353,6 +343,7 @@ function doscStepImpl(sp: DoscStream, inReal: number): void {
 
 function doscOpenImpl(
   sp: DoscStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -364,7 +355,6 @@ function doscOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let k1 = 0;
   let beta1 = 0;
   let k2 = 0;
@@ -788,8 +778,6 @@ function doscOpenImpl(
     return RetCode.INTERNAL_ERROR;
   }
   sp.optInTimePeriod = optInTimePeriod;
-  sp.optInFirstPeriod = optInFirstPeriod;
-  sp.optInSecondPeriod = optInSecondPeriod;
   sp.optInSignalPeriod = optInSignalPeriod;
   sp.k1 = k1;
   sp.beta1 = beta1;
@@ -825,8 +813,8 @@ export function doscOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): DoscStream {
-  const sp = DoscStream.of(core);
-  const retCode = doscOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = DoscStream.of();
+  const retCode = doscOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -852,11 +840,11 @@ export function doscOpenInternal(
   optInSecondPeriod: number,
   optInSignalPeriod: number,
 ): DoscStream {
-  const sp = DoscStream.of(core);
+  const sp = DoscStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = doscOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = doscOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

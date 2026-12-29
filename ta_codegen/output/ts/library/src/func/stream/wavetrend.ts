@@ -27,12 +27,6 @@ import type { wavetrend } from '../batch/wavetrend.ts';
  */
 export class WavetrendStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInChannelPeriod: number = 0;
-  /** @internal */
-  optInAveragePeriod: number = 0;
-  /** @internal */
   optInSignalPeriod: number = 0;
   /** @internal */
   k1: number = 0;
@@ -79,13 +73,11 @@ export class WavetrendStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): WavetrendStream {
-    return new WavetrendStream(core);
+  static of(): WavetrendStream {
+    return new WavetrendStream();
   }
 
   /**
@@ -277,14 +269,12 @@ export class WavetrendStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): WavetrendStream {
-    const c = new WavetrendStream(this.core);
-    c.optInChannelPeriod = this.optInChannelPeriod;
-    c.optInAveragePeriod = this.optInAveragePeriod;
+    const c = new WavetrendStream();
     c.optInSignalPeriod = this.optInSignalPeriod;
     c.k1 = this.k1;
     c.beta1 = this.beta1;
@@ -500,6 +490,7 @@ function wavetrendStepImpl(sp: WavetrendStream, inHigh: number, inLow: number, i
 
 function wavetrendOpenImpl(
   sp: WavetrendStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -513,7 +504,6 @@ function wavetrendOpenImpl(
   outWT2: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let k1 = 0;
   let beta1 = 0;
   let k2 = 0;
@@ -964,8 +954,6 @@ function wavetrendOpenImpl(
   if (capCb_wtBuffer > historyLen + 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sp.optInChannelPeriod = optInChannelPeriod;
-  sp.optInAveragePeriod = optInAveragePeriod;
   sp.optInSignalPeriod = optInSignalPeriod;
   sp.k1 = k1;
   sp.beta1 = beta1;
@@ -1003,8 +991,8 @@ export function wavetrendOpenAndFillInternal(
   outWT1: Float64Array,
   outWT2: Float64Array,
 ): WavetrendStream {
-  const sp = WavetrendStream.of(core);
-  const retCode = wavetrendOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, outWT1, outWT2, 1);
+  const sp = WavetrendStream.of();
+  const retCode = wavetrendOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, outWT1, outWT2, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -1031,12 +1019,12 @@ export function wavetrendOpenInternal(
   optInAveragePeriod: number,
   optInSignalPeriod: number,
 ): WavetrendStream {
-  const sp = WavetrendStream.of(core);
+  const sp = WavetrendStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outWT1 = new Float64Array(1);
   const sink_outWT2 = new Float64Array(1);
-  const retCode = wavetrendOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, sink_outWT1, sink_outWT2, 0);
+  const retCode = wavetrendOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, sink_outWT1, sink_outWT2, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

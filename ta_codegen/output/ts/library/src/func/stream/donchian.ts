@@ -24,10 +24,6 @@ import type { donchian } from '../batch/donchian.ts';
  */
 export class DonchianStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   lowest: number = 0;
   /** @internal */
   highest: number = 0;
@@ -58,13 +54,11 @@ export class DonchianStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): DonchianStream {
-    return new DonchianStream(core);
+  static of(): DonchianStream {
+    return new DonchianStream();
   }
 
   /**
@@ -239,13 +233,12 @@ export class DonchianStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): DonchianStream {
-    const c = new DonchianStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new DonchianStream();
     c.lowest = this.lowest;
     c.highest = this.highest;
     c.trailingIdx = this.trailingIdx;
@@ -438,7 +431,6 @@ function donchianOpenImpl(
     capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
     capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.lowest = lowest;
   sp.highest = highest;
   sp.trailingIdx = trailingIdx;
@@ -468,7 +460,7 @@ export function donchianOpenAndFillInternal(
   outRealMiddleBand: Float64Array,
   outRealLowerBand: Float64Array,
 ): DonchianStream {
-  const sp = DonchianStream.of(core);
+  const sp = DonchianStream.of();
   const retCode = donchianOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -492,7 +484,7 @@ export function donchianOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): DonchianStream {
-  const sp = DonchianStream.of(core);
+  const sp = DonchianStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outRealUpperBand = new Float64Array(1);

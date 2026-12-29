@@ -22,8 +22,6 @@ import type { wad } from '../batch/wad.ts';
  */
 export class WadStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   sum: number = 0;
   /** @internal */
   prevClose: number = 0;
@@ -34,13 +32,11 @@ export class WadStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): WadStream {
-    return new WadStream(core);
+  static of(): WadStream {
+    return new WadStream();
   }
 
   /**
@@ -138,12 +134,12 @@ export class WadStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): WadStream {
-    const c = new WadStream(this.core);
+    const c = new WadStream();
     c.sum = this.sum;
     c.prevClose = this.prevClose;
     c.cur_outReal = this.cur_outReal;
@@ -283,7 +279,7 @@ export function wadOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): WadStream {
-  const sp = WadStream.of(core);
+  const sp = WadStream.of();
   const retCode = wadOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -304,7 +300,7 @@ export function wadOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): WadStream {
-  const sp = WadStream.of(core);
+  const sp = WadStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

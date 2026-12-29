@@ -22,21 +22,17 @@ import type { sin } from '../batch/sin.ts';
  */
 export class SinStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SinStream {
-    return new SinStream(core);
+  static of(): SinStream {
+    return new SinStream();
   }
 
   /**
@@ -108,12 +104,12 @@ export class SinStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SinStream {
-    const c = new SinStream(this.core);
+    const c = new SinStream();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -164,7 +160,7 @@ export function sinOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): SinStream {
-  const sp = SinStream.of(core);
+  const sp = SinStream.of();
   const retCode = sinOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -183,7 +179,7 @@ export function sinOpenInternal(
   inReal: Float64Array,
   startIdx: number,
 ): SinStream {
-  const sp = SinStream.of(core);
+  const sp = SinStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

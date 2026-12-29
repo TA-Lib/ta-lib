@@ -22,8 +22,6 @@ import type { cdllongline } from '../batch/cdllongline.ts';
  */
 export class CdllonglineStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyPeriodTotal: number = 0;
   /** @internal */
   ShadowPeriodTotal: number = 0;
@@ -58,13 +56,11 @@ export class CdllonglineStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdllonglineStream {
-    return new CdllonglineStream(core);
+  static of(): CdllonglineStream {
+    return new CdllonglineStream();
   }
 
   /**
@@ -156,12 +152,12 @@ export class CdllonglineStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdllonglineStream {
-    const c = new CdllonglineStream(this.core);
+    const c = new CdllonglineStream();
     c.BodyPeriodTotal = this.BodyPeriodTotal;
     c.ShadowPeriodTotal = this.ShadowPeriodTotal;
     c.ringPos_BodyTrailingIdx = this.ringPos_BodyTrailingIdx;
@@ -222,6 +218,7 @@ function cdllonglineStepImpl(sp: CdllonglineStream, inOpen: number, inHigh: numb
 
 function cdllonglineOpenImpl(
   sp: CdllonglineStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -232,7 +229,6 @@ function cdllonglineOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyPeriodTotal = 0;
   let ShadowPeriodTotal = 0;
   let i = 0;
@@ -354,6 +350,7 @@ function cdllonglineOpenImpl(
 
 function cdllonglineOpenSinkFrame(
   sp: CdllonglineStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -363,7 +360,6 @@ function cdllonglineOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyPeriodTotal = 0;
   let ShadowPeriodTotal = 0;
   let i = 0;
@@ -506,8 +502,8 @@ export function cdllonglineOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdllonglineStream {
-  const sp = CdllonglineStream.of(core);
-  const retCode = cdllonglineOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdllonglineStream.of();
+  const retCode = cdllonglineOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -528,11 +524,11 @@ export function cdllonglineOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdllonglineStream {
-  const sp = CdllonglineStream.of(core);
+  const sp = CdllonglineStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdllonglineOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdllonglineOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -22,8 +22,6 @@ import type { plusDm } from '../batch/plusDm.ts';
  */
 export class PlusDmStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   prevHigh: number = 0;
@@ -40,13 +38,11 @@ export class PlusDmStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): PlusDmStream {
-    return new PlusDmStream(core);
+  static of(): PlusDmStream {
+    return new PlusDmStream();
   }
 
   /**
@@ -158,12 +154,12 @@ export class PlusDmStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): PlusDmStream {
-    const c = new PlusDmStream(this.core);
+    const c = new PlusDmStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.prevHigh = this.prevHigh;
     c.prevLow = this.prevLow;
@@ -217,6 +213,7 @@ function plusDmStepImpl(sp: PlusDmStream, inHigh: number, inLow: number): void {
 
 function plusDmOpenImpl(
   sp: PlusDmStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   startIdx: number,
@@ -226,7 +223,6 @@ function plusDmOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -546,8 +542,8 @@ export function plusDmOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): PlusDmStream {
-  const sp = PlusDmStream.of(core);
-  const retCode = plusDmOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = PlusDmStream.of();
+  const retCode = plusDmOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -570,11 +566,11 @@ export function plusDmOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): PlusDmStream {
-  const sp = PlusDmStream.of(core);
+  const sp = PlusDmStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = plusDmOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = plusDmOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

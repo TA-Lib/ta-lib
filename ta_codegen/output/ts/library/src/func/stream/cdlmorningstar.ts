@@ -24,8 +24,6 @@ import type { cdlmorningstar } from '../batch/cdlmorningstar.ts';
  */
 export class CdlmorningstarStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInPenetration: number = 0;
   /** @internal */
   BodyShortPeriodTotal: number = 0;
@@ -82,13 +80,11 @@ export class CdlmorningstarStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlmorningstarStream {
-    return new CdlmorningstarStream(core);
+  static of(): CdlmorningstarStream {
+    return new CdlmorningstarStream();
   }
 
   /**
@@ -187,12 +183,12 @@ export class CdlmorningstarStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlmorningstarStream {
-    const c = new CdlmorningstarStream(this.core);
+    const c = new CdlmorningstarStream();
     c.optInPenetration = this.optInPenetration;
     c.BodyShortPeriodTotal = this.BodyShortPeriodTotal;
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
@@ -277,6 +273,7 @@ function cdlmorningstarStepImpl(sp: CdlmorningstarStream, inOpen: number, inHigh
 
 function cdlmorningstarOpenImpl(
   sp: CdlmorningstarStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -288,7 +285,6 @@ function cdlmorningstarOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyShortPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let BodyShortPeriodTotal2 = 0;
@@ -443,6 +439,7 @@ function cdlmorningstarOpenImpl(
 
 function cdlmorningstarOpenSinkFrame(
   sp: CdlmorningstarStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -453,7 +450,6 @@ function cdlmorningstarOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyShortPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let BodyShortPeriodTotal2 = 0;
@@ -631,8 +627,8 @@ export function cdlmorningstarOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlmorningstarStream {
-  const sp = CdlmorningstarStream.of(core);
-  const retCode = cdlmorningstarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlmorningstarStream.of();
+  const retCode = cdlmorningstarOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -657,11 +653,11 @@ export function cdlmorningstarOpenInternal(
   startIdx: number,
   optInPenetration: number,
 ): CdlmorningstarStream {
-  const sp = CdlmorningstarStream.of(core);
+  const sp = CdlmorningstarStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlmorningstarOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlmorningstarOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

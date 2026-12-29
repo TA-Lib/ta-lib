@@ -23,8 +23,6 @@ import type { cdlidentical3crows } from '../batch/cdlidentical3crows.ts';
  */
 export class Cdlidentical3crowsStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   ShadowVeryShortPeriodTotal: Float64Array = new Float64Array(3);
   /** @internal */
   EqualPeriodTotal: Float64Array = new Float64Array(3);
@@ -89,13 +87,11 @@ export class Cdlidentical3crowsStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): Cdlidentical3crowsStream {
-    return new Cdlidentical3crowsStream(core);
+  static of(): Cdlidentical3crowsStream {
+    return new Cdlidentical3crowsStream();
   }
 
   /**
@@ -199,12 +195,12 @@ export class Cdlidentical3crowsStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): Cdlidentical3crowsStream {
-    const c = new Cdlidentical3crowsStream(this.core);
+    const c = new Cdlidentical3crowsStream();
     c.ShadowVeryShortPeriodTotal = this.ShadowVeryShortPeriodTotal.slice();
     c.EqualPeriodTotal = this.EqualPeriodTotal.slice();
     c.ShadowVeryShortPeriodTotalRange1 = this.ShadowVeryShortPeriodTotalRange1;
@@ -314,6 +310,7 @@ function cdlidentical3crowsStepImpl(sp: Cdlidentical3crowsStream, inOpen: number
 
 function cdlidentical3crowsOpenImpl(
   sp: Cdlidentical3crowsStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -324,7 +321,6 @@ function cdlidentical3crowsOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   const ShadowVeryShortPeriodTotal = new Float64Array(3);
   const EqualPeriodTotal = new Float64Array(3);
   let ShadowVeryShortPeriodTotalRange0 = 0;
@@ -513,6 +509,7 @@ function cdlidentical3crowsOpenImpl(
 
 function cdlidentical3crowsOpenSinkFrame(
   sp: Cdlidentical3crowsStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -522,7 +519,6 @@ function cdlidentical3crowsOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   const ShadowVeryShortPeriodTotal = new Float64Array(3);
   const EqualPeriodTotal = new Float64Array(3);
   let ShadowVeryShortPeriodTotalRange0 = 0;
@@ -745,8 +741,8 @@ export function cdlidentical3crowsOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): Cdlidentical3crowsStream {
-  const sp = Cdlidentical3crowsStream.of(core);
-  const retCode = cdlidentical3crowsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = Cdlidentical3crowsStream.of();
+  const retCode = cdlidentical3crowsOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -767,11 +763,11 @@ export function cdlidentical3crowsOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): Cdlidentical3crowsStream {
-  const sp = Cdlidentical3crowsStream.of(core);
+  const sp = Cdlidentical3crowsStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlidentical3crowsOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlidentical3crowsOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

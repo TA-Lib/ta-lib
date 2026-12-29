@@ -25,8 +25,6 @@ import type { dema } from '../batch/dema.ts';
  */
 export class DemaStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   prevEMA1: number = 0;
@@ -47,13 +45,11 @@ export class DemaStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): DemaStream {
-    return new DemaStream(core);
+  static of(): DemaStream {
+    return new DemaStream();
   }
 
   /**
@@ -134,12 +130,12 @@ export class DemaStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): DemaStream {
-    const c = new DemaStream(this.core);
+    const c = new DemaStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.prevEMA1 = this.prevEMA1;
     c.prevEMA2 = this.prevEMA2;
@@ -183,6 +179,7 @@ function demaStepImpl(sp: DemaStream, inReal: number): void {
 
 function demaOpenImpl(
   sp: DemaStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -191,7 +188,6 @@ function demaOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let prevEMA1 = 0;
   let prevEMA2 = 0;
   let tempReal = 0;
@@ -476,8 +472,8 @@ export function demaOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): DemaStream {
-  const sp = DemaStream.of(core);
-  const retCode = demaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = DemaStream.of();
+  const retCode = demaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
@@ -500,11 +496,11 @@ export function demaOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): DemaStream {
-  const sp = DemaStream.of(core);
+  const sp = DemaStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = demaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = demaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;

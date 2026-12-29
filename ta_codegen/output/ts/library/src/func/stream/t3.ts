@@ -23,11 +23,7 @@ import type { t3 } from '../batch/t3.ts';
  */
 export class T3Stream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
-  /** @internal */
-  optInVFactor: number = 0;
   /** @internal */
   k: number = 0;
   /** @internal */
@@ -63,13 +59,11 @@ export class T3Stream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): T3Stream {
-    return new T3Stream(core);
+  static of(): T3Stream {
+    return new T3Stream();
   }
 
   /**
@@ -288,14 +282,13 @@ export class T3Stream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): T3Stream {
-    const c = new T3Stream(this.core);
+    const c = new T3Stream();
     c.optInTimePeriod = this.optInTimePeriod;
-    c.optInVFactor = this.optInVFactor;
     c.k = this.k;
     c.one_minus_k = this.one_minus_k;
     c.e1 = this.e1;
@@ -614,6 +607,7 @@ function t3StepImpl(sp: T3Stream, inReal: number): void {
 
 function t3OpenImpl(
   sp: T3Stream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -623,7 +617,6 @@ function t3OpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let lookbackTotal = 0;
   let today = 0;
@@ -670,7 +663,6 @@ function t3OpenImpl(
       return RetCode.INSUFFICIENT_HISTORY;
     }
     sp.optInTimePeriod = optInTimePeriod;
-    sp.optInVFactor = optInVFactor;
     sp.k = 0;
     sp.one_minus_k = 0;
     sp.e1 = 0;
@@ -1234,7 +1226,6 @@ function t3OpenImpl(
    */
   outNBElement.value = outIdx;
   sp.optInTimePeriod = optInTimePeriod;
-  sp.optInVFactor = optInVFactor;
   sp.k = k;
   sp.one_minus_k = one_minus_k;
   sp.e1 = e1;
@@ -1262,8 +1253,8 @@ export function t3OpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): T3Stream {
-  const sp = T3Stream.of(core);
-  const retCode = t3OpenImpl(sp, inReal, startIdx, optInTimePeriod, optInVFactor, outBegIdx, outNBElement, outReal, 1);
+  const sp = T3Stream.of();
+  const retCode = t3OpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInVFactor, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
@@ -1287,11 +1278,11 @@ export function t3OpenInternal(
   optInTimePeriod: number,
   optInVFactor: number,
 ): T3Stream {
-  const sp = T3Stream.of(core);
+  const sp = T3Stream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = t3OpenImpl(sp, inReal, startIdx, optInTimePeriod, optInVFactor, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = t3OpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInVFactor, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;

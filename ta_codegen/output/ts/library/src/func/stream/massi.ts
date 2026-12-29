@@ -25,12 +25,6 @@ import type { massi } from '../batch/massi.ts';
  */
 export class MassiStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInFastPeriod: number = 0;
-  /** @internal */
-  optInSlowPeriod: number = 0;
-  /** @internal */
   optInK_1: number = 0;
   /** @internal */
   emaBeta: number = 0;
@@ -53,13 +47,11 @@ export class MassiStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MassiStream {
-    return new MassiStream(core);
+  static of(): MassiStream {
+    return new MassiStream();
   }
 
   /**
@@ -151,14 +143,12 @@ export class MassiStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MassiStream {
-    const c = new MassiStream(this.core);
-    c.optInFastPeriod = this.optInFastPeriod;
-    c.optInSlowPeriod = this.optInSlowPeriod;
+    const c = new MassiStream();
     c.optInK_1 = this.optInK_1;
     c.emaBeta = this.emaBeta;
     c.ema1 = this.ema1;
@@ -199,6 +189,7 @@ function massiStepImpl(sp: MassiStream, inHigh: number, inLow: number): void {
 
 function massiOpenImpl(
   sp: MassiStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   startIdx: number,
@@ -209,7 +200,6 @@ function massiOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let optInK_1 = 0;
   let emaBeta = 0;
   let hl = 0;
@@ -512,8 +502,6 @@ function massiOpenImpl(
   if (capCb_ratioRing > historyLen + 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sp.optInFastPeriod = optInFastPeriod;
-  sp.optInSlowPeriod = optInSlowPeriod;
   sp.optInK_1 = optInK_1;
   sp.emaBeta = emaBeta;
   sp.ema1 = ema1;
@@ -538,8 +526,8 @@ export function massiOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): MassiStream {
-  const sp = MassiStream.of(core);
-  const retCode = massiOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = MassiStream.of();
+  const retCode = massiOpenImpl(sp, core, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -563,11 +551,11 @@ export function massiOpenInternal(
   optInFastPeriod: number,
   optInSlowPeriod: number,
 ): MassiStream {
-  const sp = MassiStream.of(core);
+  const sp = MassiStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = massiOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = massiOpenImpl(sp, core, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

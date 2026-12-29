@@ -23,8 +23,6 @@ import type { linearregAngle } from '../batch/linearregAngle.ts';
  */
 export class LinearregAngleStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   lookbackTotal: number = 0;
@@ -59,13 +57,11 @@ export class LinearregAngleStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): LinearregAngleStream {
-    return new LinearregAngleStream(core);
+  static of(): LinearregAngleStream {
+    return new LinearregAngleStream();
   }
 
   /**
@@ -231,12 +227,12 @@ export class LinearregAngleStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): LinearregAngleStream {
-    const c = new LinearregAngleStream(this.core);
+    const c = new LinearregAngleStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.lookbackTotal = this.lookbackTotal;
     c.trailingIdx = this.trailingIdx;
@@ -352,6 +348,7 @@ function linearregAngleStepImpl(sp: LinearregAngleStream, inReal: number): void 
 
 function linearregAngleOpenImpl(
   sp: LinearregAngleStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -360,7 +357,6 @@ function linearregAngleOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let today = 0;
   let lookbackTotal = 0;
@@ -585,8 +581,8 @@ export function linearregAngleOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): LinearregAngleStream {
-  const sp = LinearregAngleStream.of(core);
-  const retCode = linearregAngleOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = LinearregAngleStream.of();
+  const retCode = linearregAngleOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -608,11 +604,11 @@ export function linearregAngleOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): LinearregAngleStream {
-  const sp = LinearregAngleStream.of(core);
+  const sp = LinearregAngleStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = linearregAngleOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = linearregAngleOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

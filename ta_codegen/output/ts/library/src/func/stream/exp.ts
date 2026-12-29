@@ -22,21 +22,17 @@ import type { exp } from '../batch/exp.ts';
  */
 export class ExpStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): ExpStream {
-    return new ExpStream(core);
+  static of(): ExpStream {
+    return new ExpStream();
   }
 
   /**
@@ -108,12 +104,12 @@ export class ExpStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): ExpStream {
-    const c = new ExpStream(this.core);
+    const c = new ExpStream();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -164,7 +160,7 @@ export function expOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): ExpStream {
-  const sp = ExpStream.of(core);
+  const sp = ExpStream.of();
   const retCode = expOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -183,7 +179,7 @@ export function expOpenInternal(
   inReal: Float64Array,
   startIdx: number,
 ): ExpStream {
-  const sp = ExpStream.of(core);
+  const sp = ExpStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

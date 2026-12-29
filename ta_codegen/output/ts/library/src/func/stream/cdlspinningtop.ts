@@ -23,8 +23,6 @@ import type { cdlspinningtop } from '../batch/cdlspinningtop.ts';
  */
 export class CdlspinningtopStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyPeriodTotal: number = 0;
   /** @internal */
   ringPos_BodyTrailingIdx: number = 0;
@@ -45,13 +43,11 @@ export class CdlspinningtopStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlspinningtopStream {
-    return new CdlspinningtopStream(core);
+  static of(): CdlspinningtopStream {
+    return new CdlspinningtopStream();
   }
 
   /**
@@ -140,12 +136,12 @@ export class CdlspinningtopStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlspinningtopStream {
-    const c = new CdlspinningtopStream(this.core);
+    const c = new CdlspinningtopStream();
     c.BodyPeriodTotal = this.BodyPeriodTotal;
     c.ringPos_BodyTrailingIdx = this.ringPos_BodyTrailingIdx;
     c.ringCap_BodyTrailingIdx = this.ringCap_BodyTrailingIdx;
@@ -186,6 +182,7 @@ function cdlspinningtopStepImpl(sp: CdlspinningtopStream, inOpen: number, inHigh
 
 function cdlspinningtopOpenImpl(
   sp: CdlspinningtopStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -196,7 +193,6 @@ function cdlspinningtopOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -288,6 +284,7 @@ function cdlspinningtopOpenImpl(
 
 function cdlspinningtopOpenSinkFrame(
   sp: CdlspinningtopStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -297,7 +294,6 @@ function cdlspinningtopOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -408,8 +404,8 @@ export function cdlspinningtopOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlspinningtopStream {
-  const sp = CdlspinningtopStream.of(core);
-  const retCode = cdlspinningtopOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlspinningtopStream.of();
+  const retCode = cdlspinningtopOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -430,11 +426,11 @@ export function cdlspinningtopOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlspinningtopStream {
-  const sp = CdlspinningtopStream.of(core);
+  const sp = CdlspinningtopStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlspinningtopOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlspinningtopOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

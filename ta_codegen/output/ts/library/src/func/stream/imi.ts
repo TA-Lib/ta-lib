@@ -22,8 +22,6 @@ import type { imi } from '../batch/imi.ts';
  */
 export class ImiStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   winPos_i: number = 0;
@@ -40,13 +38,11 @@ export class ImiStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): ImiStream {
-    return new ImiStream(core);
+  static of(): ImiStream {
+    return new ImiStream();
   }
 
   /**
@@ -151,12 +147,12 @@ export class ImiStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): ImiStream {
-    const c = new ImiStream(this.core);
+    const c = new ImiStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.winPos_i = this.winPos_i;
     c.winCap_i = this.winCap_i;
@@ -202,6 +198,7 @@ function imiStepImpl(sp: ImiStream, inOpen: number, inClose: number): void {
 
 function imiOpenImpl(
   sp: ImiStream,
+  core: Core,
   inOpen: Float64Array,
   inClose: Float64Array,
   startIdx: number,
@@ -211,7 +208,6 @@ function imiOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let lookback = 0;
   let outIdx = 0;
   const historyLen = inOpen.length;
@@ -293,8 +289,8 @@ export function imiOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): ImiStream {
-  const sp = ImiStream.of(core);
-  const retCode = imiOpenImpl(sp, inOpen, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = ImiStream.of();
+  const retCode = imiOpenImpl(sp, core, inOpen, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -317,11 +313,11 @@ export function imiOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): ImiStream {
-  const sp = ImiStream.of(core);
+  const sp = ImiStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = imiOpenImpl(sp, inOpen, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = imiOpenImpl(sp, core, inOpen, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

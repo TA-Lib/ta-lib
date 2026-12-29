@@ -23,8 +23,6 @@ import type { vidya } from '../batch/vidya.ts';
  */
 export class VidyaStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   optInCMOPeriod: number = 0;
@@ -59,13 +57,11 @@ export class VidyaStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): VidyaStream {
-    return new VidyaStream(core);
+  static of(): VidyaStream {
+    return new VidyaStream();
   }
 
   /**
@@ -166,12 +162,12 @@ export class VidyaStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): VidyaStream {
-    const c = new VidyaStream(this.core);
+    const c = new VidyaStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.optInCMOPeriod = this.optInCMOPeriod;
     c.nullRun = this.nullRun;
@@ -290,6 +286,7 @@ function vidyaStepImpl(sp: VidyaStream, inReal: number): void {
 
 function vidyaOpenImpl(
   sp: VidyaStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -299,7 +296,6 @@ function vidyaOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let today = 0;
   let trailingIdx = 0;
@@ -562,8 +558,8 @@ export function vidyaOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): VidyaStream {
-  const sp = VidyaStream.of(core);
-  const retCode = vidyaOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = VidyaStream.of();
+  const retCode = vidyaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
@@ -587,11 +583,11 @@ export function vidyaOpenInternal(
   optInTimePeriod: number,
   optInCMOPeriod: number,
 ): VidyaStream {
-  const sp = VidyaStream.of(core);
+  const sp = VidyaStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = vidyaOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = vidyaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;

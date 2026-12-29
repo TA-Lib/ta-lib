@@ -22,8 +22,6 @@ import type { vhf } from '../batch/vhf.ts';
  */
 export class VhfStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   winPos_i: number = 0;
@@ -38,13 +36,11 @@ export class VhfStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): VhfStream {
-    return new VhfStream(core);
+  static of(): VhfStream {
+    return new VhfStream();
   }
 
   /**
@@ -162,12 +158,12 @@ export class VhfStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): VhfStream {
-    const c = new VhfStream(this.core);
+    const c = new VhfStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.winPos_i = this.winPos_i;
     c.winCap_i = this.winCap_i;
@@ -227,6 +223,7 @@ function vhfStepImpl(sp: VhfStream, inReal: number): void {
 
 function vhfOpenImpl(
   sp: VhfStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -235,7 +232,6 @@ function vhfOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let today = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
@@ -333,8 +329,8 @@ export function vhfOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): VhfStream {
-  const sp = VhfStream.of(core);
-  const retCode = vhfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = VhfStream.of();
+  const retCode = vhfOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -356,11 +352,11 @@ export function vhfOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): VhfStream {
-  const sp = VhfStream.of(core);
+  const sp = VhfStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = vhfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = vhfOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

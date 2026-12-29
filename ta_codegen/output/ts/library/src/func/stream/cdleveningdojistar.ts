@@ -23,8 +23,6 @@ import type { cdleveningdojistar } from '../batch/cdleveningdojistar.ts';
  */
 export class CdleveningdojistarStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInPenetration: number = 0;
   /** @internal */
   BodyDojiPeriodTotal: number = 0;
@@ -91,13 +89,11 @@ export class CdleveningdojistarStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdleveningdojistarStream {
-    return new CdleveningdojistarStream(core);
+  static of(): CdleveningdojistarStream {
+    return new CdleveningdojistarStream();
   }
 
   /**
@@ -199,12 +195,12 @@ export class CdleveningdojistarStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdleveningdojistarStream {
-    const c = new CdleveningdojistarStream(this.core);
+    const c = new CdleveningdojistarStream();
     c.optInPenetration = this.optInPenetration;
     c.BodyDojiPeriodTotal = this.BodyDojiPeriodTotal;
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
@@ -309,6 +305,7 @@ function cdleveningdojistarStepImpl(sp: CdleveningdojistarStream, inOpen: number
 
 function cdleveningdojistarOpenImpl(
   sp: CdleveningdojistarStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -320,7 +317,6 @@ function cdleveningdojistarOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyDojiPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let BodyShortPeriodTotal = 0;
@@ -498,6 +494,7 @@ function cdleveningdojistarOpenImpl(
 
 function cdleveningdojistarOpenSinkFrame(
   sp: CdleveningdojistarStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -508,7 +505,6 @@ function cdleveningdojistarOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyDojiPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let BodyShortPeriodTotal = 0;
@@ -710,8 +706,8 @@ export function cdleveningdojistarOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdleveningdojistarStream {
-  const sp = CdleveningdojistarStream.of(core);
-  const retCode = cdleveningdojistarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdleveningdojistarStream.of();
+  const retCode = cdleveningdojistarOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -736,11 +732,11 @@ export function cdleveningdojistarOpenInternal(
   startIdx: number,
   optInPenetration: number,
 ): CdleveningdojistarStream {
-  const sp = CdleveningdojistarStream.of(core);
+  const sp = CdleveningdojistarStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdleveningdojistarOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdleveningdojistarOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -23,12 +23,6 @@ import type { rvir } from '../batch/rvir.ts';
  */
 export class RvirStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
-  optInStdDevPeriod: number = 0;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   sub0!: RviStream;
@@ -39,13 +33,11 @@ export class RvirStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): RvirStream {
-    return new RvirStream(core);
+  static of(): RvirStream {
+    return new RvirStream();
   }
 
   /**
@@ -124,14 +116,12 @@ export class RvirStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): RvirStream {
-    const c = new RvirStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
-    c.optInStdDevPeriod = this.optInStdDevPeriod;
+    const c = new RvirStream();
     c.cur_outReal = this.cur_outReal;
     c.sub0 = this.sub0.clone();
     c.sub1 = this.sub1.clone();
@@ -152,6 +142,7 @@ function rvirStepImpl(sp: RvirStream, inHigh: number, inLow: number): void {
 
 function rvirOpenImpl(
   sp: RvirStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   startIdx: number,
@@ -162,7 +153,6 @@ function rvirOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let tempHigh!: Float64Array;
   let i = 0;
   let lookbackTotal = 0;
@@ -244,8 +234,6 @@ function rvirOpenImpl(
   if (outNBElement.value < 1) {
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  sp.optInTimePeriod = optInTimePeriod;
-  sp.optInStdDevPeriod = optInStdDevPeriod;
   sp.sub0 = sub0;
   sp.sub1 = sub1;
   sp.cur_outReal = sc_outReal[outNBElement.value - 1];
@@ -264,8 +252,8 @@ export function rvirOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): RvirStream {
-  const sp = RvirStream.of(core);
-  const retCode = rvirOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = RvirStream.of();
+  const retCode = rvirOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -289,11 +277,11 @@ export function rvirOpenInternal(
   optInTimePeriod: number,
   optInStdDevPeriod: number,
 ): RvirStream {
-  const sp = RvirStream.of(core);
+  const sp = RvirStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = rvirOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = rvirOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

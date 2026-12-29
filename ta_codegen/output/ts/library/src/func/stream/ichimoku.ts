@@ -24,14 +24,6 @@ import type { ichimoku } from '../batch/ichimoku.ts';
  */
 export class IchimokuStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTenkanPeriod: number = 0;
-  /** @internal */
-  optInKijunPeriod: number = 0;
-  /** @internal */
-  optInSenkouBPeriod: number = 0;
-  /** @internal */
   cur_outTenkanSen: number = 0;
   /** @internal */
   cur_outKijunSen: number = 0;
@@ -52,13 +44,11 @@ export class IchimokuStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): IchimokuStream {
-    return new IchimokuStream(core);
+  static of(): IchimokuStream {
+    return new IchimokuStream();
   }
 
   /**
@@ -187,15 +177,12 @@ export class IchimokuStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): IchimokuStream {
-    const c = new IchimokuStream(this.core);
-    c.optInTenkanPeriod = this.optInTenkanPeriod;
-    c.optInKijunPeriod = this.optInKijunPeriod;
-    c.optInSenkouBPeriod = this.optInSenkouBPeriod;
+    const c = new IchimokuStream();
     c.cur_outTenkanSen = this.cur_outTenkanSen;
     c.cur_outKijunSen = this.cur_outKijunSen;
     c.cur_outSenkouSpanA = this.cur_outSenkouSpanA;
@@ -248,6 +235,7 @@ function ichimokuStepImpl(sp: IchimokuStream, inHigh: number, inLow: number): vo
 
 function ichimokuOpenImpl(
   sp: IchimokuStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   startIdx: number,
@@ -262,7 +250,6 @@ function ichimokuOpenImpl(
   outSenkouSpanB: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let lookbackTotal = 0;
   let n = 0;
   let i = 0;
@@ -360,9 +347,6 @@ function ichimokuOpenImpl(
   if (lagNb2 - outNBElement.value !== 0) {
     return RetCode.INTERNAL_ERROR;
   }
-  sp.optInTenkanPeriod = optInTenkanPeriod;
-  sp.optInKijunPeriod = optInKijunPeriod;
-  sp.optInSenkouBPeriod = optInSenkouBPeriod;
   sp.sub0 = sub0;
   sp.sub1 = sub1;
   sp.sub2 = sub2;
@@ -390,8 +374,8 @@ export function ichimokuOpenAndFillInternal(
   outSenkouSpanA: Float64Array,
   outSenkouSpanB: Float64Array,
 ): IchimokuStream {
-  const sp = IchimokuStream.of(core);
-  const retCode = ichimokuOpenImpl(sp, inHigh, inLow, startIdx, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outBegIdx, outNBElement, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB, 1);
+  const sp = IchimokuStream.of();
+  const retCode = ichimokuOpenImpl(sp, core, inHigh, inLow, startIdx, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outBegIdx, outNBElement, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -416,14 +400,14 @@ export function ichimokuOpenInternal(
   optInKijunPeriod: number,
   optInSenkouBPeriod: number,
 ): IchimokuStream {
-  const sp = IchimokuStream.of(core);
+  const sp = IchimokuStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outTenkanSen = new Float64Array(1);
   const sink_outKijunSen = new Float64Array(1);
   const sink_outSenkouSpanA = new Float64Array(1);
   const sink_outSenkouSpanB = new Float64Array(1);
-  const retCode = ichimokuOpenImpl(sp, inHigh, inLow, startIdx, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outBegIdx, outNBElement, sink_outTenkanSen, sink_outKijunSen, sink_outSenkouSpanA, sink_outSenkouSpanB, 0);
+  const retCode = ichimokuOpenImpl(sp, core, inHigh, inLow, startIdx, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outBegIdx, outNBElement, sink_outTenkanSen, sink_outKijunSen, sink_outSenkouSpanA, sink_outSenkouSpanB, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

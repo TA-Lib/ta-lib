@@ -25,14 +25,6 @@ import type { stochf } from '../batch/stochf.ts';
  */
 export class StochfStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInFastK_Period: number = 0;
-  /** @internal */
-  optInFastD_Period: number = 0;
-  /** @internal */
-  optInFastD_MAType: number = 0;
-  /** @internal */
   lowest: number = 0;
   /** @internal */
   highest: number = 0;
@@ -65,13 +57,11 @@ export class StochfStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): StochfStream {
-    return new StochfStream(core);
+  static of(): StochfStream {
+    return new StochfStream();
   }
 
   /**
@@ -263,15 +253,12 @@ export class StochfStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): StochfStream {
-    const c = new StochfStream(this.core);
-    c.optInFastK_Period = this.optInFastK_Period;
-    c.optInFastD_Period = this.optInFastD_Period;
-    c.optInFastD_MAType = this.optInFastD_MAType;
+    const c = new StochfStream();
     c.lowest = this.lowest;
     c.highest = this.highest;
     c.lowestIdx = this.lowestIdx;
@@ -370,6 +357,7 @@ function stochfStepImpl(sp: StochfStream, inHigh: number, inLow: number, inClose
 
 function stochfOpenImpl(
   sp: StochfStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -383,7 +371,6 @@ function stochfOpenImpl(
   outFastD: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let lowest = 0;
   let highest = 0;
   let tmp = 0;
@@ -623,9 +610,6 @@ function stochfOpenImpl(
     capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
     capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
   }
-  sp.optInFastK_Period = optInFastK_Period;
-  sp.optInFastD_Period = optInFastD_Period;
-  sp.optInFastD_MAType = optInFastD_MAType;
   sp.lowest = lowest;
   sp.highest = highest;
   sp.lowestIdx = lowestIdx;
@@ -658,8 +642,8 @@ export function stochfOpenAndFillInternal(
   outFastK: Float64Array,
   outFastD: Float64Array,
 ): StochfStream {
-  const sp = StochfStream.of(core);
-  const retCode = stochfOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD, 1);
+  const sp = StochfStream.of();
+  const retCode = stochfOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -685,12 +669,12 @@ export function stochfOpenInternal(
   optInFastD_Period: number,
   optInFastD_MAType: number,
 ): StochfStream {
-  const sp = StochfStream.of(core);
+  const sp = StochfStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outFastK = new Float64Array(1);
   const sink_outFastD = new Float64Array(1);
-  const retCode = stochfOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, sink_outFastK, sink_outFastD, 0);
+  const retCode = stochfOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, sink_outFastK, sink_outFastD, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

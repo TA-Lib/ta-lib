@@ -22,21 +22,17 @@ import type { avgprice } from '../batch/avgprice.ts';
  */
 export class AvgpriceStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): AvgpriceStream {
-    return new AvgpriceStream(core);
+  static of(): AvgpriceStream {
+    return new AvgpriceStream();
   }
 
   /**
@@ -117,12 +113,12 @@ export class AvgpriceStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): AvgpriceStream {
-    const c = new AvgpriceStream(this.core);
+    const c = new AvgpriceStream();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -184,7 +180,7 @@ export function avgpriceOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): AvgpriceStream {
-  const sp = AvgpriceStream.of(core);
+  const sp = AvgpriceStream.of();
   const retCode = avgpriceOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -206,7 +202,7 @@ export function avgpriceOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): AvgpriceStream {
-  const sp = AvgpriceStream.of(core);
+  const sp = AvgpriceStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

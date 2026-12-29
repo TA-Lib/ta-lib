@@ -22,10 +22,6 @@ import type { minmaxindex } from '../batch/minmaxindex.ts';
  */
 export class MinmaxindexStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   highest: number = 0;
   /** @internal */
   lowest: number = 0;
@@ -52,13 +48,11 @@ export class MinmaxindexStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MinmaxindexStream {
-    return new MinmaxindexStream(core);
+  static of(): MinmaxindexStream {
+    return new MinmaxindexStream();
   }
 
   /**
@@ -223,13 +217,12 @@ export class MinmaxindexStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MinmaxindexStream {
-    const c = new MinmaxindexStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new MinmaxindexStream();
     c.highest = this.highest;
     c.lowest = this.lowest;
     c.trailingIdx = this.trailingIdx;
@@ -423,7 +416,6 @@ function minmaxindexOpenImpl(
   for (let fillJ = historyLen - capX; fillJ < historyLen; fillJ++) {
     capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.highest = highest;
   sp.lowest = lowest;
   sp.trailingIdx = trailingIdx;
@@ -449,7 +441,7 @@ export function minmaxindexOpenAndFillInternal(
   outMinIdx: Int32Array,
   outMaxIdx: Int32Array,
 ): MinmaxindexStream {
-  const sp = MinmaxindexStream.of(core);
+  const sp = MinmaxindexStream.of();
   const retCode = minmaxindexOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outMinIdx, outMaxIdx, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -472,7 +464,7 @@ export function minmaxindexOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): MinmaxindexStream {
-  const sp = MinmaxindexStream.of(core);
+  const sp = MinmaxindexStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outMinIdx = new Int32Array(1);

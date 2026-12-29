@@ -22,21 +22,17 @@ import type { typprice } from '../batch/typprice.ts';
  */
 export class TyppriceStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): TyppriceStream {
-    return new TyppriceStream(core);
+  static of(): TyppriceStream {
+    return new TyppriceStream();
   }
 
   /**
@@ -114,12 +110,12 @@ export class TyppriceStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): TyppriceStream {
-    const c = new TyppriceStream(this.core);
+    const c = new TyppriceStream();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -179,7 +175,7 @@ export function typpriceOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): TyppriceStream {
-  const sp = TyppriceStream.of(core);
+  const sp = TyppriceStream.of();
   const retCode = typpriceOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -200,7 +196,7 @@ export function typpriceOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): TyppriceStream {
-  const sp = TyppriceStream.of(core);
+  const sp = TyppriceStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

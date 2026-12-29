@@ -26,12 +26,6 @@ import type { cvi } from '../batch/cvi.ts';
  */
 export class CviStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
-  optInROCPeriod: number = 0;
-  /** @internal */
   prevEMA: number = 0;
   /** @internal */
   optInK_1: number = 0;
@@ -50,13 +44,11 @@ export class CviStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CviStream {
-    return new CviStream(core);
+  static of(): CviStream {
+    return new CviStream();
   }
 
   /**
@@ -147,14 +139,12 @@ export class CviStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CviStream {
-    const c = new CviStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
-    c.optInROCPeriod = this.optInROCPeriod;
+    const c = new CviStream();
     c.prevEMA = this.prevEMA;
     c.optInK_1 = this.optInK_1;
     c.emaBeta = this.emaBeta;
@@ -192,6 +182,7 @@ function cviStepImpl(sp: CviStream, inHigh: number, inLow: number): void {
 
 function cviOpenImpl(
   sp: CviStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   startIdx: number,
@@ -202,7 +193,6 @@ function cviOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let prevEMA = 0;
   let laggedEMA = 0;
   let tempReal = 0;
@@ -331,8 +321,6 @@ function cviOpenImpl(
   if (capCb_emaRing > historyLen + 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sp.optInTimePeriod = optInTimePeriod;
-  sp.optInROCPeriod = optInROCPeriod;
   sp.prevEMA = prevEMA;
   sp.optInK_1 = optInK_1;
   sp.emaBeta = emaBeta;
@@ -355,8 +343,8 @@ export function cviOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): CviStream {
-  const sp = CviStream.of(core);
-  const retCode = cviOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, optInROCPeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = CviStream.of();
+  const retCode = cviOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, optInROCPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -380,11 +368,11 @@ export function cviOpenInternal(
   optInTimePeriod: number,
   optInROCPeriod: number,
 ): CviStream {
-  const sp = CviStream.of(core);
+  const sp = CviStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = cviOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, optInROCPeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = cviOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, optInROCPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -20,6 +20,7 @@ use super::common;
 use super::countdown;
 use super::ctype::CType;
 use super::fma::{self, FmaVarSets};
+use super::handle_trim;
 use super::java_stream::{
     build_composed_open_bodies, build_open_body_java, dual_scalar_union, has_return,
     localize_state_writes, managed_lag_cap, managed_lag_open_locals,
@@ -501,7 +502,9 @@ pub(crate) fn generate_visiting(func: &FuncDef, svc: &Services, visit: Option<Vi
         StreamPlan::PeriodBank(pb) => emit_period_bank(&mut o, &em, pb),
         StreamPlan::Composed(cp) => emit_composed(&mut o, &em, cp),
     }
-    if countdown::lag_pair_of(&plan).is_some() { countdown::ts_peek(&countdown::ts_fields(&o, &func.name)) } else { o }
+    let paired = countdown::lag_pair_of(&plan).is_some();
+    let o = if paired { countdown::ts_peek(&countdown::ts_fields(&o, &func.name)) } else { o };
+    handle_trim::ts(&o)
 }
 
 /// From the body the stream's frames render, or the stream fuses other sites

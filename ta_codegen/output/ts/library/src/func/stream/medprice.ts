@@ -22,21 +22,17 @@ import type { medprice } from '../batch/medprice.ts';
  */
 export class MedpriceStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MedpriceStream {
-    return new MedpriceStream(core);
+  static of(): MedpriceStream {
+    return new MedpriceStream();
   }
 
   /**
@@ -111,12 +107,12 @@ export class MedpriceStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MedpriceStream {
-    const c = new MedpriceStream(this.core);
+    const c = new MedpriceStream();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -179,7 +175,7 @@ export function medpriceOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): MedpriceStream {
-  const sp = MedpriceStream.of(core);
+  const sp = MedpriceStream.of();
   const retCode = medpriceOpenImpl(sp, inHigh, inLow, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -199,7 +195,7 @@ export function medpriceOpenInternal(
   inLow: Float64Array,
   startIdx: number,
 ): MedpriceStream {
-  const sp = MedpriceStream.of(core);
+  const sp = MedpriceStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

@@ -23,12 +23,6 @@ import type { roofing } from '../batch/roofing.ts';
  */
 export class RoofingStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInLPPeriod: number = 0;
-  /** @internal */
-  optInHPPeriod: number = 0;
-  /** @internal */
   c0: number = 0;
   /** @internal */
   x1: number = 0;
@@ -59,13 +53,11 @@ export class RoofingStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): RoofingStream {
-    return new RoofingStream(core);
+  static of(): RoofingStream {
+    return new RoofingStream();
   }
 
   /**
@@ -215,14 +207,12 @@ export class RoofingStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): RoofingStream {
-    const c = new RoofingStream(this.core);
-    c.optInLPPeriod = this.optInLPPeriod;
-    c.optInHPPeriod = this.optInHPPeriod;
+    const c = new RoofingStream();
     c.c0 = this.c0;
     c.x1 = this.x1;
     c.x2 = this.x2;
@@ -323,6 +313,7 @@ function roofingStepImpl(sp: RoofingStream, inReal: number): void {
 
 function roofingOpenImpl(
   sp: RoofingStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInLPPeriod: number,
@@ -332,7 +323,6 @@ function roofingOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let today = 0;
@@ -581,8 +571,6 @@ function roofingOpenImpl(
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
-  sp.optInLPPeriod = optInLPPeriod;
-  sp.optInHPPeriod = optInHPPeriod;
   sp.c0 = c0;
   sp.x1 = x1;
   sp.x2 = x2;
@@ -610,8 +598,8 @@ export function roofingOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): RoofingStream {
-  const sp = RoofingStream.of(core);
-  const retCode = roofingOpenImpl(sp, inReal, startIdx, optInLPPeriod, optInHPPeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = RoofingStream.of();
+  const retCode = roofingOpenImpl(sp, core, inReal, startIdx, optInLPPeriod, optInHPPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -634,11 +622,11 @@ export function roofingOpenInternal(
   optInLPPeriod: number,
   optInHPPeriod: number,
 ): RoofingStream {
-  const sp = RoofingStream.of(core);
+  const sp = RoofingStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = roofingOpenImpl(sp, inReal, startIdx, optInLPPeriod, optInHPPeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = roofingOpenImpl(sp, core, inReal, startIdx, optInLPPeriod, optInHPPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

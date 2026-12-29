@@ -22,8 +22,6 @@ import type { ulcerRoll } from '../batch/ulcerRoll.ts';
  */
 export class UlcerRollStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   highest: number = 0;
@@ -48,13 +46,11 @@ export class UlcerRollStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): UlcerRollStream {
-    return new UlcerRollStream(core);
+  static of(): UlcerRollStream {
+    return new UlcerRollStream();
   }
 
   /**
@@ -177,12 +173,12 @@ export class UlcerRollStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): UlcerRollStream {
-    const c = new UlcerRollStream(this.core);
+    const c = new UlcerRollStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.highest = this.highest;
     c.highestAge = this.highestAge;
@@ -399,7 +395,7 @@ export function ulcerRollOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): UlcerRollStream {
-  const sp = UlcerRollStream.of(core);
+  const sp = UlcerRollStream.of();
   const retCode = ulcerRollOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -422,7 +418,7 @@ export function ulcerRollOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): UlcerRollStream {
-  const sp = UlcerRollStream.of(core);
+  const sp = UlcerRollStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

@@ -23,8 +23,6 @@ import type { cdlgapsidesidewhite } from '../batch/cdlgapsidesidewhite.ts';
  */
 export class CdlgapsidesidewhiteStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   NearPeriodTotal: number = 0;
   /** @internal */
   EqualPeriodTotal: number = 0;
@@ -75,13 +73,11 @@ export class CdlgapsidesidewhiteStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlgapsidesidewhiteStream {
-    return new CdlgapsidesidewhiteStream(core);
+  static of(): CdlgapsidesidewhiteStream {
+    return new CdlgapsidesidewhiteStream();
   }
 
   /**
@@ -181,12 +177,12 @@ export class CdlgapsidesidewhiteStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlgapsidesidewhiteStream {
-    const c = new CdlgapsidesidewhiteStream(this.core);
+    const c = new CdlgapsidesidewhiteStream();
     c.NearPeriodTotal = this.NearPeriodTotal;
     c.EqualPeriodTotal = this.EqualPeriodTotal;
     c.lag1_inOpen = this.lag1_inOpen;
@@ -265,6 +261,7 @@ function cdlgapsidesidewhiteStepImpl(sp: CdlgapsidesidewhiteStream, inOpen: numb
 
 function cdlgapsidesidewhiteOpenImpl(
   sp: CdlgapsidesidewhiteStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -275,7 +272,6 @@ function cdlgapsidesidewhiteOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let NearPeriodTotal = 0;
   let EqualPeriodTotal = 0;
   let i = 0;
@@ -421,6 +417,7 @@ function cdlgapsidesidewhiteOpenImpl(
 
 function cdlgapsidesidewhiteOpenSinkFrame(
   sp: CdlgapsidesidewhiteStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -430,7 +427,6 @@ function cdlgapsidesidewhiteOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let NearPeriodTotal = 0;
   let EqualPeriodTotal = 0;
   let i = 0;
@@ -597,8 +593,8 @@ export function cdlgapsidesidewhiteOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlgapsidesidewhiteStream {
-  const sp = CdlgapsidesidewhiteStream.of(core);
-  const retCode = cdlgapsidesidewhiteOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlgapsidesidewhiteStream.of();
+  const retCode = cdlgapsidesidewhiteOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -619,11 +615,11 @@ export function cdlgapsidesidewhiteOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlgapsidesidewhiteStream {
-  const sp = CdlgapsidesidewhiteStream.of(core);
+  const sp = CdlgapsidesidewhiteStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlgapsidesidewhiteOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlgapsidesidewhiteOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

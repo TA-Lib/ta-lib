@@ -22,8 +22,6 @@ import type { emv } from '../batch/emv.ts';
  */
 export class EmvStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   optInVolumeDivisor: number = 0;
@@ -46,13 +44,11 @@ export class EmvStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): EmvStream {
-    return new EmvStream(core);
+  static of(): EmvStream {
+    return new EmvStream();
   }
 
   /**
@@ -153,12 +149,12 @@ export class EmvStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): EmvStream {
-    const c = new EmvStream(this.core);
+    const c = new EmvStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.optInVolumeDivisor = this.optInVolumeDivisor;
     c.periodTotal = this.periodTotal;
@@ -211,6 +207,7 @@ function emvStepImpl(sp: EmvStream, inHigh: number, inLow: number, inVolume: num
 
 function emvOpenImpl(
   sp: EmvStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inVolume: Float64Array,
@@ -222,7 +219,6 @@ function emvOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let periodTotal = 0;
   let periodError = 0;
   let prevMid = 0;
@@ -383,8 +379,8 @@ export function emvOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): EmvStream {
-  const sp = EmvStream.of(core);
-  const retCode = emvOpenImpl(sp, inHigh, inLow, inVolume, startIdx, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, outReal, 1);
+  const sp = EmvStream.of();
+  const retCode = emvOpenImpl(sp, core, inHigh, inLow, inVolume, startIdx, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -409,11 +405,11 @@ export function emvOpenInternal(
   optInTimePeriod: number,
   optInVolumeDivisor: number,
 ): EmvStream {
-  const sp = EmvStream.of(core);
+  const sp = EmvStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = emvOpenImpl(sp, inHigh, inLow, inVolume, startIdx, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = emvOpenImpl(sp, core, inHigh, inLow, inVolume, startIdx, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

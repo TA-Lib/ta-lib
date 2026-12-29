@@ -22,10 +22,6 @@ import type { maxindex } from '../batch/maxindex.ts';
  */
 export class MaxindexStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   highest: number = 0;
   /** @internal */
   trailingIdx: number = 0;
@@ -46,13 +42,11 @@ export class MaxindexStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MaxindexStream {
-    return new MaxindexStream(core);
+  static of(): MaxindexStream {
+    return new MaxindexStream();
   }
 
   /**
@@ -154,13 +148,12 @@ export class MaxindexStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MaxindexStream {
-    const c = new MaxindexStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new MaxindexStream();
     c.highest = this.highest;
     c.trailingIdx = this.trailingIdx;
     c.highestIdx = this.highestIdx;
@@ -296,7 +289,6 @@ function maxindexOpenImpl(
   for (let fillJ = historyLen - capX; fillJ < historyLen; fillJ++) {
     capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.highest = highest;
   sp.trailingIdx = trailingIdx;
   sp.highestIdx = highestIdx;
@@ -318,7 +310,7 @@ export function maxindexOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): MaxindexStream {
-  const sp = MaxindexStream.of(core);
+  const sp = MaxindexStream.of();
   const retCode = maxindexOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -341,7 +333,7 @@ export function maxindexOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): MaxindexStream {
-  const sp = MaxindexStream.of(core);
+  const sp = MaxindexStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);

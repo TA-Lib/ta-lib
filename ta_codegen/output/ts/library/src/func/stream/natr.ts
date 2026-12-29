@@ -23,10 +23,6 @@ import type { natr } from '../batch/natr.ts';
  */
 export class NatrStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   prevATR: number = 0;
   /** @internal */
   wAlpha: number = 0;
@@ -41,13 +37,11 @@ export class NatrStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): NatrStream {
-    return new NatrStream(core);
+  static of(): NatrStream {
+    return new NatrStream();
   }
 
   /**
@@ -154,13 +148,12 @@ export class NatrStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): NatrStream {
-    const c = new NatrStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new NatrStream();
     c.prevATR = this.prevATR;
     c.wAlpha = this.wAlpha;
     c.wBeta = this.wBeta;
@@ -206,6 +199,7 @@ function natrStepImpl(sp: NatrStream, inHigh: number, inLow: number, inClose: nu
 
 function natrOpenImpl(
   sp: NatrStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -216,7 +210,6 @@ function natrOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let today = 0;
@@ -410,7 +403,6 @@ function natrOpenImpl(
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;
-  sp.optInTimePeriod = optInTimePeriod;
   sp.prevATR = prevATR;
   sp.wAlpha = wAlpha;
   sp.wBeta = wBeta;
@@ -431,8 +423,8 @@ export function natrOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): NatrStream {
-  const sp = NatrStream.of(core);
-  const retCode = natrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = NatrStream.of();
+  const retCode = natrOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -456,11 +448,11 @@ export function natrOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): NatrStream {
-  const sp = NatrStream.of(core);
+  const sp = NatrStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = natrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = natrOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -22,8 +22,6 @@ import type { cdl2crows } from '../batch/cdl2crows.ts';
  */
 export class Cdl2crowsStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyLongPeriodTotal: number = 0;
   /** @internal */
   lag1_inOpen: number = 0;
@@ -60,13 +58,11 @@ export class Cdl2crowsStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): Cdl2crowsStream {
-    return new Cdl2crowsStream(core);
+  static of(): Cdl2crowsStream {
+    return new Cdl2crowsStream();
   }
 
   /**
@@ -162,12 +158,12 @@ export class Cdl2crowsStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): Cdl2crowsStream {
-    const c = new Cdl2crowsStream(this.core);
+    const c = new Cdl2crowsStream();
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
     c.lag1_inOpen = this.lag1_inOpen;
     c.lag2_inOpen = this.lag2_inOpen;
@@ -233,6 +229,7 @@ function cdl2crowsStepImpl(sp: Cdl2crowsStream, inOpen: number, inHigh: number, 
 
 function cdl2crowsOpenImpl(
   sp: Cdl2crowsStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -243,7 +240,6 @@ function cdl2crowsOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyLongPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -355,6 +351,7 @@ function cdl2crowsOpenImpl(
 
 function cdl2crowsOpenSinkFrame(
   sp: Cdl2crowsStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -364,7 +361,6 @@ function cdl2crowsOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyLongPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -495,8 +491,8 @@ export function cdl2crowsOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): Cdl2crowsStream {
-  const sp = Cdl2crowsStream.of(core);
-  const retCode = cdl2crowsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = Cdl2crowsStream.of();
+  const retCode = cdl2crowsOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -517,11 +513,11 @@ export function cdl2crowsOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): Cdl2crowsStream {
-  const sp = Cdl2crowsStream.of(core);
+  const sp = Cdl2crowsStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdl2crowsOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdl2crowsOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

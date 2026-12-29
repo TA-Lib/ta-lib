@@ -23,8 +23,6 @@ import type { cdl3linestrike } from '../batch/cdl3linestrike.ts';
  */
 export class Cdl3linestrikeStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   NearPeriodTotal: Float64Array = new Float64Array(4);
   /** @internal */
   NearPeriodTotalRange3: number = 0;
@@ -75,13 +73,11 @@ export class Cdl3linestrikeStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): Cdl3linestrikeStream {
-    return new Cdl3linestrikeStream(core);
+  static of(): Cdl3linestrikeStream {
+    return new Cdl3linestrikeStream();
   }
 
   /**
@@ -185,12 +181,12 @@ export class Cdl3linestrikeStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): Cdl3linestrikeStream {
-    const c = new Cdl3linestrikeStream(this.core);
+    const c = new Cdl3linestrikeStream();
     c.NearPeriodTotal = this.NearPeriodTotal.slice();
     c.NearPeriodTotalRange3 = this.NearPeriodTotalRange3;
     c.NearPeriodTotalTrailRange3 = this.NearPeriodTotalTrailRange3;
@@ -279,6 +275,7 @@ function cdl3linestrikeStepImpl(sp: Cdl3linestrikeStream, inOpen: number, inHigh
 
 function cdl3linestrikeOpenImpl(
   sp: Cdl3linestrikeStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -289,7 +286,6 @@ function cdl3linestrikeOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   const NearPeriodTotal = new Float64Array(4);
   let NearPeriodTotalRange2 = 0;
   let NearPeriodTotalTrailRange2 = 0;
@@ -430,6 +426,7 @@ function cdl3linestrikeOpenImpl(
 
 function cdl3linestrikeOpenSinkFrame(
   sp: Cdl3linestrikeStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -439,7 +436,6 @@ function cdl3linestrikeOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   const NearPeriodTotal = new Float64Array(4);
   let NearPeriodTotalRange2 = 0;
   let NearPeriodTotalTrailRange2 = 0;
@@ -604,8 +600,8 @@ export function cdl3linestrikeOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): Cdl3linestrikeStream {
-  const sp = Cdl3linestrikeStream.of(core);
-  const retCode = cdl3linestrikeOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = Cdl3linestrikeStream.of();
+  const retCode = cdl3linestrikeOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -626,11 +622,11 @@ export function cdl3linestrikeOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): Cdl3linestrikeStream {
-  const sp = Cdl3linestrikeStream.of(core);
+  const sp = Cdl3linestrikeStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdl3linestrikeOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdl3linestrikeOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

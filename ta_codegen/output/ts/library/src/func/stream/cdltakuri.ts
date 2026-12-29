@@ -22,8 +22,6 @@ import type { cdltakuri } from '../batch/cdltakuri.ts';
  */
 export class CdltakuriStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyDojiPeriodTotal: number = 0;
   /** @internal */
   ShadowVeryShortPeriodTotal: number = 0;
@@ -72,13 +70,11 @@ export class CdltakuriStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdltakuriStream {
-    return new CdltakuriStream(core);
+  static of(): CdltakuriStream {
+    return new CdltakuriStream();
   }
 
   /**
@@ -173,12 +169,12 @@ export class CdltakuriStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdltakuriStream {
-    const c = new CdltakuriStream(this.core);
+    const c = new CdltakuriStream();
     c.BodyDojiPeriodTotal = this.BodyDojiPeriodTotal;
     c.ShadowVeryShortPeriodTotal = this.ShadowVeryShortPeriodTotal;
     c.ShadowVeryLongPeriodTotal = this.ShadowVeryLongPeriodTotal;
@@ -259,6 +255,7 @@ function cdltakuriStepImpl(sp: CdltakuriStream, inOpen: number, inHigh: number, 
 
 function cdltakuriOpenImpl(
   sp: CdltakuriStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -269,7 +266,6 @@ function cdltakuriOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyDojiPeriodTotal = 0;
   let ShadowVeryShortPeriodTotal = 0;
   let ShadowVeryLongPeriodTotal = 0;
@@ -423,6 +419,7 @@ function cdltakuriOpenImpl(
 
 function cdltakuriOpenSinkFrame(
   sp: CdltakuriStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -432,7 +429,6 @@ function cdltakuriOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyDojiPeriodTotal = 0;
   let ShadowVeryShortPeriodTotal = 0;
   let ShadowVeryLongPeriodTotal = 0;
@@ -609,8 +605,8 @@ export function cdltakuriOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdltakuriStream {
-  const sp = CdltakuriStream.of(core);
-  const retCode = cdltakuriOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdltakuriStream.of();
+  const retCode = cdltakuriOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -631,11 +627,11 @@ export function cdltakuriOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdltakuriStream {
-  const sp = CdltakuriStream.of(core);
+  const sp = CdltakuriStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdltakuriOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdltakuriOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -25,16 +25,6 @@ import type { smi } from '../batch/smi.ts';
  */
 export class SmiStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
-  optInFastPeriod: number = 0;
-  /** @internal */
-  optInSlowPeriod: number = 0;
-  /** @internal */
-  optInSignalPeriod: number = 0;
-  /** @internal */
   kSlow: number = 0;
   /** @internal */
   kFast: number = 0;
@@ -87,13 +77,11 @@ export class SmiStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SmiStream {
-    return new SmiStream(core);
+  static of(): SmiStream {
+    return new SmiStream();
   }
 
   /**
@@ -369,16 +357,12 @@ export class SmiStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SmiStream {
-    const c = new SmiStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
-    c.optInFastPeriod = this.optInFastPeriod;
-    c.optInSlowPeriod = this.optInSlowPeriod;
-    c.optInSignalPeriod = this.optInSignalPeriod;
+    const c = new SmiStream();
     c.kSlow = this.kSlow;
     c.kFast = this.kFast;
     c.kSignal = this.kSignal;
@@ -564,6 +548,7 @@ function smiStepImpl(sp: SmiStream, inHigh: number, inLow: number, inClose: numb
 
 function smiOpenImpl(
   sp: SmiStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -578,7 +563,6 @@ function smiOpenImpl(
   outSMISignal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let kSlow = 0;
   let kFast = 0;
   let kSignal = 0;
@@ -1184,10 +1168,6 @@ function smiOpenImpl(
     capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
     capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
   }
-  sp.optInTimePeriod = optInTimePeriod;
-  sp.optInFastPeriod = optInFastPeriod;
-  sp.optInSlowPeriod = optInSlowPeriod;
-  sp.optInSignalPeriod = optInSignalPeriod;
   sp.kSlow = kSlow;
   sp.kFast = kFast;
   sp.kSignal = kSignal;
@@ -1231,8 +1211,8 @@ export function smiOpenAndFillInternal(
   outSMI: Float64Array,
   outSMISignal: Float64Array,
 ): SmiStream {
-  const sp = SmiStream.of(core);
-  const retCode = smiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outSMI, outSMISignal, 1);
+  const sp = SmiStream.of();
+  const retCode = smiOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outSMI, outSMISignal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -1259,12 +1239,12 @@ export function smiOpenInternal(
   optInSlowPeriod: number,
   optInSignalPeriod: number,
 ): SmiStream {
-  const sp = SmiStream.of(core);
+  const sp = SmiStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outSMI = new Float64Array(1);
   const sink_outSMISignal = new Float64Array(1);
-  const retCode = smiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, sink_outSMI, sink_outSMISignal, 0);
+  const retCode = smiOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, sink_outSMI, sink_outSMISignal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

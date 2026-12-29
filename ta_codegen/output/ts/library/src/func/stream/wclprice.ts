@@ -22,21 +22,17 @@ import type { wclprice } from '../batch/wclprice.ts';
  */
 export class WclpriceStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): WclpriceStream {
-    return new WclpriceStream(core);
+  static of(): WclpriceStream {
+    return new WclpriceStream();
   }
 
   /**
@@ -114,12 +110,12 @@ export class WclpriceStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): WclpriceStream {
-    const c = new WclpriceStream(this.core);
+    const c = new WclpriceStream();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -179,7 +175,7 @@ export function wclpriceOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): WclpriceStream {
-  const sp = WclpriceStream.of(core);
+  const sp = WclpriceStream.of();
   const retCode = wclpriceOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -200,7 +196,7 @@ export function wclpriceOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): WclpriceStream {
-  const sp = WclpriceStream.of(core);
+  const sp = WclpriceStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

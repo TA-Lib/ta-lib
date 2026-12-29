@@ -28,18 +28,6 @@ import type { stoch } from '../batch/stoch.ts';
  */
 export class StochStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInFastK_Period: number = 0;
-  /** @internal */
-  optInSlowK_Period: number = 0;
-  /** @internal */
-  optInSlowK_MAType: number = 0;
-  /** @internal */
-  optInSlowD_Period: number = 0;
-  /** @internal */
-  optInSlowD_MAType: number = 0;
-  /** @internal */
   lowest: number = 0;
   /** @internal */
   highest: number = 0;
@@ -74,13 +62,11 @@ export class StochStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): StochStream {
-    return new StochStream(core);
+  static of(): StochStream {
+    return new StochStream();
   }
 
   /**
@@ -273,17 +259,12 @@ export class StochStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): StochStream {
-    const c = new StochStream(this.core);
-    c.optInFastK_Period = this.optInFastK_Period;
-    c.optInSlowK_Period = this.optInSlowK_Period;
-    c.optInSlowK_MAType = this.optInSlowK_MAType;
-    c.optInSlowD_Period = this.optInSlowD_Period;
-    c.optInSlowD_MAType = this.optInSlowD_MAType;
+    const c = new StochStream();
     c.lowest = this.lowest;
     c.highest = this.highest;
     c.lowestIdx = this.lowestIdx;
@@ -384,6 +365,7 @@ function stochStepImpl(sp: StochStream, inHigh: number, inLow: number, inClose: 
 
 function stochOpenImpl(
   sp: StochStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -399,7 +381,6 @@ function stochOpenImpl(
   outSlowD: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let lowest = 0;
   let highest = 0;
   let tmp = 0;
@@ -632,11 +613,6 @@ function stochOpenImpl(
     capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
     capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
   }
-  sp.optInFastK_Period = optInFastK_Period;
-  sp.optInSlowK_Period = optInSlowK_Period;
-  sp.optInSlowK_MAType = optInSlowK_MAType;
-  sp.optInSlowD_Period = optInSlowD_Period;
-  sp.optInSlowD_MAType = optInSlowD_MAType;
   sp.lowest = lowest;
   sp.highest = highest;
   sp.lowestIdx = lowestIdx;
@@ -672,8 +648,8 @@ export function stochOpenAndFillInternal(
   outSlowK: Float64Array,
   outSlowD: Float64Array,
 ): StochStream {
-  const sp = StochStream.of(core);
-  const retCode = stochOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outSlowK, outSlowD, 1);
+  const sp = StochStream.of();
+  const retCode = stochOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outSlowK, outSlowD, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -701,12 +677,12 @@ export function stochOpenInternal(
   optInSlowD_Period: number,
   optInSlowD_MAType: number,
 ): StochStream {
-  const sp = StochStream.of(core);
+  const sp = StochStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outSlowK = new Float64Array(1);
   const sink_outSlowD = new Float64Array(1);
-  const retCode = stochOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, sink_outSlowK, sink_outSlowD, 0);
+  const retCode = stochOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, sink_outSlowK, sink_outSlowD, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

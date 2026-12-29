@@ -25,14 +25,6 @@ import type { stc } from '../batch/stc.ts';
  */
 export class StcStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInFastPeriod: number = 0;
-  /** @internal */
-  optInSlowPeriod: number = 0;
-  /** @internal */
-  optInCyclePeriod: number = 0;
-  /** @internal */
   prevFast: number = 0;
   /** @internal */
   prevSlow: number = 0;
@@ -69,23 +61,7 @@ export class StcStream {
   /** @internal */
   maxIdx_lineRing: number = 0;
   /** @internal */
-  lineSufHi_Idx: number = 0;
-  /** @internal */
-  maxIdx_lineSufHi: number = 0;
-  /** @internal */
-  lineSufLo_Idx: number = 0;
-  /** @internal */
-  maxIdx_lineSufLo: number = 0;
-  /** @internal */
   maxIdx_pfRing: number = 0;
-  /** @internal */
-  pfSufHi_Idx: number = 0;
-  /** @internal */
-  maxIdx_pfSufHi: number = 0;
-  /** @internal */
-  pfSufLo_Idx: number = 0;
-  /** @internal */
-  maxIdx_pfSufLo: number = 0;
   /** @internal */
   cb_lineRing: Float64Array = new Float64Array(1);
   /** @internal */
@@ -105,13 +81,11 @@ export class StcStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): StcStream {
-    return new StcStream(core);
+  static of(): StcStream {
+    return new StcStream();
   }
 
   /**
@@ -366,15 +340,12 @@ export class StcStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): StcStream {
-    const c = new StcStream(this.core);
-    c.optInFastPeriod = this.optInFastPeriod;
-    c.optInSlowPeriod = this.optInSlowPeriod;
-    c.optInCyclePeriod = this.optInCyclePeriod;
+    const c = new StcStream();
     c.prevFast = this.prevFast;
     c.prevSlow = this.prevSlow;
     c.fastK = this.fastK;
@@ -393,15 +364,7 @@ export class StcStream {
     c.lineRing_Idx = this.lineRing_Idx;
     c.pfRing_Idx = this.pfRing_Idx;
     c.maxIdx_lineRing = this.maxIdx_lineRing;
-    c.lineSufHi_Idx = this.lineSufHi_Idx;
-    c.maxIdx_lineSufHi = this.maxIdx_lineSufHi;
-    c.lineSufLo_Idx = this.lineSufLo_Idx;
-    c.maxIdx_lineSufLo = this.maxIdx_lineSufLo;
     c.maxIdx_pfRing = this.maxIdx_pfRing;
-    c.pfSufHi_Idx = this.pfSufHi_Idx;
-    c.maxIdx_pfSufHi = this.maxIdx_pfSufHi;
-    c.pfSufLo_Idx = this.pfSufLo_Idx;
-    c.maxIdx_pfSufLo = this.maxIdx_pfSufLo;
     c.cb_lineRing = this.cb_lineRing.slice();
     c.cb_lineSufHi = this.cb_lineSufHi.slice();
     c.cb_lineSufLo = this.cb_lineSufLo.slice();
@@ -593,6 +556,7 @@ function stcStepImpl(sp: StcStream, inReal: number): void {
 
 function stcOpenImpl(
   sp: StcStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInFastPeriod: number,
@@ -603,24 +567,19 @@ function stcOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let lineRing!: Float64Array;
   let lineRing_Idx = 0;
   let maxIdx_lineRing = 0;
   let lineSufHi!: Float64Array;
-  let lineSufHi_Idx = 0;
   let maxIdx_lineSufHi = 0;
   let lineSufLo!: Float64Array;
-  let lineSufLo_Idx = 0;
   let maxIdx_lineSufLo = 0;
   let pfRing!: Float64Array;
   let pfRing_Idx = 0;
   let maxIdx_pfRing = 0;
   let pfSufHi!: Float64Array;
-  let pfSufHi_Idx = 0;
   let maxIdx_pfSufHi = 0;
   let pfSufLo!: Float64Array;
-  let pfSufLo_Idx = 0;
   let maxIdx_pfSufLo = 0;
   let prevFast = 0;
   let prevSlow = 0;
@@ -720,13 +679,11 @@ function stcOpenImpl(
   }
   lineSufHi = new Float64Array(optInCyclePeriod);
   maxIdx_lineSufHi = optInCyclePeriod - 1;
-  lineSufHi_Idx = 0;
   if (optInCyclePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
   lineSufLo = new Float64Array(optInCyclePeriod);
   maxIdx_lineSufLo = optInCyclePeriod - 1;
-  lineSufLo_Idx = 0;
   if (optInCyclePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
@@ -738,13 +695,11 @@ function stcOpenImpl(
   }
   pfSufHi = new Float64Array(optInCyclePeriod);
   maxIdx_pfSufHi = optInCyclePeriod - 1;
-  pfSufHi_Idx = 0;
   if (optInCyclePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
   pfSufLo = new Float64Array(optInCyclePeriod);
   maxIdx_pfSufLo = optInCyclePeriod - 1;
-  pfSufLo_Idx = 0;
   lastIdx = optInCyclePeriod - 1;
   /* The line is TA_MACD's: each SMA seed placed by its own EMA lookback, then
    * both EMAs advanced to lineStart, so that from lineStart on it is
@@ -1230,9 +1185,6 @@ function stcOpenImpl(
   if (capCb_pfSufLo > historyLen + 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sp.optInFastPeriod = optInFastPeriod;
-  sp.optInSlowPeriod = optInSlowPeriod;
-  sp.optInCyclePeriod = optInCyclePeriod;
   sp.prevFast = prevFast;
   sp.prevSlow = prevSlow;
   sp.fastK = fastK;
@@ -1251,15 +1203,7 @@ function stcOpenImpl(
   sp.lineRing_Idx = lineRing_Idx;
   sp.pfRing_Idx = pfRing_Idx;
   sp.maxIdx_lineRing = maxIdx_lineRing;
-  sp.lineSufHi_Idx = lineSufHi_Idx;
-  sp.maxIdx_lineSufHi = maxIdx_lineSufHi;
-  sp.lineSufLo_Idx = lineSufLo_Idx;
-  sp.maxIdx_lineSufLo = maxIdx_lineSufLo;
   sp.maxIdx_pfRing = maxIdx_pfRing;
-  sp.pfSufHi_Idx = pfSufHi_Idx;
-  sp.maxIdx_pfSufHi = maxIdx_pfSufHi;
-  sp.pfSufLo_Idx = pfSufLo_Idx;
-  sp.maxIdx_pfSufLo = maxIdx_pfSufLo;
   sp.cb_lineRing = lineRing;
   sp.cb_lineSufHi = lineSufHi;
   sp.cb_lineSufLo = lineSufLo;
@@ -1282,8 +1226,8 @@ export function stcOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): StcStream {
-  const sp = StcStream.of(core);
-  const retCode = stcOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = StcStream.of();
+  const retCode = stcOpenImpl(sp, core, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -1307,11 +1251,11 @@ export function stcOpenInternal(
   optInSlowPeriod: number,
   optInCyclePeriod: number,
 ): StcStream {
-  const sp = StcStream.of(core);
+  const sp = StcStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = stcOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = stcOpenImpl(sp, core, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

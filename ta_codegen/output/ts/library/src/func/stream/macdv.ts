@@ -26,14 +26,6 @@ import type { macdv } from '../batch/macdv.ts';
  */
 export class MacdvStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInFastPeriod: number = 0;
-  /** @internal */
-  optInSlowPeriod: number = 0;
-  /** @internal */
-  optInSignalPeriod: number = 0;
-  /** @internal */
   prevFast: number = 0;
   /** @internal */
   prevSlow: number = 0;
@@ -72,13 +64,11 @@ export class MacdvStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MacdvStream {
-    return new MacdvStream(core);
+  static of(): MacdvStream {
+    return new MacdvStream();
   }
 
   /**
@@ -299,15 +289,12 @@ export class MacdvStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MacdvStream {
-    const c = new MacdvStream(this.core);
-    c.optInFastPeriod = this.optInFastPeriod;
-    c.optInSlowPeriod = this.optInSlowPeriod;
-    c.optInSignalPeriod = this.optInSignalPeriod;
+    const c = new MacdvStream();
     c.prevFast = this.prevFast;
     c.prevSlow = this.prevSlow;
     c.prevATR = this.prevATR;
@@ -449,6 +436,7 @@ function macdvStepImpl(sp: MacdvStream, inHigh: number, inLow: number, inClose: 
 
 function macdvOpenImpl(
   sp: MacdvStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -463,7 +451,6 @@ function macdvOpenImpl(
   outMACDVHist: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let prevFast = 0;
   let prevSlow = 0;
   let prevATR = 0;
@@ -1051,9 +1038,6 @@ function macdvOpenImpl(
   /* All done! Indicate the output limits and return success. */
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;
-  sp.optInFastPeriod = optInFastPeriod;
-  sp.optInSlowPeriod = optInSlowPeriod;
-  sp.optInSignalPeriod = optInSignalPeriod;
   sp.prevFast = prevFast;
   sp.prevSlow = prevSlow;
   sp.prevATR = prevATR;
@@ -1090,8 +1074,8 @@ export function macdvOpenAndFillInternal(
   outMACDVSignal: Float64Array,
   outMACDVHist: Float64Array,
 ): MacdvStream {
-  const sp = MacdvStream.of(core);
-  const retCode = macdvOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACDV, outMACDVSignal, outMACDVHist, 1);
+  const sp = MacdvStream.of();
+  const retCode = macdvOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACDV, outMACDVSignal, outMACDVHist, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -1117,13 +1101,13 @@ export function macdvOpenInternal(
   optInSlowPeriod: number,
   optInSignalPeriod: number,
 ): MacdvStream {
-  const sp = MacdvStream.of(core);
+  const sp = MacdvStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outMACDV = new Float64Array(1);
   const sink_outMACDVSignal = new Float64Array(1);
   const sink_outMACDVHist = new Float64Array(1);
-  const retCode = macdvOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, sink_outMACDV, sink_outMACDVSignal, sink_outMACDVHist, 0);
+  const retCode = macdvOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, sink_outMACDV, sink_outMACDVSignal, sink_outMACDVHist, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

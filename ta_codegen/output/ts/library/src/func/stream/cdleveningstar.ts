@@ -23,8 +23,6 @@ import type { cdleveningstar } from '../batch/cdleveningstar.ts';
  */
 export class CdleveningstarStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInPenetration: number = 0;
   /** @internal */
   BodyShortPeriodTotal: number = 0;
@@ -81,13 +79,11 @@ export class CdleveningstarStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdleveningstarStream {
-    return new CdleveningstarStream(core);
+  static of(): CdleveningstarStream {
+    return new CdleveningstarStream();
   }
 
   /**
@@ -186,12 +182,12 @@ export class CdleveningstarStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdleveningstarStream {
-    const c = new CdleveningstarStream(this.core);
+    const c = new CdleveningstarStream();
     c.optInPenetration = this.optInPenetration;
     c.BodyShortPeriodTotal = this.BodyShortPeriodTotal;
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
@@ -276,6 +272,7 @@ function cdleveningstarStepImpl(sp: CdleveningstarStream, inOpen: number, inHigh
 
 function cdleveningstarOpenImpl(
   sp: CdleveningstarStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -287,7 +284,6 @@ function cdleveningstarOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyShortPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let BodyShortPeriodTotal2 = 0;
@@ -442,6 +438,7 @@ function cdleveningstarOpenImpl(
 
 function cdleveningstarOpenSinkFrame(
   sp: CdleveningstarStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -452,7 +449,6 @@ function cdleveningstarOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyShortPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let BodyShortPeriodTotal2 = 0;
@@ -630,8 +626,8 @@ export function cdleveningstarOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdleveningstarStream {
-  const sp = CdleveningstarStream.of(core);
-  const retCode = cdleveningstarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdleveningstarStream.of();
+  const retCode = cdleveningstarOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -656,11 +652,11 @@ export function cdleveningstarOpenInternal(
   startIdx: number,
   optInPenetration: number,
 ): CdleveningstarStream {
-  const sp = CdleveningstarStream.of(core);
+  const sp = CdleveningstarStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdleveningstarOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdleveningstarOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

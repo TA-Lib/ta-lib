@@ -23,10 +23,6 @@ import type { kurtosis } from '../batch/kurtosis.ts';
  */
 export class KurtosisStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   shift: number = 0;
   /** @internal */
   total1: number = 0;
@@ -71,13 +67,11 @@ export class KurtosisStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): KurtosisStream {
-    return new KurtosisStream(core);
+  static of(): KurtosisStream {
+    return new KurtosisStream();
   }
 
   /**
@@ -314,13 +308,12 @@ export class KurtosisStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): KurtosisStream {
-    const c = new KurtosisStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new KurtosisStream();
     c.shift = this.shift;
     c.total1 = this.total1;
     c.total2 = this.total2;
@@ -769,7 +762,6 @@ function kurtosisOpenImpl(
   for (let fillJ = historyLen - capX; fillJ < historyLen; fillJ++) {
     capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.shift = shift;
   sp.total1 = total1;
   sp.total2 = total2;
@@ -1152,7 +1144,6 @@ function kurtosisOpenSinkFrame(
   for (let fillJ = historyLen - capX; fillJ < historyLen; fillJ++) {
     capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.shift = shift;
   sp.total1 = total1;
   sp.total2 = total2;
@@ -1186,7 +1177,7 @@ export function kurtosisOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): KurtosisStream {
-  const sp = KurtosisStream.of(core);
+  const sp = KurtosisStream.of();
   const retCode = kurtosisOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -1209,7 +1200,7 @@ export function kurtosisOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): KurtosisStream {
-  const sp = KurtosisStream.of(core);
+  const sp = KurtosisStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

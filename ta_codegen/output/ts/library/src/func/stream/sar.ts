@@ -24,8 +24,6 @@ import type { sar } from '../batch/sar.ts';
  */
 export class SarStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInAcceleration: number = 0;
   /** @internal */
   optInMaximum: number = 0;
@@ -48,13 +46,11 @@ export class SarStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SarStream {
-    return new SarStream(core);
+  static of(): SarStream {
+    return new SarStream();
   }
 
   /**
@@ -280,12 +276,12 @@ export class SarStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SarStream {
-    const c = new SarStream(this.core);
+    const c = new SarStream();
     c.optInAcceleration = this.optInAcceleration;
     c.optInMaximum = this.optInMaximum;
     c.isLong = this.isLong;
@@ -477,6 +473,7 @@ function sarStepImpl(sp: SarStream, inHigh: number, inLow: number): void {
 
 function sarOpenImpl(
   sp: SarStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   startIdx: number,
@@ -487,7 +484,6 @@ function sarOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let isLong = 0;
   let todayIdx = 0;
   let outIdx = 0;
@@ -814,8 +810,8 @@ export function sarOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): SarStream {
-  const sp = SarStream.of(core);
-  const retCode = sarOpenImpl(sp, inHigh, inLow, startIdx, optInAcceleration, optInMaximum, outBegIdx, outNBElement, outReal, 1);
+  const sp = SarStream.of();
+  const retCode = sarOpenImpl(sp, core, inHigh, inLow, startIdx, optInAcceleration, optInMaximum, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -839,11 +835,11 @@ export function sarOpenInternal(
   optInAcceleration: number,
   optInMaximum: number,
 ): SarStream {
-  const sp = SarStream.of(core);
+  const sp = SarStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = sarOpenImpl(sp, inHigh, inLow, startIdx, optInAcceleration, optInMaximum, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = sarOpenImpl(sp, core, inHigh, inLow, startIdx, optInAcceleration, optInMaximum, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

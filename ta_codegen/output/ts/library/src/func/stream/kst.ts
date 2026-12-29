@@ -25,16 +25,6 @@ import type { kst } from '../batch/kst.ts';
  */
 export class KstStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInROC1Period: number = 0;
-  /** @internal */
-  optInROC2Period: number = 0;
-  /** @internal */
-  optInROC3Period: number = 0;
-  /** @internal */
-  optInROC4Period: number = 0;
-  /** @internal */
   optInSMA1Period: number = 0;
   /** @internal */
   optInSMA2Period: number = 0;
@@ -141,13 +131,11 @@ export class KstStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): KstStream {
-    return new KstStream(core);
+  static of(): KstStream {
+    return new KstStream();
   }
 
   /**
@@ -343,16 +331,12 @@ export class KstStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): KstStream {
-    const c = new KstStream(this.core);
-    c.optInROC1Period = this.optInROC1Period;
-    c.optInROC2Period = this.optInROC2Period;
-    c.optInROC3Period = this.optInROC3Period;
-    c.optInROC4Period = this.optInROC4Period;
+    const c = new KstStream();
     c.optInSMA1Period = this.optInSMA1Period;
     c.optInSMA2Period = this.optInSMA2Period;
     c.optInSMA3Period = this.optInSMA3Period;
@@ -910,6 +894,7 @@ function kstStepImpl(sp: KstStream, inReal: number): void {
 
 function kstOpenImpl(
   sp: KstStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInROC1Period: number,
@@ -927,7 +912,6 @@ function kstOpenImpl(
   outKSTSignal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let inIdx = 0;
   let lookbackTotal = 0;
@@ -1891,10 +1875,6 @@ function kstOpenImpl(
   if (capCb_sigRing > historyLen + 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sp.optInROC1Period = optInROC1Period;
-  sp.optInROC2Period = optInROC2Period;
-  sp.optInROC3Period = optInROC3Period;
-  sp.optInROC4Period = optInROC4Period;
   sp.optInSMA1Period = optInSMA1Period;
   sp.optInSMA2Period = optInSMA2Period;
   sp.optInSMA3Period = optInSMA3Period;
@@ -1966,8 +1946,8 @@ export function kstOpenAndFillInternal(
   outKST: Float64Array,
   outKSTSignal: Float64Array,
 ): KstStream {
-  const sp = KstStream.of(core);
-  const retCode = kstOpenImpl(sp, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, outKST, outKSTSignal, 1);
+  const sp = KstStream.of();
+  const retCode = kstOpenImpl(sp, core, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, outKST, outKSTSignal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -1998,12 +1978,12 @@ export function kstOpenInternal(
   optInSMA4Period: number,
   optInSignalPeriod: number,
 ): KstStream {
-  const sp = KstStream.of(core);
+  const sp = KstStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outKST = new Float64Array(1);
   const sink_outKSTSignal = new Float64Array(1);
-  const retCode = kstOpenImpl(sp, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, sink_outKST, sink_outKSTSignal, 0);
+  const retCode = kstOpenImpl(sp, core, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, sink_outKST, sink_outKSTSignal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

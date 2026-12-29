@@ -23,12 +23,6 @@ import type { swakBp } from '../batch/swakBp.ts';
  */
 export class SwakBpStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
-  optInDelta: number = 0;
-  /** @internal */
   c0: number = 0;
   /** @internal */
   a1: number = 0;
@@ -49,13 +43,11 @@ export class SwakBpStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SwakBpStream {
-    return new SwakBpStream(core);
+  static of(): SwakBpStream {
+    return new SwakBpStream();
   }
 
   /**
@@ -142,14 +134,12 @@ export class SwakBpStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SwakBpStream {
-    const c = new SwakBpStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
-    c.optInDelta = this.optInDelta;
+    const c = new SwakBpStream();
     c.c0 = this.c0;
     c.a1 = this.a1;
     c.a2 = this.a2;
@@ -183,6 +173,7 @@ function swakBpStepImpl(sp: SwakBpStream, inReal: number): void {
 
 function swakBpOpenImpl(
   sp: SwakBpStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -192,7 +183,6 @@ function swakBpOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let today = 0;
@@ -363,8 +353,6 @@ function swakBpOpenImpl(
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
-  sp.optInTimePeriod = optInTimePeriod;
-  sp.optInDelta = optInDelta;
   sp.c0 = c0;
   sp.a1 = a1;
   sp.a2 = a2;
@@ -387,8 +375,8 @@ export function swakBpOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): SwakBpStream {
-  const sp = SwakBpStream.of(core);
-  const retCode = swakBpOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInDelta, outBegIdx, outNBElement, outReal, 1);
+  const sp = SwakBpStream.of();
+  const retCode = swakBpOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInDelta, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -411,11 +399,11 @@ export function swakBpOpenInternal(
   optInTimePeriod: number,
   optInDelta: number,
 ): SwakBpStream {
-  const sp = SwakBpStream.of(core);
+  const sp = SwakBpStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = swakBpOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInDelta, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = swakBpOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInDelta, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

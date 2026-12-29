@@ -23,10 +23,6 @@ import type { atr } from '../batch/atr.ts';
  */
 export class AtrStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   prevATR: number = 0;
   /** @internal */
   wAlpha: number = 0;
@@ -41,13 +37,11 @@ export class AtrStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): AtrStream {
-    return new AtrStream(core);
+  static of(): AtrStream {
+    return new AtrStream();
   }
 
   /**
@@ -147,13 +141,12 @@ export class AtrStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): AtrStream {
-    const c = new AtrStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new AtrStream();
     c.prevATR = this.prevATR;
     c.wAlpha = this.wAlpha;
     c.wBeta = this.wBeta;
@@ -193,6 +186,7 @@ function atrStepImpl(sp: AtrStream, inHigh: number, inLow: number, inClose: numb
 
 function atrOpenImpl(
   sp: AtrStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -203,7 +197,6 @@ function atrOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let today = 0;
@@ -364,7 +357,6 @@ function atrOpenImpl(
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;
-  sp.optInTimePeriod = optInTimePeriod;
   sp.prevATR = prevATR;
   sp.wAlpha = wAlpha;
   sp.wBeta = wBeta;
@@ -385,8 +377,8 @@ export function atrOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): AtrStream {
-  const sp = AtrStream.of(core);
-  const retCode = atrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = AtrStream.of();
+  const retCode = atrOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -410,11 +402,11 @@ export function atrOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): AtrStream {
-  const sp = AtrStream.of(core);
+  const sp = AtrStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = atrOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = atrOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

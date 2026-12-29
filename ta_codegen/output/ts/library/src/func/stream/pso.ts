@@ -27,12 +27,6 @@ import type { pso } from '../batch/pso.ts';
  */
 export class PsoStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInFastK_Period: number = 0;
-  /** @internal */
-  optInEMAPeriod: number = 0;
-  /** @internal */
   emaK: number = 0;
   /** @internal */
   emaBeta: number = 0;
@@ -69,13 +63,11 @@ export class PsoStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): PsoStream {
-    return new PsoStream(core);
+  static of(): PsoStream {
+    return new PsoStream();
   }
 
   /**
@@ -224,14 +216,12 @@ export class PsoStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): PsoStream {
-    const c = new PsoStream(this.core);
-    c.optInFastK_Period = this.optInFastK_Period;
-    c.optInEMAPeriod = this.optInEMAPeriod;
+    const c = new PsoStream();
     c.emaK = this.emaK;
     c.emaBeta = this.emaBeta;
     c.highest = this.highest;
@@ -310,6 +300,7 @@ function psoStepImpl(sp: PsoStream, inHigh: number, inLow: number, inClose: numb
 
 function psoOpenImpl(
   sp: PsoStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -321,7 +312,6 @@ function psoOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let emaK = 0;
   let emaBeta = 0;
   let highest = 0;
@@ -719,8 +709,6 @@ function psoOpenImpl(
     capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
     capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
   }
-  sp.optInFastK_Period = optInFastK_Period;
-  sp.optInEMAPeriod = optInEMAPeriod;
   sp.emaK = emaK;
   sp.emaBeta = emaBeta;
   sp.highest = highest;
@@ -753,8 +741,8 @@ export function psoOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): PsoStream {
-  const sp = PsoStream.of(core);
-  const retCode = psoOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInEMAPeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = PsoStream.of();
+  const retCode = psoOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInEMAPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -779,11 +767,11 @@ export function psoOpenInternal(
   optInFastK_Period: number,
   optInEMAPeriod: number,
 ): PsoStream {
-  const sp = PsoStream.of(core);
+  const sp = PsoStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = psoOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInEMAPeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = psoOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInEMAPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

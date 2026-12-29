@@ -23,8 +23,6 @@ import type { cdlhikkakemod } from '../batch/cdlhikkakemod.ts';
  */
 export class CdlhikkakemodStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   NearPeriodTotal: number = 0;
   /** @internal */
   patternResult: number = 0;
@@ -75,13 +73,11 @@ export class CdlhikkakemodStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlhikkakemodStream {
-    return new CdlhikkakemodStream(core);
+  static of(): CdlhikkakemodStream {
+    return new CdlhikkakemodStream();
   }
 
   /**
@@ -191,12 +187,12 @@ export class CdlhikkakemodStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlhikkakemodStream {
-    const c = new CdlhikkakemodStream(this.core);
+    const c = new CdlhikkakemodStream();
     c.NearPeriodTotal = this.NearPeriodTotal;
     c.patternResult = this.patternResult;
     c.patternCount = this.patternCount;
@@ -281,6 +277,7 @@ function cdlhikkakemodStepImpl(sp: CdlhikkakemodStream, inOpen: number, inHigh: 
 
 function cdlhikkakemodOpenImpl(
   sp: CdlhikkakemodStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -291,7 +288,6 @@ function cdlhikkakemodOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let NearPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -480,8 +476,8 @@ export function cdlhikkakemodOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlhikkakemodStream {
-  const sp = CdlhikkakemodStream.of(core);
-  const retCode = cdlhikkakemodOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlhikkakemodStream.of();
+  const retCode = cdlhikkakemodOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -502,11 +498,11 @@ export function cdlhikkakemodOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlhikkakemodStream {
-  const sp = CdlhikkakemodStream.of(core);
+  const sp = CdlhikkakemodStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlhikkakemodOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger, 0);
+  const retCode = cdlhikkakemodOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

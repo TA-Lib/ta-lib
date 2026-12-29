@@ -22,8 +22,6 @@ import type { swma } from '../batch/swma.ts';
  */
 export class SwmaStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   lag1_inReal: number = 0;
   /** @internal */
   lag2_inReal: number = 0;
@@ -36,13 +34,11 @@ export class SwmaStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SwmaStream {
-    return new SwmaStream(core);
+  static of(): SwmaStream {
+    return new SwmaStream();
   }
 
   /**
@@ -117,12 +113,12 @@ export class SwmaStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SwmaStream {
-    const c = new SwmaStream(this.core);
+    const c = new SwmaStream();
     c.lag1_inReal = this.lag1_inReal;
     c.lag2_inReal = this.lag2_inReal;
     c.lag3_inReal = this.lag3_inReal;
@@ -200,7 +196,7 @@ export function swmaOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): SwmaStream {
-  const sp = SwmaStream.of(core);
+  const sp = SwmaStream.of();
   const retCode = swmaOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -219,7 +215,7 @@ export function swmaOpenInternal(
   inReal: Float64Array,
   startIdx: number,
 ): SwmaStream {
-  const sp = SwmaStream.of(core);
+  const sp = SwmaStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

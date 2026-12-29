@@ -22,8 +22,6 @@ import type { aroon } from '../batch/aroon.ts';
  */
 export class AroonStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   lowest: number = 0;
@@ -56,13 +54,11 @@ export class AroonStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): AroonStream {
-    return new AroonStream(core);
+  static of(): AroonStream {
+    return new AroonStream();
   }
 
   /**
@@ -236,12 +232,12 @@ export class AroonStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): AroonStream {
-    const c = new AroonStream(this.core);
+    const c = new AroonStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.lowest = this.lowest;
     c.highest = this.highest;
@@ -484,7 +480,7 @@ export function aroonOpenAndFillInternal(
   outAroonDown: Float64Array,
   outAroonUp: Float64Array,
 ): AroonStream {
-  const sp = AroonStream.of(core);
+  const sp = AroonStream.of();
   const retCode = aroonOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outAroonDown, outAroonUp, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -508,7 +504,7 @@ export function aroonOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): AroonStream {
-  const sp = AroonStream.of(core);
+  const sp = AroonStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outAroonDown = new Float64Array(1);

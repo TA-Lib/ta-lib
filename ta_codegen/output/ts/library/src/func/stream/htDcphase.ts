@@ -23,8 +23,6 @@ import type { htDcphase } from '../batch/htDcphase.ts';
  */
 export class HtDcphaseStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   period: number = 0;
   /** @internal */
   periodWMASum: number = 0;
@@ -137,13 +135,11 @@ export class HtDcphaseStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): HtDcphaseStream {
-    return new HtDcphaseStream(core);
+  static of(): HtDcphaseStream {
+    return new HtDcphaseStream();
   }
 
   /**
@@ -580,12 +576,12 @@ export class HtDcphaseStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): HtDcphaseStream {
-    const c = new HtDcphaseStream(this.core);
+    const c = new HtDcphaseStream();
     c.period = this.period;
     c.periodWMASum = this.periodWMASum;
     c.periodWMASub = this.periodWMASub;
@@ -1026,6 +1022,7 @@ function htDcphaseStepImpl(sp: HtDcphaseStream, inReal: number): void {
 
 function htDcphaseOpenImpl(
   sp: HtDcphaseStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   outBegIdx: MInteger,
@@ -1033,7 +1030,6 @@ function htDcphaseOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let i = 0;
   let lookbackTotal = 0;
@@ -1688,8 +1684,8 @@ export function htDcphaseOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): HtDcphaseStream {
-  const sp = HtDcphaseStream.of(core);
-  const retCode = htDcphaseOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
+  const sp = HtDcphaseStream.of();
+  const retCode = htDcphaseOpenImpl(sp, core, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -1707,11 +1703,11 @@ export function htDcphaseOpenInternal(
   inReal: Float64Array,
   startIdx: number,
 ): HtDcphaseStream {
-  const sp = HtDcphaseStream.of(core);
+  const sp = HtDcphaseStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = htDcphaseOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = htDcphaseOpenImpl(sp, core, inReal, startIdx, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

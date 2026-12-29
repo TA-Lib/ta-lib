@@ -23,8 +23,6 @@ import type { cdl3blackcrows } from '../batch/cdl3blackcrows.ts';
  */
 export class Cdl3blackcrowsStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   ShadowVeryShortPeriodTotal: Float64Array = new Float64Array(3);
   /** @internal */
   range1: number = 0;
@@ -75,13 +73,11 @@ export class Cdl3blackcrowsStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): Cdl3blackcrowsStream {
-    return new Cdl3blackcrowsStream(core);
+  static of(): Cdl3blackcrowsStream {
+    return new Cdl3blackcrowsStream();
   }
 
   /**
@@ -184,12 +180,12 @@ export class Cdl3blackcrowsStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): Cdl3blackcrowsStream {
-    const c = new Cdl3blackcrowsStream(this.core);
+    const c = new Cdl3blackcrowsStream();
     c.ShadowVeryShortPeriodTotal = this.ShadowVeryShortPeriodTotal.slice();
     c.range1 = this.range1;
     c.range2 = this.range2;
@@ -281,6 +277,7 @@ function cdl3blackcrowsStepImpl(sp: Cdl3blackcrowsStream, inOpen: number, inHigh
 
 function cdl3blackcrowsOpenImpl(
   sp: Cdl3blackcrowsStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -291,7 +288,6 @@ function cdl3blackcrowsOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   const ShadowVeryShortPeriodTotal = new Float64Array(3);
   let range1 = 0;
   let range2 = 0;
@@ -438,6 +434,7 @@ function cdl3blackcrowsOpenImpl(
 
 function cdl3blackcrowsOpenSinkFrame(
   sp: Cdl3blackcrowsStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -447,7 +444,6 @@ function cdl3blackcrowsOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   const ShadowVeryShortPeriodTotal = new Float64Array(3);
   let range1 = 0;
   let range2 = 0;
@@ -622,8 +618,8 @@ export function cdl3blackcrowsOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): Cdl3blackcrowsStream {
-  const sp = Cdl3blackcrowsStream.of(core);
-  const retCode = cdl3blackcrowsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = Cdl3blackcrowsStream.of();
+  const retCode = cdl3blackcrowsOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -644,11 +640,11 @@ export function cdl3blackcrowsOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): Cdl3blackcrowsStream {
-  const sp = Cdl3blackcrowsStream.of(core);
+  const sp = Cdl3blackcrowsStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdl3blackcrowsOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdl3blackcrowsOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

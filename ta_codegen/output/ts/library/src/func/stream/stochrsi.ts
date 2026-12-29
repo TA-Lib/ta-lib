@@ -27,16 +27,6 @@ import type { stochrsi } from '../batch/stochrsi.ts';
  */
 export class StochrsiStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
-  optInFastK_Period: number = 0;
-  /** @internal */
-  optInFastD_Period: number = 0;
-  /** @internal */
-  optInFastD_MAType: number = 0;
-  /** @internal */
   cur_outFastK: number = 0;
   /** @internal */
   cur_outFastD: number = 0;
@@ -49,13 +39,11 @@ export class StochrsiStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): StochrsiStream {
-    return new StochrsiStream(core);
+  static of(): StochrsiStream {
+    return new StochrsiStream();
   }
 
   /**
@@ -175,16 +163,12 @@ export class StochrsiStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): StochrsiStream {
-    const c = new StochrsiStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
-    c.optInFastK_Period = this.optInFastK_Period;
-    c.optInFastD_Period = this.optInFastD_Period;
-    c.optInFastD_MAType = this.optInFastD_MAType;
+    const c = new StochrsiStream();
     c.cur_outFastK = this.cur_outFastK;
     c.cur_outFastD = this.cur_outFastD;
     c.sub0 = this.sub0.clone();
@@ -225,6 +209,7 @@ function stochrsiStepImpl(sp: StochrsiStream, inReal: number): void {
 
 function stochrsiOpenImpl(
   sp: StochrsiStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -237,7 +222,6 @@ function stochrsiOpenImpl(
   outFastD: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let tempRSIBuffer!: Float64Array;
   let lookbackTotal = 0;
   let lookbackSTOCHF = 0;
@@ -336,10 +320,6 @@ function stochrsiOpenImpl(
   if (outNBElement.value < 1) {
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  sp.optInTimePeriod = optInTimePeriod;
-  sp.optInFastK_Period = optInFastK_Period;
-  sp.optInFastD_Period = optInFastD_Period;
-  sp.optInFastD_MAType = optInFastD_MAType;
   sp.sub0 = sub0;
   sp.sub1 = sub1;
   sp.cur_outFastK = sc_outFastK[outNBElement.value - 1];
@@ -361,8 +341,8 @@ export function stochrsiOpenAndFillInternal(
   outFastK: Float64Array,
   outFastD: Float64Array,
 ): StochrsiStream {
-  const sp = StochrsiStream.of(core);
-  const retCode = stochrsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD, 1);
+  const sp = StochrsiStream.of();
+  const retCode = stochrsiOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -387,12 +367,12 @@ export function stochrsiOpenInternal(
   optInFastD_Period: number,
   optInFastD_MAType: number,
 ): StochrsiStream {
-  const sp = StochrsiStream.of(core);
+  const sp = StochrsiStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outFastK = new Float64Array(1);
   const sink_outFastD = new Float64Array(1);
-  const retCode = stochrsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, sink_outFastK, sink_outFastD, 0);
+  const retCode = stochrsiOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, sink_outFastK, sink_outFastD, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

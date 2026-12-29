@@ -24,8 +24,6 @@ import type { adr } from '../batch/adr.ts';
  */
 export class AdrStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   periodTotal: number = 0;
@@ -54,13 +52,11 @@ export class AdrStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): AdrStream {
-    return new AdrStream(core);
+  static of(): AdrStream {
+    return new AdrStream();
   }
 
   /**
@@ -145,12 +141,12 @@ export class AdrStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): AdrStream {
-    const c = new AdrStream(this.core);
+    const c = new AdrStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.periodTotal = this.periodTotal;
     c.periodReal = this.periodReal;
@@ -365,7 +361,7 @@ export function adrOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): AdrStream {
-  const sp = AdrStream.of(core);
+  const sp = AdrStream.of();
   const retCode = adrOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -390,7 +386,7 @@ export function adrOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): AdrStream {
-  const sp = AdrStream.of(core);
+  const sp = AdrStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

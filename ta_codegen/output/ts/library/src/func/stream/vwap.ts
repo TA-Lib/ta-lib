@@ -22,8 +22,6 @@ import type { vwap } from '../batch/vwap.ts';
  */
 export class VwapStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   sumPV: number = 0;
   /** @internal */
   sumV: number = 0;
@@ -36,13 +34,11 @@ export class VwapStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): VwapStream {
-    return new VwapStream(core);
+  static of(): VwapStream {
+    return new VwapStream();
   }
 
   /**
@@ -216,12 +212,12 @@ export class VwapStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): VwapStream {
-    const c = new VwapStream(this.core);
+    const c = new VwapStream();
     c.sumPV = this.sumPV;
     c.sumV = this.sumV;
     c.vwap = this.vwap;
@@ -480,7 +476,7 @@ export function vwapOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): VwapStream {
-  const sp = VwapStream.of(core);
+  const sp = VwapStream.of();
   const retCode = vwapOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -502,7 +498,7 @@ export function vwapOpenInternal(
   inVolume: Float64Array,
   startIdx: number,
 ): VwapStream {
-  const sp = VwapStream.of(core);
+  const sp = VwapStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

@@ -23,8 +23,6 @@ import type { tsf } from '../batch/tsf.ts';
  */
 export class TsfStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   lookbackTotal: number = 0;
@@ -59,13 +57,11 @@ export class TsfStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): TsfStream {
-    return new TsfStream(core);
+  static of(): TsfStream {
+    return new TsfStream();
   }
 
   /**
@@ -233,12 +229,12 @@ export class TsfStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): TsfStream {
-    const c = new TsfStream(this.core);
+    const c = new TsfStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.lookbackTotal = this.lookbackTotal;
     c.trailingIdx = this.trailingIdx;
@@ -356,6 +352,7 @@ function tsfStepImpl(sp: TsfStream, inReal: number): void {
 
 function tsfOpenImpl(
   sp: TsfStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -364,7 +361,6 @@ function tsfOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let today = 0;
   let lookbackTotal = 0;
@@ -606,8 +602,8 @@ export function tsfOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): TsfStream {
-  const sp = TsfStream.of(core);
-  const retCode = tsfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = TsfStream.of();
+  const retCode = tsfOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -629,11 +625,11 @@ export function tsfOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): TsfStream {
-  const sp = TsfStream.of(core);
+  const sp = TsfStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = tsfOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = tsfOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

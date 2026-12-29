@@ -24,8 +24,6 @@ import type { ac } from '../batch/ac.ts';
  */
 export class AcStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInFastPeriod: number = 0;
   /** @internal */
   optInSlowPeriod: number = 0;
@@ -78,13 +76,11 @@ export class AcStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): AcStream {
-    return new AcStream(core);
+  static of(): AcStream {
+    return new AcStream();
   }
 
   /**
@@ -181,12 +177,12 @@ export class AcStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): AcStream {
-    const c = new AcStream(this.core);
+    const c = new AcStream();
     c.optInFastPeriod = this.optInFastPeriod;
     c.optInSlowPeriod = this.optInSlowPeriod;
     c.optInSignalPeriod = this.optInSignalPeriod;
@@ -403,6 +399,7 @@ function acStepImpl(sp: AcStream, inHigh: number, inLow: number): void {
 
 function acOpenImpl(
   sp: AcStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   startIdx: number,
@@ -414,7 +411,6 @@ function acOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let sumFast = 0;
   let fast = 0;
   let sumSlow = 0;
@@ -757,8 +753,8 @@ export function acOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): AcStream {
-  const sp = AcStream.of(core);
-  const retCode = acOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = AcStream.of();
+  const retCode = acOpenImpl(sp, core, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -784,11 +780,11 @@ export function acOpenInternal(
   optInSlowPeriod: number,
   optInSignalPeriod: number,
 ): AcStream {
-  const sp = AcStream.of(core);
+  const sp = AcStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = acOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = acOpenImpl(sp, core, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

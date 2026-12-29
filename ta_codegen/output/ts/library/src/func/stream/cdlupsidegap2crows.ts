@@ -23,8 +23,6 @@ import type { cdlupsidegap2crows } from '../batch/cdlupsidegap2crows.ts';
  */
 export class Cdlupsidegap2crowsStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyShortPeriodTotal: number = 0;
   /** @internal */
   BodyLongPeriodTotal: number = 0;
@@ -75,13 +73,11 @@ export class Cdlupsidegap2crowsStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): Cdlupsidegap2crowsStream {
-    return new Cdlupsidegap2crowsStream(core);
+  static of(): Cdlupsidegap2crowsStream {
+    return new Cdlupsidegap2crowsStream();
   }
 
   /**
@@ -180,12 +176,12 @@ export class Cdlupsidegap2crowsStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): Cdlupsidegap2crowsStream {
-    const c = new Cdlupsidegap2crowsStream(this.core);
+    const c = new Cdlupsidegap2crowsStream();
     c.BodyShortPeriodTotal = this.BodyShortPeriodTotal;
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
     c.lag1_inOpen = this.lag1_inOpen;
@@ -271,6 +267,7 @@ function cdlupsidegap2crowsStepImpl(sp: Cdlupsidegap2crowsStream, inOpen: number
 
 function cdlupsidegap2crowsOpenImpl(
   sp: Cdlupsidegap2crowsStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -281,7 +278,6 @@ function cdlupsidegap2crowsOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyShortPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let i = 0;
@@ -424,6 +420,7 @@ function cdlupsidegap2crowsOpenImpl(
 
 function cdlupsidegap2crowsOpenSinkFrame(
   sp: Cdlupsidegap2crowsStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -433,7 +430,6 @@ function cdlupsidegap2crowsOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyShortPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let i = 0;
@@ -597,8 +593,8 @@ export function cdlupsidegap2crowsOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): Cdlupsidegap2crowsStream {
-  const sp = Cdlupsidegap2crowsStream.of(core);
-  const retCode = cdlupsidegap2crowsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = Cdlupsidegap2crowsStream.of();
+  const retCode = cdlupsidegap2crowsOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -619,11 +615,11 @@ export function cdlupsidegap2crowsOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): Cdlupsidegap2crowsStream {
-  const sp = Cdlupsidegap2crowsStream.of(core);
+  const sp = Cdlupsidegap2crowsStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlupsidegap2crowsOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlupsidegap2crowsOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

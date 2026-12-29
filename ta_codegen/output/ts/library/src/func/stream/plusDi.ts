@@ -22,8 +22,6 @@ import type { plusDi } from '../batch/plusDi.ts';
  */
 export class PlusDiStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   prevHigh: number = 0;
@@ -44,13 +42,11 @@ export class PlusDiStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): PlusDiStream {
-    return new PlusDiStream(core);
+  static of(): PlusDiStream {
+    return new PlusDiStream();
   }
 
   /**
@@ -208,12 +204,12 @@ export class PlusDiStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): PlusDiStream {
-    const c = new PlusDiStream(this.core);
+    const c = new PlusDiStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.prevHigh = this.prevHigh;
     c.prevLow = this.prevLow;
@@ -309,6 +305,7 @@ function plusDiStepImpl(sp: PlusDiStream, inHigh: number, inLow: number, inClose
 
 function plusDiOpenImpl(
   sp: PlusDiStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -319,7 +316,6 @@ function plusDiOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -796,8 +792,8 @@ export function plusDiOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): PlusDiStream {
-  const sp = PlusDiStream.of(core);
-  const retCode = plusDiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = PlusDiStream.of();
+  const retCode = plusDiOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -821,11 +817,11 @@ export function plusDiOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): PlusDiStream {
-  const sp = PlusDiStream.of(core);
+  const sp = PlusDiStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = plusDiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = plusDiOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

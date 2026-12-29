@@ -24,13 +24,7 @@ import type { coppock } from '../batch/coppock.ts';
  */
 export class CoppockStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInWMAPeriod: number = 0;
-  /** @internal */
-  optInROC1Period: number = 0;
-  /** @internal */
-  optInROC2Period: number = 0;
   /** @internal */
   ringSize: number = 0;
   /** @internal */
@@ -68,13 +62,11 @@ export class CoppockStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CoppockStream {
-    return new CoppockStream(core);
+  static of(): CoppockStream {
+    return new CoppockStream();
   }
 
   /**
@@ -203,15 +195,13 @@ export class CoppockStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CoppockStream {
-    const c = new CoppockStream(this.core);
+    const c = new CoppockStream();
     c.optInWMAPeriod = this.optInWMAPeriod;
-    c.optInROC1Period = this.optInROC1Period;
-    c.optInROC2Period = this.optInROC2Period;
     c.ringSize = this.ringSize;
     c.barsUntilAnchor = this.barsUntilAnchor;
     c.periodSum = this.periodSum;
@@ -312,6 +302,7 @@ function coppockStepImpl(sp: CoppockStream, inReal: number): void {
 
 function coppockOpenImpl(
   sp: CoppockStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInWMAPeriod: number,
@@ -322,7 +313,6 @@ function coppockOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let inIdx = 0;
   let lookbackTotal = 0;
@@ -510,8 +500,6 @@ function coppockOpenImpl(
     return RetCode.INTERNAL_ERROR;
   }
   sp.optInWMAPeriod = optInWMAPeriod;
-  sp.optInROC1Period = optInROC1Period;
-  sp.optInROC2Period = optInROC2Period;
   sp.ringSize = ringSize;
   sp.barsUntilAnchor = barsUntilAnchor;
   sp.periodSum = periodSum;
@@ -543,8 +531,8 @@ export function coppockOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): CoppockStream {
-  const sp = CoppockStream.of(core);
-  const retCode = coppockOpenImpl(sp, inReal, startIdx, optInWMAPeriod, optInROC1Period, optInROC2Period, outBegIdx, outNBElement, outReal, 1);
+  const sp = CoppockStream.of();
+  const retCode = coppockOpenImpl(sp, core, inReal, startIdx, optInWMAPeriod, optInROC1Period, optInROC2Period, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -568,11 +556,11 @@ export function coppockOpenInternal(
   optInROC1Period: number,
   optInROC2Period: number,
 ): CoppockStream {
-  const sp = CoppockStream.of(core);
+  const sp = CoppockStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = coppockOpenImpl(sp, inReal, startIdx, optInWMAPeriod, optInROC1Period, optInROC2Period, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = coppockOpenImpl(sp, core, inReal, startIdx, optInWMAPeriod, optInROC1Period, optInROC2Period, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -23,10 +23,6 @@ import type { frama } from '../batch/frama.ts';
  */
 export class FramaStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   expScale: number = 0;
   /** @internal */
   preHigh: number = 0;
@@ -55,13 +51,11 @@ export class FramaStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): FramaStream {
-    return new FramaStream(core);
+  static of(): FramaStream {
+    return new FramaStream();
   }
 
   /**
@@ -194,13 +188,12 @@ export class FramaStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): FramaStream {
-    const c = new FramaStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new FramaStream();
     c.expScale = this.expScale;
     c.preHigh = this.preHigh;
     c.preLow = this.preLow;
@@ -300,6 +293,7 @@ function framaStepImpl(sp: FramaStream, inHigh: number, inLow: number): void {
 
 function framaOpenImpl(
   sp: FramaStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   startIdx: number,
@@ -309,7 +303,6 @@ function framaOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let expScale = 0;
   let slot_sufHigh!: Float64Array;
   let slot_sufLow!: Float64Array;
@@ -533,7 +526,6 @@ function framaOpenImpl(
   if (capCb_slot > historyLen + 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.expScale = expScale;
   sp.preHigh = preHigh;
   sp.preLow = preLow;
@@ -560,8 +552,8 @@ export function framaOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): FramaStream {
-  const sp = FramaStream.of(core);
-  const retCode = framaOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = FramaStream.of();
+  const retCode = framaOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -584,11 +576,11 @@ export function framaOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): FramaStream {
-  const sp = FramaStream.of(core);
+  const sp = FramaStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = framaOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = framaOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

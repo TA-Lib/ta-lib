@@ -23,10 +23,6 @@ import type { lrsi } from '../batch/lrsi.ts';
  */
 export class LrsiStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInGamma: number = 0;
-  /** @internal */
   prevL0: number = 0;
   /** @internal */
   pole: number = 0;
@@ -45,13 +41,11 @@ export class LrsiStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): LrsiStream {
-    return new LrsiStream(core);
+  static of(): LrsiStream {
+    return new LrsiStream();
   }
 
   /**
@@ -221,13 +215,12 @@ export class LrsiStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): LrsiStream {
-    const c = new LrsiStream(this.core);
-    c.optInGamma = this.optInGamma;
+    const c = new LrsiStream();
     c.prevL0 = this.prevL0;
     c.pole = this.pole;
     c.prevL1 = this.prevL1;
@@ -342,6 +335,7 @@ function lrsiStepImpl(sp: LrsiStream, inReal: number): void {
 
 function lrsiOpenImpl(
   sp: LrsiStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInGamma: number,
@@ -350,7 +344,6 @@ function lrsiOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let today = 0;
@@ -572,7 +565,6 @@ function lrsiOpenImpl(
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
-  sp.optInGamma = optInGamma;
   sp.prevL0 = prevL0;
   sp.pole = pole;
   sp.prevL1 = prevL1;
@@ -593,8 +585,8 @@ export function lrsiOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): LrsiStream {
-  const sp = LrsiStream.of(core);
-  const retCode = lrsiOpenImpl(sp, inReal, startIdx, optInGamma, outBegIdx, outNBElement, outReal, 1);
+  const sp = LrsiStream.of();
+  const retCode = lrsiOpenImpl(sp, core, inReal, startIdx, optInGamma, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -616,11 +608,11 @@ export function lrsiOpenInternal(
   startIdx: number,
   optInGamma: number,
 ): LrsiStream {
-  const sp = LrsiStream.of(core);
+  const sp = LrsiStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = lrsiOpenImpl(sp, inReal, startIdx, optInGamma, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = lrsiOpenImpl(sp, core, inReal, startIdx, optInGamma, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

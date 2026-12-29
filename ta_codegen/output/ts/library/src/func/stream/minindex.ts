@@ -22,10 +22,6 @@ import type { minindex } from '../batch/minindex.ts';
  */
 export class MinindexStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   lowest: number = 0;
   /** @internal */
   trailingIdx: number = 0;
@@ -46,13 +42,11 @@ export class MinindexStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MinindexStream {
-    return new MinindexStream(core);
+  static of(): MinindexStream {
+    return new MinindexStream();
   }
 
   /**
@@ -154,13 +148,12 @@ export class MinindexStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MinindexStream {
-    const c = new MinindexStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new MinindexStream();
     c.lowest = this.lowest;
     c.trailingIdx = this.trailingIdx;
     c.lowestIdx = this.lowestIdx;
@@ -296,7 +289,6 @@ function minindexOpenImpl(
   for (let fillJ = historyLen - capX; fillJ < historyLen; fillJ++) {
     capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.lowest = lowest;
   sp.trailingIdx = trailingIdx;
   sp.lowestIdx = lowestIdx;
@@ -318,7 +310,7 @@ export function minindexOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): MinindexStream {
-  const sp = MinindexStream.of(core);
+  const sp = MinindexStream.of();
   const retCode = minindexOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -341,7 +333,7 @@ export function minindexOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): MinindexStream {
-  const sp = MinindexStream.of(core);
+  const sp = MinindexStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);

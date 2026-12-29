@@ -22,21 +22,17 @@ import type { cosh } from '../batch/cosh.ts';
  */
 export class CoshStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CoshStream {
-    return new CoshStream(core);
+  static of(): CoshStream {
+    return new CoshStream();
   }
 
   /**
@@ -108,12 +104,12 @@ export class CoshStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CoshStream {
-    const c = new CoshStream(this.core);
+    const c = new CoshStream();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -164,7 +160,7 @@ export function coshOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): CoshStream {
-  const sp = CoshStream.of(core);
+  const sp = CoshStream.of();
   const retCode = coshOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -183,7 +179,7 @@ export function coshOpenInternal(
   inReal: Float64Array,
   startIdx: number,
 ): CoshStream {
-  const sp = CoshStream.of(core);
+  const sp = CoshStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

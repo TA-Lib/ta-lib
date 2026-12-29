@@ -22,21 +22,17 @@ import type { cos } from '../batch/cos.ts';
  */
 export class CosStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CosStream {
-    return new CosStream(core);
+  static of(): CosStream {
+    return new CosStream();
   }
 
   /**
@@ -110,12 +106,12 @@ export class CosStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CosStream {
-    const c = new CosStream(this.core);
+    const c = new CosStream();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -166,7 +162,7 @@ export function cosOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): CosStream {
-  const sp = CosStream.of(core);
+  const sp = CosStream.of();
   const retCode = cosOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -185,7 +181,7 @@ export function cosOpenInternal(
   inReal: Float64Array,
   startIdx: number,
 ): CosStream {
-  const sp = CosStream.of(core);
+  const sp = CosStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

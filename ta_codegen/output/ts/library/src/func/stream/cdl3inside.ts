@@ -22,8 +22,6 @@ import type { cdl3inside } from '../batch/cdl3inside.ts';
  */
 export class Cdl3insideStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyShortPeriodTotal: number = 0;
   /** @internal */
   BodyLongPeriodTotal: number = 0;
@@ -74,13 +72,11 @@ export class Cdl3insideStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): Cdl3insideStream {
-    return new Cdl3insideStream(core);
+  static of(): Cdl3insideStream {
+    return new Cdl3insideStream();
   }
 
   /**
@@ -180,12 +176,12 @@ export class Cdl3insideStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): Cdl3insideStream {
-    const c = new Cdl3insideStream(this.core);
+    const c = new Cdl3insideStream();
     c.BodyShortPeriodTotal = this.BodyShortPeriodTotal;
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
     c.lag1_inOpen = this.lag1_inOpen;
@@ -272,6 +268,7 @@ function cdl3insideStepImpl(sp: Cdl3insideStream, inOpen: number, inHigh: number
 
 function cdl3insideOpenImpl(
   sp: Cdl3insideStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -282,7 +279,6 @@ function cdl3insideOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyShortPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let i = 0;
@@ -424,6 +420,7 @@ function cdl3insideOpenImpl(
 
 function cdl3insideOpenSinkFrame(
   sp: Cdl3insideStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -433,7 +430,6 @@ function cdl3insideOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyShortPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let i = 0;
@@ -596,8 +592,8 @@ export function cdl3insideOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): Cdl3insideStream {
-  const sp = Cdl3insideStream.of(core);
-  const retCode = cdl3insideOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = Cdl3insideStream.of();
+  const retCode = cdl3insideOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -618,11 +614,11 @@ export function cdl3insideOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): Cdl3insideStream {
-  const sp = Cdl3insideStream.of(core);
+  const sp = Cdl3insideStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdl3insideOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdl3insideOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

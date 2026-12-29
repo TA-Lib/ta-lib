@@ -23,8 +23,6 @@ import type { cdlsticksandwich } from '../batch/cdlsticksandwich.ts';
  */
 export class CdlsticksandwichStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   EqualPeriodTotal: number = 0;
   /** @internal */
   lag1_inOpen: number = 0;
@@ -63,13 +61,11 @@ export class CdlsticksandwichStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlsticksandwichStream {
-    return new CdlsticksandwichStream(core);
+  static of(): CdlsticksandwichStream {
+    return new CdlsticksandwichStream();
   }
 
   /**
@@ -162,12 +158,12 @@ export class CdlsticksandwichStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlsticksandwichStream {
-    const c = new CdlsticksandwichStream(this.core);
+    const c = new CdlsticksandwichStream();
     c.EqualPeriodTotal = this.EqualPeriodTotal;
     c.lag1_inOpen = this.lag1_inOpen;
     c.lag2_inOpen = this.lag2_inOpen;
@@ -228,6 +224,7 @@ function cdlsticksandwichStepImpl(sp: CdlsticksandwichStream, inOpen: number, in
 
 function cdlsticksandwichOpenImpl(
   sp: CdlsticksandwichStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -238,7 +235,6 @@ function cdlsticksandwichOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let EqualPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -348,6 +344,7 @@ function cdlsticksandwichOpenImpl(
 
 function cdlsticksandwichOpenSinkFrame(
   sp: CdlsticksandwichStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -357,7 +354,6 @@ function cdlsticksandwichOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let EqualPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -486,8 +482,8 @@ export function cdlsticksandwichOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlsticksandwichStream {
-  const sp = CdlsticksandwichStream.of(core);
-  const retCode = cdlsticksandwichOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlsticksandwichStream.of();
+  const retCode = cdlsticksandwichOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -508,11 +504,11 @@ export function cdlsticksandwichOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlsticksandwichStream {
-  const sp = CdlsticksandwichStream.of(core);
+  const sp = CdlsticksandwichStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlsticksandwichOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlsticksandwichOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

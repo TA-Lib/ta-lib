@@ -22,8 +22,6 @@ import type { cdl3outside } from '../batch/cdl3outside.ts';
  */
 export class Cdl3outsideStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   lag1_inOpen: number = 0;
   /** @internal */
   lag2_inOpen: number = 0;
@@ -38,13 +36,11 @@ export class Cdl3outsideStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): Cdl3outsideStream {
-    return new Cdl3outsideStream(core);
+  static of(): Cdl3outsideStream {
+    return new Cdl3outsideStream();
   }
 
   /**
@@ -137,12 +133,12 @@ export class Cdl3outsideStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): Cdl3outsideStream {
-    const c = new Cdl3outsideStream(this.core);
+    const c = new Cdl3outsideStream();
     c.lag1_inOpen = this.lag1_inOpen;
     c.lag2_inOpen = this.lag2_inOpen;
     c.lag1_inClose = this.lag1_inClose;
@@ -178,6 +174,7 @@ function cdl3outsideStepImpl(sp: Cdl3outsideStream, inOpen: number, _inHigh: num
 
 function cdl3outsideOpenImpl(
   sp: Cdl3outsideStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -188,7 +185,6 @@ function cdl3outsideOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
@@ -262,6 +258,7 @@ function cdl3outsideOpenImpl(
 
 function cdl3outsideOpenSinkFrame(
   sp: Cdl3outsideStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -271,7 +268,6 @@ function cdl3outsideOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
@@ -359,8 +355,8 @@ export function cdl3outsideOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): Cdl3outsideStream {
-  const sp = Cdl3outsideStream.of(core);
-  const retCode = cdl3outsideOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = Cdl3outsideStream.of();
+  const retCode = cdl3outsideOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -381,11 +377,11 @@ export function cdl3outsideOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): Cdl3outsideStream {
-  const sp = Cdl3outsideStream.of(core);
+  const sp = Cdl3outsideStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdl3outsideOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdl3outsideOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

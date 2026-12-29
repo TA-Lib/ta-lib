@@ -22,11 +22,7 @@ import type { var_ } from '../batch/var.ts';
  */
 export class VarStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
-  /** @internal */
-  optInNbDev: number = 0;
   /** @internal */
   shift: number = 0;
   /** @internal */
@@ -60,13 +56,11 @@ export class VarStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): VarStream {
-    return new VarStream(core);
+  static of(): VarStream {
+    return new VarStream();
   }
 
   /**
@@ -231,14 +225,13 @@ export class VarStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): VarStream {
-    const c = new VarStream(this.core);
+    const c = new VarStream();
     c.optInTimePeriod = this.optInTimePeriod;
-    c.optInNbDev = this.optInNbDev;
     c.shift = this.shift;
     c.periodTotal1 = this.periodTotal1;
     c.periodTotal2 = this.periodTotal2;
@@ -530,7 +523,6 @@ function varOpenImpl(
     capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
   }
   sp.optInTimePeriod = optInTimePeriod;
-  sp.optInNbDev = optInNbDev;
   sp.shift = shift;
   sp.periodTotal1 = periodTotal1;
   sp.periodTotal2 = periodTotal2;
@@ -812,7 +804,6 @@ function varOpenSinkFrame(
     capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
   }
   sp.optInTimePeriod = optInTimePeriod;
-  sp.optInNbDev = optInNbDev;
   sp.shift = shift;
   sp.periodTotal1 = periodTotal1;
   sp.periodTotal2 = periodTotal2;
@@ -841,7 +832,7 @@ export function varOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): VarStream {
-  const sp = VarStream.of(core);
+  const sp = VarStream.of();
   const retCode = varOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -865,7 +856,7 @@ export function varOpenInternal(
   optInTimePeriod: number,
   optInNbDev: number,
 ): VarStream {
-  const sp = VarStream.of(core);
+  const sp = VarStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

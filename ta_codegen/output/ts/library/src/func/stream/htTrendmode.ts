@@ -23,8 +23,6 @@ import type { htTrendmode } from '../batch/htTrendmode.ts';
  */
 export class HtTrendmodeStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   period: number = 0;
   /** @internal */
   periodWMASum: number = 0;
@@ -157,13 +155,11 @@ export class HtTrendmodeStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): HtTrendmodeStream {
-    return new HtTrendmodeStream(core);
+  static of(): HtTrendmodeStream {
+    return new HtTrendmodeStream();
   }
 
   /**
@@ -665,12 +661,12 @@ export class HtTrendmodeStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): HtTrendmodeStream {
-    const c = new HtTrendmodeStream(this.core);
+    const c = new HtTrendmodeStream();
     c.period = this.period;
     c.periodWMASum = this.periodWMASum;
     c.periodWMASub = this.periodWMASub;
@@ -1182,6 +1178,7 @@ function htTrendmodeStepImpl(sp: HtTrendmodeStream, inReal: number): void {
 
 function htTrendmodeOpenImpl(
   sp: HtTrendmodeStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   outBegIdx: MInteger,
@@ -1189,7 +1186,6 @@ function htTrendmodeOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let i = 0;
   let j = 0;
@@ -1935,8 +1931,8 @@ export function htTrendmodeOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): HtTrendmodeStream {
-  const sp = HtTrendmodeStream.of(core);
-  const retCode = htTrendmodeOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = HtTrendmodeStream.of();
+  const retCode = htTrendmodeOpenImpl(sp, core, inReal, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -1954,11 +1950,11 @@ export function htTrendmodeOpenInternal(
   inReal: Float64Array,
   startIdx: number,
 ): HtTrendmodeStream {
-  const sp = HtTrendmodeStream.of(core);
+  const sp = HtTrendmodeStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = htTrendmodeOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, sink_outInteger, 0);
+  const retCode = htTrendmodeOpenImpl(sp, core, inReal, startIdx, outBegIdx, outNBElement, sink_outInteger, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

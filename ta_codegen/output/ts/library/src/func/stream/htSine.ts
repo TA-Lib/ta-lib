@@ -23,8 +23,6 @@ import type { htSine } from '../batch/htSine.ts';
  */
 export class HtSineStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   period: number = 0;
   /** @internal */
   periodWMASum: number = 0;
@@ -141,13 +139,11 @@ export class HtSineStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): HtSineStream {
-    return new HtSineStream(core);
+  static of(): HtSineStream {
+    return new HtSineStream();
   }
 
   /**
@@ -623,12 +619,12 @@ export class HtSineStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): HtSineStream {
-    const c = new HtSineStream(this.core);
+    const c = new HtSineStream();
     c.period = this.period;
     c.periodWMASum = this.periodWMASum;
     c.periodWMASub = this.periodWMASub;
@@ -1085,6 +1081,7 @@ function htSineStepImpl(sp: HtSineStream, inReal: number): void {
 
 function htSineOpenImpl(
   sp: HtSineStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   outBegIdx: MInteger,
@@ -1093,7 +1090,6 @@ function htSineOpenImpl(
   outLeadSine: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let i = 0;
   let lookbackTotal = 0;
@@ -1754,8 +1750,8 @@ export function htSineOpenAndFillInternal(
   outSine: Float64Array,
   outLeadSine: Float64Array,
 ): HtSineStream {
-  const sp = HtSineStream.of(core);
-  const retCode = htSineOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outSine, outLeadSine, 1);
+  const sp = HtSineStream.of();
+  const retCode = htSineOpenImpl(sp, core, inReal, startIdx, outBegIdx, outNBElement, outSine, outLeadSine, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -1773,12 +1769,12 @@ export function htSineOpenInternal(
   inReal: Float64Array,
   startIdx: number,
 ): HtSineStream {
-  const sp = HtSineStream.of(core);
+  const sp = HtSineStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outSine = new Float64Array(1);
   const sink_outLeadSine = new Float64Array(1);
-  const retCode = htSineOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, sink_outSine, sink_outLeadSine, 0);
+  const retCode = htSineOpenImpl(sp, core, inReal, startIdx, outBegIdx, outNBElement, sink_outSine, sink_outLeadSine, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

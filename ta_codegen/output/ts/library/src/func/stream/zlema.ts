@@ -23,8 +23,6 @@ import type { zlema } from '../batch/zlema.ts';
  * [ta-lib.org/functions/zlema](https://ta-lib.org/functions/zlema).
  */
 export class ZlemaStream {
-  /** @internal */
-  core: Core;
   // The first outRangeCount `update` cannot take its fast path at: 0 where a
   // period of 1 leaves the step, else the ceiling.
   /** @internal */
@@ -50,13 +48,11 @@ export class ZlemaStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): ZlemaStream {
-    return new ZlemaStream(core);
+  static of(): ZlemaStream {
+    return new ZlemaStream();
   }
 
   /**
@@ -136,12 +132,12 @@ export class ZlemaStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): ZlemaStream {
-    const c = new ZlemaStream(this.core);
+    const c = new ZlemaStream();
     c.backMA = this.backMA;
     c.emaBeta2 = this.emaBeta2;
     c.held = this.held;
@@ -219,6 +215,7 @@ function zlemaStepImpl(sp: ZlemaStream, inReal: number): void {
 
 function zlemaOpenImpl(
   sp: ZlemaStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -227,7 +224,6 @@ function zlemaOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let prevMA = 0;
   let emaBeta = 0;
   let backMA = 0;
@@ -395,8 +391,8 @@ export function zlemaOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): ZlemaStream {
-  const sp = ZlemaStream.of(core);
-  const retCode = zlemaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = ZlemaStream.of();
+  const retCode = zlemaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
@@ -419,11 +415,11 @@ export function zlemaOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): ZlemaStream {
-  const sp = ZlemaStream.of(core);
+  const sp = ZlemaStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = zlemaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = zlemaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;

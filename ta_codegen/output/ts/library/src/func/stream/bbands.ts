@@ -28,15 +28,9 @@ import type { bbands } from '../batch/bbands.ts';
  */
 export class BbandsStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   optInNbDevUp: number = 0;
   /** @internal */
   optInNbDevDn: number = 0;
-  /** @internal */
-  optInMAType: number = 0;
   /** @internal */
   cur_outRealUpperBand: number = 0;
   /** @internal */
@@ -54,13 +48,11 @@ export class BbandsStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): BbandsStream {
-    return new BbandsStream(core);
+  static of(): BbandsStream {
+    return new BbandsStream();
   }
 
   /**
@@ -196,16 +188,14 @@ export class BbandsStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): BbandsStream {
-    const c = new BbandsStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new BbandsStream();
     c.optInNbDevUp = this.optInNbDevUp;
     c.optInNbDevDn = this.optInNbDevDn;
-    c.optInMAType = this.optInMAType;
     c.cur_outRealUpperBand = this.cur_outRealUpperBand;
     c.cur_outRealMiddleBand = this.cur_outRealMiddleBand;
     c.cur_outRealLowerBand = this.cur_outRealLowerBand;
@@ -266,6 +256,7 @@ function bbandsStepImpl(sp: BbandsStream, inReal: number): void {
 
 function bbandsOpenImpl(
   sp: BbandsStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -279,7 +270,6 @@ function bbandsOpenImpl(
   outRealLowerBand: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let firstIdx = 0;
   const maBegIdx = new MInteger();
@@ -362,10 +352,8 @@ function bbandsOpenImpl(
   if (outNBElement.value < 1) {
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.optInNbDevUp = optInNbDevUp;
   sp.optInNbDevDn = optInNbDevDn;
-  sp.optInMAType = optInMAType;
   sp.sub0 = sub0;
   sp.sub1 = sub1;
   sp.isSma = isSma;
@@ -390,8 +378,8 @@ export function bbandsOpenAndFillInternal(
   outRealMiddleBand: Float64Array,
   outRealLowerBand: Float64Array,
 ): BbandsStream {
-  const sp = BbandsStream.of(core);
-  const retCode = bbandsOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
+  const sp = BbandsStream.of();
+  const retCode = bbandsOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -416,13 +404,13 @@ export function bbandsOpenInternal(
   optInNbDevDn: number,
   optInMAType: number,
 ): BbandsStream {
-  const sp = BbandsStream.of(core);
+  const sp = BbandsStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outRealUpperBand = new Float64Array(1);
   const sink_outRealMiddleBand = new Float64Array(1);
   const sink_outRealLowerBand = new Float64Array(1);
-  const retCode = bbandsOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, sink_outRealUpperBand, sink_outRealMiddleBand, sink_outRealLowerBand, 0);
+  const retCode = bbandsOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, sink_outRealUpperBand, sink_outRealMiddleBand, sink_outRealLowerBand, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -22,10 +22,6 @@ import type { mom } from '../batch/mom.ts';
  */
 export class MomStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   ringPos_trailingIdx: number = 0;
   /** @internal */
   ringCap_trailingIdx: number = 0;
@@ -38,13 +34,11 @@ export class MomStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MomStream {
-    return new MomStream(core);
+  static of(): MomStream {
+    return new MomStream();
   }
 
   /**
@@ -117,13 +111,12 @@ export class MomStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MomStream {
-    const c = new MomStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new MomStream();
     c.ringPos_trailingIdx = this.ringPos_trailingIdx;
     c.ringCap_trailingIdx = this.ringCap_trailingIdx;
     c.ring_trailingIdx_inReal = this.ring_trailingIdx_inReal.slice();
@@ -237,7 +230,6 @@ function momOpenImpl(
   const allocN_trailingIdx = cap_trailingIdx > 0 ? cap_trailingIdx : 1;
   const capRing_trailingIdx_inReal = new Float64Array(allocN_trailingIdx);
   capRing_trailingIdx_inReal.set(inReal.subarray(historyLen - cap_trailingIdx, historyLen), 0);
-  sp.optInTimePeriod = optInTimePeriod;
   sp.ringPos_trailingIdx = 0;
   sp.ringCap_trailingIdx = cap_trailingIdx;
   sp.ring_trailingIdx_inReal = capRing_trailingIdx_inReal;
@@ -255,7 +247,7 @@ export function momOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): MomStream {
-  const sp = MomStream.of(core);
+  const sp = MomStream.of();
   const retCode = momOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -278,7 +270,7 @@ export function momOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): MomStream {
-  const sp = MomStream.of(core);
+  const sp = MomStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

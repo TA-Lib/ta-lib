@@ -23,8 +23,6 @@ import type { cdlrickshawman } from '../batch/cdlrickshawman.ts';
  */
 export class CdlrickshawmanStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyDojiPeriodTotal: number = 0;
   /** @internal */
   ShadowLongPeriodTotal: number = 0;
@@ -73,13 +71,11 @@ export class CdlrickshawmanStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlrickshawmanStream {
-    return new CdlrickshawmanStream(core);
+  static of(): CdlrickshawmanStream {
+    return new CdlrickshawmanStream();
   }
 
   /**
@@ -179,12 +175,12 @@ export class CdlrickshawmanStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlrickshawmanStream {
-    const c = new CdlrickshawmanStream(this.core);
+    const c = new CdlrickshawmanStream();
     c.BodyDojiPeriodTotal = this.BodyDojiPeriodTotal;
     c.ShadowLongPeriodTotal = this.ShadowLongPeriodTotal;
     c.NearPeriodTotal = this.NearPeriodTotal;
@@ -270,6 +266,7 @@ function cdlrickshawmanStepImpl(sp: CdlrickshawmanStream, inOpen: number, inHigh
 
 function cdlrickshawmanOpenImpl(
   sp: CdlrickshawmanStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -280,7 +277,6 @@ function cdlrickshawmanOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyDojiPeriodTotal = 0;
   let ShadowLongPeriodTotal = 0;
   let NearPeriodTotal = 0;
@@ -439,6 +435,7 @@ function cdlrickshawmanOpenImpl(
 
 function cdlrickshawmanOpenSinkFrame(
   sp: CdlrickshawmanStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -448,7 +445,6 @@ function cdlrickshawmanOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyDojiPeriodTotal = 0;
   let ShadowLongPeriodTotal = 0;
   let NearPeriodTotal = 0;
@@ -630,8 +626,8 @@ export function cdlrickshawmanOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlrickshawmanStream {
-  const sp = CdlrickshawmanStream.of(core);
-  const retCode = cdlrickshawmanOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlrickshawmanStream.of();
+  const retCode = cdlrickshawmanOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -652,11 +648,11 @@ export function cdlrickshawmanOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlrickshawmanStream {
-  const sp = CdlrickshawmanStream.of(core);
+  const sp = CdlrickshawmanStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlrickshawmanOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlrickshawmanOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

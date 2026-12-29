@@ -22,8 +22,6 @@ import type { si } from '../batch/si.ts';
  */
 export class SiStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInLimitMove: number = 0;
   /** @internal */
   prevClose: number = 0;
@@ -36,13 +34,11 @@ export class SiStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SiStream {
-    return new SiStream(core);
+  static of(): SiStream {
+    return new SiStream();
   }
 
   /**
@@ -161,12 +157,12 @@ export class SiStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SiStream {
-    const c = new SiStream(this.core);
+    const c = new SiStream();
     c.optInLimitMove = this.optInLimitMove;
     c.prevClose = this.prevClose;
     c.prevBody = this.prevBody;
@@ -222,6 +218,7 @@ function siStepImpl(sp: SiStream, inOpen: number, inHigh: number, inLow: number,
 
 function siOpenImpl(
   sp: SiStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -233,7 +230,6 @@ function siOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
@@ -334,8 +330,8 @@ export function siOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): SiStream {
-  const sp = SiStream.of(core);
-  const retCode = siOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInLimitMove, outBegIdx, outNBElement, outReal, 1);
+  const sp = SiStream.of();
+  const retCode = siOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, optInLimitMove, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -360,11 +356,11 @@ export function siOpenInternal(
   startIdx: number,
   optInLimitMove: number,
 ): SiStream {
-  const sp = SiStream.of(core);
+  const sp = SiStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = siOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInLimitMove, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = siOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, optInLimitMove, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -22,8 +22,6 @@ import type { cumsum } from '../batch/cumsum.ts';
  */
 export class CumsumStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   total: number = 0;
   /** @internal */
   cur_outReal: number = 0;
@@ -32,13 +30,11 @@ export class CumsumStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CumsumStream {
-    return new CumsumStream(core);
+  static of(): CumsumStream {
+    return new CumsumStream();
   }
 
   /**
@@ -115,12 +111,12 @@ export class CumsumStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CumsumStream {
-    const c = new CumsumStream(this.core);
+    const c = new CumsumStream();
     c.total = this.total;
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -192,7 +188,7 @@ export function cumsumOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): CumsumStream {
-  const sp = CumsumStream.of(core);
+  const sp = CumsumStream.of();
   const retCode = cumsumOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -211,7 +207,7 @@ export function cumsumOpenInternal(
   inReal: Float64Array,
   startIdx: number,
 ): CumsumStream {
-  const sp = CumsumStream.of(core);
+  const sp = CumsumStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

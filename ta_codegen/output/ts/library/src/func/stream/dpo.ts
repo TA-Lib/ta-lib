@@ -24,8 +24,6 @@ import type { dpo } from '../batch/dpo.ts';
  */
 export class DpoStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   periodTotal: number = 0;
@@ -58,13 +56,11 @@ export class DpoStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): DpoStream {
-    return new DpoStream(core);
+  static of(): DpoStream {
+    return new DpoStream();
   }
 
   /**
@@ -146,12 +142,12 @@ export class DpoStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): DpoStream {
-    const c = new DpoStream(this.core);
+    const c = new DpoStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.periodTotal = this.periodTotal;
     c.smaLookback = this.smaLookback;
@@ -242,6 +238,7 @@ function dpoStepImpl(sp: DpoStream, inReal: number): void {
 
 function dpoOpenImpl(
   sp: DpoStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -250,7 +247,6 @@ function dpoOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let periodTotal = 0;
   let sum = 0;
   let tempReal = 0;
@@ -378,8 +374,8 @@ export function dpoOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): DpoStream {
-  const sp = DpoStream.of(core);
-  const retCode = dpoOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = DpoStream.of();
+  const retCode = dpoOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -402,11 +398,11 @@ export function dpoOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): DpoStream {
-  const sp = DpoStream.of(core);
+  const sp = DpoStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = dpoOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = dpoOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

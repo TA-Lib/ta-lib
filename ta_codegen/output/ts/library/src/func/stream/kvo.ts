@@ -23,14 +23,6 @@ import type { kvo } from '../batch/kvo.ts';
  */
 export class KvoStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInFastPeriod: number = 0;
-  /** @internal */
-  optInSlowPeriod: number = 0;
-  /** @internal */
-  optInSignalPeriod: number = 0;
-  /** @internal */
   kFast: number = 0;
   /** @internal */
   kSlow: number = 0;
@@ -65,13 +57,11 @@ export class KvoStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): KvoStream {
-    return new KvoStream(core);
+  static of(): KvoStream {
+    return new KvoStream();
   }
 
   /**
@@ -266,15 +256,12 @@ export class KvoStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): KvoStream {
-    const c = new KvoStream(this.core);
-    c.optInFastPeriod = this.optInFastPeriod;
-    c.optInSlowPeriod = this.optInSlowPeriod;
-    c.optInSignalPeriod = this.optInSignalPeriod;
+    const c = new KvoStream();
     c.kFast = this.kFast;
     c.kSlow = this.kSlow;
     c.kSignal = this.kSignal;
@@ -389,6 +376,7 @@ function kvoStepImpl(sp: KvoStream, inHigh: number, inLow: number, inClose: numb
 
 function kvoOpenImpl(
   sp: KvoStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -403,7 +391,6 @@ function kvoOpenImpl(
   outKVOSignal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let kFast = 0;
   let kSlow = 0;
   let kSignal = 0;
@@ -686,9 +673,6 @@ function kvoOpenImpl(
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
-  sp.optInFastPeriod = optInFastPeriod;
-  sp.optInSlowPeriod = optInSlowPeriod;
-  sp.optInSignalPeriod = optInSignalPeriod;
   sp.kFast = kFast;
   sp.kSlow = kSlow;
   sp.kSignal = kSignal;
@@ -723,8 +707,8 @@ export function kvoOpenAndFillInternal(
   outKVO: Float64Array,
   outKVOSignal: Float64Array,
 ): KvoStream {
-  const sp = KvoStream.of(core);
-  const retCode = kvoOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outKVO, outKVOSignal, 1);
+  const sp = KvoStream.of();
+  const retCode = kvoOpenImpl(sp, core, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outKVO, outKVOSignal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -751,12 +735,12 @@ export function kvoOpenInternal(
   optInSlowPeriod: number,
   optInSignalPeriod: number,
 ): KvoStream {
-  const sp = KvoStream.of(core);
+  const sp = KvoStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outKVO = new Float64Array(1);
   const sink_outKVOSignal = new Float64Array(1);
-  const retCode = kvoOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, sink_outKVO, sink_outKVOSignal, 0);
+  const retCode = kvoOpenImpl(sp, core, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, sink_outKVO, sink_outKVOSignal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

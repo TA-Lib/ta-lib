@@ -23,8 +23,6 @@ import type { cdlcounterattack } from '../batch/cdlcounterattack.ts';
  */
 export class CdlcounterattackStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   EqualPeriodTotal: number = 0;
   /** @internal */
   BodyLongPeriodTotal: Float64Array = new Float64Array(2);
@@ -73,13 +71,11 @@ export class CdlcounterattackStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlcounterattackStream {
-    return new CdlcounterattackStream(core);
+  static of(): CdlcounterattackStream {
+    return new CdlcounterattackStream();
   }
 
   /**
@@ -176,12 +172,12 @@ export class CdlcounterattackStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlcounterattackStream {
-    const c = new CdlcounterattackStream(this.core);
+    const c = new CdlcounterattackStream();
     c.EqualPeriodTotal = this.EqualPeriodTotal;
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal.slice();
     c.BodyLongPeriodTotalRange1 = this.BodyLongPeriodTotalRange1;
@@ -262,6 +258,7 @@ function cdlcounterattackStepImpl(sp: CdlcounterattackStream, inOpen: number, in
 
 function cdlcounterattackOpenImpl(
   sp: CdlcounterattackStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -272,7 +269,6 @@ function cdlcounterattackOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let EqualPeriodTotal = 0;
   const BodyLongPeriodTotal = new Float64Array(2);
   let BodyLongPeriodTotalRange0 = 0;
@@ -421,6 +417,7 @@ function cdlcounterattackOpenImpl(
 
 function cdlcounterattackOpenSinkFrame(
   sp: CdlcounterattackStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -430,7 +427,6 @@ function cdlcounterattackOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let EqualPeriodTotal = 0;
   const BodyLongPeriodTotal = new Float64Array(2);
   let BodyLongPeriodTotalRange0 = 0;
@@ -605,8 +601,8 @@ export function cdlcounterattackOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlcounterattackStream {
-  const sp = CdlcounterattackStream.of(core);
-  const retCode = cdlcounterattackOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlcounterattackStream.of();
+  const retCode = cdlcounterattackOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -627,11 +623,11 @@ export function cdlcounterattackOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlcounterattackStream {
-  const sp = CdlcounterattackStream.of(core);
+  const sp = CdlcounterattackStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlcounterattackOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlcounterattackOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

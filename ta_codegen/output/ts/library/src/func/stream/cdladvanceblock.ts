@@ -23,8 +23,6 @@ import type { cdladvanceblock } from '../batch/cdladvanceblock.ts';
  */
 export class CdladvanceblockStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   ShadowShortPeriodTotal: Float64Array = new Float64Array(3);
   /** @internal */
   ShadowLongPeriodTotal: Float64Array = new Float64Array(2);
@@ -143,13 +141,11 @@ export class CdladvanceblockStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdladvanceblockStream {
-    return new CdladvanceblockStream(core);
+  static of(): CdladvanceblockStream {
+    return new CdladvanceblockStream();
   }
 
   /**
@@ -270,12 +266,12 @@ export class CdladvanceblockStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdladvanceblockStream {
-    const c = new CdladvanceblockStream(this.core);
+    const c = new CdladvanceblockStream();
     c.ShadowShortPeriodTotal = this.ShadowShortPeriodTotal.slice();
     c.ShadowLongPeriodTotal = this.ShadowLongPeriodTotal.slice();
     c.NearPeriodTotal = this.NearPeriodTotal.slice();
@@ -467,6 +463,7 @@ function cdladvanceblockStepImpl(sp: CdladvanceblockStream, inOpen: number, inHi
 
 function cdladvanceblockOpenImpl(
   sp: CdladvanceblockStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -477,7 +474,6 @@ function cdladvanceblockOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   const ShadowShortPeriodTotal = new Float64Array(3);
   const ShadowLongPeriodTotal = new Float64Array(2);
   const NearPeriodTotal = new Float64Array(3);
@@ -800,6 +796,7 @@ function cdladvanceblockOpenImpl(
 
 function cdladvanceblockOpenSinkFrame(
   sp: CdladvanceblockStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -809,7 +806,6 @@ function cdladvanceblockOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   const ShadowShortPeriodTotal = new Float64Array(3);
   const ShadowLongPeriodTotal = new Float64Array(2);
   const NearPeriodTotal = new Float64Array(3);
@@ -1182,8 +1178,8 @@ export function cdladvanceblockOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdladvanceblockStream {
-  const sp = CdladvanceblockStream.of(core);
-  const retCode = cdladvanceblockOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdladvanceblockStream.of();
+  const retCode = cdladvanceblockOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -1204,11 +1200,11 @@ export function cdladvanceblockOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdladvanceblockStream {
-  const sp = CdladvanceblockStream.of(core);
+  const sp = CdladvanceblockStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdladvanceblockOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdladvanceblockOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

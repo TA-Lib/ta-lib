@@ -26,14 +26,6 @@ import type { crsi } from '../batch/crsi.ts';
  */
 export class CrsiStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
-  optInStreakPeriod: number = 0;
-  /** @internal */
-  optInRankPeriod: number = 0;
-  /** @internal */
   prevClose: number = 0;
   /** @internal */
   streak: number = 0;
@@ -52,13 +44,11 @@ export class CrsiStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CrsiStream {
-    return new CrsiStream(core);
+  static of(): CrsiStream {
+    return new CrsiStream();
   }
 
   /**
@@ -149,15 +139,12 @@ export class CrsiStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CrsiStream {
-    const c = new CrsiStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
-    c.optInStreakPeriod = this.optInStreakPeriod;
-    c.optInRankPeriod = this.optInRankPeriod;
+    const c = new CrsiStream();
     c.prevClose = this.prevClose;
     c.streak = this.streak;
     c.cur_outReal = this.cur_outReal;
@@ -197,6 +184,7 @@ function crsiStepImpl(sp: CrsiStream, inReal: number): void {
 
 function crsiOpenImpl(
   sp: CrsiStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -207,7 +195,6 @@ function crsiOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let tempRSI!: Float64Array;
   let tempStreak!: Float64Array;
   let tempStreakRSI!: Float64Array;
@@ -302,9 +289,6 @@ function crsiOpenImpl(
   if (outNBElement.value < 1) {
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  sp.optInTimePeriod = optInTimePeriod;
-  sp.optInStreakPeriod = optInStreakPeriod;
-  sp.optInRankPeriod = optInRankPeriod;
   sp.prevClose = prevClose;
   sp.streak = streak;
   sp.sub0 = sub0;
@@ -327,8 +311,8 @@ export function crsiOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): CrsiStream {
-  const sp = CrsiStream.of(core);
-  const retCode = crsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInStreakPeriod, optInRankPeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = CrsiStream.of();
+  const retCode = crsiOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInStreakPeriod, optInRankPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -352,11 +336,11 @@ export function crsiOpenInternal(
   optInStreakPeriod: number,
   optInRankPeriod: number,
 ): CrsiStream {
-  const sp = CrsiStream.of(core);
+  const sp = CrsiStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = crsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInStreakPeriod, optInRankPeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = crsiOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInStreakPeriod, optInRankPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

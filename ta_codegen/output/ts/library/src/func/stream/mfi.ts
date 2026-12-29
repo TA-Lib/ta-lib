@@ -22,8 +22,6 @@ import type { mfi } from '../batch/mfi.ts';
  */
 export class MfiStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   posSumMF: number = 0;
@@ -48,13 +46,11 @@ export class MfiStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MfiStream {
-    return new MfiStream(core);
+  static of(): MfiStream {
+    return new MfiStream();
   }
 
   /**
@@ -173,12 +169,12 @@ export class MfiStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MfiStream {
-    const c = new MfiStream(this.core);
+    const c = new MfiStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.posSumMF = this.posSumMF;
     c.negSumMF = this.negSumMF;
@@ -459,7 +455,7 @@ export function mfiOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): MfiStream {
-  const sp = MfiStream.of(core);
+  const sp = MfiStream.of();
   const retCode = mfiOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -485,7 +481,7 @@ export function mfiOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): MfiStream {
-  const sp = MfiStream.of(core);
+  const sp = MfiStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

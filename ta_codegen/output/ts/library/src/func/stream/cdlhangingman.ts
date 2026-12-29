@@ -23,8 +23,6 @@ import type { cdlhangingman } from '../batch/cdlhangingman.ts';
  */
 export class CdlhangingmanStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyPeriodTotal: number = 0;
   /** @internal */
   ShadowLongPeriodTotal: number = 0;
@@ -95,13 +93,11 @@ export class CdlhangingmanStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlhangingmanStream {
-    return new CdlhangingmanStream(core);
+  static of(): CdlhangingmanStream {
+    return new CdlhangingmanStream();
   }
 
   /**
@@ -203,12 +199,12 @@ export class CdlhangingmanStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlhangingmanStream {
-    const c = new CdlhangingmanStream(this.core);
+    const c = new CdlhangingmanStream();
     c.BodyPeriodTotal = this.BodyPeriodTotal;
     c.ShadowLongPeriodTotal = this.ShadowLongPeriodTotal;
     c.ShadowVeryShortPeriodTotal = this.ShadowVeryShortPeriodTotal;
@@ -321,6 +317,7 @@ function cdlhangingmanStepImpl(sp: CdlhangingmanStream, inOpen: number, inHigh: 
 
 function cdlhangingmanOpenImpl(
   sp: CdlhangingmanStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -331,7 +328,6 @@ function cdlhangingmanOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyPeriodTotal = 0;
   let ShadowLongPeriodTotal = 0;
   let ShadowVeryShortPeriodTotal = 0;
@@ -524,6 +520,7 @@ function cdlhangingmanOpenImpl(
 
 function cdlhangingmanOpenSinkFrame(
   sp: CdlhangingmanStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -533,7 +530,6 @@ function cdlhangingmanOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyPeriodTotal = 0;
   let ShadowLongPeriodTotal = 0;
   let ShadowVeryShortPeriodTotal = 0;
@@ -751,8 +747,8 @@ export function cdlhangingmanOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlhangingmanStream {
-  const sp = CdlhangingmanStream.of(core);
-  const retCode = cdlhangingmanOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlhangingmanStream.of();
+  const retCode = cdlhangingmanOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -773,11 +769,11 @@ export function cdlhangingmanOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlhangingmanStream {
-  const sp = CdlhangingmanStream.of(core);
+  const sp = CdlhangingmanStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlhangingmanOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlhangingmanOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

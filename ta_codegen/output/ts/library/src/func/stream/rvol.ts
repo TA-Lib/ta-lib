@@ -24,8 +24,6 @@ import type { rvol } from '../batch/rvol.ts';
  */
 export class RvolStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   periodTotal: number = 0;
@@ -56,13 +54,11 @@ export class RvolStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): RvolStream {
-    return new RvolStream(core);
+  static of(): RvolStream {
+    return new RvolStream();
   }
 
   /**
@@ -146,12 +142,12 @@ export class RvolStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): RvolStream {
-    const c = new RvolStream(this.core);
+    const c = new RvolStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.periodTotal = this.periodTotal;
     c.trailingVolume = this.trailingVolume;
@@ -409,7 +405,7 @@ export function rvolOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): RvolStream {
-  const sp = RvolStream.of(core);
+  const sp = RvolStream.of();
   const retCode = rvolOpenImpl(sp, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -433,7 +429,7 @@ export function rvolOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): RvolStream {
-  const sp = RvolStream.of(core);
+  const sp = RvolStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

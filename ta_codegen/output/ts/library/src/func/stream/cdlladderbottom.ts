@@ -23,8 +23,6 @@ import type { cdlladderbottom } from '../batch/cdlladderbottom.ts';
  */
 export class CdlladderbottomStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   ShadowVeryShortPeriodTotal: number = 0;
   /** @internal */
   lag1_inOpen: number = 0;
@@ -67,13 +65,11 @@ export class CdlladderbottomStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlladderbottomStream {
-    return new CdlladderbottomStream(core);
+  static of(): CdlladderbottomStream {
+    return new CdlladderbottomStream();
   }
 
   /**
@@ -172,12 +168,12 @@ export class CdlladderbottomStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlladderbottomStream {
-    const c = new CdlladderbottomStream(this.core);
+    const c = new CdlladderbottomStream();
     c.ShadowVeryShortPeriodTotal = this.ShadowVeryShortPeriodTotal;
     c.lag1_inOpen = this.lag1_inOpen;
     c.lag2_inOpen = this.lag2_inOpen;
@@ -248,6 +244,7 @@ function cdlladderbottomStepImpl(sp: CdlladderbottomStream, inOpen: number, inHi
 
 function cdlladderbottomOpenImpl(
   sp: CdlladderbottomStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -258,7 +255,6 @@ function cdlladderbottomOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let ShadowVeryShortPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -376,6 +372,7 @@ function cdlladderbottomOpenImpl(
 
 function cdlladderbottomOpenSinkFrame(
   sp: CdlladderbottomStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -385,7 +382,6 @@ function cdlladderbottomOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let ShadowVeryShortPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -522,8 +518,8 @@ export function cdlladderbottomOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlladderbottomStream {
-  const sp = CdlladderbottomStream.of(core);
-  const retCode = cdlladderbottomOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlladderbottomStream.of();
+  const retCode = cdlladderbottomOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -544,11 +540,11 @@ export function cdlladderbottomOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlladderbottomStream {
-  const sp = CdlladderbottomStream.of(core);
+  const sp = CdlladderbottomStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlladderbottomOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlladderbottomOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

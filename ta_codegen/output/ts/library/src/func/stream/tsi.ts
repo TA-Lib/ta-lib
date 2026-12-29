@@ -25,12 +25,6 @@ import type { tsi } from '../batch/tsi.ts';
  */
 export class TsiStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInFirstPeriod: number = 0;
-  /** @internal */
-  optInSecondPeriod: number = 0;
-  /** @internal */
   betaFirst: number = 0;
   /** @internal */
   betaSecond: number = 0;
@@ -51,13 +45,11 @@ export class TsiStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): TsiStream {
-    return new TsiStream(core);
+  static of(): TsiStream {
+    return new TsiStream();
   }
 
   /**
@@ -208,14 +200,12 @@ export class TsiStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): TsiStream {
-    const c = new TsiStream(this.core);
-    c.optInFirstPeriod = this.optInFirstPeriod;
-    c.optInSecondPeriod = this.optInSecondPeriod;
+    const c = new TsiStream();
     c.betaFirst = this.betaFirst;
     c.betaSecond = this.betaSecond;
     c.emaFirstNum = this.emaFirstNum;
@@ -308,6 +298,7 @@ function tsiStepImpl(sp: TsiStream, inReal: number): void {
 
 function tsiOpenImpl(
   sp: TsiStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInFirstPeriod: number,
@@ -317,7 +308,6 @@ function tsiOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let kFirst = 0;
   let kSecond = 0;
   let betaFirst = 0;
@@ -687,8 +677,6 @@ function tsiOpenImpl(
     today = today + 1;
   }
   outNBElement.value = outIdx;
-  sp.optInFirstPeriod = optInFirstPeriod;
-  sp.optInSecondPeriod = optInSecondPeriod;
   sp.betaFirst = betaFirst;
   sp.betaSecond = betaSecond;
   sp.emaFirstNum = emaFirstNum;
@@ -711,8 +699,8 @@ export function tsiOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): TsiStream {
-  const sp = TsiStream.of(core);
-  const retCode = tsiOpenImpl(sp, inReal, startIdx, optInFirstPeriod, optInSecondPeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = TsiStream.of();
+  const retCode = tsiOpenImpl(sp, core, inReal, startIdx, optInFirstPeriod, optInSecondPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -735,11 +723,11 @@ export function tsiOpenInternal(
   optInFirstPeriod: number,
   optInSecondPeriod: number,
 ): TsiStream {
-  const sp = TsiStream.of(core);
+  const sp = TsiStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = tsiOpenImpl(sp, inReal, startIdx, optInFirstPeriod, optInSecondPeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = tsiOpenImpl(sp, core, inReal, startIdx, optInFirstPeriod, optInSecondPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

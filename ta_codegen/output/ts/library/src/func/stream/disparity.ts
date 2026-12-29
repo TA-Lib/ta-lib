@@ -25,12 +25,6 @@ import type { disparity } from '../batch/disparity.ts';
  */
 export class DisparityStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
-  optInMAType: number = 0;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   lookback: number = 0;
@@ -45,13 +39,11 @@ export class DisparityStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): DisparityStream {
-    return new DisparityStream(core);
+  static of(): DisparityStream {
+    return new DisparityStream();
   }
 
   /**
@@ -142,14 +134,12 @@ export class DisparityStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): DisparityStream {
-    const c = new DisparityStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
-    c.optInMAType = this.optInMAType;
+    const c = new DisparityStream();
     c.cur_outReal = this.cur_outReal;
     c.lookback = this.lookback;
     c.windowed = this.windowed;
@@ -188,6 +178,7 @@ function disparityStepImpl(sp: DisparityStream, inReal: number): void {
 
 function disparityOpenImpl(
   sp: DisparityStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -197,7 +188,6 @@ function disparityOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let tempBuffer!: Float64Array;
   let x = 0;
   let average = 0;
@@ -268,8 +258,6 @@ function disparityOpenImpl(
   if (outNBElement.value < 1) {
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  sp.optInTimePeriod = optInTimePeriod;
-  sp.optInMAType = optInMAType;
   sp.sub0 = sub0;
   sp.lookback = lookback;
   sp.windowed = windowed;
@@ -289,8 +277,8 @@ export function disparityOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): DisparityStream {
-  const sp = DisparityStream.of(core);
-  const retCode = disparityOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal, 1);
+  const sp = DisparityStream.of();
+  const retCode = disparityOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -313,11 +301,11 @@ export function disparityOpenInternal(
   optInTimePeriod: number,
   optInMAType: number,
 ): DisparityStream {
-  const sp = DisparityStream.of(core);
+  const sp = DisparityStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = disparityOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = disparityOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

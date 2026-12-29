@@ -23,8 +23,6 @@ import type { cdlunique3river } from '../batch/cdlunique3river.ts';
  */
 export class Cdlunique3riverStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyShortPeriodTotal: number = 0;
   /** @internal */
   BodyLongPeriodTotal: number = 0;
@@ -75,13 +73,11 @@ export class Cdlunique3riverStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): Cdlunique3riverStream {
-    return new Cdlunique3riverStream(core);
+  static of(): Cdlunique3riverStream {
+    return new Cdlunique3riverStream();
   }
 
   /**
@@ -182,12 +178,12 @@ export class Cdlunique3riverStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): Cdlunique3riverStream {
-    const c = new Cdlunique3riverStream(this.core);
+    const c = new Cdlunique3riverStream();
     c.BodyShortPeriodTotal = this.BodyShortPeriodTotal;
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
     c.lag1_inOpen = this.lag1_inOpen;
@@ -273,6 +269,7 @@ function cdlunique3riverStepImpl(sp: Cdlunique3riverStream, inOpen: number, inHi
 
 function cdlunique3riverOpenImpl(
   sp: Cdlunique3riverStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -283,7 +280,6 @@ function cdlunique3riverOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyShortPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let i = 0;
@@ -425,6 +421,7 @@ function cdlunique3riverOpenImpl(
 
 function cdlunique3riverOpenSinkFrame(
   sp: Cdlunique3riverStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -434,7 +431,6 @@ function cdlunique3riverOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyShortPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let i = 0;
@@ -597,8 +593,8 @@ export function cdlunique3riverOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): Cdlunique3riverStream {
-  const sp = Cdlunique3riverStream.of(core);
-  const retCode = cdlunique3riverOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = Cdlunique3riverStream.of();
+  const retCode = cdlunique3riverOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -619,11 +615,11 @@ export function cdlunique3riverOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): Cdlunique3riverStream {
-  const sp = Cdlunique3riverStream.of(core);
+  const sp = Cdlunique3riverStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlunique3riverOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlunique3riverOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

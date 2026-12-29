@@ -25,8 +25,6 @@ import type { macdfix } from '../batch/macdfix.ts';
  */
 export class MacdfixStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInSignalPeriod: number = 0;
   /** @internal */
   prevFast: number = 0;
@@ -61,13 +59,11 @@ export class MacdfixStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MacdfixStream {
-    return new MacdfixStream(core);
+  static of(): MacdfixStream {
+    return new MacdfixStream();
   }
 
   /**
@@ -241,12 +237,12 @@ export class MacdfixStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MacdfixStream {
-    const c = new MacdfixStream(this.core);
+    const c = new MacdfixStream();
     c.optInSignalPeriod = this.optInSignalPeriod;
     c.prevFast = this.prevFast;
     c.prevSlow = this.prevSlow;
@@ -422,6 +418,7 @@ function macdfixStepImpl(sp: MacdfixStream, inReal: number): void {
 
 function macdfixOpenImpl(
   sp: MacdfixStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInSignalPeriod: number,
@@ -432,7 +429,6 @@ function macdfixOpenImpl(
   outMACDHist: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let prevFast = 0;
   let prevSlow = 0;
   let prevSignal = 0;
@@ -822,8 +818,8 @@ export function macdfixOpenAndFillInternal(
   outMACDSignal: Float64Array,
   outMACDHist: Float64Array,
 ): MacdfixStream {
-  const sp = MacdfixStream.of(core);
-  const retCode = macdfixOpenImpl(sp, inReal, startIdx, optInSignalPeriod, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist, 1);
+  const sp = MacdfixStream.of();
+  const retCode = macdfixOpenImpl(sp, core, inReal, startIdx, optInSignalPeriod, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInSignalPeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
@@ -846,13 +842,13 @@ export function macdfixOpenInternal(
   startIdx: number,
   optInSignalPeriod: number,
 ): MacdfixStream {
-  const sp = MacdfixStream.of(core);
+  const sp = MacdfixStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outMACD = new Float64Array(1);
   const sink_outMACDSignal = new Float64Array(1);
   const sink_outMACDHist = new Float64Array(1);
-  const retCode = macdfixOpenImpl(sp, inReal, startIdx, optInSignalPeriod, outBegIdx, outNBElement, sink_outMACD, sink_outMACDSignal, sink_outMACDHist, 0);
+  const retCode = macdfixOpenImpl(sp, core, inReal, startIdx, optInSignalPeriod, outBegIdx, outNBElement, sink_outMACD, sink_outMACDSignal, sink_outMACDHist, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInSignalPeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;

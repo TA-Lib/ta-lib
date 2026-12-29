@@ -22,8 +22,6 @@ import type { zscore } from '../batch/zscore.ts';
  */
 export class ZscoreStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   shift: number = 0;
@@ -58,13 +56,11 @@ export class ZscoreStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): ZscoreStream {
-    return new ZscoreStream(core);
+  static of(): ZscoreStream {
+    return new ZscoreStream();
   }
 
   /**
@@ -242,12 +238,12 @@ export class ZscoreStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): ZscoreStream {
-    const c = new ZscoreStream(this.core);
+    const c = new ZscoreStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.shift = this.shift;
     c.periodTotal1 = this.periodTotal1;
@@ -880,7 +876,7 @@ export function zscoreOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): ZscoreStream {
-  const sp = ZscoreStream.of(core);
+  const sp = ZscoreStream.of();
   const retCode = zscoreOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -903,7 +899,7 @@ export function zscoreOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): ZscoreStream {
-  const sp = ZscoreStream.of(core);
+  const sp = ZscoreStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

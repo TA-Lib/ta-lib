@@ -25,8 +25,6 @@ import type { accbands } from '../batch/accbands.ts';
  */
 export class AccbandsStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   periodTotalUpper: number = 0;
@@ -71,13 +69,11 @@ export class AccbandsStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): AccbandsStream {
-    return new AccbandsStream(core);
+  static of(): AccbandsStream {
+    return new AccbandsStream();
   }
 
   /**
@@ -237,12 +233,12 @@ export class AccbandsStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): AccbandsStream {
-    const c = new AccbandsStream(this.core);
+    const c = new AccbandsStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.periodTotalUpper = this.periodTotalUpper;
     c.periodTotalMiddle = this.periodTotalMiddle;
@@ -551,6 +547,7 @@ function accbandsStepImpl(sp: AccbandsStream, inHigh: number, inLow: number, inC
 
 function accbandsOpenImpl(
   sp: AccbandsStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -563,7 +560,6 @@ function accbandsOpenImpl(
   outRealLowerBand: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let periodTotalUpper = 0;
   let periodTotalMiddle = 0;
   let periodTotalLower = 0;
@@ -808,8 +804,8 @@ export function accbandsOpenAndFillInternal(
   outRealMiddleBand: Float64Array,
   outRealLowerBand: Float64Array,
 ): AccbandsStream {
-  const sp = AccbandsStream.of(core);
-  const retCode = accbandsOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
+  const sp = AccbandsStream.of();
+  const retCode = accbandsOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -834,13 +830,13 @@ export function accbandsOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): AccbandsStream {
-  const sp = AccbandsStream.of(core);
+  const sp = AccbandsStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outRealUpperBand = new Float64Array(1);
   const sink_outRealMiddleBand = new Float64Array(1);
   const sink_outRealLowerBand = new Float64Array(1);
-  const retCode = accbandsOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outRealUpperBand, sink_outRealMiddleBand, sink_outRealLowerBand, 0);
+  const retCode = accbandsOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outRealUpperBand, sink_outRealMiddleBand, sink_outRealLowerBand, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

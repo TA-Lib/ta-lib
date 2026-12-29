@@ -22,13 +22,9 @@ import type { sortino } from '../batch/sortino.ts';
  */
 export class SortinoStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   optInMAR: number = 0;
-  /** @internal */
-  optInAnnualization: number = 0;
   /** @internal */
   periodTotal: number = 0;
   /** @internal */
@@ -70,13 +66,11 @@ export class SortinoStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SortinoStream {
-    return new SortinoStream(core);
+  static of(): SortinoStream {
+    return new SortinoStream();
   }
 
   /**
@@ -274,15 +268,14 @@ export class SortinoStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SortinoStream {
-    const c = new SortinoStream(this.core);
+    const c = new SortinoStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.optInMAR = this.optInMAR;
-    c.optInAnnualization = this.optInAnnualization;
     c.periodTotal = this.periodTotal;
     c.downTotal = this.downTotal;
     c.absTotal = this.absTotal;
@@ -658,7 +651,6 @@ function sortinoOpenImpl(
   }
   sp.optInTimePeriod = optInTimePeriod;
   sp.optInMAR = optInMAR;
-  sp.optInAnnualization = optInAnnualization;
   sp.periodTotal = periodTotal;
   sp.downTotal = downTotal;
   sp.absTotal = absTotal;
@@ -1015,7 +1007,6 @@ function sortinoOpenSinkFrame(
   }
   sp.optInTimePeriod = optInTimePeriod;
   sp.optInMAR = optInMAR;
-  sp.optInAnnualization = optInAnnualization;
   sp.periodTotal = periodTotal;
   sp.downTotal = downTotal;
   sp.absTotal = absTotal;
@@ -1049,7 +1040,7 @@ export function sortinoOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): SortinoStream {
-  const sp = SortinoStream.of(core);
+  const sp = SortinoStream.of();
   const retCode = sortinoOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAR, optInAnnualization, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -1074,7 +1065,7 @@ export function sortinoOpenInternal(
   optInMAR: number,
   optInAnnualization: number,
 ): SortinoStream {
-  const sp = SortinoStream.of(core);
+  const sp = SortinoStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

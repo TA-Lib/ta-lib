@@ -22,21 +22,17 @@ import type { sinh } from '../batch/sinh.ts';
  */
 export class SinhStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SinhStream {
-    return new SinhStream(core);
+  static of(): SinhStream {
+    return new SinhStream();
   }
 
   /**
@@ -108,12 +104,12 @@ export class SinhStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SinhStream {
-    const c = new SinhStream(this.core);
+    const c = new SinhStream();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -164,7 +160,7 @@ export function sinhOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): SinhStream {
-  const sp = SinhStream.of(core);
+  const sp = SinhStream.of();
   const retCode = sinhOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -183,7 +179,7 @@ export function sinhOpenInternal(
   inReal: Float64Array,
   startIdx: number,
 ): SinhStream {
-  const sp = SinhStream.of(core);
+  const sp = SinhStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

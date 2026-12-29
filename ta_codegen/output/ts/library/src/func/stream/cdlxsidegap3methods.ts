@@ -23,8 +23,6 @@ import type { cdlxsidegap3methods } from '../batch/cdlxsidegap3methods.ts';
  */
 export class Cdlxsidegap3methodsStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   lag1_inOpen: number = 0;
   /** @internal */
   lag2_inOpen: number = 0;
@@ -39,13 +37,11 @@ export class Cdlxsidegap3methodsStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): Cdlxsidegap3methodsStream {
-    return new Cdlxsidegap3methodsStream(core);
+  static of(): Cdlxsidegap3methodsStream {
+    return new Cdlxsidegap3methodsStream();
   }
 
   /**
@@ -139,12 +135,12 @@ export class Cdlxsidegap3methodsStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): Cdlxsidegap3methodsStream {
-    const c = new Cdlxsidegap3methodsStream(this.core);
+    const c = new Cdlxsidegap3methodsStream();
     c.lag1_inOpen = this.lag1_inOpen;
     c.lag2_inOpen = this.lag2_inOpen;
     c.lag1_inClose = this.lag1_inClose;
@@ -183,6 +179,7 @@ function cdlxsidegap3methodsStepImpl(sp: Cdlxsidegap3methodsStream, inOpen: numb
 
 function cdlxsidegap3methodsOpenImpl(
   sp: Cdlxsidegap3methodsStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -193,7 +190,6 @@ function cdlxsidegap3methodsOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
@@ -271,6 +267,7 @@ function cdlxsidegap3methodsOpenImpl(
 
 function cdlxsidegap3methodsOpenSinkFrame(
   sp: Cdlxsidegap3methodsStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -280,7 +277,6 @@ function cdlxsidegap3methodsOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
@@ -375,8 +371,8 @@ export function cdlxsidegap3methodsOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): Cdlxsidegap3methodsStream {
-  const sp = Cdlxsidegap3methodsStream.of(core);
-  const retCode = cdlxsidegap3methodsOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = Cdlxsidegap3methodsStream.of();
+  const retCode = cdlxsidegap3methodsOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -397,11 +393,11 @@ export function cdlxsidegap3methodsOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): Cdlxsidegap3methodsStream {
-  const sp = Cdlxsidegap3methodsStream.of(core);
+  const sp = Cdlxsidegap3methodsStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlxsidegap3methodsOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlxsidegap3methodsOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

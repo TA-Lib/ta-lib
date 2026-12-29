@@ -26,15 +26,9 @@ import type { bbw } from '../batch/bbw.ts';
  */
 export class BbwStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   optInNbDevUp: number = 0;
   /** @internal */
   optInNbDevDn: number = 0;
-  /** @internal */
-  optInMAType: number = 0;
   /** @internal */
   cur_outReal: number = 0;
   /** @internal */
@@ -46,13 +40,11 @@ export class BbwStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): BbwStream {
-    return new BbwStream(core);
+  static of(): BbwStream {
+    return new BbwStream();
   }
 
   /**
@@ -151,16 +143,14 @@ export class BbwStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): BbwStream {
-    const c = new BbwStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new BbwStream();
     c.optInNbDevUp = this.optInNbDevUp;
     c.optInNbDevDn = this.optInNbDevDn;
-    c.optInMAType = this.optInMAType;
     c.cur_outReal = this.cur_outReal;
     c.sub0 = this.sub0.clone();
     c.sub1 = this.sub1.clone();
@@ -204,6 +194,7 @@ function bbwStepImpl(sp: BbwStream, inReal: number): void {
 
 function bbwOpenImpl(
   sp: BbwStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -215,7 +206,6 @@ function bbwOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   const maBegIdx = new MInteger();
   const maNbElement = new MInteger();
@@ -299,10 +289,8 @@ function bbwOpenImpl(
   if (outNBElement.value < 1) {
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.optInNbDevUp = optInNbDevUp;
   sp.optInNbDevDn = optInNbDevDn;
-  sp.optInMAType = optInMAType;
   sp.sub0 = sub0;
   sp.sub1 = sub1;
   sp.cur_outReal = sc_outReal[outNBElement.value - 1];
@@ -322,8 +310,8 @@ export function bbwOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): BbwStream {
-  const sp = BbwStream.of(core);
-  const retCode = bbwOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outReal, 1);
+  const sp = BbwStream.of();
+  const retCode = bbwOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -348,11 +336,11 @@ export function bbwOpenInternal(
   optInNbDevDn: number,
   optInMAType: number,
 ): BbwStream {
-  const sp = BbwStream.of(core);
+  const sp = BbwStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = bbwOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = bbwOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

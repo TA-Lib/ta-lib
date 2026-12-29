@@ -23,8 +23,6 @@ import type { cdlkickingbylength } from '../batch/cdlkickingbylength.ts';
  */
 export class CdlkickingbylengthStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   ShadowVeryShortPeriodTotal: Float64Array = new Float64Array(2);
   /** @internal */
   BodyLongPeriodTotal: Float64Array = new Float64Array(2);
@@ -75,13 +73,11 @@ export class CdlkickingbylengthStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlkickingbylengthStream {
-    return new CdlkickingbylengthStream(core);
+  static of(): CdlkickingbylengthStream {
+    return new CdlkickingbylengthStream();
   }
 
   /**
@@ -184,12 +180,12 @@ export class CdlkickingbylengthStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlkickingbylengthStream {
-    const c = new CdlkickingbylengthStream(this.core);
+    const c = new CdlkickingbylengthStream();
     c.ShadowVeryShortPeriodTotal = this.ShadowVeryShortPeriodTotal.slice();
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal.slice();
     c.BodyLongPeriodTotalRange1 = this.BodyLongPeriodTotalRange1;
@@ -287,6 +283,7 @@ function cdlkickingbylengthStepImpl(sp: CdlkickingbylengthStream, inOpen: number
 
 function cdlkickingbylengthOpenImpl(
   sp: CdlkickingbylengthStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -297,7 +294,6 @@ function cdlkickingbylengthOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   const ShadowVeryShortPeriodTotal = new Float64Array(2);
   const BodyLongPeriodTotal = new Float64Array(2);
   let BodyLongPeriodTotalRange0 = 0;
@@ -466,6 +462,7 @@ function cdlkickingbylengthOpenImpl(
 
 function cdlkickingbylengthOpenSinkFrame(
   sp: CdlkickingbylengthStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -475,7 +472,6 @@ function cdlkickingbylengthOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   const ShadowVeryShortPeriodTotal = new Float64Array(2);
   const BodyLongPeriodTotal = new Float64Array(2);
   let BodyLongPeriodTotalRange0 = 0;
@@ -675,8 +671,8 @@ export function cdlkickingbylengthOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlkickingbylengthStream {
-  const sp = CdlkickingbylengthStream.of(core);
-  const retCode = cdlkickingbylengthOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlkickingbylengthStream.of();
+  const retCode = cdlkickingbylengthOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -697,11 +693,11 @@ export function cdlkickingbylengthOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlkickingbylengthStream {
-  const sp = CdlkickingbylengthStream.of(core);
+  const sp = CdlkickingbylengthStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlkickingbylengthOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlkickingbylengthOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

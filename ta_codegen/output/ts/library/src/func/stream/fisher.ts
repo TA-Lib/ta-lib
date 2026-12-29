@@ -25,10 +25,6 @@ import type { fisher } from '../batch/fisher.ts';
  */
 export class FisherStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   highest: number = 0;
   /** @internal */
   lowest: number = 0;
@@ -61,13 +57,11 @@ export class FisherStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): FisherStream {
-    return new FisherStream(core);
+  static of(): FisherStream {
+    return new FisherStream();
   }
 
   /**
@@ -291,13 +285,12 @@ export class FisherStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): FisherStream {
-    const c = new FisherStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new FisherStream();
     c.highest = this.highest;
     c.lowest = this.lowest;
     c.smoothed = this.smoothed;
@@ -426,6 +419,7 @@ function fisherStepImpl(sp: FisherStream, inHigh: number, inLow: number): void {
 
 function fisherOpenImpl(
   sp: FisherStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   startIdx: number,
@@ -436,7 +430,6 @@ function fisherOpenImpl(
   outTrigger: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let price = 0;
   let highest = 0;
   let lowest = 0;
@@ -612,7 +605,6 @@ function fisherOpenImpl(
     capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
     capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.highest = highest;
   sp.lowest = lowest;
   sp.smoothed = smoothed;
@@ -642,8 +634,8 @@ export function fisherOpenAndFillInternal(
   outFisher: Float64Array,
   outTrigger: Float64Array,
 ): FisherStream {
-  const sp = FisherStream.of(core);
-  const retCode = fisherOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outFisher, outTrigger, 1);
+  const sp = FisherStream.of();
+  const retCode = fisherOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outFisher, outTrigger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -666,12 +658,12 @@ export function fisherOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): FisherStream {
-  const sp = FisherStream.of(core);
+  const sp = FisherStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outFisher = new Float64Array(1);
   const sink_outTrigger = new Float64Array(1);
-  const retCode = fisherOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outFisher, sink_outTrigger, 0);
+  const retCode = fisherOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outFisher, sink_outTrigger, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -23,10 +23,6 @@ import type { rvi } from '../batch/rvi.ts';
  */
 export class RviStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   optInStdDevPeriod: number = 0;
   /** @internal */
   shift: number = 0;
@@ -69,13 +65,11 @@ export class RviStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): RviStream {
-    return new RviStream(core);
+  static of(): RviStream {
+    return new RviStream();
   }
 
   /**
@@ -235,13 +229,12 @@ export class RviStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): RviStream {
-    const c = new RviStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new RviStream();
     c.optInStdDevPeriod = this.optInStdDevPeriod;
     c.shift = this.shift;
     c.periodTotal1 = this.periodTotal1;
@@ -348,6 +341,7 @@ function rviStepImpl(sp: RviStream, inReal: number): void {
 
 function rviOpenImpl(
   sp: RviStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -357,7 +351,6 @@ function rviOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let tempReal = 0;
   let shift = 0;
   let periodTotal1 = 0;
@@ -733,7 +726,6 @@ function rviOpenImpl(
   for (let fillJ = historyLen - capX; fillJ < historyLen; fillJ++) {
     capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.optInStdDevPeriod = optInStdDevPeriod;
   sp.shift = shift;
   sp.periodTotal1 = periodTotal1;
@@ -767,8 +759,8 @@ export function rviOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): RviStream {
-  const sp = RviStream.of(core);
-  const retCode = rviOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = RviStream.of();
+  const retCode = rviOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -791,11 +783,11 @@ export function rviOpenInternal(
   optInTimePeriod: number,
   optInStdDevPeriod: number,
 ): RviStream {
-  const sp = RviStream.of(core);
+  const sp = RviStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = rviOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = rviOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

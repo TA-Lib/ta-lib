@@ -22,21 +22,17 @@ import type { tan } from '../batch/tan.ts';
  */
 export class TanStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): TanStream {
-    return new TanStream(core);
+  static of(): TanStream {
+    return new TanStream();
   }
 
   /**
@@ -108,12 +104,12 @@ export class TanStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): TanStream {
-    const c = new TanStream(this.core);
+    const c = new TanStream();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -164,7 +160,7 @@ export function tanOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): TanStream {
-  const sp = TanStream.of(core);
+  const sp = TanStream.of();
   const retCode = tanOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -183,7 +179,7 @@ export function tanOpenInternal(
   inReal: Float64Array,
   startIdx: number,
 ): TanStream {
-  const sp = TanStream.of(core);
+  const sp = TanStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

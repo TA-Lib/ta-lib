@@ -23,8 +23,6 @@ import type { linearreg } from '../batch/linearreg.ts';
  */
 export class LinearregStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   lookbackTotal: number = 0;
@@ -59,13 +57,11 @@ export class LinearregStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): LinearregStream {
-    return new LinearregStream(core);
+  static of(): LinearregStream {
+    return new LinearregStream();
   }
 
   /**
@@ -233,12 +229,12 @@ export class LinearregStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): LinearregStream {
-    const c = new LinearregStream(this.core);
+    const c = new LinearregStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.lookbackTotal = this.lookbackTotal;
     c.trailingIdx = this.trailingIdx;
@@ -356,6 +352,7 @@ function linearregStepImpl(sp: LinearregStream, inReal: number): void {
 
 function linearregOpenImpl(
   sp: LinearregStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -364,7 +361,6 @@ function linearregOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let today = 0;
   let lookbackTotal = 0;
@@ -606,8 +602,8 @@ export function linearregOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): LinearregStream {
-  const sp = LinearregStream.of(core);
-  const retCode = linearregOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = LinearregStream.of();
+  const retCode = linearregOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -629,11 +625,11 @@ export function linearregOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): LinearregStream {
-  const sp = LinearregStream.of(core);
+  const sp = LinearregStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = linearregOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = linearregOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

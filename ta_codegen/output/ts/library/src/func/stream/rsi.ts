@@ -22,8 +22,6 @@ import type { rsi } from '../batch/rsi.ts';
  */
 export class RsiStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   invPeriod: number = 0;
@@ -40,13 +38,11 @@ export class RsiStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): RsiStream {
-    return new RsiStream(core);
+  static of(): RsiStream {
+    return new RsiStream();
   }
 
   /**
@@ -139,12 +135,12 @@ export class RsiStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): RsiStream {
-    const c = new RsiStream(this.core);
+    const c = new RsiStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.invPeriod = this.invPeriod;
     c.prevGain = this.prevGain;
@@ -181,6 +177,7 @@ function rsiStepImpl(sp: RsiStream, inReal: number): void {
 
 function rsiOpenImpl(
   sp: RsiStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -189,7 +186,6 @@ function rsiOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let outIdx = 0;
   let today = 0;
   let lookbackTotal = 0;
@@ -354,8 +350,8 @@ export function rsiOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): RsiStream {
-  const sp = RsiStream.of(core);
-  const retCode = rsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = RsiStream.of();
+  const retCode = rsiOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -377,11 +373,11 @@ export function rsiOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): RsiStream {
-  const sp = RsiStream.of(core);
+  const sp = RsiStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = rsiOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = rsiOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

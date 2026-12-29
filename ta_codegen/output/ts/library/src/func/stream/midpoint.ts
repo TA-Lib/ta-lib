@@ -24,10 +24,6 @@ import type { midpoint } from '../batch/midpoint.ts';
  */
 export class MidpointStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   lowest: number = 0;
   /** @internal */
   highest: number = 0;
@@ -52,13 +48,11 @@ export class MidpointStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MidpointStream {
-    return new MidpointStream(core);
+  static of(): MidpointStream {
+    return new MidpointStream();
   }
 
   /**
@@ -184,13 +178,12 @@ export class MidpointStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MidpointStream {
-    const c = new MidpointStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new MidpointStream();
     c.lowest = this.lowest;
     c.highest = this.highest;
     c.trailingIdx = this.trailingIdx;
@@ -390,7 +383,6 @@ function midpointOpenImpl(
   for (let fillJ = historyLen - capX; fillJ < historyLen; fillJ++) {
     capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.lowest = lowest;
   sp.highest = highest;
   sp.trailingIdx = trailingIdx;
@@ -414,7 +406,7 @@ export function midpointOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): MidpointStream {
-  const sp = MidpointStream.of(core);
+  const sp = MidpointStream.of();
   const retCode = midpointOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -437,7 +429,7 @@ export function midpointOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): MidpointStream {
-  const sp = MidpointStream.of(core);
+  const sp = MidpointStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

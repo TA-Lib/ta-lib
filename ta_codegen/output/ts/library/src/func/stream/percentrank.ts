@@ -22,8 +22,6 @@ import type { percentrank } from '../batch/percentrank.ts';
  */
 export class PercentrankStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   winPos_i: number = 0;
@@ -38,13 +36,11 @@ export class PercentrankStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): PercentrankStream {
-    return new PercentrankStream(core);
+  static of(): PercentrankStream {
+    return new PercentrankStream();
   }
 
   /**
@@ -134,12 +130,12 @@ export class PercentrankStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): PercentrankStream {
-    const c = new PercentrankStream(this.core);
+    const c = new PercentrankStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.winPos_i = this.winPos_i;
     c.winCap_i = this.winCap_i;
@@ -173,6 +169,7 @@ function percentrankStepImpl(sp: PercentrankStream, inReal: number): void {
 
 function percentrankOpenImpl(
   sp: PercentrankStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -181,7 +178,6 @@ function percentrankOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let today = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
@@ -253,8 +249,8 @@ export function percentrankOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): PercentrankStream {
-  const sp = PercentrankStream.of(core);
-  const retCode = percentrankOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = PercentrankStream.of();
+  const retCode = percentrankOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -276,11 +272,11 @@ export function percentrankOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): PercentrankStream {
-  const sp = PercentrankStream.of(core);
+  const sp = PercentrankStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = percentrankOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = percentrankOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

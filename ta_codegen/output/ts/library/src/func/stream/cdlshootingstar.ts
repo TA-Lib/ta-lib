@@ -23,8 +23,6 @@ import type { cdlshootingstar } from '../batch/cdlshootingstar.ts';
  */
 export class CdlshootingstarStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyPeriodTotal: number = 0;
   /** @internal */
   ShadowLongPeriodTotal: number = 0;
@@ -77,13 +75,11 @@ export class CdlshootingstarStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlshootingstarStream {
-    return new CdlshootingstarStream(core);
+  static of(): CdlshootingstarStream {
+    return new CdlshootingstarStream();
   }
 
   /**
@@ -182,12 +178,12 @@ export class CdlshootingstarStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlshootingstarStream {
-    const c = new CdlshootingstarStream(this.core);
+    const c = new CdlshootingstarStream();
     c.BodyPeriodTotal = this.BodyPeriodTotal;
     c.ShadowLongPeriodTotal = this.ShadowLongPeriodTotal;
     c.ShadowVeryShortPeriodTotal = this.ShadowVeryShortPeriodTotal;
@@ -276,6 +272,7 @@ function cdlshootingstarStepImpl(sp: CdlshootingstarStream, inOpen: number, inHi
 
 function cdlshootingstarOpenImpl(
   sp: CdlshootingstarStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -286,7 +283,6 @@ function cdlshootingstarOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyPeriodTotal = 0;
   let ShadowLongPeriodTotal = 0;
   let ShadowVeryShortPeriodTotal = 0;
@@ -446,6 +442,7 @@ function cdlshootingstarOpenImpl(
 
 function cdlshootingstarOpenSinkFrame(
   sp: CdlshootingstarStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -455,7 +452,6 @@ function cdlshootingstarOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyPeriodTotal = 0;
   let ShadowLongPeriodTotal = 0;
   let ShadowVeryShortPeriodTotal = 0;
@@ -638,8 +634,8 @@ export function cdlshootingstarOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlshootingstarStream {
-  const sp = CdlshootingstarStream.of(core);
-  const retCode = cdlshootingstarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlshootingstarStream.of();
+  const retCode = cdlshootingstarOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -660,11 +656,11 @@ export function cdlshootingstarOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlshootingstarStream {
-  const sp = CdlshootingstarStream.of(core);
+  const sp = CdlshootingstarStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlshootingstarOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlshootingstarOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

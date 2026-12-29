@@ -22,8 +22,6 @@ import type { cdlmathold } from '../batch/cdlmathold.ts';
  */
 export class CdlmatholdStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInPenetration: number = 0;
   /** @internal */
   BodyPeriodTotal: Float64Array = new Float64Array(5);
@@ -102,13 +100,11 @@ export class CdlmatholdStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlmatholdStream {
-    return new CdlmatholdStream(core);
+  static of(): CdlmatholdStream {
+    return new CdlmatholdStream();
   }
 
   /**
@@ -214,12 +210,12 @@ export class CdlmatholdStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlmatholdStream {
-    const c = new CdlmatholdStream(this.core);
+    const c = new CdlmatholdStream();
     c.optInPenetration = this.optInPenetration;
     c.BodyPeriodTotal = this.BodyPeriodTotal.slice();
     c.BodyPeriodTotalRange2 = this.BodyPeriodTotalRange2;
@@ -338,6 +334,7 @@ function cdlmatholdStepImpl(sp: CdlmatholdStream, inOpen: number, inHigh: number
 
 function cdlmatholdOpenImpl(
   sp: CdlmatholdStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -349,7 +346,6 @@ function cdlmatholdOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   const BodyPeriodTotal = new Float64Array(5);
   let BodyPeriodTotalRange1 = 0;
   let BodyPeriodTotalTrailRange1 = 0;
@@ -547,6 +543,7 @@ function cdlmatholdOpenImpl(
 
 function cdlmatholdOpenSinkFrame(
   sp: CdlmatholdStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -557,7 +554,6 @@ function cdlmatholdOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   const BodyPeriodTotal = new Float64Array(5);
   let BodyPeriodTotalRange1 = 0;
   let BodyPeriodTotalTrailRange1 = 0;
@@ -785,8 +781,8 @@ export function cdlmatholdOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlmatholdStream {
-  const sp = CdlmatholdStream.of(core);
-  const retCode = cdlmatholdOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlmatholdStream.of();
+  const retCode = cdlmatholdOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -811,11 +807,11 @@ export function cdlmatholdOpenInternal(
   startIdx: number,
   optInPenetration: number,
 ): CdlmatholdStream {
-  const sp = CdlmatholdStream.of(core);
+  const sp = CdlmatholdStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlmatholdOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlmatholdOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, optInPenetration, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -22,8 +22,6 @@ import type { avgdev } from '../batch/avgdev.ts';
  */
 export class AvgdevStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   winPos_i: number = 0;
@@ -38,13 +36,11 @@ export class AvgdevStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): AvgdevStream {
-    return new AvgdevStream(core);
+  static of(): AvgdevStream {
+    return new AvgdevStream();
   }
 
   /**
@@ -138,12 +134,12 @@ export class AvgdevStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): AvgdevStream {
-    const c = new AvgdevStream(this.core);
+    const c = new AvgdevStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.winPos_i = this.winPos_i;
     c.winCap_i = this.winCap_i;
@@ -261,7 +257,7 @@ export function avgdevOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): AvgdevStream {
-  const sp = AvgdevStream.of(core);
+  const sp = AvgdevStream.of();
   const retCode = avgdevOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -284,7 +280,7 @@ export function avgdevOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): AvgdevStream {
-  const sp = AvgdevStream.of(core);
+  const sp = AvgdevStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

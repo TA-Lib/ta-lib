@@ -22,11 +22,7 @@ import type { hv } from '../batch/hv.ts';
  */
 export class HvStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
-  /** @internal */
-  optInAnnualization: number = 0;
   /** @internal */
   shift: number = 0;
   /** @internal */
@@ -60,13 +56,11 @@ export class HvStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): HvStream {
-    return new HvStream(core);
+  static of(): HvStream {
+    return new HvStream();
   }
 
   /**
@@ -208,14 +202,13 @@ export class HvStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): HvStream {
-    const c = new HvStream(this.core);
+    const c = new HvStream();
     c.optInTimePeriod = this.optInTimePeriod;
-    c.optInAnnualization = this.optInAnnualization;
     c.shift = this.shift;
     c.periodTotal1 = this.periodTotal1;
     c.periodTotal2 = this.periodTotal2;
@@ -490,7 +483,6 @@ function hvOpenImpl(
     return RetCode.INTERNAL_ERROR;
   }
   sp.optInTimePeriod = optInTimePeriod;
-  sp.optInAnnualization = optInAnnualization;
   sp.shift = shift;
   sp.periodTotal1 = periodTotal1;
   sp.periodTotal2 = periodTotal2;
@@ -754,7 +746,6 @@ function hvOpenSinkFrame(
     return RetCode.INTERNAL_ERROR;
   }
   sp.optInTimePeriod = optInTimePeriod;
-  sp.optInAnnualization = optInAnnualization;
   sp.shift = shift;
   sp.periodTotal1 = periodTotal1;
   sp.periodTotal2 = periodTotal2;
@@ -783,7 +774,7 @@ export function hvOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): HvStream {
-  const sp = HvStream.of(core);
+  const sp = HvStream.of();
   const retCode = hvOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -807,7 +798,7 @@ export function hvOpenInternal(
   optInTimePeriod: number,
   optInAnnualization: number,
 ): HvStream {
-  const sp = HvStream.of(core);
+  const sp = HvStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

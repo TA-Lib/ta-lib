@@ -29,12 +29,6 @@ import type { kc } from '../batch/kc.ts';
  */
 export class KcStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
-  optInATRPeriod: number = 0;
-  /** @internal */
   optInNbDev: number = 0;
   /** @internal */
   cur_outRealUpperBand: number = 0;
@@ -53,13 +47,11 @@ export class KcStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): KcStream {
-    return new KcStream(core);
+  static of(): KcStream {
+    return new KcStream();
   }
 
   /**
@@ -195,14 +187,12 @@ export class KcStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): KcStream {
-    const c = new KcStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
-    c.optInATRPeriod = this.optInATRPeriod;
+    const c = new KcStream();
     c.optInNbDev = this.optInNbDev;
     c.cur_outRealUpperBand = this.cur_outRealUpperBand;
     c.cur_outRealMiddleBand = this.cur_outRealMiddleBand;
@@ -258,6 +248,7 @@ function kcStepImpl(sp: KcStream, inHigh: number, inLow: number, inClose: number
 
 function kcOpenImpl(
   sp: KcStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -272,7 +263,6 @@ function kcOpenImpl(
   outRealLowerBand: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let lookbackTotal = 0;
   let emaLookback = 0;
@@ -401,8 +391,6 @@ function kcOpenImpl(
   if (outNBElement.value < 1) {
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  sp.optInTimePeriod = optInTimePeriod;
-  sp.optInATRPeriod = optInATRPeriod;
   sp.optInNbDev = optInNbDev;
   sp.sub0 = sub0;
   sp.sub1 = sub1;
@@ -429,8 +417,8 @@ export function kcOpenAndFillInternal(
   outRealMiddleBand: Float64Array,
   outRealLowerBand: Float64Array,
 ): KcStream {
-  const sp = KcStream.of(core);
-  const retCode = kcOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInATRPeriod, optInNbDev, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
+  const sp = KcStream.of();
+  const retCode = kcOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInATRPeriod, optInNbDev, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -456,13 +444,13 @@ export function kcOpenInternal(
   optInATRPeriod: number,
   optInNbDev: number,
 ): KcStream {
-  const sp = KcStream.of(core);
+  const sp = KcStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outRealUpperBand = new Float64Array(1);
   const sink_outRealMiddleBand = new Float64Array(1);
   const sink_outRealLowerBand = new Float64Array(1);
-  const retCode = kcOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInATRPeriod, optInNbDev, outBegIdx, outNBElement, sink_outRealUpperBand, sink_outRealMiddleBand, sink_outRealLowerBand, 0);
+  const retCode = kcOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInATRPeriod, optInNbDev, outBegIdx, outNBElement, sink_outRealUpperBand, sink_outRealMiddleBand, sink_outRealLowerBand, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

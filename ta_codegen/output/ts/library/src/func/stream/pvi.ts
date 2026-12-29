@@ -22,8 +22,6 @@ import type { pvi } from '../batch/pvi.ts';
  */
 export class PviStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   prevPVI: number = 0;
   /** @internal */
   prevClose: number = 0;
@@ -36,13 +34,11 @@ export class PviStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): PviStream {
-    return new PviStream(core);
+  static of(): PviStream {
+    return new PviStream();
   }
 
   /**
@@ -146,12 +142,12 @@ export class PviStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): PviStream {
-    const c = new PviStream(this.core);
+    const c = new PviStream();
     c.prevPVI = this.prevPVI;
     c.prevClose = this.prevClose;
     c.prevVolume = this.prevVolume;
@@ -281,7 +277,7 @@ export function pviOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): PviStream {
-  const sp = PviStream.of(core);
+  const sp = PviStream.of();
   const retCode = pviOpenImpl(sp, inClose, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -301,7 +297,7 @@ export function pviOpenInternal(
   inVolume: Float64Array,
   startIdx: number,
 ): PviStream {
-  const sp = PviStream.of(core);
+  const sp = PviStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

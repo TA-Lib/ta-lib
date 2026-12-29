@@ -22,8 +22,6 @@ import type { cdldoji } from '../batch/cdldoji.ts';
  */
 export class CdldojiStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyDojiPeriodTotal: number = 0;
   /** @internal */
   ringPos_BodyDojiTrailingIdx: number = 0;
@@ -44,13 +42,11 @@ export class CdldojiStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdldojiStream {
-    return new CdldojiStream(core);
+  static of(): CdldojiStream {
+    return new CdldojiStream();
   }
 
   /**
@@ -139,12 +135,12 @@ export class CdldojiStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdldojiStream {
-    const c = new CdldojiStream(this.core);
+    const c = new CdldojiStream();
     c.BodyDojiPeriodTotal = this.BodyDojiPeriodTotal;
     c.ringPos_BodyDojiTrailingIdx = this.ringPos_BodyDojiTrailingIdx;
     c.ringCap_BodyDojiTrailingIdx = this.ringCap_BodyDojiTrailingIdx;
@@ -185,6 +181,7 @@ function cdldojiStepImpl(sp: CdldojiStream, inOpen: number, inHigh: number, inLo
 
 function cdldojiOpenImpl(
   sp: CdldojiStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -195,7 +192,6 @@ function cdldojiOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyDojiPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -287,6 +283,7 @@ function cdldojiOpenImpl(
 
 function cdldojiOpenSinkFrame(
   sp: CdldojiStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -296,7 +293,6 @@ function cdldojiOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyDojiPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -407,8 +403,8 @@ export function cdldojiOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdldojiStream {
-  const sp = CdldojiStream.of(core);
-  const retCode = cdldojiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdldojiStream.of();
+  const retCode = cdldojiOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -429,11 +425,11 @@ export function cdldojiOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdldojiStream {
-  const sp = CdldojiStream.of(core);
+  const sp = CdldojiStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdldojiOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdldojiOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

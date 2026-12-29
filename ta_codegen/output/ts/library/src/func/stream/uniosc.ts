@@ -23,10 +23,6 @@ import type { uniosc } from '../batch/uniosc.ts';
  */
 export class UnioscStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   y1: number = 0;
   /** @internal */
   c2: number = 0;
@@ -51,13 +47,11 @@ export class UnioscStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): UnioscStream {
-    return new UnioscStream(core);
+  static of(): UnioscStream {
+    return new UnioscStream();
   }
 
   /**
@@ -159,13 +153,12 @@ export class UnioscStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): UnioscStream {
-    const c = new UnioscStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new UnioscStream();
     c.y1 = this.y1;
     c.c2 = this.c2;
     c.y2 = this.y2;
@@ -215,6 +208,7 @@ function unioscStepImpl(sp: UnioscStream, inReal: number): void {
 
 function unioscOpenImpl(
   sp: UnioscStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -223,7 +217,6 @@ function unioscOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let today = 0;
@@ -403,7 +396,6 @@ function unioscOpenImpl(
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
-  sp.optInTimePeriod = optInTimePeriod;
   sp.y1 = y1;
   sp.c2 = c2;
   sp.y2 = y2;
@@ -427,8 +419,8 @@ export function unioscOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): UnioscStream {
-  const sp = UnioscStream.of(core);
-  const retCode = unioscOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = UnioscStream.of();
+  const retCode = unioscOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -450,11 +442,11 @@ export function unioscOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): UnioscStream {
-  const sp = UnioscStream.of(core);
+  const sp = UnioscStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = unioscOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = unioscOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

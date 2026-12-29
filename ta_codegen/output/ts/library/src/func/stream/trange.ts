@@ -22,8 +22,6 @@ import type { trange } from '../batch/trange.ts';
  */
 export class TrangeStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   lag1_inClose: number = 0;
   /** @internal */
   cur_outReal: number = 0;
@@ -32,13 +30,11 @@ export class TrangeStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): TrangeStream {
-    return new TrangeStream(core);
+  static of(): TrangeStream {
+    return new TrangeStream();
   }
 
   /**
@@ -136,12 +132,12 @@ export class TrangeStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): TrangeStream {
-    const c = new TrangeStream(this.core);
+    const c = new TrangeStream();
     c.lag1_inClose = this.lag1_inClose;
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -270,7 +266,7 @@ export function trangeOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): TrangeStream {
-  const sp = TrangeStream.of(core);
+  const sp = TrangeStream.of();
   const retCode = trangeOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -291,7 +287,7 @@ export function trangeOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): TrangeStream {
-  const sp = TrangeStream.of(core);
+  const sp = TrangeStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

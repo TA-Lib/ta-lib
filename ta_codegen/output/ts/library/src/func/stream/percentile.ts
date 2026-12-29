@@ -22,11 +22,7 @@ import type { percentile } from '../batch/percentile.ts';
  */
 export class PercentileStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
-  /** @internal */
-  optInPercentile: number = 0;
   /** @internal */
   loV: number = 0;
   /** @internal */
@@ -72,10 +68,6 @@ export class PercentileStream {
   /** @internal */
   maxIdx_ring: number = 0;
   /** @internal */
-  sorted_Idx: number = 0;
-  /** @internal */
-  maxIdx_sorted: number = 0;
-  /** @internal */
   cb_ring: Float64Array = new Float64Array(1);
   /** @internal */
   cb_sorted: Float64Array = new Float64Array(1);
@@ -86,13 +78,11 @@ export class PercentileStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): PercentileStream {
-    return new PercentileStream(core);
+  static of(): PercentileStream {
+    return new PercentileStream();
   }
 
   /**
@@ -179,14 +169,13 @@ export class PercentileStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): PercentileStream {
-    const c = new PercentileStream(this.core);
+    const c = new PercentileStream();
     c.optInTimePeriod = this.optInTimePeriod;
-    c.optInPercentile = this.optInPercentile;
     c.loV = this.loV;
     c.hiV = this.hiV;
     c.last = this.last;
@@ -209,8 +198,6 @@ export class PercentileStream {
     c.saving = this.saving;
     c.ring_Idx = this.ring_Idx;
     c.maxIdx_ring = this.maxIdx_ring;
-    c.sorted_Idx = this.sorted_Idx;
-    c.maxIdx_sorted = this.maxIdx_sorted;
     c.cb_ring = this.cb_ring.slice();
     c.cb_sorted = this.cb_sorted.slice();
     c.cur_outReal = this.cur_outReal;
@@ -754,7 +741,6 @@ function percentileOpenImpl(
   let ring_Idx = 0;
   let maxIdx_ring = 0;
   let sorted!: Float64Array;
-  let sorted_Idx = 0;
   let maxIdx_sorted = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
@@ -797,7 +783,6 @@ function percentileOpenImpl(
   }
   sorted = new Float64Array(optInTimePeriod);
   maxIdx_sorted = optInTimePeriod - 1;
-  sorted_Idx = 0;
   /* Never read as a value, but from 2048 values it is the first free slot and
    * travels with the ring: set so two handles over the same bars hold the same
    * state.
@@ -1397,7 +1382,6 @@ function percentileOpenImpl(
     return RetCode.INTERNAL_ERROR;
   }
   sp.optInTimePeriod = optInTimePeriod;
-  sp.optInPercentile = optInPercentile;
   sp.loV = loV;
   sp.hiV = hiV;
   sp.last = last;
@@ -1420,8 +1404,6 @@ function percentileOpenImpl(
   sp.saving = saving;
   sp.ring_Idx = ring_Idx;
   sp.maxIdx_ring = maxIdx_ring;
-  sp.sorted_Idx = sorted_Idx;
-  sp.maxIdx_sorted = maxIdx_sorted;
   sp.cb_ring = ring;
   sp.cb_sorted = sorted;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -1527,7 +1509,6 @@ function percentileOpenSinkFrame(
   let ring_Idx = 0;
   let maxIdx_ring = 0;
   let sorted!: Float64Array;
-  let sorted_Idx = 0;
   let maxIdx_sorted = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
@@ -1570,7 +1551,6 @@ function percentileOpenSinkFrame(
   }
   sorted = new Float64Array(optInTimePeriod);
   maxIdx_sorted = optInTimePeriod - 1;
-  sorted_Idx = 0;
   /* Never read as a value, but from 2048 values it is the first free slot and
    * travels with the ring: set so two handles over the same bars hold the same
    * state.
@@ -2548,7 +2528,6 @@ function percentileOpenSinkFrame(
     return RetCode.INTERNAL_ERROR;
   }
   sp.optInTimePeriod = optInTimePeriod;
-  sp.optInPercentile = optInPercentile;
   sp.loV = loV;
   sp.hiV = hiV;
   sp.last = last;
@@ -2571,8 +2550,6 @@ function percentileOpenSinkFrame(
   sp.saving = saving;
   sp.ring_Idx = ring_Idx;
   sp.maxIdx_ring = maxIdx_ring;
-  sp.sorted_Idx = sorted_Idx;
-  sp.maxIdx_sorted = maxIdx_sorted;
   sp.cb_ring = ring;
   sp.cb_sorted = sorted;
   sp.cur_outReal = outReal[0];
@@ -2590,7 +2567,7 @@ export function percentileOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): PercentileStream {
-  const sp = PercentileStream.of(core);
+  const sp = PercentileStream.of();
   const retCode = percentileOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInPercentile, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -2614,7 +2591,7 @@ export function percentileOpenInternal(
   optInTimePeriod: number,
   optInPercentile: number,
 ): PercentileStream {
-  const sp = PercentileStream.of(core);
+  const sp = PercentileStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

@@ -24,8 +24,6 @@ import type { vwma } from '../batch/vwma.ts';
  */
 export class VwmaStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   sumPV: number = 0;
@@ -56,13 +54,11 @@ export class VwmaStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): VwmaStream {
-    return new VwmaStream(core);
+  static of(): VwmaStream {
+    return new VwmaStream();
   }
 
   /**
@@ -167,12 +163,12 @@ export class VwmaStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): VwmaStream {
-    const c = new VwmaStream(this.core);
+    const c = new VwmaStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.sumPV = this.sumPV;
     c.sumV = this.sumV;
@@ -332,6 +328,7 @@ function vwmaStepImpl(sp: VwmaStream, inReal: number, inVolume: number): void {
 
 function vwmaOpenImpl(
   sp: VwmaStream,
+  core: Core,
   inReal: Float64Array,
   inVolume: Float64Array,
   startIdx: number,
@@ -341,7 +338,6 @@ function vwmaOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let sumPV = 0;
   let sumV = 0;
   let tempReal = 0;
@@ -536,8 +532,8 @@ export function vwmaOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): VwmaStream {
-  const sp = VwmaStream.of(core);
-  const retCode = vwmaOpenImpl(sp, inReal, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = VwmaStream.of();
+  const retCode = vwmaOpenImpl(sp, core, inReal, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -561,11 +557,11 @@ export function vwmaOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): VwmaStream {
-  const sp = VwmaStream.of(core);
+  const sp = VwmaStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = vwmaOpenImpl(sp, inReal, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = vwmaOpenImpl(sp, core, inReal, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -23,10 +23,6 @@ import type { swak2php } from '../batch/swak2php.ts';
  */
 export class Swak2phpStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   c0: number = 0;
   /** @internal */
   a1: number = 0;
@@ -47,13 +43,11 @@ export class Swak2phpStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): Swak2phpStream {
-    return new Swak2phpStream(core);
+  static of(): Swak2phpStream {
+    return new Swak2phpStream();
   }
 
   /**
@@ -141,13 +135,12 @@ export class Swak2phpStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): Swak2phpStream {
-    const c = new Swak2phpStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new Swak2phpStream();
     c.c0 = this.c0;
     c.a1 = this.a1;
     c.a2 = this.a2;
@@ -181,6 +174,7 @@ function swak2phpStepImpl(sp: Swak2phpStream, inReal: number): void {
 
 function swak2phpOpenImpl(
   sp: Swak2phpStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -189,7 +183,6 @@ function swak2phpOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let today = 0;
@@ -353,7 +346,6 @@ function swak2phpOpenImpl(
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
-  sp.optInTimePeriod = optInTimePeriod;
   sp.c0 = c0;
   sp.a1 = a1;
   sp.a2 = a2;
@@ -375,8 +367,8 @@ export function swak2phpOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): Swak2phpStream {
-  const sp = Swak2phpStream.of(core);
-  const retCode = swak2phpOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = Swak2phpStream.of();
+  const retCode = swak2phpOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -398,11 +390,11 @@ export function swak2phpOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): Swak2phpStream {
-  const sp = Swak2phpStream.of(core);
+  const sp = Swak2phpStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = swak2phpOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = swak2phpOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -22,10 +22,6 @@ import type { mcgd } from '../batch/mcgd.ts';
  */
 export class McgdStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   prevMD: number = 0;
   /** @internal */
   period: number = 0;
@@ -36,13 +32,11 @@ export class McgdStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): McgdStream {
-    return new McgdStream(core);
+  static of(): McgdStream {
+    return new McgdStream();
   }
 
   /**
@@ -125,13 +119,12 @@ export class McgdStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): McgdStream {
-    const c = new McgdStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new McgdStream();
     c.prevMD = this.prevMD;
     c.period = this.period;
     c.cur_outReal = this.cur_outReal;
@@ -156,6 +149,7 @@ function mcgdStepImpl(sp: McgdStream, inReal: number): void {
 
 function mcgdOpenImpl(
   sp: McgdStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -164,7 +158,6 @@ function mcgdOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let today = 0;
@@ -236,7 +229,6 @@ function mcgdOpenImpl(
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;
-  sp.optInTimePeriod = optInTimePeriod;
   sp.prevMD = prevMD;
   sp.period = period;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -253,8 +245,8 @@ export function mcgdOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): McgdStream {
-  const sp = McgdStream.of(core);
-  const retCode = mcgdOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = McgdStream.of();
+  const retCode = mcgdOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -276,11 +268,11 @@ export function mcgdOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): McgdStream {
-  const sp = McgdStream.of(core);
+  const sp = McgdStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = mcgdOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = mcgdOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

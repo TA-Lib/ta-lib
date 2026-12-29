@@ -50,6 +50,13 @@ pub const GO: Spelling = Spelling {
     end: "",
     bare: false,
 };
+const TS: Spelling = Spelling {
+    class: r"(?m)^export class (\w+Stream) \{\n",
+    class_end: "\n}\n",
+    field: r"(?m)(?:^ +\n)+^  (\w+)!?: [^\n]+;\n",
+    end: ";",
+    bare: false,
+};
 
 /// The classes `text` declares, each with the range of its body.
 fn classes(text: &str, s: &Spelling) -> Vec<(String, Range<usize>)> {
@@ -84,7 +91,7 @@ pub fn unread(text: &str, s: &Spelling) -> String {
     let field = re(s.field);
     let member = re(r"\.([A-Za-z_]\w*)");
     let bare = re(r"(?:^|[^.\w])([A-Za-z_]\w*)");
-    let fill = re(&format!(r"(?m)^[ \t]*(?:sp|this)\.(\w+) = (?:[^=;(\n][^;(\n]*|\((?:int|double)\)\w+|new \w+\[[^;(\n]*\]){}\n", s.end));
+    let fill = re(&format!(r"(?m)^[ \t]*(?:sp|this|c)\.(\w+) = (?:[^=;(\n][^;(\n]*|\((?:int|double)\)\w+|new \w+\[[^;(\n]*\]|new \w+\([^;(\n]*\)|this\.\w+\.slice\(\)){}\n", s.end));
     let effect = re(r"\+\+|--| = .* (?:[-+*/%&|^]|<<|>>)?= ");
 
     // Go has no statement under a condition without braces.
@@ -146,6 +153,30 @@ pub fn without_core(text: &str) -> String {
     let left = re(r"\bcore\.\w|\.core\b").find(&o).map(|m| o[..m.end()].lines().last().unwrap_or_default().to_string());
     assert!(left.is_none(), "a handle still reads its Core: {left:?}");
     o.into_owned()
+}
+
+/// TypeScript's section `text` with `core` handed to the openers that read it, and
+/// kept by a handle only where a step or a peek reads it.
+#[must_use]
+pub fn ts(text: &str) -> String {
+    const LOCAL: &str = "  const core = sp.core;\n";
+    let mut o = text.to_string();
+    if !without_comments(&o).replace(LOCAL, "").contains("sp.core") {
+        let head = re(r"(?m)^function (\w+)\(\n  sp: \w+,\n((?:  \w+: [^\n]+,\n)*)\): RetCode \{\n  const core = sp\.core;\n");
+        let openers: Vec<String> = head.captures_iter(&o).map(|c| c[1].to_string()).collect();
+        o = head.replace_all(&o, |c: &Captures| c[0].replacen(",\n", ",\n  core: Core,\n", 1).replace(LOCAL, "")).into_owned();
+        for opener in &openers {
+            o = re(&format!(r"\b{opener}\((\w+), ")).replace_all(&o, format!("{opener}(${{1}}, core, ")).into_owned();
+        }
+        o = o.replace("  /** @internal */\n  core: Core;\n", "");
+        o = o.replace("  private constructor(core: Core) {\n    this.core = core;\n  }\n", "  private constructor() {}\n");
+        o = re(r"static of\(core: Core\): (\w+) \{\n    return new \w+\(core\);").replace_all(&o, "static of(): ${1} {\n    return new ${1}();").into_owned();
+        o = re(r"= new (\w+Stream)\(this\.core\);").replace_all(&o, "= new ${1}();").into_owned();
+        o = re(r"\b(\w+Stream)\.of\(core\)").replace_all(&o, "${1}.of()").into_owned();
+        o = re(r"sub-streams cloned; the `Core` is shared\.\n").replace_all(&o, "sub-streams cloned.\n").into_owned();
+        assert!(!re(r"\b(?:sp|this|c)\.core\b").is_match(&o), "a handle still reads its Core");
+    }
+    unread(&o, &TS)
 }
 
 /// Java's section `text` with the integers an open fixes and a step or peek reads

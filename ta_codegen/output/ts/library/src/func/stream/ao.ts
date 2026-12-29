@@ -24,8 +24,6 @@ import type { ao } from '../batch/ao.ts';
  */
 export class AoStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInFastPeriod: number = 0;
   /** @internal */
   optInSlowPeriod: number = 0;
@@ -62,13 +60,11 @@ export class AoStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): AoStream {
-    return new AoStream(core);
+  static of(): AoStream {
+    return new AoStream();
   }
 
   /**
@@ -156,12 +152,12 @@ export class AoStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): AoStream {
-    const c = new AoStream(this.core);
+    const c = new AoStream();
     c.optInFastPeriod = this.optInFastPeriod;
     c.optInSlowPeriod = this.optInSlowPeriod;
     c.sumFast = this.sumFast;
@@ -287,6 +283,7 @@ function aoStepImpl(sp: AoStream, inHigh: number, inLow: number): void {
 
 function aoOpenImpl(
   sp: AoStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   startIdx: number,
@@ -297,7 +294,6 @@ function aoOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let sumFast = 0;
   let fast = 0;
   let sumSlow = 0;
@@ -475,8 +471,8 @@ export function aoOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): AoStream {
-  const sp = AoStream.of(core);
-  const retCode = aoOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = AoStream.of();
+  const retCode = aoOpenImpl(sp, core, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -501,11 +497,11 @@ export function aoOpenInternal(
   optInFastPeriod: number,
   optInSlowPeriod: number,
 ): AoStream {
-  const sp = AoStream.of(core);
+  const sp = AoStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = aoOpenImpl(sp, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = aoOpenImpl(sp, core, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

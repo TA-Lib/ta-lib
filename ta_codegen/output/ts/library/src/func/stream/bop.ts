@@ -22,21 +22,17 @@ import type { bop } from '../batch/bop.ts';
  */
 export class BopStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): BopStream {
-    return new BopStream(core);
+  static of(): BopStream {
+    return new BopStream();
   }
 
   /**
@@ -129,12 +125,12 @@ export class BopStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): BopStream {
-    const c = new BopStream(this.core);
+    const c = new BopStream();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -220,7 +216,7 @@ export function bopOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): BopStream {
-  const sp = BopStream.of(core);
+  const sp = BopStream.of();
   const retCode = bopOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -242,7 +238,7 @@ export function bopOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): BopStream {
-  const sp = BopStream.of(core);
+  const sp = BopStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

@@ -23,8 +23,6 @@ import type { kama } from '../batch/kama.ts';
  */
 export class KamaStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   constMax: number = 0;
@@ -57,13 +55,11 @@ export class KamaStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): KamaStream {
-    return new KamaStream(core);
+  static of(): KamaStream {
+    return new KamaStream();
   }
 
   /**
@@ -185,12 +181,12 @@ export class KamaStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): KamaStream {
-    const c = new KamaStream(this.core);
+    const c = new KamaStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.constMax = this.constMax;
     c.constDiff = this.constDiff;
@@ -342,6 +338,7 @@ function kamaStepImpl(sp: KamaStream, inReal: number): void {
 
 function kamaOpenImpl(
   sp: KamaStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -350,7 +347,6 @@ function kamaOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let constMax = 0;
   let constDiff = 0;
   let tempReal = 0;
@@ -680,8 +676,8 @@ export function kamaOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): KamaStream {
-  const sp = KamaStream.of(core);
-  const retCode = kamaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = KamaStream.of();
+  const retCode = kamaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
@@ -704,11 +700,11 @@ export function kamaOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): KamaStream {
-  const sp = KamaStream.of(core);
+  const sp = KamaStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = kamaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = kamaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;

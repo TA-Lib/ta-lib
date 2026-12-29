@@ -22,8 +22,6 @@ import type { cdltristar } from '../batch/cdltristar.ts';
  */
 export class CdltristarStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyPeriodTotal: number = 0;
   /** @internal */
   lag1_inOpen: number = 0;
@@ -60,13 +58,11 @@ export class CdltristarStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdltristarStream {
-    return new CdltristarStream(core);
+  static of(): CdltristarStream {
+    return new CdltristarStream();
   }
 
   /**
@@ -166,12 +162,12 @@ export class CdltristarStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdltristarStream {
-    const c = new CdltristarStream(this.core);
+    const c = new CdltristarStream();
     c.BodyPeriodTotal = this.BodyPeriodTotal;
     c.lag1_inOpen = this.lag1_inOpen;
     c.lag2_inOpen = this.lag2_inOpen;
@@ -241,6 +237,7 @@ function cdltristarStepImpl(sp: CdltristarStream, inOpen: number, inHigh: number
 
 function cdltristarOpenImpl(
   sp: CdltristarStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -251,7 +248,6 @@ function cdltristarOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -366,6 +362,7 @@ function cdltristarOpenImpl(
 
 function cdltristarOpenSinkFrame(
   sp: CdltristarStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -375,7 +372,6 @@ function cdltristarOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -508,8 +504,8 @@ export function cdltristarOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdltristarStream {
-  const sp = CdltristarStream.of(core);
-  const retCode = cdltristarOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdltristarStream.of();
+  const retCode = cdltristarOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -530,11 +526,11 @@ export function cdltristarOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdltristarStream {
-  const sp = CdltristarStream.of(core);
+  const sp = CdltristarStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdltristarOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdltristarOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -22,21 +22,17 @@ import type { atan } from '../batch/atan.ts';
  */
 export class AtanStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): AtanStream {
-    return new AtanStream(core);
+  static of(): AtanStream {
+    return new AtanStream();
   }
 
   /**
@@ -108,12 +104,12 @@ export class AtanStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): AtanStream {
-    const c = new AtanStream(this.core);
+    const c = new AtanStream();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -165,7 +161,7 @@ export function atanOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): AtanStream {
-  const sp = AtanStream.of(core);
+  const sp = AtanStream.of();
   const retCode = atanOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -184,7 +180,7 @@ export function atanOpenInternal(
   inReal: Float64Array,
   startIdx: number,
 ): AtanStream {
-  const sp = AtanStream.of(core);
+  const sp = AtanStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

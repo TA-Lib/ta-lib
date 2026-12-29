@@ -22,8 +22,6 @@ import type { ha } from '../batch/ha.ts';
  */
 export class HaStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   haOpen: number = 0;
   /** @internal */
   haClose: number = 0;
@@ -40,13 +38,11 @@ export class HaStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): HaStream {
-    return new HaStream(core);
+  static of(): HaStream {
+    return new HaStream();
   }
 
   /**
@@ -209,12 +205,12 @@ export class HaStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): HaStream {
-    const c = new HaStream(this.core);
+    const c = new HaStream();
     c.haOpen = this.haOpen;
     c.haClose = this.haClose;
     c.cur_outHAOpen = this.cur_outHAOpen;
@@ -283,6 +279,7 @@ function haStepImpl(sp: HaStream, inOpen: number, inHigh: number, inLow: number,
 
 function haOpenImpl(
   sp: HaStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -296,7 +293,6 @@ function haOpenImpl(
   outHAClose: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let outIdx = 0;
   let today = 0;
@@ -438,8 +434,8 @@ export function haOpenAndFillInternal(
   outHALow: Float64Array,
   outHAClose: Float64Array,
 ): HaStream {
-  const sp = HaStream.of(core);
-  const retCode = haOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outHAOpen, outHAHigh, outHALow, outHAClose, 1);
+  const sp = HaStream.of();
+  const retCode = haOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outHAOpen, outHAHigh, outHALow, outHAClose, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -460,14 +456,14 @@ export function haOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): HaStream {
-  const sp = HaStream.of(core);
+  const sp = HaStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outHAOpen = new Float64Array(1);
   const sink_outHAHigh = new Float64Array(1);
   const sink_outHALow = new Float64Array(1);
   const sink_outHAClose = new Float64Array(1);
-  const retCode = haOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outHAOpen, sink_outHAHigh, sink_outHALow, sink_outHAClose, 0);
+  const retCode = haOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outHAOpen, sink_outHAHigh, sink_outHALow, sink_outHAClose, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

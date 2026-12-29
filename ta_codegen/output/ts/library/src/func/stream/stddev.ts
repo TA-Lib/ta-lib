@@ -23,10 +23,6 @@ import type { stddev } from '../batch/stddev.ts';
  */
 export class StddevStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   optInNbDev: number = 0;
   /** @internal */
   cur_outReal: number = 0;
@@ -37,13 +33,11 @@ export class StddevStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): StddevStream {
-    return new StddevStream(core);
+  static of(): StddevStream {
+    return new StddevStream();
   }
 
   /**
@@ -121,13 +115,12 @@ export class StddevStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): StddevStream {
-    const c = new StddevStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new StddevStream();
     c.optInNbDev = this.optInNbDev;
     c.cur_outReal = this.cur_outReal;
     c.sub0 = this.sub0.clone();
@@ -150,6 +143,7 @@ function stddevStepImpl(sp: StddevStream, inReal: number): void {
 
 function stddevOpenImpl(
   sp: StddevStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -159,7 +153,6 @@ function stddevOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
@@ -227,7 +220,6 @@ function stddevOpenImpl(
   if (outNBElement.value < 1) {
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.optInNbDev = optInNbDev;
   sp.sub0 = sub0;
   sp.cur_outReal = sc_outReal[outNBElement.value - 1];
@@ -245,8 +237,8 @@ export function stddevOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): StddevStream {
-  const sp = StddevStream.of(core);
-  const retCode = stddevOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, outReal, 1);
+  const sp = StddevStream.of();
+  const retCode = stddevOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -269,11 +261,11 @@ export function stddevOpenInternal(
   optInTimePeriod: number,
   optInNbDev: number,
 ): StddevStream {
-  const sp = StddevStream.of(core);
+  const sp = StddevStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = stddevOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = stddevOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

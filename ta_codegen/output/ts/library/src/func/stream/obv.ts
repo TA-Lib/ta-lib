@@ -23,8 +23,6 @@ import type { obv } from '../batch/obv.ts';
  */
 export class ObvStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   prevReal: number = 0;
   /** @internal */
   prevOBV: number = 0;
@@ -35,13 +33,11 @@ export class ObvStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): ObvStream {
-    return new ObvStream(core);
+  static of(): ObvStream {
+    return new ObvStream();
   }
 
   /**
@@ -125,12 +121,12 @@ export class ObvStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): ObvStream {
-    const c = new ObvStream(this.core);
+    const c = new ObvStream();
     c.prevReal = this.prevReal;
     c.prevOBV = this.prevOBV;
     c.cur_outReal = this.cur_outReal;
@@ -209,7 +205,7 @@ export function obvOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): ObvStream {
-  const sp = ObvStream.of(core);
+  const sp = ObvStream.of();
   const retCode = obvOpenImpl(sp, inReal, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -229,7 +225,7 @@ export function obvOpenInternal(
   inVolume: Float64Array,
   startIdx: number,
 ): ObvStream {
-  const sp = ObvStream.of(core);
+  const sp = ObvStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

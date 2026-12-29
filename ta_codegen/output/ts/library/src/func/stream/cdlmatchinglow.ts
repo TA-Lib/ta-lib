@@ -23,8 +23,6 @@ import type { cdlmatchinglow } from '../batch/cdlmatchinglow.ts';
  */
 export class CdlmatchinglowStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   EqualPeriodTotal: number = 0;
   /** @internal */
   lag1_inOpen: number = 0;
@@ -55,13 +53,11 @@ export class CdlmatchinglowStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlmatchinglowStream {
-    return new CdlmatchinglowStream(core);
+  static of(): CdlmatchinglowStream {
+    return new CdlmatchinglowStream();
   }
 
   /**
@@ -152,12 +148,12 @@ export class CdlmatchinglowStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlmatchinglowStream {
-    const c = new CdlmatchinglowStream(this.core);
+    const c = new CdlmatchinglowStream();
     c.EqualPeriodTotal = this.EqualPeriodTotal;
     c.lag1_inOpen = this.lag1_inOpen;
     c.lag1_inHigh = this.lag1_inHigh;
@@ -208,6 +204,7 @@ function cdlmatchinglowStepImpl(sp: CdlmatchinglowStream, inOpen: number, inHigh
 
 function cdlmatchinglowOpenImpl(
   sp: CdlmatchinglowStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -218,7 +215,6 @@ function cdlmatchinglowOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let EqualPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -321,6 +317,7 @@ function cdlmatchinglowOpenImpl(
 
 function cdlmatchinglowOpenSinkFrame(
   sp: CdlmatchinglowStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -330,7 +327,6 @@ function cdlmatchinglowOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let EqualPeriodTotal = 0;
   let i = 0;
   let outIdx = 0;
@@ -452,8 +448,8 @@ export function cdlmatchinglowOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlmatchinglowStream {
-  const sp = CdlmatchinglowStream.of(core);
-  const retCode = cdlmatchinglowOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlmatchinglowStream.of();
+  const retCode = cdlmatchinglowOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -474,11 +470,11 @@ export function cdlmatchinglowOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlmatchinglowStream {
-  const sp = CdlmatchinglowStream.of(core);
+  const sp = CdlmatchinglowStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlmatchinglowOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlmatchinglowOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -23,11 +23,7 @@ import type { rogerssatchell } from '../batch/rogerssatchell.ts';
  */
 export class RogerssatchellStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
-  /** @internal */
-  optInAnnualization: number = 0;
   /** @internal */
   periodTotal: number = 0;
   /** @internal */
@@ -49,13 +45,11 @@ export class RogerssatchellStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): RogerssatchellStream {
-    return new RogerssatchellStream(core);
+  static of(): RogerssatchellStream {
+    return new RogerssatchellStream();
   }
 
   /**
@@ -214,14 +208,13 @@ export class RogerssatchellStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): RogerssatchellStream {
-    const c = new RogerssatchellStream(this.core);
+    const c = new RogerssatchellStream();
     c.optInTimePeriod = this.optInTimePeriod;
-    c.optInAnnualization = this.optInAnnualization;
     c.periodTotal = this.periodTotal;
     c.peakTotal = this.peakTotal;
     c.sqrtA = this.sqrtA;
@@ -507,7 +500,6 @@ function rogerssatchellOpenImpl(
     return RetCode.INTERNAL_ERROR;
   }
   sp.optInTimePeriod = optInTimePeriod;
-  sp.optInAnnualization = optInAnnualization;
   sp.periodTotal = periodTotal;
   sp.peakTotal = peakTotal;
   sp.sqrtA = sqrtA;
@@ -768,7 +760,6 @@ function rogerssatchellOpenSinkFrame(
     return RetCode.INTERNAL_ERROR;
   }
   sp.optInTimePeriod = optInTimePeriod;
-  sp.optInAnnualization = optInAnnualization;
   sp.periodTotal = periodTotal;
   sp.peakTotal = peakTotal;
   sp.sqrtA = sqrtA;
@@ -794,7 +785,7 @@ export function rogerssatchellOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): RogerssatchellStream {
-  const sp = RogerssatchellStream.of(core);
+  const sp = RogerssatchellStream.of();
   const retCode = rogerssatchellOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -821,7 +812,7 @@ export function rogerssatchellOpenInternal(
   optInTimePeriod: number,
   optInAnnualization: number,
 ): RogerssatchellStream {
-  const sp = RogerssatchellStream.of(core);
+  const sp = RogerssatchellStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

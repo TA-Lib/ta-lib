@@ -23,8 +23,6 @@ import type { cdldragonflydoji } from '../batch/cdldragonflydoji.ts';
  */
 export class CdldragonflydojiStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   BodyDojiPeriodTotal: number = 0;
   /** @internal */
   ShadowVeryShortPeriodTotal: number = 0;
@@ -59,13 +57,11 @@ export class CdldragonflydojiStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdldragonflydojiStream {
-    return new CdldragonflydojiStream(core);
+  static of(): CdldragonflydojiStream {
+    return new CdldragonflydojiStream();
   }
 
   /**
@@ -157,12 +153,12 @@ export class CdldragonflydojiStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdldragonflydojiStream {
-    const c = new CdldragonflydojiStream(this.core);
+    const c = new CdldragonflydojiStream();
     c.BodyDojiPeriodTotal = this.BodyDojiPeriodTotal;
     c.ShadowVeryShortPeriodTotal = this.ShadowVeryShortPeriodTotal;
     c.ringPos_BodyDojiTrailingIdx = this.ringPos_BodyDojiTrailingIdx;
@@ -223,6 +219,7 @@ function cdldragonflydojiStepImpl(sp: CdldragonflydojiStream, inOpen: number, in
 
 function cdldragonflydojiOpenImpl(
   sp: CdldragonflydojiStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -233,7 +230,6 @@ function cdldragonflydojiOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let BodyDojiPeriodTotal = 0;
   let ShadowVeryShortPeriodTotal = 0;
   let i = 0;
@@ -357,6 +353,7 @@ function cdldragonflydojiOpenImpl(
 
 function cdldragonflydojiOpenSinkFrame(
   sp: CdldragonflydojiStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -366,7 +363,6 @@ function cdldragonflydojiOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let BodyDojiPeriodTotal = 0;
   let ShadowVeryShortPeriodTotal = 0;
   let i = 0;
@@ -511,8 +507,8 @@ export function cdldragonflydojiOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdldragonflydojiStream {
-  const sp = CdldragonflydojiStream.of(core);
-  const retCode = cdldragonflydojiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdldragonflydojiStream.of();
+  const retCode = cdldragonflydojiOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -533,11 +529,11 @@ export function cdldragonflydojiOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdldragonflydojiStream {
-  const sp = CdldragonflydojiStream.of(core);
+  const sp = CdldragonflydojiStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdldragonflydojiOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdldragonflydojiOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

@@ -22,8 +22,6 @@ import type { cdlinneck } from '../batch/cdlinneck.ts';
  */
 export class CdlinneckStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   EqualPeriodTotal: number = 0;
   /** @internal */
   BodyLongPeriodTotal: number = 0;
@@ -70,13 +68,11 @@ export class CdlinneckStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlinneckStream {
-    return new CdlinneckStream(core);
+  static of(): CdlinneckStream {
+    return new CdlinneckStream();
   }
 
   /**
@@ -172,12 +168,12 @@ export class CdlinneckStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlinneckStream {
-    const c = new CdlinneckStream(this.core);
+    const c = new CdlinneckStream();
     c.EqualPeriodTotal = this.EqualPeriodTotal;
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
     c.lag1_inOpen = this.lag1_inOpen;
@@ -248,6 +244,7 @@ function cdlinneckStepImpl(sp: CdlinneckStream, inOpen: number, inHigh: number, 
 
 function cdlinneckOpenImpl(
   sp: CdlinneckStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -258,7 +255,6 @@ function cdlinneckOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let EqualPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let i = 0;
@@ -395,6 +391,7 @@ function cdlinneckOpenImpl(
 
 function cdlinneckOpenSinkFrame(
   sp: CdlinneckStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -404,7 +401,6 @@ function cdlinneckOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let EqualPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let i = 0;
@@ -562,8 +558,8 @@ export function cdlinneckOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlinneckStream {
-  const sp = CdlinneckStream.of(core);
-  const retCode = cdlinneckOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlinneckStream.of();
+  const retCode = cdlinneckOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -584,11 +580,11 @@ export function cdlinneckOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlinneckStream {
-  const sp = CdlinneckStream.of(core);
+  const sp = CdlinneckStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlinneckOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlinneckOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

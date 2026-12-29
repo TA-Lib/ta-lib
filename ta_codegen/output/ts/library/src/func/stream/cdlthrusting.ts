@@ -23,8 +23,6 @@ import type { cdlthrusting } from '../batch/cdlthrusting.ts';
  */
 export class CdlthrustingStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   EqualPeriodTotal: number = 0;
   /** @internal */
   BodyLongPeriodTotal: number = 0;
@@ -71,13 +69,11 @@ export class CdlthrustingStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): CdlthrustingStream {
-    return new CdlthrustingStream(core);
+  static of(): CdlthrustingStream {
+    return new CdlthrustingStream();
   }
 
   /**
@@ -173,12 +169,12 @@ export class CdlthrustingStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): CdlthrustingStream {
-    const c = new CdlthrustingStream(this.core);
+    const c = new CdlthrustingStream();
     c.EqualPeriodTotal = this.EqualPeriodTotal;
     c.BodyLongPeriodTotal = this.BodyLongPeriodTotal;
     c.lag1_inOpen = this.lag1_inOpen;
@@ -249,6 +245,7 @@ function cdlthrustingStepImpl(sp: CdlthrustingStream, inOpen: number, inHigh: nu
 
 function cdlthrustingOpenImpl(
   sp: CdlthrustingStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -259,7 +256,6 @@ function cdlthrustingOpenImpl(
   outInteger: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let EqualPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let i = 0;
@@ -397,6 +393,7 @@ function cdlthrustingOpenImpl(
 
 function cdlthrustingOpenSinkFrame(
   sp: CdlthrustingStream,
+  core: Core,
   inOpen: Float64Array,
   inHigh: Float64Array,
   inLow: Float64Array,
@@ -406,7 +403,6 @@ function cdlthrustingOpenSinkFrame(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): RetCode {
-  const core = sp.core;
   let EqualPeriodTotal = 0;
   let BodyLongPeriodTotal = 0;
   let i = 0;
@@ -565,8 +561,8 @@ export function cdlthrustingOpenAndFillInternal(
   outNBElement: MInteger,
   outInteger: Int32Array,
 ): CdlthrustingStream {
-  const sp = CdlthrustingStream.of(core);
-  const retCode = cdlthrustingOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
+  const sp = CdlthrustingStream.of();
+  const retCode = cdlthrustingOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -587,11 +583,11 @@ export function cdlthrustingOpenInternal(
   inClose: Float64Array,
   startIdx: number,
 ): CdlthrustingStream {
-  const sp = CdlthrustingStream.of(core);
+  const sp = CdlthrustingStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outInteger = new Int32Array(1);
-  const retCode = cdlthrustingOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
+  const retCode = cdlthrustingOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

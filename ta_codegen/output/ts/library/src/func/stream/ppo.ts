@@ -27,14 +27,6 @@ import type { ppo } from '../batch/ppo.ts';
  */
 export class PpoStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInFastPeriod: number = 0;
-  /** @internal */
-  optInSlowPeriod: number = 0;
-  /** @internal */
-  optInMAType: number = 0;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   slowLookback: number = 0;
@@ -54,13 +46,11 @@ export class PpoStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): PpoStream {
-    return new PpoStream(core);
+  static of(): PpoStream {
+    return new PpoStream();
   }
 
   /**
@@ -169,15 +159,12 @@ export class PpoStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): PpoStream {
-    const c = new PpoStream(this.core);
-    c.optInFastPeriod = this.optInFastPeriod;
-    c.optInSlowPeriod = this.optInSlowPeriod;
-    c.optInMAType = this.optInMAType;
+    const c = new PpoStream();
     c.cur_outReal = this.cur_outReal;
     c.slowLookback = this.slowLookback;
     c.windowed = this.windowed;
@@ -229,6 +216,7 @@ function ppoStepImpl(sp: PpoStream, inReal: number): void {
 
 function ppoOpenImpl(
   sp: PpoStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInFastPeriod: number,
@@ -239,7 +227,6 @@ function ppoOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let tempBuffer!: Float64Array;
   let tempReal = 0;
   let tempInteger = 0;
@@ -279,15 +266,12 @@ function ppoOpenImpl(
     return RetCode.INSUFFICIENT_HISTORY;
   }
   if (optInMAType === MAType.EMA) {
-    const arm = PpoArmStream.of(core);
-    const armCode = ppoArmOpenImpl(arm, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, outStride);
+    const arm = PpoArmStream.of();
+    const armCode = ppoArmOpenImpl(arm, core, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, outStride);
     if (armCode !== RetCode.SUCCESS) {
       return armCode;
     }
     sp.arm = arm;
-    sp.optInFastPeriod = optInFastPeriod;
-    sp.optInSlowPeriod = optInSlowPeriod;
-    sp.optInMAType = optInMAType;
     sp.cur_outReal = arm.cur_outReal;
     return RetCode.SUCCESS;
   }
@@ -369,9 +353,6 @@ function ppoOpenImpl(
   if (outNBElement.value < 1) {
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  sp.optInFastPeriod = optInFastPeriod;
-  sp.optInSlowPeriod = optInSlowPeriod;
-  sp.optInMAType = optInMAType;
   sp.sub0 = sub0;
   sp.sub1 = sub1;
   sp.slowLookback = slowLookback;
@@ -393,8 +374,8 @@ export function ppoOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): PpoStream {
-  const sp = PpoStream.of(core);
-  const retCode = ppoOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, 1);
+  const sp = PpoStream.of();
+  const retCode = ppoOpenImpl(sp, core, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -418,11 +399,11 @@ export function ppoOpenInternal(
   optInSlowPeriod: number,
   optInMAType: number,
 ): PpoStream {
-  const sp = PpoStream.of(core);
+  const sp = PpoStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = ppoOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = ppoOpenImpl(sp, core, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -569,8 +550,6 @@ export function ppoOpenAndFill(real: ArrayLike<number>, options?: PpoOptions): P
 
 class PpoArmStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInFastPeriod: number = 0;
   /** @internal */
   optInSlowPeriod: number = 0;
@@ -591,13 +570,11 @@ class PpoArmStream {
   /** @internal */
   cur_outReal: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): PpoArmStream {
-    return new PpoArmStream(core);
+  static of(): PpoArmStream {
+    return new PpoArmStream();
   }
 
   peek(real: number): number {
@@ -619,10 +596,7 @@ class PpoArmStream {
   }
 
   clone(): PpoArmStream {
-    const c = new PpoArmStream(this.core);
-    c.optInFastPeriod = this.optInFastPeriod;
-    c.optInSlowPeriod = this.optInSlowPeriod;
-    c.optInMAType = this.optInMAType;
+    const c = new PpoArmStream();
     c._eFastK = this._eFastK;
     c._eSlowK = this._eSlowK;
     c._eFast = this._eFast;
@@ -648,6 +622,7 @@ function ppoArmStepImpl(sp: PpoArmStream, inReal: number): void {
 
 function ppoArmOpenImpl(
   sp: PpoArmStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInFastPeriod: number,
@@ -658,7 +633,6 @@ function ppoArmOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let tempInteger = 0;
   let _eFastK = 0;
   let _eSlowK = 0;
@@ -880,9 +854,6 @@ function ppoArmOpenImpl(
   }
   outBegIdx.value = _eSlowStart;
   outNBElement.value = _eOutIdx;
-  sp.optInFastPeriod = optInFastPeriod;
-  sp.optInSlowPeriod = optInSlowPeriod;
-  sp.optInMAType = optInMAType;
   sp._eFastK = _eFastK;
   sp._eSlowK = _eSlowK;
   sp._eFast = _eFast;

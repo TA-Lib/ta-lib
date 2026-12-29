@@ -22,8 +22,6 @@ import type { beta } from '../batch/beta.ts';
  */
 export class BetaStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInTimePeriod: number = 0;
   /** @internal */
   S_xx: number = 0;
@@ -74,13 +72,11 @@ export class BetaStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): BetaStream {
-    return new BetaStream(core);
+  static of(): BetaStream {
+    return new BetaStream();
   }
 
   /**
@@ -337,12 +333,12 @@ export class BetaStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): BetaStream {
-    const c = new BetaStream(this.core);
+    const c = new BetaStream();
     c.optInTimePeriod = this.optInTimePeriod;
     c.S_xx = this.S_xx;
     c.S_xy = this.S_xy;
@@ -967,7 +963,7 @@ export function betaOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): BetaStream {
-  const sp = BetaStream.of(core);
+  const sp = BetaStream.of();
   const retCode = betaOpenImpl(sp, inReal0, inReal1, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -991,7 +987,7 @@ export function betaOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): BetaStream {
-  const sp = BetaStream.of(core);
+  const sp = BetaStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

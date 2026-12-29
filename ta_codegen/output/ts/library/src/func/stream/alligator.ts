@@ -24,20 +24,6 @@ import type { alligator } from '../batch/alligator.ts';
  */
 export class AlligatorStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInJawPeriod: number = 0;
-  /** @internal */
-  optInJawShift: number = 0;
-  /** @internal */
-  optInTeethPeriod: number = 0;
-  /** @internal */
-  optInTeethShift: number = 0;
-  /** @internal */
-  optInLipsPeriod: number = 0;
-  /** @internal */
-  optInLipsShift: number = 0;
-  /** @internal */
   jaw: number = 0;
   /** @internal */
   jawAlpha: number = 0;
@@ -66,13 +52,11 @@ export class AlligatorStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): AlligatorStream {
-    return new AlligatorStream(core);
+  static of(): AlligatorStream {
+    return new AlligatorStream();
   }
 
   /**
@@ -242,18 +226,12 @@ export class AlligatorStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): AlligatorStream {
-    const c = new AlligatorStream(this.core);
-    c.optInJawPeriod = this.optInJawPeriod;
-    c.optInJawShift = this.optInJawShift;
-    c.optInTeethPeriod = this.optInTeethPeriod;
-    c.optInTeethShift = this.optInTeethShift;
-    c.optInLipsPeriod = this.optInLipsPeriod;
-    c.optInLipsShift = this.optInLipsShift;
+    const c = new AlligatorStream();
     c.jaw = this.jaw;
     c.jawAlpha = this.jawAlpha;
     c.jawBeta = this.jawBeta;
@@ -342,6 +320,7 @@ function alligatorStepImpl(sp: AlligatorStream, inHigh: number, inLow: number): 
 
 function alligatorOpenImpl(
   sp: AlligatorStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   startIdx: number,
@@ -358,7 +337,6 @@ function alligatorOpenImpl(
   outLips: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let today = 0;
   let i = 0;
   let outIdx = 0;
@@ -581,12 +559,6 @@ function alligatorOpenImpl(
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;
-  sp.optInJawPeriod = optInJawPeriod;
-  sp.optInJawShift = optInJawShift;
-  sp.optInTeethPeriod = optInTeethPeriod;
-  sp.optInTeethShift = optInTeethShift;
-  sp.optInLipsPeriod = optInLipsPeriod;
-  sp.optInLipsShift = optInLipsShift;
   sp.jaw = jaw;
   sp.jawAlpha = jawAlpha;
   sp.jawBeta = jawBeta;
@@ -620,8 +592,8 @@ export function alligatorOpenAndFillInternal(
   outTeeth: Float64Array,
   outLips: Float64Array,
 ): AlligatorStream {
-  const sp = AlligatorStream.of(core);
-  const retCode = alligatorOpenImpl(sp, inHigh, inLow, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outJaw, outTeeth, outLips, 1);
+  const sp = AlligatorStream.of();
+  const retCode = alligatorOpenImpl(sp, core, inHigh, inLow, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outJaw, outTeeth, outLips, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -649,13 +621,13 @@ export function alligatorOpenInternal(
   optInLipsPeriod: number,
   optInLipsShift: number,
 ): AlligatorStream {
-  const sp = AlligatorStream.of(core);
+  const sp = AlligatorStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outJaw = new Float64Array(1);
   const sink_outTeeth = new Float64Array(1);
   const sink_outLips = new Float64Array(1);
-  const retCode = alligatorOpenImpl(sp, inHigh, inLow, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, sink_outJaw, sink_outTeeth, sink_outLips, 0);
+  const retCode = alligatorOpenImpl(sp, core, inHigh, inLow, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, sink_outJaw, sink_outTeeth, sink_outLips, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

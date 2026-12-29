@@ -27,14 +27,6 @@ import type { apo } from '../batch/apo.ts';
  */
 export class ApoStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInFastPeriod: number = 0;
-  /** @internal */
-  optInSlowPeriod: number = 0;
-  /** @internal */
-  optInMAType: number = 0;
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   sub0!: MaStream;
@@ -48,13 +40,11 @@ export class ApoStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): ApoStream {
-    return new ApoStream(core);
+  static of(): ApoStream {
+    return new ApoStream();
   }
 
   /**
@@ -140,15 +130,12 @@ export class ApoStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): ApoStream {
-    const c = new ApoStream(this.core);
-    c.optInFastPeriod = this.optInFastPeriod;
-    c.optInSlowPeriod = this.optInSlowPeriod;
-    c.optInMAType = this.optInMAType;
+    const c = new ApoStream();
     c.cur_outReal = this.cur_outReal;
     if (this.arm === null) {
       c.sub0 = this.sub0.clone();
@@ -173,6 +160,7 @@ function apoStepImpl(sp: ApoStream, inReal: number): void {
 
 function apoOpenImpl(
   sp: ApoStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInFastPeriod: number,
@@ -183,7 +171,6 @@ function apoOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let tempBuffer!: Float64Array;
   let tempInteger = 0;
   const fastBeg = new MInteger();
@@ -219,15 +206,12 @@ function apoOpenImpl(
     return RetCode.INSUFFICIENT_HISTORY;
   }
   if (optInMAType === MAType.EMA) {
-    const arm = ApoArmStream.of(core);
-    const armCode = apoArmOpenImpl(arm, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, outStride);
+    const arm = ApoArmStream.of();
+    const armCode = apoArmOpenImpl(arm, core, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, outStride);
     if (armCode !== RetCode.SUCCESS) {
       return armCode;
     }
     sp.arm = arm;
-    sp.optInFastPeriod = optInFastPeriod;
-    sp.optInSlowPeriod = optInSlowPeriod;
-    sp.optInMAType = optInMAType;
     sp.cur_outReal = arm.cur_outReal;
     return RetCode.SUCCESS;
   }
@@ -276,9 +260,6 @@ function apoOpenImpl(
   if (outNBElement.value < 1) {
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  sp.optInFastPeriod = optInFastPeriod;
-  sp.optInSlowPeriod = optInSlowPeriod;
-  sp.optInMAType = optInMAType;
   sp.sub0 = sub0;
   sp.sub1 = sub1;
   sp.cur_outReal = sc_outReal[outNBElement.value - 1];
@@ -297,8 +278,8 @@ export function apoOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): ApoStream {
-  const sp = ApoStream.of(core);
-  const retCode = apoOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, 1);
+  const sp = ApoStream.of();
+  const retCode = apoOpenImpl(sp, core, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -322,11 +303,11 @@ export function apoOpenInternal(
   optInSlowPeriod: number,
   optInMAType: number,
 ): ApoStream {
-  const sp = ApoStream.of(core);
+  const sp = ApoStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = apoOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = apoOpenImpl(sp, core, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -473,8 +454,6 @@ export function apoOpenAndFill(real: ArrayLike<number>, options?: ApoOptions): A
 
 class ApoArmStream {
   /** @internal */
-  core: Core;
-  /** @internal */
   optInFastPeriod: number = 0;
   /** @internal */
   optInSlowPeriod: number = 0;
@@ -495,13 +474,11 @@ class ApoArmStream {
   /** @internal */
   cur_outReal: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): ApoArmStream {
-    return new ApoArmStream(core);
+  static of(): ApoArmStream {
+    return new ApoArmStream();
   }
 
   peek(real: number): number {
@@ -519,10 +496,7 @@ class ApoArmStream {
   }
 
   clone(): ApoArmStream {
-    const c = new ApoArmStream(this.core);
-    c.optInFastPeriod = this.optInFastPeriod;
-    c.optInSlowPeriod = this.optInSlowPeriod;
-    c.optInMAType = this.optInMAType;
+    const c = new ApoArmStream();
     c._eFastK = this._eFastK;
     c._eSlowK = this._eSlowK;
     c._eFast = this._eFast;
@@ -544,6 +518,7 @@ function apoArmStepImpl(sp: ApoArmStream, inReal: number): void {
 
 function apoArmOpenImpl(
   sp: ApoArmStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInFastPeriod: number,
@@ -554,7 +529,6 @@ function apoArmOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let tempInteger = 0;
   let _eFastK = 0;
   let _eSlowK = 0;
@@ -768,9 +742,6 @@ function apoArmOpenImpl(
   }
   outBegIdx.value = _eSlowStart;
   outNBElement.value = _eOutIdx;
-  sp.optInFastPeriod = optInFastPeriod;
-  sp.optInSlowPeriod = optInSlowPeriod;
-  sp.optInMAType = optInMAType;
   sp._eFastK = _eFastK;
   sp._eSlowK = _eSlowK;
   sp._eFast = _eFast;

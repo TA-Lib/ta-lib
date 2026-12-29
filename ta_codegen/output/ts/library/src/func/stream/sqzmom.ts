@@ -29,13 +29,7 @@ import type { sqzmom } from '../batch/sqzmom.ts';
  */
 export class SqzmomStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInBBPeriod: number = 0;
-  /** @internal */
   optInNbDev: number = 0;
-  /** @internal */
-  optInKCPeriod: number = 0;
   /** @internal */
   optInFactorWide: number = 0;
   /** @internal */
@@ -65,13 +59,11 @@ export class SqzmomStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SqzmomStream {
-    return new SqzmomStream(core);
+  static of(): SqzmomStream {
+    return new SqzmomStream();
   }
 
   /**
@@ -221,15 +213,13 @@ export class SqzmomStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SqzmomStream {
-    const c = new SqzmomStream(this.core);
-    c.optInBBPeriod = this.optInBBPeriod;
+    const c = new SqzmomStream();
     c.optInNbDev = this.optInNbDev;
-    c.optInKCPeriod = this.optInKCPeriod;
     c.optInFactorWide = this.optInFactorWide;
     c.optInFactorNormal = this.optInFactorNormal;
     c.optInFactorNarrow = this.optInFactorNarrow;
@@ -304,6 +294,7 @@ function sqzmomStepImpl(sp: SqzmomStream, inHigh: number, inLow: number, inClose
 
 function sqzmomOpenImpl(
   sp: SqzmomStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -320,7 +311,6 @@ function sqzmomOpenImpl(
   outSqueeze: Int32Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let lookbackTotal = 0;
   let stageLookback = 0;
   let stageIdx = 0;
@@ -543,9 +533,7 @@ function sqzmomOpenImpl(
   if (outNBElement.value < 1) {
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  sp.optInBBPeriod = optInBBPeriod;
   sp.optInNbDev = optInNbDev;
-  sp.optInKCPeriod = optInKCPeriod;
   sp.optInFactorWide = optInFactorWide;
   sp.optInFactorNormal = optInFactorNormal;
   sp.optInFactorNarrow = optInFactorNarrow;
@@ -579,8 +567,8 @@ export function sqzmomOpenAndFillInternal(
   outMomentum: Float64Array,
   outSqueeze: Int32Array,
 ): SqzmomStream {
-  const sp = SqzmomStream.of(core);
-  const retCode = sqzmomOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outBegIdx, outNBElement, outMomentum, outSqueeze, 1);
+  const sp = SqzmomStream.of();
+  const retCode = sqzmomOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outBegIdx, outNBElement, outMomentum, outSqueeze, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -609,12 +597,12 @@ export function sqzmomOpenInternal(
   optInFactorNormal: number,
   optInFactorNarrow: number,
 ): SqzmomStream {
-  const sp = SqzmomStream.of(core);
+  const sp = SqzmomStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outMomentum = new Float64Array(1);
   const sink_outSqueeze = new Int32Array(1);
-  const retCode = sqzmomOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outBegIdx, outNBElement, sink_outMomentum, sink_outSqueeze, 0);
+  const retCode = sqzmomOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outBegIdx, outNBElement, sink_outMomentum, sink_outSqueeze, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

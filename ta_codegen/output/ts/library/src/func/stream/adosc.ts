@@ -23,12 +23,6 @@ import type { adosc } from '../batch/adosc.ts';
  */
 export class AdoscStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInFastPeriod: number = 0;
-  /** @internal */
-  optInSlowPeriod: number = 0;
-  /** @internal */
   slowEMA: number = 0;
   /** @internal */
   slowk: number = 0;
@@ -49,13 +43,11 @@ export class AdoscStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): AdoscStream {
-    return new AdoscStream(core);
+  static of(): AdoscStream {
+    return new AdoscStream();
   }
 
   /**
@@ -183,14 +175,12 @@ export class AdoscStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): AdoscStream {
-    const c = new AdoscStream(this.core);
-    c.optInFastPeriod = this.optInFastPeriod;
-    c.optInSlowPeriod = this.optInSlowPeriod;
+    const c = new AdoscStream();
     c.slowEMA = this.slowEMA;
     c.slowk = this.slowk;
     c.one_minus_slowk = this.one_minus_slowk;
@@ -252,6 +242,7 @@ function adoscStepImpl(sp: AdoscStream, inHigh: number, inLow: number, inClose: 
 
 function adoscOpenImpl(
   sp: AdoscStream,
+  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   inClose: Float64Array,
@@ -264,7 +255,6 @@ function adoscOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let today = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
@@ -456,8 +446,6 @@ function adoscOpenImpl(
     outReal[((outIdx++ * outStride) | 0)] = fastEMA - slowEMA;
   }
   outNBElement.value = outIdx;
-  sp.optInFastPeriod = optInFastPeriod;
-  sp.optInSlowPeriod = optInSlowPeriod;
   sp.slowEMA = slowEMA;
   sp.slowk = slowk;
   sp.one_minus_slowk = one_minus_slowk;
@@ -483,8 +471,8 @@ export function adoscOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): AdoscStream {
-  const sp = AdoscStream.of(core);
-  const retCode = adoscOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = AdoscStream.of();
+  const retCode = adoscOpenImpl(sp, core, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -510,11 +498,11 @@ export function adoscOpenInternal(
   optInFastPeriod: number,
   optInSlowPeriod: number,
 ): AdoscStream {
-  const sp = AdoscStream.of(core);
+  const sp = AdoscStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = adoscOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = adoscOpenImpl(sp, core, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

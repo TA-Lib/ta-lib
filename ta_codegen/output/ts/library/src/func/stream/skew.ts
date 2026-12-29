@@ -23,10 +23,6 @@ import type { skew } from '../batch/skew.ts';
  */
 export class SkewStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   shift: number = 0;
   /** @internal */
   total1: number = 0;
@@ -65,13 +61,11 @@ export class SkewStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): SkewStream {
-    return new SkewStream(core);
+  static of(): SkewStream {
+    return new SkewStream();
   }
 
   /**
@@ -290,13 +284,12 @@ export class SkewStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): SkewStream {
-    const c = new SkewStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
+    const c = new SkewStream();
     c.shift = this.shift;
     c.total1 = this.total1;
     c.total2 = this.total2;
@@ -694,7 +687,6 @@ function skewOpenImpl(
   for (let fillJ = historyLen - capX; fillJ < historyLen; fillJ++) {
     capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.shift = shift;
   sp.total1 = total1;
   sp.total2 = total2;
@@ -1033,7 +1025,6 @@ function skewOpenSinkFrame(
   for (let fillJ = historyLen - capX; fillJ < historyLen; fillJ++) {
     capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.shift = shift;
   sp.total1 = total1;
   sp.total2 = total2;
@@ -1064,7 +1055,7 @@ export function skewOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): SkewStream {
-  const sp = SkewStream.of(core);
+  const sp = SkewStream.of();
   const retCode = skewOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
@@ -1087,7 +1078,7 @@ export function skewOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): SkewStream {
-  const sp = SkewStream.of(core);
+  const sp = SkewStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);

@@ -23,8 +23,6 @@ import type { ema } from '../batch/ema.ts';
  * [ta-lib.org/functions/ema](https://ta-lib.org/functions/ema).
  */
 export class EmaStream {
-  /** @internal */
-  core: Core;
   // The first outRangeCount `update` cannot take its fast path at: 0 where a
   // period of 1 leaves the step, else the ceiling.
   /** @internal */
@@ -44,13 +42,11 @@ export class EmaStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): EmaStream {
-    return new EmaStream(core);
+  static of(): EmaStream {
+    return new EmaStream();
   }
 
   /**
@@ -130,12 +126,12 @@ export class EmaStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): EmaStream {
-    const c = new EmaStream(this.core);
+    const c = new EmaStream();
     c.emaBeta2 = this.emaBeta2;
     c.backMA = this.backMA;
     c.emaK = this.emaK;
@@ -192,6 +188,7 @@ function emaStepImpl(sp: EmaStream, inReal: number): void {
 
 function emaOpenImpl(
   sp: EmaStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -200,7 +197,6 @@ function emaOpenImpl(
   outReal: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let prevMA = 0;
   let emaBeta2 = 0;
   let backMA = 0;
@@ -349,8 +345,8 @@ export function emaOpenAndFillInternal(
   outNBElement: MInteger,
   outReal: Float64Array,
 ): EmaStream {
-  const sp = EmaStream.of(core);
-  const retCode = emaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+  const sp = EmaStream.of();
+  const retCode = emaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
@@ -373,11 +369,11 @@ export function emaOpenInternal(
   startIdx: number,
   optInTimePeriod: number,
 ): EmaStream {
-  const sp = EmaStream.of(core);
+  const sp = EmaStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = emaOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = emaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   sp.nextEvent = optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;

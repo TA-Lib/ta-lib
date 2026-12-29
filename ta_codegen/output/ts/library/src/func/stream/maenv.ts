@@ -25,16 +25,6 @@ import type { maenv } from '../batch/maenv.ts';
  */
 export class MaenvStream {
   /** @internal */
-  core: Core;
-  /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
-  optInPercentUp: number = 0;
-  /** @internal */
-  optInPercentDn: number = 0;
-  /** @internal */
-  optInMAType: number = 0;
-  /** @internal */
   cur_outRealUpperBand: number = 0;
   /** @internal */
   cur_outRealMiddleBand: number = 0;
@@ -51,13 +41,11 @@ export class MaenvStream {
   /** @internal */
   outRangeCount: number = 0;
 
-  private constructor(core: Core) {
-    this.core = core;
-  }
+  private constructor() {}
 
   /** @internal */
-  static of(core: Core): MaenvStream {
-    return new MaenvStream(core);
+  static of(): MaenvStream {
+    return new MaenvStream();
   }
 
   /**
@@ -178,16 +166,12 @@ export class MaenvStream {
 
   /**
    * An independent fork: both streams evolve separately from here. Buffers are
-   * copied and sub-streams cloned; the `Core` is shared.
+   * copied and sub-streams cloned.
    *
    * @returns A stream at the same bar.
    */
   clone(): MaenvStream {
-    const c = new MaenvStream(this.core);
-    c.optInTimePeriod = this.optInTimePeriod;
-    c.optInPercentUp = this.optInPercentUp;
-    c.optInPercentDn = this.optInPercentDn;
-    c.optInMAType = this.optInMAType;
+    const c = new MaenvStream();
     c.cur_outRealUpperBand = this.cur_outRealUpperBand;
     c.cur_outRealMiddleBand = this.cur_outRealMiddleBand;
     c.cur_outRealLowerBand = this.cur_outRealLowerBand;
@@ -233,6 +217,7 @@ function maenvStepImpl(sp: MaenvStream, inReal: number): void {
 
 function maenvOpenImpl(
   sp: MaenvStream,
+  core: Core,
   inReal: Float64Array,
   startIdx: number,
   optInTimePeriod: number,
@@ -246,7 +231,6 @@ function maenvOpenImpl(
   outRealLowerBand: Float64Array,
   outStride: number,
 ): RetCode {
-  const core = sp.core;
   let i = 0;
   let upFactor = 0;
   let dnFactor = 0;
@@ -303,10 +287,6 @@ function maenvOpenImpl(
   if (outNBElement.value < 1) {
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  sp.optInTimePeriod = optInTimePeriod;
-  sp.optInPercentUp = optInPercentUp;
-  sp.optInPercentDn = optInPercentDn;
-  sp.optInMAType = optInMAType;
   sp.sub0 = sub0;
   sp.dnFactor = dnFactor;
   sp.upFactor = upFactor;
@@ -331,8 +311,8 @@ export function maenvOpenAndFillInternal(
   outRealMiddleBand: Float64Array,
   outRealLowerBand: Float64Array,
 ): MaenvStream {
-  const sp = MaenvStream.of(core);
-  const retCode = maenvOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
+  const sp = MaenvStream.of();
+  const retCode = maenvOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -357,13 +337,13 @@ export function maenvOpenInternal(
   optInPercentDn: number,
   optInMAType: number,
 ): MaenvStream {
-  const sp = MaenvStream.of(core);
+  const sp = MaenvStream.of();
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outRealUpperBand = new Float64Array(1);
   const sink_outRealMiddleBand = new Float64Array(1);
   const sink_outRealLowerBand = new Float64Array(1);
-  const retCode = maenvOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outBegIdx, outNBElement, sink_outRealUpperBand, sink_outRealMiddleBand, sink_outRealLowerBand, 0);
+  const retCode = maenvOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outBegIdx, outNBElement, sink_outRealUpperBand, sink_outRealMiddleBand, sink_outRealLowerBand, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
