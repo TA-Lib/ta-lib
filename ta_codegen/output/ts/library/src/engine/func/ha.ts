@@ -125,11 +125,13 @@ function haWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low:
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inOpenBars = seriesBars(inOpen, lo, len);
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 32 + outLen * 32);
+  const w = wasmFrame(inStride * 32 + outStride * 32);
   if (w === null) {
     return null;
   }
@@ -139,16 +141,16 @@ function haWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low:
   const at = w.base;
   const inOpenAt = at;
   w.f64.set(inOpenBars, inOpenAt / 8);
-  const inHighAt = at + len * 8;
+  const inHighAt = at + inStride * 8;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 16;
+  const inLowAt = at + inStride * 16;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 24;
+  const inCloseAt = at + inStride * 24;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outHAOpenAt = at + len * 32;
-  const outHAHighAt = at + len * 32 + outLen * 8;
-  const outHALowAt = at + len * 32 + outLen * 16;
-  const outHACloseAt = at + len * 32 + outLen * 24;
+  const outHAOpenAt = at + inStride * 32;
+  const outHAHighAt = at + inStride * 32 + outStride * 8;
+  const outHALowAt = at + inStride * 32 + outStride * 16;
+  const outHACloseAt = at + inStride * 32 + outStride * 24;
   let count: number;
   try {
     count = w.x.ha_batch(first - lo, last - lo, inOpenAt, inHighAt, inLowAt, inCloseAt, len, outHAOpenAt, outHAHighAt, outHALowAt, outHACloseAt, outLen);
@@ -234,11 +236,13 @@ function haPositionalWasm(startIdx: number, endIdx: number, inOpen: ArrayLike<nu
 function haInto(first: number, last: number, lo: number, inOpen: Float64Array, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, outHAOpen: Float64Array, outHAHigh: Float64Array, outHALow: Float64Array, outHAClose: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inOpenBars = seriesBars(inOpen, lo, len);
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 32 + outLen * 32);
+  const w = wasmFrame(inStride * 32 + outStride * 32);
   if (w === null) {
     return null;
   }
@@ -248,16 +252,16 @@ function haInto(first: number, last: number, lo: number, inOpen: Float64Array, i
   const at = w.base;
   const inOpenAt = at;
   w.f64.set(inOpenBars, inOpenAt / 8);
-  const inHighAt = at + len * 8;
+  const inHighAt = at + inStride * 8;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 16;
+  const inLowAt = at + inStride * 16;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 24;
+  const inCloseAt = at + inStride * 24;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outHAOpenAt = at + len * 32;
-  const outHAHighAt = at + len * 32 + outLen * 8;
-  const outHALowAt = at + len * 32 + outLen * 16;
-  const outHACloseAt = at + len * 32 + outLen * 24;
+  const outHAOpenAt = at + inStride * 32;
+  const outHAHighAt = at + inStride * 32 + outStride * 8;
+  const outHALowAt = at + inStride * 32 + outStride * 16;
+  const outHACloseAt = at + inStride * 32 + outStride * 24;
   let count: number;
   try {
     count = w.x.ha_batch(first - lo, last - lo, inOpenAt, inHighAt, inLowAt, inCloseAt, len, outHAOpenAt, outHAHighAt, outHALowAt, outHACloseAt, outLen);

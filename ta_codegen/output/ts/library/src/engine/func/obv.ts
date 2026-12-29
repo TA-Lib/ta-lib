@@ -117,18 +117,20 @@ function obvWasm(real: ArrayLike<number>, prices: { open?: ArrayLike<number> | u
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
   const inVolumeBars = seriesBars(inVolume, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 8);
+  const w = wasmFrame(inStride * 16 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const inVolumeAt = at + len * 8;
+  const inVolumeAt = at + inStride * 8;
   w.f64.set(inVolumeBars, inVolumeAt / 8);
-  const outRealAt = at + len * 16;
+  const outRealAt = at + inStride * 16;
   let count: number;
   try {
     count = w.x.obv_batch(first - lo, last - lo, inRealAt, inVolumeAt, len, outRealAt, outLen);
@@ -212,18 +214,20 @@ function obvPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<n
 function obvInto(first: number, last: number, lo: number, inReal: Float64Array, inVolume: Float64Array, outReal: Float64Array, room: number): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
   const inVolumeBars = seriesBars(inVolume, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 8);
+  const w = wasmFrame(inStride * 16 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const inVolumeAt = at + len * 8;
+  const inVolumeAt = at + inStride * 8;
   w.f64.set(inVolumeBars, inVolumeAt / 8);
-  const outRealAt = at + len * 16;
+  const outRealAt = at + inStride * 16;
   let count: number;
   try {
     count = w.x.obv_batch(first - lo, last - lo, inRealAt, inVolumeAt, len, outRealAt, outLen);

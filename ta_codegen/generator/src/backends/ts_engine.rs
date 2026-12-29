@@ -111,7 +111,7 @@ fn sentinel(opt: &OptInput) -> &'static str {
 }
 
 /// The bytes one call places in linear memory: `(per input bar, per output
-/// bar)`. The glue asks `wasmFrame` for exactly this.
+/// bar)`. The glue asks `wasmFrame` for this over lengths rounded up to its strides.
 #[must_use]
 #[allow(clippy::cast_possible_truncation)]
 pub fn frame_bytes(func: &FuncDef) -> (u32, u32) {
@@ -242,26 +242,28 @@ fn frame_call(func: &FuncDef, reads_core: bool) -> String {
     // routed function back takes the same scratch and may grow linear memory,
     // detaching the views `wasmFrame` derived.
     let mut c = String::from("  const outLen = last - first + 1;\n  const len = last - lo + 1;\n");
+    // Four elements of either width fill whole 16-byte vectors, so every column starts on one, as `base` does.
+    c.push_str("  const inStride = (len + 3) & ~3;\n  const outStride = (outLen + 3) & ~3;\n");
     let n_in = func.inputs.len() as u32;
     let (reals, ints): (Vec<_>, Vec<_>) = func.outputs.iter().partition(|o| is_real(&o.param_type));
     let n_real = reals.len() as u32;
     for i in &func.inputs {
         let _ = writeln!(c, "  const {0}Bars = seriesBars({0}, lo, len);", i.name);
     }
-    let _ = writeln!(c, "  const w = wasmFrame({});\n  if (w === null) {{\n    return null;\n  }}", frame_size(func, "len", "outLen"));
+    let _ = writeln!(c, "  const w = wasmFrame({});\n  if (w === null) {{\n    return null;\n  }}", frame_size(func, "inStride", "outStride"));
     if reads_core {
         c.push_str("  if (core !== w.core && !installCore(w, core)) {\n    return null;\n  }\n");
     }
     c.push_str("  const at = w.base;\n");
     for (k, i) in func.inputs.iter().enumerate() {
-        let at = plus("at", &[(8 * k as u32, "len")]);
+        let at = plus("at", &[(8 * k as u32, "inStride")]);
         let _ = writeln!(c, "  const {}At = {at};\n  w.f64.set({0}Bars, {0}At / 8);", i.name);
     }
     for (j, o) in reals.iter().enumerate() {
-        let _ = writeln!(c, "  const {}At = {};", o.name, plus("at", &[(8 * n_in, "len"), (8 * j as u32, "outLen")]));
+        let _ = writeln!(c, "  const {}At = {};", o.name, plus("at", &[(8 * n_in, "inStride"), (8 * j as u32, "outStride")]));
     }
     for (j, o) in ints.iter().enumerate() {
-        let _ = writeln!(c, "  const {}At = {};", o.name, plus("at", &[(8 * n_in, "len"), (8 * n_real + 4 * j as u32, "outLen")]));
+        let _ = writeln!(c, "  const {}At = {};", o.name, plus("at", &[(8 * n_in, "inStride"), (8 * n_real + 4 * j as u32, "outStride")]));
     }
     let mut call: Vec<String> = vec!["first - lo".into(), "last - lo".into()];
     call.extend(func.inputs.iter().map(|i| format!("{}At", i.name)));

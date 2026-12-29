@@ -126,8 +126,10 @@ function bbandsWasm(real: ArrayLike<number>, options: BbandsOptions | undefined)
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 24);
+  const w = wasmFrame(inStride * 8 + outStride * 24);
   if (w === null) {
     return null;
   }
@@ -137,9 +139,9 @@ function bbandsWasm(real: ArrayLike<number>, options: BbandsOptions | undefined)
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outRealUpperBandAt = at + len * 8;
-  const outRealMiddleBandAt = at + len * 8 + outLen * 8;
-  const outRealLowerBandAt = at + len * 8 + outLen * 16;
+  const outRealUpperBandAt = at + inStride * 8;
+  const outRealMiddleBandAt = at + inStride * 8 + outStride * 8;
+  const outRealLowerBandAt = at + inStride * 8 + outStride * 16;
   let count: number;
   try {
     count = w.x.bbands_batch(first - lo, last - lo, inRealAt, len, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outRealUpperBandAt, outRealMiddleBandAt, outRealLowerBandAt, outLen);
@@ -221,8 +223,10 @@ function bbandsPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLik
 function bbandsInto(first: number, last: number, lo: number, inReal: Float64Array, optInTimePeriod: number, optInNbDevUp: number, optInNbDevDn: number, optInMAType: number, outRealUpperBand: Float64Array, outRealMiddleBand: Float64Array, outRealLowerBand: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 24);
+  const w = wasmFrame(inStride * 8 + outStride * 24);
   if (w === null) {
     return null;
   }
@@ -232,9 +236,9 @@ function bbandsInto(first: number, last: number, lo: number, inReal: Float64Arra
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outRealUpperBandAt = at + len * 8;
-  const outRealMiddleBandAt = at + len * 8 + outLen * 8;
-  const outRealLowerBandAt = at + len * 8 + outLen * 16;
+  const outRealUpperBandAt = at + inStride * 8;
+  const outRealMiddleBandAt = at + inStride * 8 + outStride * 8;
+  const outRealLowerBandAt = at + inStride * 8 + outStride * 16;
   let count: number;
   try {
     count = w.x.bbands_batch(first - lo, last - lo, inRealAt, len, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outRealUpperBandAt, outRealMiddleBandAt, outRealLowerBandAt, outLen);

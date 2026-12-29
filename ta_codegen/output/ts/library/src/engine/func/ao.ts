@@ -127,9 +127,11 @@ function aoWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 8);
+  const w = wasmFrame(inStride * 16 + outStride * 8);
   if (w === null) {
     return null;
   }
@@ -139,9 +141,9 @@ function aoWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const outRealAt = at + len * 16;
+  const outRealAt = at + inStride * 16;
   let count: number;
   try {
     count = w.x.ao_batch(first - lo, last - lo, inHighAt, inLowAt, len, optInFastPeriod, optInSlowPeriod, outRealAt, outLen);
@@ -228,9 +230,11 @@ function aoPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<nu
 function aoInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, optInFastPeriod: number, optInSlowPeriod: number, outReal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 8);
+  const w = wasmFrame(inStride * 16 + outStride * 8);
   if (w === null) {
     return null;
   }
@@ -240,9 +244,9 @@ function aoInto(first: number, last: number, lo: number, inHigh: Float64Array, i
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const outRealAt = at + len * 16;
+  const outRealAt = at + inStride * 16;
   let count: number;
   try {
     count = w.x.ao_batch(first - lo, last - lo, inHighAt, inLowAt, len, optInFastPeriod, optInSlowPeriod, outRealAt, outLen);

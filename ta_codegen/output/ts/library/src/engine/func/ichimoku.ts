@@ -135,9 +135,11 @@ function ichimokuWasm(prices: { open?: ArrayLike<number> | undefined; high: Arra
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 32);
+  const w = wasmFrame(inStride * 16 + outStride * 32);
   if (w === null) {
     return null;
   }
@@ -147,12 +149,12 @@ function ichimokuWasm(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const outTenkanSenAt = at + len * 16;
-  const outKijunSenAt = at + len * 16 + outLen * 8;
-  const outSenkouSpanAAt = at + len * 16 + outLen * 16;
-  const outSenkouSpanBAt = at + len * 16 + outLen * 24;
+  const outTenkanSenAt = at + inStride * 16;
+  const outKijunSenAt = at + inStride * 16 + outStride * 8;
+  const outSenkouSpanAAt = at + inStride * 16 + outStride * 16;
+  const outSenkouSpanBAt = at + inStride * 16 + outStride * 24;
   let count: number;
   try {
     count = w.x.ichimoku_batch(first - lo, last - lo, inHighAt, inLowAt, len, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outTenkanSenAt, outKijunSenAt, outSenkouSpanAAt, outSenkouSpanBAt, outLen);
@@ -243,9 +245,11 @@ function ichimokuPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayL
 function ichimokuInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, optInTenkanPeriod: number, optInKijunPeriod: number, optInSenkouBPeriod: number, outTenkanSen: Float64Array, outKijunSen: Float64Array, outSenkouSpanA: Float64Array, outSenkouSpanB: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 32);
+  const w = wasmFrame(inStride * 16 + outStride * 32);
   if (w === null) {
     return null;
   }
@@ -255,12 +259,12 @@ function ichimokuInto(first: number, last: number, lo: number, inHigh: Float64Ar
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const outTenkanSenAt = at + len * 16;
-  const outKijunSenAt = at + len * 16 + outLen * 8;
-  const outSenkouSpanAAt = at + len * 16 + outLen * 16;
-  const outSenkouSpanBAt = at + len * 16 + outLen * 24;
+  const outTenkanSenAt = at + inStride * 16;
+  const outKijunSenAt = at + inStride * 16 + outStride * 8;
+  const outSenkouSpanAAt = at + inStride * 16 + outStride * 16;
+  const outSenkouSpanBAt = at + inStride * 16 + outStride * 24;
   let count: number;
   try {
     count = w.x.ichimoku_batch(first - lo, last - lo, inHighAt, inLowAt, len, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outTenkanSenAt, outKijunSenAt, outSenkouSpanAAt, outSenkouSpanBAt, outLen);

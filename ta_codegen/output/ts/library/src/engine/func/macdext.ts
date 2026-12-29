@@ -137,8 +137,10 @@ function macdextWasm(real: ArrayLike<number>, options: MacdextOptions | undefine
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 24);
+  const w = wasmFrame(inStride * 8 + outStride * 24);
   if (w === null) {
     return null;
   }
@@ -148,9 +150,9 @@ function macdextWasm(real: ArrayLike<number>, options: MacdextOptions | undefine
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outMACDAt = at + len * 8;
-  const outMACDSignalAt = at + len * 8 + outLen * 8;
-  const outMACDHistAt = at + len * 8 + outLen * 16;
+  const outMACDAt = at + inStride * 8;
+  const outMACDSignalAt = at + inStride * 8 + outStride * 8;
+  const outMACDHistAt = at + inStride * 8 + outStride * 16;
   let count: number;
   try {
     count = w.x.macdext_batch(first - lo, last - lo, inRealAt, len, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outMACDAt, outMACDSignalAt, outMACDHistAt, outLen);
@@ -238,8 +240,10 @@ function macdextPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLi
 function macdextInto(first: number, last: number, lo: number, inReal: Float64Array, optInFastPeriod: number, optInFastMAType: number, optInSlowPeriod: number, optInSlowMAType: number, optInSignalPeriod: number, optInSignalMAType: number, outMACD: Float64Array, outMACDSignal: Float64Array, outMACDHist: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 24);
+  const w = wasmFrame(inStride * 8 + outStride * 24);
   if (w === null) {
     return null;
   }
@@ -249,9 +253,9 @@ function macdextInto(first: number, last: number, lo: number, inReal: Float64Arr
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outMACDAt = at + len * 8;
-  const outMACDSignalAt = at + len * 8 + outLen * 8;
-  const outMACDHistAt = at + len * 8 + outLen * 16;
+  const outMACDAt = at + inStride * 8;
+  const outMACDSignalAt = at + inStride * 8 + outStride * 8;
+  const outMACDHistAt = at + inStride * 8 + outStride * 16;
   let count: number;
   try {
     count = w.x.macdext_batch(first - lo, last - lo, inRealAt, len, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outMACDAt, outMACDSignalAt, outMACDHistAt, outLen);

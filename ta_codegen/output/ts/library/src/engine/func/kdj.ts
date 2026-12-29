@@ -146,10 +146,12 @@ function kdjWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 24);
+  const w = wasmFrame(inStride * 24 + outStride * 24);
   if (w === null) {
     return null;
   }
@@ -159,13 +161,13 @@ function kdjWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outKAt = at + len * 24;
-  const outDAt = at + len * 24 + outLen * 8;
-  const outJAt = at + len * 24 + outLen * 16;
+  const outKAt = at + inStride * 24;
+  const outDAt = at + inStride * 24 + outStride * 8;
+  const outJAt = at + inStride * 24 + outStride * 16;
   let count: number;
   try {
     count = w.x.kdj_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outKAt, outDAt, outJAt, outLen);
@@ -260,10 +262,12 @@ function kdjPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
 function kdjInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, optInFastK_Period: number, optInSlowK_Period: number, optInSlowK_MAType: number, optInSlowD_Period: number, optInSlowD_MAType: number, outK: Float64Array, outD: Float64Array, outJ: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 24);
+  const w = wasmFrame(inStride * 24 + outStride * 24);
   if (w === null) {
     return null;
   }
@@ -273,13 +277,13 @@ function kdjInto(first: number, last: number, lo: number, inHigh: Float64Array, 
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outKAt = at + len * 24;
-  const outDAt = at + len * 24 + outLen * 8;
-  const outJAt = at + len * 24 + outLen * 16;
+  const outKAt = at + inStride * 24;
+  const outDAt = at + inStride * 24 + outStride * 8;
+  const outJAt = at + inStride * 24 + outStride * 16;
   let count: number;
   try {
     count = w.x.kdj_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outKAt, outDAt, outJAt, outLen);

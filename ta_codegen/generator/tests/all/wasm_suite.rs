@@ -324,8 +324,8 @@ fn ts_engine_copies_only_the_bars_a_range_reads() {
     let options_front = &text[at("function zigzagWasm(")..at("function zigzagBuffered(")];
     let into = &text[at("function zigzagInto(")..];
     for body in [options_front, into] {
-        assert!(body.contains("  const len = last - lo + 1;\n  const inHighBars = seriesBars(inHigh, lo, len);\n  const inLowBars = seriesBars(inLow, lo, len);\n  const w = wasmFrame(len * 16 + outLen * 16);\n"), "{body}");
-        assert!(body.contains("w.f64.set(inHighBars, inHighAt / 8);") && body.contains("const inLowAt = at + len * 8;"), "{body}");
+        assert!(body.contains("  const len = last - lo + 1;\n  const inStride = (len + 3) & ~3;\n  const outStride = (outLen + 3) & ~3;\n  const inHighBars = seriesBars(inHigh, lo, len);\n  const inLowBars = seriesBars(inLow, lo, len);\n  const w = wasmFrame(inStride * 16 + outStride * 16);\n"), "{body}");
+        assert!(body.contains("w.f64.set(inHighBars, inHighAt / 8);") && body.contains("const inLowAt = at + inStride * 8;"), "{body}");
         assert!(!body.contains("w.f64.set(inHigh,") && !body.contains("w.f64.set(inLow,"), "{body}");
         assert!(body.contains("count = w.x.zigzag_batch(first - lo, last - lo, inHighAt, inLowAt, len, "), "{body}");
         let shift = body.find("  w.shiftInts(outPivotIdxAt, count, lo);\n").unwrap_or_else(|| panic!("no shift of the pivot index:\n{body}"));
@@ -366,7 +366,7 @@ fn ts_engine_installs_a_configured_core() {
         assert!(body.contains("  if (!engineFor((") && !body.contains("byteLength"), "{front} counts the settings in its budget:\n{body}");
     }
     for body in [&text[at("function emaWasm(")..at("function emaBuffered(")], &text[at("function emaInto(")..]] {
-        let frame = body.find("const w = wasmFrame(len * 8 + outLen * 8);\n  if (w === null) {\n    return null;\n  }\n").unwrap_or_else(|| panic!("{body}"));
+        let frame = body.find("const w = wasmFrame(inStride * 8 + outStride * 8);\n  if (w === null) {\n    return null;\n  }\n").unwrap_or_else(|| panic!("{body}"));
         let installed = body
             .find("  if (core !== w.core && !installCore(w, core)) {\n    return null;\n  }\n  const at = w.base;\n")
             .unwrap_or_else(|| panic!("{body}"));

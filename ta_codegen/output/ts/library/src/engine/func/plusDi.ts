@@ -126,10 +126,12 @@ function plusDiWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 8);
+  const w = wasmFrame(inStride * 24 + outStride * 8);
   if (w === null) {
     return null;
   }
@@ -139,11 +141,11 @@ function plusDiWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outRealAt = at + len * 24;
+  const outRealAt = at + inStride * 24;
   let count: number;
   try {
     count = w.x.plus_di_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, optInTimePeriod, outRealAt, outLen);
@@ -232,10 +234,12 @@ function plusDiPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLik
 function plusDiInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, optInTimePeriod: number, outReal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 8);
+  const w = wasmFrame(inStride * 24 + outStride * 8);
   if (w === null) {
     return null;
   }
@@ -245,11 +249,11 @@ function plusDiInto(first: number, last: number, lo: number, inHigh: Float64Arra
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outRealAt = at + len * 24;
+  const outRealAt = at + inStride * 24;
   let count: number;
   try {
     count = w.x.plus_di_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, optInTimePeriod, outRealAt, outLen);

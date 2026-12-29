@@ -109,8 +109,10 @@ function cmouWasm(real: ArrayLike<number>, options: CmouOptions | undefined): Cm
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 8);
+  const w = wasmFrame(inStride * 8 + outStride * 8);
   if (w === null) {
     return null;
   }
@@ -120,7 +122,7 @@ function cmouWasm(real: ArrayLike<number>, options: CmouOptions | undefined): Cm
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outRealAt = at + len * 8;
+  const outRealAt = at + inStride * 8;
   let count: number;
   try {
     count = w.x.cmou_batch(first - lo, last - lo, inRealAt, len, optInTimePeriod, outRealAt, outLen);
@@ -196,8 +198,10 @@ function cmouPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<
 function cmouInto(first: number, last: number, lo: number, inReal: Float64Array, optInTimePeriod: number, outReal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 8);
+  const w = wasmFrame(inStride * 8 + outStride * 8);
   if (w === null) {
     return null;
   }
@@ -207,7 +211,7 @@ function cmouInto(first: number, last: number, lo: number, inReal: Float64Array,
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outRealAt = at + len * 8;
+  const outRealAt = at + inStride * 8;
   let count: number;
   try {
     count = w.x.cmou_batch(first - lo, last - lo, inRealAt, len, optInTimePeriod, outRealAt, outLen);

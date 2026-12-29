@@ -139,8 +139,10 @@ function kstWasm(real: ArrayLike<number>, options: KstOptions | undefined): KstR
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 16);
+  const w = wasmFrame(inStride * 8 + outStride * 16);
   if (w === null) {
     return null;
   }
@@ -150,8 +152,8 @@ function kstWasm(real: ArrayLike<number>, options: KstOptions | undefined): KstR
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outKSTAt = at + len * 8;
-  const outKSTSignalAt = at + len * 8 + outLen * 8;
+  const outKSTAt = at + inStride * 8;
+  const outKSTSignalAt = at + inStride * 8 + outStride * 8;
   let count: number;
   try {
     count = w.x.kst_batch(first - lo, last - lo, inRealAt, len, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outKSTAt, outKSTSignalAt, outLen);
@@ -235,8 +237,10 @@ function kstPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<n
 function kstInto(first: number, last: number, lo: number, inReal: Float64Array, optInROC1Period: number, optInROC2Period: number, optInROC3Period: number, optInROC4Period: number, optInSMA1Period: number, optInSMA2Period: number, optInSMA3Period: number, optInSMA4Period: number, optInSignalPeriod: number, outKST: Float64Array, outKSTSignal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 16);
+  const w = wasmFrame(inStride * 8 + outStride * 16);
   if (w === null) {
     return null;
   }
@@ -246,8 +250,8 @@ function kstInto(first: number, last: number, lo: number, inReal: Float64Array, 
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outKSTAt = at + len * 8;
-  const outKSTSignalAt = at + len * 8 + outLen * 8;
+  const outKSTAt = at + inStride * 8;
+  const outKSTSignalAt = at + inStride * 8 + outStride * 8;
   let count: number;
   try {
     count = w.x.kst_batch(first - lo, last - lo, inRealAt, len, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outKSTAt, outKSTSignalAt, outLen);

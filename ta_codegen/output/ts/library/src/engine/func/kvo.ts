@@ -137,11 +137,13 @@ function kvoWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
   const inVolumeBars = seriesBars(inVolume, lo, len);
-  const w = wasmFrame(len * 32 + outLen * 16);
+  const w = wasmFrame(inStride * 32 + outStride * 16);
   if (w === null) {
     return null;
   }
@@ -151,14 +153,14 @@ function kvoWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const inVolumeAt = at + len * 24;
+  const inVolumeAt = at + inStride * 24;
   w.f64.set(inVolumeBars, inVolumeAt / 8);
-  const outKVOAt = at + len * 32;
-  const outKVOSignalAt = at + len * 32 + outLen * 8;
+  const outKVOAt = at + inStride * 32;
+  const outKVOSignalAt = at + inStride * 32 + outStride * 8;
   let count: number;
   try {
     count = w.x.kvo_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, inVolumeAt, len, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outKVOAt, outKVOSignalAt, outLen);
@@ -251,11 +253,13 @@ function kvoPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
 function kvoInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, inVolume: Float64Array, optInFastPeriod: number, optInSlowPeriod: number, optInSignalPeriod: number, outKVO: Float64Array, outKVOSignal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
   const inVolumeBars = seriesBars(inVolume, lo, len);
-  const w = wasmFrame(len * 32 + outLen * 16);
+  const w = wasmFrame(inStride * 32 + outStride * 16);
   if (w === null) {
     return null;
   }
@@ -265,14 +269,14 @@ function kvoInto(first: number, last: number, lo: number, inHigh: Float64Array, 
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const inVolumeAt = at + len * 24;
+  const inVolumeAt = at + inStride * 24;
   w.f64.set(inVolumeBars, inVolumeAt / 8);
-  const outKVOAt = at + len * 32;
-  const outKVOSignalAt = at + len * 32 + outLen * 8;
+  const outKVOAt = at + inStride * 32;
+  const outKVOSignalAt = at + inStride * 32 + outStride * 8;
   let count: number;
   try {
     count = w.x.kvo_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, inVolumeAt, len, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outKVOAt, outKVOSignalAt, outLen);

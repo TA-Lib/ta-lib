@@ -123,9 +123,11 @@ function minusDmWasm(prices: { open?: ArrayLike<number> | undefined; high: Array
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 8);
+  const w = wasmFrame(inStride * 16 + outStride * 8);
   if (w === null) {
     return null;
   }
@@ -135,9 +137,9 @@ function minusDmWasm(prices: { open?: ArrayLike<number> | undefined; high: Array
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const outRealAt = at + len * 16;
+  const outRealAt = at + inStride * 16;
   let count: number;
   try {
     count = w.x.minus_dm_batch(first - lo, last - lo, inHighAt, inLowAt, len, optInTimePeriod, outRealAt, outLen);
@@ -224,9 +226,11 @@ function minusDmPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLi
 function minusDmInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, optInTimePeriod: number, outReal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 8);
+  const w = wasmFrame(inStride * 16 + outStride * 8);
   if (w === null) {
     return null;
   }
@@ -236,9 +240,9 @@ function minusDmInto(first: number, last: number, lo: number, inHigh: Float64Arr
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const outRealAt = at + len * 16;
+  const outRealAt = at + inStride * 16;
   let count: number;
   try {
     count = w.x.minus_dm_batch(first - lo, last - lo, inHighAt, inLowAt, len, optInTimePeriod, outRealAt, outLen);

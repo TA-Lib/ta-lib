@@ -113,15 +113,17 @@ function rvolWasm(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLi
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inVolumeBars = seriesBars(inVolume, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 8);
+  const w = wasmFrame(inStride * 8 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inVolumeAt = at;
   w.f64.set(inVolumeBars, inVolumeAt / 8);
-  const outRealAt = at + len * 8;
+  const outRealAt = at + inStride * 8;
   let count: number;
   try {
     count = w.x.rvol_batch(first - lo, last - lo, inVolumeAt, len, optInTimePeriod, outRealAt, outLen);
@@ -197,15 +199,17 @@ function rvolPositionalWasm(startIdx: number, endIdx: number, inVolume: ArrayLik
 function rvolInto(first: number, last: number, lo: number, inVolume: Float64Array, optInTimePeriod: number, outReal: Float64Array, room: number): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inVolumeBars = seriesBars(inVolume, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 8);
+  const w = wasmFrame(inStride * 8 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inVolumeAt = at;
   w.f64.set(inVolumeBars, inVolumeAt / 8);
-  const outRealAt = at + len * 8;
+  const outRealAt = at + inStride * 8;
   let count: number;
   try {
     count = w.x.rvol_batch(first - lo, last - lo, inVolumeAt, len, optInTimePeriod, outRealAt, outLen);

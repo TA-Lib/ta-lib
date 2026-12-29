@@ -149,8 +149,10 @@ function kstextWasm(real: ArrayLike<number>, options: KstextOptions | undefined)
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 16);
+  const w = wasmFrame(inStride * 8 + outStride * 16);
   if (w === null) {
     return null;
   }
@@ -160,8 +162,8 @@ function kstextWasm(real: ArrayLike<number>, options: KstextOptions | undefined)
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outKSTAt = at + len * 8;
-  const outKSTSignalAt = at + len * 8 + outLen * 8;
+  const outKSTAt = at + inStride * 8;
+  const outKSTSignalAt = at + inStride * 8 + outStride * 8;
   let count: number;
   try {
     count = w.x.kstext_batch(first - lo, last - lo, inRealAt, len, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outKSTAt, outKSTSignalAt, outLen);
@@ -248,8 +250,10 @@ function kstextPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLik
 function kstextInto(first: number, last: number, lo: number, inReal: Float64Array, optInROC1Period: number, optInROC2Period: number, optInROC3Period: number, optInROC4Period: number, optInMA1Period: number, optInMA2Period: number, optInMA3Period: number, optInMA4Period: number, optInSignalPeriod: number, optInROCMAType: number, optInSignalMAType: number, outKST: Float64Array, outKSTSignal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 16);
+  const w = wasmFrame(inStride * 8 + outStride * 16);
   if (w === null) {
     return null;
   }
@@ -259,8 +263,8 @@ function kstextInto(first: number, last: number, lo: number, inReal: Float64Arra
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outKSTAt = at + len * 8;
-  const outKSTSignalAt = at + len * 8 + outLen * 8;
+  const outKSTAt = at + inStride * 8;
+  const outKSTSignalAt = at + inStride * 8 + outStride * 8;
   let count: number;
   try {
     count = w.x.kstext_batch(first - lo, last - lo, inRealAt, len, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outKSTAt, outKSTSignalAt, outLen);

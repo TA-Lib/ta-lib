@@ -128,8 +128,10 @@ function stochrsiWasm(real: ArrayLike<number>, options: StochrsiOptions | undefi
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 16);
+  const w = wasmFrame(inStride * 8 + outStride * 16);
   if (w === null) {
     return null;
   }
@@ -139,8 +141,8 @@ function stochrsiWasm(real: ArrayLike<number>, options: StochrsiOptions | undefi
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outFastKAt = at + len * 8;
-  const outFastDAt = at + len * 8 + outLen * 8;
+  const outFastKAt = at + inStride * 8;
+  const outFastDAt = at + inStride * 8 + outStride * 8;
   let count: number;
   try {
     count = w.x.stochrsi_batch(first - lo, last - lo, inRealAt, len, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outFastKAt, outFastDAt, outLen);
@@ -227,8 +229,10 @@ function stochrsiPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayL
 function stochrsiInto(first: number, last: number, lo: number, inReal: Float64Array, optInTimePeriod: number, optInFastK_Period: number, optInFastD_Period: number, optInFastD_MAType: number, outFastK: Float64Array, outFastD: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 16);
+  const w = wasmFrame(inStride * 8 + outStride * 16);
   if (w === null) {
     return null;
   }
@@ -238,8 +242,8 @@ function stochrsiInto(first: number, last: number, lo: number, inReal: Float64Ar
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outFastKAt = at + len * 8;
-  const outFastDAt = at + len * 8 + outLen * 8;
+  const outFastKAt = at + inStride * 8;
+  const outFastDAt = at + inStride * 8 + outStride * 8;
   let count: number;
   try {
     count = w.x.stochrsi_batch(first - lo, last - lo, inRealAt, len, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outFastKAt, outFastDAt, outLen);

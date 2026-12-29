@@ -125,10 +125,12 @@ function emvWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inVolumeBars = seriesBars(inVolume, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 8);
+  const w = wasmFrame(inStride * 24 + outStride * 8);
   if (w === null) {
     return null;
   }
@@ -138,11 +140,11 @@ function emvWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inVolumeAt = at + len * 16;
+  const inVolumeAt = at + inStride * 16;
   w.f64.set(inVolumeBars, inVolumeAt / 8);
-  const outRealAt = at + len * 24;
+  const outRealAt = at + inStride * 24;
   let count: number;
   try {
     count = w.x.emv_batch(first - lo, last - lo, inHighAt, inLowAt, inVolumeAt, len, optInTimePeriod, optInVolumeDivisor, outRealAt, outLen);
@@ -225,10 +227,12 @@ function emvPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
 function emvInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inVolume: Float64Array, optInTimePeriod: number, optInVolumeDivisor: number, outReal: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inVolumeBars = seriesBars(inVolume, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 8);
+  const w = wasmFrame(inStride * 24 + outStride * 8);
   if (w === null) {
     return null;
   }
@@ -238,11 +242,11 @@ function emvInto(first: number, last: number, lo: number, inHigh: Float64Array, 
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inVolumeAt = at + len * 16;
+  const inVolumeAt = at + inStride * 16;
   w.f64.set(inVolumeBars, inVolumeAt / 8);
-  const outRealAt = at + len * 24;
+  const outRealAt = at + inStride * 24;
   let count: number;
   try {
     count = w.x.emv_batch(first - lo, last - lo, inHighAt, inLowAt, inVolumeAt, len, optInTimePeriod, optInVolumeDivisor, outRealAt, outLen);

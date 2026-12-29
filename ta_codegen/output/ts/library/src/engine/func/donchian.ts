@@ -127,20 +127,22 @@ function donchianWasm(prices: { open?: ArrayLike<number> | undefined; high: Arra
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 24);
+  const w = wasmFrame(inStride * 16 + outStride * 24);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const outRealUpperBandAt = at + len * 16;
-  const outRealMiddleBandAt = at + len * 16 + outLen * 8;
-  const outRealLowerBandAt = at + len * 16 + outLen * 16;
+  const outRealUpperBandAt = at + inStride * 16;
+  const outRealMiddleBandAt = at + inStride * 16 + outStride * 8;
+  const outRealLowerBandAt = at + inStride * 16 + outStride * 16;
   let count: number;
   try {
     count = w.x.donchian_batch(first - lo, last - lo, inHighAt, inLowAt, len, optInTimePeriod, outRealUpperBandAt, outRealMiddleBandAt, outRealLowerBandAt, outLen);
@@ -230,20 +232,22 @@ function donchianPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayL
 function donchianInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, optInTimePeriod: number, outRealUpperBand: Float64Array, outRealMiddleBand: Float64Array, outRealLowerBand: Float64Array, room: number): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 24);
+  const w = wasmFrame(inStride * 16 + outStride * 24);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const outRealUpperBandAt = at + len * 16;
-  const outRealMiddleBandAt = at + len * 16 + outLen * 8;
-  const outRealLowerBandAt = at + len * 16 + outLen * 16;
+  const outRealUpperBandAt = at + inStride * 16;
+  const outRealMiddleBandAt = at + inStride * 16 + outStride * 8;
+  const outRealLowerBandAt = at + inStride * 16 + outStride * 16;
   let count: number;
   try {
     count = w.x.donchian_batch(first - lo, last - lo, inHighAt, inLowAt, len, optInTimePeriod, outRealUpperBandAt, outRealMiddleBandAt, outRealLowerBandAt, outLen);

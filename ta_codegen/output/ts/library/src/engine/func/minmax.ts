@@ -115,16 +115,18 @@ function minmaxWasm(real: ArrayLike<number>, options: MinmaxOptions | undefined)
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 16);
+  const w = wasmFrame(inStride * 8 + outStride * 16);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outMinAt = at + len * 8;
-  const outMaxAt = at + len * 8 + outLen * 8;
+  const outMinAt = at + inStride * 8;
+  const outMaxAt = at + inStride * 8 + outStride * 8;
   let count: number;
   try {
     count = w.x.minmax_batch(first - lo, last - lo, inRealAt, len, optInTimePeriod, outMinAt, outMaxAt, outLen);
@@ -208,16 +210,18 @@ function minmaxPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLik
 function minmaxInto(first: number, last: number, lo: number, inReal: Float64Array, optInTimePeriod: number, outMin: Float64Array, outMax: Float64Array, room: number): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 16);
+  const w = wasmFrame(inStride * 8 + outStride * 16);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outMinAt = at + len * 8;
-  const outMaxAt = at + len * 8 + outLen * 8;
+  const outMinAt = at + inStride * 8;
+  const outMaxAt = at + inStride * 8 + outStride * 8;
   let count: number;
   try {
     count = w.x.minmax_batch(first - lo, last - lo, inRealAt, len, optInTimePeriod, outMinAt, outMaxAt, outLen);

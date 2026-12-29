@@ -134,10 +134,12 @@ function wavetrendWasm(prices: { open?: ArrayLike<number> | undefined; high: Arr
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 16);
+  const w = wasmFrame(inStride * 24 + outStride * 16);
   if (w === null) {
     return null;
   }
@@ -147,12 +149,12 @@ function wavetrendWasm(prices: { open?: ArrayLike<number> | undefined; high: Arr
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outWT1At = at + len * 24;
-  const outWT2At = at + len * 24 + outLen * 8;
+  const outWT1At = at + inStride * 24;
+  const outWT2At = at + inStride * 24 + outStride * 8;
   let count: number;
   try {
     count = w.x.wavetrend_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outWT1At, outWT2At, outLen);
@@ -243,10 +245,12 @@ function wavetrendPositionalWasm(startIdx: number, endIdx: number, inHigh: Array
 function wavetrendInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, optInChannelPeriod: number, optInAveragePeriod: number, optInSignalPeriod: number, outWT1: Float64Array, outWT2: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 16);
+  const w = wasmFrame(inStride * 24 + outStride * 16);
   if (w === null) {
     return null;
   }
@@ -256,12 +260,12 @@ function wavetrendInto(first: number, last: number, lo: number, inHigh: Float64A
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outWT1At = at + len * 24;
-  const outWT2At = at + len * 24 + outLen * 8;
+  const outWT1At = at + inStride * 24;
+  const outWT2At = at + inStride * 24 + outStride * 8;
   let count: number;
   try {
     count = w.x.wavetrend_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outWT1At, outWT2At, outLen);

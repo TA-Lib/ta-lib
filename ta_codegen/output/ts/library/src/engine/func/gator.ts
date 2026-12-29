@@ -140,9 +140,11 @@ function gatorWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 16);
+  const w = wasmFrame(inStride * 16 + outStride * 16);
   if (w === null) {
     return null;
   }
@@ -152,10 +154,10 @@ function gatorWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const outUpperAt = at + len * 16;
-  const outLowerAt = at + len * 16 + outLen * 8;
+  const outUpperAt = at + inStride * 16;
+  const outLowerAt = at + inStride * 16 + outStride * 8;
   let count: number;
   try {
     count = w.x.gator_batch(first - lo, last - lo, inHighAt, inLowAt, len, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outUpperAt, outLowerAt, outLen);
@@ -244,9 +246,11 @@ function gatorPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike
 function gatorInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, optInJawPeriod: number, optInJawShift: number, optInTeethPeriod: number, optInTeethShift: number, optInLipsPeriod: number, optInLipsShift: number, outUpper: Float64Array, outLower: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 16);
+  const w = wasmFrame(inStride * 16 + outStride * 16);
   if (w === null) {
     return null;
   }
@@ -256,10 +260,10 @@ function gatorInto(first: number, last: number, lo: number, inHigh: Float64Array
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const outUpperAt = at + len * 16;
-  const outLowerAt = at + len * 16 + outLen * 8;
+  const outUpperAt = at + inStride * 16;
+  const outLowerAt = at + inStride * 16 + outStride * 8;
   let count: number;
   try {
     count = w.x.gator_batch(first - lo, last - lo, inHighAt, inLowAt, len, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outUpperAt, outLowerAt, outLen);

@@ -128,10 +128,12 @@ function eriWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 16);
+  const w = wasmFrame(inStride * 24 + outStride * 16);
   if (w === null) {
     return null;
   }
@@ -141,12 +143,12 @@ function eriWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outBullPowerAt = at + len * 24;
-  const outBearPowerAt = at + len * 24 + outLen * 8;
+  const outBullPowerAt = at + inStride * 24;
+  const outBearPowerAt = at + inStride * 24 + outStride * 8;
   let count: number;
   try {
     count = w.x.eri_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, optInTimePeriod, outBullPowerAt, outBearPowerAt, outLen);
@@ -237,10 +239,12 @@ function eriPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
 function eriInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, optInTimePeriod: number, outBullPower: Float64Array, outBearPower: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 16);
+  const w = wasmFrame(inStride * 24 + outStride * 16);
   if (w === null) {
     return null;
   }
@@ -250,12 +254,12 @@ function eriInto(first: number, last: number, lo: number, inHigh: Float64Array, 
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outBullPowerAt = at + len * 24;
-  const outBearPowerAt = at + len * 24 + outLen * 8;
+  const outBullPowerAt = at + inStride * 24;
+  const outBearPowerAt = at + inStride * 24 + outStride * 8;
   let count: number;
   try {
     count = w.x.eri_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, optInTimePeriod, outBullPowerAt, outBearPowerAt, outLen);

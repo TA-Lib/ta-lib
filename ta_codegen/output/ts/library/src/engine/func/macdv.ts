@@ -136,10 +136,12 @@ function macdvWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 24);
+  const w = wasmFrame(inStride * 24 + outStride * 24);
   if (w === null) {
     return null;
   }
@@ -149,13 +151,13 @@ function macdvWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outMACDVAt = at + len * 24;
-  const outMACDVSignalAt = at + len * 24 + outLen * 8;
-  const outMACDVHistAt = at + len * 24 + outLen * 16;
+  const outMACDVAt = at + inStride * 24;
+  const outMACDVSignalAt = at + inStride * 24 + outStride * 8;
+  const outMACDVHistAt = at + inStride * 24 + outStride * 16;
   let count: number;
   try {
     count = w.x.macdv_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outMACDVAt, outMACDVSignalAt, outMACDVHistAt, outLen);
@@ -247,10 +249,12 @@ function macdvPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike
 function macdvInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, optInFastPeriod: number, optInSlowPeriod: number, optInSignalPeriod: number, outMACDV: Float64Array, outMACDVSignal: Float64Array, outMACDVHist: Float64Array, room: number, core: Core): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inHighBars = seriesBars(inHigh, lo, len);
   const inLowBars = seriesBars(inLow, lo, len);
   const inCloseBars = seriesBars(inClose, lo, len);
-  const w = wasmFrame(len * 24 + outLen * 24);
+  const w = wasmFrame(inStride * 24 + outStride * 24);
   if (w === null) {
     return null;
   }
@@ -260,13 +264,13 @@ function macdvInto(first: number, last: number, lo: number, inHigh: Float64Array
   const at = w.base;
   const inHighAt = at;
   w.f64.set(inHighBars, inHighAt / 8);
-  const inLowAt = at + len * 8;
+  const inLowAt = at + inStride * 8;
   w.f64.set(inLowBars, inLowAt / 8);
-  const inCloseAt = at + len * 16;
+  const inCloseAt = at + inStride * 16;
   w.f64.set(inCloseBars, inCloseAt / 8);
-  const outMACDVAt = at + len * 24;
-  const outMACDVSignalAt = at + len * 24 + outLen * 8;
-  const outMACDVHistAt = at + len * 24 + outLen * 16;
+  const outMACDVAt = at + inStride * 24;
+  const outMACDVSignalAt = at + inStride * 24 + outStride * 8;
+  const outMACDVHistAt = at + inStride * 24 + outStride * 16;
   let count: number;
   try {
     count = w.x.macdv_batch(first - lo, last - lo, inHighAt, inLowAt, inCloseAt, len, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outMACDVAt, outMACDVSignalAt, outMACDVHistAt, outLen);

@@ -108,18 +108,20 @@ function divWasm(real0: ArrayLike<number>, real1: ArrayLike<number>, options: Di
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inReal0Bars = seriesBars(inReal0, lo, len);
   const inReal1Bars = seriesBars(inReal1, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 8);
+  const w = wasmFrame(inStride * 16 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inReal0At = at;
   w.f64.set(inReal0Bars, inReal0At / 8);
-  const inReal1At = at + len * 8;
+  const inReal1At = at + inStride * 8;
   w.f64.set(inReal1Bars, inReal1At / 8);
-  const outRealAt = at + len * 16;
+  const outRealAt = at + inStride * 16;
   let count: number;
   try {
     count = w.x.div_batch(first - lo, last - lo, inReal0At, inReal1At, len, outRealAt, outLen);
@@ -197,18 +199,20 @@ function divPositionalWasm(startIdx: number, endIdx: number, inReal0: ArrayLike<
 function divInto(first: number, last: number, lo: number, inReal0: Float64Array, inReal1: Float64Array, outReal: Float64Array, room: number): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inReal0Bars = seriesBars(inReal0, lo, len);
   const inReal1Bars = seriesBars(inReal1, lo, len);
-  const w = wasmFrame(len * 16 + outLen * 8);
+  const w = wasmFrame(inStride * 16 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inReal0At = at;
   w.f64.set(inReal0Bars, inReal0At / 8);
-  const inReal1At = at + len * 8;
+  const inReal1At = at + inStride * 8;
   w.f64.set(inReal1Bars, inReal1At / 8);
-  const outRealAt = at + len * 16;
+  const outRealAt = at + inStride * 16;
   let count: number;
   try {
     count = w.x.div_batch(first - lo, last - lo, inReal0At, inReal1At, len, outRealAt, outLen);

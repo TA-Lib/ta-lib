@@ -116,15 +116,17 @@ function percentileWasm(real: ArrayLike<number>, options: PercentileOptions | un
   }
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 8);
+  const w = wasmFrame(inStride * 8 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outRealAt = at + len * 8;
+  const outRealAt = at + inStride * 8;
   let count: number;
   try {
     count = w.x.percentile_batch(first - lo, last - lo, inRealAt, len, optInTimePeriod, optInPercentile, outRealAt, outLen);
@@ -206,15 +208,17 @@ function percentilePositionalWasm(startIdx: number, endIdx: number, inReal: Arra
 function percentileInto(first: number, last: number, lo: number, inReal: Float64Array, optInTimePeriod: number, optInPercentile: number, outReal: Float64Array, room: number): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
+  const inStride = (len + 3) & ~3;
+  const outStride = (outLen + 3) & ~3;
   const inRealBars = seriesBars(inReal, lo, len);
-  const w = wasmFrame(len * 8 + outLen * 8);
+  const w = wasmFrame(inStride * 8 + outStride * 8);
   if (w === null) {
     return null;
   }
   const at = w.base;
   const inRealAt = at;
   w.f64.set(inRealBars, inRealAt / 8);
-  const outRealAt = at + len * 8;
+  const outRealAt = at + inStride * 8;
   let count: number;
   try {
     count = w.x.percentile_batch(first - lo, last - lo, inRealAt, len, optInTimePeriod, optInPercentile, outRealAt, outLen);
