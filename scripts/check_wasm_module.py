@@ -37,6 +37,8 @@ RELAXED = {
     0x113: 'i32x4.relaxed_dot_i8x16_i7x16_add_s',
 }
 ALLOWED = 0x107
+# f64x2.relaxed_min to f64x2.pmin and f64x2.relaxed_max to f64x2.pmax, same length.
+MIN_MAX = {0x10f: (b'\xfd\x8f\x02', b'\xfd\xf6\x01'), 0x110: (b'\xfd\x90\x02', b'\xfd\xf7\x01')}
 PROBE_EXPORT = 'fma_probe'
 # Fewer bodies than this using the fused instruction means fmadd! no longer
 # compiles to it; the shipped module has several times as many.
@@ -106,6 +108,7 @@ class Reader:
 
 
 def instruction(r, relaxed):
+    at = r.pos
     op = r.byte()
     if op in (0x02, 0x03, 0x04, 0x06):
         r.s()
@@ -155,7 +158,7 @@ def instruction(r, relaxed):
             r.memarg()
             r.byte()
         elif sub in RELAXED:
-            relaxed[sub] = relaxed.get(sub, 0) + 1
+            relaxed.setdefault(sub, []).append(at)
         elif sub > 0xff or sub in SIMD_UNASSIGNED:
             raise ValueError(f'unknown opcode 0xfd {sub:#x} at offset {r.pos}')
     elif op == 0xfe:
@@ -174,7 +177,7 @@ def instruction(r, relaxed):
 
 def scan(data):
     """{'imports', 'func_imports', 'exports' {name: (kind, index)}, 'custom'
-    [names], 'bodies' [{relaxed opcode: count}] in code-section order}."""
+    [names], 'bodies' [{relaxed opcode: [offset]}] in code-section order}."""
     if data[:8] != b'\0asm\x01\0\0\0':
         raise ValueError('not a WebAssembly 1.0 binary module')
     r = Reader(data, 8)
@@ -229,6 +232,26 @@ def scan(data):
     return found
 
 
+def exact_min_max(data):
+    """The module with each relaxed min and max of two f64 lanes made the exact
+    pseudo-minimum or -maximum, in place, and how many there were.
+
+    LLVM emits both for a select on < or >, with the operands in one order, so
+    the exact one returns the select's bits. For a select on <= or >= it does
+    not when the operands are zeros of opposite sign.
+    """
+    out = bytearray(data)
+    n = 0
+    for body in scan(data)['bodies']:
+        for relaxed, (was, now) in MIN_MAX.items():
+            for at in body.get(relaxed, ()):
+                if out[at:at + 3] != was:
+                    raise ValueError(f'{RELAXED[relaxed]} at offset {at} is not in its shortest encoding')
+                out[at:at + 3] = now
+                n += 1
+    return bytes(out), n
+
+
 def build_paths():
     """The build machine's paths a remapped, stripped module must not contain.
 
@@ -266,7 +289,7 @@ def main():
     relaxed = {}
     for body in found['bodies']:
         for op, n in body.items():
-            relaxed[op] = relaxed.get(op, 0) + n
+            relaxed[op] = relaxed.get(op, 0) + len(n)
     for op, n in sorted(relaxed.items()):
         if op != ALLOWED:
             errors.append(f'{n} x {RELAXED[op]}; only {RELAXED[ALLOWED]} may appear')

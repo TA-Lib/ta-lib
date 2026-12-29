@@ -3365,3 +3365,34 @@ test('every routed function rejects a key that is not one of its option keys bef
   assert.equal(rejected, 2 * ROWS.length);
   assert.equal(ran, ROWS.length);
 });
+
+/** Its WASM and TypeScript bodies scan the window in a different order, and equal zeros of opposite sign tie. */
+const ZERO_SIGN_VARIES = ['DONCHIAN'];
+
+test('ties and zeros of either sign give the bits of ta-lib/js', () => {
+  hooks.setEngineMode('strict');
+  const rnd = rng(20261228);
+  const d = walk(20261228, N);
+  for (const key of ['open', 'high', 'low', 'close', 'volume'] as const) {
+    for (let i = 0; i < N; i++) d[key][i] = [0, -0, 0, -0, 1, -1][Math.floor(rnd() * 6)];
+  }
+  const unsigned = (a: Arr): Arr => a.map((x) => x + 0) as Arr;
+  let negative = 0;
+  for (const row of ROWS) {
+    for (const [label, ...values] of row.vectors) {
+      if (label !== 'defaults' && label !== 'minimums') continue;
+      const options = Object.fromEntries(row.params.map((p, i) => [p.key, values[i]]));
+      const args = [...row.args(d), options];
+      const where = `${row.name} on signed zeros, ${label}`;
+      const pair = attempt({ rejected: 0, compared: 0 }, where, (routed as unknown as Record<string, Fn>)[row.fn], (js as unknown as Record<string, Fn>)[row.fn], args, args);
+      if (pair === null) continue;
+      if (ZERO_SIGN_VARIES.includes(row.name)) {
+        for (const r of pair) for (const key of Object.keys(r)) if (key !== 'begIdx') r[key] = unsigned(r[key] as Arr);
+      }
+      sameResult(pair[0], pair[1], where);
+      for (const [key, x] of Object.entries(pair[1])) if (key !== 'begIdx' && (x as Arr).some((v) => Object.is(v, -0))) negative++;
+    }
+  }
+  assert.ok(negative > 0, 'no output held a negative zero');
+  hooks.setEngineMode('table');
+});

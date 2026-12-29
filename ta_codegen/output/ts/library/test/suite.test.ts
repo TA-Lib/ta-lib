@@ -36,7 +36,7 @@ const TESTS: Record<string, number> = {
   'engineBytes.test.ts': 2,
   'engineContract.test.ts': 31,
   'engineLoader.test.ts': 11,
-  'engineParity.test.ts': 6,
+  'engineParity.test.ts': 7,
   'engineRouting.test.ts': 2,
   'engineTraps.test.ts': 3,
   'inputForms.test.ts': 2,
