@@ -21,6 +21,8 @@
  *                and i*(i+1) overflowed a 32-bit int at extreme periods
  *                (past ~92682), silently returning garbage. Bit-identical
  *                for every period where the int product fits.
+ *  122926 MF,CC  #780 One step per running total and bar, one dependent add on
+ *                the numerator instead of three. Last digits move.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -54,6 +56,8 @@ export function trimaImpl(
   let middleIdx = 0;
   let factor = 0;
   let tempReal = 0;
+  let priceMid = 0;
+  let priceNew = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -79,6 +83,30 @@ export function trimaImpl(
   if (startIdx > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;
+    return RetCode.SUCCESS;
+  }
+  /* The running update rounds, so a one-bar window is copied. */
+  if (optInTimePeriod === 1) {
+    outBegIdx.value = startIdx;
+    outNBElement.value = endIdx - startIdx + 1;
+    i = startIdx;
+    outIdx = 0;
+    if (outIdx < outNBElement.value) {
+      const _wn = outNBElement.value - outIdx;
+      const _w1_0 = outIdx;
+      const _w0_0 = i;
+      for (let _wk = 0; _wk < (_wn & ~3); _wk = (_wk + 4) | 0) {
+        outReal[(_w1_0 + _wk) | 0] = inReal[(_w0_0 + _wk) | 0];
+        outReal[(_w1_0 + _wk + 1) | 0] = inReal[(_w0_0 + _wk + 1) | 0];
+        outReal[(_w1_0 + _wk + 2) | 0] = inReal[(_w0_0 + _wk + 2) | 0];
+        outReal[(_w1_0 + _wk + 3) | 0] = inReal[(_w0_0 + _wk + 3) | 0];
+      }
+      for (let _wk = _wn & ~3; _wk < _wn; _wk = (_wk + 1) | 0) {
+        outReal[(_w1_0 + _wk) | 0] = inReal[(_w0_0 + _wk) | 0];
+      }
+      i += _wn;
+      outIdx += _wn;
+    }
     return RetCode.SUCCESS;
   }
   /* TRIMA Description
@@ -234,19 +262,11 @@ export function trimaImpl(
      */
     /* Iterate for remaining output */
     while (todayIdx <= endIdx) {
-      /* Step (1) */
-      numerator -= numeratorSub;
-      numeratorSub -= tempReal;
-      tempReal = inReal[middleIdx++];
-      numeratorSub += tempReal;
-      /* Step (2) */
-      numerator += numeratorAdd;
-      numeratorAdd -= tempReal;
-      tempReal = inReal[todayIdx++];
-      numeratorAdd += tempReal;
-      /* Step (3) */
-      numerator += tempReal;
-      /* Step (4) */
+      priceMid = inReal[middleIdx++];
+      priceNew = inReal[todayIdx++];
+      numerator += numeratorAdd - numeratorSub + priceNew;
+      numeratorSub += priceMid - tempReal;
+      numeratorAdd += priceNew - priceMid;
       tempReal = inReal[trailingIdx++];
       outReal[outIdx++] = numerator * factor;
     }
@@ -257,7 +277,7 @@ export function trimaImpl(
      *  - calculation of the factor is different.
      *  - the coverage of the numeratorSub and numeratorAdd is
      *    slightly different.
-     *  - Adjustment of numeratorAdd is different. See Step (2).
+     *  - the middle value leaves the numerator as well.
      */
     i = optInTimePeriod >> 1;
     factor = i * (i + 1);
@@ -295,19 +315,11 @@ export function trimaImpl(
      */
     /* Iterate for remaining output */
     while (todayIdx <= endIdx) {
-      /* Step (1) */
-      numerator -= numeratorSub;
-      numeratorSub -= tempReal;
-      tempReal = inReal[middleIdx++];
-      numeratorSub += tempReal;
-      /* Step (2) */
-      numeratorAdd -= tempReal;
-      numerator += numeratorAdd;
-      tempReal = inReal[todayIdx++];
-      numeratorAdd += tempReal;
-      /* Step (3) */
-      numerator += tempReal;
-      /* Step (4) */
+      priceMid = inReal[middleIdx++];
+      priceNew = inReal[todayIdx++];
+      numerator += numeratorAdd - numeratorSub + (priceNew - priceMid);
+      numeratorSub += priceMid - tempReal;
+      numeratorAdd += priceNew - priceMid;
       tempReal = inReal[trailingIdx++];
       outReal[outIdx++] = numerator * factor;
     }

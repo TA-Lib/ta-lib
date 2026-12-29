@@ -125,6 +125,7 @@ static const TA_LegacyTol LEGACY_TOL[] =
    { "WMA",                 4e-13 },  /* #692  measured 1.14e-13             */
    { "APO",                 9e-13 },  /* #692  measured 2.98e-13             */
    { "PPO",                 8e-13 },  /* #692  measured 2.73e-13             */
+   { "TRIMA",               2e-12 },  /* #780  measured 4.26e-13             */
    { "SMA",                 4e-13 },  /* #690  measured 1.14e-13             */
    { "MA",                  2e-13 },  /* #690  measured 4.26e-14             */
    { "MAVP",                3e-13 },  /* #690  measured 8.53e-14             */

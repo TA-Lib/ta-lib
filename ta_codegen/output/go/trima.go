@@ -31,6 +31,8 @@ func (c *Core) trimaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeri
 	var middleIdx int32
 	var factor float64
 	var tempReal float64
+	var priceMid float64
+	var priceNew float64
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -51,6 +53,35 @@ func (c *Core) trimaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeri
 		*outNBElement = 0
 		return Success
 	}
+	if optInTimePeriod == 1 {
+		*outBegIdx = startIdx
+		*outNBElement = endIdx - startIdx + 1
+		i = startIdx
+		outIdx = 0
+		if _n0 := int(*outNBElement) - int(outIdx); _n0 > 0 {
+			_r2 := inReal[i:][:_n0:_n0]
+			_r3 := outReal[outIdx:][:_n0:_n0]
+			_k1 := 0
+			for ; _k1+8 <= _n0; _k1 += 8 {
+				_g4 := _r2[_k1 : _k1+8 : _k1+8]
+				_g5 := _r3[_k1 : _k1+8 : _k1+8]
+				_g5[0] = _g4[0]
+				_g5[1] = _g4[1]
+				_g5[2] = _g4[2]
+				_g5[3] = _g4[3]
+				_g5[4] = _g4[4]
+				_g5[5] = _g4[5]
+				_g5[6] = _g4[6]
+				_g5[7] = _g4[7]
+			}
+			_t6 := _r2[_k1:]
+			_t7 := _r3[_k1:][:len(_t6)]
+			for _j8 := range _t6 {
+				_t7[_j8] = _t6[_j8]
+			}
+		}
+		return Success
+	}
 	outIdx = 0
 	if optInTimePeriod%2 == 1 {
 		i = optInTimePeriod >> 1
@@ -58,57 +89,6 @@ func (c *Core) trimaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeri
 		factor = 1.0 / factor
 		trailingIdx = startIdx - lookbackTotal
 		middleIdx = trailingIdx + i
-		todayIdx = middleIdx + i
-		numerator = 0.0
-		numeratorSub = 0.0
-		for i = middleIdx; i >= trailingIdx; i -= 1 {
-			tempReal = inReal[i]
-			numeratorSub += tempReal
-			numerator += numeratorSub
-		}
-		numeratorAdd = 0.0
-		middleIdx += 1
-		i = middleIdx
-		if _n0 := int(todayIdx) - int(i) + 1; _n0 > 0 {
-			_r2 := inReal[i:][:_n0]
-			for _k1 := range _r2 {
-				tempReal = _r2[_k1]
-				numeratorAdd += tempReal
-				numerator += numeratorAdd
-			}
-		}
-		outIdx = 0
-		tempReal = inReal[trailingIdx]
-		trailingIdx++
-		outReal[outIdx] = float64(numerator * factor)
-		outIdx++
-		todayIdx += 1
-		if _n3 := int(endIdx) - int(todayIdx) + 1; _n3 > 0 {
-			_r5 := inReal[middleIdx:][:_n3]
-			_r6 := inReal[todayIdx:][:_n3]
-			_r7 := inReal[trailingIdx:][:_n3]
-			_r8 := outReal[outIdx:][:_n3]
-			for _k4 := range _r5 {
-				numerator -= numeratorSub
-				numeratorSub -= tempReal
-				tempReal = _r5[_k4]
-				numeratorSub += tempReal
-				numerator += numeratorAdd
-				numeratorAdd -= tempReal
-				tempReal = _r6[_k4]
-				numeratorAdd += tempReal
-				numerator += tempReal
-				tempReal = _r7[_k4]
-				_r8[_k4] = float64(numerator * factor)
-			}
-			outIdx += int32(_n3)
-		}
-	} else {
-		i = optInTimePeriod >> 1
-		factor = float64(float64(i) * float64(i+1))
-		factor = 1.0 / factor
-		trailingIdx = startIdx - lookbackTotal
-		middleIdx = trailingIdx + i - 1
 		todayIdx = middleIdx + i
 		numerator = 0.0
 		numeratorSub = 0.0
@@ -140,19 +120,63 @@ func (c *Core) trimaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeri
 			_r16 := inReal[trailingIdx:][:_n12]
 			_r17 := outReal[outIdx:][:_n12]
 			for _k13 := range _r14 {
-				numerator -= numeratorSub
-				numeratorSub -= tempReal
-				tempReal = _r14[_k13]
-				numeratorSub += tempReal
-				numeratorAdd -= tempReal
-				numerator += numeratorAdd
-				tempReal = _r15[_k13]
-				numeratorAdd += tempReal
-				numerator += tempReal
+				priceMid = _r14[_k13]
+				priceNew = _r15[_k13]
+				numerator += numeratorAdd - numeratorSub + priceNew
+				numeratorSub += priceMid - tempReal
+				numeratorAdd += priceNew - priceMid
 				tempReal = _r16[_k13]
 				_r17[_k13] = float64(numerator * factor)
 			}
 			outIdx += int32(_n12)
+		}
+	} else {
+		i = optInTimePeriod >> 1
+		factor = float64(float64(i) * float64(i+1))
+		factor = 1.0 / factor
+		trailingIdx = startIdx - lookbackTotal
+		middleIdx = trailingIdx + i - 1
+		todayIdx = middleIdx + i
+		numerator = 0.0
+		numeratorSub = 0.0
+		for i = middleIdx; i >= trailingIdx; i -= 1 {
+			tempReal = inReal[i]
+			numeratorSub += tempReal
+			numerator += numeratorSub
+		}
+		numeratorAdd = 0.0
+		middleIdx += 1
+		i = middleIdx
+		if _n18 := int(todayIdx) - int(i) + 1; _n18 > 0 {
+			_r20 := inReal[i:][:_n18]
+			for _k19 := range _r20 {
+				tempReal = _r20[_k19]
+				numeratorAdd += tempReal
+				numerator += numeratorAdd
+			}
+		}
+		outIdx = 0
+		tempReal = inReal[trailingIdx]
+		trailingIdx++
+		outReal[outIdx] = float64(numerator * factor)
+		outIdx++
+		todayIdx += 1
+		if _n21 := int(endIdx) - int(todayIdx) + 1; _n21 > 0 {
+			_r23 := inReal[middleIdx:][:_n21]
+			_r24 := inReal[todayIdx:][:_n21]
+			_r25 := inReal[trailingIdx:][:_n21]
+			_r26 := outReal[outIdx:][:_n21]
+			for _k22 := range _r23 {
+				priceMid = _r23[_k22]
+				priceNew = _r24[_k22]
+				_e1 := priceNew - priceMid
+				numerator += numeratorAdd - numeratorSub + _e1
+				numeratorSub += priceMid - tempReal
+				numeratorAdd += _e1
+				tempReal = _r25[_k22]
+				_r26[_k22] = float64(numerator * factor)
+			}
+			outIdx += int32(_n21)
 		}
 	}
 	*outNBElement = outIdx
@@ -311,54 +335,53 @@ func (sp *TRIMAStream) Update(inReal float64) (float64, error) {
 		return 0, BadParam
 	}
 	sp.outRangeCount++
+	if sp.optInTimePeriod == 1 {
+		sp.cur_outReal = inReal
+		return sp.cur_outReal, nil
+	}
 	if sp.optInTimePeriod%2 == 1 {
-		var ringPosL_middleIdx int32
-		var ringPosL_trailingIdx int32
-		if sp.ringCap_middleIdx == 0 {
-			sp.ring_middleIdx_inReal[0] = inReal
-		}
-		if sp.ringCap_trailingIdx == 0 {
-			sp.ring_trailingIdx_inReal[0] = inReal
-		}
-		sp.numerator -= sp.numeratorSub
-		sp.numeratorSub -= sp.tempReal
-		sp.tempReal = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx]
-		sp.numeratorSub += sp.tempReal
-		sp.numerator += sp.numeratorAdd
-		sp.numeratorAdd -= sp.tempReal
-		sp.tempReal = inReal
-		sp.numeratorAdd += sp.tempReal
-		sp.numerator += sp.tempReal
-		sp.tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]
-		sp.cur_outReal = float64(sp.numerator * sp.factor)
-		ringPosL_middleIdx = sp.ringPos_middleIdx
-		sp.ring_middleIdx_inReal[ringPosL_middleIdx] = inReal
-		ringPosL_middleIdx = ringPosL_middleIdx + 1
-		if ringPosL_middleIdx >= sp.ringCap_middleIdx {
-			ringPosL_middleIdx = 0
-		}
-		sp.ringPos_middleIdx = ringPosL_middleIdx
-		ringPosL_trailingIdx = sp.ringPos_trailingIdx
-		sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal
-		ringPosL_trailingIdx = ringPosL_trailingIdx + 1
-		if ringPosL_trailingIdx >= sp.ringCap_trailingIdx {
-			ringPosL_trailingIdx = 0
-		}
-		sp.ringPos_trailingIdx = ringPosL_trailingIdx
-	} else {
+		var priceMid float64
+		var priceNew float64
 		var ringPosL_middleIdx int32
 		var ringPosL_trailingIdx int32
 		var ringCapL_middleIdx int32
 		var ringCapL_trailingIdx int32
-		sp.numerator -= sp.numeratorSub
-		sp.numeratorSub -= sp.tempReal
-		sp.tempReal = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx]
-		sp.numeratorSub += sp.tempReal
-		sp.numeratorAdd -= sp.tempReal
-		sp.numerator += sp.numeratorAdd
-		sp.tempReal = inReal
-		sp.numeratorAdd += sp.tempReal
-		sp.numerator += sp.tempReal
+		priceMid = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx]
+		priceNew = inReal
+		sp.numerator += sp.numeratorAdd - sp.numeratorSub + priceNew
+		sp.numeratorSub += priceMid - sp.tempReal
+		sp.numeratorAdd += priceNew - priceMid
+		sp.tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]
+		sp.cur_outReal = float64(sp.numerator * sp.factor)
+		ringCapL_middleIdx = sp.ringCap_middleIdx
+		ringPosL_middleIdx = sp.ringPos_middleIdx
+		sp.ring_middleIdx_inReal[ringPosL_middleIdx] = inReal
+		ringPosL_middleIdx = ringPosL_middleIdx + 1
+		if ringPosL_middleIdx >= ringCapL_middleIdx {
+			ringPosL_middleIdx = 0
+		}
+		sp.ringPos_middleIdx = ringPosL_middleIdx
+		ringCapL_trailingIdx = sp.ringCap_trailingIdx
+		ringPosL_trailingIdx = sp.ringPos_trailingIdx
+		sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal
+		ringPosL_trailingIdx = ringPosL_trailingIdx + 1
+		if ringPosL_trailingIdx >= ringCapL_trailingIdx {
+			ringPosL_trailingIdx = 0
+		}
+		sp.ringPos_trailingIdx = ringPosL_trailingIdx
+	} else {
+		var priceMid float64
+		var priceNew float64
+		var ringPosL_middleIdx int32
+		var ringPosL_trailingIdx int32
+		var ringCapL_middleIdx int32
+		var ringCapL_trailingIdx int32
+		priceMid = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx]
+		priceNew = inReal
+		_e3 := priceNew - priceMid
+		sp.numerator += sp.numeratorAdd - sp.numeratorSub + _e3
+		sp.numeratorSub += priceMid - sp.tempReal
+		sp.numeratorAdd += _e3
 		sp.tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]
 		sp.cur_outReal = float64(sp.numerator * sp.factor)
 		ringCapL_middleIdx = sp.ringCap_middleIdx
@@ -388,47 +411,36 @@ func (sp *TRIMAStream) Peek(inReal float64) (float64, error) {
 		return 0, BadParam
 	}
 	var cur_outReal float64
+	if sp.optInTimePeriod == 1 {
+		cur_outReal = inReal
+		return cur_outReal, nil
+	}
 	if sp.optInTimePeriod%2 == 1 {
+		var priceMid float64
+		var priceNew float64
 		numerator := sp.numerator
 		numeratorAdd := sp.numeratorAdd
 		numeratorSub := sp.numeratorSub
 		tempReal := sp.tempReal
-		pkSlot0 := int32(-1)
-		var pkVal0 float64
-		if sp.ringCap_middleIdx == 0 {
-			pkSlot0 = 0
-			pkVal0 = inReal
-		}
-		numerator -= numeratorSub
-		numeratorSub -= tempReal
-		var _T0 float64
-		if sp.ringPos_middleIdx != pkSlot0 {
-			_T0 = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx]
-		} else {
-			_T0 = pkVal0
-		}
-		tempReal = _T0
-		numeratorSub += tempReal
-		numerator += numeratorAdd
-		numeratorAdd -= tempReal
-		tempReal = inReal
-		numeratorAdd += tempReal
-		numerator += tempReal
+		priceMid = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx]
+		priceNew = inReal
+		numerator += numeratorAdd - numeratorSub + priceNew
+		numeratorSub += priceMid - tempReal
+		numeratorAdd += priceNew - priceMid
 		cur_outReal = float64(numerator * sp.factor)
 	} else {
+		var priceMid float64
+		var priceNew float64
 		numerator := sp.numerator
 		numeratorAdd := sp.numeratorAdd
 		numeratorSub := sp.numeratorSub
 		tempReal := sp.tempReal
-		numerator -= numeratorSub
-		numeratorSub -= tempReal
-		tempReal = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx]
-		numeratorSub += tempReal
-		numeratorAdd -= tempReal
-		numerator += numeratorAdd
-		tempReal = inReal
-		numeratorAdd += tempReal
-		numerator += tempReal
+		priceMid = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx]
+		priceNew = inReal
+		_e2 := priceNew - priceMid
+		numerator += numeratorAdd - numeratorSub + _e2
+		numeratorSub += priceMid - tempReal
+		numeratorAdd += _e2
 		cur_outReal = float64(numerator * sp.factor)
 	}
 	return cur_outReal, nil
@@ -459,6 +471,38 @@ func (c *Core) trimaOpenImpl(sp *TRIMAStream, inReal []float64, startIdx, optInT
 	} else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
 		return BadParam
 	}
+	if optInTimePeriod == 1 {
+		fillLb := c.trimaLookback(optInTimePeriod)
+		if startIdx > fillLb {
+			fillLb = startIdx
+		}
+		if historyLen < fillLb+1 {
+			return InsufficientHistory
+		}
+		sp.optInTimePeriod = optInTimePeriod
+		sp.numerator = 0
+		sp.numeratorSub = 0
+		sp.numeratorAdd = 0
+		sp.factor = 0
+		sp.tempReal = 0
+		sp.ringPos_middleIdx = 0
+		sp.ringCap_middleIdx = 0
+		sp.ring_middleIdx_inReal = make([]float64, 1)
+		sp.ringPos_trailingIdx = 0
+		sp.ringCap_trailingIdx = 0
+		sp.ring_trailingIdx_inReal = make([]float64, 1)
+		*outBegIdx = fillLb
+		*outNBElement = historyLen - fillLb
+		if outStride == 0 {
+			outReal[0] = inReal[historyLen-1]
+		} else {
+			for fillIdx := int32(0); fillIdx < historyLen-fillLb; fillIdx++ {
+				outReal[fillIdx] = inReal[fillLb+fillIdx]
+			}
+		}
+		sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
+		return Success
+	}
 	if optInTimePeriod%2 == 1 {
 		var lookbackTotal int32
 		var numerator float64
@@ -471,6 +515,8 @@ func (c *Core) trimaOpenImpl(sp *TRIMAStream, inReal []float64, startIdx, optInT
 		var middleIdx int32
 		var factor float64
 		var tempReal float64
+		var priceMid float64
+		var priceNew float64
 		lookbackTotal = optInTimePeriod - 1
 		if startIdx < lookbackTotal {
 			startIdx = lookbackTotal
@@ -508,17 +554,13 @@ func (c *Core) trimaOpenImpl(sp *TRIMAStream, inReal []float64, startIdx, optInT
 		outIdx++
 		todayIdx += 1
 		for todayIdx <= endIdx {
-			numerator -= numeratorSub
-			numeratorSub -= tempReal
-			tempReal = inReal[middleIdx]
+			priceMid = inReal[middleIdx]
 			middleIdx++
-			numeratorSub += tempReal
-			numerator += numeratorAdd
-			numeratorAdd -= tempReal
-			tempReal = inReal[todayIdx]
+			priceNew = inReal[todayIdx]
 			todayIdx++
-			numeratorAdd += tempReal
-			numerator += tempReal
+			numerator += numeratorAdd - numeratorSub + priceNew
+			numeratorSub += priceMid - tempReal
+			numeratorAdd += priceNew - priceMid
 			tempReal = inReal[trailingIdx]
 			trailingIdx++
 			outReal[outIdx*outStride] = float64(numerator * factor)
@@ -527,13 +569,13 @@ func (c *Core) trimaOpenImpl(sp *TRIMAStream, inReal []float64, startIdx, optInT
 		*outNBElement = outIdx
 		*outBegIdx = startIdx
 		cap_middleIdx := todayIdx - middleIdx
-		if cap_middleIdx < 0 || cap_middleIdx > historyLen {
+		if cap_middleIdx < 1 || cap_middleIdx > historyLen {
 			return InternalError
 		}
 		capRing_middleIdx_inReal := make([]float64, max(cap_middleIdx, 1))
 		copy(capRing_middleIdx_inReal, inReal[historyLen-cap_middleIdx:historyLen])
 		cap_trailingIdx := todayIdx - trailingIdx
-		if cap_trailingIdx < 0 || cap_trailingIdx > historyLen {
+		if cap_trailingIdx < 1 || cap_trailingIdx > historyLen {
 			return InternalError
 		}
 		capRing_trailingIdx_inReal := make([]float64, max(cap_trailingIdx, 1))
@@ -564,6 +606,8 @@ func (c *Core) trimaOpenImpl(sp *TRIMAStream, inReal []float64, startIdx, optInT
 		var middleIdx int32
 		var factor float64
 		var tempReal float64
+		var priceMid float64
+		var priceNew float64
 		lookbackTotal = optInTimePeriod - 1
 		if startIdx < lookbackTotal {
 			startIdx = lookbackTotal
@@ -601,17 +645,14 @@ func (c *Core) trimaOpenImpl(sp *TRIMAStream, inReal []float64, startIdx, optInT
 		outIdx++
 		todayIdx += 1
 		for todayIdx <= endIdx {
-			numerator -= numeratorSub
-			numeratorSub -= tempReal
-			tempReal = inReal[middleIdx]
+			priceMid = inReal[middleIdx]
 			middleIdx++
-			numeratorSub += tempReal
-			numeratorAdd -= tempReal
-			numerator += numeratorAdd
-			tempReal = inReal[todayIdx]
+			priceNew = inReal[todayIdx]
 			todayIdx++
-			numeratorAdd += tempReal
-			numerator += tempReal
+			_e4 := priceNew - priceMid
+			numerator += numeratorAdd - numeratorSub + _e4
+			numeratorSub += priceMid - tempReal
+			numeratorAdd += _e4
 			tempReal = inReal[trailingIdx]
 			trailingIdx++
 			outReal[outIdx*outStride] = float64(numerator * factor)
@@ -731,27 +772,24 @@ func (c *Core) TRIMAOpenAndFill(inReal []float64, optInTimePeriod int, outReal [
 
 func trimaStepTape(sp *TRIMAStream, tape []float64, tapeBase, tapeMask int32, inReal float64) float64 {
 	if sp.optInTimePeriod%2 == 1 {
-		sp.numerator -= sp.numeratorSub
-		sp.numeratorSub -= sp.tempReal
-		sp.tempReal = tape[(tapeBase-sp.ringCap_middleIdx)&tapeMask]
-		sp.numeratorSub += sp.tempReal
-		sp.numerator += sp.numeratorAdd
-		sp.numeratorAdd -= sp.tempReal
-		sp.tempReal = inReal
-		sp.numeratorAdd += sp.tempReal
-		sp.numerator += sp.tempReal
+		var priceMid float64
+		var priceNew float64
+		priceMid = tape[(tapeBase-sp.ringCap_middleIdx)&tapeMask]
+		priceNew = inReal
+		sp.numerator += sp.numeratorAdd - sp.numeratorSub + priceNew
+		sp.numeratorSub += priceMid - sp.tempReal
+		sp.numeratorAdd += priceNew - priceMid
 		sp.tempReal = tape[(tapeBase-sp.ringCap_trailingIdx)&tapeMask]
 		sp.cur_outReal = float64(sp.numerator * sp.factor)
 	} else {
-		sp.numerator -= sp.numeratorSub
-		sp.numeratorSub -= sp.tempReal
-		sp.tempReal = tape[(tapeBase-sp.ringCap_middleIdx)&tapeMask]
-		sp.numeratorSub += sp.tempReal
-		sp.numeratorAdd -= sp.tempReal
-		sp.numerator += sp.numeratorAdd
-		sp.tempReal = inReal
-		sp.numeratorAdd += sp.tempReal
-		sp.numerator += sp.tempReal
+		var priceMid float64
+		var priceNew float64
+		priceMid = tape[(tapeBase-sp.ringCap_middleIdx)&tapeMask]
+		priceNew = inReal
+		_e5 := priceNew - priceMid
+		sp.numerator += sp.numeratorAdd - sp.numeratorSub + _e5
+		sp.numeratorSub += priceMid - sp.tempReal
+		sp.numeratorAdd += _e5
 		sp.tempReal = tape[(tapeBase-sp.ringCap_trailingIdx)&tapeMask]
 		sp.cur_outReal = float64(sp.numerator * sp.factor)
 	}
@@ -762,44 +800,31 @@ func trimaStepTape(sp *TRIMAStream, tape []float64, tapeBase, tapeMask int32, in
 func trimaPeekTape(sp *TRIMAStream, tape []float64, tapeBase, tapeMask int32, inReal float64) (float64, error) {
 	var cur_outReal float64
 	if sp.optInTimePeriod%2 == 1 {
+		var priceMid float64
+		var priceNew float64
 		numerator := sp.numerator
 		numeratorAdd := sp.numeratorAdd
 		numeratorSub := sp.numeratorSub
 		tempReal := sp.tempReal
-		var pkSlot0 int32
-		var pkVal0 float64
-		pkSlot0 = tapeBase & tapeMask
-		pkVal0 = inReal
-		numerator -= numeratorSub
-		numeratorSub -= tempReal
-		var _T1 float64
-		if (tapeBase-sp.ringCap_middleIdx)&tapeMask != pkSlot0 {
-			_T1 = tape[(tapeBase-sp.ringCap_middleIdx)&tapeMask]
-		} else {
-			_T1 = pkVal0
-		}
-		tempReal = _T1
-		numeratorSub += tempReal
-		numerator += numeratorAdd
-		numeratorAdd -= tempReal
-		tempReal = inReal
-		numeratorAdd += tempReal
-		numerator += tempReal
+		priceMid = tape[(tapeBase-sp.ringCap_middleIdx)&tapeMask]
+		priceNew = inReal
+		numerator += numeratorAdd - numeratorSub + priceNew
+		numeratorSub += priceMid - tempReal
+		numeratorAdd += priceNew - priceMid
 		cur_outReal = float64(numerator * sp.factor)
 	} else {
+		var priceMid float64
+		var priceNew float64
 		numerator := sp.numerator
 		numeratorAdd := sp.numeratorAdd
 		numeratorSub := sp.numeratorSub
 		tempReal := sp.tempReal
-		numerator -= numeratorSub
-		numeratorSub -= tempReal
-		tempReal = tape[(tapeBase-sp.ringCap_middleIdx)&tapeMask]
-		numeratorSub += tempReal
-		numeratorAdd -= tempReal
-		numerator += numeratorAdd
-		tempReal = inReal
-		numeratorAdd += tempReal
-		numerator += tempReal
+		priceMid = tape[(tapeBase-sp.ringCap_middleIdx)&tapeMask]
+		priceNew = inReal
+		_e6 := priceNew - priceMid
+		numerator += numeratorAdd - numeratorSub + _e6
+		numeratorSub += priceMid - tempReal
+		numeratorAdd += _e6
 		cur_outReal = float64(numerator * sp.factor)
 	}
 	return cur_outReal, nil

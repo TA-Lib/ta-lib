@@ -1270,22 +1270,20 @@ fn a_tape_peek_drops_only_the_proven_ring_select() {
     }
 }
 
-/// The proof is per mode: TRIMA's even arm lags by at least one bar, its odd
-/// arm reaches a lag of 0 at a period of 1.
+/// TRIMA returns early at a period of 1, the one period where its odd arm would
+/// reach a lag of 0: neither arm takes a guard or a peek select.
 #[test]
-fn trima_drops_the_guard_in_its_even_arm_only() {
+fn trima_drops_the_guard_in_both_arms_past_its_period_one_return() {
     let (func, enums) = load("trima").expect("TRIMA streams");
     let src = stream_c(&func, &enums);
     let step = body_of(&src, "TA_TRIMA_StepImpl(").expect("TRIMA has an update frame");
     for v in ["trailingIdx", "middleIdx"] {
-        assert_eq!(step.matches(&format!("sp->ringCap_{v} == 0")).count(), 1, "{v}: {step}");
-        assert_eq!(src.matches(&format!("sp->ringCap_{v} < 0 ||")).count(), 1, "{v}");
-        assert_eq!(src.matches(&format!("sp->ringCap_{v} < 1 ||")).count(), 1, "{v}");
+        assert!(!step.contains(&format!("sp->ringCap_{v} == 0")), "{v}: {step}");
+        assert_eq!(src.matches(&format!("sp->ringCap_{v} < 0 ||")).count(), 0, "{v}");
+        assert_eq!(src.matches(&format!("sp->ringCap_{v} < 1 ||")).count(), 2, "{v}");
     }
     let tape = body_of(&src, "void TA_TRIMA_PeekTape(").expect("TRIMA has a tape peek");
-    let (odd, even) = tape.split_once("else").expect("the tape peek has both arms");
-    assert_eq!(odd.matches("& tapeMask) != pkSlot0)").count(), 2, "{odd}");
-    assert!(even.matches("= tape[").count() == 2 && !even.contains("pkSlot"), "{even}");
+    assert!(tape.matches("= tape[").count() == 4 && !tape.contains("pkSlot"), "{tape}");
 }
 
 /// The handle's fixed-size REAL accumulator fields — the set

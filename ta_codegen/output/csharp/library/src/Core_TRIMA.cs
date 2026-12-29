@@ -31,6 +31,8 @@ public partial class Core
     *                and i*(i+1) overflowed a 32-bit int at extreme periods
     *                (past ~92682), silently returning garbage. Bit-identical
     *                for every period where the int product fits.
+    *  122926 MF,CC  #780 One step per running total and bar, one dependent add on
+    *                the numerator instead of three. Last digits move.
     */
    /// <summary>
    /// Number of leading input bars <c>Trima</c> consumes before it can produce
@@ -97,6 +99,8 @@ public partial class Core
       int middleIdx;
       double factor;
       double tempReal;
+      double priceMid;
+      double priceNew;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -125,6 +129,16 @@ public partial class Core
       if( startIdx > endIdx ) {
          outBegIdx = 0;
          outNBElement = 0;
+         return RetCode.Success ;
+      }
+      /* The running update rounds, so a one-bar window is copied. */
+      if( optInTimePeriod == 1 ) {
+         outBegIdx = startIdx;
+         outNBElement = endIdx - startIdx + 1;
+         i = startIdx;
+         for( outIdx = 0; outIdx < outNBElement; outIdx += 1 ) {
+            outReal[outIdx] = inReal[i++];
+         }
          return RetCode.Success ;
       }
       /* TRIMA Description
@@ -280,19 +294,11 @@ public partial class Core
           */
          /* Iterate for remaining output */
          while( todayIdx <= endIdx ) {
-            /* Step (1) */
-            numerator -= numeratorSub;
-            numeratorSub -= tempReal;
-            tempReal = inReal[middleIdx++];
-            numeratorSub += tempReal;
-            /* Step (2) */
-            numerator += numeratorAdd;
-            numeratorAdd -= tempReal;
-            tempReal = inReal[todayIdx++];
-            numeratorAdd += tempReal;
-            /* Step (3) */
-            numerator += tempReal;
-            /* Step (4) */
+            priceMid = inReal[middleIdx++];
+            priceNew = inReal[todayIdx++];
+            numerator += numeratorAdd - numeratorSub + priceNew;
+            numeratorSub += priceMid - tempReal;
+            numeratorAdd += priceNew - priceMid;
             tempReal = inReal[trailingIdx++];
             outReal[outIdx++] = numerator * factor;
          }
@@ -303,7 +309,7 @@ public partial class Core
           *  - calculation of the factor is different.
           *  - the coverage of the numeratorSub and numeratorAdd is
           *    slightly different.
-          *  - Adjustment of numeratorAdd is different. See Step (2).
+          *  - the middle value leaves the numerator as well.
           */
          i = optInTimePeriod >> 1;
          factor = (double)i * (i + 1);
@@ -341,19 +347,11 @@ public partial class Core
           */
          /* Iterate for remaining output */
          while( todayIdx <= endIdx ) {
-            /* Step (1) */
-            numerator -= numeratorSub;
-            numeratorSub -= tempReal;
-            tempReal = inReal[middleIdx++];
-            numeratorSub += tempReal;
-            /* Step (2) */
-            numeratorAdd -= tempReal;
-            numerator += numeratorAdd;
-            tempReal = inReal[todayIdx++];
-            numeratorAdd += tempReal;
-            /* Step (3) */
-            numerator += tempReal;
-            /* Step (4) */
+            priceMid = inReal[middleIdx++];
+            priceNew = inReal[todayIdx++];
+            numerator += numeratorAdd - numeratorSub + (priceNew - priceMid);
+            numeratorSub += priceMid - tempReal;
+            numeratorAdd += priceNew - priceMid;
             tempReal = inReal[trailingIdx++];
             outReal[outIdx++] = numerator * factor;
          }
@@ -383,6 +381,8 @@ public partial class Core
       int middleIdx;
       double factor;
       double tempReal;
+      double priceMid;
+      double priceNew;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -404,6 +404,15 @@ public partial class Core
       if( startIdx > endIdx ) {
          outBegIdx = 0;
          outNBElement = 0;
+         return RetCode.Success ;
+      }
+      if( optInTimePeriod == 1 ) {
+         outBegIdx = startIdx;
+         outNBElement = endIdx - startIdx + 1;
+         i = startIdx;
+         for( outIdx = 0; outIdx < outNBElement; outIdx += 1 ) {
+            outReal[outIdx] = (double)inReal[i++];
+         }
          return RetCode.Success ;
       }
       outIdx = 0;
@@ -433,15 +442,11 @@ public partial class Core
          outReal[outIdx++] = numerator * factor;
          todayIdx += 1;
          while( todayIdx <= endIdx ) {
-            numerator -= numeratorSub;
-            numeratorSub -= tempReal;
-            tempReal = (double)inReal[middleIdx++];
-            numeratorSub += tempReal;
-            numerator += numeratorAdd;
-            numeratorAdd -= tempReal;
-            tempReal = (double)inReal[todayIdx++];
-            numeratorAdd += tempReal;
-            numerator += tempReal;
+            priceMid = (double)inReal[middleIdx++];
+            priceNew = (double)inReal[todayIdx++];
+            numerator += numeratorAdd - numeratorSub + priceNew;
+            numeratorSub += priceMid - tempReal;
+            numeratorAdd += priceNew - priceMid;
             tempReal = (double)inReal[trailingIdx++];
             outReal[outIdx++] = numerator * factor;
          }
@@ -471,15 +476,11 @@ public partial class Core
          outReal[outIdx++] = numerator * factor;
          todayIdx += 1;
          while( todayIdx <= endIdx ) {
-            numerator -= numeratorSub;
-            numeratorSub -= tempReal;
-            tempReal = (double)inReal[middleIdx++];
-            numeratorSub += tempReal;
-            numeratorAdd -= tempReal;
-            numerator += numeratorAdd;
-            tempReal = (double)inReal[todayIdx++];
-            numeratorAdd += tempReal;
-            numerator += tempReal;
+            priceMid = (double)inReal[middleIdx++];
+            priceNew = (double)inReal[todayIdx++];
+            numerator += numeratorAdd - numeratorSub + (priceNew - priceMid);
+            numeratorSub += priceMid - tempReal;
+            numeratorAdd += priceNew - priceMid;
             tempReal = (double)inReal[trailingIdx++];
             outReal[outIdx++] = numerator * factor;
          }
@@ -791,49 +792,35 @@ public partial class Core
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("TRIMA", "peek", nameof(inReal));
          TrimaStream sp = this;
          double cur_outReal = 0.0;
+         if( sp.optInTimePeriod == 1 ) {
+            cur_outReal = inReal;
+            return cur_outReal ;
+         }
          if( sp.optInTimePeriod % 2 == 1 ) {
+            double priceMid;
+            double priceNew;
             double numerator = sp.numerator;
             double numeratorAdd = sp.numeratorAdd;
             double numeratorSub = sp.numeratorSub;
             double tempReal = sp.tempReal;
-            int pkSlot0 = -1;
-            double pkVal0 = 0.0;
-            if( sp.ringCap_middleIdx == 0 ) {
-               pkSlot0 = 0;
-               pkVal0 = inReal;
-            }
-            /* Step (1) */
-            numerator -= numeratorSub;
-            numeratorSub -= tempReal;
-            tempReal = (sp.ringPos_middleIdx != pkSlot0) ? sp.ring_middleIdx_inReal[sp.ringPos_middleIdx] : pkVal0;
-            numeratorSub += tempReal;
-            /* Step (2) */
-            numerator += numeratorAdd;
-            numeratorAdd -= tempReal;
-            tempReal = inReal;
-            numeratorAdd += tempReal;
-            /* Step (3) */
-            numerator += tempReal;
-            /* Step (4) */
+            priceMid = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx];
+            priceNew = inReal;
+            numerator += numeratorAdd - numeratorSub + priceNew;
+            numeratorSub += priceMid - tempReal;
+            numeratorAdd += priceNew - priceMid;
             cur_outReal = numerator * sp.factor;
          } else {
+            double priceMid;
+            double priceNew;
             double numerator = sp.numerator;
             double numeratorAdd = sp.numeratorAdd;
             double numeratorSub = sp.numeratorSub;
             double tempReal = sp.tempReal;
-            /* Step (1) */
-            numerator -= numeratorSub;
-            numeratorSub -= tempReal;
-            tempReal = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx];
-            numeratorSub += tempReal;
-            /* Step (2) */
-            numeratorAdd -= tempReal;
-            numerator += numeratorAdd;
-            tempReal = inReal;
-            numeratorAdd += tempReal;
-            /* Step (3) */
-            numerator += tempReal;
-            /* Step (4) */
+            priceMid = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx];
+            priceNew = inReal;
+            numerator += numeratorAdd - numeratorSub + (priceNew - priceMid);
+            numeratorSub += priceMid - tempReal;
+            numeratorAdd += priceNew - priceMid;
             cur_outReal = numerator * sp.factor;
          }
          return cur_outReal;
@@ -858,62 +845,52 @@ public partial class Core
 
    private static void TrimaStepImpl( TrimaStream sp, double inReal )
    {
+      if( sp.optInTimePeriod == 1 ) {
+         sp.cur_outReal = inReal;
+         return ;
+      }
       if( sp.optInTimePeriod % 2 == 1 ) {
-         int ringPosL_middleIdx;
-         int ringPosL_trailingIdx;
-         if( sp.ringCap_middleIdx == 0 ) {
-            sp.ring_middleIdx_inReal[0] = inReal;
-         }
-         if( sp.ringCap_trailingIdx == 0 ) {
-            sp.ring_trailingIdx_inReal[0] = inReal;
-         }
-         /* Step (1) */
-         sp.numerator -= sp.numeratorSub;
-         sp.numeratorSub -= sp.tempReal;
-         sp.tempReal = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx];
-         sp.numeratorSub += sp.tempReal;
-         /* Step (2) */
-         sp.numerator += sp.numeratorAdd;
-         sp.numeratorAdd -= sp.tempReal;
-         sp.tempReal = inReal;
-         sp.numeratorAdd += sp.tempReal;
-         /* Step (3) */
-         sp.numerator += sp.tempReal;
-         /* Step (4) */
-         sp.tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-         sp.cur_outReal = sp.numerator * sp.factor;
-         ringPosL_middleIdx = sp.ringPos_middleIdx;
-         sp.ring_middleIdx_inReal[ringPosL_middleIdx] = inReal;
-         ringPosL_middleIdx = ringPosL_middleIdx + 1;
-         if( ringPosL_middleIdx >= sp.ringCap_middleIdx ) {
-            ringPosL_middleIdx = 0;
-         }
-         sp.ringPos_middleIdx = ringPosL_middleIdx;
-         ringPosL_trailingIdx = sp.ringPos_trailingIdx;
-         sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
-         ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-         if( ringPosL_trailingIdx >= sp.ringCap_trailingIdx ) {
-            ringPosL_trailingIdx = 0;
-         }
-         sp.ringPos_trailingIdx = ringPosL_trailingIdx;
-      } else {
+         double priceMid;
+         double priceNew;
          int ringPosL_middleIdx;
          int ringPosL_trailingIdx;
          int ringCapL_middleIdx;
          int ringCapL_trailingIdx;
-         /* Step (1) */
-         sp.numerator -= sp.numeratorSub;
-         sp.numeratorSub -= sp.tempReal;
-         sp.tempReal = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx];
-         sp.numeratorSub += sp.tempReal;
-         /* Step (2) */
-         sp.numeratorAdd -= sp.tempReal;
-         sp.numerator += sp.numeratorAdd;
-         sp.tempReal = inReal;
-         sp.numeratorAdd += sp.tempReal;
-         /* Step (3) */
-         sp.numerator += sp.tempReal;
-         /* Step (4) */
+         priceMid = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx];
+         priceNew = inReal;
+         sp.numerator += sp.numeratorAdd - sp.numeratorSub + priceNew;
+         sp.numeratorSub += priceMid - sp.tempReal;
+         sp.numeratorAdd += priceNew - priceMid;
+         sp.tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+         sp.cur_outReal = sp.numerator * sp.factor;
+         ringCapL_middleIdx = sp.ringCap_middleIdx;
+         ringPosL_middleIdx = sp.ringPos_middleIdx;
+         sp.ring_middleIdx_inReal[ringPosL_middleIdx] = inReal;
+         ringPosL_middleIdx = ringPosL_middleIdx + 1;
+         if( ringPosL_middleIdx >= ringCapL_middleIdx ) {
+            ringPosL_middleIdx = 0;
+         }
+         sp.ringPos_middleIdx = ringPosL_middleIdx;
+         ringCapL_trailingIdx = sp.ringCap_trailingIdx;
+         ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+         sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
+         ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
+         if( ringPosL_trailingIdx >= ringCapL_trailingIdx ) {
+            ringPosL_trailingIdx = 0;
+         }
+         sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+      } else {
+         double priceMid;
+         double priceNew;
+         int ringPosL_middleIdx;
+         int ringPosL_trailingIdx;
+         int ringCapL_middleIdx;
+         int ringCapL_trailingIdx;
+         priceMid = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx];
+         priceNew = inReal;
+         sp.numerator += sp.numeratorAdd - sp.numeratorSub + (priceNew - priceMid);
+         sp.numeratorSub += priceMid - sp.tempReal;
+         sp.numeratorAdd += priceNew - priceMid;
          sp.tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
          sp.cur_outReal = sp.numerator * sp.factor;
          ringCapL_middleIdx = sp.ringCap_middleIdx;
@@ -949,6 +926,36 @@ public partial class Core
       } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
          return RetCode.BadParam;
       }
+      if( optInTimePeriod == 1 ) {
+         int fillLb = TrimaLookback(optInTimePeriod);
+         if( startIdx > fillLb ) fillLb = startIdx;
+         if( historyLen < fillLb + 1 ) {
+            return RetCode.InsufficientHistory;
+         }
+         sp.optInTimePeriod = optInTimePeriod;
+         sp.numerator = 0.0;
+         sp.numeratorSub = 0.0;
+         sp.numeratorAdd = 0.0;
+         sp.factor = 0.0;
+         sp.tempReal = 0.0;
+         sp.ringPos_middleIdx = 0;
+         sp.ringCap_middleIdx = 0;
+         sp.ring_middleIdx_inReal = new double[1];
+         sp.ringPos_trailingIdx = 0;
+         sp.ringCap_trailingIdx = 0;
+         sp.ring_trailingIdx_inReal = new double[1];
+         outBegIdx = fillLb;
+         outNBElement = historyLen - fillLb;
+         if( outStride == 0 ) {
+            outReal[0] = inReal[historyLen - 1];
+         } else {
+            for( int fillIdx = 0; fillIdx < historyLen - fillLb; fillIdx++ ) {
+               outReal[fillIdx] = inReal[fillLb + fillIdx];
+            }
+         }
+         sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
+         return RetCode.Success;
+      }
       if( optInTimePeriod % 2 == 1 ) {
          int lookbackTotal;
          double numerator;
@@ -961,6 +968,8 @@ public partial class Core
          int middleIdx;
          double factor;
          double tempReal;
+         double priceMid = 0;
+         double priceNew = 0;
          /* Identify the minimum number of price bar needed
           * to calculate at least one output.
           */
@@ -1129,19 +1138,11 @@ public partial class Core
           */
          /* Iterate for remaining output */
          while( todayIdx <= endIdx ) {
-            /* Step (1) */
-            numerator -= numeratorSub;
-            numeratorSub -= tempReal;
-            tempReal = inReal[middleIdx++];
-            numeratorSub += tempReal;
-            /* Step (2) */
-            numerator += numeratorAdd;
-            numeratorAdd -= tempReal;
-            tempReal = inReal[todayIdx++];
-            numeratorAdd += tempReal;
-            /* Step (3) */
-            numerator += tempReal;
-            /* Step (4) */
+            priceMid = inReal[middleIdx++];
+            priceNew = inReal[todayIdx++];
+            numerator += numeratorAdd - numeratorSub + priceNew;
+            numeratorSub += priceMid - tempReal;
+            numeratorAdd += priceNew - priceMid;
             tempReal = inReal[trailingIdx++];
             outReal[outIdx++ * outStride] = numerator * factor;
          }
@@ -1149,14 +1150,14 @@ public partial class Core
          outBegIdx = startIdx;
          /* Capture the live batch state into the handle. */
          int cap_middleIdx = todayIdx - middleIdx;
-         if( cap_middleIdx < 0 || cap_middleIdx > historyLen ) {
+         if( cap_middleIdx < 1 || cap_middleIdx > historyLen ) {
             return RetCode.InternalError;
          }
          int allocN_middleIdx = (cap_middleIdx > 0)? cap_middleIdx : 1;
          double[] capRing_middleIdx_inReal = new double[allocN_middleIdx];
          inReal.Slice(historyLen - cap_middleIdx, cap_middleIdx).CopyTo(capRing_middleIdx_inReal);
          int cap_trailingIdx = todayIdx - trailingIdx;
-         if( cap_trailingIdx < 0 || cap_trailingIdx > historyLen ) {
+         if( cap_trailingIdx < 1 || cap_trailingIdx > historyLen ) {
             return RetCode.InternalError;
          }
          int allocN_trailingIdx = (cap_trailingIdx > 0)? cap_trailingIdx : 1;
@@ -1188,6 +1189,8 @@ public partial class Core
          int middleIdx;
          double factor;
          double tempReal;
+         double priceMid = 0;
+         double priceNew = 0;
          /* Identify the minimum number of price bar needed
           * to calculate at least one output.
           */
@@ -1296,7 +1299,7 @@ public partial class Core
           *  - calculation of the factor is different.
           *  - the coverage of the numeratorSub and numeratorAdd is
           *    slightly different.
-          *  - Adjustment of numeratorAdd is different. See Step (2).
+          *  - the middle value leaves the numerator as well.
           */
          i = optInTimePeriod >> 1;
          factor = (double)i * (i + 1);
@@ -1334,19 +1337,11 @@ public partial class Core
           */
          /* Iterate for remaining output */
          while( todayIdx <= endIdx ) {
-            /* Step (1) */
-            numerator -= numeratorSub;
-            numeratorSub -= tempReal;
-            tempReal = inReal[middleIdx++];
-            numeratorSub += tempReal;
-            /* Step (2) */
-            numeratorAdd -= tempReal;
-            numerator += numeratorAdd;
-            tempReal = inReal[todayIdx++];
-            numeratorAdd += tempReal;
-            /* Step (3) */
-            numerator += tempReal;
-            /* Step (4) */
+            priceMid = inReal[middleIdx++];
+            priceNew = inReal[todayIdx++];
+            numerator += numeratorAdd - numeratorSub + (priceNew - priceMid);
+            numeratorSub += priceMid - tempReal;
+            numeratorAdd += priceNew - priceMid;
             tempReal = inReal[trailingIdx++];
             outReal[outIdx++ * outStride] = numerator * factor;
          }
@@ -1486,35 +1481,23 @@ public partial class Core
    private double TrimaStepTape( TrimaStream sp, ReadOnlySpan<double> tape, int tapeBase, int tapeMask, double inReal )
    {
       if( sp.optInTimePeriod % 2 == 1 ) {
-         /* Step (1) */
-         sp.numerator -= sp.numeratorSub;
-         sp.numeratorSub -= sp.tempReal;
-         sp.tempReal = tape[(tapeBase - sp.ringCap_middleIdx) & tapeMask];
-         sp.numeratorSub += sp.tempReal;
-         /* Step (2) */
-         sp.numerator += sp.numeratorAdd;
-         sp.numeratorAdd -= sp.tempReal;
-         sp.tempReal = inReal;
-         sp.numeratorAdd += sp.tempReal;
-         /* Step (3) */
-         sp.numerator += sp.tempReal;
-         /* Step (4) */
+         double priceMid;
+         double priceNew;
+         priceMid = tape[(tapeBase - sp.ringCap_middleIdx) & tapeMask];
+         priceNew = inReal;
+         sp.numerator += sp.numeratorAdd - sp.numeratorSub + priceNew;
+         sp.numeratorSub += priceMid - sp.tempReal;
+         sp.numeratorAdd += priceNew - priceMid;
          sp.tempReal = tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
          sp.cur_outReal = sp.numerator * sp.factor;
       } else {
-         /* Step (1) */
-         sp.numerator -= sp.numeratorSub;
-         sp.numeratorSub -= sp.tempReal;
-         sp.tempReal = tape[(tapeBase - sp.ringCap_middleIdx) & tapeMask];
-         sp.numeratorSub += sp.tempReal;
-         /* Step (2) */
-         sp.numeratorAdd -= sp.tempReal;
-         sp.numerator += sp.numeratorAdd;
-         sp.tempReal = inReal;
-         sp.numeratorAdd += sp.tempReal;
-         /* Step (3) */
-         sp.numerator += sp.tempReal;
-         /* Step (4) */
+         double priceMid;
+         double priceNew;
+         priceMid = tape[(tapeBase - sp.ringCap_middleIdx) & tapeMask];
+         priceNew = inReal;
+         sp.numerator += sp.numeratorAdd - sp.numeratorSub + (priceNew - priceMid);
+         sp.numeratorSub += priceMid - sp.tempReal;
+         sp.numeratorAdd += priceNew - priceMid;
          sp.tempReal = tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
          sp.cur_outReal = sp.numerator * sp.factor;
       }
@@ -1526,46 +1509,30 @@ public partial class Core
    {
       double cur_outReal = 0.0;
       if( sp.optInTimePeriod % 2 == 1 ) {
+         double priceMid;
+         double priceNew;
          double numerator = sp.numerator;
          double numeratorAdd = sp.numeratorAdd;
          double numeratorSub = sp.numeratorSub;
          double tempReal = sp.tempReal;
-         int pkSlot0;
-         double pkVal0;
-         pkSlot0 = tapeBase & tapeMask;
-         pkVal0 = inReal;
-         /* Step (1) */
-         numerator -= numeratorSub;
-         numeratorSub -= tempReal;
-         tempReal = (((tapeBase - sp.ringCap_middleIdx) & tapeMask) != pkSlot0) ? tape[(tapeBase - sp.ringCap_middleIdx) & tapeMask] : pkVal0;
-         numeratorSub += tempReal;
-         /* Step (2) */
-         numerator += numeratorAdd;
-         numeratorAdd -= tempReal;
-         tempReal = inReal;
-         numeratorAdd += tempReal;
-         /* Step (3) */
-         numerator += tempReal;
-         /* Step (4) */
+         priceMid = tape[(tapeBase - sp.ringCap_middleIdx) & tapeMask];
+         priceNew = inReal;
+         numerator += numeratorAdd - numeratorSub + priceNew;
+         numeratorSub += priceMid - tempReal;
+         numeratorAdd += priceNew - priceMid;
          cur_outReal = numerator * sp.factor;
       } else {
+         double priceMid;
+         double priceNew;
          double numerator = sp.numerator;
          double numeratorAdd = sp.numeratorAdd;
          double numeratorSub = sp.numeratorSub;
          double tempReal = sp.tempReal;
-         /* Step (1) */
-         numerator -= numeratorSub;
-         numeratorSub -= tempReal;
-         tempReal = tape[(tapeBase - sp.ringCap_middleIdx) & tapeMask];
-         numeratorSub += tempReal;
-         /* Step (2) */
-         numeratorAdd -= tempReal;
-         numerator += numeratorAdd;
-         tempReal = inReal;
-         numeratorAdd += tempReal;
-         /* Step (3) */
-         numerator += tempReal;
-         /* Step (4) */
+         priceMid = tape[(tapeBase - sp.ringCap_middleIdx) & tapeMask];
+         priceNew = inReal;
+         numerator += numeratorAdd - numeratorSub + (priceNew - priceMid);
+         numeratorSub += priceMid - tempReal;
+         numeratorAdd += priceNew - priceMid;
          cur_outReal = numerator * sp.factor;
       }
       return cur_outReal;

@@ -33,15 +33,14 @@ static const TaRefTol TOL[] = {
     * [-1,1], and for RVI, a bounded oscillator. */
    { "VAR",      TA_REF_TOL_REL_OUT, 2e-9,  0.0 }, /* measured 4.73e-10 */
    { "STDDEV",   TA_REF_TOL_REL_OUT, 8e-10, 0.0 }, /* measured 2.37e-10 */
-   { "BBANDS",   TA_REF_TOL_REL_OUT_INFLOOR, 4.5e-12, 0.0 }, /* measured 1.5e-12 */
+   { "BBANDS",   TA_REF_TOL_REL_OUT_INFLOOR, 9.4e-12, 0.0 }, /* measured 3.12e-12 */
    { "CORREL",   TA_REF_TOL_ABS,     2e-9,  0.0 }, /* measured 3.89e-10 */
    { "RVI",      TA_REF_TOL_ABS,     3e-11, 0.0 }, /* measured 7.5e-12 */
    /* #505 the EMA step as one FMA, k*x + beta*prev. Floored at the input scale
     * for an output in price units, where a zero crossing is all cancellation;
     * floored at 1 for the percentages; absolute for the bounded oscillators.
     * EFI is price x volume, a unit no mode floors at: its row is sized by its
-    * zero crossings against the price floor. STOCH, STOCHF, KDJ and STOCHRSI
-    * move only through an EMA-family MAType. */
+    * zero crossings against the price floor. */
    { "EMA",      TA_REF_TOL_REL_OUT_INFLOOR, 1e-15, 0.0 }, /* measured 3.23e-16 */
    { "DEMA",     TA_REF_TOL_REL_OUT_INFLOOR, 2e-15, 0.0 }, /* measured 5.19e-16 */
    { "TEMA",     TA_REF_TOL_REL_OUT_INFLOOR, 4e-15, 0.0 }, /* measured 1.13e-15 */
@@ -61,10 +60,10 @@ static const TaRefTol TOL[] = {
    { "EFI",      TA_REF_TOL_REL_OUT_INFLOOR, 3e-12, 0.0 }, /* measured 9.62e-13 */
    { "TSI",      TA_REF_TOL_ABS,             2e-13, 0.0 }, /* measured 4.97e-14 */
    { "SMI",      TA_REF_TOL_ABS,             2e-13, 0.0 }, /* measured 5.68e-14 */
-   { "STOCH",    TA_REF_TOL_ABS,             2.1e-11, 0.0 }, /* measured 6.79e-12 */
-   { "STOCHF",   TA_REF_TOL_ABS,             2.1e-12, 0.0 }, /* measured 6.82e-13 */
-   { "KDJ",      TA_REF_TOL_ABS,             3.2e-12, 0.0 }, /* measured 1.05e-12 */
-   { "STOCHRSI", TA_REF_TOL_ABS,             1.2e-12, 0.0 }, /* measured 3.84e-13 */
+   { "STOCH",    TA_REF_TOL_ABS,             2.4e-11, 0.0 }, /* measured 7.83e-12 */
+   { "STOCHF",   TA_REF_TOL_ABS,             2.4e-11, 0.0 }, /* measured 7.83e-12 */
+   { "KDJ",      TA_REF_TOL_ABS,             3.4e-11, 0.0 }, /* measured 1.11e-11 */
+   { "STOCHRSI", TA_REF_TOL_ABS,             2e-11,   0.0 }, /* measured 6.52e-12 */
    { "MASSI",    TA_REF_TOL_ABS,             3e-13, 0.0 }, /* measured 7.11e-14 */
    /* #507 ADOSC takes the EMA coefficients of #505. Volume x a ratio: it does
     * not scale with price, so no input floor applies, and the row is sized by
@@ -90,6 +89,9 @@ static const TaRefTol TOL[] = {
    { "QSTICK",   TA_REF_TOL_REL_OUT_INFLOOR, 5.7e-18, 0.0 }, /* measured 1.87e-18 */
    { "VWMA",     TA_REF_TOL_REL_OUT_INFLOOR, 1.2e-13, 0.0 }, /* measured 3.72e-14 */
    { "RVOL",     TA_REF_TOL_REL_OUT,         8.1e-14, 0.0 }, /* measured 2.67e-14 */
+   /* #780 TRIMA's three totals in one step per bar. BBANDS, STOCH, STOCHF, KDJ
+    * and STOCHRSI above are sized by their TRIMA cases. */
+   { "TRIMA",    TA_REF_TOL_REL_OUT_INFLOOR, 4.1e-14, 0.0 }, /* measured 1.35e-14 */
 };
 
 /* Each ceiling sits halfway between the largest share measured on one function

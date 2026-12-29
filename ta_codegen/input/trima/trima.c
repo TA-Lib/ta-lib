@@ -18,7 +18,8 @@
  *                and i*(i+1) overflowed a 32-bit int at extreme periods
  *                (past ~92682), silently returning garbage. Bit-identical
  *                for every period where the int product fits.
- *
+ *  122926 MF,CC  #780 One step per running total and bar, one dependent add on
+ *                the numerator instead of three. Last digits move.
  */
 
 int trima_lookback(int optInTimePeriod)
@@ -39,7 +40,7 @@ TA_RetCode trima(int startIdx, int endIdx,
    double numeratorAdd;
 
    int i, outIdx, todayIdx, trailingIdx, middleIdx;
-   double factor, tempReal;
+   double factor, tempReal, priceMid, priceNew;
 
    /* Identify the minimum number of price bar needed
     * to calculate at least one output.
@@ -57,6 +58,17 @@ TA_RetCode trima(int startIdx, int endIdx,
    {
       *outBegIdx = 0;
       *outNBElement = 0;
+      return TA_SUCCESS;
+   }
+
+   /* The running update rounds, so a one-bar window is copied. */
+   if( optInTimePeriod == 1 )
+   {
+      *outBegIdx    = startIdx;
+      *outNBElement = endIdx-startIdx+1;
+      i = startIdx;
+      for( outIdx = 0; outIdx < *outNBElement; outIdx++ )
+         outReal[outIdx] = inReal[i++];
       return TA_SUCCESS;
    }
 
@@ -225,23 +237,12 @@ TA_RetCode trima(int startIdx, int endIdx,
       /* Iterate for remaining output */
       while( todayIdx <= endIdx )
       {
-         /* Step (1) */
-         numerator    -= numeratorSub;
-         numeratorSub -= tempReal;
-         tempReal      = inReal[middleIdx++];
-         numeratorSub += tempReal;
-
-         /* Step (2) */
-         numerator    += numeratorAdd;
-         numeratorAdd -= tempReal;
-         tempReal      = inReal[todayIdx++];
-         numeratorAdd += tempReal;
-
-         /* Step (3) */
-         numerator    += tempReal;
-
-         /* Step (4) */
-         tempReal = inReal[trailingIdx++];
+         priceMid      = inReal[middleIdx++];
+         priceNew      = inReal[todayIdx++];
+         numerator    += (numeratorAdd - numeratorSub) + priceNew;
+         numeratorSub += priceMid - tempReal;
+         numeratorAdd += priceNew - priceMid;
+         tempReal      = inReal[trailingIdx++];
          outReal[outIdx++] = numerator * factor;
       }
    }
@@ -253,7 +254,7 @@ TA_RetCode trima(int startIdx, int endIdx,
        *  - calculation of the factor is different.
        *  - the coverage of the numeratorSub and numeratorAdd is
        *    slightly different.
-       *  - Adjustment of numeratorAdd is different. See Step (2).
+       *  - the middle value leaves the numerator as well.
        */
       i = (optInTimePeriod>>1);
       factor = (double)i*(i+1);   /* widen: i*(i+1) overflows int past period ~92682 */
@@ -299,23 +300,12 @@ TA_RetCode trima(int startIdx, int endIdx,
       /* Iterate for remaining output */
       while( todayIdx <= endIdx )
       {
-         /* Step (1) */
-         numerator    -= numeratorSub;
-         numeratorSub -= tempReal;
-         tempReal      = inReal[middleIdx++];
-         numeratorSub += tempReal;
-
-         /* Step (2) */
-         numeratorAdd -= tempReal;
-         numerator    += numeratorAdd;
-         tempReal      = inReal[todayIdx++];
-         numeratorAdd += tempReal;
-
-         /* Step (3) */
-         numerator    += tempReal;
-
-         /* Step (4) */
-         tempReal = inReal[trailingIdx++];
+         priceMid      = inReal[middleIdx++];
+         priceNew      = inReal[todayIdx++];
+         numerator    += (numeratorAdd - numeratorSub) + (priceNew - priceMid);
+         numeratorSub += priceMid - tempReal;
+         numeratorAdd += priceNew - priceMid;
+         tempReal      = inReal[trailingIdx++];
          outReal[outIdx++] = numerator * factor;
       }
 

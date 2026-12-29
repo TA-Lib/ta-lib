@@ -99,6 +99,7 @@ static const TaRefTol TOL[] = {
     * like the FMA rows above: a window of tiny values reads its neighbours' rounding. */
    { "SMA",                 TA_REF_TOL_REL_OUT_INFLOOR, 1e-9, 0.0 },
    { "MA",                  TA_REF_TOL_REL_OUT_INFLOOR, 1e-9, 0.0 },
+   { "TRIMA",               TA_REF_TOL_REL_OUT_INFLOOR, 1e-9, 0.0 }, /* #780 */
    { "MAVP",                TA_REF_TOL_REL_OUT_INFLOOR, 1e-9, 0.0 },
    { "ACCBANDS",            TA_REF_TOL_REL_OUT_INFLOOR, 1e-9, 0.0 },
    { "*",                   TA_REF_TOL_REL_OUT,         1e-9, 0.0 },

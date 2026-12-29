@@ -33,6 +33,8 @@
  *                and i*(i+1) overflowed a 32-bit int at extreme periods
  *                (past ~92682), silently returning garbage. Bit-identical
  *                for every period where the int product fits.
+ *  122926 MF,CC  #780 One step per running total and bar, one dependent add on
+ *                the numerator instead of three. Last digits move.
  */
 
 TA_LIB_API int TA_TRIMA_Lookback( int optInTimePeriod )
@@ -72,6 +74,8 @@ TA_LIB_API TA_RetCode TA_TRIMA( int    startIdx,
    int middleIdx;
    double factor;
    double tempReal;
+   double priceMid;
+   double priceNew;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -105,6 +109,18 @@ TA_LIB_API TA_RetCode TA_TRIMA( int    startIdx,
    {
       *outBegIdx= 0;
       *outNBElement= 0;
+      return TA_SUCCESS;
+   }
+   /* The running update rounds, so a one-bar window is copied. */
+   if( optInTimePeriod == 1 )
+   {
+      *outBegIdx= startIdx;
+      *outNBElement= endIdx - startIdx + 1;
+      i = startIdx;
+      for( outIdx = 0; outIdx < *outNBElement; outIdx += 1 )
+      {
+         outReal[outIdx] = inReal[i++];
+      }
       return TA_SUCCESS;
    }
    /* TRIMA Description
@@ -264,19 +280,11 @@ TA_LIB_API TA_RetCode TA_TRIMA( int    startIdx,
       /* Iterate for remaining output */
       while( todayIdx <= endIdx )
       {
-         /* Step (1) */
-         numerator -= numeratorSub;
-         numeratorSub -= tempReal;
-         tempReal = inReal[middleIdx++];
-         numeratorSub += tempReal;
-         /* Step (2) */
-         numerator += numeratorAdd;
-         numeratorAdd -= tempReal;
-         tempReal = inReal[todayIdx++];
-         numeratorAdd += tempReal;
-         /* Step (3) */
-         numerator += tempReal;
-         /* Step (4) */
+         priceMid = inReal[middleIdx++];
+         priceNew = inReal[todayIdx++];
+         numerator += numeratorAdd - numeratorSub + priceNew;
+         numeratorSub += priceMid - tempReal;
+         numeratorAdd += priceNew - priceMid;
          tempReal = inReal[trailingIdx++];
          outReal[outIdx++] = numerator * factor;
       }
@@ -288,7 +296,7 @@ TA_LIB_API TA_RetCode TA_TRIMA( int    startIdx,
        *  - calculation of the factor is different.
        *  - the coverage of the numeratorSub and numeratorAdd is
        *    slightly different.
-       *  - Adjustment of numeratorAdd is different. See Step (2).
+       *  - the middle value leaves the numerator as well.
        */
       i = optInTimePeriod >> 1;
       factor = (double)i * (i + 1);
@@ -329,19 +337,11 @@ TA_LIB_API TA_RetCode TA_TRIMA( int    startIdx,
       /* Iterate for remaining output */
       while( todayIdx <= endIdx )
       {
-         /* Step (1) */
-         numerator -= numeratorSub;
-         numeratorSub -= tempReal;
-         tempReal = inReal[middleIdx++];
-         numeratorSub += tempReal;
-         /* Step (2) */
-         numeratorAdd -= tempReal;
-         numerator += numeratorAdd;
-         tempReal = inReal[todayIdx++];
-         numeratorAdd += tempReal;
-         /* Step (3) */
-         numerator += tempReal;
-         /* Step (4) */
+         priceMid = inReal[middleIdx++];
+         priceNew = inReal[todayIdx++];
+         numerator += numeratorAdd - numeratorSub + (priceNew - priceMid);
+         numeratorSub += priceMid - tempReal;
+         numeratorAdd += priceNew - priceMid;
          tempReal = inReal[trailingIdx++];
          outReal[outIdx++] = numerator * factor;
       }
@@ -370,6 +370,8 @@ TA_RetCode TA_S_TRIMA( int    startIdx,
    int middleIdx;
    double factor;
    double tempReal;
+   double priceMid;
+   double priceNew;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -396,6 +398,17 @@ TA_RetCode TA_S_TRIMA( int    startIdx,
    {
       *outBegIdx= 0;
       *outNBElement= 0;
+      return TA_SUCCESS;
+   }
+   if( optInTimePeriod == 1 )
+   {
+      *outBegIdx= startIdx;
+      *outNBElement= endIdx - startIdx + 1;
+      i = startIdx;
+      for( outIdx = 0; outIdx < *outNBElement; outIdx += 1 )
+      {
+         outReal[outIdx] = (double)inReal[i++];
+      }
       return TA_SUCCESS;
    }
    outIdx = 0;
@@ -429,15 +442,11 @@ TA_RetCode TA_S_TRIMA( int    startIdx,
       todayIdx += 1;
       while( todayIdx <= endIdx )
       {
-         numerator -= numeratorSub;
-         numeratorSub -= tempReal;
-         tempReal = (double)inReal[middleIdx++];
-         numeratorSub += tempReal;
-         numerator += numeratorAdd;
-         numeratorAdd -= tempReal;
-         tempReal = (double)inReal[todayIdx++];
-         numeratorAdd += tempReal;
-         numerator += tempReal;
+         priceMid = (double)inReal[middleIdx++];
+         priceNew = (double)inReal[todayIdx++];
+         numerator += numeratorAdd - numeratorSub + priceNew;
+         numeratorSub += priceMid - tempReal;
+         numeratorAdd += priceNew - priceMid;
          tempReal = (double)inReal[trailingIdx++];
          outReal[outIdx++] = numerator * factor;
       }
@@ -471,15 +480,11 @@ TA_RetCode TA_S_TRIMA( int    startIdx,
       todayIdx += 1;
       while( todayIdx <= endIdx )
       {
-         numerator -= numeratorSub;
-         numeratorSub -= tempReal;
-         tempReal = (double)inReal[middleIdx++];
-         numeratorSub += tempReal;
-         numeratorAdd -= tempReal;
-         numerator += numeratorAdd;
-         tempReal = (double)inReal[todayIdx++];
-         numeratorAdd += tempReal;
-         numerator += tempReal;
+         priceMid = (double)inReal[middleIdx++];
+         priceNew = (double)inReal[todayIdx++];
+         numerator += numeratorAdd - numeratorSub + (priceNew - priceMid);
+         numeratorSub += priceMid - tempReal;
+         numeratorAdd += priceNew - priceMid;
          tempReal = (double)inReal[trailingIdx++];
          outReal[outIdx++] = numerator * factor;
       }
@@ -525,47 +530,43 @@ static void TA_TRIMA_ReleaseImpl( struct TA_TRIMA_Stream *sp )
 /* Private function, not in public API. */
 static void TA_TRIMA_StepImpl( struct TA_TRIMA_Stream *sp, double inReal, double *outReal )
 {
+   if( sp->optInTimePeriod == 1 )
+   {
+      *outReal= inReal;
+      sp->cur_outReal = *outReal;
+      return;
+   }
    if( sp->optInTimePeriod % 2 == 1 )
    {
+      double priceMid;
+      double priceNew;
       int ringPosL_middleIdx;
       int ringPosL_trailingIdx;
+      int ringCapL_middleIdx;
+      int ringCapL_trailingIdx;
 
-      if( sp->ringCap_middleIdx == 0 )
-      {
-         sp->ring_middleIdx_inReal[0] = inReal;
-      }
-      if( sp->ringCap_trailingIdx == 0 )
-      {
-         sp->ring_trailingIdx_inReal[0] = inReal;
-      }
-      /* Step (1) */
-      sp->numerator -= sp->numeratorSub;
-      sp->numeratorSub -= sp->tempReal;
-      sp->tempReal = sp->ring_middleIdx_inReal[sp->ringPos_middleIdx];
-      sp->numeratorSub += sp->tempReal;
-      /* Step (2) */
-      sp->numerator += sp->numeratorAdd;
-      sp->numeratorAdd -= sp->tempReal;
-      sp->tempReal = inReal;
-      sp->numeratorAdd += sp->tempReal;
-      /* Step (3) */
-      sp->numerator += sp->tempReal;
-      /* Step (4) */
+      priceMid = sp->ring_middleIdx_inReal[sp->ringPos_middleIdx];
+      priceNew = inReal;
+      sp->numerator += sp->numeratorAdd - sp->numeratorSub + priceNew;
+      sp->numeratorSub += priceMid - sp->tempReal;
+      sp->numeratorAdd += priceNew - priceMid;
       sp->tempReal = sp->ring_trailingIdx_inReal[sp->ringPos_trailingIdx];
       *outReal= sp->numerator * sp->factor;
       sp->cur_outReal = *outReal;
+      ringCapL_middleIdx = sp->ringCap_middleIdx;
       ringPosL_middleIdx = sp->ringPos_middleIdx;
       sp->ring_middleIdx_inReal[ringPosL_middleIdx] = inReal;
       ringPosL_middleIdx = ringPosL_middleIdx + 1;
-      if( ringPosL_middleIdx >= sp->ringCap_middleIdx )
+      if( ringPosL_middleIdx >= ringCapL_middleIdx )
       {
          ringPosL_middleIdx = 0;
       }
       sp->ringPos_middleIdx = ringPosL_middleIdx;
+      ringCapL_trailingIdx = sp->ringCap_trailingIdx;
       ringPosL_trailingIdx = sp->ringPos_trailingIdx;
       sp->ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
       ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-      if( ringPosL_trailingIdx >= sp->ringCap_trailingIdx )
+      if( ringPosL_trailingIdx >= ringCapL_trailingIdx )
       {
          ringPosL_trailingIdx = 0;
       }
@@ -573,24 +574,18 @@ static void TA_TRIMA_StepImpl( struct TA_TRIMA_Stream *sp, double inReal, double
    }
    else
    {
+      double priceMid;
+      double priceNew;
       int ringPosL_middleIdx;
       int ringPosL_trailingIdx;
       int ringCapL_middleIdx;
       int ringCapL_trailingIdx;
 
-      /* Step (1) */
-      sp->numerator -= sp->numeratorSub;
-      sp->numeratorSub -= sp->tempReal;
-      sp->tempReal = sp->ring_middleIdx_inReal[sp->ringPos_middleIdx];
-      sp->numeratorSub += sp->tempReal;
-      /* Step (2) */
-      sp->numeratorAdd -= sp->tempReal;
-      sp->numerator += sp->numeratorAdd;
-      sp->tempReal = inReal;
-      sp->numeratorAdd += sp->tempReal;
-      /* Step (3) */
-      sp->numerator += sp->tempReal;
-      /* Step (4) */
+      priceMid = sp->ring_middleIdx_inReal[sp->ringPos_middleIdx];
+      priceNew = inReal;
+      sp->numerator += sp->numeratorAdd - sp->numeratorSub + (priceNew - priceMid);
+      sp->numeratorSub += priceMid - sp->tempReal;
+      sp->numeratorAdd += priceNew - priceMid;
       sp->tempReal = sp->ring_trailingIdx_inReal[sp->ringPos_trailingIdx];
       *outReal= sp->numerator * sp->factor;
       sp->cur_outReal = *outReal;
@@ -622,6 +617,57 @@ static TA_OPEN_INLINE TA_RetCode TA_TRIMA_OpenBody( struct TA_TRIMA_Stream **str
 
    endIdx = historyLen - 1;
 
+   if( optInTimePeriod == 1 )
+   {
+      int fillLb = TA_TRIMA_Lookback( optInTimePeriod );
+      if( startIdx > fillLb ) fillLb = startIdx;
+      if( historyLen < fillLb + 1 )
+      {
+         *outBegIdx = 0;
+         *outNBElement = 0;
+         return TA_INSUFFICIENT_HISTORY;
+      }
+      sp = (struct TA_TRIMA_Stream *)TA_Malloc( sizeof(*sp) );
+      if( !sp ) { return TA_ALLOC_ERR; }
+      memset( sp, 0, sizeof(*sp) );
+      sp->optInTimePeriod = optInTimePeriod;
+      sp->ringCap_middleIdx = 0;
+      { size_t allocN = (size_t)(sp->ringCap_middleIdx > 0 ? sp->ringCap_middleIdx : 1);
+        sp->ring_middleIdx_inReal = (double *)TA_Malloc( sizeof(double) * allocN );
+        if( !sp->ring_middleIdx_inReal ) { TA_TRIMA_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
+        memset( sp->ring_middleIdx_inReal, 0, sizeof(double) * allocN );
+      }
+      sp->ringPos_middleIdx = 0;
+      sp->ringCap_trailingIdx = 0;
+      { size_t allocN = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
+        sp->ring_trailingIdx_inReal = (double *)TA_Malloc( sizeof(double) * allocN );
+        if( !sp->ring_trailingIdx_inReal ) { TA_TRIMA_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
+        memset( sp->ring_trailingIdx_inReal, 0, sizeof(double) * allocN );
+      }
+      sp->ringPos_trailingIdx = 0;
+      {
+         int fillIdx;
+         *outBegIdx = fillLb;
+         *outNBElement = historyLen - fillLb;
+         if( outStride )
+         {
+            for( fillIdx = 0; fillIdx < historyLen - fillLb; fillIdx++ )
+            {
+               outReal[fillIdx] = inReal[fillLb + fillIdx];
+            }
+         }
+         else
+         {
+            outReal[0] = inReal[historyLen - 1];
+         }
+      }
+      sp->outRangeBegIdx = *outBegIdx;
+      sp->outRangeCount = *outNBElement;
+      sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
+      *stream = sp;
+      return TA_SUCCESS;
+   }
+
    if( optInTimePeriod % 2 == 1 )
    {
 
@@ -637,6 +683,8 @@ static TA_OPEN_INLINE TA_RetCode TA_TRIMA_OpenBody( struct TA_TRIMA_Stream **str
       int middleIdx;
       double factor = 0.0;
       double tempReal = 0.0;
+      double priceMid;
+      double priceNew;
       /* Identify the minimum number of price bar needed
        * to calculate at least one output.
        */
@@ -810,19 +858,11 @@ static TA_OPEN_INLINE TA_RetCode TA_TRIMA_OpenBody( struct TA_TRIMA_Stream **str
       /* Iterate for remaining output */
       while( todayIdx <= endIdx )
       {
-         /* Step (1) */
-         numerator -= numeratorSub;
-         numeratorSub -= tempReal;
-         tempReal = inReal[middleIdx++];
-         numeratorSub += tempReal;
-         /* Step (2) */
-         numerator += numeratorAdd;
-         numeratorAdd -= tempReal;
-         tempReal = inReal[todayIdx++];
-         numeratorAdd += tempReal;
-         /* Step (3) */
-         numerator += tempReal;
-         /* Step (4) */
+         priceMid = inReal[middleIdx++];
+         priceNew = inReal[todayIdx++];
+         numerator += numeratorAdd - numeratorSub + priceNew;
+         numeratorSub += priceMid - tempReal;
+         numeratorAdd += priceNew - priceMid;
          tempReal = inReal[trailingIdx++];
          outReal[outIdx++ * outStride] = numerator * factor;
       }
@@ -840,7 +880,7 @@ static TA_OPEN_INLINE TA_RetCode TA_TRIMA_OpenBody( struct TA_TRIMA_Stream **str
       sp->factor = factor;
       sp->tempReal = tempReal;
       sp->ringCap_middleIdx = (int)(todayIdx - middleIdx);
-      if( sp->ringCap_middleIdx < 0 || sp->ringCap_middleIdx > historyLen ) { TA_TRIMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(388); }
+      if( sp->ringCap_middleIdx < 1 || sp->ringCap_middleIdx > historyLen ) { TA_TRIMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(388); }
       { size_t allocN = (size_t)(sp->ringCap_middleIdx > 0 ? sp->ringCap_middleIdx : 1);
         sp->ring_middleIdx_inReal = (double *)TA_Malloc( sizeof(double) * allocN );
         if( !sp->ring_middleIdx_inReal ) { TA_TRIMA_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
@@ -848,7 +888,7 @@ static TA_OPEN_INLINE TA_RetCode TA_TRIMA_OpenBody( struct TA_TRIMA_Stream **str
       }
       sp->ringPos_middleIdx = 0;
       sp->ringCap_trailingIdx = (int)(todayIdx - trailingIdx);
-      if( sp->ringCap_trailingIdx < 0 || sp->ringCap_trailingIdx > historyLen ) { TA_TRIMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(389); }
+      if( sp->ringCap_trailingIdx < 1 || sp->ringCap_trailingIdx > historyLen ) { TA_TRIMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(389); }
       { size_t allocN = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
         sp->ring_trailingIdx_inReal = (double *)TA_Malloc( sizeof(double) * allocN );
         if( !sp->ring_trailingIdx_inReal ) { TA_TRIMA_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
@@ -877,6 +917,8 @@ static TA_OPEN_INLINE TA_RetCode TA_TRIMA_OpenBody( struct TA_TRIMA_Stream **str
       int middleIdx;
       double factor = 0.0;
       double tempReal = 0.0;
+      double priceMid;
+      double priceNew;
       /* Identify the minimum number of price bar needed
        * to calculate at least one output.
        */
@@ -987,7 +1029,7 @@ static TA_OPEN_INLINE TA_RetCode TA_TRIMA_OpenBody( struct TA_TRIMA_Stream **str
        *  - calculation of the factor is different.
        *  - the coverage of the numeratorSub and numeratorAdd is
        *    slightly different.
-       *  - Adjustment of numeratorAdd is different. See Step (2).
+       *  - the middle value leaves the numerator as well.
        */
       i = optInTimePeriod >> 1;
       factor = (double)i * (i + 1);
@@ -1028,19 +1070,11 @@ static TA_OPEN_INLINE TA_RetCode TA_TRIMA_OpenBody( struct TA_TRIMA_Stream **str
       /* Iterate for remaining output */
       while( todayIdx <= endIdx )
       {
-         /* Step (1) */
-         numerator -= numeratorSub;
-         numeratorSub -= tempReal;
-         tempReal = inReal[middleIdx++];
-         numeratorSub += tempReal;
-         /* Step (2) */
-         numeratorAdd -= tempReal;
-         numerator += numeratorAdd;
-         tempReal = inReal[todayIdx++];
-         numeratorAdd += tempReal;
-         /* Step (3) */
-         numerator += tempReal;
-         /* Step (4) */
+         priceMid = inReal[middleIdx++];
+         priceNew = inReal[todayIdx++];
+         numerator += numeratorAdd - numeratorSub + (priceNew - priceMid);
+         numeratorSub += priceMid - tempReal;
+         numeratorAdd += priceNew - priceMid;
          tempReal = inReal[trailingIdx++];
          outReal[outIdx++ * outStride] = numerator * factor;
       }
@@ -1178,18 +1212,21 @@ TA_LIB_API TA_RetCode TA_TRIMA_Peek( const TA_TRIMA_Stream *stream, double inRea
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   if( sp->optInTimePeriod == 1 )
+   {
+      *outReal= inReal;
+      return TA_SUCCESS;
+   }
    if( sp->optInTimePeriod % 2 == 1 )
    {
+      double priceMid;
+      double priceNew;
       double numerator;
       double numeratorAdd;
       double numeratorSub;
       double tempReal;
       double *ring_middleIdx_inReal;
       double *ring_trailingIdx_inReal;
-      int pkSlot0 = -1;
-      double pkVal0 = 0.0;
-      int pkSlot1 = -1;
-      double pkVal1 = 0.0;
 
       numerator = sp->numerator;
       numeratorAdd = sp->numeratorAdd;
@@ -1197,34 +1234,18 @@ TA_LIB_API TA_RetCode TA_TRIMA_Peek( const TA_TRIMA_Stream *stream, double inRea
       tempReal = sp->tempReal;
       ring_middleIdx_inReal = sp->ring_middleIdx_inReal;
       ring_trailingIdx_inReal = sp->ring_trailingIdx_inReal;
-      if( sp->ringCap_middleIdx == 0 )
-      {
-         pkSlot0 = 0;
-         pkVal0 = inReal;
-      }
-      if( sp->ringCap_trailingIdx == 0 )
-      {
-         pkSlot1 = 0;
-         pkVal1 = inReal;
-      }
-      /* Step (1) */
-      numerator -= numeratorSub;
-      numeratorSub -= tempReal;
-      tempReal = (sp->ringPos_middleIdx != pkSlot0) ? ring_middleIdx_inReal[sp->ringPos_middleIdx] : pkVal0;
-      numeratorSub += tempReal;
-      /* Step (2) */
-      numerator += numeratorAdd;
-      numeratorAdd -= tempReal;
-      tempReal = inReal;
-      numeratorAdd += tempReal;
-      /* Step (3) */
-      numerator += tempReal;
-      /* Step (4) */
-      tempReal = (sp->ringPos_trailingIdx != pkSlot1) ? ring_trailingIdx_inReal[sp->ringPos_trailingIdx] : pkVal1;
+      priceMid = ring_middleIdx_inReal[sp->ringPos_middleIdx];
+      priceNew = inReal;
+      numerator += numeratorAdd - numeratorSub + priceNew;
+      numeratorSub += priceMid - tempReal;
+      numeratorAdd += priceNew - priceMid;
+      tempReal = ring_trailingIdx_inReal[sp->ringPos_trailingIdx];
       *outReal= numerator * sp->factor;
    }
    else
    {
+      double priceMid;
+      double priceNew;
       double numerator;
       double numeratorAdd;
       double numeratorSub;
@@ -1238,19 +1259,11 @@ TA_LIB_API TA_RetCode TA_TRIMA_Peek( const TA_TRIMA_Stream *stream, double inRea
       tempReal = sp->tempReal;
       ring_middleIdx_inReal = sp->ring_middleIdx_inReal;
       ring_trailingIdx_inReal = sp->ring_trailingIdx_inReal;
-      /* Step (1) */
-      numerator -= numeratorSub;
-      numeratorSub -= tempReal;
-      tempReal = ring_middleIdx_inReal[sp->ringPos_middleIdx];
-      numeratorSub += tempReal;
-      /* Step (2) */
-      numeratorAdd -= tempReal;
-      numerator += numeratorAdd;
-      tempReal = inReal;
-      numeratorAdd += tempReal;
-      /* Step (3) */
-      numerator += tempReal;
-      /* Step (4) */
+      priceMid = ring_middleIdx_inReal[sp->ringPos_middleIdx];
+      priceNew = inReal;
+      numerator += numeratorAdd - numeratorSub + (priceNew - priceMid);
+      numeratorSub += priceMid - tempReal;
+      numeratorAdd += priceNew - priceMid;
       tempReal = ring_trailingIdx_inReal[sp->ringPos_trailingIdx];
       *outReal= numerator * sp->factor;
    }
@@ -1268,38 +1281,28 @@ void TA_TRIMA_StepTape( struct TA_TRIMA_Stream *sp, const double tape[], int tap
 {
    if( sp->optInTimePeriod % 2 == 1 )
    {
-      /* Step (1) */
-      sp->numerator -= sp->numeratorSub;
-      sp->numeratorSub -= sp->tempReal;
-      sp->tempReal = tape[(tapeBase - sp->ringCap_middleIdx) & tapeMask];
-      sp->numeratorSub += sp->tempReal;
-      /* Step (2) */
-      sp->numerator += sp->numeratorAdd;
-      sp->numeratorAdd -= sp->tempReal;
-      sp->tempReal = inReal;
-      sp->numeratorAdd += sp->tempReal;
-      /* Step (3) */
-      sp->numerator += sp->tempReal;
-      /* Step (4) */
+      double priceMid;
+      double priceNew;
+
+      priceMid = tape[(tapeBase - sp->ringCap_middleIdx) & tapeMask];
+      priceNew = inReal;
+      sp->numerator += sp->numeratorAdd - sp->numeratorSub + priceNew;
+      sp->numeratorSub += priceMid - sp->tempReal;
+      sp->numeratorAdd += priceNew - priceMid;
       sp->tempReal = tape[(tapeBase - sp->ringCap_trailingIdx) & tapeMask];
       *outReal= sp->numerator * sp->factor;
       sp->cur_outReal = *outReal;
    }
    else
    {
-      /* Step (1) */
-      sp->numerator -= sp->numeratorSub;
-      sp->numeratorSub -= sp->tempReal;
-      sp->tempReal = tape[(tapeBase - sp->ringCap_middleIdx) & tapeMask];
-      sp->numeratorSub += sp->tempReal;
-      /* Step (2) */
-      sp->numeratorAdd -= sp->tempReal;
-      sp->numerator += sp->numeratorAdd;
-      sp->tempReal = inReal;
-      sp->numeratorAdd += sp->tempReal;
-      /* Step (3) */
-      sp->numerator += sp->tempReal;
-      /* Step (4) */
+      double priceMid;
+      double priceNew;
+
+      priceMid = tape[(tapeBase - sp->ringCap_middleIdx) & tapeMask];
+      priceNew = inReal;
+      sp->numerator += sp->numeratorAdd - sp->numeratorSub + (priceNew - priceMid);
+      sp->numeratorSub += priceMid - sp->tempReal;
+      sp->numeratorAdd += priceNew - priceMid;
       sp->tempReal = tape[(tapeBase - sp->ringCap_trailingIdx) & tapeMask];
       *outReal= sp->numerator * sp->factor;
       sp->cur_outReal = *outReal;
@@ -1312,37 +1315,29 @@ void TA_TRIMA_PeekTape( const struct TA_TRIMA_Stream *sp, const double tape[], i
 {
    if( sp->optInTimePeriod % 2 == 1 )
    {
+      double priceMid;
+      double priceNew;
       double numerator;
       double numeratorAdd;
       double numeratorSub;
       double tempReal;
-      int pkSlot0 = -1;
-      double pkVal0 = 0.0;
 
       numerator = sp->numerator;
       numeratorAdd = sp->numeratorAdd;
       numeratorSub = sp->numeratorSub;
       tempReal = sp->tempReal;
-      pkSlot0 = tapeBase & tapeMask;
-      pkVal0 = inReal;
-      /* Step (1) */
-      numerator -= numeratorSub;
-      numeratorSub -= tempReal;
-      tempReal = (((tapeBase - sp->ringCap_middleIdx) & tapeMask) != pkSlot0) ? tape[(tapeBase - sp->ringCap_middleIdx) & tapeMask] : pkVal0;
-      numeratorSub += tempReal;
-      /* Step (2) */
-      numerator += numeratorAdd;
-      numeratorAdd -= tempReal;
-      tempReal = inReal;
-      numeratorAdd += tempReal;
-      /* Step (3) */
-      numerator += tempReal;
-      /* Step (4) */
-      tempReal = (((tapeBase - sp->ringCap_trailingIdx) & tapeMask) != pkSlot0) ? tape[(tapeBase - sp->ringCap_trailingIdx) & tapeMask] : pkVal0;
+      priceMid = tape[(tapeBase - sp->ringCap_middleIdx) & tapeMask];
+      priceNew = inReal;
+      numerator += numeratorAdd - numeratorSub + priceNew;
+      numeratorSub += priceMid - tempReal;
+      numeratorAdd += priceNew - priceMid;
+      tempReal = tape[(tapeBase - sp->ringCap_trailingIdx) & tapeMask];
       *outReal= numerator * sp->factor;
    }
    else
    {
+      double priceMid;
+      double priceNew;
       double numerator;
       double numeratorAdd;
       double numeratorSub;
@@ -1352,19 +1347,11 @@ void TA_TRIMA_PeekTape( const struct TA_TRIMA_Stream *sp, const double tape[], i
       numeratorAdd = sp->numeratorAdd;
       numeratorSub = sp->numeratorSub;
       tempReal = sp->tempReal;
-      /* Step (1) */
-      numerator -= numeratorSub;
-      numeratorSub -= tempReal;
-      tempReal = tape[(tapeBase - sp->ringCap_middleIdx) & tapeMask];
-      numeratorSub += tempReal;
-      /* Step (2) */
-      numeratorAdd -= tempReal;
-      numerator += numeratorAdd;
-      tempReal = inReal;
-      numeratorAdd += tempReal;
-      /* Step (3) */
-      numerator += tempReal;
-      /* Step (4) */
+      priceMid = tape[(tapeBase - sp->ringCap_middleIdx) & tapeMask];
+      priceNew = inReal;
+      numerator += numeratorAdd - numeratorSub + (priceNew - priceMid);
+      numeratorSub += priceMid - tempReal;
+      numeratorAdd += priceNew - priceMid;
       tempReal = tape[(tapeBase - sp->ringCap_trailingIdx) & tapeMask];
       *outReal= numerator * sp->factor;
    }

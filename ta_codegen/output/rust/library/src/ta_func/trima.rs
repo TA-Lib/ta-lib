@@ -31,6 +31,8 @@
  *                and i*(i+1) overflowed a 32-bit int at extreme periods
  *                (past ~92682), silently returning garbage. Bit-identical
  *                for every period where the int product fits.
+ *  122926 MF,CC  #780 One step per running total and bar, one dependent add on
+ *                the numerator instead of three. Last digits move.
  */
 
 // Import types from parent module
@@ -123,6 +125,8 @@ impl Core {
         let mut middleIdx: usize = 0_usize;
         let mut factor: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
+        let mut priceMid: f64 = 0.0_f64;
+        let mut priceNew: f64 = 0.0_f64;
         // Identify the minimum number of price bar needed
         // to calculate at least one output.
         lookbackTotal = (optInTimePeriod - 1) as usize;
@@ -138,6 +142,22 @@ impl Core {
             return RetCode::Success;
         }
         let inReal = &inReal[..=endIdx];
+        // The running update rounds, so a one-bar window is copied.
+        if optInTimePeriod == 1 {
+            *outBegIdx = startIdx;
+            *outNBElement = endIdx - startIdx + 1;
+            i = startIdx;
+            outIdx = 0;
+            if outIdx < *outNBElement {
+                let _wn: usize = *outNBElement - outIdx;
+                let _w0 = &inReal[i..][.._wn];
+                let _w1 = &mut outReal[outIdx..][.._wn];
+                for _wk in 0.._wn {
+                    _w1[_wk] = _w0[_wk] as f64;
+                }
+            }
+            return RetCode::Success;
+        }
         // TRIMA Description
         // =================
         // The triangular MA is a weighted moving average. Instead of the
@@ -298,19 +318,11 @@ impl Core {
                 let _w2 = &inReal[trailingIdx..][.._wn];
                 let _w3 = &mut outReal[outIdx..][.._wn];
                 for _wk in 0.._wn {
-                    // Step (1)
-                    numerator -= numeratorSub;
-                    numeratorSub -= tempReal;
-                    tempReal = _w0[_wk];
-                    numeratorSub += tempReal;
-                    // Step (2)
-                    numerator += numeratorAdd;
-                    numeratorAdd -= tempReal;
-                    tempReal = _w1[_wk];
-                    numeratorAdd += tempReal;
-                    // Step (3)
-                    numerator += tempReal;
-                    // Step (4)
+                    priceMid = _w0[_wk];
+                    priceNew = _w1[_wk];
+                    numerator += numeratorAdd - numeratorSub + priceNew;
+                    numeratorSub += priceMid - tempReal;
+                    numeratorAdd += priceNew - priceMid;
                     tempReal = _w2[_wk];
                     _w3[_wk] = numerator * factor;
                     outIdx += 1;
@@ -323,7 +335,7 @@ impl Core {
             //  - calculation of the factor is different.
             //  - the coverage of the numeratorSub and numeratorAdd is
             //    slightly different.
-            //  - Adjustment of numeratorAdd is different. See Step (2).
+            //  - the middle value leaves the numerator as well.
             i = (optInTimePeriod >> 1) as usize;
             factor = (i as f64) * ((i + 1) as f64);
             // widen: i*(i+1) overflows int past period ~92682
@@ -371,19 +383,11 @@ impl Core {
                 let _w2 = &inReal[trailingIdx..][.._wn];
                 let _w3 = &mut outReal[outIdx..][.._wn];
                 for _wk in 0.._wn {
-                    // Step (1)
-                    numerator -= numeratorSub;
-                    numeratorSub -= tempReal;
-                    tempReal = _w0[_wk];
-                    numeratorSub += tempReal;
-                    // Step (2)
-                    numeratorAdd -= tempReal;
-                    numerator += numeratorAdd;
-                    tempReal = _w1[_wk];
-                    numeratorAdd += tempReal;
-                    // Step (3)
-                    numerator += tempReal;
-                    // Step (4)
+                    priceMid = _w0[_wk];
+                    priceNew = _w1[_wk];
+                    numerator += numeratorAdd - numeratorSub + (priceNew - priceMid);
+                    numeratorSub += priceMid - tempReal;
+                    numeratorAdd += priceNew - priceMid;
                     tempReal = _w2[_wk];
                     _w3[_wk] = numerator * factor;
                     outIdx += 1;
@@ -552,63 +556,54 @@ impl Core {
     fn trima_step_impl(sp: &mut TrimaStreamState, inReal: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
-        if sp.optInTimePeriod % 2 == 1 {
-            let mut ringPosL_middleIdx: usize = 0_usize;
-            let mut ringPosL_trailingIdx: usize = 0_usize;
-            if sp.ringCap_middleIdx == 0 {
-                sp.ring_middleIdx_inReal[0] = inReal;
-            }
-            if sp.ringCap_trailingIdx == 0 {
-                sp.ring_trailingIdx_inReal[0] = inReal;
-            }
-            // Step (1)
-            sp.numerator -= sp.numeratorSub;
-            sp.numeratorSub -= sp.tempReal;
-            sp.tempReal = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx as usize];
-            sp.numeratorSub += sp.tempReal;
-            // Step (2)
-            sp.numerator += sp.numeratorAdd;
-            sp.numeratorAdd -= sp.tempReal;
-            sp.tempReal = inReal;
-            sp.numeratorAdd += sp.tempReal;
-            // Step (3)
-            sp.numerator += sp.tempReal;
-            // Step (4)
-            sp.tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize];
-            *outReal = sp.numerator * sp.factor;
+        if sp.optInTimePeriod == 1 {
+            *outReal = inReal;
             sp.cur_outReal = *outReal;
-            ringPosL_middleIdx = sp.ringPos_middleIdx as usize;
-            sp.ring_middleIdx_inReal[ringPosL_middleIdx] = inReal;
-            ringPosL_middleIdx = ringPosL_middleIdx + 1;
-            if ringPosL_middleIdx >= (sp.ringCap_middleIdx as usize) {
-                ringPosL_middleIdx = 0;
-            }
-            sp.ringPos_middleIdx = ringPosL_middleIdx as u32;
-            ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;
-            sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
-            ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-            if ringPosL_trailingIdx >= (sp.ringCap_trailingIdx as usize) {
-                ringPosL_trailingIdx = 0;
-            }
-            sp.ringPos_trailingIdx = ringPosL_trailingIdx as u32;
-        } else {
+            return *outReal;
+        }
+        if sp.optInTimePeriod % 2 == 1 {
+            let mut priceMid: f64 = 0.0_f64;
+            let mut priceNew: f64 = 0.0_f64;
             let mut ringPosL_middleIdx: usize = 0_usize;
             let mut ringPosL_trailingIdx: usize = 0_usize;
             let mut ringCapL_middleIdx: usize = 0_usize;
             let mut ringCapL_trailingIdx: usize = 0_usize;
-            // Step (1)
-            sp.numerator -= sp.numeratorSub;
-            sp.numeratorSub -= sp.tempReal;
-            sp.tempReal = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx as usize];
-            sp.numeratorSub += sp.tempReal;
-            // Step (2)
-            sp.numeratorAdd -= sp.tempReal;
-            sp.numerator += sp.numeratorAdd;
-            sp.tempReal = inReal;
-            sp.numeratorAdd += sp.tempReal;
-            // Step (3)
-            sp.numerator += sp.tempReal;
-            // Step (4)
+            priceMid = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx as usize];
+            priceNew = inReal;
+            sp.numerator += sp.numeratorAdd - sp.numeratorSub + priceNew;
+            sp.numeratorSub += priceMid - sp.tempReal;
+            sp.numeratorAdd += priceNew - priceMid;
+            sp.tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize];
+            *outReal = sp.numerator * sp.factor;
+            sp.cur_outReal = *outReal;
+            ringCapL_middleIdx = sp.ringCap_middleIdx as usize;
+            ringPosL_middleIdx = sp.ringPos_middleIdx as usize;
+            sp.ring_middleIdx_inReal[ringPosL_middleIdx] = inReal;
+            ringPosL_middleIdx = ringPosL_middleIdx + 1;
+            if ringPosL_middleIdx >= ringCapL_middleIdx {
+                ringPosL_middleIdx = 0;
+            }
+            sp.ringPos_middleIdx = ringPosL_middleIdx as u32;
+            ringCapL_trailingIdx = sp.ringCap_trailingIdx as usize;
+            ringPosL_trailingIdx = sp.ringPos_trailingIdx as usize;
+            sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
+            ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
+            if ringPosL_trailingIdx >= ringCapL_trailingIdx {
+                ringPosL_trailingIdx = 0;
+            }
+            sp.ringPos_trailingIdx = ringPosL_trailingIdx as u32;
+        } else {
+            let mut priceMid: f64 = 0.0_f64;
+            let mut priceNew: f64 = 0.0_f64;
+            let mut ringPosL_middleIdx: usize = 0_usize;
+            let mut ringPosL_trailingIdx: usize = 0_usize;
+            let mut ringCapL_middleIdx: usize = 0_usize;
+            let mut ringCapL_trailingIdx: usize = 0_usize;
+            priceMid = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx as usize];
+            priceNew = inReal;
+            sp.numerator += sp.numeratorAdd - sp.numeratorSub + (priceNew - priceMid);
+            sp.numeratorSub += priceMid - sp.tempReal;
+            sp.numeratorAdd += priceNew - priceMid;
             sp.tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx as usize];
             *outReal = sp.numerator * sp.factor;
             sp.cur_outReal = *outReal;
@@ -636,36 +631,24 @@ impl Core {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
         if sp.optInTimePeriod % 2 == 1 {
-            // Step (1)
-            sp.numerator -= sp.numeratorSub;
-            sp.numeratorSub -= sp.tempReal;
-            sp.tempReal = tape[(tapeBase - (sp.ringCap_middleIdx as usize) & tapeMask) as usize];
-            sp.numeratorSub += sp.tempReal;
-            // Step (2)
-            sp.numerator += sp.numeratorAdd;
-            sp.numeratorAdd -= sp.tempReal;
-            sp.tempReal = inReal;
-            sp.numeratorAdd += sp.tempReal;
-            // Step (3)
-            sp.numerator += sp.tempReal;
-            // Step (4)
+            let mut priceMid: f64 = 0.0_f64;
+            let mut priceNew: f64 = 0.0_f64;
+            priceMid = tape[(tapeBase - (sp.ringCap_middleIdx as usize) & tapeMask) as usize];
+            priceNew = inReal;
+            sp.numerator += sp.numeratorAdd - sp.numeratorSub + priceNew;
+            sp.numeratorSub += priceMid - sp.tempReal;
+            sp.numeratorAdd += priceNew - priceMid;
             sp.tempReal = tape[(tapeBase - (sp.ringCap_trailingIdx as usize) & tapeMask) as usize];
             *outReal = sp.numerator * sp.factor;
             sp.cur_outReal = *outReal;
         } else {
-            // Step (1)
-            sp.numerator -= sp.numeratorSub;
-            sp.numeratorSub -= sp.tempReal;
-            sp.tempReal = tape[(tapeBase - (sp.ringCap_middleIdx as usize) & tapeMask) as usize];
-            sp.numeratorSub += sp.tempReal;
-            // Step (2)
-            sp.numeratorAdd -= sp.tempReal;
-            sp.numerator += sp.numeratorAdd;
-            sp.tempReal = inReal;
-            sp.numeratorAdd += sp.tempReal;
-            // Step (3)
-            sp.numerator += sp.tempReal;
-            // Step (4)
+            let mut priceMid: f64 = 0.0_f64;
+            let mut priceNew: f64 = 0.0_f64;
+            priceMid = tape[(tapeBase - (sp.ringCap_middleIdx as usize) & tapeMask) as usize];
+            priceNew = inReal;
+            sp.numerator += sp.numeratorAdd - sp.numeratorSub + (priceNew - priceMid);
+            sp.numeratorSub += priceMid - sp.tempReal;
+            sp.numeratorAdd += priceNew - priceMid;
             sp.tempReal = tape[(tapeBase - (sp.ringCap_trailingIdx as usize) & tapeMask) as usize];
             *outReal = sp.numerator * sp.factor;
             sp.cur_outReal = *outReal;
@@ -694,6 +677,40 @@ impl Core {
         }
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
+        if optInTimePeriod == 1 {
+            let fillLb: usize = self.trima_lookback(optInTimePeriod)?;
+            let fillLb = if startIdx > fillLb { startIdx } else { fillLb };
+            if historyLen < fillLb + 1 {
+                return Err(RetCode::InsufficientHistory);
+            }
+            let state = TrimaStreamState {
+                cur_outReal: inReal[historyLen - 1],
+                optInTimePeriod: optInTimePeriod,
+                numerator: 0.0_f64,
+                numeratorSub: 0.0_f64,
+                numeratorAdd: 0.0_f64,
+                factor: 0.0_f64,
+                tempReal: 0.0_f64,
+                ringPos_middleIdx: 0,
+                ringCap_middleIdx: 0,
+                ring_middleIdx_inReal: vec![0.0_f64; 1].into_boxed_slice(),
+                ringPos_trailingIdx: 0,
+                ringCap_trailingIdx: 0,
+                ring_trailingIdx_inReal: vec![0.0_f64; 1].into_boxed_slice(),
+            };
+            *outBegIdx = fillLb;
+            *outNBElement = historyLen - fillLb;
+            if outStride == 0 {
+                outReal[0] = inReal[historyLen - 1];
+            } else {
+                let mut fillIdx: usize = 0;
+                while fillIdx < historyLen - fillLb {
+                    outReal[fillIdx] = inReal[fillLb + fillIdx];
+                    fillIdx += 1;
+                }
+            }
+            return Ok(TrimaStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) });
+        }
         if optInTimePeriod % 2 == 1 {
             let mut lookbackTotal: usize = 0_usize;
             let mut numerator: f64 = 0.0_f64;
@@ -706,6 +723,8 @@ impl Core {
             let mut middleIdx: usize = 0_usize;
             let mut factor: f64 = 0.0_f64;
             let mut tempReal: f64 = 0.0_f64;
+            let mut priceMid: f64 = 0.0_f64;
+            let mut priceNew: f64 = 0.0_f64;
             // Identify the minimum number of price bar needed
             // to calculate at least one output.
             lookbackTotal = (optInTimePeriod - 1) as usize;
@@ -872,19 +891,11 @@ impl Core {
             //       buffer.
             // Iterate for remaining output
             while todayIdx <= endIdx {
-                // Step (1)
-                numerator -= numeratorSub;
-                numeratorSub -= tempReal;
-                tempReal = inReal[{ let _v = middleIdx; middleIdx += 1; _v }];
-                numeratorSub += tempReal;
-                // Step (2)
-                numerator += numeratorAdd;
-                numeratorAdd -= tempReal;
-                tempReal = inReal[{ let _v = todayIdx; todayIdx += 1; _v }];
-                numeratorAdd += tempReal;
-                // Step (3)
-                numerator += tempReal;
-                // Step (4)
+                priceMid = inReal[{ let _v = middleIdx; middleIdx += 1; _v }];
+                priceNew = inReal[{ let _v = todayIdx; todayIdx += 1; _v }];
+                numerator += numeratorAdd - numeratorSub + priceNew;
+                numeratorSub += priceMid - tempReal;
+                numeratorAdd += priceNew - priceMid;
                 tempReal = inReal[{ let _v = trailingIdx; trailingIdx += 1; _v }];
                 outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = numerator * factor;
             }
@@ -893,7 +904,7 @@ impl Core {
 
             // Capture the live batch state into the handle.
             let cap_middleIdx: i64 = (todayIdx as i64) - (middleIdx as i64);
-            if cap_middleIdx < 0 || cap_middleIdx > historyLen as i64 {
+            if cap_middleIdx < 1 || cap_middleIdx > historyLen as i64 {
                 return Err(RetCode::InternalError);
             }
             let allocN_middleIdx: usize = if cap_middleIdx > 0 { cap_middleIdx as usize } else { 1 };
@@ -901,7 +912,7 @@ impl Core {
             ring_middleIdx_inReal[..cap_middleIdx as usize]
                 .copy_from_slice(&inReal[historyLen - cap_middleIdx as usize..]);
             let cap_trailingIdx: i64 = (todayIdx as i64) - (trailingIdx as i64);
-            if cap_trailingIdx < 0 || cap_trailingIdx > historyLen as i64 {
+            if cap_trailingIdx < 1 || cap_trailingIdx > historyLen as i64 {
                 return Err(RetCode::InternalError);
             }
             let allocN_trailingIdx: usize = if cap_trailingIdx > 0 { cap_trailingIdx as usize } else { 1 };
@@ -936,6 +947,8 @@ impl Core {
             let mut middleIdx: usize = 0_usize;
             let mut factor: f64 = 0.0_f64;
             let mut tempReal: f64 = 0.0_f64;
+            let mut priceMid: f64 = 0.0_f64;
+            let mut priceNew: f64 = 0.0_f64;
             // Identify the minimum number of price bar needed
             // to calculate at least one output.
             lookbackTotal = (optInTimePeriod - 1) as usize;
@@ -1040,7 +1053,7 @@ impl Core {
             //  - calculation of the factor is different.
             //  - the coverage of the numeratorSub and numeratorAdd is
             //    slightly different.
-            //  - Adjustment of numeratorAdd is different. See Step (2).
+            //  - the middle value leaves the numerator as well.
             i = (optInTimePeriod >> 1) as usize;
             factor = (i as f64) * ((i + 1) as f64);
             // widen: i*(i+1) overflows int past period ~92682
@@ -1081,19 +1094,11 @@ impl Core {
             //       buffer.
             // Iterate for remaining output
             while todayIdx <= endIdx {
-                // Step (1)
-                numerator -= numeratorSub;
-                numeratorSub -= tempReal;
-                tempReal = inReal[{ let _v = middleIdx; middleIdx += 1; _v }];
-                numeratorSub += tempReal;
-                // Step (2)
-                numeratorAdd -= tempReal;
-                numerator += numeratorAdd;
-                tempReal = inReal[{ let _v = todayIdx; todayIdx += 1; _v }];
-                numeratorAdd += tempReal;
-                // Step (3)
-                numerator += tempReal;
-                // Step (4)
+                priceMid = inReal[{ let _v = middleIdx; middleIdx += 1; _v }];
+                priceNew = inReal[{ let _v = todayIdx; todayIdx += 1; _v }];
+                numerator += numeratorAdd - numeratorSub + (priceNew - priceMid);
+                numeratorSub += priceMid - tempReal;
+                numeratorAdd += priceNew - priceMid;
                 tempReal = inReal[{ let _v = trailingIdx; trailingIdx += 1; _v }];
                 outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = numerator * factor;
             }
@@ -1293,35 +1298,27 @@ impl TrimaStream {
         {
             let sp = &self.state;
             let outReal = &mut outReal;
+            if sp.optInTimePeriod == 1 {
+                *outReal = inReal;
+                return Ok(*outReal);
+            }
             if sp.optInTimePeriod % 2 == 1 {
+                let mut priceNew: f64 = 0.0_f64;
                 let mut numerator = sp.numerator;
                 let numeratorAdd = sp.numeratorAdd;
                 let numeratorSub = sp.numeratorSub;
-                let mut tempReal = sp.tempReal;
-                // Step (1)
-                numerator -= numeratorSub;
-                // Step (2)
-                numerator += numeratorAdd;
-                tempReal = inReal;
-                // Step (3)
-                numerator += tempReal;
-                // Step (4)
+                priceNew = inReal;
+                numerator += numeratorAdd - numeratorSub + priceNew;
                 *outReal = numerator * sp.factor;
             } else {
+                let mut priceMid: f64 = 0.0_f64;
+                let mut priceNew: f64 = 0.0_f64;
                 let mut numerator = sp.numerator;
-                let mut numeratorAdd = sp.numeratorAdd;
+                let numeratorAdd = sp.numeratorAdd;
                 let numeratorSub = sp.numeratorSub;
-                let mut tempReal = sp.tempReal;
-                // Step (1)
-                numerator -= numeratorSub;
-                tempReal = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx as usize];
-                // Step (2)
-                numeratorAdd -= tempReal;
-                numerator += numeratorAdd;
-                tempReal = inReal;
-                // Step (3)
-                numerator += tempReal;
-                // Step (4)
+                priceMid = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx as usize];
+                priceNew = inReal;
+                numerator += numeratorAdd - numeratorSub + (priceNew - priceMid);
                 *outReal = numerator * sp.factor;
             }
         }
@@ -1394,34 +1391,22 @@ impl TrimaStream {
             let sp = &self.state;
             let outReal = &mut outReal;
             if sp.optInTimePeriod % 2 == 1 {
+                let mut priceNew: f64 = 0.0_f64;
                 let mut numerator = sp.numerator;
                 let numeratorAdd = sp.numeratorAdd;
                 let numeratorSub = sp.numeratorSub;
-                let mut tempReal = sp.tempReal;
-                // Step (1)
-                numerator -= numeratorSub;
-                // Step (2)
-                numerator += numeratorAdd;
-                tempReal = inReal;
-                // Step (3)
-                numerator += tempReal;
-                // Step (4)
+                priceNew = inReal;
+                numerator += numeratorAdd - numeratorSub + priceNew;
                 *outReal = numerator * sp.factor;
             } else {
+                let mut priceMid: f64 = 0.0_f64;
+                let mut priceNew: f64 = 0.0_f64;
                 let mut numerator = sp.numerator;
-                let mut numeratorAdd = sp.numeratorAdd;
+                let numeratorAdd = sp.numeratorAdd;
                 let numeratorSub = sp.numeratorSub;
-                let mut tempReal = sp.tempReal;
-                // Step (1)
-                numerator -= numeratorSub;
-                tempReal = tape[(tapeBase - (sp.ringCap_middleIdx as usize) & tapeMask) as usize];
-                // Step (2)
-                numeratorAdd -= tempReal;
-                numerator += numeratorAdd;
-                tempReal = inReal;
-                // Step (3)
-                numerator += tempReal;
-                // Step (4)
+                priceMid = tape[(tapeBase - (sp.ringCap_middleIdx as usize) & tapeMask) as usize];
+                priceNew = inReal;
+                numerator += numeratorAdd - numeratorSub + (priceNew - priceMid);
                 *outReal = numerator * sp.factor;
             }
         }
