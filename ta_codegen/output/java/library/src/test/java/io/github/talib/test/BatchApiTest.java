@@ -642,6 +642,46 @@ public class BatchApiTest {
      * on the type alone would pass with the two arms of {@code failure()}
      * swapped.
      */
+    static void padLinesTheOutputUpWithTheInput() {
+        // Every range that fits, and every one that does not, on both overloads.
+        final int len = 6;
+        for (int beg = -1; beg <= len + 1; beg++) {
+            for (int count = -1; count <= len + 1; count++) {
+                final OutRange r = new OutRange(beg, count);
+                final double[] d = {1, 2, 3, 4, 5, 6};
+                final int[] n = {1, 2, 3, 4, 5, 6};
+                double[] wantD = d.clone();
+                int[] wantN = n.clone();
+                if (beg < 0 || count < 0 || beg + count > len) {
+                    checkCode(RetCode.BAD_PARAM, () -> r.pad(d, Double.NaN), "pad double[] refuses " + r);
+                    checkCode(RetCode.BAD_PARAM, () -> r.pad(n, 0), "pad int[] refuses " + r);
+                } else {
+                    for (int i = 0; i < len; i++) {
+                        boolean inRange = i >= beg && i < beg + count;
+                        wantD[i] = inRange ? i - beg + 1 : Double.NaN;
+                        wantN[i] = inRange ? i - beg + 1 : 0;
+                    }
+                    r.pad(d, Double.NaN);
+                    r.pad(n, 0);
+                }
+                check(java.util.Arrays.equals(d, wantD), "pad double[] " + r);
+                check(java.util.Arrays.equals(n, wantN), "pad int[] " + r);
+            }
+        }
+        checkCode(RetCode.BAD_PARAM, () -> new OutRange(Integer.MAX_VALUE, 1).pad(new double[1], 0.0),
+            "pad: a range whose end overflows an int");
+        checkCode(RetCode.BAD_PARAM, () -> OutRange.EMPTY.pad((double[]) null, 0.0), "pad: null double[]");
+        checkCode(RetCode.BAD_PARAM, () -> OutRange.EMPTY.pad((int[]) null, 0), "pad: null int[]");
+
+        // On real calls: two lookbacks share one index.
+        double[] in = {11, 12, 13, 14, 15, 16};
+        double[] fast = new double[len], slow = new double[len];
+        Core.DEFAULT.sma(0, len - 1, in, 2, fast).pad(fast, Double.NaN);
+        Core.DEFAULT.sma(0, len - 1, in, 4, slow).pad(slow, Double.NaN);
+        check(Double.isNaN(fast[0]) && fast[1] == 11.5 && fast[5] == 15.5, "pad: SMA(2)");
+        check(Double.isNaN(slow[2]) && slow[3] == 12.5 && slow[5] == 14.5, "pad: SMA(4)");
+    }
+
     static void everyFailureCarriesItsCode() {
         final double[] in = closes(200);
         final double[] out = new double[200];
@@ -1205,6 +1245,7 @@ public class BatchApiTest {
         noUnguardedTierOnThePublicSurface();
         floatOverloadHasTheSameShape();
         outRangeValueSemantics();
+        padLinesTheOutputUpWithTheInput();
         everyFailureCarriesItsCode();
         anIndexFaultOutranksAnAbsentArgument();
         aBadParameterOutranksAnAbsentBuffer();

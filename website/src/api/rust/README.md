@@ -109,6 +109,8 @@ for i in 0..range.count {
 
 After the call, read `range` to learn what was produced. Even though we requested the whole range (0 to 399), a 30-day average is not defined until the 30th day. Consequently, `range.beg_idx` will be 29 (zero-based) and `range.count` will be 400-29 = 371. In other words, only the first 371 elements of `out` are written, and they correspond to input elements 29 through 399.
 
+To get one value per input bar instead, call `range.pad(&mut out, f64::NAN)?`: the output then lines up with the input, with NaN where there is no value.
+
 As another example, if you had requested only the range 125 to 225, `range.beg_idx` would be 125 and `range.count` would be 101 (`endIdx` is inclusive: 225-125+1). The 30-day minimum is not a problem here, because the 125 closing prices before the requested range provide the needed history. As you may have guessed, only the first 101 elements of `out` are written; the rest is left untouched.
 
 Here is another example. This time we calculate a 14-bar exponential moving average for a single price bar (say, the last one, at index 299):

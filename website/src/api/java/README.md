@@ -117,6 +117,8 @@ If you do not provide enough data to calculate even one value, the call still su
 
 `OutRange` is an immutable record with two components, `begIdx()` and `count()` (C's `outBegIdx` and `outNBElement`), plus the conveniences `isEmpty()` and `EMPTY`.
 
+To get one value per input bar instead, call `r.pad(out, Double.NaN)`: the output then lines up with the input, with NaN where there is no value.
+
 ### 3.2 Output Size and Lookback {#output_size}
 
 Size the output array to at least `endIdx - startIdx + 1`, or exactly with the lookback (see the [three sizing methods](/api/#output_size)):

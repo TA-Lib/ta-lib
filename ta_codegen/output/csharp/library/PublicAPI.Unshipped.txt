@@ -1,1 +1,2 @@
 #nullable enable
+TALib.OutRange.Pad<T>(System.Span<T> output, T fill) -> void

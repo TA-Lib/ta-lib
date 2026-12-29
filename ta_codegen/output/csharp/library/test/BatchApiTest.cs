@@ -630,6 +630,52 @@ public static class BatchApiTest
     /// parameter — the sentinel contract Core's class doc promises. Pinned
     /// against the explicit period so a change to either side shows up.
     /// </summary>
+    private static void PadLinesTheOutputUpWithTheInput()
+    {
+        // Every range that fits, and every one that does not, for both output types.
+        const int len = 6;
+        for (int beg = -1; beg <= len + 1; beg++)
+        {
+            for (int count = -1; count <= len + 1; count++)
+            {
+                var r = new OutRange(beg, count);
+                double[] d = [1, 2, 3, 4, 5, 6];
+                int[] n = [1, 2, 3, 4, 5, 6];
+                var wantD = (double[])d.Clone();
+                var wantN = (int[])n.Clone();
+                if (beg < 0 || count < 0 || beg + count > len)
+                {
+                    CheckCode(RetCode.BadParam, () => r.Pad(d, double.NaN), $"Pad double refuses {r}");
+                    CheckCode(RetCode.BadParam, () => r.Pad(n, 0), $"Pad int refuses {r}");
+                }
+                else
+                {
+                    for (int i = 0; i < len; i++)
+                    {
+                        bool inRange = i >= beg && i < beg + count;
+                        wantD[i] = inRange ? i - beg + 1 : double.NaN;
+                        wantN[i] = inRange ? i - beg + 1 : 0;
+                    }
+                    r.Pad(d, double.NaN);
+                    r.Pad(n, 0);
+                }
+                Check(d.AsSpan().SequenceEqual(wantD), $"Pad double {r}");
+                Check(n.AsSpan().SequenceEqual(wantN), $"Pad int {r}");
+            }
+        }
+        CheckCode(RetCode.BadParam, () => new OutRange(int.MaxValue, 1).Pad(new double[1], 0.0),
+            "Pad: a range whose end overflows an int");
+
+        // On real calls: two lookbacks share one index.
+        double[] input = [11, 12, 13, 14, 15, 16];
+        var fast = new double[len];
+        var slow = new double[len];
+        Core.Default.Sma(0, len - 1, input, 2, fast).Pad(fast, double.NaN);
+        Core.Default.Sma(0, len - 1, input, 4, slow).Pad(slow, double.NaN);
+        Check(double.IsNaN(fast[0]) && fast[1] == 11.5 && fast[5] == 15.5, "Pad: SMA(2)");
+        Check(double.IsNaN(slow[2]) && slow[3] == 12.5 && slow[5] == 14.5, "Pad: SMA(4)");
+    }
+
     private static void IntegerSentinelSelectsTheDocumentedDefault()
     {
         var core = new Core();
@@ -1180,6 +1226,7 @@ public static class BatchApiTest
         NoUnguardedTierOnThePublicSurface();
         FloatOverloadHasTheSameShape();
         OutRangeValueSemantics();
+        PadLinesTheOutputUpWithTheInput();
         IntegerSentinelSelectsTheDocumentedDefault();
         EveryFailureCarriesItsCode();
         AnEmptyOutputIsAnAbsentOne();

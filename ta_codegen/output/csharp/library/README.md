@@ -41,6 +41,9 @@ range, input spans, parameters, caller-provided output spans, and an `OutRange` 
 the values start and how many there are. A range that ends inside the lookback is a success
 with no values, not an error. Invalid arguments throw.
 
+To get one value per input bar instead, call `r.Pad(outReal, double.NaN)`: the output then
+lines up with the input, with NaN where there is no value.
+
 ## Configuration
 
 `Core` is immutable. The value-affecting settings, the unstable period, the candlestick
