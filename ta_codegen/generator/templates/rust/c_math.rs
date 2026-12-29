@@ -20,9 +20,10 @@ pub(crate) fn c_max(a: f64, b: f64) -> f64 {
 
 /// `a * b + c`, rounded once. On wasm32 `f64::mul_add` is a software routine;
 /// `relaxed_madd` fuses only where the CPU has FMA, so a build enabling
-/// `relaxed-simd` must check for FMA at load, and must pass `-C no-vectorize-loops
-/// -C no-vectorize-slp`: with the feature on, LLVM turns vectorised float
-/// selects into relaxed min/max, whose NaN and signed-zero answers vary by engine.
+/// `relaxed-simd` must check for FMA at load. It must also pass `-C no-vectorize-loops
+/// -C no-vectorize-slp`, or replace each relaxed min/max with pmin/pmax after the
+/// link: with the feature on, LLVM turns vectorised float selects into relaxed
+/// min/max, whose NaN and signed-zero answers vary by engine.
 ///
 /// A loop-carried `v` is written `fmadd!(a, v @ v_c, c)`, with `carry!(let v_c = v)`
 /// ahead of the loop and `carry!(v_c = v)` after its other writes: on WASM `v_c`

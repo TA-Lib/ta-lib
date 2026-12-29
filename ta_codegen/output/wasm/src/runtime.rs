@@ -76,25 +76,29 @@ pub(crate) fn entered() {
     BATCH_CALLS.fetch_add(1, Ordering::Relaxed);
 }
 
+const ALIGN: usize = 64;
 static SCRATCH: Mutex<Vec<f64>> = Mutex::new(Vec::new());
 static FRAME: [AtomicUsize; 2] = [AtomicUsize::new(0), AtomicUsize::new(0)];
 
-/// At least `bytes` bytes aligned for `f64`, kept across calls. A call that has
+/// At least `bytes` bytes from a 64-byte boundary, kept across calls: the
+/// allocator aligns to 8 only, and a vectorised loop then splits a cache line on
+/// every fourth access, enough to make it slower than the scalar one on Intel. A call that has
 /// to grow it moves it and may grow linear memory, so take the pointer, then
 /// every view on memory, after the last `scratch` call.
 #[no_mangle]
 pub extern "C" fn scratch(bytes: usize) -> *mut f64 {
     let mut buf = SCRATCH.lock().unwrap_or_else(PoisonError::into_inner);
-    let words = bytes.div_ceil(size_of::<f64>());
+    let words = bytes.div_ceil(size_of::<f64>()) + ALIGN / size_of::<f64>() - 1;
     if buf.len() < words {
         // Released before the larger one is allocated, which may then reuse its space.
         *buf = Vec::new();
         *buf = vec![0.0; words];
     }
-    let start = buf.as_ptr() as usize;
+    let at = buf.as_mut_ptr();
+    let start = (at as usize).next_multiple_of(ALIGN);
     FRAME[0].store(start, Ordering::Relaxed);
     FRAME[1].store(start.saturating_add(bytes), Ordering::Relaxed);
-    buf.as_mut_ptr()
+    at.wrapping_byte_add(start - at as usize)
 }
 
 fn in_frame(spans: &[(usize, usize)]) -> bool {

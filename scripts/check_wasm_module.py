@@ -236,8 +236,8 @@ def exact_min_max(data):
     """The module with each relaxed min and max of two f64 lanes made the exact
     pseudo-minimum or -maximum, in place, and how many there were.
 
-    LLVM emits both for a select on < or >, with the operands in one order, so
-    the exact one returns the select's bits. For a select on <= or >= it does
+    LLVM emits both for a comparison on < or >, with the operands in one order, so
+    the exact one returns the scalar code's bits. For a select on <= or >= it does
     not when the operands are zeros of opposite sign.
     """
     out = bytearray(data)
