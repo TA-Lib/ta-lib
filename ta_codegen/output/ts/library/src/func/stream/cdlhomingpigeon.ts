@@ -1,6 +1,7 @@
 // TA-LIB Copyright (c) 1999-2027, Mario Fortier
 // SPDX-License-Identifier: BSD-3-Clause
 
+import { candleRange } from '../../runtime/candle.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, overlaps, requireArgument, requireHistory, requireHistoryLength, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { CandleSettingType, Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
@@ -133,31 +134,21 @@ export class CdlhomingpigeonStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLHOMINGPIGEON peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDLHOMINGPIGEON peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let cur_outInteger = 0;
     const BodyLong_rangeType = sp.cs_BodyLong_rangeType;
     const BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
-    const BodyLong_factor = sp.cs_BodyLong_factor;
     const BodyShort_rangeType = sp.cs_BodyShort_rangeType;
     const BodyShort_avgPeriod = sp.cs_BodyShort_avgPeriod;
-    const BodyShort_factor = sp.cs_BodyShort_factor;
-    if (((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === -1 && /* 1st black */
-        ((inClose >= inOpen) ? 1 : -1) === -1 &&                 /* 2nd black */
-        inClose > sp.lag1_inClose &&                             /* 2nd engulfed by 1st */
-        Math.abs(sp.lag1_inClose - sp.lag1_inOpen) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (sp.BodyLongPeriodTotal / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((BodyLong_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((BodyLong_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* 1st long */
-        Math.abs(inClose - inOpen) <= ((BodyShort_factor * (((BodyShort_avgPeriod !== 0) ? (sp.BodyShortPeriodTotal / BodyShort_avgPeriod) : ((BodyShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyShort_rangeType === 1) ? (inHigh - inLow) : ((BodyShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((BodyShort_rangeType === 2) ? 2.0 : 1.0)))) && /* 2nd short */
-        inOpen < sp.lag1_inOpen)
-    {
+    const lag1_inClose = sp.lag1_inClose;
+    const lag1_inOpen = sp.lag1_inOpen;
+    const term: number = -1;
+    let cur_outInteger = 0;
+    if ((lag1_inClose >= lag1_inOpen ? 1 : term) === term && (close >= open ? 1 : term) === term && close > lag1_inClose && Math.abs(lag1_inClose - lag1_inOpen) > sp.cs_BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal / BodyLong_avgPeriod : candleRange(BodyLong_rangeType, lag1_inOpen, sp.lag1_inHigh, sp.lag1_inLow, lag1_inClose)) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && Math.abs(close - open) <= sp.cs_BodyShort_factor * ((BodyShort_avgPeriod !== 0 ? sp.BodyShortPeriodTotal / BodyShort_avgPeriod : candleRange(BodyShort_rangeType, open, high, low, close)) / (BodyShort_rangeType === 2 ? 2.0 : 1.0)) && open < lag1_inOpen) {
       cur_outInteger = 100;
-    } else {
-      cur_outInteger = 0;
     }
     return cur_outInteger;
   }

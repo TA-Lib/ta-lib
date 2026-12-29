@@ -137,30 +137,25 @@ export class CdlcounterattackStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLCOUNTERATTACK peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDLCOUNTERATTACK peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let cur_outInteger = 0;
     const BodyLong_rangeType = sp.cs_BodyLong_rangeType;
     const BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
     const BodyLong_factor = sp.cs_BodyLong_factor;
     const Equal_rangeType = sp.cs_Equal_rangeType;
     const Equal_avgPeriod = sp.cs_Equal_avgPeriod;
     const Equal_factor = sp.cs_Equal_factor;
-    if (((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === (-((inClose >= inOpen) ? 1 : -1) | 0) && /* opposite candles */
-        Math.abs(sp.lag1_inClose - sp.lag1_inOpen) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (sp.BodyLongPeriodTotal[1] / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((BodyLong_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((BodyLong_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* 1st long */
-        Math.abs(inClose - inOpen) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (sp.BodyLongPeriodTotal[0] / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyLong_rangeType === 1) ? (inHigh - inLow) : ((BodyLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* 2nd long */
-        inClose <= sp.lag1_inClose + ((Equal_factor * (((Equal_avgPeriod !== 0) ? (sp.EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((Equal_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((Equal_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((Equal_rangeType === 2) ? 2.0 : 1.0)))) && /* equal closes */
-        inClose >= sp.lag1_inClose - ((Equal_factor * (((Equal_avgPeriod !== 0) ? (sp.EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((Equal_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((Equal_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((Equal_rangeType === 2) ? 2.0 : 1.0)))))
-    {
-      cur_outInteger = ((((inClose >= inOpen) ? 1 : -1) * 100) | 0);
-    } else {
-      cur_outInteger = 0;
+    const lag1_inClose = sp.lag1_inClose;
+    const lag1_inOpen = sp.lag1_inOpen;
+    const test = lag1_inClose >= lag1_inOpen;
+    const test2 = close >= open;
+    const term: number = test2 ? 1 : -1;
+    let cur_outInteger = 0;
+    if ((test ? 1 : -1) === (-term | 0) && Math.abs(lag1_inClose - lag1_inOpen) > BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal[1] / BodyLong_avgPeriod : BodyLong_rangeType === 0 ? Math.abs(lag1_inClose - lag1_inOpen) : BodyLong_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : BodyLong_rangeType === 2 ? sp.lag1_inHigh - (test ? lag1_inClose : lag1_inOpen) + ((test ? lag1_inOpen : lag1_inClose) - sp.lag1_inLow) : 0.0) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && Math.abs(close - open) > BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal[0] / BodyLong_avgPeriod : BodyLong_rangeType === 0 ? Math.abs(close - open) : BodyLong_rangeType === 1 ? high - low : BodyLong_rangeType === 2 ? high - (test2 ? close : open) + ((test2 ? open : close) - low) : 0.0) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && close <= lag1_inClose + Equal_factor * ((Equal_avgPeriod !== 0 ? sp.EqualPeriodTotal / Equal_avgPeriod : Equal_rangeType === 0 ? Math.abs(lag1_inClose - lag1_inOpen) : Equal_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : Equal_rangeType === 2 ? sp.lag1_inHigh - (test ? lag1_inClose : lag1_inOpen) + ((test ? lag1_inOpen : lag1_inClose) - sp.lag1_inLow) : 0.0) / (Equal_rangeType === 2 ? 2.0 : 1.0)) && close >= lag1_inClose - Equal_factor * ((Equal_avgPeriod !== 0 ? sp.EqualPeriodTotal / Equal_avgPeriod : Equal_rangeType === 0 ? Math.abs(lag1_inClose - lag1_inOpen) : Equal_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : Equal_rangeType === 2 ? sp.lag1_inHigh - (test ? lag1_inClose : lag1_inOpen) + ((test ? lag1_inOpen : lag1_inClose) - sp.lag1_inLow) : 0.0) / (Equal_rangeType === 2 ? 2.0 : 1.0))) {
+      cur_outInteger = (term * 100) | 0;
     }
     return cur_outInteger;
   }

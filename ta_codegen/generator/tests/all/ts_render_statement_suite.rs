@@ -3,7 +3,7 @@
 
 use crate::common::{discover_indicators, exact_literal, fma_factors, load_enums, load_indicator, make_helpers, make_registry, sweep_filtered};
 use ta_codegen_lib::backends::ctype::CType;
-use ta_codegen_lib::backends::ts;
+use ta_codegen_lib::backends::{ts, ts_peek};
 use ta_codegen_lib::ir::{BinOp, Expr, Statement, VarType};
 
 fn var(n: &str) -> Expr {
@@ -271,7 +271,7 @@ fn ts_renders_an_exact_product_unfused() {
     let mut sites = 0usize;
     for name in discover_indicators() {
         let (func, enums) = load_indicator(&name);
-        let factors = ts_fma_factors(&ts::generate(&func, &enums, registry, helpers));
+        let factors = ts_fma_factors(&ts_peek::as_rendered(|| ts::generate(&func, &enums, registry, helpers)));
         for (a, b) in &factors {
             assert!(!exact_literal(a) && !exact_literal(b), "{name}: the site `{a} * {b}` fuses an exact product");
         }

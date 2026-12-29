@@ -142,40 +142,23 @@ export class CdlbreakawayStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLBREAKAWAY peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDLBREAKAWAY peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inClose = close;
-    let cur_outInteger = 0;
     const BodyLong_rangeType = sp.cs_BodyLong_rangeType;
     const BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
-    const BodyLong_factor = sp.cs_BodyLong_factor;
-    if (((sp.lag4_inClose >= sp.lag4_inOpen) ? 1 : -1) === ((sp.lag3_inClose >= sp.lag3_inOpen) ? 1 : -1) && /* 1st, 2nd, 4th same color, 5th opposite */
-        ((sp.lag3_inClose >= sp.lag3_inOpen) ? 1 : -1) === ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) &&
-        ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === (-((inClose >= inOpen) ? 1 : -1) | 0) &&
-        Math.abs(sp.lag4_inClose - sp.lag4_inOpen) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (sp.BodyLongPeriodTotal / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(sp.lag4_inClose - sp.lag4_inOpen)) : ((BodyLong_rangeType === 1) ? (sp.lag4_inHigh - sp.lag4_inLow) : ((BodyLong_rangeType === 2) ? ((sp.lag4_inHigh - (((sp.lag4_inClose) >= (sp.lag4_inOpen)) ? (sp.lag4_inClose) : (sp.lag4_inOpen))) + ((((sp.lag4_inClose) >= (sp.lag4_inOpen)) ? (sp.lag4_inOpen) : (sp.lag4_inClose)) - sp.lag4_inLow)) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* 1st long */
-        (((sp.lag4_inClose >= sp.lag4_inOpen) ? 1 : -1) === -1 && /* when 1st is black: */
-          ((sp.lag3_inOpen > sp.lag3_inClose ? sp.lag3_inOpen : sp.lag3_inClose) < (sp.lag4_inOpen < sp.lag4_inClose ? sp.lag4_inOpen : sp.lag4_inClose)) && /* 2nd gaps down */
-          sp.lag2_inHigh < sp.lag3_inHigh &&
-          sp.lag2_inLow < sp.lag3_inLow &&                        /* 3rd has lower high and low than 2nd */
-          sp.lag1_inHigh < sp.lag2_inHigh &&
-          sp.lag1_inLow < sp.lag2_inLow &&                        /* 4th has lower high and low than 3rd */
-          inClose > sp.lag3_inOpen &&
-          inClose < sp.lag4_inClose ||                            /* 5th closes inside the gap */
-         ((sp.lag4_inClose >= sp.lag4_inOpen) ? 1 : -1) === 1 &&  /* when 1st is white: */
-          ((sp.lag3_inOpen < sp.lag3_inClose ? sp.lag3_inOpen : sp.lag3_inClose) > (sp.lag4_inOpen > sp.lag4_inClose ? sp.lag4_inOpen : sp.lag4_inClose)) && /* 2nd gaps up */
-          sp.lag2_inHigh > sp.lag3_inHigh &&
-          sp.lag2_inLow > sp.lag3_inLow &&                        /* 3rd has higher high and low than 2nd */
-          sp.lag1_inHigh > sp.lag2_inHigh &&
-          sp.lag1_inLow > sp.lag2_inLow &&                        /* 4th has higher high and low than 3rd */
-          inClose < sp.lag3_inOpen &&
-          inClose > sp.lag4_inClose))                             /* 5th closes inside the gap */
-    {
-      cur_outInteger = ((((inClose >= inOpen) ? 1 : -1) * 100) | 0);
-    } else {
-      cur_outInteger = 0;
+    const lag4_inClose = sp.lag4_inClose;
+    const lag4_inOpen = sp.lag4_inOpen;
+    const test = lag4_inClose >= lag4_inOpen;
+    const term: number = test ? 1 : -1;
+    const lag3_inOpen = sp.lag3_inOpen;
+    const lag3_inClose = sp.lag3_inClose;
+    const term2: number = lag3_inClose >= lag3_inOpen ? 1 : -1;
+    let cur_outInteger = 0;
+    if (term === term2 && term2 === (sp.lag1_inClose >= sp.lag1_inOpen ? 1 : -1) && (sp.lag1_inClose >= sp.lag1_inOpen ? 1 : -1) === (-(close >= open ? 1 : -1) | 0) && Math.abs(lag4_inClose - lag4_inOpen) > sp.cs_BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal / BodyLong_avgPeriod : BodyLong_rangeType === 0 ? Math.abs(lag4_inClose - lag4_inOpen) : BodyLong_rangeType === 1 ? sp.lag4_inHigh - sp.lag4_inLow : BodyLong_rangeType === 2 ? sp.lag4_inHigh - (test ? lag4_inClose : lag4_inOpen) + ((test ? lag4_inOpen : lag4_inClose) - sp.lag4_inLow) : 0.0) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && ((term === -1 && (lag3_inOpen > lag3_inClose ? lag3_inOpen : lag3_inClose) < (lag4_inOpen < lag4_inClose ? lag4_inOpen : lag4_inClose) && sp.lag2_inHigh < sp.lag3_inHigh && sp.lag2_inLow < sp.lag3_inLow && sp.lag1_inHigh < sp.lag2_inHigh && sp.lag1_inLow < sp.lag2_inLow && close > lag3_inOpen && close < lag4_inClose) || (term === 1 && (lag3_inOpen < lag3_inClose ? lag3_inOpen : lag3_inClose) > (lag4_inOpen > lag4_inClose ? lag4_inOpen : lag4_inClose) && sp.lag2_inHigh > sp.lag3_inHigh && sp.lag2_inLow > sp.lag3_inLow && sp.lag1_inHigh > sp.lag2_inHigh && sp.lag1_inLow > sp.lag2_inLow && close < lag3_inOpen && close > lag4_inClose))) {
+      cur_outInteger = ((close >= open ? 1 : -1) * 100) | 0;
     }
     return cur_outInteger;
   }

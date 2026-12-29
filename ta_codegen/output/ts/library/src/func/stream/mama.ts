@@ -209,118 +209,79 @@ export class MamaStream {
       throw nonFiniteBar('MAMA peek', 'real');
     }
     const sp = this;
-    const inReal = real;
-    let tempReal = 0;
-    let tempReal2 = 0;
-    let adjustedPrevPeriod = 0;
-    let smoothedValue = 0;
-    let hilbertTempReal = 0;
-    let detrender = 0;
-    let Q1 = 0;
-    let todayValue = 0;
-    let I1ForEvenPrev3 = sp.I1ForEvenPrev3;
-    let I1ForOddPrev3 = sp.I1ForOddPrev3;
-    let cur_outFAMA = 0;
-    let cur_outMAMA = 0;
-    let fama = sp.fama;
-    let hilbertIdx = sp.hilbertIdx;
-    let mama = sp.mama;
-    let periodWMASub = sp.periodWMASub;
-    let periodWMASum = sp.periodWMASum;
-    let prevPhase = sp.prevPhase;
+    const I1ForEvenPrev3 = sp.I1ForEvenPrev3;
+    const I1ForOddPrev3 = sp.I1ForOddPrev3;
+    const fama = sp.fama;
+    const hilbertIdx = sp.hilbertIdx;
+    const mama = sp.mama;
     let prev_Q1_Even = sp.prev_Q1_Even;
     let prev_Q1_Odd = sp.prev_Q1_Odd;
-    let prev_Q1_input_Even = sp.prev_Q1_input_Even;
-    let prev_Q1_input_Odd = sp.prev_Q1_input_Odd;
     let prev_detrender_Even = sp.prev_detrender_Even;
     let prev_detrender_Odd = sp.prev_detrender_Odd;
-    let prev_detrender_input_Even = sp.prev_detrender_input_Even;
-    let prev_detrender_input_Odd = sp.prev_detrender_input_Odd;
-    let trailingWMAValue = sp.trailingWMAValue;
-    {
-      const _a: number = 0.075, _b: number = sp.period, _c: number = 0.54;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      adjustedPrevPeriod = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    todayValue = inReal;
-    periodWMASub += todayValue;
-    periodWMASub -= trailingWMAValue;
-    periodWMASum += todayValue * 4.0;
-    smoothedValue = periodWMASum * 0.1;
-    periodWMASum -= periodWMASub;
+    const _b: number = sp.period;
+    const _p = 0.075 * _b;
+    const _t = 134217729 * 0.075;
+    const _ah = _t - (_t - 0.075);
+    const _al = 0.075 - _ah;
+    const _t2 = 134217729 * _b;
+    const _bh = _t2 - (_t2 - _b);
+    const _bl = _b - _bh;
+    const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
+    const _th = 0.54 + _p;
+    const _z = _th - 0.54;
+    const _tl = 0.54 - (_th - _z) + (_p - _z);
+    const _v = _tl + _pl;
+    const _v2 = _v + _v;
+    const term = 2 ** 1000;
+    const _w = 0.075 * 0.075 + _b * _b + 0.54 * 0.54 < term && _p * _p > 2 ** -1000;
+    const adjustedPrevPeriod = _w && (_pl === 0 || _v === 0) ? _th : _w && _v2 !== _th + _v2 - _th ? _th + _v : _b === 0 ? _p + 0.54 : fmaSlow(0.075, _b, 0.54, _th, _tl, _pl);
+    const smoothedValue = (sp.periodWMASum + real * 4.0) * 0.1;
+    let tempReal2 = 0;
     if (sp.streamParity === 0) {
-      /* Do the Hilbert Transforms for even price bar */
-      hilbertTempReal = sp.a * smoothedValue;
-      detrender = -sp.detrender_Even[hilbertIdx];
+      const a = sp.a;
+      let hilbertTempReal = a * smoothedValue;
+      let detrender = -sp.detrender_Even[hilbertIdx];
       detrender += hilbertTempReal;
       detrender -= prev_detrender_Even;
-      prev_detrender_Even = sp.b * prev_detrender_input_Even;
+      const b = sp.b;
+      prev_detrender_Even = b * sp.prev_detrender_input_Even;
       detrender += prev_detrender_Even;
       detrender *= adjustedPrevPeriod;
-      hilbertTempReal = sp.a * detrender;
-      Q1 = -sp.Q1_Even[hilbertIdx];
+      hilbertTempReal = a * detrender;
+      let Q1 = -sp.Q1_Even[hilbertIdx];
       Q1 += hilbertTempReal;
       Q1 -= prev_Q1_Even;
-      prev_Q1_Even = sp.b * prev_Q1_input_Even;
+      prev_Q1_Even = b * sp.prev_Q1_input_Even;
       Q1 += prev_Q1_Even;
       Q1 *= adjustedPrevPeriod;
-      /* The variable I1 is the detrender delayed for
-       * 3 price bars.
-       *
-       * Save the current detrender value for being
-       * used by the "odd" logic later.
-       */
-      /* Put Alpha in tempReal2 */
       if (I1ForEvenPrev3 !== 0.0) {
         tempReal2 = Math.atan(Q1 / I1ForEvenPrev3) * sp.rad2Deg;
-      } else {
-        tempReal2 = 0.0;
       }
     } else {
-      /* Do the Hilbert Transforms for odd price bar */
-      hilbertTempReal = sp.a * smoothedValue;
-      detrender = -sp.detrender_Odd[hilbertIdx];
+      const a2 = sp.a;
+      let hilbertTempReal = a2 * smoothedValue;
+      let detrender = -sp.detrender_Odd[hilbertIdx];
       detrender += hilbertTempReal;
       detrender -= prev_detrender_Odd;
-      prev_detrender_Odd = sp.b * prev_detrender_input_Odd;
+      const b2 = sp.b;
+      prev_detrender_Odd = b2 * sp.prev_detrender_input_Odd;
       detrender += prev_detrender_Odd;
       detrender *= adjustedPrevPeriod;
-      hilbertTempReal = sp.a * detrender;
-      Q1 = -sp.Q1_Odd[hilbertIdx];
+      hilbertTempReal = a2 * detrender;
+      let Q1 = -sp.Q1_Odd[hilbertIdx];
       Q1 += hilbertTempReal;
       Q1 -= prev_Q1_Odd;
-      prev_Q1_Odd = sp.b * prev_Q1_input_Odd;
+      prev_Q1_Odd = b2 * sp.prev_Q1_input_Odd;
       Q1 += prev_Q1_Odd;
       Q1 *= adjustedPrevPeriod;
-      /* The varaiable I1 is the detrender delayed for
-       * 3 price bars.
-       *
-       * Save the current detrender value for being
-       * used by the "odd" logic later.
-       */
-      /* Put Alpha in tempReal2 */
       if (I1ForOddPrev3 !== 0.0) {
         tempReal2 = Math.atan(Q1 / I1ForOddPrev3) * sp.rad2Deg;
-      } else {
-        tempReal2 = 0.0;
       }
     }
-    /* Put Delta Phase into tempReal */
-    tempReal = prevPhase - tempReal2;
+    let tempReal = sp.prevPhase - tempReal2;
     if (tempReal < 1.0) {
       tempReal = 1.0;
     }
-    /* Put Alpha into tempReal */
     if (tempReal > 1.0) {
       tempReal = sp.optInFastLimit / tempReal;
       if (tempReal < sp.optInSlowLimit) {
@@ -329,45 +290,46 @@ export class MamaStream {
     } else {
       tempReal = sp.optInFastLimit;
     }
-    /* Calculate MAMA, FAMA */
-    {
-      const _a: number = 1 - tempReal, _b: number = mama, _c: number = tempReal * todayValue;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      mama = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    tempReal *= 0.5;
-    {
-      const _a: number = 1 - tempReal, _b: number = fama, _c: number = tempReal * mama;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      fama = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    cur_outFAMA = fama;
-    cur_outMAMA = mama;
+    const _a: number = 1 - tempReal;
+    const _c: number = tempReal * real;
+    const _p2 = _a * mama;
+    const _t3 = 134217729 * _a;
+    const _ah2 = _t3 - (_t3 - _a);
+    const _al2 = _a - _ah2;
+    const _t4 = 134217729 * mama;
+    const _bh2 = _t4 - (_t4 - mama);
+    const _bl2 = mama - _bh2;
+    const _pl2 = _ah2 * _bh2 - _p2 + _ah2 * _bl2 + _al2 * _bh2 + _al2 * _bl2;
+    const _th2 = _c + _p2;
+    const _z2 = _th2 - _c;
+    const _tl2 = _c - (_th2 - _z2) + (_p2 - _z2);
+    const _v3 = _tl2 + _pl2;
+    const _v2_2 = _v3 + _v3;
+    const _w2 = _a * _a + mama * mama + _c * _c < term && _p2 * _p2 > 2 ** -1000;
+    const mama2 = _w2 && (_pl2 === 0 || _v3 === 0) ? _th2 : _w2 && _v2_2 !== _th2 + _v2_2 - _th2 ? _th2 + _v3 : _a === 0 || mama === 0 ? _p2 + _c : fmaSlow(_a, mama, _c, _th2, _tl2, _pl2);
+    const tempReal3 = tempReal * 0.5;
+    const _a2: number = 1 - tempReal3;
+    const _c2: number = tempReal3 * mama2;
+    const _p3 = _a2 * fama;
+    const _t5 = 134217729 * _a2;
+    const _ah3 = _t5 - (_t5 - _a2);
+    const _al3 = _a2 - _ah3;
+    const _t6 = 134217729 * fama;
+    const _bh3 = _t6 - (_t6 - fama);
+    const _bl3 = fama - _bh3;
+    const _pl3 = _ah3 * _bh3 - _p3 + _ah3 * _bl3 + _al3 * _bh3 + _al3 * _bl3;
+    const _th3 = _c2 + _p3;
+    const _z3 = _th3 - _c2;
+    const _tl3 = _c2 - (_th3 - _z3) + (_p3 - _z3);
+    const _v4 = _tl3 + _pl3;
+    const _v2_3 = _v4 + _v4;
+    const _w3 = _a2 * _a2 + fama * fama + _c2 * _c2 < term && _p3 * _p3 > 2 ** -1000;
+    const fama2 = _w3 && (_pl3 === 0 || _v4 === 0) ? _th3 : _w3 && _v2_3 !== _th3 + _v2_3 - _th3 ? _th3 + _v4 : _a2 === 0 || fama === 0 ? _p3 + _c2 : fmaSlow(_a2, fama, _c2, _th3, _tl3, _pl3);
     if (out === undefined) {
       out = new MamaOut();
     }
-    out.outMama = cur_outMAMA;
-    out.outFama = cur_outFAMA;
+    out.outMama = mama2;
+    out.outFama = fama2;
     return out;
   }
 

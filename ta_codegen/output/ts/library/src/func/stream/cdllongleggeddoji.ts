@@ -1,6 +1,7 @@
 // TA-LIB Copyright (c) 1999-2027, Mario Fortier
 // SPDX-License-Identifier: BSD-3-Clause
 
+import { candleRange } from '../../runtime/candle.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, overlaps, requireArgument, requireHistory, requireHistoryLength, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { CandleSettingType, Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
@@ -123,25 +124,19 @@ export class CdllongleggeddojiStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLLONGLEGGEDDOJI peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDLLONGLEGGEDDOJI peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let cur_outInteger = 0;
     const BodyDoji_rangeType = sp.cs_BodyDoji_rangeType;
     const BodyDoji_avgPeriod = sp.cs_BodyDoji_avgPeriod;
-    const BodyDoji_factor = sp.cs_BodyDoji_factor;
     const ShadowLong_rangeType = sp.cs_ShadowLong_rangeType;
     const ShadowLong_avgPeriod = sp.cs_ShadowLong_avgPeriod;
     const ShadowLong_factor = sp.cs_ShadowLong_factor;
-    if (Math.abs(inClose - inOpen) <= ((BodyDoji_factor * (((BodyDoji_avgPeriod !== 0) ? (sp.BodyDojiPeriodTotal / BodyDoji_avgPeriod) : ((BodyDoji_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyDoji_rangeType === 1) ? (inHigh - inLow) : ((BodyDoji_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((BodyDoji_rangeType === 2) ? 2.0 : 1.0)))) && ((((inClose >= inOpen) ? inOpen : inClose) - inLow) > ((ShadowLong_factor * (((ShadowLong_avgPeriod !== 0) ? (sp.ShadowLongPeriodTotal / ShadowLong_avgPeriod) : ((ShadowLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowLong_rangeType === 1) ? (inHigh - inLow) : ((ShadowLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowLong_rangeType === 2) ? 2.0 : 1.0)))) || (inHigh - ((inClose >= inOpen) ? inClose : inOpen)) > ((ShadowLong_factor * (((ShadowLong_avgPeriod !== 0) ? (sp.ShadowLongPeriodTotal / ShadowLong_avgPeriod) : ((ShadowLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowLong_rangeType === 1) ? (inHigh - inLow) : ((ShadowLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowLong_rangeType === 2) ? 2.0 : 1.0)))))) {
+    let cur_outInteger = 0;
+    if (Math.abs(close - open) <= sp.cs_BodyDoji_factor * ((BodyDoji_avgPeriod !== 0 ? sp.BodyDojiPeriodTotal / BodyDoji_avgPeriod : candleRange(BodyDoji_rangeType, open, high, low, close)) / (BodyDoji_rangeType === 2 ? 2.0 : 1.0)) && ((close >= open ? open : close) - low > ShadowLong_factor * ((ShadowLong_avgPeriod !== 0 ? sp.ShadowLongPeriodTotal / ShadowLong_avgPeriod : candleRange(ShadowLong_rangeType, open, high, low, close)) / (ShadowLong_rangeType === 2 ? 2.0 : 1.0)) || high - (close >= open ? close : open) > ShadowLong_factor * ((ShadowLong_avgPeriod !== 0 ? sp.ShadowLongPeriodTotal / ShadowLong_avgPeriod : candleRange(ShadowLong_rangeType, open, high, low, close)) / (ShadowLong_rangeType === 2 ? 2.0 : 1.0)))) {
       cur_outInteger = 100;
-    } else {
-      cur_outInteger = 0;
     }
     return cur_outInteger;
   }

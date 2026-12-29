@@ -120,102 +120,55 @@ export class VarStream {
       throw nonFiniteBar('VAR peek', 'real');
     }
     const sp = this;
-    const inReal = real;
-    let tempReal = 0;
-    let meanValue1 = 0;
-    let variance = 0;
-    let barsSinceReseed = sp.barsSinceReseed;
-    let cur_outReal = 0;
-    let j = 0;
-    let peakTotal2 = sp.peakTotal2;
-    let periodTotal1 = sp.periodTotal1;
-    let periodTotal2 = sp.periodTotal2;
+    const peakTotal2 = sp.peakTotal2;
     let shift = sp.shift;
-    let trailingIdx = sp.trailingIdx;
-    let windowStart = 0;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    pkSlot0 = sp.i & sp.xMask;
-    pkVal0 = inReal;
-    /* Add the incoming value, measured against the shift. */
-    tempReal = pkVal0 - shift;
-    periodTotal1 += tempReal;
-    tempReal *= tempReal;
-    periodTotal2 += tempReal;
-    peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
-    meanValue1 = periodTotal1 * sp.invPeriod;
-    variance = periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
-    /* Remove the trailing value (prepares the next window). */
-    tempReal = (((trailingIdx & sp.xMask) !== pkSlot0) ? sp.x_inReal[trailingIdx & sp.xMask] : pkVal0) - shift;
-    periodTotal1 -= tempReal;
-    tempReal *= tempReal;
-    periodTotal2 -= tempReal;
-    trailingIdx += 1;
-    /* Rebuild with a fresh two-pass when the variance has shrunk below 1e-6
-     * of the LARGEST mean squared deviation held since the last rebuild, or at
-     * least every 32 windows. Measure against that peak, not the current sum:
-     * the rounding the running sums carry scales with the peak, so once a
-     * series settles back near the shift, or an outlier leaves the window,
-     * the current sum holds nothing but that rounding. The collapse is seen
-     * on the first bar whose sums carry it, and the rebuild recomputes that
-     * bar.
-     */
-    barsSinceReseed -= 1;
-    if (variance < 1e-6 * (peakTotal2 * sp.invPeriod) || barsSinceReseed <= 0) {
-      windowStart = sp.i - sp.nbInitialElementNeeded;
-      tempReal = 0.0;
-      for (j = windowStart; j <= sp.i; j += 1) {
-        tempReal += ((j & sp.xMask) !== pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0;
+    const i = sp.i;
+    const xMask = sp.xMask;
+    const pkSlot0 = i & xMask;
+    const tempReal = real - shift;
+    const periodTotal2 = sp.periodTotal2 + tempReal * tempReal;
+    const invPeriod = sp.invPeriod;
+    let meanValue1 = (sp.periodTotal1 + tempReal) * invPeriod;
+    let variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+    if (variance < 1e-6 * ((periodTotal2 > peakTotal2 ? periodTotal2 : peakTotal2) * invPeriod) || sp.barsSinceReseed - 1 <= 0) {
+      const windowStart = i - sp.nbInitialElementNeeded;
+      let tempReal2 = 0.0;
+      let j = 0;
+      for (j = windowStart; j <= i; j += 1) {
+        const term = j & xMask;
+        tempReal2 += term !== pkSlot0 ? sp.x_inReal[term] : real;
       }
-      shift = tempReal * sp.invPeriod;
-      periodTotal1 = 0.0;
-      periodTotal2 = 0.0;
-      for (j = windowStart; j <= sp.i; j += 1) {
-        tempReal = (((j & sp.xMask) !== pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0) - shift;
-        periodTotal1 += tempReal;
-        tempReal *= tempReal;
-        periodTotal2 += tempReal;
+      shift = tempReal2 * invPeriod;
+      let periodTotal1 = 0.0;
+      let periodTotal2_2 = 0.0;
+      for (j = windowStart; j <= i; j += 1) {
+        const term2 = j & xMask;
+        tempReal2 = (term2 !== pkSlot0 ? sp.x_inReal[term2] : real) - shift;
+        periodTotal1 += tempReal2;
+        tempReal2 *= tempReal2;
+        periodTotal2_2 += tempReal2;
       }
-      meanValue1 = periodTotal1 * sp.invPeriod;
-      variance = periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
-      /* A window flat to within the rounding of its own mean leaves the
-       * variance at that rounding, which would fire the trigger again on
-       * every bar. Anchored on one of its own values it cannot: the variance
-       * is then at least 1/(2n) of the mean square it is extracted from.
-       */
-      if (variance < 1e-6 * (periodTotal2 * sp.invPeriod)) {
-        shift = pkVal0;
+      meanValue1 = periodTotal1 * invPeriod;
+      const term3 = periodTotal2_2 * invPeriod;
+      variance = term3 - meanValue1 * meanValue1;
+      if (variance < 1e-6 * term3) {
         periodTotal1 = 0.0;
-        periodTotal2 = 0.0;
-        for (j = windowStart; j <= sp.i; j += 1) {
-          tempReal = (((j & sp.xMask) !== pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0) - shift;
-          periodTotal1 += tempReal;
-          tempReal *= tempReal;
-          periodTotal2 += tempReal;
+        periodTotal2_2 = 0.0;
+        for (j = windowStart; j <= i; j += 1) {
+          const term4 = j & xMask;
+          tempReal2 = (term4 !== pkSlot0 ? sp.x_inReal[term4] : real) - real;
+          periodTotal1 += tempReal2;
+          tempReal2 *= tempReal2;
+          periodTotal2_2 += tempReal2;
         }
-        meanValue1 = periodTotal1 * sp.invPeriod;
-        variance = periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+        meanValue1 = periodTotal1 * invPeriod;
+        variance = periodTotal2_2 * invPeriod - meanValue1 * meanValue1;
       }
-      /* Before the re-remove below: the peak must hold the whole window. */
-      /* After the re-anchor a window with any spread sits orders above this
-       * floor, so it catches only a variance that rounding left at or below
-       * 0. That keeps the output non-negative, which lets STDDEV and BBANDS
-       * square-root it unconditionally (#243). A negative variance always
-       * gets here: the peak is never negative, so the trigger fires on it.
-       */
-      if (variance < 1e-12 * (periodTotal2 * sp.invPeriod)) {
+      if (variance < 1e-12 * (periodTotal2_2 * invPeriod)) {
         variance = 0.0;
       }
-      /* Re-remove the trailing value under the new shift so the carried state
-       * matches the non-reseed path.
-       */
-      tempReal = (((windowStart & sp.xMask) !== pkSlot0) ? sp.x_inReal[windowStart & sp.xMask] : pkVal0) - shift;
-      periodTotal1 -= tempReal;
-      tempReal *= tempReal;
-      periodTotal2 -= tempReal;
     }
-    cur_outReal = variance;
-    return cur_outReal;
+    return variance;
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */

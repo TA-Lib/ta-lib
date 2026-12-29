@@ -137,33 +137,23 @@ export class CdlrickshawmanStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLRICKSHAWMAN peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDLRICKSHAWMAN peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let cur_outInteger = 0;
     const BodyDoji_rangeType = sp.cs_BodyDoji_rangeType;
     const BodyDoji_avgPeriod = sp.cs_BodyDoji_avgPeriod;
-    const BodyDoji_factor = sp.cs_BodyDoji_factor;
     const Near_rangeType = sp.cs_Near_rangeType;
     const Near_avgPeriod = sp.cs_Near_avgPeriod;
     const Near_factor = sp.cs_Near_factor;
     const ShadowLong_rangeType = sp.cs_ShadowLong_rangeType;
     const ShadowLong_avgPeriod = sp.cs_ShadowLong_avgPeriod;
     const ShadowLong_factor = sp.cs_ShadowLong_factor;
-    if (Math.abs(inClose - inOpen) <= ((BodyDoji_factor * (((BodyDoji_avgPeriod !== 0) ? (sp.BodyDojiPeriodTotal / BodyDoji_avgPeriod) : ((BodyDoji_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyDoji_rangeType === 1) ? (inHigh - inLow) : ((BodyDoji_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((BodyDoji_rangeType === 2) ? 2.0 : 1.0)))) && /* doji */
-        (((inClose >= inOpen) ? inOpen : inClose) - inLow) > ((ShadowLong_factor * (((ShadowLong_avgPeriod !== 0) ? (sp.ShadowLongPeriodTotal / ShadowLong_avgPeriod) : ((ShadowLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowLong_rangeType === 1) ? (inHigh - inLow) : ((ShadowLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowLong_rangeType === 2) ? 2.0 : 1.0)))) && /* long shadow */
-        (inHigh - ((inClose >= inOpen) ? inClose : inOpen)) > ((ShadowLong_factor * (((ShadowLong_avgPeriod !== 0) ? (sp.ShadowLongPeriodTotal / ShadowLong_avgPeriod) : ((ShadowLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowLong_rangeType === 1) ? (inHigh - inLow) : ((ShadowLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowLong_rangeType === 2) ? 2.0 : 1.0)))) && /* long shadow */
-        ((inOpen < inClose ? inOpen : inClose) <= inLow + (inHigh - inLow) / 2 + ((Near_factor * (((Near_avgPeriod !== 0) ? (sp.NearPeriodTotal / Near_avgPeriod) : ((Near_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((Near_rangeType === 1) ? (inHigh - inLow) : ((Near_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((Near_rangeType === 2) ? 2.0 : 1.0)))) && /* body near midpoint */
-         (inOpen > inClose ? inOpen : inClose) >= inLow + (inHigh - inLow) / 2 - ((Near_factor * (((Near_avgPeriod !== 0) ? (sp.NearPeriodTotal / Near_avgPeriod) : ((Near_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((Near_rangeType === 1) ? (inHigh - inLow) : ((Near_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((Near_rangeType === 2) ? 2.0 : 1.0))))))
-    {
+    const term = Math.abs(close - open);
+    let cur_outInteger = 0;
+    if (term <= sp.cs_BodyDoji_factor * ((BodyDoji_avgPeriod !== 0 ? sp.BodyDojiPeriodTotal / BodyDoji_avgPeriod : BodyDoji_rangeType === 0 ? term : BodyDoji_rangeType === 1 ? high - low : BodyDoji_rangeType === 2 ? high - (close >= open ? close : open) + ((close >= open ? open : close) - low) : 0.0) / (BodyDoji_rangeType === 2 ? 2.0 : 1.0)) && (close >= open ? open : close) - low > ShadowLong_factor * ((ShadowLong_avgPeriod !== 0 ? sp.ShadowLongPeriodTotal / ShadowLong_avgPeriod : ShadowLong_rangeType === 0 ? term : ShadowLong_rangeType === 1 ? high - low : ShadowLong_rangeType === 2 ? high - (close >= open ? close : open) + ((close >= open ? open : close) - low) : 0.0) / (ShadowLong_rangeType === 2 ? 2.0 : 1.0)) && high - (close >= open ? close : open) > ShadowLong_factor * ((ShadowLong_avgPeriod !== 0 ? sp.ShadowLongPeriodTotal / ShadowLong_avgPeriod : ShadowLong_rangeType === 0 ? term : ShadowLong_rangeType === 1 ? high - low : ShadowLong_rangeType === 2 ? high - (close >= open ? close : open) + ((close >= open ? open : close) - low) : 0.0) / (ShadowLong_rangeType === 2 ? 2.0 : 1.0)) && ((open < close ? open : close) <= low + (high - low) / 2 + Near_factor * ((Near_avgPeriod !== 0 ? sp.NearPeriodTotal / Near_avgPeriod : Near_rangeType === 0 ? term : Near_rangeType === 1 ? high - low : Near_rangeType === 2 ? high - (close >= open ? close : open) + ((close >= open ? open : close) - low) : 0.0) / (Near_rangeType === 2 ? 2.0 : 1.0)) && (open > close ? open : close) >= low + (high - low) / 2 - Near_factor * ((Near_avgPeriod !== 0 ? sp.NearPeriodTotal / Near_avgPeriod : Near_rangeType === 0 ? term : Near_rangeType === 1 ? high - low : Near_rangeType === 2 ? high - (close >= open ? close : open) + ((close >= open ? open : close) - low) : 0.0) / (Near_rangeType === 2 ? 2.0 : 1.0)))) {
       cur_outInteger = 100;
-    } else {
-      cur_outInteger = 0;
     }
     return cur_outInteger;
   }

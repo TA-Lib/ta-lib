@@ -138,33 +138,22 @@ export class Cdl3insideStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDL3INSIDE peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDL3INSIDE peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inClose = close;
-    let cur_outInteger = 0;
     const BodyLong_rangeType = sp.cs_BodyLong_rangeType;
     const BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
-    const BodyLong_factor = sp.cs_BodyLong_factor;
     const BodyShort_rangeType = sp.cs_BodyShort_rangeType;
     const BodyShort_avgPeriod = sp.cs_BodyShort_avgPeriod;
-    const BodyShort_factor = sp.cs_BodyShort_factor;
-    if ((sp.lag1_inClose > sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) < (sp.lag2_inClose > sp.lag2_inOpen ? sp.lag2_inClose : sp.lag2_inOpen) && /* engulfed by 1st */
-        (sp.lag1_inClose < sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) > (sp.lag2_inClose < sp.lag2_inOpen ? sp.lag2_inClose : sp.lag2_inOpen) &&
-        (((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === 1 &&
-          ((inClose >= inOpen) ? 1 : -1) === -1 &&
-          inClose < sp.lag2_inOpen ||                             /* 3rd: opposite to 1st and closing out */
-         ((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === -1 &&
-          ((inClose >= inOpen) ? 1 : -1) === 1 &&
-          inClose > sp.lag2_inOpen) &&
-        Math.abs(sp.lag2_inClose - sp.lag2_inOpen) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (sp.BodyLongPeriodTotal / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((BodyLong_rangeType === 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((BodyLong_rangeType === 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* 1st: long */
-        Math.abs(sp.lag1_inClose - sp.lag1_inOpen) <= ((BodyShort_factor * (((BodyShort_avgPeriod !== 0) ? (sp.BodyShortPeriodTotal / BodyShort_avgPeriod) : ((BodyShort_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((BodyShort_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((BodyShort_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((BodyShort_rangeType === 2) ? 2.0 : 1.0))))) /* 2nd: short */
-    {
-      cur_outInteger = (((-((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) | 0) * 100) | 0);
-    } else {
-      cur_outInteger = 0;
+    const lag2_inClose = sp.lag2_inClose;
+    const lag1_inClose = sp.lag1_inClose;
+    const lag2_inOpen = sp.lag2_inOpen;
+    const lag1_inOpen = sp.lag1_inOpen;
+    let cur_outInteger = 0;
+    if ((lag1_inClose > lag1_inOpen ? lag1_inClose : lag1_inOpen) < (lag2_inClose > lag2_inOpen ? lag2_inClose : lag2_inOpen) && (lag1_inClose < lag1_inOpen ? lag1_inClose : lag1_inOpen) > (lag2_inClose < lag2_inOpen ? lag2_inClose : lag2_inOpen) && (((lag2_inClose >= lag2_inOpen ? 1 : -1) === 1 && (close >= open ? 1 : -1) === -1 && close < lag2_inOpen) || ((lag2_inClose >= lag2_inOpen ? 1 : -1) === -1 && (close >= open ? 1 : -1) === 1 && close > lag2_inOpen)) && Math.abs(lag2_inClose - lag2_inOpen) > sp.cs_BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal / BodyLong_avgPeriod : BodyLong_rangeType === 0 ? Math.abs(lag2_inClose - lag2_inOpen) : BodyLong_rangeType === 1 ? sp.lag2_inHigh - sp.lag2_inLow : BodyLong_rangeType === 2 ? sp.lag2_inHigh - (lag2_inClose >= lag2_inOpen ? lag2_inClose : lag2_inOpen) + ((lag2_inClose >= lag2_inOpen ? lag2_inOpen : lag2_inClose) - sp.lag2_inLow) : 0.0) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && Math.abs(lag1_inClose - lag1_inOpen) <= sp.cs_BodyShort_factor * ((BodyShort_avgPeriod !== 0 ? sp.BodyShortPeriodTotal / BodyShort_avgPeriod : BodyShort_rangeType === 0 ? Math.abs(lag1_inClose - lag1_inOpen) : BodyShort_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : BodyShort_rangeType === 2 ? sp.lag1_inHigh - (lag1_inClose >= lag1_inOpen ? lag1_inClose : lag1_inOpen) + ((lag1_inClose >= lag1_inOpen ? lag1_inOpen : lag1_inClose) - sp.lag1_inLow) : 0.0) / (BodyShort_rangeType === 2 ? 2.0 : 1.0))) {
+      cur_outInteger = ((-(lag2_inClose >= lag2_inOpen ? 1 : -1) | 0) * 100) | 0;
     }
     return cur_outInteger;
   }

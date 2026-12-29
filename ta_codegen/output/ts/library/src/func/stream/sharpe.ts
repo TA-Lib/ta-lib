@@ -128,139 +128,89 @@ export class SharpeStream {
       throw nonFiniteBar('SHARPE peek', 'real');
     }
     const sp = this;
-    const inReal = real;
-    let price = 0;
-    let trailingPrevPrice = 0;
-    let windowPrevPrice = 0;
-    let ret = 0;
-    let dev = 0;
-    let meanDev = 0;
-    let moment2 = 0;
-    let excess = 0;
-    let ratio = 0;
-    let barsSinceReseed = sp.barsSinceReseed;
-    let cur_outReal = 0;
-    let j = 0;
-    let peakTotal2 = sp.peakTotal2;
-    let periodTotal1 = sp.periodTotal1;
-    let periodTotal2 = sp.periodTotal2;
-    let prevPrice = sp.prevPrice;
+    const peakTotal2 = sp.peakTotal2;
+    const prevPrice = sp.prevPrice;
     let shift = sp.shift;
-    let trailingIdx = sp.trailingIdx;
-    let windowStart = 0;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    pkSlot0 = sp.i & sp.xMask;
-    pkVal0 = inReal;
-    price = pkVal0;
-    ret = 0.0;
+    const trailingIdx = sp.trailingIdx;
+    const xMask = sp.xMask;
+    const i = sp.i;
+    const pkSlot0 = i & xMask;
+    let ret = 0.0;
     if (prevPrice !== 0.0) {
-      ret = (price - prevPrice) / prevPrice;
+      ret = (real - prevPrice) / prevPrice;
     }
-    dev = ret - shift;
-    periodTotal1 += dev;
-    periodTotal2 += dev * dev;
-    peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
-    meanDev = periodTotal1 * sp.invPeriod;
-    moment2 = periodTotal2 - meanDev * periodTotal1;
-    /* inReal and outReal may be the same buffer, and the trailing prices
-     * sit in slots the output reaches: every read of the window happens
-     * before this bar's write. The oldest price read is the trailing
-     * return's base, so the index stays on it.
-     */
-    trailingPrevPrice = ((trailingIdx & sp.xMask) !== pkSlot0) ? sp.x_inReal[trailingIdx & sp.xMask] : pkVal0;
-    trailingIdx += 1;
-    price = ((trailingIdx & sp.xMask) !== pkSlot0) ? sp.x_inReal[trailingIdx & sp.xMask] : pkVal0;
-    ret = 0.0;
+    const dev = ret - shift;
+    const periodTotal1 = sp.periodTotal1 + dev;
+    const periodTotal2 = sp.periodTotal2 + dev * dev;
+    const peakTotal2_2 = periodTotal2 > peakTotal2 ? periodTotal2 : peakTotal2;
+    const invPeriod = sp.invPeriod;
+    let meanDev = periodTotal1 * invPeriod;
+    let moment2 = periodTotal2 - meanDev * periodTotal1;
+    const term = trailingIdx & xMask;
+    const trailingPrevPrice = term !== pkSlot0 ? sp.x_inReal[term] : real;
+    const term2 = (trailingIdx + 1) & xMask;
+    let price = term2 !== pkSlot0 ? sp.x_inReal[term2] : real;
+    let ret2 = 0.0;
     if (trailingPrevPrice !== 0.0) {
-      ret = (price - trailingPrevPrice) / trailingPrevPrice;
+      ret2 = (price - trailingPrevPrice) / trailingPrevPrice;
     }
-    dev = ret - shift;
-    periodTotal1 -= dev;
-    periodTotal2 -= dev * dev;
-    /* Rebuild against the window mean when the spread has shrunk below 1% of
-     * the largest sum of squares held since the last rebuild, or at least
-     * every 32 windows. The rounding the running sums carry scales with that
-     * peak, so once a large return leaves, the current sum can be all
-     * rounding; a flat run after a move must still come out exactly flat.
-     * The spread is a divisor, so its relative error reaches the ratio.
-     */
-    barsSinceReseed -= 1;
-    if (moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0) {
-      windowStart = sp.i - sp.optInTimePeriod + 1;
-      windowPrevPrice = (((windowStart - 1) & sp.xMask) !== pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0;
-      dev = 0.0;
-      for (j = windowStart; j <= sp.i; j += 1) {
-        price = ((j & sp.xMask) !== pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0;
-        ret = 0.0;
+    if (moment2 < 0.01 * peakTotal2_2 || sp.barsSinceReseed - 1 <= 0) {
+      const windowStart = i - sp.optInTimePeriod + 1;
+      const term3 = (windowStart - 1) & xMask;
+      const term4 = term3 !== pkSlot0 ? sp.x_inReal[term3] : real;
+      let windowPrevPrice = term4;
+      let dev2 = 0.0;
+      let j = 0;
+      for (j = windowStart; j <= i; j += 1) {
+        const term5 = j & xMask;
+        price = term5 !== pkSlot0 ? sp.x_inReal[term5] : real;
+        ret2 = 0.0;
         if (windowPrevPrice !== 0.0) {
-          ret = (price - windowPrevPrice) / windowPrevPrice;
+          ret2 = (price - windowPrevPrice) / windowPrevPrice;
         }
         windowPrevPrice = price;
-        dev += ret;
+        dev2 += ret2;
       }
-      shift = dev * sp.invPeriod;
-      windowPrevPrice = (((windowStart - 1) & sp.xMask) !== pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0;
-      periodTotal1 = 0.0;
-      periodTotal2 = 0.0;
-      for (j = windowStart; j <= sp.i; j += 1) {
-        price = ((j & sp.xMask) !== pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0;
-        ret = 0.0;
+      shift = dev2 * invPeriod;
+      windowPrevPrice = term4;
+      let periodTotal1_2 = 0.0;
+      let periodTotal2_2 = 0.0;
+      for (j = windowStart; j <= i; j += 1) {
+        const term6 = j & xMask;
+        price = term6 !== pkSlot0 ? sp.x_inReal[term6] : real;
+        ret2 = 0.0;
         if (windowPrevPrice !== 0.0) {
-          ret = (price - windowPrevPrice) / windowPrevPrice;
+          ret2 = (price - windowPrevPrice) / windowPrevPrice;
         }
         windowPrevPrice = price;
-        dev = ret - shift;
-        periodTotal1 += dev;
-        periodTotal2 += dev * dev;
+        dev2 = ret2 - shift;
+        periodTotal1_2 += dev2;
+        periodTotal2_2 += dev2 * dev2;
       }
-      meanDev = periodTotal1 * sp.invPeriod;
-      moment2 = periodTotal2 - meanDev * periodTotal1;
-      /* A window of equal returns can sit off this mean by rounding, which
-       * leaves a spread of rounding where the ratio must be the plain
-       * quotient, and fires the trigger again on every bar. Anchored on
-       * one of its own returns, its deviations are exactly zero.
-       */
-      if (moment2 < 1e-6 * periodTotal2) {
-        shift = ret;
-        windowPrevPrice = (((windowStart - 1) & sp.xMask) !== pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0;
-        periodTotal1 = 0.0;
-        periodTotal2 = 0.0;
-        for (j = windowStart; j <= sp.i; j += 1) {
-          price = ((j & sp.xMask) !== pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0;
-          ret = 0.0;
+      meanDev = periodTotal1_2 * invPeriod;
+      moment2 = periodTotal2_2 - meanDev * periodTotal1_2;
+      if (moment2 < 1e-6 * periodTotal2_2) {
+        shift = ret2;
+        windowPrevPrice = term4;
+        periodTotal1_2 = 0.0;
+        periodTotal2_2 = 0.0;
+        for (j = windowStart; j <= i; j += 1) {
+          const term7 = j & xMask;
+          price = term7 !== pkSlot0 ? sp.x_inReal[term7] : real;
+          ret2 = 0.0;
           if (windowPrevPrice !== 0.0) {
-            ret = (price - windowPrevPrice) / windowPrevPrice;
+            ret2 = (price - windowPrevPrice) / windowPrevPrice;
           }
           windowPrevPrice = price;
-          dev = ret - shift;
-          periodTotal1 += dev;
-          periodTotal2 += dev * dev;
+          dev2 = ret2 - shift;
+          periodTotal1_2 += dev2;
+          periodTotal2_2 += dev2 * dev2;
         }
-        meanDev = periodTotal1 * sp.invPeriod;
-        moment2 = periodTotal2 - meanDev * periodTotal1;
+        meanDev = periodTotal1_2 * invPeriod;
+        moment2 = periodTotal2_2 - meanDev * periodTotal1_2;
       }
-      /* Re-remove the trailing return under the new shift so the carried
-       * state matches the path without a rebuild.
-       */
-      price = ((windowStart & sp.xMask) !== pkSlot0) ? sp.x_inReal[windowStart & sp.xMask] : pkVal0;
-      ret = 0.0;
-      if (((((windowStart - 1) & sp.xMask) !== pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0) !== 0.0) {
-        ret = (price - ((((windowStart - 1) & sp.xMask) !== pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0)) / ((((windowStart - 1) & sp.xMask) !== pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0);
-      }
-      dev = ret - shift;
-      periodTotal1 -= dev;
-      periodTotal2 -= dev * dev;
     }
-    /* No spread is the plain quotient: +/-Inf by the sign of the excess
-     * mean, NaN when it is exactly zero (ruled on #571). Annualize the
-     * per-bar ratio last, so an annualization of 1 is that ratio bit for
-     * bit.
-     */
-    excess = shift + meanDev - sp.optInRiskFreeRate;
-    ratio = excess / Math.sqrt(moment2 / (sp.dPeriod - 1.0));
-    cur_outReal = sp.sqrtAnnual * ratio;
-    return cur_outReal;
+    return sp.sqrtAnnual * ((shift + meanDev - sp.optInRiskFreeRate) / Math.sqrt(moment2 / (sp.dPeriod - 1.0)));
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */

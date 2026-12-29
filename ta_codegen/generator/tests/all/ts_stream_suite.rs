@@ -351,7 +351,7 @@ fn every_handle_field_is_public_and_internal() {
         let class = body_of(&s[class_at..], "export class ");
         // A constructor stripped as @internal leaves the published class an implicit public `new ()`.
         let ctor = class.find("\n\n  private constructor(").unwrap_or_else(|| panic!("{name}: no private constructor"));
-        assert!(class.contains("\n  /** @internal */\n  static of(core: Core)"), "{name}: no @internal factory");
+        assert!(class.contains("\n  /** @internal */\n  static of("), "{name}: no @internal factory");
         let head = &class[..ctor];
         let lines: Vec<&str> = head.lines().collect();
         for (k, l) in lines.iter().enumerate() {
@@ -462,7 +462,7 @@ fn the_stream_fuses_where_java_s_does() {
     let (mut fusing, mut sinks_fusing) = (0usize, 0usize);
     for name in streaming_funcs() {
         let (func, enums) = load(&name);
-        let mut ts = section_of(&backends::ts::generate(&func, &enums, registry, helpers)).expect("ts stream");
+        let mut ts = section_of(&backends::ts_peek::as_rendered(|| backends::ts::generate(&func, &enums, registry, helpers))).expect("ts stream");
         let java = section_of(&backends::java::generate(&func, &enums, registry, helpers)).expect("java stream");
         let mut java = without_sink_frame(java);
         // Java's step at a period of 1 repeats the whole step's sites, where it
@@ -497,6 +497,44 @@ fn the_stream_fuses_where_java_s_does() {
     }
     assert!(common::sweep_filtered() || fusing >= 30, "only {fusing} streams fuse at all");
     assert!(common::sweep_filtered() || sinks_fusing > 0, "no sink frame fuses");
+}
+
+/// A call per candle range pays only where the `peek` is then short enough to be inlined.
+#[test]
+fn a_candle_range_is_a_call_only_where_the_peek_then_fits() {
+    for (name, called) in [("cdltakuri", true), ("cdlonneck", true), ("cdlupsidegap2crows", true), ("cdlhammer", false), ("cdlrickshawman", false)] {
+        assert_eq!(body_of(&section(name), "  peek(").contains("candleRange("), called, "{name}");
+    }
+}
+
+/// V8 boxes each real a handle holds, so a field no bar reads costs more than its
+/// slot, and no value tells it is there.
+#[test]
+fn a_handle_keeps_only_what_a_bar_reads() {
+    let mut fields = 0usize;
+    let mut cores = Vec::new();
+    for name in streaming_funcs() {
+        let s = section(&name);
+        let class = body_of(&s[s.find("\nexport class ").expect("a stream class")..], "export class ");
+        let methods = &class[class.find("  private constructor(").expect("a constructor")..];
+        let bars = [&methods[..methods.find("\n  clone(").expect("a clone")], &s[s.find("\nfunction ").expect("a frame")..]].concat();
+        for l in class.lines().take_while(|l| !l.contains("private constructor(")) {
+            let Some((field, _)) = l.strip_prefix("  ").filter(|l| !l.starts_with('/')).and_then(|l| l.split_once(": ")) else { continue };
+            let field = field.trim_end_matches('!');
+            let store = [format!("sp.{field} = "), format!("this.{field} = ")];
+            let read = bars.lines().map(str::trim_start).any(|l| {
+                let rest = store.iter().find_map(|s| l.strip_prefix(s.as_str())).unwrap_or(l);
+                rest.match_indices(&format!(".{field}")).any(|(i, m)| !rest[i + m.len()..].starts_with(|c: char| c.is_alphanumeric() || c == '_'))
+            });
+            assert!(read, "{name}: nothing reads `{field}`");
+            fields += 1;
+            if field == "core" {
+                cores.push(name.clone());
+            }
+        }
+    }
+    assert!(common::sweep_filtered() || fields >= 1500, "only {fields} handle fields seen");
+    assert!(common::sweep_filtered() || cores == ["mavp"], "{cores:?}");
 }
 
 /// No per-bar allocation in a committing or peeking frame: a multi-output
@@ -728,7 +766,7 @@ fn no_ts_peek_copies_the_handle() {
 /// series; the transcribed bodies and the `@internal` frames keep C's names.
 #[test]
 fn public_update_and_peek_name_the_bar_as_the_positional_tier_does() {
-    let sma = section("sma");
+    let sma = backends::ts_peek::as_rendered(|| section("sma"));
     assert!(sma.contains("\n  update(real: number): number {\n"), "sma: {}", signature_of(&sma, "\n  update("));
     assert!(sma.contains("\n  peek(real: number): number {\n"), "sma: {}", signature_of(&sma, "\n  peek("));
     assert!(sma.contains("\n    const inReal = real;\n"), "the peek frame reads C's name through an alias");
@@ -738,7 +776,8 @@ fn public_update_and_peek_name_the_bar_as_the_positional_tier_does() {
     assert!(atr.contains("\n  update(high: number, low: number, close: number): number {\n"), "atr: {}", signature_of(&atr, "\n  update("));
     // ad's body declares `high`, `low`, `close` and `volume` as locals: inside a
     // block they shadow the parameters, which the aliases ahead of it have read.
-    let peek = body_of(&section("ad"), "  peek(high: number");
+    let ad = backends::ts_peek::as_rendered(|| section("ad"));
+    let peek = body_of(&ad, "  peek(high: number");
     let alias = peek.find("const inHigh = high;").expect("alias");
     let block = alias + peek[alias..].find("\n    {\n").expect("shadowing block");
     let local = peek.find("let high").expect("the body local");
@@ -770,4 +809,14 @@ fn a_lag_pairs_peek_stores_each_local_once() {
         assert!(!peek.contains("pkSlot"), "{name}: {peek}");
     }
     assert!(body_of(&section("zlema"), "  peek(").contains("(sp.ringCap_trailingIdx !== 0) ? sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] : inReal"));
+}
+
+/// Neither is inlined either way: MACD's `peek` is barely shorter rewritten, VAR's by a third.
+#[test]
+fn a_peek_rewritten_for_little_stays_as_rendered() {
+    for (name, rewritten) in [("macd", false), ("var", true)] {
+        let peek = |s: &str| body_of(s, "  peek(").to_string();
+        let as_rendered = backends::ts_peek::as_rendered(|| section(name));
+        assert_eq!(peek(&section(name)) != peek(&as_rendered), rewritten, "{name}");
+    }
 }

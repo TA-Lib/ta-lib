@@ -1,6 +1,7 @@
 // TA-LIB Copyright (c) 1999-2027, Mario Fortier
 // SPDX-License-Identifier: BSD-3-Clause
 
+import { candleRange } from '../../runtime/candle.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, overlaps, requireArgument, requireHistory, requireHistoryLength, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { CandleSettingType, Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
@@ -124,33 +125,28 @@ export class CdltristarStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLTRISTAR peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDLTRISTAR peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inClose = close;
-    let cur_outInteger = 0;
     const BodyDoji_rangeType = sp.cs_BodyDoji_rangeType;
     const BodyDoji_avgPeriod = sp.cs_BodyDoji_avgPeriod;
-    const BodyDoji_factor = sp.cs_BodyDoji_factor;
-    if (Math.abs(sp.lag2_inClose - sp.lag2_inOpen) <= ((BodyDoji_factor * (((BodyDoji_avgPeriod !== 0) ? (sp.BodyPeriodTotal / BodyDoji_avgPeriod) : ((BodyDoji_rangeType === 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((BodyDoji_rangeType === 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((BodyDoji_rangeType === 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((BodyDoji_rangeType === 2) ? 2.0 : 1.0)))) && /* 1st: doji */
-        Math.abs(sp.lag1_inClose - sp.lag1_inOpen) <= ((BodyDoji_factor * (((BodyDoji_avgPeriod !== 0) ? (sp.BodyPeriodTotal / BodyDoji_avgPeriod) : ((BodyDoji_rangeType === 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((BodyDoji_rangeType === 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((BodyDoji_rangeType === 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((BodyDoji_rangeType === 2) ? 2.0 : 1.0)))) && /* 2nd: doji */
-        Math.abs(inClose - inOpen) <= ((BodyDoji_factor * (((BodyDoji_avgPeriod !== 0) ? (sp.BodyPeriodTotal / BodyDoji_avgPeriod) : ((BodyDoji_rangeType === 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((BodyDoji_rangeType === 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((BodyDoji_rangeType === 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((BodyDoji_rangeType === 2) ? 2.0 : 1.0))))) /* 3rd: doji */
-    {
-      cur_outInteger = 0;
-      if (((sp.lag1_inOpen < sp.lag1_inClose ? sp.lag1_inOpen : sp.lag1_inClose) > (sp.lag2_inOpen > sp.lag2_inClose ? sp.lag2_inOpen : sp.lag2_inClose)) && /* 2nd gaps up */
-          (inOpen > inClose ? inOpen : inClose) < (sp.lag1_inOpen > sp.lag1_inClose ? sp.lag1_inOpen : sp.lag1_inClose)) /* 3rd is not higher than 2nd */
-      {
+    const term = sp.cs_BodyDoji_factor * ((BodyDoji_avgPeriod !== 0 ? sp.BodyPeriodTotal / BodyDoji_avgPeriod : candleRange(BodyDoji_rangeType, sp.lag2_inOpen, sp.lag2_inHigh, sp.lag2_inLow, sp.lag2_inClose)) / (BodyDoji_rangeType === 2 ? 2.0 : 1.0));
+    const abs = Math.abs;
+    const lag2_inOpen = sp.lag2_inOpen;
+    const lag2_inClose = sp.lag2_inClose;
+    let cur_outInteger = 0;
+    if (abs(lag2_inClose - lag2_inOpen) <= term && abs(sp.lag1_inClose - sp.lag1_inOpen) <= term && abs(close - open) <= term) {
+      const lag1_inOpen = sp.lag1_inOpen;
+      const lag1_inClose = sp.lag1_inClose;
+      const term2 = lag1_inOpen < lag1_inClose ? lag1_inOpen : lag1_inClose;
+      if (term2 > (lag2_inOpen > lag2_inClose ? lag2_inOpen : lag2_inClose) && (open > close ? open : close) < (lag1_inOpen > lag1_inClose ? lag1_inOpen : lag1_inClose)) {
         cur_outInteger = -100;
       }
-      if (((sp.lag1_inOpen > sp.lag1_inClose ? sp.lag1_inOpen : sp.lag1_inClose) < (sp.lag2_inOpen < sp.lag2_inClose ? sp.lag2_inOpen : sp.lag2_inClose)) && /* 2nd gaps down */
-          (inOpen < inClose ? inOpen : inClose) > (sp.lag1_inOpen < sp.lag1_inClose ? sp.lag1_inOpen : sp.lag1_inClose)) /* 3rd is not lower than 2nd */
-      {
+      if ((lag1_inOpen > lag1_inClose ? lag1_inOpen : lag1_inClose) < (lag2_inOpen < lag2_inClose ? lag2_inOpen : lag2_inClose) && (open < close ? open : close) > term2) {
         cur_outInteger = 100;
       }
-    } else {
-      cur_outInteger = 0;
     }
     return cur_outInteger;
   }

@@ -109,63 +109,52 @@ export class AdoscStream {
    *   finite.
    */
   peek(high: number, low: number, close: number, volume: number): number {
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close) || !Number.isFinite(volume)) {
-      throw nonFiniteBar('ADOSC peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : !Number.isFinite(close) ? 'close' : 'volume');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low) || !finite(close) || !finite(volume)) {
+      throw nonFiniteBar('ADOSC peek', !finite(high) ? 'high' : !finite(low) ? 'low' : !finite(close) ? 'close' : 'volume');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    const inVolume = volume;
-    {
-      let high = 0;
-      let low = 0;
-      let close = 0;
-      let tmp = 0;
-      let ad = sp.ad;
-      let cur_outReal = 0;
-      let fastEMA = sp.fastEMA;
-      let slowEMA = sp.slowEMA;
-      high = inHigh;
-      low = inLow;
-      tmp = high - low;
-      close = inClose;
-      if (tmp > 0.0) {
-        ad += (close - low - (high - close)) / tmp * inVolume;
-      }
-      {
-        const _a: number = sp.one_minus_fastk, _b: number = fastEMA, _c: number = sp.fastk * ad;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        fastEMA = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      {
-        const _a: number = sp.one_minus_slowk, _b: number = slowEMA, _c: number = sp.slowk * ad;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        slowEMA = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      cur_outReal = fastEMA - slowEMA;
-      return cur_outReal;
+    let ad = sp.ad;
+    const fastEMA = sp.fastEMA;
+    const slowEMA = sp.slowEMA;
+    const tmp = high - low;
+    if (tmp > 0.0) {
+      ad += (close - low - (high - close)) / tmp * volume;
     }
+    const _a: number = sp.one_minus_fastk;
+    const _c: number = sp.fastk * ad;
+    const _p = _a * fastEMA;
+    const _t = 134217729 * _a;
+    const _ah = _t - (_t - _a);
+    const _al = _a - _ah;
+    const _t2 = 134217729 * fastEMA;
+    const _bh = _t2 - (_t2 - fastEMA);
+    const _bl = fastEMA - _bh;
+    const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
+    const _th = _c + _p;
+    const _z = _th - _c;
+    const _tl = _c - (_th - _z) + (_p - _z);
+    const _v = _tl + _pl;
+    const _v2 = _v + _v;
+    const term = 2 ** 1000;
+    const _w = _a * _a + fastEMA * fastEMA + _c * _c < term && _p * _p > 2 ** -1000;
+    const _a2: number = sp.one_minus_slowk;
+    const _c2: number = sp.slowk * ad;
+    const _p2 = _a2 * slowEMA;
+    const _t3 = 134217729 * _a2;
+    const _ah2 = _t3 - (_t3 - _a2);
+    const _al2 = _a2 - _ah2;
+    const _t4 = 134217729 * slowEMA;
+    const _bh2 = _t4 - (_t4 - slowEMA);
+    const _bl2 = slowEMA - _bh2;
+    const _pl2 = _ah2 * _bh2 - _p2 + _ah2 * _bl2 + _al2 * _bh2 + _al2 * _bl2;
+    const _th2 = _c2 + _p2;
+    const _z2 = _th2 - _c2;
+    const _tl2 = _c2 - (_th2 - _z2) + (_p2 - _z2);
+    const _v3 = _tl2 + _pl2;
+    const _v2_2 = _v3 + _v3;
+    const _w2 = _a2 * _a2 + slowEMA * slowEMA + _c2 * _c2 < term && _p2 * _p2 > 2 ** -1000;
+    return (_w && (_pl === 0 || _v === 0) ? _th : _w && _v2 !== _th + _v2 - _th ? _th + _v : _a === 0 || fastEMA === 0 ? _p + _c : fmaSlow(_a, fastEMA, _c, _th, _tl, _pl)) - (_w2 && (_pl2 === 0 || _v3 === 0) ? _th2 : _w2 && _v2_2 !== _th2 + _v2_2 - _th2 ? _th2 + _v3 : _a2 === 0 || slowEMA === 0 ? _p2 + _c2 : fmaSlow(_a2, slowEMA, _c2, _th2, _tl2, _pl2));
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */

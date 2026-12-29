@@ -106,92 +106,50 @@ export class PlusDiStream {
    *   finite.
    */
   peek(high: number, low: number, close: number): number {
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('PLUS_DI peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('PLUS_DI peek', !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
     let cur_outReal = 0;
     if (sp.optInTimePeriod <= 1) {
-      let tempReal = 0;
-      let diffP = 0;
-      let diffM = 0;
-      let prevHigh = sp.prevHigh;
-      let prevLow = sp.prevLow;
-      tempReal = inHigh;
-      diffP = tempReal - prevHigh;
-      /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow;
-      diffM = prevLow - tempReal;
-      /* Minus Delta */
-      prevLow = tempReal;
-      if (diffP > 0 && diffP > diffM) {
-        /* Case 1 and 3: +DM=diffP,-DM=0 */
-        let _true_range_0 = 0;
-        let range_0 = prevHigh - prevLow;
-        let tmp_0 = Math.abs(prevHigh - sp.prevClose);
+      const diffP = high - sp.prevHigh;
+      if (diffP > 0 && diffP > sp.prevLow - low) {
+        let range_0 = high - low;
+        const abs = Math.abs;
+        const tmp_0 = abs(high - sp.prevClose);
         if (tmp_0 > range_0) {
           range_0 = tmp_0;
         }
-        tmp_0 = Math.abs(prevLow - sp.prevClose);
-        if (tmp_0 > range_0) {
-          range_0 = tmp_0;
+        const tmp_0_2 = abs(low - sp.prevClose);
+        if (tmp_0_2 > range_0) {
+          range_0 = tmp_0_2;
         }
-        _true_range_0 = range_0;
-        tempReal = _true_range_0;
-        if (tempReal <= 0.0) {
-          cur_outReal = 0.0;
-        } else {
-          cur_outReal = 100.0 * (diffP / tempReal);
+        if (!(range_0 <= 0.0)) {
+          cur_outReal = 100.0 * (diffP / range_0);
         }
-      } else {
-        cur_outReal = 0.0;
       }
     } else {
-      let tempReal = 0;
-      let diffP = 0;
-      let diffM = 0;
-      let plusDM1 = 0;
-      let prevClose = sp.prevClose;
-      let prevHigh = sp.prevHigh;
-      let prevLow = sp.prevLow;
-      let prevPlusDM = sp.prevPlusDM;
-      let prevTR = sp.prevTR;
-      /* Calculate the prevPlusDM */
-      tempReal = inHigh;
-      diffP = tempReal - prevHigh;
-      /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow;
-      diffM = prevLow - tempReal;
-      /* Minus Delta */
-      prevLow = tempReal;
-      tempReal = diffP - diffM;
-      plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-      tempReal = prevPlusDM - prevPlusDM * sp.invPeriod;
-      prevPlusDM = tempReal + plusDM1;
-      prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
-      /* Calculate the prevTR */
-      let _true_range_1 = 0;
-      let range_1 = prevHigh - prevLow;
-      let tmp_1 = Math.abs(prevHigh - prevClose);
+      const prevClose = sp.prevClose;
+      const prevPlusDM = sp.prevPlusDM;
+      const prevTR = sp.prevTR;
+      const diffP2 = high - sp.prevHigh;
+      const tempReal = prevPlusDM - prevPlusDM * sp.invPeriod;
+      const prevPlusDM2 = tempReal + (diffP2 - (sp.prevLow - low) > 0.0 ? diffP2 : 0.0);
+      const prevPlusDM3 = tempReal > prevPlusDM2 ? tempReal : prevPlusDM2;
+      let range_1 = high - low;
+      const abs2 = Math.abs;
+      const tmp_1 = abs2(high - prevClose);
       if (tmp_1 > range_1) {
         range_1 = tmp_1;
       }
-      tmp_1 = Math.abs(prevLow - prevClose);
-      if (tmp_1 > range_1) {
-        range_1 = tmp_1;
+      const tmp_1_2 = abs2(low - prevClose);
+      if (tmp_1_2 > range_1) {
+        range_1 = tmp_1_2;
       }
-      _true_range_1 = range_1;
-      tempReal = _true_range_1;
-      prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
-      /* Calculate the DI. The value is rounded (see Wilder book). */
-      if (prevTR >= 2.2250738585072014e-308) {
-        cur_outReal = (100.0 * (prevPlusDM / prevTR));
-      } else {
-        cur_outReal = 0.0;
+      const prevTR2 = prevTR - prevTR * sp.invPeriod + range_1;
+      if (prevTR2 >= 2.2250738585072014e-308) {
+        cur_outReal = 100.0 * (prevPlusDM3 / prevTR2);
       }
     }
     return cur_outReal;

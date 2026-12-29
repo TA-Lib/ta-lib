@@ -139,36 +139,17 @@ export class Cdl3blackcrowsStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDL3BLACKCROWS peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDL3BLACKCROWS peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let cur_outInteger = 0;
     const ShadowVeryShort_rangeType = sp.cs_ShadowVeryShort_rangeType;
     const ShadowVeryShort_avgPeriod = sp.cs_ShadowVeryShort_avgPeriod;
     const ShadowVeryShort_factor = sp.cs_ShadowVeryShort_factor;
-    if (((sp.lag3_inClose >= sp.lag3_inOpen) ? 1 : -1) === 1 &&  /* white */
-        ((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === -1 && /* 1st black */
-        ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === -1 && /* 2nd black */
-        ((inClose >= inOpen) ? 1 : -1) === -1 &&                 /* 3rd black */
-        sp.lag1_inOpen < sp.lag2_inOpen &&
-        sp.lag1_inOpen > sp.lag2_inClose &&                      /* 2nd black opens within 1st black's rb */
-        inOpen < sp.lag1_inOpen &&
-        inOpen > sp.lag1_inClose &&                              /* 3rd black opens within 2nd black's rb */
-        sp.lag3_inHigh > sp.lag2_inClose &&                      /* 1st black closes under prior candle's high */
-        sp.lag2_inClose > sp.lag1_inClose &&                     /* three declining */
-        sp.lag1_inClose > inClose &&                             /* three declining */
-        (((sp.lag2_inClose >= sp.lag2_inOpen) ? sp.lag2_inOpen : sp.lag2_inClose) - sp.lag2_inLow) < ((ShadowVeryShort_factor * (((ShadowVeryShort_avgPeriod !== 0) ? (sp.ShadowVeryShortPeriodTotal[2] / ShadowVeryShort_avgPeriod) : ((ShadowVeryShort_rangeType === 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((ShadowVeryShort_rangeType === 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((ShadowVeryShort_rangeType === 2) ? 2.0 : 1.0)))) && /* very short lower shadow */
-        (((sp.lag1_inClose >= sp.lag1_inOpen) ? sp.lag1_inOpen : sp.lag1_inClose) - sp.lag1_inLow) < ((ShadowVeryShort_factor * (((ShadowVeryShort_avgPeriod !== 0) ? (sp.ShadowVeryShortPeriodTotal[1] / ShadowVeryShort_avgPeriod) : ((ShadowVeryShort_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((ShadowVeryShort_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((ShadowVeryShort_rangeType === 2) ? 2.0 : 1.0)))) && /* very short lower shadow */
-        (((inClose >= inOpen) ? inOpen : inClose) - inLow) < ((ShadowVeryShort_factor * (((ShadowVeryShort_avgPeriod !== 0) ? (sp.ShadowVeryShortPeriodTotal[0] / ShadowVeryShort_avgPeriod) : ((ShadowVeryShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (inHigh - inLow) : ((ShadowVeryShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowVeryShort_rangeType === 2) ? 2.0 : 1.0))))) /* very short lower shadow */
-    {
+    let cur_outInteger = 0;
+    if ((sp.lag3_inClose >= sp.lag3_inOpen ? 1 : -1) === 1 && (sp.lag2_inClose >= sp.lag2_inOpen ? 1 : -1) === -1 && (sp.lag1_inClose >= sp.lag1_inOpen ? 1 : -1) === -1 && (close >= open ? 1 : -1) === -1 && sp.lag1_inOpen < sp.lag2_inOpen && sp.lag1_inOpen > sp.lag2_inClose && open < sp.lag1_inOpen && open > sp.lag1_inClose && sp.lag3_inHigh > sp.lag2_inClose && sp.lag2_inClose > sp.lag1_inClose && sp.lag1_inClose > close && (sp.lag2_inClose >= sp.lag2_inOpen ? sp.lag2_inOpen : sp.lag2_inClose) - sp.lag2_inLow < ShadowVeryShort_factor * ((ShadowVeryShort_avgPeriod !== 0 ? sp.ShadowVeryShortPeriodTotal[2] / ShadowVeryShort_avgPeriod : ShadowVeryShort_rangeType === 0 ? Math.abs(sp.lag2_inClose - sp.lag2_inOpen) : ShadowVeryShort_rangeType === 1 ? sp.lag2_inHigh - sp.lag2_inLow : ShadowVeryShort_rangeType === 2 ? sp.lag2_inHigh - (sp.lag2_inClose >= sp.lag2_inOpen ? sp.lag2_inClose : sp.lag2_inOpen) + ((sp.lag2_inClose >= sp.lag2_inOpen ? sp.lag2_inOpen : sp.lag2_inClose) - sp.lag2_inLow) : 0.0) / (ShadowVeryShort_rangeType === 2 ? 2.0 : 1.0)) && (sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inOpen : sp.lag1_inClose) - sp.lag1_inLow < ShadowVeryShort_factor * ((ShadowVeryShort_avgPeriod !== 0 ? sp.ShadowVeryShortPeriodTotal[1] / ShadowVeryShort_avgPeriod : ShadowVeryShort_rangeType === 0 ? Math.abs(sp.lag1_inClose - sp.lag1_inOpen) : ShadowVeryShort_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : ShadowVeryShort_rangeType === 2 ? sp.lag1_inHigh - (sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) + ((sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inOpen : sp.lag1_inClose) - sp.lag1_inLow) : 0.0) / (ShadowVeryShort_rangeType === 2 ? 2.0 : 1.0)) && (close >= open ? open : close) - low < ShadowVeryShort_factor * ((ShadowVeryShort_avgPeriod !== 0 ? sp.ShadowVeryShortPeriodTotal[0] / ShadowVeryShort_avgPeriod : ShadowVeryShort_rangeType === 0 ? Math.abs(close - open) : ShadowVeryShort_rangeType === 1 ? high - low : ShadowVeryShort_rangeType === 2 ? high - (close >= open ? close : open) + ((close >= open ? open : close) - low) : 0.0) / (ShadowVeryShort_rangeType === 2 ? 2.0 : 1.0))) {
       cur_outInteger = -100;
-    } else {
-      cur_outInteger = 0;
     }
     return cur_outInteger;
   }

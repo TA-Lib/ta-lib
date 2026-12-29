@@ -133,79 +133,66 @@ export class DonchianStream {
     if (out !== undefined && (typeof out !== 'object' || out === null)) {
       throw badSink('DONCHIAN peek', 'DonchianOut');
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('DONCHIAN peek', !Number.isFinite(high) ? 'high' : 'low');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low)) {
+      throw nonFiniteBar('DONCHIAN peek', !finite(high) ? 'high' : 'low');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    let tmpLow = 0;
-    let tmpHigh = 0;
-    let cur_outRealLowerBand = 0;
-    let cur_outRealMiddleBand = 0;
-    let cur_outRealUpperBand = 0;
     let highest = sp.highest;
     let highestIdx = sp.highestIdx;
-    let i = 0;
     let lowest = sp.lowest;
     let lowestIdx = sp.lowestIdx;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    let pkVal1 = 0;
-    pkSlot0 = sp.today & sp.xMask;
-    pkVal0 = inHigh;
-    pkVal1 = inLow;
-    tmpHigh = pkVal0;
-    tmpLow = pkVal1;
-    if (highestIdx < sp.trailingIdx) {
-      highestIdx = sp.trailingIdx;
-      highest = ((highestIdx & sp.xMask) !== pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
-      i = highestIdx;
-      while (++i < sp.today) {
-        tmpHigh = sp.x_inHigh[i & sp.xMask];
+    const xMask = sp.xMask;
+    const today = sp.today;
+    const pkSlot0 = today & xMask;
+    const trailingIdx = sp.trailingIdx;
+    if (highestIdx < trailingIdx) {
+      highestIdx = trailingIdx;
+      const term = trailingIdx & xMask;
+      highest = term !== pkSlot0 ? sp.x_inHigh[term] : high;
+      let i = trailingIdx;
+      while (++i < today) {
+        const tmpHigh = sp.x_inHigh[i & xMask];
         if (tmpHigh > highest) {
           highestIdx = i;
           highest = tmpHigh;
         }
       }
-      if (i <= sp.today) {
-        tmpHigh = pkVal0;
-        if (tmpHigh > highest) {
-          highest = tmpHigh;
+      if (i <= today) {
+        if (high > highest) {
+          highest = high;
         }
       }
-    } else if (tmpHigh >= highest) {
-      highest = tmpHigh;
+    } else if (high >= highest) {
+      highest = high;
     }
-    if (lowestIdx < sp.trailingIdx) {
-      lowestIdx = sp.trailingIdx;
-      lowest = ((lowestIdx & sp.xMask) !== pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
-      i = lowestIdx;
-      while (++i < sp.today) {
-        tmpLow = sp.x_inLow[i & sp.xMask];
+    if (lowestIdx < trailingIdx) {
+      lowestIdx = trailingIdx;
+      const term2 = trailingIdx & xMask;
+      lowest = term2 !== pkSlot0 ? sp.x_inLow[term2] : low;
+      let i = trailingIdx;
+      while (++i < today) {
+        const tmpLow = sp.x_inLow[i & xMask];
         if (tmpLow < lowest) {
           lowestIdx = i;
           lowest = tmpLow;
         }
       }
-      if (i <= sp.today) {
-        tmpLow = pkVal1;
-        if (tmpLow < lowest) {
-          lowest = tmpLow;
+      if (i <= today) {
+        if (low < lowest) {
+          lowest = low;
         }
       }
-    } else if (tmpLow <= lowest) {
-      lowest = tmpLow;
+    } else if (low <= lowest) {
+      lowest = low;
     }
-    cur_outRealUpperBand = highest;
-    cur_outRealLowerBand = lowest;
-    cur_outRealMiddleBand = (highest + lowest) / 2.0;
+    const cur_outRealMiddleBand = (highest + lowest) / 2.0;
     if (out === undefined) {
       out = new DonchianOut();
     }
-    out.outUpperBand = cur_outRealUpperBand;
+    out.outUpperBand = highest;
     out.outMiddleBand = cur_outRealMiddleBand;
-    out.outLowerBand = cur_outRealLowerBand;
+    out.outLowerBand = lowest;
     return out;
   }
 

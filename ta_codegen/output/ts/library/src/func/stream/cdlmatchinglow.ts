@@ -1,6 +1,7 @@
 // TA-LIB Copyright (c) 1999-2027, Mario Fortier
 // SPDX-License-Identifier: BSD-3-Clause
 
+import { candleRange } from '../../runtime/candle.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, overlaps, requireArgument, requireHistory, requireHistoryLength, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { CandleSettingType, Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
@@ -119,24 +120,20 @@ export class CdlmatchinglowStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLMATCHINGLOW peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDLMATCHINGLOW peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inClose = close;
-    let cur_outInteger = 0;
     const Equal_rangeType = sp.cs_Equal_rangeType;
     const Equal_avgPeriod = sp.cs_Equal_avgPeriod;
     const Equal_factor = sp.cs_Equal_factor;
-    if (((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === -1 && /* first black */
-        ((inClose >= inOpen) ? 1 : -1) === -1 &&                 /* second black */
-        inClose <= sp.lag1_inClose + ((Equal_factor * (((Equal_avgPeriod !== 0) ? (sp.EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((Equal_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((Equal_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((Equal_rangeType === 2) ? 2.0 : 1.0)))) && /* 1st and 2nd same close */
-        inClose >= sp.lag1_inClose - ((Equal_factor * (((Equal_avgPeriod !== 0) ? (sp.EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((Equal_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((Equal_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((Equal_rangeType === 2) ? 2.0 : 1.0)))))
-    {
+    const lag1_inClose = sp.lag1_inClose;
+    const lag1_inOpen = sp.lag1_inOpen;
+    const term: number = -1;
+    let cur_outInteger = 0;
+    if ((lag1_inClose >= lag1_inOpen ? 1 : term) === term && (close >= open ? 1 : term) === term && close <= lag1_inClose + Equal_factor * ((Equal_avgPeriod !== 0 ? sp.EqualPeriodTotal / Equal_avgPeriod : candleRange(Equal_rangeType, lag1_inOpen, sp.lag1_inHigh, sp.lag1_inLow, lag1_inClose)) / (Equal_rangeType === 2 ? 2.0 : 1.0)) && close >= lag1_inClose - Equal_factor * ((Equal_avgPeriod !== 0 ? sp.EqualPeriodTotal / Equal_avgPeriod : candleRange(Equal_rangeType, lag1_inOpen, sp.lag1_inHigh, sp.lag1_inLow, lag1_inClose)) / (Equal_rangeType === 2 ? 2.0 : 1.0))) {
       cur_outInteger = 100;
-    } else {
-      cur_outInteger = 0;
     }
     return cur_outInteger;
   }

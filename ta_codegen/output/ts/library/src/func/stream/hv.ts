@@ -120,50 +120,39 @@ export class HvStream {
       throw nonFiniteBar('HV peek', 'real');
     }
     const sp = this;
-    const inReal = real;
-    let price = 0;
-    let ret = 0;
-    let dev = 0;
-    let meanDev = 0;
-    let moment2 = 0;
-    let j = 0;
-    let barsSinceReseed = sp.barsSinceReseed;
-    let cur_outReal = 0;
-    let peakTotal2 = sp.peakTotal2;
-    let periodTotal1 = sp.periodTotal1;
-    let periodTotal2 = sp.periodTotal2;
-    let prevPrice = sp.prevPrice;
+    const peakTotal2 = sp.peakTotal2;
+    const prevPrice = sp.prevPrice;
     let shift = sp.shift;
-    price = inReal;
-    ret = 0.0;
-    if (price > 0.0 && prevPrice > 0.0) {
-      ret = Math.log(price / prevPrice);
+    let ret = 0.0;
+    if (real > 0.0 && prevPrice > 0.0) {
+      ret = Math.log(real / prevPrice);
     }
-    dev = ret - shift;
-    periodTotal1 += dev;
-    periodTotal2 += dev * dev;
-    peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
-    meanDev = periodTotal1 * sp.invPeriod;
-    moment2 = periodTotal2 - meanDev * periodTotal1;
-    barsSinceReseed -= 1;
-    if (moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0) {
+    let dev = ret - shift;
+    let periodTotal1 = sp.periodTotal1 + dev;
+    let periodTotal2 = sp.periodTotal2 + dev * dev;
+    const invPeriod = sp.invPeriod;
+    let meanDev = periodTotal1 * invPeriod;
+    let moment2 = periodTotal2 - meanDev * periodTotal1;
+    if (moment2 < 0.01 * (periodTotal2 > peakTotal2 ? periodTotal2 : peakTotal2) || sp.barsSinceReseed - 1 <= 0) {
       dev = 0.0;
-      for (j = sp.retRing_Idx; j < sp.ringSize; j += 1) {
+      const retRing_Idx = sp.retRing_Idx;
+      let j = 0;
+      for (j = retRing_Idx; j < sp.ringSize; j += 1) {
         dev += sp.cb_retRing[j];
       }
-      for (j = 0; j < sp.retRing_Idx; j += 1) {
+      for (j = 0; j < retRing_Idx; j += 1) {
         dev += sp.cb_retRing[j];
       }
       dev += ret;
-      shift = dev * sp.invPeriod;
+      shift = dev * invPeriod;
       periodTotal1 = 0.0;
       periodTotal2 = 0.0;
-      for (j = sp.retRing_Idx; j < sp.ringSize; j += 1) {
+      for (j = retRing_Idx; j < sp.ringSize; j += 1) {
         dev = sp.cb_retRing[j] - shift;
         periodTotal1 += dev;
         periodTotal2 += dev * dev;
       }
-      for (j = 0; j < sp.retRing_Idx; j += 1) {
+      for (j = 0; j < retRing_Idx; j += 1) {
         dev = sp.cb_retRing[j] - shift;
         periodTotal1 += dev;
         periodTotal2 += dev * dev;
@@ -171,28 +160,26 @@ export class HvStream {
       dev = ret - shift;
       periodTotal1 += dev;
       periodTotal2 += dev * dev;
-      meanDev = periodTotal1 * sp.invPeriod;
+      meanDev = periodTotal1 * invPeriod;
       moment2 = periodTotal2 - meanDev * periodTotal1;
       if (moment2 < 1e-6 * periodTotal2) {
-        shift = ret;
         periodTotal1 = 0.0;
         periodTotal2 = 0.0;
-        for (j = sp.retRing_Idx; j < sp.ringSize; j += 1) {
-          dev = sp.cb_retRing[j] - shift;
+        for (j = retRing_Idx; j < sp.ringSize; j += 1) {
+          dev = sp.cb_retRing[j] - ret;
           periodTotal1 += dev;
           periodTotal2 += dev * dev;
         }
-        for (j = 0; j < sp.retRing_Idx; j += 1) {
-          dev = sp.cb_retRing[j] - shift;
+        for (j = 0; j < retRing_Idx; j += 1) {
+          dev = sp.cb_retRing[j] - ret;
           periodTotal1 += dev;
           periodTotal2 += dev * dev;
         }
-        meanDev = periodTotal1 * sp.invPeriod;
+        meanDev = periodTotal1 * invPeriod;
         moment2 = periodTotal2 - meanDev * periodTotal1;
       }
     }
-    cur_outReal = (moment2 > 0.0) ? sp.sqrtAnnual * Math.sqrt(moment2 / (sp.dPeriod - 1.0)) : 0.0;
-    return cur_outReal;
+    return moment2 > 0.0 ? sp.sqrtAnnual * Math.sqrt(moment2 / (sp.dPeriod - 1.0)) : 0.0;
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */

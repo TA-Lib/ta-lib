@@ -115,68 +115,54 @@ export class TemaStream {
       throw nonFiniteBar('TEMA peek', 'real');
     }
     const sp = this;
-    const inReal = real;
-    let scaled1 = 0;
-    let scaled2 = 0;
-    let scaled3 = 0;
-    let cur_outReal = 0;
-    let prevEMA1 = sp.prevEMA1;
-    let prevEMA2 = sp.prevEMA2;
-    let prevEMA3 = sp.prevEMA3;
+    const prevEMA1 = sp.prevEMA1;
+    const prevEMA2 = sp.prevEMA2;
+    const prevEMA3 = sp.prevEMA3;
     if (sp.optInTimePeriod === 1) {
-      cur_outReal = inReal;
-      return cur_outReal;
+      return real;
     }
-    {
-      const _a: number = sp.emaBeta, _b: number = prevEMA1, _c: number = inReal;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevEMA1 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = sp.emaBeta, _b: number = prevEMA2, _c: number = prevEMA1;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevEMA2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = sp.emaBeta, _b: number = prevEMA3, _c: number = prevEMA2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevEMA3 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    scaled1 = sp.weight1 * prevEMA1;
-    scaled2 = sp.weight2 * prevEMA2;
-    scaled3 = sp.weight3 * prevEMA3;
-    cur_outReal = scaled3 + (scaled1 - scaled2);
-    return cur_outReal;
+    const _a: number = sp.emaBeta;
+    const _p = _a * prevEMA1;
+    const _t = 134217729 * _a;
+    const _ah = _t - (_t - _a);
+    const _al = _a - _ah;
+    const _t2 = 134217729 * prevEMA1;
+    const _bh = _t2 - (_t2 - prevEMA1);
+    const _bl = prevEMA1 - _bh;
+    const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
+    const _th = real + _p;
+    const _z = _th - real;
+    const _tl = real - (_th - _z) + (_p - _z);
+    const _v = _tl + _pl;
+    const _v2 = _v + _v;
+    const term = 2 ** 1000;
+    const term2 = _a * _a;
+    const _w = term2 + prevEMA1 * prevEMA1 + real * real < term && _p * _p > 2 ** -1000;
+    const prevEMA1_2 = _w && (_pl === 0 || _v === 0) ? _th : _w && _v2 !== _th + _v2 - _th ? _th + _v : _a === 0 || prevEMA1 === 0 ? _p + real : fmaSlow(_a, prevEMA1, real, _th, _tl, _pl);
+    const _p2 = _a * prevEMA2;
+    const _t3 = 134217729 * prevEMA2;
+    const _bh2 = _t3 - (_t3 - prevEMA2);
+    const _bl2 = prevEMA2 - _bh2;
+    const _pl2 = _ah * _bh2 - _p2 + _ah * _bl2 + _al * _bh2 + _al * _bl2;
+    const _th2 = prevEMA1_2 + _p2;
+    const _z2 = _th2 - prevEMA1_2;
+    const _tl2 = prevEMA1_2 - (_th2 - _z2) + (_p2 - _z2);
+    const _v3 = _tl2 + _pl2;
+    const _v2_2 = _v3 + _v3;
+    const _w2 = term2 + prevEMA2 * prevEMA2 + prevEMA1_2 * prevEMA1_2 < term && _p2 * _p2 > 2 ** -1000;
+    const prevEMA2_2 = _w2 && (_pl2 === 0 || _v3 === 0) ? _th2 : _w2 && _v2_2 !== _th2 + _v2_2 - _th2 ? _th2 + _v3 : _a === 0 || prevEMA2 === 0 ? _p2 + prevEMA1_2 : fmaSlow(_a, prevEMA2, prevEMA1_2, _th2, _tl2, _pl2);
+    const _p3 = _a * prevEMA3;
+    const _t4 = 134217729 * prevEMA3;
+    const _bh3 = _t4 - (_t4 - prevEMA3);
+    const _bl3 = prevEMA3 - _bh3;
+    const _pl3 = _ah * _bh3 - _p3 + _ah * _bl3 + _al * _bh3 + _al * _bl3;
+    const _th3 = prevEMA2_2 + _p3;
+    const _z3 = _th3 - prevEMA2_2;
+    const _tl3 = prevEMA2_2 - (_th3 - _z3) + (_p3 - _z3);
+    const _v4 = _tl3 + _pl3;
+    const _v2_3 = _v4 + _v4;
+    const _w3 = term2 + prevEMA3 * prevEMA3 + prevEMA2_2 * prevEMA2_2 < term && _p3 * _p3 > 2 ** -1000;
+    return sp.weight3 * (_w3 && (_pl3 === 0 || _v4 === 0) ? _th3 : _w3 && _v2_3 !== _th3 + _v2_3 - _th3 ? _th3 + _v4 : _a === 0 || prevEMA3 === 0 ? _p3 + prevEMA2_2 : fmaSlow(_a, prevEMA3, prevEMA2_2, _th3, _tl3, _pl3)) + (sp.weight1 * prevEMA1_2 - sp.weight2 * prevEMA2_2);
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */

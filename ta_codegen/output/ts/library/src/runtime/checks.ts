@@ -317,6 +317,11 @@ export function nonFiniteBar(funcName: string, argName: string): TALibError {
   return new TALibError(RetCode.BAD_PARAM, `${funcName}: ${argName} is not finite`);
 }
 
+/** @internal `nonFiniteBar` for the first of `bars` that is not finite, by its word in `argNames`. */
+export function nonFiniteBars(funcName: string, argNames: string, ...bars: number[]): TALibError {
+  return nonFiniteBar(funcName, argNames.split(' ')[bars.findIndex((bar) => !Number.isFinite(bar))]);
+}
+
 /** @internal A multi-output sink given but not an object. */
 export function badSink(funcName: string, className: string): TALibError {
   return new TALibError(RetCode.BAD_PARAM, `${funcName}: out must be a ${className}`);

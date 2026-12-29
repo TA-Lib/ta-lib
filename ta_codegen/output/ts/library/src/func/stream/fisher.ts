@@ -135,130 +135,84 @@ export class FisherStream {
     if (out !== undefined && (typeof out !== 'object' || out === null)) {
       throw badSink('FISHER peek', 'FisherOut');
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('FISHER peek', !Number.isFinite(high) ? 'high' : 'low');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low)) {
+      throw nonFiniteBar('FISHER peek', !finite(high) ? 'high' : 'low');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    let price = 0;
-    let ratio = 0;
-    let fish = 0;
-    let tempReal = 0;
-    let tempHigh = 0;
-    let tempLow = 0;
-    let cur_outFisher = 0;
-    let cur_outTrigger = 0;
     let highest = sp.highest;
     let highestIdx = sp.highestIdx;
-    let i = 0;
     let lowest = sp.lowest;
     let lowestIdx = sp.lowestIdx;
-    let smoothed = sp.smoothed;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    let pkVal1 = 0;
-    pkSlot0 = sp.today & sp.xMask;
-    pkVal0 = inHigh;
-    pkVal1 = inLow;
-    /* The channel, over the midpoints rather than over the highs and the
-     * lows separately: this indicator reads one series, which happens to be
-     * (H+L)/2, so both extremes come from that same series. STOCH's shape,
-     * with the midpoint recomputed on the rare rescan rather than held in a
-     * buffer the caller would have to own.
-     */
-    price = (pkVal0 + pkVal1) / 2.0;
-    if (highestIdx < sp.trailingIdx) {
-      highestIdx = sp.trailingIdx;
-      tempHigh = ((highestIdx & sp.xMask) !== pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
-      tempLow = ((highestIdx & sp.xMask) !== pkSlot0) ? sp.x_inLow[highestIdx & sp.xMask] : pkVal1;
+    const xMask = sp.xMask;
+    const today = sp.today;
+    const pkSlot0 = today & xMask;
+    const price = (high + low) / 2.0;
+    const trailingIdx = sp.trailingIdx;
+    let tempReal = 0;
+    if (highestIdx < trailingIdx) {
+      highestIdx = trailingIdx;
+      const term = trailingIdx & xMask;
+      let tempHigh = term !== pkSlot0 ? sp.x_inHigh[term] : high;
+      let tempLow = term !== pkSlot0 ? sp.x_inLow[term] : low;
       highest = (tempHigh + tempLow) / 2.0;
-      i = highestIdx;
-      while (++i < sp.today) {
-        tempHigh = sp.x_inHigh[i & sp.xMask];
-        tempLow = sp.x_inLow[i & sp.xMask];
+      let i = trailingIdx;
+      while (++i < today) {
+        tempHigh = sp.x_inHigh[i & xMask];
+        tempLow = sp.x_inLow[i & xMask];
         tempReal = (tempHigh + tempLow) / 2.0;
         if (tempReal > highest) {
           highestIdx = i;
           highest = tempReal;
         }
       }
-      if (i <= sp.today) {
-        tempHigh = pkVal0;
-        tempLow = pkVal1;
-        tempReal = (tempHigh + tempLow) / 2.0;
-        if (tempReal > highest) {
-          highest = tempReal;
+      if (i <= today) {
+        if (price > highest) {
+          highest = price;
         }
       }
     } else if (price >= highest) {
       highest = price;
     }
-    if (lowestIdx < sp.trailingIdx) {
-      lowestIdx = sp.trailingIdx;
-      tempHigh = ((lowestIdx & sp.xMask) !== pkSlot0) ? sp.x_inHigh[lowestIdx & sp.xMask] : pkVal0;
-      tempLow = ((lowestIdx & sp.xMask) !== pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
+    if (lowestIdx < trailingIdx) {
+      lowestIdx = trailingIdx;
+      const term2 = trailingIdx & xMask;
+      let tempHigh = term2 !== pkSlot0 ? sp.x_inHigh[term2] : high;
+      let tempLow = term2 !== pkSlot0 ? sp.x_inLow[term2] : low;
       lowest = (tempHigh + tempLow) / 2.0;
-      i = lowestIdx;
-      while (++i < sp.today) {
-        tempHigh = sp.x_inHigh[i & sp.xMask];
-        tempLow = sp.x_inLow[i & sp.xMask];
+      let i = trailingIdx;
+      while (++i < today) {
+        tempHigh = sp.x_inHigh[i & xMask];
+        tempLow = sp.x_inLow[i & xMask];
         tempReal = (tempHigh + tempLow) / 2.0;
         if (tempReal < lowest) {
           lowestIdx = i;
           lowest = tempReal;
         }
       }
-      if (i <= sp.today) {
-        tempHigh = pkVal0;
-        tempLow = pkVal1;
-        tempReal = (tempHigh + tempLow) / 2.0;
-        if (tempReal < lowest) {
-          lowest = tempReal;
+      if (i <= today) {
+        if (price < lowest) {
+          lowest = price;
         }
       }
     } else if (price <= lowest) {
       lowest = price;
     }
-    /* A flat window answers the neutral position rather than dividing by
-     * its own zero range. The band is the range against its own two
-     * extremes, STOCH's test: a fixed constant answers "flat" for every
-     * window of an instrument quoted below it (#253), and an exact test
-     * divides a machine-flat window into noise (#107). At 0.5 the bar
-     * contributes nothing and both recursions decay on their own
-     * coefficients.
-     */
-    tempReal = highest - lowest;
-    if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest)))) {
-      ratio = (price - lowest) / tempReal;
-    } else {
-      ratio = 0.5;
-    }
-    /* The listing's .33*2*(r-.5) + .67*Value1[1]. */
-    smoothed = fma(0.67, smoothed, 0.33 * 2.0 * (ratio - 0.5));
-    /* The clamp is what keeps atanh finite, and the CLAMPED smoothed is what
-     * the next bar's smoothing reads -- the listing assigns it back to
-     * Value1 rather than holding it for the transform alone.
-     */
+    const tempReal2 = highest - lowest;
+    const abs = Math.abs;
+    let smoothed = fma(0.67, sp.smoothed, 0.33 * 2.0 * ((!(abs(tempReal2) <= 0.00000000000001 * (abs(highest) + abs(lowest))) ? (price - lowest) / tempReal2 : 0.5) - 0.5));
     if (smoothed > 0.99) {
       smoothed = 0.999;
     }
     if (smoothed < -0.99) {
       smoothed = -0.999;
     }
-    fish = fma(0.5, Math.log((1.0 + smoothed) / (1.0 - smoothed)), 0.5 * sp.prevFish);
-    cur_outFisher = fish;
-    /* The author's second plot is Fish[1]: the previous bar's smoothed,
-     * which at the first output bar is the zero seed when no unstable
-     * period was discarded, and the computed smoothed of the bar before it
-     * when one was.
-     */
-    cur_outTrigger = sp.prevFish;
+    const fish = fma(0.5, Math.log((1.0 + smoothed) / (1.0 - smoothed)), 0.5 * sp.prevFish);
     if (out === undefined) {
       out = new FisherOut();
     }
-    out.outFisher = cur_outFisher;
-    out.outTrigger = cur_outTrigger;
+    out.outFisher = fish;
+    out.outTrigger = sp.prevFish;
     return out;
   }
 

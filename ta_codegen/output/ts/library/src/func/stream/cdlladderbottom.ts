@@ -1,6 +1,7 @@
 // TA-LIB Copyright (c) 1999-2027, Mario Fortier
 // SPDX-License-Identifier: BSD-3-Clause
 
+import { candleRange } from '../../runtime/candle.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, overlaps, requireArgument, requireHistory, requireHistoryLength, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { CandleSettingType, Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
@@ -131,32 +132,19 @@ export class CdlladderbottomStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLLADDERBOTTOM peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDLLADDERBOTTOM peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inClose = close;
-    let cur_outInteger = 0;
     const ShadowVeryShort_rangeType = sp.cs_ShadowVeryShort_rangeType;
     const ShadowVeryShort_avgPeriod = sp.cs_ShadowVeryShort_avgPeriod;
-    const ShadowVeryShort_factor = sp.cs_ShadowVeryShort_factor;
-    if (((sp.lag4_inClose >= sp.lag4_inOpen) ? 1 : -1) === -1 &&
-        ((sp.lag3_inClose >= sp.lag3_inOpen) ? 1 : -1) === -1 &&
-        ((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === -1 && /* 3 black candlesticks */
-        sp.lag4_inOpen > sp.lag3_inOpen &&
-        sp.lag3_inOpen > sp.lag2_inOpen &&                       /* with consecutively lower opens */
-        sp.lag4_inClose > sp.lag3_inClose &&
-        sp.lag3_inClose > sp.lag2_inClose &&                     /* and closes */
-        ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === -1 && /* 4th: black with an upper shadow */
-        (sp.lag1_inHigh - ((sp.lag1_inClose >= sp.lag1_inOpen) ? sp.lag1_inClose : sp.lag1_inOpen)) > ((ShadowVeryShort_factor * (((ShadowVeryShort_avgPeriod !== 0) ? (sp.ShadowVeryShortPeriodTotal / ShadowVeryShort_avgPeriod) : ((ShadowVeryShort_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((ShadowVeryShort_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((ShadowVeryShort_rangeType === 2) ? 2.0 : 1.0)))) &&
-        ((inClose >= inOpen) ? 1 : -1) === 1 &&                  /* 5th: white */
-        inOpen > sp.lag1_inOpen &&                               /* that opens above prior candle's body */
-        inClose > sp.lag1_inHigh)                                /* and closes above prior candle's high */
-    {
+    const term: number = -1;
+    const lag4_inClose = sp.lag4_inClose;
+    const lag4_inOpen = sp.lag4_inOpen;
+    let cur_outInteger = 0;
+    if ((lag4_inClose >= lag4_inOpen ? 1 : term) === term && (sp.lag3_inClose >= sp.lag3_inOpen ? 1 : term) === term && (sp.lag2_inClose >= sp.lag2_inOpen ? 1 : term) === term && lag4_inOpen > sp.lag3_inOpen && sp.lag3_inOpen > sp.lag2_inOpen && lag4_inClose > sp.lag3_inClose && sp.lag3_inClose > sp.lag2_inClose && (sp.lag1_inClose >= sp.lag1_inOpen ? 1 : term) === term && sp.lag1_inHigh - (sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) > sp.cs_ShadowVeryShort_factor * ((ShadowVeryShort_avgPeriod !== 0 ? sp.ShadowVeryShortPeriodTotal / ShadowVeryShort_avgPeriod : candleRange(ShadowVeryShort_rangeType, sp.lag1_inOpen, sp.lag1_inHigh, sp.lag1_inLow, sp.lag1_inClose)) / (ShadowVeryShort_rangeType === 2 ? 2.0 : 1.0)) && (close >= open ? 1 : term) === 1 && open > sp.lag1_inOpen && close > sp.lag1_inHigh) {
       cur_outInteger = 100;
-    } else {
-      cur_outInteger = 0;
     }
     return cur_outInteger;
   }

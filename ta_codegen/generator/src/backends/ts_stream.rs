@@ -504,7 +504,8 @@ pub(crate) fn generate_visiting(func: &FuncDef, svc: &Services, visit: Option<Vi
     }
     let paired = countdown::lag_pair_of(&plan).is_some();
     let o = if paired { countdown::ts_peek(&countdown::ts_fields(&o, &func.name)) } else { o };
-    handle_trim::ts(&o)
+    // Trimmed last: a field that only a line dropped here read is unread too.
+    handle_trim::ts(&super::ts_prune::prune(&super::ts_peek::shorten(&o)))
 }
 
 /// From the body the stream's frames render, or the stream fuses other sites

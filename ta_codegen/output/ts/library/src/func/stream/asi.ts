@@ -102,51 +102,26 @@ export class AsiStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('ASI peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('ASI peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let tempOpen = 0;
-    let tempHigh = 0;
-    let tempLow = 0;
-    let tempClose = 0;
-    let body = 0;
-    let n = 0;
-    let up = 0;
-    let dn = 0;
-    let rg = 0;
-    let k = 0;
-    let r = 0;
+    const abs = Math.abs;
+    const prevClose = sp.prevClose;
+    const up = abs(high - prevClose);
+    const dn = abs(low - prevClose);
+    const rg = abs(high - low);
+    const term = up - 0.5 * dn;
+    const term2 = dn - 0.5 * up;
+    const r = term > term2 ? term : term2;
+    const prevBody = sp.prevBody;
+    const r2 = (r > rg ? r : rg) + 0.25 * abs(prevBody);
     let swing = 0;
-    let cur_outReal = 0;
-    let sum = sp.sum;
-    tempOpen = inOpen;
-    tempHigh = inHigh;
-    tempLow = inLow;
-    tempClose = inClose;
-    body = tempClose - tempOpen;
-    n = tempClose - sp.prevClose;
-    n += 0.5 * body;
-    n += 0.25 * sp.prevBody;
-    up = Math.abs(tempHigh - sp.prevClose);
-    dn = Math.abs(tempLow - sp.prevClose);
-    rg = Math.abs(tempHigh - tempLow);
-    k = (up > dn ? up : dn);
-    r = ((up - 0.5 * dn) > (dn - 0.5 * up) ? (up - 0.5 * dn) : (dn - 0.5 * up));
-    r = (r > rg ? r : rg);
-    r += 0.25 * Math.abs(sp.prevBody);
-    if (r === 0.0) {
-      swing = 0.0;
-    } else {
-      swing = 50.0 * (n / r) * (k / sp.optInLimitMove);
+    if (r2 !== 0.0) {
+      swing = 50.0 * ((close - prevClose + 0.5 * (close - open) + 0.25 * prevBody) / r2) * ((up > dn ? up : dn) / sp.optInLimitMove);
     }
-    sum += swing;
-    cur_outReal = sum;
-    return cur_outReal;
+    return sp.sum + swing;
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */

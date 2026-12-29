@@ -132,75 +132,63 @@ export class AroonStream {
     if (out !== undefined && (typeof out !== 'object' || out === null)) {
       throw badSink('AROON peek', 'AroonOut');
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('AROON peek', !Number.isFinite(high) ? 'high' : 'low');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low)) {
+      throw nonFiniteBar('AROON peek', !finite(high) ? 'high' : 'low');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    let tmp = 0;
-    let cur_outAroonDown = 0;
-    let cur_outAroonUp = 0;
     let highest = sp.highest;
     let highestIdx = sp.highestIdx;
-    let i = 0;
     let lowest = sp.lowest;
     let lowestIdx = sp.lowestIdx;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    let pkVal1 = 0;
-    pkSlot0 = sp.today & sp.xMask;
-    pkVal0 = inHigh;
-    pkVal1 = inLow;
-    /* Keep track of the lowestIdx */
-    tmp = pkVal1;
-    if (lowestIdx < sp.trailingIdx) {
-      lowestIdx = sp.trailingIdx;
-      lowest = ((lowestIdx & sp.xMask) !== pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
-      i = lowestIdx;
-      while (++i < sp.today) {
-        tmp = sp.x_inLow[i & sp.xMask];
+    const today = sp.today;
+    const xMask = sp.xMask;
+    const pkSlot0 = today & xMask;
+    const trailingIdx = sp.trailingIdx;
+    if (lowestIdx < trailingIdx) {
+      lowestIdx = trailingIdx;
+      const term = trailingIdx & xMask;
+      lowest = term !== pkSlot0 ? sp.x_inLow[term] : low;
+      let i = trailingIdx;
+      while (++i < today) {
+        const tmp = sp.x_inLow[i & xMask];
         if (tmp <= lowest) {
           lowestIdx = i;
           lowest = tmp;
         }
       }
-      if (i <= sp.today) {
-        tmp = pkVal1;
-        if (tmp <= lowest) {
+      if (i <= today) {
+        if (low <= lowest) {
           lowestIdx = i;
         }
       }
-    } else if (tmp <= lowest) {
-      lowestIdx = sp.today;
+    } else if (low <= lowest) {
+      lowestIdx = today;
     }
-    /* Keep track of the highestIdx */
-    tmp = pkVal0;
-    if (highestIdx < sp.trailingIdx) {
-      highestIdx = sp.trailingIdx;
-      highest = ((highestIdx & sp.xMask) !== pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
-      i = highestIdx;
-      while (++i < sp.today) {
-        tmp = sp.x_inHigh[i & sp.xMask];
-        if (tmp >= highest) {
+    if (highestIdx < trailingIdx) {
+      highestIdx = trailingIdx;
+      const term2 = trailingIdx & xMask;
+      highest = term2 !== pkSlot0 ? sp.x_inHigh[term2] : high;
+      let i = trailingIdx;
+      while (++i < today) {
+        const tmp2 = sp.x_inHigh[i & xMask];
+        if (tmp2 >= highest) {
           highestIdx = i;
-          highest = tmp;
+          highest = tmp2;
         }
       }
-      if (i <= sp.today) {
-        tmp = pkVal0;
-        if (tmp >= highest) {
+      if (i <= today) {
+        if (high >= highest) {
           highestIdx = i;
         }
       }
-    } else if (tmp >= highest) {
-      highestIdx = sp.today;
+    } else if (high >= highest) {
+      highestIdx = today;
     }
-    /* Note: Do not forget that input and output buffer can be the same,
-     *       so writing to the output is the last thing being done here.
-     */
-    cur_outAroonUp = sp.factor * (sp.optInTimePeriod - (sp.today - highestIdx));
-    cur_outAroonDown = sp.factor * (sp.optInTimePeriod - (sp.today - lowestIdx));
+    const optInTimePeriod = sp.optInTimePeriod;
+    const factor = sp.factor;
+    const cur_outAroonUp = factor * (optInTimePeriod - (today - highestIdx));
+    const cur_outAroonDown = factor * (optInTimePeriod - (today - lowestIdx));
     if (out === undefined) {
       out = new AroonOut();
     }

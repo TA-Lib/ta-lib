@@ -138,134 +138,54 @@ export class BetaStream {
    *   finite.
    */
   peek(real0: number, real1: number): number {
-    if (!Number.isFinite(real0) || !Number.isFinite(real1)) {
-      throw nonFiniteBar('BETA peek', !Number.isFinite(real0) ? 'real0' : 'real1');
+    const finite = Number.isFinite;
+    if (!finite(real0) || !finite(real1)) {
+      throw nonFiniteBar('BETA peek', !finite(real0) ? 'real0' : 'real1');
     }
     const sp = this;
-    const inReal0 = real0;
-    const inReal1 = real1;
-    let tmp_real = 0;
-    let denom = 0;
-    let denom_scale = 0;
-    let prev_x = 0;
-    let prev_y = 0;
-    let windowStart = 0;
-    let x = 0;
-    let y = 0;
-    let S_x = sp.S_x;
-    let S_xx = sp.S_xx;
-    let S_xy = sp.S_xy;
-    let S_y = sp.S_y;
-    let S_yy = sp.S_yy;
-    let barsSinceReseed = sp.barsSinceReseed;
-    let cur_outReal = 0;
     let i = sp.i;
-    let j = 0;
-    let last_price_x = sp.last_price_x;
-    let last_price_y = sp.last_price_y;
+    const last_price_x = sp.last_price_x;
+    const last_price_y = sp.last_price_y;
     let shift_x = sp.shift_x;
     let shift_y = sp.shift_y;
-    let trailingIdx = sp.trailingIdx;
-    let trailing_last_price_x = sp.trailing_last_price_x;
-    let trailing_last_price_y = sp.trailing_last_price_y;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    let pkVal1 = 0;
-    let pkIdx0 = 0;
-    pkSlot0 = i & sp.xMask;
-    pkVal0 = inReal0;
-    pkVal1 = inReal1;
-    tmp_real = pkVal0;
-    if (last_price_x !== 0.0) {
-      x = (tmp_real - last_price_x) / last_price_x - shift_x;
-    } else {
-      x = -shift_x;
-    }
-    pkIdx0 = i++ & sp.xMask;
-    tmp_real = (pkIdx0 !== pkSlot0) ? sp.x_inReal1[pkIdx0] : pkVal1;
-    if (last_price_y !== 0.0) {
-      y = (tmp_real - last_price_y) / last_price_y - shift_y;
-    } else {
-      y = -shift_y;
-    }
-    S_xx += x * x;
-    S_yy += y * y;
-    S_xy += x * y;
-    S_x += x;
-    S_y += y;
-    denom_scale = sp.n * S_xx;
-    denom = denom_scale - S_x * S_x;
-    /* Re-anchor and rebuild when the shift has gone stale. Three triggers:
-     * the denominator has shrunk below 1e-6 of the scale
-     * it is extracted from; OR the return that just left sat so far from the
-     * shift that its squared term dwarfs what remains; OR at least every 32
-     * windows.
-     *
-     * The outlier trigger earns its multiply and compare here, contrary to
-     * what "returns are stationary" suggests: a bad tick makes one return
-     * enormous, the ordinary ones fall below its ulp and are never really
-     * added, and when it leaves the subtraction takes back a term they were
-     * never part of. The residue is a consistent OFFSET, so the cancellation
-     * trigger above cannot see it -- denom/denom_scale stays ~1 -- and only
-     * the periodic re-anchor recovers, up to 32*period bars later. Measured
-     * without it: a 1e8 tick left 286 of 386 bars wrong, the worst by 0.36
-     * ABSOLUTE. Cost is ~3% and mostly unmeasurable on the bench corpus
-     * (randwalk/GBM/trend-chop), where it fires on 0.00% of bars -- but that
-     * is a corpus figure, not a bound. Isolated against the same body without
-     * the disjunct it is +16-20% on a stale-quote/illiquid series (1.5% fire
-     * rate) and +54-64% on constructed near-flat or gapped shapes (5.1%).
-     * The cost is the reseed it triggers, so it tracks the fire rate; on data
-     * that never triggers it, the compare is free.
-     *
-     * BOTH axes are watched, and the y one is not redundant. The denominator
-     * is x-only, so it is tempting to conclude -- as an earlier draft of this
-     * did -- that a y trigger catches nothing. It catches plenty: the OUTPUT
-     * also reads S_xy and S_y, which a y-side outlier corrupts with nothing on
-     * the x side able to see it. Measured on test_beta_outlier_transit's own
-     * ladder with the spike moved from px to py: 12 of 24 rungs fail without
-     * the second disjunct, worst 156x relative; 0 of 24 with it. The earlier
-     * experiment that found it inert was run on an x-only corpus, where it is
-     * inert by construction. TA_CORREL, fixed by the same #242 work, watches
-     * both from the start; this brings BETA level. S_yy exists only to scale
-     * this test -- nothing else reads it.
-     *
-     * The threshold is 1e3, not the 1e6 a price-scale series takes, because a
-     * return amplifies: a tick multiplying the price by k puts k-1 into the
-     * return and (k-1)^2 into S_xx, so the ratio when that term leaves lands
-     * an order or two below the value-scale case. At 1e6 a 1e5 tick slips
-     * through and leaves a flat 2.5e-5 relative error on 285 of 386 bars.
-     * Pinned by test_beta_outlier_transit.
-     *
-     * Reading the window here is safe when outReal aliases an input: the
-     * outputs written so far occupy [0, outIdx-1] while windowStart-1 is
-     * startIdx-optInTimePeriod+outIdx, which is >= outIdx.
-     */
-    barsSinceReseed -= 1;
-    if (denom < 1e-6 * denom_scale || sp.leaving_xx > 1000.0 * S_xx || sp.leaving_yy > 1000.0 * S_yy || barsSinceReseed <= 0) {
-      windowStart = trailingIdx;
-      /* Walk the window forward from the price the trailing cursor already
-       * carries. A return needs its predecessor, and reading inReal[j-1]
-       * would reach one slot BEFORE the window -- which the batch can do and
-       * a streaming ring sized for the window cannot. trailing_last_price_*
-       * IS that predecessor, so carrying it forward keeps every read inside
-       * [trailingIdx, i-1] and the two paths stay identical.
-       */
-      prev_x = trailing_last_price_x;
-      prev_y = trailing_last_price_y;
+    const trailingIdx = sp.trailingIdx;
+    const trailing_last_price_x = sp.trailing_last_price_x;
+    const trailing_last_price_y = sp.trailing_last_price_y;
+    const xMask = sp.xMask;
+    const pkSlot0 = i & xMask;
+    let x = last_price_x !== 0.0 ? (real0 - last_price_x) / last_price_x - shift_x : -shift_x;
+    const pkIdx0 = i++ & xMask;
+    let tmp_real = pkIdx0 !== pkSlot0 ? sp.x_inReal1[pkIdx0] : real1;
+    let y = last_price_y !== 0.0 ? (tmp_real - last_price_y) / last_price_y - shift_y : -shift_y;
+    let S_xx = sp.S_xx + x * x;
+    let S_yy = sp.S_yy + y * y;
+    let S_xy = sp.S_xy + x * y;
+    let S_x = sp.S_x + x;
+    let S_y = sp.S_y + y;
+    const n = sp.n;
+    let denom_scale = n * S_xx;
+    let denom = denom_scale - S_x * S_x;
+    if (denom < 1e-6 * denom_scale || sp.leaving_xx > 1000.0 * S_xx || sp.leaving_yy > 1000.0 * S_yy || sp.barsSinceReseed - 1 <= 0) {
+      let prev_x = trailing_last_price_x;
+      let prev_y = trailing_last_price_y;
       tmp_real = 0.0;
       shift_y = 0.0;
-      for (j = windowStart; j < i; j += 1) {
+      let j = 0;
+      for (j = trailingIdx; j < i; j += 1) {
         if (prev_x !== 0.0) {
-          tmp_real += ((((j & sp.xMask) !== pkSlot0) ? sp.x_inReal0[j & sp.xMask] : pkVal0) - prev_x) / prev_x;
+          const term = j & xMask;
+          tmp_real += ((term !== pkSlot0 ? sp.x_inReal0[term] : real0) - prev_x) / prev_x;
         }
-        prev_x = ((j & sp.xMask) !== pkSlot0) ? sp.x_inReal0[j & sp.xMask] : pkVal0;
+        const term2 = j & xMask;
+        const test = term2 !== pkSlot0;
+        prev_x = test ? sp.x_inReal0[term2] : real0;
         if (prev_y !== 0.0) {
-          shift_y += ((((j & sp.xMask) !== pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - prev_y) / prev_y;
+          shift_y += ((test ? sp.x_inReal1[term2] : real1) - prev_y) / prev_y;
         }
-        prev_y = ((j & sp.xMask) !== pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1;
+        prev_y = test ? sp.x_inReal1[term2] : real1;
       }
-      shift_x = tmp_real / sp.n;
-      shift_y = shift_y / sp.n;
+      shift_x = tmp_real / n;
+      shift_y = shift_y / n;
       prev_x = trailing_last_price_x;
       prev_y = trailing_last_price_y;
       S_xx = 0.0;
@@ -273,55 +193,37 @@ export class BetaStream {
       S_xy = 0.0;
       S_x = 0.0;
       S_y = 0.0;
-      for (j = windowStart; j < i; j += 1) {
+      for (j = trailingIdx; j < i; j += 1) {
         if (prev_x !== 0.0) {
-          x = ((((j & sp.xMask) !== pkSlot0) ? sp.x_inReal0[j & sp.xMask] : pkVal0) - prev_x) / prev_x - shift_x;
+          const term3 = j & xMask;
+          x = ((term3 !== pkSlot0 ? sp.x_inReal0[term3] : real0) - prev_x) / prev_x - shift_x;
         } else {
           x = -shift_x;
         }
-        prev_x = ((j & sp.xMask) !== pkSlot0) ? sp.x_inReal0[j & sp.xMask] : pkVal0;
+        const term4 = j & xMask;
+        const test2 = term4 !== pkSlot0;
+        prev_x = test2 ? sp.x_inReal0[term4] : real0;
         if (prev_y !== 0.0) {
-          y = ((((j & sp.xMask) !== pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - prev_y) / prev_y - shift_y;
+          y = ((test2 ? sp.x_inReal1[term4] : real1) - prev_y) / prev_y - shift_y;
         } else {
           y = -shift_y;
         }
-        prev_y = ((j & sp.xMask) !== pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1;
+        prev_y = test2 ? sp.x_inReal1[term4] : real1;
         S_xx += x * x;
         S_yy += y * y;
         S_xy += x * y;
         S_x += x;
         S_y += y;
       }
-      denom_scale = sp.n * S_xx;
+      denom_scale = n * S_xx;
       denom = denom_scale - S_x * S_x;
-      /* n*S_xx - S_x*S_x is non-negative by Cauchy-Schwarz, but it is
-       * extracted as a difference, so its SIGN is not guaranteed on a window
-       * whose returns are all the same value. Enforce the invariant HERE and
-       * not at the divide: a negative denom always reseeds on the same bar
-       * (it makes the first trigger true whenever denom_scale is positive,
-       * and denom_scale == 0 reduces that trigger to `denom < 0`), so the
-       * divide below can rely on it being >= 0.
-       */
       if (denom < 0.0) {
         denom = 0.0;
       }
     }
-    /* Always read the trailing before writing the output because the input and output
-     * buffer can be the same.
-     */
-    trailingIdx += 1;
-    /* Write the output.
-     *
-     * The denominator is tested against ITS OWN scale, not a fixed band: it
-     * is quadratic in the return volatility, so an absolute 1e-14 threshold
-     * stops meaning "the regressor does not vary" and starts meaning "the
-     * returns are small". The literal is TA_EPSILON, and the plain `>` also
-     * rejects a negative denominator rather than dividing by it.
-     */
+    let cur_outReal = 0;
     if (denom > 1e-14 * denom_scale) {
-      cur_outReal = (sp.n * S_xy - S_x * S_y) / denom;
-    } else {
-      cur_outReal = 0.0;
+      cur_outReal = (n * S_xy - S_x * S_y) / denom;
     }
     return cur_outReal;
   }

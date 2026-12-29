@@ -1,6 +1,7 @@
 // TA-LIB Copyright (c) 1999-2027, Mario Fortier
 // SPDX-License-Identifier: BSD-3-Clause
 
+import { candleRange } from '../../runtime/candle.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, overlaps, requireArgument, requireHistory, requireHistoryLength, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { CandleSettingType, Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
@@ -122,25 +123,19 @@ export class CdlhighwaveStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLHIGHWAVE peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDLHIGHWAVE peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let cur_outInteger = 0;
     const BodyShort_rangeType = sp.cs_BodyShort_rangeType;
     const BodyShort_avgPeriod = sp.cs_BodyShort_avgPeriod;
-    const BodyShort_factor = sp.cs_BodyShort_factor;
     const ShadowVeryLong_rangeType = sp.cs_ShadowVeryLong_rangeType;
     const ShadowVeryLong_avgPeriod = sp.cs_ShadowVeryLong_avgPeriod;
     const ShadowVeryLong_factor = sp.cs_ShadowVeryLong_factor;
-    if (Math.abs(inClose - inOpen) < ((BodyShort_factor * (((BodyShort_avgPeriod !== 0) ? (sp.BodyPeriodTotal / BodyShort_avgPeriod) : ((BodyShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyShort_rangeType === 1) ? (inHigh - inLow) : ((BodyShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((BodyShort_rangeType === 2) ? 2.0 : 1.0)))) && (inHigh - ((inClose >= inOpen) ? inClose : inOpen)) > ((ShadowVeryLong_factor * (((ShadowVeryLong_avgPeriod !== 0) ? (sp.ShadowPeriodTotal / ShadowVeryLong_avgPeriod) : ((ShadowVeryLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowVeryLong_rangeType === 1) ? (inHigh - inLow) : ((ShadowVeryLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowVeryLong_rangeType === 2) ? 2.0 : 1.0)))) && (((inClose >= inOpen) ? inOpen : inClose) - inLow) > ((ShadowVeryLong_factor * (((ShadowVeryLong_avgPeriod !== 0) ? (sp.ShadowPeriodTotal / ShadowVeryLong_avgPeriod) : ((ShadowVeryLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowVeryLong_rangeType === 1) ? (inHigh - inLow) : ((ShadowVeryLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowVeryLong_rangeType === 2) ? 2.0 : 1.0))))) {
-      cur_outInteger = ((((inClose >= inOpen) ? 1 : -1) * 100) | 0);
-    } else {
-      cur_outInteger = 0;
+    let cur_outInteger = 0;
+    if (Math.abs(close - open) < sp.cs_BodyShort_factor * ((BodyShort_avgPeriod !== 0 ? sp.BodyPeriodTotal / BodyShort_avgPeriod : candleRange(BodyShort_rangeType, open, high, low, close)) / (BodyShort_rangeType === 2 ? 2.0 : 1.0)) && high - (close >= open ? close : open) > ShadowVeryLong_factor * ((ShadowVeryLong_avgPeriod !== 0 ? sp.ShadowPeriodTotal / ShadowVeryLong_avgPeriod : candleRange(ShadowVeryLong_rangeType, open, high, low, close)) / (ShadowVeryLong_rangeType === 2 ? 2.0 : 1.0)) && (close >= open ? open : close) - low > ShadowVeryLong_factor * ((ShadowVeryLong_avgPeriod !== 0 ? sp.ShadowPeriodTotal / ShadowVeryLong_avgPeriod : candleRange(ShadowVeryLong_rangeType, open, high, low, close)) / (ShadowVeryLong_rangeType === 2 ? 2.0 : 1.0))) {
+      cur_outInteger = ((close >= open ? 1 : -1) * 100) | 0;
     }
     return cur_outInteger;
   }

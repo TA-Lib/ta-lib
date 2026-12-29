@@ -26,6 +26,7 @@ import { type Arr, type Fn, N, series } from './corpus.ts';
 import { bytes, type Named, namedSpecs, rejects } from './contract.ts';
 import { Functions as BatchFunctions } from '../src/js/abstract/index.ts';
 import {
+  CandleSettingType,
   Core,
   CoreBuilder,
   type FuncStream,
@@ -36,6 +37,7 @@ import {
   OptInputType,
   OutputType,
   type PriceBar,
+  RangeType,
   type StreamFuncInfo,
   type StreamHolder,
   type StreamInputs,
@@ -116,6 +118,29 @@ function same(got: ArrayLike<number>, want: number[], what: string): void {
   // Object.is per element: tells 0 from -0, and takes any NaN for any other.
   assert.deepEqual(Array.from(got), want, what);
 }
+
+test('a candle peek takes its range as update does, for a setting that averages over no bar', () => {
+  const moved = new Map<string, Set<string>>();
+  for (const range of [RangeType.REAL_BODY, RangeType.HIGH_LOW, RangeType.SHADOWS]) {
+    const b = new CoreBuilder();
+    for (const type of Object.values(CandleSettingType)) {
+      if (type !== CandleSettingType.ALL_CANDLE_SETTINGS) b.candleSetting(type, range, 0, 0.6);
+    }
+    const core = b.build();
+    for (const f of ALL.filter((f) => f.name.startsWith('CDL'))) {
+      const { typed } = open(f, options(f), core);
+      const answers: number[] = [];
+      for (let t = H; t < N; t++) {
+        const peeked = typed.peek(...args(f, t));
+        assert.equal(peeked, typed.update(...args(f, t)), `${f.name} bar ${t}, range ${range}`);
+        answers.push(peeked as number);
+      }
+      moved.set(f.name, (moved.get(f.name) ?? new Set()).add(answers.join()));
+    }
+  }
+  const told = [...moved.values()].filter((s) => s.size === 3).length;
+  assert.ok(told >= 20, `only ${told} functions tell the three ranges apart`);
+});
 
 test('a stream opened by name answers with the bits of the function\'s own stream, on every function', () => {
   let bars = 0;
@@ -262,6 +287,30 @@ test('a bar of the wrong shape, missing a value or not finite is rejected before
     same(named.value(), held, `${f.name}: a rejected bar moved the stream`);
   }
   assert.ok(missing > 300, `only ${missing} missing components tried`);
+});
+
+test('peek and update name the bars that are not finite alike, the first of several', () => {
+  const said = (run: () => unknown): string => {
+    try {
+      run();
+    } catch (e) {
+      return (e as Error).message;
+    }
+    return 'accepted';
+  };
+  for (const f of ALL) {
+    const { typed } = open(f, options(f));
+    const good = names(f).map((n) => data[n][H]);
+    const out = f.outputs.length > 1 ? [{}] : [];
+    for (let mask = 1; mask < 1 << good.length; mask++) {
+      const bars = good.map((v, i) => ((mask >> i) & 1 ? Number.NaN : v));
+      const first = names(f)[bars.findIndex(Number.isNaN)].replace(/^in/, '').toLowerCase();
+      const peek = said(() => (typed as unknown as Record<string, Fn>).peek(...bars, ...out));
+      const update = said(() => (typed as unknown as Record<string, Fn>).update(...bars, ...out));
+      assert.equal(peek.replace(' peek', ''), update.replace(' update', ''), `${f.name}: ${bars}`);
+      assert.match(peek, new RegExp(`\\b${first}\\b`), `${f.name}: ${bars}`);
+    }
+  }
 });
 
 test('a wrongly shaped bar is answered with the shape to pass', () => {

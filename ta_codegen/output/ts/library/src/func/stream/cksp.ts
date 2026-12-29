@@ -149,61 +149,43 @@ export class CkspStream {
     if (out !== undefined && (typeof out !== 'object' || out === null)) {
       throw badSink('CKSP peek', 'CkspOut');
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CKSP peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CKSP peek', !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    let val2 = 0;
-    let val3 = 0;
-    let greatest = 0;
-    let tempCY = 0;
-    let tempLT = 0;
-    let tempHT = 0;
-    let tempReal = 0;
-    let highest = 0;
-    let lowest = 0;
-    let band = 0;
-    let highStop = 0;
-    let lowStop = 0;
-    let cur_outHighStop = 0;
-    let cur_outLowStop = 0;
-    let hhBuf_Idx = sp.hhBuf_Idx;
-    let hhPre = sp.hhPre;
-    let hsBuf_Idx = sp.hsBuf_Idx;
-    let hsPre = sp.hsPre;
-    let llPre = sp.llPre;
-    let lsPre = sp.lsPre;
-    let prevATR = sp.prevATR;
-    tempLT = inLow;
-    tempHT = inHigh;
-    tempCY = sp.lag1_inClose;
-    greatest = tempHT - tempLT;
-    /* val1 */
-    val2 = Math.abs(tempCY - tempHT);
+    const hhBuf_Idx = sp.hhBuf_Idx;
+    const hhPre = sp.hhPre;
+    const hsBuf_Idx = sp.hsBuf_Idx;
+    const hsPre = sp.hsPre;
+    const llPre = sp.llPre;
+    const lsPre = sp.lsPre;
+    const tempCY = sp.lag1_inClose;
+    let greatest = high - low;
+    const abs = Math.abs;
+    const val2 = abs(tempCY - high);
     if (val2 > greatest) {
       greatest = val2;
     }
-    val3 = Math.abs(tempCY - tempLT);
+    const val3 = abs(tempCY - low);
     if (val3 > greatest) {
       greatest = val3;
     }
-    prevATR = fma(sp.wBeta, prevATR, sp.wAlpha * greatest);
-    highest = hhPre;
-    lowest = llPre;
-    if (tempHT > highest) {
-      highest = tempHT;
+    const prevATR = fma(sp.wBeta, sp.prevATR, sp.wAlpha * greatest);
+    let highest = hhPre;
+    let lowest = llPre;
+    if (high > hhPre) {
+      highest = high;
     }
-    if (tempLT < lowest) {
-      lowest = tempLT;
+    if (low < llPre) {
+      lowest = low;
     }
     if (hhBuf_Idx === 0) {
-      highest = tempHT;
-      lowest = tempLT;
+      highest = high;
+      lowest = low;
     }
     if (hhBuf_Idx < sp.lastP) {
-      tempReal = sp.cb_hhBuf[hhBuf_Idx + 1];
+      let tempReal = sp.cb_hhBuf[hhBuf_Idx + 1];
       if (tempReal > highest) {
         highest = tempReal;
       }
@@ -212,38 +194,36 @@ export class CkspStream {
         lowest = tempReal;
       }
     }
-    band = sp.optInMultiplier * prevATR;
-    highStop = highest - band;
-    lowStop = lowest + band;
-    highest = hsPre;
-    lowest = lsPre;
-    if (highStop > highest) {
-      highest = highStop;
+    const band = sp.optInMultiplier * prevATR;
+    const highStop = highest - band;
+    const lowStop = lowest + band;
+    let highest2 = hsPre;
+    let lowest2 = lsPre;
+    if (highStop > hsPre) {
+      highest2 = highStop;
     }
-    if (lowStop < lowest) {
-      lowest = lowStop;
+    if (lowStop < lsPre) {
+      lowest2 = lowStop;
     }
     if (hsBuf_Idx === 0) {
-      highest = highStop;
-      lowest = lowStop;
+      highest2 = highStop;
+      lowest2 = lowStop;
     }
     if (hsBuf_Idx < sp.lastQ) {
-      tempReal = sp.cb_hsBuf[hsBuf_Idx + 1];
-      if (tempReal > highest) {
-        highest = tempReal;
+      let tempReal = sp.cb_hsBuf[hsBuf_Idx + 1];
+      if (tempReal > highest2) {
+        highest2 = tempReal;
       }
       tempReal = sp.cb_lsBuf[hsBuf_Idx + 1];
-      if (tempReal < lowest) {
-        lowest = tempReal;
+      if (tempReal < lowest2) {
+        lowest2 = tempReal;
       }
     }
-    cur_outHighStop = highest;
-    cur_outLowStop = lowest;
     if (out === undefined) {
       out = new CkspOut();
     }
-    out.outHighStop = cur_outHighStop;
-    out.outLowStop = cur_outLowStop;
+    out.outHighStop = highest2;
+    out.outLowStop = lowest2;
     return out;
   }
 

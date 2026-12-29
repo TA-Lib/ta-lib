@@ -103,27 +103,20 @@ export class Cdlxsidegap3methodsStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLXSIDEGAP3METHODS peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDLXSIDEGAP3METHODS peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inClose = close;
+    const lag2_inClose = sp.lag2_inClose;
+    const lag2_inOpen = sp.lag2_inOpen;
+    const term: number = lag2_inClose >= lag2_inOpen ? 1 : -1;
+    const lag1_inClose = sp.lag1_inClose;
+    const lag1_inOpen = sp.lag1_inOpen;
+    const term2: number = lag1_inClose >= lag1_inOpen ? 1 : -1;
     let cur_outInteger = 0;
-    if (((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) && /* 1st and 2nd of same color */
-        ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === (-((inClose >= inOpen) ? 1 : -1) | 0) && /* 3rd opposite color */
-        inOpen < (sp.lag1_inClose > sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) && /* 3rd opens within 2nd rb */
-        inOpen > (sp.lag1_inClose < sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) &&
-        inClose < (sp.lag2_inClose > sp.lag2_inOpen ? sp.lag2_inClose : sp.lag2_inOpen) && /* 3rd closes within 1st rb */
-        inClose > (sp.lag2_inClose < sp.lag2_inOpen ? sp.lag2_inClose : sp.lag2_inOpen) &&
-        (((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === 1 &&  /* when 1st is white */
-          ((sp.lag1_inOpen < sp.lag1_inClose ? sp.lag1_inOpen : sp.lag1_inClose) > (sp.lag2_inOpen > sp.lag2_inClose ? sp.lag2_inOpen : sp.lag2_inClose)) || /* upside gap */
-         ((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === -1 && /* when 1st is black */
-          ((sp.lag1_inOpen > sp.lag1_inClose ? sp.lag1_inOpen : sp.lag1_inClose) < (sp.lag2_inOpen < sp.lag2_inClose ? sp.lag2_inOpen : sp.lag2_inClose)))) /* downside gap */
-    {
-      cur_outInteger = ((((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) * 100) | 0);
-    } else {
-      cur_outInteger = 0;
+    if (term === term2 && term2 === (-(close >= open ? 1 : -1) | 0) && open < (lag1_inClose > lag1_inOpen ? lag1_inClose : lag1_inOpen) && open > (lag1_inClose < lag1_inOpen ? lag1_inClose : lag1_inOpen) && close < (lag2_inClose > lag2_inOpen ? lag2_inClose : lag2_inOpen) && close > (lag2_inClose < lag2_inOpen ? lag2_inClose : lag2_inOpen) && ((term === 1 && (lag1_inOpen < lag1_inClose ? lag1_inOpen : lag1_inClose) > (lag2_inOpen > lag2_inClose ? lag2_inOpen : lag2_inClose)) || (term === -1 && (lag1_inOpen > lag1_inClose ? lag1_inOpen : lag1_inClose) < (lag2_inOpen < lag2_inClose ? lag2_inOpen : lag2_inClose)))) {
+      cur_outInteger = (term * 100) | 0;
     }
     return cur_outInteger;
   }

@@ -154,47 +154,33 @@ export class AccbandsStream {
     if (out !== undefined && (typeof out !== 'object' || out === null)) {
       throw badSink('ACCBANDS peek', 'AccbandsOut');
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('ACCBANDS peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('ACCBANDS peek', !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
+    let tempReal = high + low;
+    const abs = Math.abs;
     let tempUpper = 0;
     let tempLower = 0;
-    let tempReal = 0;
-    let flatTotal = 0;
-    let sumUpper = 0;
-    let sumMiddle = 0;
-    let sumLower = 0;
-    let cur_outRealLowerBand = 0;
-    let cur_outRealMiddleBand = 0;
-    let cur_outRealUpperBand = 0;
-    let periodTotalLower = sp.periodTotalLower;
-    let periodTotalMiddle = sp.periodTotalMiddle;
-    let periodTotalUpper = sp.periodTotalUpper;
-    let trailingLower = sp.trailingLower;
-    let trailingMiddle = sp.trailingMiddle;
-    let trailingUpper = sp.trailingUpper;
-    tempReal = inHigh + inLow;
-    if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh) + Math.abs(inLow)))) {
-      tempReal = 4 * (inHigh - inLow) / tempReal;
-      tempUpper = inHigh * (1 + tempReal);
-      tempLower = inLow * (1 - tempReal);
+    if (!(abs(tempReal) <= 0.00000000000001 * (abs(high) + abs(low)))) {
+      tempReal = 4 * (high - low) / tempReal;
+      tempUpper = high * (1 + tempReal);
+      tempLower = low * (1 - tempReal);
     } else {
-      tempUpper = inHigh;
-      tempLower = inLow;
+      tempUpper = high;
+      tempLower = low;
     }
-    sumUpper = periodTotalUpper + (tempUpper - trailingUpper);
-    sumMiddle = periodTotalMiddle + (inClose - trailingMiddle);
-    sumLower = periodTotalLower + (tempLower - trailingLower);
-    cur_outRealUpperBand = sumUpper / sp.optInTimePeriod;
-    cur_outRealMiddleBand = sumMiddle / sp.optInTimePeriod;
-    cur_outRealLowerBand = sumLower / sp.optInTimePeriod;
+    const sumUpper = sp.periodTotalUpper + (tempUpper - sp.trailingUpper);
+    const sumMiddle = sp.periodTotalMiddle + (close - sp.trailingMiddle);
+    const sumLower = sp.periodTotalLower + (tempLower - sp.trailingLower);
+    const optInTimePeriod = sp.optInTimePeriod;
+    let cur_outRealUpperBand = sumUpper / optInTimePeriod;
+    let cur_outRealMiddleBand = sumMiddle / optInTimePeriod;
+    let cur_outRealLowerBand = sumLower / optInTimePeriod;
     if (tempUpper <= tempLower) {
-      flatTotal = tempUpper * sp.optInTimePeriod;
-      if (Math.abs(sumUpper - flatTotal) + Math.abs(sumMiddle - flatTotal) + Math.abs(sumLower - flatTotal) <= 4e-12 * Math.abs(flatTotal)) {
+      const flatTotal = tempUpper * optInTimePeriod;
+      if (abs(sumUpper - flatTotal) + abs(sumMiddle - flatTotal) + abs(sumLower - flatTotal) <= 4e-12 * abs(flatTotal)) {
         cur_outRealUpperBand = tempUpper;
         cur_outRealMiddleBand = tempUpper;
         cur_outRealLowerBand = tempUpper;

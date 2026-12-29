@@ -111,92 +111,39 @@ export class RogerssatchellStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('ROGERSSATCHELL peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('ROGERSSATCHELL peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let o = 0;
-    let h = 0;
-    let l = 0;
-    let c = 0;
-    let p1 = 0;
-    let p2 = 0;
+    const peakTotal = sp.peakTotal;
+    const termRing_Idx = sp.termRing_Idx;
     let term = 0;
-    let windowTotal = 0;
-    let windowMagnitude = 0;
-    let j = 0;
-    let barsSinceRebuild = sp.barsSinceRebuild;
-    let cur_outReal = 0;
-    let peakTotal = sp.peakTotal;
-    let periodTotal = sp.periodTotal;
-    let termRing_Idx = sp.termRing_Idx;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    o = inOpen;
-    h = inHigh;
-    l = inLow;
-    c = inClose;
-    if (o > 0.0 && h > 0.0 && l > 0.0 && c > 0.0) {
-      p1 = Math.log(h / c) * Math.log(h / o);
-      p2 = Math.log(l / c) * Math.log(l / o);
-      term = p1 + p2;
-    } else {
-      term = 0.0;
+    if (open > 0.0 && high > 0.0 && low > 0.0 && close > 0.0) {
+      const log = Math.log;
+      term = log(high / close) * log(high / open) + log(low / close) * log(low / open);
     }
-    /* Add, publish, subtract: the slot written here was taken out of the
-     * sum at the end of the previous bar, and the advance lands on the
-     * oldest term, the one that leaves next.
-     */
-    pkSlot0 = termRing_Idx;
-    pkVal0 = term;
-    periodTotal += term;
-    windowTotal = periodTotal;
-    windowMagnitude = Math.abs(windowTotal);
-    peakTotal = (windowMagnitude > peakTotal) ? windowMagnitude : peakTotal;
-    termRing_Idx = termRing_Idx + 1;
-    if (termRing_Idx > sp.maxIdx_termRing) {
-      termRing_Idx = 0;
+    const periodTotal = sp.periodTotal + term;
+    let windowTotal = periodTotal;
+    const windowMagnitude = Math.abs(periodTotal);
+    const peakTotal2 = windowMagnitude > peakTotal ? windowMagnitude : peakTotal;
+    let termRing_Idx2 = termRing_Idx + 1;
+    if (termRing_Idx2 > sp.maxIdx_termRing) {
+      termRing_Idx2 = 0;
     }
-    periodTotal -= (termRing_Idx !== pkSlot0) ? sp.cb_termRing[termRing_Idx] : pkVal0;
-    /* A running sum carries rounding at the scale of the largest window it
-     * has held, so it is rebuilt as a fresh sum once it falls below 1e-6 of
-     * that peak, and at least every 32 windows. Compare against the peak,
-     * not the current sum: after a quiet stretch arrives the current sum
-     * can be nothing but that rounding, of either sign, where a fresh sum
-     * of an all-flat window is exactly 0.0.
-     *
-     * Compare magnitudes. A window holding a bar whose high or low sits
-     * inside its open and close can sum below zero, and a signed test
-     * would then rebuild on every bar for as long as it does.
-     *
-     * Sum oldest first, so the rebuilt value is the one a fresh pass over
-     * the bars gives.
-     */
-    barsSinceRebuild -= 1;
-    if (windowMagnitude < 1e-6 * peakTotal || barsSinceRebuild <= 0) {
+    if (windowMagnitude < 1e-6 * peakTotal2 || sp.barsSinceRebuild - 1 <= 0) {
       windowTotal = 0.0;
-      for (j = termRing_Idx; j < sp.optInTimePeriod; j += 1) {
-        windowTotal += (j !== pkSlot0) ? sp.cb_termRing[j] : pkVal0;
+      let j = 0;
+      for (j = termRing_Idx2; j < sp.optInTimePeriod; j += 1) {
+        windowTotal += j !== termRing_Idx ? sp.cb_termRing[j] : term;
       }
-      for (j = 0; j < termRing_Idx; j += 1) {
-        windowTotal += (j !== pkSlot0) ? sp.cb_termRing[j] : pkVal0;
+      for (j = 0; j < termRing_Idx2; j += 1) {
+        windowTotal += j !== termRing_Idx ? sp.cb_termRing[j] : term;
       }
-      periodTotal = windowTotal;
-      periodTotal -= (termRing_Idx !== pkSlot0) ? sp.cb_termRing[termRing_Idx] : pkVal0;
     }
-    /* Divide, then root, then scale. A sum at or below zero answers 0.0
-     * instead of reaching the root: only a bar whose high or low sits
-     * strictly inside its open and close can make a fresh sum negative,
-     * and the estimator is not defined on such a bar.
-     */
+    let cur_outReal = 0;
     if (windowTotal > 0.0) {
       cur_outReal = sp.sqrtA * Math.sqrt(windowTotal / sp.optInTimePeriod);
-    } else {
-      cur_outReal = 0.0;
     }
     return cur_outReal;
   }

@@ -113,72 +113,54 @@ export class FramaStream {
    *   finite.
    */
   peek(high: number, low: number): number {
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('FRAMA peek', !Number.isFinite(high) ? 'high' : 'low');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low)) {
+      throw nonFiniteBar('FRAMA peek', !finite(high) ? 'high' : 'low');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    let tmpHigh = 0;
-    let tmpLow = 0;
-    let hi1 = 0;
-    let lo1 = 0;
-    let hi2 = 0;
-    let lo2 = 0;
-    let r1 = 0;
-    let r2 = 0;
-    let r = 0;
-    let price = 0;
-    let alpha = 0;
-    let cur_outReal = 0;
     let preHigh = sp.preHigh;
     let preLow = sp.preLow;
     let prevFRAMA = sp.prevFRAMA;
-    tmpHigh = inHigh;
-    tmpLow = inLow;
-    price = (tmpHigh + tmpLow) / 2.0;
-    if (sp.slot_Idx === 0) {
-      preHigh = tmpHigh;
-      preLow = tmpLow;
+    const price = (high + low) / 2.0;
+    const slot_Idx = sp.slot_Idx;
+    if (slot_Idx === 0) {
+      preHigh = high;
+      preLow = low;
     } else {
-      if (tmpHigh > preHigh) {
-        preHigh = tmpHigh;
+      if (high > preHigh) {
+        preHigh = high;
       }
-      if (tmpLow < preLow) {
-        preLow = tmpLow;
+      if (low < preLow) {
+        preLow = low;
       }
     }
-    if (sp.slot_Idx === sp.lastSlot) {
+    let hi1 = 0;
+    let lo1 = 0;
+    if (slot_Idx === sp.lastSlot) {
       hi1 = preHigh;
       lo1 = preLow;
     } else {
-      hi1 = sp.cb_slot_sufHigh[sp.slot_Idx + 1];
+      hi1 = sp.cb_slot_sufHigh[slot_Idx + 1];
       if (preHigh > hi1) {
         hi1 = preHigh;
       }
-      lo1 = sp.cb_slot_sufLow[sp.slot_Idx + 1];
+      lo1 = sp.cb_slot_sufLow[slot_Idx + 1];
       if (preLow < lo1) {
         lo1 = preLow;
       }
     }
-    hi2 = sp.cb_slot_oldHigh[sp.slot_Idx];
-    lo2 = sp.cb_slot_oldLow[sp.slot_Idx];
-    r1 = hi1 - lo1;
-    r2 = hi2 - lo2;
-    r = ((hi1 > hi2) ? hi1 : hi2) - ((lo1 < lo2) ? lo1 : lo2);
-    /* R >= max(R1,R2) makes R1+R2 <= R exactly the alpha >= 1 clamp, so a
-     * clamped or flat bar returns the price with no transcendental. Keep the
-     * recursion as alpha*P + (1-alpha)*prev: a computed alpha of 1.0 then
-     * returns the price exactly too.
-     */
+    const hi2 = sp.cb_slot_oldHigh[slot_Idx];
+    const lo2 = sp.cb_slot_oldLow[slot_Idx];
+    const r1 = hi1 - lo1;
+    const r2 = hi2 - lo2;
+    const r = (hi1 > hi2 ? hi1 : hi2) - (lo1 < lo2 ? lo1 : lo2);
     if (r1 > 0.0 && r2 > 0.0 && r1 + r2 > r) {
-      alpha = Math.exp(sp.expScale * Math.log((r1 + r2) / r));
+      const alpha = Math.exp(sp.expScale * Math.log((r1 + r2) / r));
       prevFRAMA = fma(1.0 - alpha, prevFRAMA, alpha * price);
     } else {
       prevFRAMA = price;
     }
-    cur_outReal = prevFRAMA;
-    return cur_outReal;
+    return prevFRAMA;
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */

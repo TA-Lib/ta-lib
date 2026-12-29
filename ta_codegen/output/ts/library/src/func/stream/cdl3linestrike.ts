@@ -139,37 +139,24 @@ export class Cdl3linestrikeStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDL3LINESTRIKE peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDL3LINESTRIKE peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inClose = close;
-    let cur_outInteger = 0;
     const Near_rangeType = sp.cs_Near_rangeType;
     const Near_avgPeriod = sp.cs_Near_avgPeriod;
     const Near_factor = sp.cs_Near_factor;
-    if (((sp.lag3_inClose >= sp.lag3_inOpen) ? 1 : -1) === ((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) && /* three with same color */
-        ((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) &&
-        ((inClose >= inOpen) ? 1 : -1) === (-((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) | 0) && /* 4th opposite color */
-        sp.lag2_inOpen >= (sp.lag3_inOpen < sp.lag3_inClose ? sp.lag3_inOpen : sp.lag3_inClose) - ((Near_factor * (((Near_avgPeriod !== 0) ? (sp.NearPeriodTotal[3] / Near_avgPeriod) : ((Near_rangeType === 0) ? (Math.abs(sp.lag3_inClose - sp.lag3_inOpen)) : ((Near_rangeType === 1) ? (sp.lag3_inHigh - sp.lag3_inLow) : ((Near_rangeType === 2) ? ((sp.lag3_inHigh - (((sp.lag3_inClose) >= (sp.lag3_inOpen)) ? (sp.lag3_inClose) : (sp.lag3_inOpen))) + ((((sp.lag3_inClose) >= (sp.lag3_inOpen)) ? (sp.lag3_inOpen) : (sp.lag3_inClose)) - sp.lag3_inLow)) : 0.0)))) / ((Near_rangeType === 2) ? 2.0 : 1.0)))) && /* 2nd opens within/near 1st rb */
-        sp.lag2_inOpen <= (sp.lag3_inOpen > sp.lag3_inClose ? sp.lag3_inOpen : sp.lag3_inClose) + ((Near_factor * (((Near_avgPeriod !== 0) ? (sp.NearPeriodTotal[3] / Near_avgPeriod) : ((Near_rangeType === 0) ? (Math.abs(sp.lag3_inClose - sp.lag3_inOpen)) : ((Near_rangeType === 1) ? (sp.lag3_inHigh - sp.lag3_inLow) : ((Near_rangeType === 2) ? ((sp.lag3_inHigh - (((sp.lag3_inClose) >= (sp.lag3_inOpen)) ? (sp.lag3_inClose) : (sp.lag3_inOpen))) + ((((sp.lag3_inClose) >= (sp.lag3_inOpen)) ? (sp.lag3_inOpen) : (sp.lag3_inClose)) - sp.lag3_inLow)) : 0.0)))) / ((Near_rangeType === 2) ? 2.0 : 1.0)))) &&
-        sp.lag1_inOpen >= (sp.lag2_inOpen < sp.lag2_inClose ? sp.lag2_inOpen : sp.lag2_inClose) - ((Near_factor * (((Near_avgPeriod !== 0) ? (sp.NearPeriodTotal[2] / Near_avgPeriod) : ((Near_rangeType === 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((Near_rangeType === 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((Near_rangeType === 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((Near_rangeType === 2) ? 2.0 : 1.0)))) && /* 3rd opens within/near 2nd rb */
-        sp.lag1_inOpen <= (sp.lag2_inOpen > sp.lag2_inClose ? sp.lag2_inOpen : sp.lag2_inClose) + ((Near_factor * (((Near_avgPeriod !== 0) ? (sp.NearPeriodTotal[2] / Near_avgPeriod) : ((Near_rangeType === 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((Near_rangeType === 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((Near_rangeType === 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((Near_rangeType === 2) ? 2.0 : 1.0)))) &&
-        (((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === 1 &&  /* if three white */
-          sp.lag1_inClose > sp.lag2_inClose &&
-          sp.lag2_inClose > sp.lag3_inClose &&                    /* consecutive higher closes */
-          inOpen > sp.lag1_inClose &&                             /* 4th opens above prior close */
-          inClose < sp.lag3_inOpen ||                             /* 4th closes below 1st open */
-         ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === -1 && /* if three black */
-          sp.lag1_inClose < sp.lag2_inClose &&
-          sp.lag2_inClose < sp.lag3_inClose &&                    /* consecutive lower closes */
-          inOpen < sp.lag1_inClose &&                             /* 4th opens below prior close */
-          inClose > sp.lag3_inOpen))                              /* 4th closes above 1st open */
-    {
-      cur_outInteger = ((((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) * 100) | 0);
-    } else {
-      cur_outInteger = 0;
+    const lag2_inClose = sp.lag2_inClose;
+    const lag3_inClose = sp.lag3_inClose;
+    const lag2_inOpen = sp.lag2_inOpen;
+    const lag3_inOpen = sp.lag3_inOpen;
+    const test = lag2_inClose >= lag2_inOpen;
+    const term: number = test ? 1 : -1;
+    const test2 = lag3_inClose >= lag3_inOpen;
+    let cur_outInteger = 0;
+    if ((test2 ? 1 : -1) === term && term === (sp.lag1_inClose >= sp.lag1_inOpen ? 1 : -1) && (close >= open ? 1 : -1) === (-(sp.lag1_inClose >= sp.lag1_inOpen ? 1 : -1) | 0) && lag2_inOpen >= (lag3_inOpen < lag3_inClose ? lag3_inOpen : lag3_inClose) - Near_factor * ((Near_avgPeriod !== 0 ? sp.NearPeriodTotal[3] / Near_avgPeriod : Near_rangeType === 0 ? Math.abs(lag3_inClose - lag3_inOpen) : Near_rangeType === 1 ? sp.lag3_inHigh - sp.lag3_inLow : Near_rangeType === 2 ? sp.lag3_inHigh - (test2 ? lag3_inClose : lag3_inOpen) + ((test2 ? lag3_inOpen : lag3_inClose) - sp.lag3_inLow) : 0.0) / (Near_rangeType === 2 ? 2.0 : 1.0)) && lag2_inOpen <= (lag3_inOpen > lag3_inClose ? lag3_inOpen : lag3_inClose) + Near_factor * ((Near_avgPeriod !== 0 ? sp.NearPeriodTotal[3] / Near_avgPeriod : Near_rangeType === 0 ? Math.abs(lag3_inClose - lag3_inOpen) : Near_rangeType === 1 ? sp.lag3_inHigh - sp.lag3_inLow : Near_rangeType === 2 ? sp.lag3_inHigh - (test2 ? lag3_inClose : lag3_inOpen) + ((test2 ? lag3_inOpen : lag3_inClose) - sp.lag3_inLow) : 0.0) / (Near_rangeType === 2 ? 2.0 : 1.0)) && sp.lag1_inOpen >= (lag2_inOpen < lag2_inClose ? lag2_inOpen : lag2_inClose) - Near_factor * ((Near_avgPeriod !== 0 ? sp.NearPeriodTotal[2] / Near_avgPeriod : Near_rangeType === 0 ? Math.abs(lag2_inClose - lag2_inOpen) : Near_rangeType === 1 ? sp.lag2_inHigh - sp.lag2_inLow : Near_rangeType === 2 ? sp.lag2_inHigh - (test ? lag2_inClose : lag2_inOpen) + ((test ? lag2_inOpen : lag2_inClose) - sp.lag2_inLow) : 0.0) / (Near_rangeType === 2 ? 2.0 : 1.0)) && sp.lag1_inOpen <= (lag2_inOpen > lag2_inClose ? lag2_inOpen : lag2_inClose) + Near_factor * ((Near_avgPeriod !== 0 ? sp.NearPeriodTotal[2] / Near_avgPeriod : Near_rangeType === 0 ? Math.abs(lag2_inClose - lag2_inOpen) : Near_rangeType === 1 ? sp.lag2_inHigh - sp.lag2_inLow : Near_rangeType === 2 ? sp.lag2_inHigh - (test ? lag2_inClose : lag2_inOpen) + ((test ? lag2_inOpen : lag2_inClose) - sp.lag2_inLow) : 0.0) / (Near_rangeType === 2 ? 2.0 : 1.0)) && (((sp.lag1_inClose >= sp.lag1_inOpen ? 1 : -1) === 1 && sp.lag1_inClose > lag2_inClose && lag2_inClose > lag3_inClose && open > sp.lag1_inClose && close < lag3_inOpen) || ((sp.lag1_inClose >= sp.lag1_inOpen ? 1 : -1) === -1 && sp.lag1_inClose < lag2_inClose && lag2_inClose < lag3_inClose && open < sp.lag1_inClose && close > lag3_inOpen))) {
+      cur_outInteger = ((sp.lag1_inClose >= sp.lag1_inOpen ? 1 : -1) * 100) | 0;
     }
     return cur_outInteger;
   }

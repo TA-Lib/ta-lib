@@ -761,7 +761,7 @@ fn no_peek_rescan_asks_every_pass_for_the_bar_just_stored() {
     let select = regex::Regex::new(r"\b([ij]) ?& ?(?:sp(?:\.|->))?xMask\)*(?: as usize)?\)* !==? pkSlot").expect("a pattern");
     for lang in ["java", "csharp", "ts", "go", "rust", "c"] {
         for name in streaming_funcs() {
-            let text = section(&name, lang);
+            let text = backends::ts_peek::as_rendered(|| section(&name, lang));
             let found: std::collections::BTreeSet<_> = select.captures_iter(&text).map(|c| c[1].to_string()).collect();
             assert!(!found.contains("i"), "{lang} {name}");
             assert!(!name.eq_ignore_ascii_case("LINEARREG") || found.contains("j"), "{lang} {name}");

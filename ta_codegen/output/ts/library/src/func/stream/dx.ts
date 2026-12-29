@@ -108,67 +108,38 @@ export class DxStream {
    *   finite.
    */
   peek(high: number, low: number, close: number): number {
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('DX peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('DX peek', !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    let tempReal = 0;
-    let diffP = 0;
-    let diffM = 0;
-    let minusSel = 0;
-    let plusSel = 0;
-    let minusDM1 = 0;
-    let plusDM1 = 0;
-    let minusDI = 0;
-    let plusDI = 0;
+    const prevClose = sp.prevClose;
+    const prevMinusDM = sp.prevMinusDM;
+    const prevPlusDM = sp.prevPlusDM;
+    const prevTR = sp.prevTR;
+    const diffP = high - sp.prevHigh;
+    const diffM = sp.prevLow - low;
+    const invPeriod = sp.invPeriod;
+    const prevMinusDM2 = prevMinusDM - prevMinusDM * invPeriod + (diffM > 0.0 ? (diffM - diffP > 0.0 ? diffM : 0.0) : 0.0);
+    const prevPlusDM2 = prevPlusDM - prevPlusDM * invPeriod + (diffP > 0.0 ? (diffP - diffM > 0.0 ? diffP : 0.0) : 0.0);
+    let range_0 = high - low;
+    const abs = Math.abs;
+    const tmp_0 = abs(high - prevClose);
+    if (tmp_0 > range_0) {
+      range_0 = tmp_0;
+    }
+    const tmp_0_2 = abs(low - prevClose);
+    if (tmp_0_2 > range_0) {
+      range_0 = tmp_0_2;
+    }
+    const prevTR2 = prevTR - prevTR * invPeriod + range_0;
     let cur_outReal = 0;
-    let prevClose = sp.prevClose;
-    let prevHigh = sp.prevHigh;
-    let prevLow = sp.prevLow;
-    let prevMinusDM = sp.prevMinusDM;
-    let prevPlusDM = sp.prevPlusDM;
-    let prevTR = sp.prevTR;
-    /* Calculate the prevMinusDM and prevPlusDM */
-    tempReal = inHigh;
-    diffP = tempReal - prevHigh;
-    /* Plus Delta */
-    prevHigh = tempReal;
-    tempReal = inLow;
-    diffM = prevLow - tempReal;
-    /* Minus Delta */
-    prevLow = tempReal;
-    prevMinusDM -= prevMinusDM * sp.invPeriod;
-    prevPlusDM -= prevPlusDM * sp.invPeriod;
-    minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-    plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
-    minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-    plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-    prevMinusDM += minusDM1;
-    prevPlusDM += plusDM1;
-    /* Calculate the prevTR */
-    let _true_range_0 = 0;
-    let range_0 = prevHigh - prevLow;
-    let tmp_0 = Math.abs(prevHigh - prevClose);
-    if (tmp_0 > range_0) {
-      range_0 = tmp_0;
-    }
-    tmp_0 = Math.abs(prevLow - prevClose);
-    if (tmp_0 > range_0) {
-      range_0 = tmp_0;
-    }
-    _true_range_0 = range_0;
-    tempReal = _true_range_0;
-    prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
-    /* Calculate the DX. The value is rounded (see Wilder book). */
-    if (prevTR >= 2.2250738585072014e-308) {
-      minusDI = (100.0 * (prevMinusDM / prevTR));
-      plusDI = (100.0 * (prevPlusDM / prevTR));
-      /* This loop is just to accumulate the initial DX */
-      tempReal = minusDI + plusDI;
-      if (!((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001))) {
-        cur_outReal = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
+    if (prevTR2 >= 2.2250738585072014e-308) {
+      const minusDI = 100.0 * (prevMinusDM2 / prevTR2);
+      const plusDI = 100.0 * (prevPlusDM2 / prevTR2);
+      const tempReal = minusDI + plusDI;
+      if (!(-0.00000000000001 < tempReal && tempReal < 0.00000000000001)) {
+        cur_outReal = 100.0 * (abs(minusDI - plusDI) / tempReal);
       } else {
         cur_outReal = sp.lastOut_outReal;
       }

@@ -147,36 +147,27 @@ export class CdlseparatinglinesStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLSEPARATINGLINES peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDLSEPARATINGLINES peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let cur_outInteger = 0;
     const BodyLong_rangeType = sp.cs_BodyLong_rangeType;
     const BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
-    const BodyLong_factor = sp.cs_BodyLong_factor;
     const Equal_rangeType = sp.cs_Equal_rangeType;
     const Equal_avgPeriod = sp.cs_Equal_avgPeriod;
     const Equal_factor = sp.cs_Equal_factor;
     const ShadowVeryShort_rangeType = sp.cs_ShadowVeryShort_rangeType;
     const ShadowVeryShort_avgPeriod = sp.cs_ShadowVeryShort_avgPeriod;
     const ShadowVeryShort_factor = sp.cs_ShadowVeryShort_factor;
-    if (((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === (-((inClose >= inOpen) ? 1 : -1) | 0) && /* opposite candles */
-        inOpen <= sp.lag1_inOpen + ((Equal_factor * (((Equal_avgPeriod !== 0) ? (sp.EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((Equal_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((Equal_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((Equal_rangeType === 2) ? 2.0 : 1.0)))) && /* same open */
-        inOpen >= sp.lag1_inOpen - ((Equal_factor * (((Equal_avgPeriod !== 0) ? (sp.EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((Equal_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((Equal_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((Equal_rangeType === 2) ? 2.0 : 1.0)))) &&
-        Math.abs(inClose - inOpen) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (sp.BodyLongPeriodTotal / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyLong_rangeType === 1) ? (inHigh - inLow) : ((BodyLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* belt hold: long body */
-        (((inClose >= inOpen) ? 1 : -1) === 1 &&  /* with no lower shadow if bullish */
-          (((inClose >= inOpen) ? inOpen : inClose) - inLow) < ((ShadowVeryShort_factor * (((ShadowVeryShort_avgPeriod !== 0) ? (sp.ShadowVeryShortPeriodTotal / ShadowVeryShort_avgPeriod) : ((ShadowVeryShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (inHigh - inLow) : ((ShadowVeryShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowVeryShort_rangeType === 2) ? 2.0 : 1.0)))) ||
-         ((inClose >= inOpen) ? 1 : -1) === -1 && /* with no upper shadow if bearish */
-          (inHigh - ((inClose >= inOpen) ? inClose : inOpen)) < ((ShadowVeryShort_factor * (((ShadowVeryShort_avgPeriod !== 0) ? (sp.ShadowVeryShortPeriodTotal / ShadowVeryShort_avgPeriod) : ((ShadowVeryShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (inHigh - inLow) : ((ShadowVeryShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowVeryShort_rangeType === 2) ? 2.0 : 1.0))))))
-    {
-      cur_outInteger = ((((inClose >= inOpen) ? 1 : -1) * 100) | 0);
-    } else {
-      cur_outInteger = 0;
+    const test = close >= open;
+    const term: number = test ? 1 : -1;
+    const lag1_inClose = sp.lag1_inClose;
+    const lag1_inOpen = sp.lag1_inOpen;
+    const test2 = lag1_inClose >= lag1_inOpen;
+    let cur_outInteger = 0;
+    if ((test2 ? 1 : -1) === (-term | 0) && open <= lag1_inOpen + Equal_factor * ((Equal_avgPeriod !== 0 ? sp.EqualPeriodTotal / Equal_avgPeriod : Equal_rangeType === 0 ? Math.abs(lag1_inClose - lag1_inOpen) : Equal_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : Equal_rangeType === 2 ? sp.lag1_inHigh - (test2 ? lag1_inClose : lag1_inOpen) + ((test2 ? lag1_inOpen : lag1_inClose) - sp.lag1_inLow) : 0.0) / (Equal_rangeType === 2 ? 2.0 : 1.0)) && open >= lag1_inOpen - Equal_factor * ((Equal_avgPeriod !== 0 ? sp.EqualPeriodTotal / Equal_avgPeriod : Equal_rangeType === 0 ? Math.abs(lag1_inClose - lag1_inOpen) : Equal_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : Equal_rangeType === 2 ? sp.lag1_inHigh - (test2 ? lag1_inClose : lag1_inOpen) + ((test2 ? lag1_inOpen : lag1_inClose) - sp.lag1_inLow) : 0.0) / (Equal_rangeType === 2 ? 2.0 : 1.0)) && Math.abs(close - open) > sp.cs_BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal / BodyLong_avgPeriod : BodyLong_rangeType === 0 ? Math.abs(close - open) : BodyLong_rangeType === 1 ? high - low : BodyLong_rangeType === 2 ? high - (test ? close : open) + ((test ? open : close) - low) : 0.0) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && ((term === 1 && (test ? open : close) - low < ShadowVeryShort_factor * ((ShadowVeryShort_avgPeriod !== 0 ? sp.ShadowVeryShortPeriodTotal / ShadowVeryShort_avgPeriod : ShadowVeryShort_rangeType === 0 ? Math.abs(close - open) : ShadowVeryShort_rangeType === 1 ? high - low : ShadowVeryShort_rangeType === 2 ? high - (test ? close : open) + ((test ? open : close) - low) : 0.0) / (ShadowVeryShort_rangeType === 2 ? 2.0 : 1.0))) || (term === -1 && high - (test ? close : open) < ShadowVeryShort_factor * ((ShadowVeryShort_avgPeriod !== 0 ? sp.ShadowVeryShortPeriodTotal / ShadowVeryShort_avgPeriod : ShadowVeryShort_rangeType === 0 ? Math.abs(close - open) : ShadowVeryShort_rangeType === 1 ? high - low : ShadowVeryShort_rangeType === 2 ? high - (test ? close : open) + ((test ? open : close) - low) : 0.0) / (ShadowVeryShort_rangeType === 2 ? 2.0 : 1.0))))) {
+      cur_outInteger = (term * 100) | 0;
     }
     return cur_outInteger;
   }

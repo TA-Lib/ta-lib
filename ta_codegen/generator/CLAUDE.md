@@ -93,6 +93,7 @@ that names no indicator.
 | `backends/{c,rust,java,csharp,ts,go}_stream.rs` | The streaming emitters, each rendering the *same* backend-neutral analysis from `streaming.rs`. A new backend means writing only its emitter |
 | `backends/rust_doc.rs`, `csharp_doc.rs`, `ts_doc.rs`, `go_doc.rs` | Per-language rendering of each function's canonical `<name>.md` |
 | `backends/countdown.rs` | The stream handles that end early at a period of 1: one field counts down to the end of the index range and carries that flag |
+| `backends/ts_peek.rs` | Rewrites a TypeScript stream's `peek` in fewer bytes of bytecode, where V8 would not inline it as rendered. A test of what a stream's frames say reads them through `as_rendered` |
 | `backends/ir_cleanup.rs` | Backend-selected, length-preserving IR passes between the streaming decision and rendering |
 | `attributes` | The attribute keys (`levels`, ...): one row per key, and the canonical JSON form of a value |
 | `backends/abstract_rows.rs` | The backend-neutral `ta_abstract` row model, rendered by Rust, Java, C#, TS and Go, but deliberately not by C (below) |

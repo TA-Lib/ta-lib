@@ -144,116 +144,33 @@ export class VortexStream {
     if (out !== undefined && (typeof out !== 'object' || out === null)) {
       throw badSink('VORTEX peek', 'VortexOut');
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('VORTEX peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('VORTEX peek', !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let live = 0;
-    let curTR = 0;
-    let curVMP = 0;
-    let curVMM = 0;
-    let trueRange = 0;
-    let tempDouble = 0;
-    let tempLT = 0;
-    let tempHT = 0;
-    let tempCY = 0;
-    let cur_outMinusVI = 0;
-    let cur_outPlusVI = 0;
-    let nullRun = sp.nullRun;
-    let sTR = sp.sTR;
-    let sVMM = sp.sVMM;
-    let sVMP = sp.sVMP;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    let pkVal1 = 0;
-    let pkVal2 = 0;
-    pkSlot0 = sp.ringPos_trailingIdx;
-    pkVal0 = inHigh;
-    pkVal1 = inLow;
-    pkVal2 = inClose;
-    /* Add on today's terms. */
-    tempLT = inLow;
-    tempHT = inHigh;
-    tempCY = sp.lag1_inClose;
-    trueRange = tempHT - tempLT;
-    tempDouble = Math.abs(tempCY - tempHT);
+    const tempCY = sp.lag1_inClose;
+    let trueRange = high - low;
+    const abs = Math.abs;
+    const tempDouble = abs(tempCY - high);
     if (tempDouble > trueRange) {
       trueRange = tempDouble;
     }
-    tempDouble = Math.abs(tempCY - tempLT);
-    if (tempDouble > trueRange) {
-      trueRange = tempDouble;
+    const tempDouble2 = abs(tempCY - low);
+    if (tempDouble2 > trueRange) {
+      trueRange = tempDouble2;
     }
-    sTR += trueRange;
-    sVMP += Math.abs(inHigh - sp.lag1_inLow);
-    sVMM += Math.abs(inLow - sp.lag1_inHigh);
-    live = +(!(trueRange <= 0.0));
-    nullRun = (nullRun + 1) & (live - 1);
-    /* Once the whole window is flat, every TRUE-RANGE term in it is
-     * provably zero (nullRun counts exactly that), so sTR's only content
-     * is the running add/subtract's rounding residue -- purge it, and the
-     * exact division gate below recognizes the case with no absolute
-     * band. ONLY sTR: a zero true range (H == L == prevClose) does NOT
-     * zero that bar's vortex terms, which read the PREVIOUS bar's
-     * extremes -- a spread bar followed by a halt leaves |H - prevL| and
-     * |L - prevH| alive inside the window, and zeroing the numerator sums
-     * would poison both lines permanently (an unreachable negative -VI).
-     * ULTOSC can reseed all its totals because its predicate covers both
-     * of its per-bar terms; VORTEX's covers only the denominator's.
-     */
-    if (nullRun >= sp.optInTimePeriod) {
+    let sTR = sp.sTR + trueRange;
+    const sVMP = sp.sVMP + abs(high - sp.lag1_inLow);
+    const sVMM = sp.sVMM + abs(low - sp.lag1_inHigh);
+    if (((sp.nullRun + 1) & (+(!(trueRange <= 0.0)) - 1)) >= sp.optInTimePeriod) {
       sTR = 0.0;
     }
-    /* Record the current window sums, then retire the trailing bar's
-     * terms so the sums are ready for the next iteration.
-     */
-    curTR = sTR;
-    curVMP = sVMP;
-    curVMM = sVMM;
-    tempLT = ((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0) !== pkSlot0) ? sp.ring_trailingIdx_inLow[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0)] : pkVal1;
-    tempHT = ((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0) !== pkSlot0) ? sp.ring_trailingIdx_inHigh[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0)] : pkVal0;
-    tempCY = ((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) | 0) !== pkSlot0) ? sp.ring_trailingIdx_inClose[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) | 0)] : pkVal2;
-    trueRange = tempHT - tempLT;
-    tempDouble = Math.abs(tempCY - tempHT);
-    if (tempDouble > trueRange) {
-      trueRange = tempDouble;
-    }
-    tempDouble = Math.abs(tempCY - tempLT);
-    if (tempDouble > trueRange) {
-      trueRange = tempDouble;
-    }
-    sTR -= trueRange;
-    sVMP -= Math.abs((((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0) !== pkSlot0) ? sp.ring_trailingIdx_inHigh[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0)] : pkVal0) - (((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) | 0) !== pkSlot0) ? sp.ring_trailingIdx_inLow[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) | 0)] : pkVal1));
-    sVMM -= Math.abs((((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0) !== pkSlot0) ? sp.ring_trailingIdx_inLow[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0)] : pkVal1) - (((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) | 0) !== pkSlot0) ? sp.ring_trailingIdx_inHigh[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) | 0)] : pkVal0));
-    /* Last operation is to write the outputs. Must be done after the
-     * trailing bar has been fully consumed: the caller is allowed to pass
-     * an output buffer aliasing any input, and the trailing reads above
-     * touch bars trailingIdx-1 == outIdx and trailingIdx == outIdx+1 --
-     * an emit-first order would have clobbered them (ULTOSC's own rule;
-     * ACCBANDS' multi-output form).
-     *
-     * Zero-denominator gate, on the DENOMINATOR itself and exact: the
-     * flat-run reseed above removes the running sums' residue, so
-     * `curTR > 0.0` is a precise test -- ULTOSC gates its divisions the
-     * same way after the same reseed. The flat-bar count alone is only a
-     * proxy for sTR == 0 in exact arithmetic: floating-point absorption
-     * can zero the running sum while the window still holds a live term
-     * (a large spread swallows a 1-ULP one; the later subtract leaves
-     * exactly 0.0 with nullRun far below n), and an ungated division
-     * then emits NaN/Inf, which VORTEX does not declare. An absolute
-     * TA_IS_ZERO band is no better: it zeroes legitimate ratios on any
-     * instrument quoted below 1e-14, and the QUOTE-UNIT/SCALE gate
-     * rejects it (VORTEX is homogeneous of degree 0).
-     */
-    if (curTR > 0.0) {
-      cur_outPlusVI = curVMP / curTR;
-      cur_outMinusVI = curVMM / curTR;
-    } else {
-      cur_outPlusVI = 0.0;
-      cur_outMinusVI = 0.0;
+    let cur_outMinusVI = 0;
+    let cur_outPlusVI = 0;
+    if (sTR > 0.0) {
+      cur_outPlusVI = sVMP / sTR;
+      cur_outMinusVI = sVMM / sTR;
     }
     if (out === undefined) {
       out = new VortexOut();

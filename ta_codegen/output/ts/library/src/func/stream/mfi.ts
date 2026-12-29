@@ -112,54 +112,27 @@ export class MfiStream {
    *   finite.
    */
   peek(high: number, low: number, close: number, volume: number): number {
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close) || !Number.isFinite(volume)) {
-      throw nonFiniteBar('MFI peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : !Number.isFinite(close) ? 'close' : 'volume');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low) || !finite(close) || !finite(volume)) {
+      throw nonFiniteBar('MFI peek', !finite(high) ? 'high' : !finite(low) ? 'low' : !finite(close) ? 'close' : 'volume');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    const inVolume = volume;
-    let tempValue1 = 0;
-    let tempValue2 = 0;
-    let tempValue3 = 0;
-    let moneyFlow = 0;
-    let posFlow = 0;
-    let negFlow = 0;
-    let posClamped = 0;
-    let cur_outReal = 0;
-    let negSumMF = sp.negSumMF;
-    let nullRun = sp.nullRun;
-    let posSumMF = sp.posSumMF;
-    let prevValue = sp.prevValue;
-    posSumMF -= sp.cb_mflow_positive[sp.mflow_Idx];
-    negSumMF -= sp.cb_mflow_negative[sp.mflow_Idx];
-    tempValue1 = (inHigh + inLow + inClose) / 3.0;
-    tempValue2 = tempValue1 - prevValue;
-    /* Dead-zone scaled to the two typical prices being compared (issue #107).
-     * Captured before prevValue/tempValue1 are repurposed below.
-     */
-    tempValue3 = Math.abs(tempValue1) + Math.abs(prevValue);
-    tempValue1 *= inVolume;
-    moneyFlow = (Math.abs(tempValue2) <= 0.00000000000001 * (tempValue3)) ? 0.0 : tempValue1;
-    posFlow = (tempValue2 < 0.0) ? 0.0 : moneyFlow;
-    negFlow = (tempValue2 < 0.0) ? moneyFlow : 0.0;
-    posSumMF += posFlow;
-    negSumMF += negFlow;
-    nullRun = (moneyFlow === 0.0) ? nullRun + 1 : 0;
-    if (nullRun >= sp.optInTimePeriod) {
-      nullRun = sp.optInTimePeriod;
+    const prevValue = sp.prevValue;
+    const tempValue1 = (high + low + close) / 3.0;
+    const tempValue2 = tempValue1 - prevValue;
+    const abs = Math.abs;
+    const moneyFlow: number = abs(tempValue2) <= 0.00000000000001 * (abs(tempValue1) + abs(prevValue)) ? 0.0 : tempValue1 * volume;
+    let posSumMF = sp.posSumMF - sp.cb_mflow_positive[sp.mflow_Idx] + (tempValue2 < 0.0 ? 0.0 : moneyFlow);
+    let negSumMF = sp.negSumMF - sp.cb_mflow_negative[sp.mflow_Idx] + (tempValue2 < 0.0 ? moneyFlow : 0.0);
+    let nullRun = moneyFlow === 0.0 ? sp.nullRun + 1 : 0;
+    const optInTimePeriod = sp.optInTimePeriod;
+    if (nullRun >= optInTimePeriod) {
+      nullRun = optInTimePeriod;
       posSumMF = 0.0;
       negSumMF = 0.0;
     }
-    tempValue1 = posSumMF + negSumMF;
-    posClamped = (posSumMF < 0.0) ? 0.0 : ((posSumMF > tempValue1) ? tempValue1 : posSumMF);
-    if (tempValue1 <= 0.0) {
-      cur_outReal = (nullRun >= sp.optInTimePeriod) ? 50.0 : 0.0;
-    } else {
-      cur_outReal = 100.0 * (posClamped / tempValue1);
-    }
-    return cur_outReal;
+    const tempValue1_2 = posSumMF + negSumMF;
+    return tempValue1_2 <= 0.0 ? (nullRun >= optInTimePeriod ? 50.0 : 0.0) : 100.0 * ((posSumMF < 0.0 ? 0.0 : posSumMF > tempValue1_2 ? tempValue1_2 : posSumMF) / tempValue1_2);
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */

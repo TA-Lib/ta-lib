@@ -108,165 +108,35 @@ export class SarStream {
    *   finite.
    */
   peek(high: number, low: number): number {
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('SAR peek', !Number.isFinite(high) ? 'high' : 'low');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low)) {
+      throw nonFiniteBar('SAR peek', !finite(high) ? 'high' : 'low');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    let prevHigh = 0;
-    let prevLow = 0;
-    let af = sp.af;
-    let cur_outReal = 0;
-    let ep = sp.ep;
-    let isLong = sp.isLong;
-    let newHigh = sp.newHigh;
-    let newLow = sp.newLow;
+    const ep = sp.ep;
+    const newHigh = sp.newHigh;
+    const newLow = sp.newLow;
     let sar = sp.sar;
-    prevLow = newLow;
-    prevHigh = newHigh;
-    newLow = inLow;
-    newHigh = inHigh;
-    if (isLong === 1) {
-      /* Switch to short if the low penetrates the SAR value. */
-      if (newLow <= sar) {
-        /* Switch and Overide the SAR with the ep */
+    if (sp.isLong === 1) {
+      if (low <= sar) {
         sar = ep;
-        /* Make sure the overide SAR is within
-         * yesterday's and today's range.
-         */
-        if (sar < prevHigh) {
-          sar = prevHigh;
-        }
-        if (sar < newHigh) {
+        if (ep < newHigh) {
           sar = newHigh;
         }
-        /* Output the overide SAR */
-        cur_outReal = sar;
-        /* Adjust af and ep */
-        af = sp.optInAcceleration;
-        ep = newLow;
-        /* Calculate the new SAR */
-        {
-          const _a: number = af, _b: number = ep - sar, _c: number = sar;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          sar = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        if (sar < high) {
+          sar = high;
         }
-        /* Make sure the new SAR is within
-         * yesterday's and today's range.
-         */
-      } else {
-        /* No switch */
-        /* Output the SAR (was calculated in the previous iteration) */
-        cur_outReal = sar;
-        /* Adjust af and ep. */
-        if (newHigh > ep) {
-          ep = newHigh;
-          af += sp.optInAcceleration;
-          if (af > sp.optInMaximum) {
-            af = sp.optInMaximum;
-          }
-        }
-        /* Calculate the new SAR */
-        {
-          const _a: number = af, _b: number = ep - sar, _c: number = sar;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          sar = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
-        /* Make sure the new SAR is within
-         * yesterday's and today's range.
-         */
       }
-    /* Switch to long if the high penetrates the SAR value. */
-    } else if (newHigh >= sar) {
-      /* Switch and Overide the SAR with the ep */
+    } else if (high >= sar) {
       sar = ep;
-      /* Make sure the overide SAR is within
-       * yesterday's and today's range.
-       */
-      if (sar > prevLow) {
-        sar = prevLow;
-      }
-      if (sar > newLow) {
+      if (ep > newLow) {
         sar = newLow;
       }
-      /* Output the overide SAR */
-      cur_outReal = sar;
-      /* Adjust af and ep */
-      af = sp.optInAcceleration;
-      ep = newHigh;
-      /* Calculate the new SAR */
-      {
-        const _a: number = af, _b: number = ep - sar, _c: number = sar;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        sar = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      if (sar > low) {
+        sar = low;
       }
-      /* Make sure the new SAR is within
-       * yesterday's and today's range.
-       */
-    } else {
-      /* No switch */
-      /* Output the SAR (was calculated in the previous iteration) */
-      cur_outReal = sar;
-      /* Adjust af and ep. */
-      if (newLow < ep) {
-        ep = newLow;
-        af += sp.optInAcceleration;
-        if (af > sp.optInMaximum) {
-          af = sp.optInMaximum;
-        }
-      }
-      /* Calculate the new SAR */
-      {
-        const _a: number = af, _b: number = ep - sar, _c: number = sar;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        sar = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      /* Make sure the new SAR is within
-       * yesterday's and today's range.
-       */
     }
-    return cur_outReal;
+    return sar;
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */

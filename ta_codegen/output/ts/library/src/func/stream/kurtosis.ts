@@ -131,174 +131,129 @@ export class KurtosisStream {
       throw nonFiniteBar('KURTOSIS peek', 'real');
     }
     const sp = this;
-    const inReal = real;
-    let tempReal = 0;
-    let dev = 0;
-    let dev2 = 0;
-    let residue = 0;
-    let residueSq = 0;
-    let moment2 = 0;
-    let moment4 = 0;
-    let sampleVar = 0;
-    let varSquared = 0;
-    let kurt = 0;
-    let windowStart = 0;
-    let barsSinceReseed = sp.barsSinceReseed;
-    let cur_outReal = 0;
-    let j = 0;
     let peak2 = sp.peak2;
     let peak4 = sp.peak4;
     let shift = sp.shift;
-    let total1 = sp.total1;
-    let total2 = sp.total2;
-    let total3 = sp.total3;
-    let total4 = sp.total4;
-    let trailingIdx = sp.trailingIdx;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    pkSlot0 = sp.i & sp.xMask;
-    pkVal0 = inReal;
-    dev = pkVal0 - shift;
-    dev2 = dev * dev;
-    total1 += dev;
-    total2 += dev2;
-    total3 += dev2 * dev;
-    total4 += dev2 * dev2;
+    const i = sp.i;
+    const xMask = sp.xMask;
+    const pkSlot0 = i & xMask;
+    let dev = real - shift;
+    let dev2 = dev * dev;
+    let total1 = sp.total1 + dev;
+    let total2 = sp.total2 + dev2;
+    let total3 = sp.total3 + dev2 * dev;
+    let total4 = sp.total4 + dev2 * dev2;
     if (total2 > peak2) {
       peak2 = total2;
     }
     if (total4 > peak4) {
       peak4 = total4;
     }
-    residue = total1 * sp.invPeriod;
-    residueSq = residue * residue;
-    moment2 = total2 - sp.dPeriod * residueSq;
-    let _fma0: number;
-    {
-      const _a: number = 6.0 * residueSq, _b: number = total2, _c: number = total4 - 4.0 * residue * total3;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma0 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    moment4 = _fma0 - 3.0 * sp.dPeriod * residueSq * residueSq;
-    /* Rebuild once either central moment falls below 1% of the largest
-     * shifted sum of its power held since the last rebuild. That catches a
-     * shift several sigma stale, where the expansion above cancels as
-     * (u/sigma)^4, and a series decaying back onto the shift or an outlier
-     * leaving the window, which leave current sums made mostly of rounding
-     * that scales with the peaks.
-     */
-    barsSinceReseed -= 1;
-    if (moment2 < 0.01 * peak2 || moment4 < 0.01 * peak4 || barsSinceReseed <= 0) {
-      windowStart = sp.i - sp.nbInitialElementNeeded;
-      tempReal = 0.0;
-      for (j = windowStart; j <= sp.i; j += 1) {
-        tempReal += ((j & sp.xMask) !== pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0;
+    const invPeriod = sp.invPeriod;
+    let residue = total1 * invPeriod;
+    let residueSq = residue * residue;
+    const dPeriod = sp.dPeriod;
+    let moment2 = total2 - dPeriod * residueSq;
+    const _a: number = 6.0 * residueSq;
+    const _c: number = total4 - 4.0 * residue * total3;
+    const _p = _a * total2;
+    const _t = 134217729 * _a;
+    const _ah = _t - (_t - _a);
+    const _al = _a - _ah;
+    const _t2 = 134217729 * total2;
+    const _bh = _t2 - (_t2 - total2);
+    const _bl = total2 - _bh;
+    const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
+    const _th = _c + _p;
+    const _z = _th - _c;
+    const _tl = _c - (_th - _z) + (_p - _z);
+    const _v = _tl + _pl;
+    const _v2 = _v + _v;
+    const term = 2 ** 1000;
+    const _w = _a * _a + total2 * total2 + _c * _c < term && _p * _p > 2 ** -1000;
+    const term2 = 3.0 * dPeriod;
+    let moment4 = (_w && (_pl === 0 || _v === 0) ? _th : _w && _v2 !== _th + _v2 - _th ? _th + _v : _a === 0 || total2 === 0 ? _p + _c : fmaSlow(_a, total2, _c, _th, _tl, _pl)) - term2 * residueSq * residueSq;
+    if (moment2 < 0.01 * peak2 || moment4 < 0.01 * peak4 || sp.barsSinceReseed - 1 <= 0) {
+      const windowStart = i - sp.nbInitialElementNeeded;
+      let tempReal = 0;
+      let j = 0;
+      for (j = windowStart; j <= i; j += 1) {
+        const term3 = j & xMask;
+        tempReal += term3 !== pkSlot0 ? sp.x_inReal[term3] : real;
       }
-      shift = tempReal * sp.invPeriod;
+      shift = tempReal * invPeriod;
       total1 = 0.0;
       total2 = 0.0;
       total3 = 0.0;
       total4 = 0.0;
-      for (j = windowStart; j <= sp.i; j += 1) {
-        dev = (((j & sp.xMask) !== pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0) - shift;
+      for (j = windowStart; j <= i; j += 1) {
+        const term4 = j & xMask;
+        dev = (term4 !== pkSlot0 ? sp.x_inReal[term4] : real) - shift;
         dev2 = dev * dev;
         total1 += dev;
         total2 += dev2;
         total3 += dev2 * dev;
         total4 += dev2 * dev2;
       }
-      residue = total1 * sp.invPeriod;
+      residue = total1 * invPeriod;
       residueSq = residue * residue;
-      moment2 = total2 - sp.dPeriod * residueSq;
-      let _fma1: number;
-      {
-        const _a: number = 6.0 * residueSq, _b: number = total2, _c: number = total4 - 4.0 * residue * total3;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        _fma1 = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      moment4 = _fma1 - 3.0 * sp.dPeriod * residueSq * residueSq;
-      /* The left-to-right sum misses the mean by many ulps at a long
-       * period, and a window whose spread is under that miss would fire a
-       * trigger again on every bar. The residue just measured is the
-       * miss: adding it back lands within about an ulp of the mean, where
-       * a flat window's deviations are exactly 0.
-       */
+      moment2 = total2 - dPeriod * residueSq;
+      const _a2: number = 6.0 * residueSq;
+      const _c2: number = total4 - 4.0 * residue * total3;
+      const _p2 = _a2 * total2;
+      const _t3 = 134217729 * _a2;
+      const _ah2 = _t3 - (_t3 - _a2);
+      const _al2 = _a2 - _ah2;
+      const _t4 = 134217729 * total2;
+      const _bh2 = _t4 - (_t4 - total2);
+      const _bl2 = total2 - _bh2;
+      const _pl2 = _ah2 * _bh2 - _p2 + _ah2 * _bl2 + _al2 * _bh2 + _al2 * _bl2;
+      const _th2 = _c2 + _p2;
+      const _z2 = _th2 - _c2;
+      const _tl2 = _c2 - (_th2 - _z2) + (_p2 - _z2);
+      const _v3 = _tl2 + _pl2;
+      const _v2_2 = _v3 + _v3;
+      const _w2 = _a2 * _a2 + total2 * total2 + _c2 * _c2 < term && _p2 * _p2 > 2 ** -1000;
+      moment4 = (_w2 && (_pl2 === 0 || _v3 === 0) ? _th2 : _w2 && _v2_2 !== _th2 + _v2_2 - _th2 ? _th2 + _v3 : _a2 === 0 || total2 === 0 ? _p2 + _c2 : fmaSlow(_a2, total2, _c2, _th2, _tl2, _pl2)) - term2 * residueSq * residueSq;
       if (moment2 < 0.01 * total2 || moment4 < 0.01 * total4) {
         shift += residue;
         total1 = 0.0;
         total2 = 0.0;
         total3 = 0.0;
         total4 = 0.0;
-        for (j = windowStart; j <= sp.i; j += 1) {
-          dev = (((j & sp.xMask) !== pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0) - shift;
+        for (j = windowStart; j <= i; j += 1) {
+          const term5 = j & xMask;
+          dev = (term5 !== pkSlot0 ? sp.x_inReal[term5] : real) - shift;
           dev2 = dev * dev;
           total1 += dev;
           total2 += dev2;
           total3 += dev2 * dev;
           total4 += dev2 * dev2;
         }
-        residue = total1 * sp.invPeriod;
+        residue = total1 * invPeriod;
         residueSq = residue * residue;
-        moment2 = total2 - sp.dPeriod * residueSq;
-        let _fma2: number;
-        {
-          const _a: number = 6.0 * residueSq, _b: number = total2, _c: number = total4 - 4.0 * residue * total3;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          _fma2 = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
-        moment4 = _fma2 - 3.0 * sp.dPeriod * residueSq * residueSq;
+        moment2 = total2 - dPeriod * residueSq;
+        const _a3: number = 6.0 * residueSq;
+        const _c3: number = total4 - 4.0 * residue * total3;
+        const _p3 = _a3 * total2;
+        const _t5 = 134217729 * _a3;
+        const _ah3 = _t5 - (_t5 - _a3);
+        const _al3 = _a3 - _ah3;
+        const _t6 = 134217729 * total2;
+        const _bh3 = _t6 - (_t6 - total2);
+        const _bl3 = total2 - _bh3;
+        const _pl3 = _ah3 * _bh3 - _p3 + _ah3 * _bl3 + _al3 * _bh3 + _al3 * _bl3;
+        const _th3 = _c3 + _p3;
+        const _z3 = _th3 - _c3;
+        const _tl3 = _c3 - (_th3 - _z3) + (_p3 - _z3);
+        const _v4 = _tl3 + _pl3;
+        const _v2_3 = _v4 + _v4;
+        const _w3 = _a3 * _a3 + total2 * total2 + _c3 * _c3 < term && _p3 * _p3 > 2 ** -1000;
+        moment4 = (_w3 && (_pl3 === 0 || _v4 === 0) ? _th3 : _w3 && _v2_3 !== _th3 + _v2_3 - _th3 ? _th3 + _v4 : _a3 === 0 || total2 === 0 ? _p3 + _c3 : fmaSlow(_a3, total2, _c3, _th3, _tl3, _pl3)) - term2 * residueSq * residueSq;
       }
     }
-    /* No spread, no kurtosis: 0 would assert normality and -1.2 uniformity.
-     * A flat window reaches here with every deviation exactly 0, so this is
-     * 0/0 and IEEE answers NaN without a branch. A guard with an absolute
-     * epsilon would be a cliff at a price level, not a noise floor (#243).
-     */
-    sampleVar = moment2 / (sp.dPeriod - 1.0);
-    varSquared = sampleVar * sampleVar;
-    kurt = sp.coefA * (moment4 / varSquared) - sp.coefB;
-    /* inReal and outReal may be the same buffer: read the trailing value
-     * before the output write.
-     */
-    dev = (((trailingIdx & sp.xMask) !== pkSlot0) ? sp.x_inReal[trailingIdx & sp.xMask] : pkVal0) - shift;
-    dev2 = dev * dev;
-    total1 -= dev;
-    total2 -= dev2;
-    total3 -= dev2 * dev;
-    total4 -= dev2 * dev2;
-    trailingIdx += 1;
-    cur_outReal = kurt;
-    return cur_outReal;
+    const sampleVar = moment2 / (dPeriod - 1.0);
+    return sp.coefA * (moment4 / (sampleVar * sampleVar)) - sp.coefB;
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */

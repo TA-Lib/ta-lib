@@ -122,46 +122,27 @@ export class CdltasukigapStream {
    *   finite.
    */
   peek(open: number, high: number, low: number, close: number): number {
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLTASUKIGAP peek', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CDLTASUKIGAP peek', !finite(open) ? 'open' : !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inOpen = open;
-    const inClose = close;
-    let cur_outInteger = 0;
     const Near_rangeType = sp.cs_Near_rangeType;
     const Near_avgPeriod = sp.cs_Near_avgPeriod;
     const Near_factor = sp.cs_Near_factor;
-    if (((sp.lag1_inOpen < sp.lag1_inClose ? sp.lag1_inOpen : sp.lag1_inClose) > (sp.lag2_inOpen > sp.lag2_inClose ? sp.lag2_inOpen : sp.lag2_inClose)) && /* upside gap */
-        ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === 1 && /* 1st: white */
-        ((inClose >= inOpen) ? 1 : -1) === -1)                  /* 2nd: black */
-    {
-      if (inOpen < sp.lag1_inClose &&
-          inOpen > sp.lag1_inOpen &&  /* that opens within the white rb */
-          inClose < sp.lag1_inOpen && /* and closes under the white rb */
-          inClose > (sp.lag2_inClose > sp.lag2_inOpen ? sp.lag2_inClose : sp.lag2_inOpen) && /* inside the gap */
-          Math.abs(Math.abs(sp.lag1_inClose - sp.lag1_inOpen) - Math.abs(inClose - inOpen)) < ((Near_factor * (((Near_avgPeriod !== 0) ? (sp.NearPeriodTotal / Near_avgPeriod) : ((Near_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((Near_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((Near_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((Near_rangeType === 2) ? 2.0 : 1.0))))) /* size of 2 rb near the same */
-      {
-        cur_outInteger = ((((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) * 100) | 0);
-      } else {
-        cur_outInteger = 0;
+    const lag1_inClose = sp.lag1_inClose;
+    const lag1_inOpen = sp.lag1_inOpen;
+    const lag2_inClose = sp.lag2_inClose;
+    const lag2_inOpen = sp.lag2_inOpen;
+    let cur_outInteger = 0;
+    if ((lag1_inOpen < lag1_inClose ? lag1_inOpen : lag1_inClose) > (lag2_inOpen > lag2_inClose ? lag2_inOpen : lag2_inClose) && (lag1_inClose >= lag1_inOpen ? 1 : -1) === 1 && (close >= open ? 1 : -1) === -1) {
+      if (open < lag1_inClose && open > lag1_inOpen && close < lag1_inOpen && close > (lag2_inClose > lag2_inOpen ? lag2_inClose : lag2_inOpen) && Math.abs(Math.abs(lag1_inClose - lag1_inOpen) - Math.abs(close - open)) < Near_factor * ((Near_avgPeriod !== 0 ? sp.NearPeriodTotal / Near_avgPeriod : Near_rangeType === 0 ? Math.abs(lag1_inClose - lag1_inOpen) : Near_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : Near_rangeType === 2 ? sp.lag1_inHigh - (lag1_inClose >= lag1_inOpen ? lag1_inClose : lag1_inOpen) + ((lag1_inClose >= lag1_inOpen ? lag1_inOpen : lag1_inClose) - sp.lag1_inLow) : 0.0) / (Near_rangeType === 2 ? 2.0 : 1.0))) {
+        cur_outInteger = ((lag1_inClose >= lag1_inOpen ? 1 : -1) * 100) | 0;
       }
-    } else if (((sp.lag1_inOpen > sp.lag1_inClose ? sp.lag1_inOpen : sp.lag1_inClose) < (sp.lag2_inOpen < sp.lag2_inClose ? sp.lag2_inOpen : sp.lag2_inClose)) && /* downside gap */
-        ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === -1 && /* 1st: black */
-        ((inClose >= inOpen) ? 1 : -1) === 1)                    /* 2nd: white */
-    {
-      if (inOpen < sp.lag1_inOpen &&
-          inOpen > sp.lag1_inClose && /* that opens within the black rb */
-          inClose > sp.lag1_inOpen && /* and closes above the black rb */
-          inClose < (sp.lag2_inClose < sp.lag2_inOpen ? sp.lag2_inClose : sp.lag2_inOpen) && /* inside the gap */
-          Math.abs(Math.abs(sp.lag1_inClose - sp.lag1_inOpen) - Math.abs(inClose - inOpen)) < ((Near_factor * (((Near_avgPeriod !== 0) ? (sp.NearPeriodTotal / Near_avgPeriod) : ((Near_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((Near_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((Near_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((Near_rangeType === 2) ? 2.0 : 1.0))))) /* size of 2 rb near the same */
-      {
-        cur_outInteger = ((((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) * 100) | 0);
-      } else {
-        cur_outInteger = 0;
+    } else if ((lag1_inOpen > lag1_inClose ? lag1_inOpen : lag1_inClose) < (lag2_inOpen < lag2_inClose ? lag2_inOpen : lag2_inClose) && (lag1_inClose >= lag1_inOpen ? 1 : -1) === -1 && (close >= open ? 1 : -1) === 1) {
+      if (open < lag1_inOpen && open > lag1_inClose && close > lag1_inOpen && close < (lag2_inClose < lag2_inOpen ? lag2_inClose : lag2_inOpen) && Math.abs(Math.abs(lag1_inClose - lag1_inOpen) - Math.abs(close - open)) < Near_factor * ((Near_avgPeriod !== 0 ? sp.NearPeriodTotal / Near_avgPeriod : Near_rangeType === 0 ? Math.abs(lag1_inClose - lag1_inOpen) : Near_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : Near_rangeType === 2 ? sp.lag1_inHigh - (lag1_inClose >= lag1_inOpen ? lag1_inClose : lag1_inOpen) + ((lag1_inClose >= lag1_inOpen ? lag1_inOpen : lag1_inClose) - sp.lag1_inLow) : 0.0) / (Near_rangeType === 2 ? 2.0 : 1.0))) {
+        cur_outInteger = ((lag1_inClose >= lag1_inOpen ? 1 : -1) * 100) | 0;
       }
-    } else {
-      cur_outInteger = 0;
     }
     return cur_outInteger;
   }

@@ -135,62 +135,40 @@ export class CeStream {
     if (out !== undefined && (typeof out !== 'object' || out === null)) {
       throw badSink('CE peek', 'CeOut');
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CE peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('CE peek', !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    let val2 = 0;
-    let val3 = 0;
-    let greatest = 0;
-    let tempCY = 0;
-    let tempLT = 0;
-    let tempHT = 0;
-    let tempReal = 0;
-    let highest = 0;
-    let lowest = 0;
-    let band = 0;
-    let cur_outRealLong = 0;
-    let cur_outRealShort = 0;
-    let hhBuf_Idx = sp.hhBuf_Idx;
-    let hhPre = sp.hhPre;
-    let llPre = sp.llPre;
-    let prevATR = sp.prevATR;
-    tempLT = inLow;
-    tempHT = inHigh;
-    tempCY = sp.lag1_inClose;
-    greatest = tempHT - tempLT;
-    /* val1 */
-    val2 = Math.abs(tempCY - tempHT);
+    const hhBuf_Idx = sp.hhBuf_Idx;
+    const hhPre = sp.hhPre;
+    const llPre = sp.llPre;
+    const tempCY = sp.lag1_inClose;
+    let greatest = high - low;
+    const abs = Math.abs;
+    const val2 = abs(tempCY - high);
     if (val2 > greatest) {
       greatest = val2;
     }
-    val3 = Math.abs(tempCY - tempLT);
+    const val3 = abs(tempCY - low);
     if (val3 > greatest) {
       greatest = val3;
     }
-    prevATR = fma(sp.wBeta, prevATR, sp.wAlpha * greatest);
-    /* Keep this shape: the prefix extreme selected in a local, the
-     * block-start override after it, one store. A store made only when the
-     * bar sets a new extreme, or the override ahead of the select, compiles
-     * to a data-dependent branch in the stream step, where the prefix lives
-     * in the handle.
-     */
-    highest = hhPre;
-    lowest = llPre;
-    if (tempHT > highest) {
-      highest = tempHT;
+    const prevATR = fma(sp.wBeta, sp.prevATR, sp.wAlpha * greatest);
+    let highest = hhPre;
+    let lowest = llPre;
+    if (high > hhPre) {
+      highest = high;
     }
-    if (tempLT < lowest) {
-      lowest = tempLT;
+    if (low < llPre) {
+      lowest = low;
     }
     if (hhBuf_Idx === 0) {
-      highest = tempHT;
-      lowest = tempLT;
+      highest = high;
+      lowest = low;
     }
     if (hhBuf_Idx < sp.lastP) {
-      tempReal = sp.cb_hhBuf[hhBuf_Idx + 1];
+      let tempReal = sp.cb_hhBuf[hhBuf_Idx + 1];
       if (tempReal > highest) {
         highest = tempReal;
       }
@@ -199,9 +177,9 @@ export class CeStream {
         lowest = tempReal;
       }
     }
-    band = sp.optInMultiplier * prevATR;
-    cur_outRealLong = highest - band;
-    cur_outRealShort = lowest + band;
+    const band = sp.optInMultiplier * prevATR;
+    const cur_outRealLong = highest - band;
+    const cur_outRealShort = lowest + band;
     if (out === undefined) {
       out = new CeOut();
     }

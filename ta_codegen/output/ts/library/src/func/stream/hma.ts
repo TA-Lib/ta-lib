@@ -163,146 +163,92 @@ export class HmaStream {
       throw nonFiniteBar('HMA peek', 'real');
     }
     const sp = this;
-    const inReal = real;
-    let cur_outReal = 0;
-    if (sp.optInTimePeriod === 1) {
-      cur_outReal = inReal;
-      return cur_outReal;
+    const optInTimePeriod = sp.optInTimePeriod;
+    if (optInTimePeriod === 1) {
+      return real;
     }
-    if (sp.optInTimePeriod === 2 || sp.optInTimePeriod === 3) {
-      let tempReal = 0;
-      let fullOut = 0;
-      let jFull = 0;
-      let tempReal2 = 0;
-      let rw = 0;
-      let barsUntilAnchorFull = sp.barsUntilAnchorFull;
+    let cur_outReal = 0;
+    if (optInTimePeriod === 2 || optInTimePeriod === 3) {
       let periodSubFull = sp.periodSubFull;
       let periodSumFull = sp.periodSumFull;
-      let trailingFull = sp.trailingFull;
-      let pkSlot0 = -1;
-      let pkVal0 = 0;
-      let pkIdx0 = 0;
-      pkSlot0 = sp.winPos_jFull;
-      pkVal0 = inReal;
-      tempReal = inReal;
-      barsUntilAnchorFull -= 1;
-      if (barsUntilAnchorFull <= 0) {
+      const pkSlot0 = sp.winPos_jFull;
+      if (sp.barsUntilAnchorFull - 1 <= 0) {
         periodSubFull = 0.0;
         periodSumFull = 0.0;
-        rw = 1.0;
+        let rw = 1.0;
+        let jFull = 0;
         for (jFull = sp.lookbackFull; jFull >= 0; jFull -= 1) {
-          pkIdx0 = (sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull;
-          tempReal2 = (pkIdx0 !== pkSlot0) ? sp.win_jFull_inReal[pkIdx0] : pkVal0;
+          const winCap_jFull = sp.winCap_jFull;
+          const term = pkSlot0 + winCap_jFull - jFull;
+          const pkIdx0 = term >= winCap_jFull ? term - winCap_jFull : term;
+          const tempReal2 = pkIdx0 !== pkSlot0 ? sp.win_jFull_inReal[pkIdx0] : real;
           periodSubFull += tempReal2;
           periodSumFull += tempReal2 * rw;
           rw += 1;
         }
       } else {
-        periodSumFull -= periodSubFull - tempReal * sp.optInTimePeriod;
-        periodSubFull += tempReal - trailingFull;
+        periodSumFull -= periodSubFull - real * optInTimePeriod;
       }
-      fullOut = periodSumFull / sp.dividerFull;
-      cur_outReal = 2.0 * tempReal - fullOut;
+      cur_outReal = 2.0 * real - periodSumFull / sp.dividerFull;
     } else {
-      let tempReal = 0;
-      let fullOut = 0;
-      let halfOut = 0;
-      let diffReal = 0;
-      let jFull = 0;
-      let jHalf = 0;
-      let q = 0;
-      let ringWalk = 0;
-      let tempReal2 = 0;
-      let windowSum = 0;
-      let rw = 0;
-      let barsUntilAnchorFull = sp.barsUntilAnchorFull;
-      let barsUntilAnchorHalf = sp.barsUntilAnchorHalf;
-      let barsUntilAnchorSqrt = sp.barsUntilAnchorSqrt;
-      let dRing_Idx = sp.dRing_Idx;
-      let periodSubFull = sp.periodSubFull;
-      let periodSubSqrt = sp.periodSubSqrt;
-      let periodSumFull = sp.periodSumFull;
+      let periodSumFull2 = sp.periodSumFull;
       let periodSumHalf = sp.periodSumHalf;
       let periodSumSqrt = sp.periodSumSqrt;
-      let subHalf = sp.subHalf;
-      let pkSlot0 = -1;
-      let pkVal0 = 0;
-      let pkSlot1 = -1;
-      let pkVal1 = 0;
-      let pkIdx0 = 0;
-      let pkIdx1 = 0;
-      pkSlot0 = sp.winPos_jFull;
-      pkVal0 = inReal;
-      pkSlot1 = sp.winPos_jHalf;
-      pkVal1 = inReal;
-      tempReal = inReal;
-      tempReal2 = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull];
-      barsUntilAnchorFull -= 1;
-      if (barsUntilAnchorFull <= 0) {
-        /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
-         * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
-         */
-        windowSum = 0.0;
-        rw = 1.0;
-        for (jFull = sp.lookbackFull; jFull >= 0; jFull -= 1) {
-          pkIdx0 = (sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull;
-          tempReal2 = (pkIdx0 !== pkSlot0) ? sp.win_jFull_inReal[pkIdx0] : pkVal0;
-          windowSum += tempReal2 * rw;
-          rw += 1;
+      const pkSlot0_2 = sp.winPos_jFull;
+      const pkSlot1 = sp.winPos_jHalf;
+      let windowSum = 0;
+      if (sp.barsUntilAnchorFull - 1 <= 0) {
+        let rw2 = 1.0;
+        let jFull2 = 0;
+        for (jFull2 = sp.lookbackFull; jFull2 >= 0; jFull2 -= 1) {
+          const winCap_jFull2 = sp.winCap_jFull;
+          const term2 = pkSlot0_2 + winCap_jFull2 - jFull2;
+          const pkIdx0_2 = term2 >= winCap_jFull2 ? term2 - winCap_jFull2 : term2;
+          const tempReal2_2 = pkIdx0_2 !== pkSlot0_2 ? sp.win_jFull_inReal[pkIdx0_2] : real;
+          windowSum += tempReal2_2 * rw2;
+          rw2 += 1;
         }
       } else {
-        /* Each stage steps its total itself and divides a copy: a C# stream
-         * reloads a total it divides after this branch, and a stepped copy
-         * lengthens the open loop's chain.
-         */
-        periodSumFull -= periodSubFull - tempReal * sp.optInTimePeriod;
-        windowSum = periodSumFull;
-        periodSubFull += tempReal - tempReal2;
+        periodSumFull2 -= sp.periodSubFull - real * optInTimePeriod;
+        windowSum = periodSumFull2;
       }
-      fullOut = windowSum / sp.dividerFull;
-      tempReal2 = sp.ring_trailingIdxHalf_inReal[sp.ringPos_trailingIdxHalf];
-      barsUntilAnchorHalf -= 1;
-      if (barsUntilAnchorHalf <= 0) {
+      const fullOut = windowSum / sp.dividerFull;
+      let tempReal2_3 = 0;
+      if (sp.barsUntilAnchorHalf - 1 <= 0) {
         windowSum = 0.0;
-        rw = 1.0;
+        let rw2 = 1.0;
+        let jHalf = 0;
         for (jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1) {
-          pkIdx1 = (sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf) ? sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf : sp.winPos_jHalf + sp.winCap_jHalf - jHalf;
-          tempReal2 = (pkIdx1 !== pkSlot1) ? sp.win_jHalf_inReal[pkIdx1] : pkVal1;
-          windowSum += tempReal2 * rw;
-          rw += 1;
+          const winCap_jHalf = sp.winCap_jHalf;
+          const term3 = pkSlot1 + winCap_jHalf - jHalf;
+          const pkIdx1 = term3 >= winCap_jHalf ? term3 - winCap_jHalf : term3;
+          tempReal2_3 = pkIdx1 !== pkSlot1 ? sp.win_jHalf_inReal[pkIdx1] : real;
+          windowSum += tempReal2_3 * rw2;
+          rw2 += 1;
         }
       } else {
-        periodSumHalf -= subHalf - tempReal * sp.halfPeriod;
+        periodSumHalf -= sp.subHalf - real * sp.halfPeriod;
         windowSum = periodSumHalf;
-        subHalf += tempReal - tempReal2;
       }
-      halfOut = windowSum / sp.dividerHalf;
-      diffReal = 2.0 * halfOut - fullOut;
-      /* The outer WMA consumes a DERIVED series that is never
-       * materialised, so its rescan walks the de-lag ring: the slots after
-       * dRing_Idx (which holds the departing value) and diffReal are the
-       * whole window. Oldest first, weight counting up from 1 -- the
-       * priming order above.
-       */
-      barsUntilAnchorSqrt -= 1;
-      if (barsUntilAnchorSqrt <= 0) {
+      const diffReal = 2.0 * (windowSum / sp.dividerHalf) - fullOut;
+      if (sp.barsUntilAnchorSqrt - 1 <= 0) {
         windowSum = 0.0;
-        rw = 1.0;
-        ringWalk = dRing_Idx;
+        let ringWalk = sp.dRing_Idx;
+        let q = 0;
+        let rw2 = 1.0;
         for (q = 1; q < sp.ringSize; q += 1) {
           ringWalk += 1;
           if (ringWalk >= sp.ringSize) {
             ringWalk = 0;
           }
-          tempReal2 = sp.cb_dRing[ringWalk];
-          windowSum += tempReal2 * rw;
-          rw += 1;
+          tempReal2_3 = sp.cb_dRing[ringWalk];
+          windowSum += tempReal2_3 * rw2;
+          rw2 += 1;
         }
         windowSum += diffReal * sp.sqrtPeriod;
       } else {
-        periodSumSqrt -= periodSubSqrt - diffReal * sp.sqrtPeriod;
+        periodSumSqrt -= sp.periodSubSqrt - diffReal * sp.sqrtPeriod;
         windowSum = periodSumSqrt;
-        periodSubSqrt += diffReal - sp.cb_dRing[dRing_Idx];
       }
       cur_outReal = windowSum / sp.dividerSqrt;
     }

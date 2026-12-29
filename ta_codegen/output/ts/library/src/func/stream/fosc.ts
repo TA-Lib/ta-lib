@@ -121,51 +121,40 @@ export class FoscStream {
       throw nonFiniteBar('FOSC peek', 'real');
     }
     const sp = this;
-    const inReal = real;
-    let m = 0;
-    let b = 0;
-    let closeValue = 0;
-    let windowStart = 0;
-    let tempValue1 = 0;
-    let tempValue2 = 0;
-    let weightedTrailing = 0;
-    let SumXY = sp.SumXY;
-    let SumY = sp.SumY;
-    let barsSinceReseed = sp.barsSinceReseed;
-    let cur_outReal = 0;
-    let j = 0;
-    let sumAbs = sp.sumAbs;
-    let trailingValue = sp.trailingValue;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    pkSlot0 = sp.today & sp.xMask;
-    pkVal0 = inReal;
-    weightedTrailing = sp.optInTimePeriod * trailingValue;
-    SumXY = SumXY + SumY - weightedTrailing;
-    SumY = SumY - trailingValue + ((((sp.today - 1) & sp.xMask) !== pkSlot0) ? sp.x_inReal[(sp.today - 1) & sp.xMask] : pkVal0);
-    sumAbs = sumAbs - Math.abs(trailingValue) + Math.abs((((sp.today - 1) & sp.xMask) !== pkSlot0) ? sp.x_inReal[(sp.today - 1) & sp.xMask] : pkVal0);
-    barsSinceReseed -= 1;
-    if (barsSinceReseed <= 0 || Math.abs(weightedTrailing) > 100.0 * sumAbs) {
-      windowStart = sp.today - sp.lookbackTotal;
-      SumY = 0;
+    const SumY = sp.SumY;
+    const trailingValue = sp.trailingValue;
+    const today = sp.today;
+    const xMask = sp.xMask;
+    const pkSlot0 = today & xMask;
+    const optInTimePeriod = sp.optInTimePeriod;
+    const weightedTrailing = optInTimePeriod * trailingValue;
+    let SumXY = sp.SumXY + SumY - weightedTrailing;
+    const term = (today - 1) & xMask;
+    const term2 = term !== pkSlot0 ? sp.x_inReal[term] : real;
+    let SumY2 = SumY - trailingValue + term2;
+    const abs = Math.abs;
+    let sumAbs = sp.sumAbs - abs(trailingValue) + abs(term2);
+    if (sp.barsSinceReseed - 1 <= 0 || abs(weightedTrailing) > 100.0 * sumAbs) {
+      const windowStart = today - sp.lookbackTotal;
+      SumY2 = 0;
       SumXY = 0;
       sumAbs = 0;
-      tempValue2 = (sp.optInTimePeriod - 1);
-      for (j = windowStart; j < sp.today; j += 1) {
-        tempValue1 = ((j & sp.xMask) !== pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0;
-        SumY += tempValue1;
+      let tempValue2 = optInTimePeriod - 1;
+      let j = 0;
+      for (j = windowStart; j < today; j += 1) {
+        const term3 = j & xMask;
+        const tempValue1 = term3 !== pkSlot0 ? sp.x_inReal[term3] : real;
+        SumY2 += tempValue1;
         SumXY += tempValue2 * tempValue1;
-        sumAbs += Math.abs(tempValue1);
+        sumAbs += abs(tempValue1);
         tempValue2 -= 1.0;
       }
     }
-    m = (sp.optInTimePeriod * SumXY - sp.SumX * SumY) / sp.Divisor;
-    b = (SumY - m * sp.SumX) / sp.optInTimePeriod;
-    closeValue = pkVal0;
-    if (closeValue !== 0.0) {
-      cur_outReal = 100.0 * (closeValue - (fma(m, sp.optInTimePeriod, b))) / closeValue;
-    } else {
-      cur_outReal = 0.0;
+    const SumX = sp.SumX;
+    const m = (optInTimePeriod * SumXY - SumX * SumY2) / sp.Divisor;
+    let cur_outReal = 0;
+    if (real !== 0.0) {
+      cur_outReal = 100.0 * (real - fma(m, optInTimePeriod, (SumY2 - m * SumX) / optInTimePeriod)) / real;
     }
     return cur_outReal;
   }

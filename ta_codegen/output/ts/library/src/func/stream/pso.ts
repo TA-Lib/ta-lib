@@ -127,86 +127,64 @@ export class PsoStream {
    *   finite.
    */
   peek(high: number, low: number, close: number): number {
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('PSO peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('PSO peek', !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let tmp = 0;
-    let fastK = 0;
-    let nsk = 0;
-    let cur_outReal = 0;
-    let ema1 = sp.ema1;
-    let ema2 = sp.ema2;
     let highest = sp.highest;
     let highestIdx = sp.highestIdx;
-    let i = 0;
     let lowest = sp.lowest;
     let lowestIdx = sp.lowestIdx;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    let pkVal1 = 0;
-    let pkVal2 = 0;
-    pkSlot0 = sp.today & sp.xMask;
-    pkVal0 = inHigh;
-    pkVal1 = inLow;
-    pkVal2 = inClose;
-    /* Set the lowest low */
-    tmp = pkVal1;
-    if (lowestIdx < sp.trailingIdx) {
-      lowestIdx = sp.trailingIdx;
-      lowest = ((lowestIdx & sp.xMask) !== pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
-      i = lowestIdx;
-      while (++i < sp.today) {
-        tmp = sp.x_inLow[i & sp.xMask];
+    const xMask = sp.xMask;
+    const today = sp.today;
+    const pkSlot0 = today & xMask;
+    const trailingIdx = sp.trailingIdx;
+    if (lowestIdx < trailingIdx) {
+      lowestIdx = trailingIdx;
+      const term = trailingIdx & xMask;
+      lowest = term !== pkSlot0 ? sp.x_inLow[term] : low;
+      let i = trailingIdx;
+      while (++i < today) {
+        const tmp = sp.x_inLow[i & xMask];
         if (tmp < lowest) {
           lowestIdx = i;
           lowest = tmp;
         }
       }
-      if (i <= sp.today) {
-        tmp = pkVal1;
-        if (tmp < lowest) {
-          lowest = tmp;
+      if (i <= today) {
+        if (low < lowest) {
+          lowest = low;
         }
       }
-    } else if (tmp <= lowest) {
-      lowest = tmp;
+    } else if (low <= lowest) {
+      lowest = low;
     }
-    /* Set the highest high */
-    tmp = pkVal0;
-    if (highestIdx < sp.trailingIdx) {
-      highestIdx = sp.trailingIdx;
-      highest = ((highestIdx & sp.xMask) !== pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
-      i = highestIdx;
-      while (++i < sp.today) {
-        tmp = sp.x_inHigh[i & sp.xMask];
-        if (tmp > highest) {
+    if (highestIdx < trailingIdx) {
+      highestIdx = trailingIdx;
+      const term2 = trailingIdx & xMask;
+      highest = term2 !== pkSlot0 ? sp.x_inHigh[term2] : high;
+      let i = trailingIdx;
+      while (++i < today) {
+        const tmp2 = sp.x_inHigh[i & xMask];
+        if (tmp2 > highest) {
           highestIdx = i;
-          highest = tmp;
+          highest = tmp2;
         }
       }
-      if (i <= sp.today) {
-        tmp = pkVal0;
-        if (tmp > highest) {
-          highest = tmp;
+      if (i <= today) {
+        if (high > highest) {
+          highest = high;
         }
       }
-    } else if (tmp >= highest) {
-      highest = tmp;
+    } else if (high >= highest) {
+      highest = high;
     }
-    if (!(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest)))) {
-      fastK = (pkVal2 - lowest) / (highest - lowest) * 100.0;
-    } else {
-      fastK = 50.0;
-    }
-    nsk = 0.1 * (fastK - 50.0);
-    ema1 = fma(sp.emaBeta, ema1, sp.emaK * nsk);
-    ema2 = fma(sp.emaBeta, ema2, sp.emaK * ema1);
-    cur_outReal = Math.tanh(0.5 * ema2);
-    return cur_outReal;
+    const abs = Math.abs;
+    const emaK = sp.emaK;
+    const emaBeta = sp.emaBeta;
+    const term3 = highest - lowest;
+    return Math.tanh(0.5 * fma(emaBeta, sp.ema2, emaK * fma(emaBeta, sp.ema1, emaK * (0.1 * ((!(abs(term3) <= 0.00000000000001 * (abs(highest) + abs(lowest))) ? (close - lowest) / term3 * 100.0 : 50.0) - 50.0)))));
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */

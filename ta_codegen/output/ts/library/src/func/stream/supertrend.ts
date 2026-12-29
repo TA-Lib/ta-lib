@@ -129,77 +129,44 @@ export class SupertrendStream {
     if (out !== undefined && (typeof out !== 'object' || out === null)) {
       throw badSink('SUPERTREND peek', 'SupertrendOut');
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('SUPERTREND peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBar('SUPERTREND peek', !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let val2 = 0;
-    let val3 = 0;
-    let greatest = 0;
-    let tempCY = 0;
-    let tempLT = 0;
-    let tempHT = 0;
-    let medianPrice = 0;
-    let band = 0;
-    let basicUpper = 0;
-    let basicLower = 0;
-    let closeToday = 0;
-    let cur_outSupertrend = 0;
-    let cur_outTrend = 0;
     let finalLower = sp.finalLower;
     let finalUpper = sp.finalUpper;
     let isUptrend = sp.isUptrend;
-    let prevATR = sp.prevATR;
-    tempLT = inLow;
-    tempHT = inHigh;
-    tempCY = sp.lag1_inClose;
-    greatest = tempHT - tempLT;
-    /* val1 */
-    val2 = Math.abs(tempCY - tempHT);
+    const tempCY = sp.lag1_inClose;
+    let greatest = high - low;
+    const abs = Math.abs;
+    const val2 = abs(tempCY - high);
     if (val2 > greatest) {
       greatest = val2;
     }
-    val3 = Math.abs(tempCY - tempLT);
+    const val3 = abs(tempCY - low);
     if (val3 > greatest) {
       greatest = val3;
     }
-    prevATR = fma(sp.wBeta, prevATR, sp.wAlpha * greatest);
-    medianPrice = (tempHT + tempLT) / 2.0;
-    band = sp.optInMultiplier * prevATR;
-    basicUpper = medianPrice + band;
-    basicLower = medianPrice - band;
-    /* Each band ratchets toward price and is released only by a close on its
-     * far side. Nothing keeps the two ordered -- each is released by its own
-     * condition, so the lower one can end up above the upper one -- and where
-     * that happens a flip puts the emitted band on the far side of the close.
-     * The line is therefore NOT monotone within a trend, and the flag does not
-     * always say which side of the line price is on; both read as invariants
-     * and neither is one.
-     */
+    const medianPrice = (high + low) / 2.0;
+    const band = sp.optInMultiplier * fma(sp.wBeta, sp.prevATR, sp.wAlpha * greatest);
+    const basicUpper = medianPrice + band;
+    const basicLower = medianPrice - band;
     if (basicUpper < finalUpper || sp.prevClose > finalUpper) {
       finalUpper = basicUpper;
     }
     if (basicLower > finalLower || sp.prevClose < finalLower) {
       finalLower = basicLower;
     }
-    closeToday = inClose;
-    /* The trend is carried in its own variable rather than recovered by
-     * comparing the previous output against the previous bands. The two
-     * carried bands do coincide on some bars -- always on a bar with no true
-     * range, and on some of them at a multiplier of zero -- and there that
-     * comparison cannot tell them apart, so it would silently lose the
-     * hysteresis on exactly the flat input a corpus of real prices lacks.
-     */
     if (isUptrend !== 0) {
-      if (closeToday < finalLower) {
+      if (close < finalLower) {
         isUptrend = 0;
       }
-    } else if (closeToday > finalUpper) {
+    } else if (close > finalUpper) {
       isUptrend = 1;
     }
+    let cur_outSupertrend = 0;
+    let cur_outTrend = 0;
     if (isUptrend !== 0) {
       cur_outSupertrend = finalLower;
       cur_outTrend = 1;

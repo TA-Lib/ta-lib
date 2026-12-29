@@ -1242,7 +1242,7 @@ fn an_ordered_step_is_picked_without_a_branch() {
     assert!(rust.lines().filter(|l| l.contains("select_unpredictable(")).all(|l| l.matches("prevOBV").count() == 2 && !l.contains(" - ")), "Rust:\n{rust}");
     let java = backends::java::generate(&func, &enums, registry, helpers);
     let csharp = backends::csharp::generate(&func, &enums, registry, helpers);
-    let ts = backends::ts::generate(&func, &enums, registry, helpers);
+    let ts = backends::ts_peek::as_rendered(|| backends::ts::generate(&func, &enums, registry, helpers));
     let update = csharp.lines().find(|l| l.contains("sp.prevOBV = sp.prevOBV + Pick(MaskLt(")).unwrap_or_else(|| panic!("C#:\n{csharp}"));
     assert!(update.contains(") - Pick(MaskLt("), "C#: outside a loop the two picks run side by side:\n{update}");
     for (lang, src, pick, tiers) in [("Java", &java, "prevOBV + (Double.longBitsToDouble(", 4), ("C#", &csharp, "prevOBV + Pick(MaskLt(", 4), ("TS", &ts, "prevOBV + orderStepPick[+(", 3)] {

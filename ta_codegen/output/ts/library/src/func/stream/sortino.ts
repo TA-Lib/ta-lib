@@ -132,133 +132,62 @@ export class SortinoStream {
       throw nonFiniteBar('SORTINO peek', 'real');
     }
     const sp = this;
-    const inReal = real;
-    let windowTotal = 0;
-    let windowDown = 0;
-    let windowAbs = 0;
-    let price = 0;
-    let trailingPrevPrice = 0;
-    let windowPrevPrice = 0;
-    let ret = 0;
-    let dev = 0;
-    let excess = 0;
-    let ratio = 0;
-    let windowBelow = 0;
-    let windowAbove = 0;
-    let absTotal = sp.absTotal;
-    let barsSinceReseed = sp.barsSinceReseed;
-    let cur_outReal = 0;
     let downTotal = sp.downTotal;
-    let j = 0;
     let nbAbove = sp.nbAbove;
     let nbBelow = sp.nbBelow;
-    let peakAbs = sp.peakAbs;
-    let peakDown = sp.peakDown;
-    let periodTotal = sp.periodTotal;
-    let prevPrice = sp.prevPrice;
-    let trailingIdx = sp.trailingIdx;
-    let windowStart = 0;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    pkSlot0 = sp.i & sp.xMask;
-    pkVal0 = inReal;
-    price = pkVal0;
-    ret = 0.0;
+    const peakAbs = sp.peakAbs;
+    const peakDown = sp.peakDown;
+    const prevPrice = sp.prevPrice;
+    const i = sp.i;
+    const xMask = sp.xMask;
+    const pkSlot0 = i & xMask;
+    let ret = 0.0;
     if (prevPrice !== 0.0) {
-      ret = (price - prevPrice) / prevPrice;
+      ret = (real - prevPrice) / prevPrice;
     }
-    periodTotal += ret;
-    absTotal += Math.abs(ret);
-    dev = ret - sp.optInMAR;
+    const periodTotal = sp.periodTotal + ret;
+    const abs = Math.abs;
+    const absTotal = sp.absTotal + abs(ret);
+    const optInMAR = sp.optInMAR;
+    const dev = ret - optInMAR;
     if (dev < 0.0) {
       downTotal += dev * dev;
       nbBelow += 1;
     } else {
       nbAbove += +(dev > 0.0);
     }
-    peakDown = (downTotal > peakDown) ? downTotal : peakDown;
-    peakAbs = (absTotal > peakAbs) ? absTotal : peakAbs;
-    windowTotal = periodTotal;
-    windowDown = downTotal;
-    windowAbs = absTotal;
-    windowBelow = nbBelow;
-    windowAbove = nbAbove;
-    /* inReal and outReal may be the same buffer, and the trailing prices
-     * sit in slots the output reaches: every read of the window happens
-     * before this bar's write.
-     */
-    trailingPrevPrice = ((trailingIdx & sp.xMask) !== pkSlot0) ? sp.x_inReal[trailingIdx & sp.xMask] : pkVal0;
-    trailingIdx += 1;
-    price = ((trailingIdx & sp.xMask) !== pkSlot0) ? sp.x_inReal[trailingIdx & sp.xMask] : pkVal0;
-    ret = 0.0;
-    if (trailingPrevPrice !== 0.0) {
-      ret = (price - trailingPrevPrice) / trailingPrevPrice;
-    }
-    periodTotal -= ret;
-    absTotal -= Math.abs(ret);
-    dev = ret - sp.optInMAR;
-    if (dev < 0.0) {
-      downTotal -= dev * dev;
-      nbBelow -= 1;
-    } else if (dev > 0.0) {
-      nbAbove -= 1;
-    }
-    /* Rebuild when the downside sum, or the sum of absolute returns, has
-     * shrunk below 1% of the largest one held since the last rebuild, or at
-     * least every 32 windows. The rounding a running sum carries scales
-     * with that peak, so once a large return leaves, the mean or the
-     * divisor can be all rounding.
-     */
-    barsSinceReseed -= 1;
-    if (windowDown < 0.01 * peakDown || windowAbs < 0.01 * peakAbs || barsSinceReseed <= 0) {
-      windowStart = sp.i - sp.optInTimePeriod + 1;
-      windowPrevPrice = (((windowStart - 1) & sp.xMask) !== pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0;
+    let windowTotal = periodTotal;
+    let windowDown = downTotal;
+    if (downTotal < 0.01 * (downTotal > peakDown ? downTotal : peakDown) || absTotal < 0.01 * (absTotal > peakAbs ? absTotal : peakAbs) || sp.barsSinceReseed - 1 <= 0) {
+      const windowStart = i - sp.optInTimePeriod + 1;
+      const term = (windowStart - 1) & xMask;
+      let windowPrevPrice = term !== pkSlot0 ? sp.x_inReal[term] : real;
       windowTotal = 0.0;
       windowDown = 0.0;
-      windowAbs = 0.0;
-      for (j = windowStart; j <= sp.i; j += 1) {
-        price = ((j & sp.xMask) !== pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0;
-        ret = 0.0;
+      let windowAbs = 0.0;
+      let j = 0;
+      for (j = windowStart; j <= i; j += 1) {
+        const term2 = j & xMask;
+        const price = term2 !== pkSlot0 ? sp.x_inReal[term2] : real;
+        let ret2 = 0.0;
         if (windowPrevPrice !== 0.0) {
-          ret = (price - windowPrevPrice) / windowPrevPrice;
+          ret2 = (price - windowPrevPrice) / windowPrevPrice;
         }
         windowPrevPrice = price;
-        windowTotal += ret;
-        windowAbs += Math.abs(ret);
-        dev = ret - sp.optInMAR;
-        if (dev < 0.0) {
-          windowDown += dev * dev;
+        windowTotal += ret2;
+        windowAbs += abs(ret2);
+        const dev2 = ret2 - optInMAR;
+        if (dev2 < 0.0) {
+          windowDown += dev2 * dev2;
         }
       }
-      /* Re-remove the trailing return so the carried state matches the
-       * path without a rebuild; the counts never drift.
-       */
-      price = ((windowStart & sp.xMask) !== pkSlot0) ? sp.x_inReal[windowStart & sp.xMask] : pkVal0;
-      ret = 0.0;
-      if (((((windowStart - 1) & sp.xMask) !== pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0) !== 0.0) {
-        ret = (price - ((((windowStart - 1) & sp.xMask) !== pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0)) / ((((windowStart - 1) & sp.xMask) !== pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0);
-      }
-      downTotal = windowDown;
-      dev = ret - sp.optInMAR;
-      if (dev < 0.0) {
-        downTotal -= dev * dev;
-      }
     }
-    /* No downside is the plain quotient (ruled on #572): the mean excess
-     * is then positive exactly when some return beats the MAR, giving
-     * +Inf, and zero when every return equals it, giving NaN. The count
-     * stands in for the mean so rounding cannot flip either case.
-     * Annualize the per-bar ratio last, so an annualization of 1 is that
-     * ratio bit for bit.
-     */
-    excess = windowTotal * sp.invPeriod - sp.optInMAR;
-    if (windowBelow === 0) {
+    let excess = windowTotal * sp.invPeriod - optInMAR;
+    if (nbBelow === 0) {
       windowDown = 0.0;
-      excess = windowAbove;
+      excess = nbAbove;
     }
-    ratio = excess / Math.sqrt(windowDown * sp.invPeriod);
-    cur_outReal = sp.sqrtAnnual * ratio;
-    return cur_outReal;
+    return sp.sqrtAnnual * (excess / Math.sqrt(windowDown * sp.invPeriod));
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */

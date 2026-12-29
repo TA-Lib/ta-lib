@@ -128,141 +128,85 @@ export class CorrelStream {
    *   finite.
    */
   peek(real0: number, real1: number): number {
-    if (!Number.isFinite(real0) || !Number.isFinite(real1)) {
-      throw nonFiniteBar('CORREL peek', !Number.isFinite(real0) ? 'real0' : 'real1');
+    const finite = Number.isFinite;
+    if (!finite(real0) || !finite(real1)) {
+      throw nonFiniteBar('CORREL peek', !finite(real0) ? 'real0' : 'real1');
     }
     const sp = this;
-    const inReal0 = real0;
-    const inReal1 = real1;
-    let x = 0;
-    let y = 0;
-    let ssX = 0;
-    let ssY = 0;
-    let spXY = 0;
-    let tempReal = 0;
-    let windowStart = 0;
-    let barsSinceReseed = sp.barsSinceReseed;
-    let cur_outReal = 0;
-    let j = 0;
-    let peakX2 = sp.peakX2;
-    let peakY2 = sp.peakY2;
+    const peakX2 = sp.peakX2;
+    const peakY2 = sp.peakY2;
     let shiftX = sp.shiftX;
     let shiftY = sp.shiftY;
-    let sumX = sp.sumX;
-    let sumX2 = sp.sumX2;
-    let sumXY = sp.sumXY;
-    let sumY = sp.sumY;
-    let sumY2 = sp.sumY2;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    let pkVal1 = 0;
-    pkSlot0 = sp.today & sp.xMask;
-    pkVal0 = inReal0;
-    pkVal1 = inReal1;
-    /* Add the incoming value, measured against the shift. */
-    x = pkVal0 - shiftX;
-    sumX += x;
-    sumX2 += x * x;
-    y = pkVal1 - shiftY;
-    sumXY += x * y;
-    sumY += y;
-    sumY2 += y * y;
-    peakX2 = (sumX2 > peakX2) ? sumX2 : peakX2;
-    peakY2 = (sumY2 > peakY2) ? sumY2 : peakY2;
-    ssX = sumX2 - sumX * sumX * sp.invPeriod;
-    ssY = sumY2 - sumY * sumY * sp.invPeriod;
-    spXY = sumXY - sumX * sumY * sp.invPeriod;
-    /* Rebuild with a fresh two-pass when either sum of squares has shrunk
-     * below 1e-6 of the LARGEST one held since the last rebuild, or at least
-     * every 32 windows. Measure against that peak, not the current sum: the
-     * rounding the running sums carry scales with the peak, so once a series
-     * settles back near its shift, or an outlier leaves the window, the
-     * current sum holds nothing but that rounding. Each side keeps its own
-     * peak: one peak shared by two series of different scale fires on every
-     * bar. The collapse is seen on the first bar whose sums carry it, and the
-     * rebuild recomputes that bar's output before it is written.
-     *
-     * The triggers watch ssX and ssY only, never spXY. A vanishing spXY is a
-     * legitimate answer - two uncorrelated series - not a loss of digits, and
-     * reseeding on it would rebuild the window on every bar of ordinary data.
-     * This is where the analogy with TA_VAR stops: variance has one extracted
-     * quantity and all of it is signal.
-     *
-     * Reading the window here is safe when outReal aliases an input: the
-     * outputs written so far occupy [0, outIdx-1] while windowStart is
-     * startIdx-lookbackTotal+outIdx, which is >= outIdx.
-     */
-    barsSinceReseed -= 1;
-    if (ssX < 1e-6 * peakX2 || ssY < 1e-6 * peakY2 || barsSinceReseed <= 0) {
-      windowStart = sp.today - sp.lookbackTotal;
-      /* Both means in one pass over the window: the rebuild below is the
-       * only O(period) work on this function's hot path, so it is walked
-       * twice, not three times.
-       */
-      tempReal = 0.0;
+    const xMask = sp.xMask;
+    const today = sp.today;
+    const pkSlot0 = today & xMask;
+    let x = real0 - shiftX;
+    let sumX = sp.sumX + x;
+    let sumX2 = sp.sumX2 + x * x;
+    let y = real1 - shiftY;
+    let sumXY = sp.sumXY + x * y;
+    let sumY = sp.sumY + y;
+    let sumY2 = sp.sumY2 + y * y;
+    const invPeriod = sp.invPeriod;
+    let ssX = sumX2 - sumX * sumX * invPeriod;
+    let ssY = sumY2 - sumY * sumY * invPeriod;
+    let spXY = sumXY - sumX * sumY * invPeriod;
+    let tempReal = 0;
+    if (ssX < 1e-6 * (sumX2 > peakX2 ? sumX2 : peakX2) || ssY < 1e-6 * (sumY2 > peakY2 ? sumY2 : peakY2) || sp.barsSinceReseed - 1 <= 0) {
+      const windowStart = today - sp.lookbackTotal;
       shiftY = 0.0;
-      for (j = windowStart; j <= sp.today; j += 1) {
-        tempReal += ((j & sp.xMask) !== pkSlot0) ? sp.x_inReal0[j & sp.xMask] : pkVal0;
-        shiftY += ((j & sp.xMask) !== pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1;
+      let j = 0;
+      for (j = windowStart; j <= today; j += 1) {
+        const term = j & xMask;
+        tempReal += term !== pkSlot0 ? sp.x_inReal0[term] : real0;
+        shiftY += term !== pkSlot0 ? sp.x_inReal1[term] : real1;
       }
-      shiftX = tempReal * sp.invPeriod;
-      shiftY = shiftY * sp.invPeriod;
+      shiftX = tempReal * invPeriod;
+      shiftY = shiftY * invPeriod;
       sumY2 = 0.0;
-      sumX2 = sumY2;
-      sumY = sumX2;
-      sumX = sumY;
-      sumXY = sumX;
-      for (j = windowStart; j <= sp.today; j += 1) {
-        x = (((j & sp.xMask) !== pkSlot0) ? sp.x_inReal0[j & sp.xMask] : pkVal0) - shiftX;
+      sumX2 = 0.0;
+      sumY = 0.0;
+      sumX = 0.0;
+      sumXY = 0.0;
+      for (j = windowStart; j <= today; j += 1) {
+        const term2 = j & xMask;
+        x = (term2 !== pkSlot0 ? sp.x_inReal0[term2] : real0) - shiftX;
         sumX += x;
         sumX2 += x * x;
-        y = (((j & sp.xMask) !== pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - shiftY;
+        y = (term2 !== pkSlot0 ? sp.x_inReal1[term2] : real1) - shiftY;
         sumXY += x * y;
         sumY += y;
         sumY2 += y * y;
       }
-      ssX = sumX2 - sumX * sumX * sp.invPeriod;
-      ssY = sumY2 - sumY * sumY * sp.invPeriod;
-      spXY = sumXY - sumX * sumY * sp.invPeriod;
-      /* A side flat to within the rounding of its own mean leaves its sum of
-       * squares at that rounding, which would fire the trigger again on every
-       * bar. Anchored on one of its own values it cannot, short of squares
-       * that underflow. sumXY depends on both shifts, so all five sums are
-       * redone.
-       */
+      ssX = sumX2 - sumX * sumX * invPeriod;
+      ssY = sumY2 - sumY * sumY * invPeriod;
+      spXY = sumXY - sumX * sumY * invPeriod;
       if (ssX < 1e-6 * sumX2 || ssY < 1e-6 * sumY2) {
         if (ssX < 1e-6 * sumX2) {
-          shiftX = pkVal0;
+          shiftX = real0;
         }
         if (ssY < 1e-6 * sumY2) {
-          shiftY = pkVal1;
+          shiftY = real1;
         }
         sumY2 = 0.0;
-        sumX2 = sumY2;
-        sumY = sumX2;
-        sumX = sumY;
-        sumXY = sumX;
-        for (j = windowStart; j <= sp.today; j += 1) {
-          x = (((j & sp.xMask) !== pkSlot0) ? sp.x_inReal0[j & sp.xMask] : pkVal0) - shiftX;
+        sumX2 = 0.0;
+        sumY = 0.0;
+        sumX = 0.0;
+        sumXY = 0.0;
+        for (j = windowStart; j <= today; j += 1) {
+          const term3 = j & xMask;
+          x = (term3 !== pkSlot0 ? sp.x_inReal0[term3] : real0) - shiftX;
           sumX += x;
           sumX2 += x * x;
-          y = (((j & sp.xMask) !== pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - shiftY;
+          y = (term3 !== pkSlot0 ? sp.x_inReal1[term3] : real1) - shiftY;
           sumXY += x * y;
           sumY += y;
           sumY2 += y * y;
         }
-        ssX = sumX2 - sumX * sumX * sp.invPeriod;
-        ssY = sumY2 - sumY * sumY * sp.invPeriod;
-        spXY = sumXY - sumX * sumY * sp.invPeriod;
+        ssX = sumX2 - sumX * sumX * invPeriod;
+        ssY = sumY2 - sumY * sumY * invPeriod;
+        spXY = sumXY - sumX * sumY * invPeriod;
       }
-      /* A sum of squares is non-negative by definition, but this one is
-       * extracted as a difference, so its SIGN is not guaranteed on a window
-       * sitting inside a flat stretch. Enforce the invariant HERE and not at
-       * the divide: a negative ssX always reseeds on the same bar, because
-       * the peak it is compared with is never negative, so the divide below
-       * can rely on both being >= 0 and needs no sign test of its own.
-       * CHANGING THE TRIGGERS MEANS RE-CHECKING THIS.
-       */
       if (ssX < 0.0) {
         ssX = 0.0;
       }
@@ -270,49 +214,15 @@ export class CorrelStream {
         ssY = 0.0;
       }
     }
-    /* Output the new coefficient.
-     *
-     * Each sum of squares is tested against its OWN scale, not the pair
-     * against a fixed band. The product ssX*ssY carries the fourth power of
-     * the window's spread, so an absolute threshold on it rejects a perfectly
-     * well-defined correlation as soon as the data is small - and, worse,
-     * lets a pair of NEGATIVE sums through, their signs cancelling into a
-     * plausible-looking result of the wrong sign. Testing each factor
-     * separately is what forecloses both.
-     *
-     * The literal is TA_EPSILON. This is deliberately NOT TA_IS_ZERO_SCALED,
-     * whose fabs() would admit a LARGE NEGATIVE ssX -- exactly the operand
-     * that must never reach the square root. A plain `>` rejects it, and it
-     * is also the cheaper test: the two fabs() cost ~7% of this function's
-     * runtime, and buy a wrong answer.
-     *
-     * sqrt(ssX*ssY) rather than sqrt(ssX)*sqrt(ssY): the guard has already
-     * established both are positive, so the product needs no protection from
-     * a negative operand, and the second square root is worth ~14% of this
-     * function's runtime (measured, #395).
-     *
-     * The product is then tested on its own, because neither factor's test
-     * implies it: at that fourth power it underflows to exactly 0.0 while ssX
-     * and ssY are still ordinary normals (#395). A zero divisor there gives
-     * NaN, which the clamp below does NOT catch -- NaN fails both comparisons
-     * -- or an infinity the clamp rewrites into a perfect correlation. Exact,
-     * not a band: an absolute band on the product is the #253 defect at a new
-     * address. At the other end the product overflows to +Inf and the quotient
-     * is 0.0, the degenerate answer anyway.
-     */
+    let cur_outReal = 0;
     if (ssX > 1e-14 * sumX2 && ssY > 1e-14 * sumY2 && ssX * ssY > 0.0) {
       tempReal = spXY / Math.sqrt(ssX * ssY);
-      /* A correlation coefficient cannot leave [-1,1]; rounding in the
-       * three sums can still put it a few ulp outside.
-       */
       if (tempReal > 1.0) {
         tempReal = 1.0;
       } else if (tempReal < -1.0) {
         tempReal = -1.0;
       }
       cur_outReal = tempReal;
-    } else {
-      cur_outReal = 0.0;
     }
     return cur_outReal;
   }

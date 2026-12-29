@@ -1,7 +1,7 @@
 // TA-LIB Copyright (c) 1999-2027, Mario Fortier
 // SPDX-License-Identifier: BSD-3-Clause
 
-import { badSink, coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, requireReal, sharedMemory, streamFailure } from '../../runtime/checks.ts';
+import { badSink, coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, nonFiniteBars, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, requireReal, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
@@ -139,48 +139,37 @@ export class SqzmomStream {
     if (out !== undefined && (typeof out !== 'object' || out === null)) {
       throw badSink('SQZMOM peek', 'SqzmomOut');
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('SQZMOM peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low) || !finite(close)) {
+      throw nonFiniteBars('SQZMOM peek', 'high low close', high, low, close);
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    const inClose = close;
-    let band = 0;
-    let centre = 0;
-    let dev = 0;
-    let lo = 0;
-    let up = 0;
-    let cur_tempDev = 0;
-    let cur_tempKCM = 0;
-    let cur_tempWork = 0;
-    let cur_tempMid = 0;
-    let cur_tempSD = 0;
-    let cur_outMomentum = 0;
+    const cur_tempDev = sp.sub0.peek(high, low);
+    const cur_tempKCM = sp.sub1.peek(close);
+    const cur_tempWork = sp.sub2.peek(high, low, close);
+    const cur_tempWork2 = sp.sub3.peek(cur_tempWork);
+    const cur_tempMid = sp.sub4.peek(close);
+    const cur_tempSD = sp.sub5.peek(close);
+    const cur_outMomentum = sp.sub6.peek(close - (cur_tempDev + cur_tempKCM) / 2.0);
+    const dev = cur_tempSD * sp.optInNbDev;
+    const up = cur_tempMid + dev;
+    const lo = cur_tempMid - dev;
+    const optInFactorNarrow = sp.optInFactorNarrow;
     let cur_outSqueeze = 0;
-    cur_tempDev = sp.sub0.peek(inHigh, inLow);
-    cur_tempKCM = sp.sub1.peek(inClose);
-    cur_tempDev = inClose - (cur_tempDev + cur_tempKCM) / 2.0;
-    cur_tempWork = sp.sub2.peek(inHigh, inLow, inClose);
-    cur_tempWork = sp.sub3.peek(cur_tempWork);
-    cur_tempMid = sp.sub4.peek(inClose);
-    cur_tempSD = sp.sub5.peek(inClose);
-    cur_outMomentum = sp.sub6.peek(cur_tempDev);
-    dev = cur_tempSD * sp.optInNbDev;
-    up = cur_tempMid + dev;
-    lo = cur_tempMid - dev;
-    centre = cur_tempKCM;
-    band = cur_tempWork;
-    if (lo > centre - sp.optInFactorNarrow * band && up < centre + sp.optInFactorNarrow * band) {
+    if (lo > cur_tempKCM - optInFactorNarrow * cur_tempWork2 && up < cur_tempKCM + optInFactorNarrow * cur_tempWork2) {
       cur_outSqueeze = 3;
-    } else if (lo > centre - sp.optInFactorNormal * band && up < centre + sp.optInFactorNormal * band) {
-      cur_outSqueeze = 2;
-    } else if (lo > centre - sp.optInFactorWide * band && up < centre + sp.optInFactorWide * band) {
-      cur_outSqueeze = 1;
-    } else if (lo < centre - sp.optInFactorWide * band && up > centre + sp.optInFactorWide * band) {
-      cur_outSqueeze = -1;
     } else {
-      cur_outSqueeze = 0;
+      const optInFactorNormal = sp.optInFactorNormal;
+      if (lo > cur_tempKCM - optInFactorNormal * cur_tempWork2 && up < cur_tempKCM + optInFactorNormal * cur_tempWork2) {
+        cur_outSqueeze = 2;
+      } else {
+        const term = sp.optInFactorWide * cur_tempWork2;
+        if (lo > cur_tempKCM - term && up < cur_tempKCM + term) {
+          cur_outSqueeze = 1;
+        } else if (lo < cur_tempKCM - term && up > cur_tempKCM + term) {
+          cur_outSqueeze = -1;
+        }
+      }
     }
     if (out === undefined) {
       out = new SqzmomOut();

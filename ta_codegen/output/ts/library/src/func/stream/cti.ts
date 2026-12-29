@@ -126,112 +126,61 @@ export class CtiStream {
       throw nonFiniteBar('CTI peek', 'real');
     }
     const sp = this;
-    const inReal = real;
-    let x = 0;
-    let ssX = 0;
-    let spXY = 0;
-    let tempReal = 0;
-    let windowStart = 0;
-    let barsSinceReseed = sp.barsSinceReseed;
-    let cur_outReal = 0;
-    let j = 0;
-    let peakX2 = sp.peakX2;
+    const peakX2 = sp.peakX2;
     let shift = sp.shift;
-    let sumX = sp.sumX;
-    let sumX2 = sp.sumX2;
     let sumXY = sp.sumXY;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
-    pkSlot0 = sp.today & sp.xMask;
-    pkVal0 = inReal;
-    /* The incoming bar is zero bars ago, so it moves sumX and sumX2 and
-     * leaves sumXY alone.
-     */
-    x = pkVal0 - shift;
-    sumX += x;
-    sumX2 += x * x;
-    peakX2 = (sumX2 > peakX2) ? sumX2 : peakX2;
-    ssX = sumX2 - sumX * sumX * sp.invPeriod;
-    spXY = sumXY - sumX * sp.sumY * sp.invPeriod;
-    /* Re-anchor and rebuild when the shift has gone stale: the price sum of
-     * squares has shrunk below 1e-6 of the LARGEST sumX2 held since the last
-     * rebuild, OR at least every 32 windows. Measure against that peak, not
-     * the current sumX2: the rounding the running sums carry scales with the
-     * peak, and a series that decays back onto the shift leaves a current
-     * sumX2 made of nothing but that rounding. Only the price side is
-     * watched -- the ramp side is exact constants and cannot drift.
-     *
-     * A vanishing spXY is NOT a trigger. It is a legitimate answer, a window
-     * with no linear trend, and reseeding on it would rebuild on every bar of
-     * ordinary sideways data.
-     */
-    barsSinceReseed -= 1;
-    if (ssX < 1e-6 * peakX2 || barsSinceReseed <= 0) {
-      windowStart = sp.today - sp.lookbackTotal;
-      tempReal = 0.0;
-      for (j = windowStart; j <= sp.today; j += 1) {
-        tempReal += ((j & sp.xMask) !== pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0;
+    const today = sp.today;
+    const xMask = sp.xMask;
+    const pkSlot0 = today & xMask;
+    let x = real - shift;
+    let sumX = sp.sumX + x;
+    let sumX2 = sp.sumX2 + x * x;
+    const invPeriod = sp.invPeriod;
+    let ssX = sumX2 - sumX * sumX * invPeriod;
+    let spXY = sumXY - sumX * sp.sumY * invPeriod;
+    let tempReal = 0;
+    if (ssX < 1e-6 * (sumX2 > peakX2 ? sumX2 : peakX2) || sp.barsSinceReseed - 1 <= 0) {
+      const windowStart = today - sp.lookbackTotal;
+      let j = 0;
+      for (j = windowStart; j <= today; j += 1) {
+        const term = j & xMask;
+        tempReal += term !== pkSlot0 ? sp.x_inReal[term] : real;
       }
-      shift = tempReal * sp.invPeriod;
+      shift = tempReal * invPeriod;
       sumXY = 0.0;
-      sumX2 = sumXY;
-      sumX = sumX2;
-      for (j = windowStart; j <= sp.today; j += 1) {
-        x = (((j & sp.xMask) !== pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0) - shift;
+      sumX2 = 0.0;
+      sumX = 0.0;
+      for (j = windowStart; j <= today; j += 1) {
+        const term2 = j & xMask;
+        x = (term2 !== pkSlot0 ? sp.x_inReal[term2] : real) - shift;
         sumX += x;
         sumX2 += x * x;
-        sumXY += x * (sp.today - j);
+        sumXY += x * (today - j);
       }
-      /* A window flat to within the rounding of its own mean leaves ssX at
-       * that rounding, which would fire the trigger again on every bar.
-       * Anchored on one of its own values instead, ssX is at least half the
-       * squared range and sumX2 at most n times it, so it cannot, short of
-       * squares that underflow.
-       */
-      if (sumX2 - sumX * sumX * sp.invPeriod < 1e-6 * sumX2) {
-        shift = pkVal0;
+      if (sumX2 - sumX * sumX * invPeriod < 1e-6 * sumX2) {
         sumXY = 0.0;
-        sumX2 = sumXY;
-        sumX = sumX2;
-        for (j = windowStart; j <= sp.today; j += 1) {
-          x = (((j & sp.xMask) !== pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0) - shift;
+        sumX2 = 0.0;
+        sumX = 0.0;
+        for (j = windowStart; j <= today; j += 1) {
+          const term3 = j & xMask;
+          x = (term3 !== pkSlot0 ? sp.x_inReal[term3] : real) - real;
           sumX += x;
           sumX2 += x * x;
-          sumXY += x * (sp.today - j);
+          sumXY += x * (today - j);
         }
       }
-      ssX = sumX2 - sumX * sumX * sp.invPeriod;
-      spXY = sumXY - sumX * sp.sumY * sp.invPeriod;
+      ssX = sumX2 - sumX * sumX * invPeriod;
+      spXY = sumXY - sumX * sp.sumY * invPeriod;
     }
-    /* THE SIGN. y here is BARS AGO, so it runs backward in time and a rising
-     * series correlates NEGATIVELY with it. Ehlers' listing counts the same
-     * way and takes Y = -count, the positively-sloped line the indicator is
-     * defined against; negating the coefficient once is the same thing, and
-     * keeps the slide below in its bars-ago form. Without it every value is
-     * reversed and every magnitude kept.
-     *
-     * ssY is a positive constant, so only ssX can make the window degenerate.
-     * It is tested against its own scale because an absolute band would
-     * reject a well-defined correlation on small-valued data. The product is
-     * tested too, since at n = 2 the smallest subnormal ssX rounds it to
-     * zero.
-     *
-     * An all-flat window therefore emits exactly 0.0 rather than NaN, which
-     * is correl.c's precedent and what #112 requires of a successful call.
-     */
+    let cur_outReal = 0;
     if (ssX > 1e-14 * sumX2 && ssX * sp.ssY > 0.0) {
       tempReal = -spXY / Math.sqrt(ssX * sp.ssY);
-      /* A correlation coefficient cannot leave [-1,1]; rounding in the
-       * three sums can still put it slightly outside.
-       */
       if (tempReal > 1.0) {
         tempReal = 1.0;
       } else if (tempReal < -1.0) {
         tempReal = -1.0;
       }
       cur_outReal = tempReal;
-    } else {
-      cur_outReal = 0.0;
     }
     return cur_outReal;
   }

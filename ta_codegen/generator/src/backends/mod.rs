@@ -90,6 +90,7 @@ mod ts_abstract_stream;
 pub mod ts_doc;
 pub mod ts_engine;
 pub mod ts_enums;
+pub mod ts_peek;
 pub mod ts_phantom_io;
 pub mod ts_prune;
 pub mod ts_stream;
