@@ -22,6 +22,9 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
 - New MAType (for MA, BBANDS, STOCH etc...):
   - TA_MAType_USF Ultimate Smoother (#752)
 
+- Rust: `OutRange::pad` lines an output up with its input, one value per bar, with NaN (or a value
+  of your choice) where there is none. (#649)
+
 ### Faster
 Batch calls, with factors measured in C:
 - Long series (10,000 bars or more), same values: RMA ~4x, RSI ~3.5x, ADX ~2.5x, ATR ~2x.

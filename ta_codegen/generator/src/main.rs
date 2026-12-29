@@ -4105,6 +4105,9 @@ start (`beg_idx`, in the input series' coordinates) and how many there are
 (`count`); `*_lookback` methods return how many leading values an indicator
 consumes before the first one exists.
 
+To get one value per input bar instead, call `out.pad(&mut sma, f64::NAN)?`: the
+output then lines up with the input, with NaN where there is no value.
+
 A range that ends before the lookback is a **success with no values** (`count == 0`),
 not an error — the same contract as C, Java and C#.
 
