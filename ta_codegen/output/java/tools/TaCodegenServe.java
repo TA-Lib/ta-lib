@@ -158626,6 +158626,8 @@ class Core {
      *                 (outReal==inReal) calls stay correct. See issue #130.
      *  082426 MF,CC  Fix #254. Re-anchor the running sums: every 32*period bars,
      *                and on the bar a large value leaves the window.
+     *  122926 MF,CC  #780 C, Rust and TS batch take the divides and atan 64 bars at a
+     *                time, apart from the running sums. Bit-identical.
      */
 
        /**
@@ -278227,7 +278229,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "af5b3b51387268cd";
+    static final String SPLICED_GENCODE_DIGEST = "6fe7f7a6e7c3815a";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

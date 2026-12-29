@@ -19,6 +19,8 @@
  *                 (outReal==inReal) calls stay correct. See issue #130.
  *  082426 MF,CC  Fix #254. Re-anchor the running sums: every 32*period bars,
  *                and on the bar a large value leaves the window.
+ *  122926 MF,CC  #780 C, Rust and TS batch take the divides and atan 64 bars at a
+ *                time, apart from the running sums. Bit-identical.
  */
 
    /**

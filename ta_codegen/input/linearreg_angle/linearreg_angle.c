@@ -19,6 +19,8 @@
  *                 (outReal==inReal) calls stay correct. See issue #130.
  *  082426 MF,CC  Fix #254. Re-anchor the running sums: every 32*period bars,
  *                and on the bar a large value leaves the window.
+ *  122926 MF,CC  #780 C, Rust and TS batch take the divides and atan 64 bars at a
+ *                time, apart from the running sums. Bit-identical.
  */
 
 int linearreg_angle_lookback(int optInTimePeriod)
@@ -202,5 +204,96 @@ TA_RetCode linearreg_angle(int startIdx, int endIdx,
    *outBegIdx = startIdx;
    *outNBElement = outIdx;
 
+   return TA_SUCCESS;
+}
+
+/* PRAGMA TA_ALT={BATCH,C} the divides and atan leave the running sums: the divides run as vectors */
+/* PRAGMA TA_ALT={BATCH,RUST} */
+/* PRAGMA TA_ALT={BATCH,TS} */
+TA_RetCode linearreg_angle_ALT1(int startIdx, int endIdx,
+   const double inReal[],
+   int optInTimePeriod,
+   int *outBegIdx, int *outNBElement,
+   double outReal[])
+{
+   int outIdx;
+   int today, lookbackTotal, trailingIdx;
+   double SumX, SumXY, SumY, SumXSqr, Divisor;
+   double m;
+   int k, nbBar, nbBlock, i, j, windowStart, barsSinceReseed;
+   double tempValue1, tempValue2, trailingValue, weightedTrailing, sumAbs;
+   CIRCBUF_PROLOG( work, double, 64 );
+   lookbackTotal = linearreg_angle_lookback( optInTimePeriod );
+   if( startIdx < lookbackTotal )
+      startIdx = lookbackTotal;
+   if( startIdx > endIdx )
+   {
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return TA_SUCCESS;
+   }
+   outIdx = 0;
+   today = startIdx;
+   trailingIdx = startIdx - lookbackTotal;
+   SumX = (double)optInTimePeriod * ( optInTimePeriod - 1 ) * 0.5;
+   SumXSqr = (double)optInTimePeriod * ( optInTimePeriod - 1 ) * ( 2 * optInTimePeriod - 1 ) / 6.0;
+   Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+   SumXY = 0;
+   SumY = 0;
+   sumAbs = 0;
+   for( i = optInTimePeriod; i-- != 0; )
+   {
+      SumY += tempValue1 = inReal[today - i];
+      SumXY += (double)i * tempValue1;
+      sumAbs += fabs(tempValue1);
+   }
+   m = ( optInTimePeriod * SumXY - SumX * SumY) / Divisor;
+   barsSinceReseed = 32 * optInTimePeriod;
+   trailingValue = inReal[trailingIdx];
+   trailingIdx++;
+   outReal[outIdx++] = atan(m) * ( 180.0 / 3.14159265358979323846 );
+   today++;
+   CIRCBUF_INIT( work, double, 64 );
+   nbBar = endIdx-startIdx;
+   while( nbBar > 0 )
+   {
+      nbBlock = nbBar < 64 ? nbBar : 64;
+      for( k=0; k < nbBlock; k++ )
+      {
+         weightedTrailing = (double)optInTimePeriod * trailingValue;
+         SumXY = SumXY + SumY - weightedTrailing;
+         SumY = SumY - trailingValue + inReal[today];
+         sumAbs = sumAbs - fabs(trailingValue) + fabs(inReal[today]);
+         barsSinceReseed--;
+         if( barsSinceReseed <= 0 || fabs(weightedTrailing) > 100.0 * sumAbs )
+         {
+            barsSinceReseed = 32 * optInTimePeriod;
+            windowStart = today - lookbackTotal;
+            SumY = 0;
+            SumXY = 0;
+            sumAbs = 0;
+            tempValue2 = (double)lookbackTotal;
+            for( j = windowStart; j <= today; j++ )
+            {
+               tempValue1 = inReal[j];
+               SumY += tempValue1;
+               SumXY += tempValue2 * tempValue1;
+               sumAbs += fabs(tempValue1);
+               tempValue2 -= 1.0;
+            }
+         }
+         trailingValue = inReal[trailingIdx];
+         trailingIdx++;
+         work[k] = ( optInTimePeriod * SumXY - SumX * SumY) / Divisor;
+         today++;
+      }
+      for( k=0; k < nbBlock; k++ )
+         outReal[outIdx+k] = atan(work[k]) * ( 180.0 / 3.14159265358979323846 );
+      outIdx += nbBlock;
+      nbBar -= nbBlock;
+   }
+   *outBegIdx = startIdx;
+   *outNBElement = outIdx;
+   CIRCBUF_DESTROY( work );
    return TA_SUCCESS;
 }

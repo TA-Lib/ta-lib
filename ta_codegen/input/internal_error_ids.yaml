@@ -18,7 +18,7 @@
 # Written by `ta_codegen generate`. Do not renumber by hand -- the number is
 # the only thing a bug report carries, and it has to mean the same guard in the
 # next release as it did in the last.
-next: 617
+next: 618
 sites:
   AC.cbsize.oscBuffer: 184
   AC.circbuf.oscBuffer: 181
@@ -279,6 +279,7 @@ sites:
   KSTEXT.lagzero.tempBuffer.6.map2.r0: 535
   KURTOSIS.extrema: 430
   LINEARREG.extrema: 339
+  LINEARREG_ANGLE.circbuf.work: 617
   LINEARREG_ANGLE.extrema: 340
   LINEARREG_INTERCEPT.extrema: 341
   LINEARREG_SLOPE.extrema: 342

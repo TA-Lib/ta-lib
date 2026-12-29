@@ -32,10 +32,14 @@
  *                 (outReal==inReal) calls stay correct. See issue #130.
  *  082426 MF,CC  Fix #254. Re-anchor the running sums: every 32*period bars,
  *                and on the bar a large value leaves the window.
+ *  122926 MF,CC  #780 C, Rust and TS batch take the divides and atan 64 bars at a
+ *                time, apart from the running sums. Bit-identical.
  */
 
 // Import types from parent module
 use super::*;
+
+/* Using linearreg_angle_ALT1 for TA_ALT={BATCH,RUST} */
 
 impl Core {
     /// Lookback period for [`Core::linearreg_angle`]: the number of leading input values consumed
@@ -123,6 +127,9 @@ impl Core {
         let mut SumXSqr: f64 = 0.0_f64;
         let mut Divisor: f64 = 0.0_f64;
         let mut m: f64 = 0.0_f64;
+        let mut k: usize = 0_usize;
+        let mut nbBar: usize = 0_usize;
+        let mut nbBlock: usize = 0_usize;
         let mut i: usize = 0_usize;
         let mut windowStart: usize = 0_usize;
         let mut barsSinceReseed: usize = 0_usize;
@@ -131,27 +138,13 @@ impl Core {
         let mut trailingValue: f64 = 0.0_f64;
         let mut weightedTrailing: f64 = 0.0_f64;
         let mut sumAbs: f64 = 0.0_f64;
-        // Linear Regression is a concept also known as the
-        // "least squares method" or "best fit." Linear
-        // Regression attempts to fit a straight line between
-        // several data points in such a way that distance
-        // between each data point and the line is minimized.
-        //
-        // For each point, a straight line over the specified
-        // previous bar period is determined in terms
-        // of y = b + m*x:
-        //
-        // TA_LINEARREG          : Returns b+m*(period-1)
-        // TA_LINEARREG_SLOPE    : Returns 'm'
-        // TA_LINEARREG_ANGLE    : Returns 'm' in degree.
-        // TA_LINEARREG_INTERCEPT: Returns 'b'
-        // TA_TSF                : Returns b+m*(period)
-        // Adjust startIdx to account for the lookback period.
+        let mut local_work: [f64; 64] = [0.0_f64; 64];
+        let mut heap_work: Vec<f64> = Vec::new();
+        let mut work: &mut [f64] = &mut [];
         lookbackTotal = self.linearreg_angle_lookback(optInTimePeriod).unwrap_or(usize::MAX);
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
         }
-        // Make sure there is still something to evaluate.
         if startIdx > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
@@ -159,16 +152,11 @@ impl Core {
         }
         let inReal = &inReal[..=endIdx];
         outIdx = 0;
-        // Index into the output.
         today = startIdx;
         trailingIdx = startIdx - lookbackTotal;
         SumX = (optInTimePeriod as f64) * ((optInTimePeriod - 1) as f64) * 0.5;
         SumXSqr = (optInTimePeriod as f64) * ((optInTimePeriod - 1) as f64) * ((2 * optInTimePeriod - 1) as f64) / 6.0;
         Divisor = SumX * SumX - (optInTimePeriod as f64) * SumXSqr;
-        // Prime the two data-dependent window sums for the first output with a
-        // one-time full-window scan. SumX/SumXSqr/Divisor are period-only constants;
-        // SumY = sum of the window, SumXY = sum of i*value (i the reversed
-        // 0..period-1 position).
         SumXY = 0.0;
         SumY = 0.0;
         sumAbs = 0.0;
@@ -191,104 +179,62 @@ impl Core {
         outReal[outIdx] = m.atan() * (180.0 / 3.141592653589793);
         outIdx += 1;
         today += 1;
-        // Slide the window one bar at a time, keeping both sums in O(1): advancing
-        // the window raises every retained value's weight by 1 (adds SumY) and drops
-        // the departing value at full weight (subtracts period*trailingValue). Same
-        // incremental identity as WMA/CORREL; the output arithmetic is unchanged.
-        // (perf #103 -- numerics-changing: running total vs per-bar fresh sum.)
-        // Each departing value is read before the output write of the same bar:
-        // with outReal==inReal (in-place, #130) that write lands on the cell the
-        // next iteration departs from.
-        if today <= endIdx {
-            let _wn: usize = endIdx - today + 1;
-            let _w0 = &inReal[today..][.._wn];
-            let _w1 = &inReal[trailingIdx..][.._wn];
-            let _w2 = &mut outReal[outIdx..][.._wn];
-            for _wk in 0.._wn {
-                weightedTrailing = (optInTimePeriod as f64) * trailingValue;
-                SumXY = SumXY + SumY - weightedTrailing;
-                SumY = SumY - trailingValue + _w0[_wk];
-                sumAbs = sumAbs - trailingValue.abs() + _w0[_wk].abs();
-                // Re-anchor: rebuild both sums from the window itself. #103 left them as
-                // running totals that are never rebuilt, so each bar's rounding joins a
-                // residue no later bar can subtract -- unbounded in the length of the
-                // call, and scaled by the largest value the sums have EVER held rather
-                // than by what the window holds now. Two triggers, and they cover
-                // different failures (issue #254):
-                //
-                //   - every 32*period bars, so a slow drift stays bounded however long
-                //     the series runs. Same interval as TA_VAR / TA_CORREL / TA_BETA.
-                //
-                //   - when the value the window just dropped carries more weight than
-                //     everything left in it. That is the one the interval cannot cover:
-                //     one large print inflates the residue for up to 32*period bars
-                //     after it is gone (measured 31x at period 5), and this rebuilds on
-                //     the bar it leaves instead.
-                //
-                // The threshold compares two DEGREE-1 quantities, so it is 100 rather
-                // than the 1e6 a degree-2 ratio would take. On ordinary prices it is ~1 and this
-                // never fires; it is a compare, not work. The constant is 100 rather than
-                // 10 because at 10 a zero-mean oscillator rebuilds on 8.8% of bars for no
-                // measured accuracy gain.
-                //
-                // THE DENOMINATOR IS sumAbs, NOT SumY, AND THAT IS THE WHOLE POINT.
-                // SumY is a CANCELLING sum: on a zero-mean window it collapses toward 0
-                // while the departing value does not, so |weightedTrailing|/|SumY| is
-                // unbounded and the rebuild fires on EVERY bar -- an alternating +/-1
-                // series measured 10.9x slower at period 30, which is precisely the
-                // O(n*period) cost #103 removed. Same shape of error as #242's absolute
-                // guard on a quartic quantity: a ratio test is ill-posed when its
-                // denominator can cancel. sumAbs is a sum of magnitudes, so it is 0 only
-                // when every value in the window is 0 -- and then the numerator is 0 too
-                // and the test is false. There is no window it can misjudge.
-                //
-                // It is also the RIGHT quantity on the merits, not just the safe one: a
-                // fresh rebuild's own error is ~eps*sum|y|, so comparing the departing
-                // term against sum|y| asks exactly "would rebuilding beat what we are
-                // carrying?".
-                //
-                // Carrying it is free in practice. Measured on the shipped libta-lib.a it
-                // costs nothing against the |SumY| form on a price series (1.541 vs 1.605
-                // ns/bar at period 14) because the update is INDEPENDENT of the serial
-                // SumXY -> SumY dependency chain and fills slots that were idle. The
-                // rejected alternative -- keeping |SumY| and rate-limiting the trigger to
-                // once per `period` bars -- bounded the cliff at 1.2x rather than removing
-                // it, and silently dropped any print departing within `period` bars of a
-                // rebuild (~3% of them).
-                //
-                // The scan walks the window oldest-first with the weight counting DOWN,
-                // which is the priming scan's order and weighting -- so a reseeded bar is
-                // bit-identical to the same bar computed by a call that started there.
-                // That identity is the whole point: it is what the range-stability
-                // contract measures.
-                //
-                // Reading the window is safe when outReal aliases inReal (#130): the
-                // outputs written so far occupy [0, outIdx-1], and windowStart is
-                // today-lookbackTotal, which is >= outIdx because startIdx was clamped
-                // to at least lookbackTotal.
-                barsSinceReseed -= 1;
-                if barsSinceReseed <= 0 || weightedTrailing.abs() > 100.0 * sumAbs {
-                    today = core::hint::black_box(today);
-                    barsSinceReseed = (32 * optInTimePeriod) as usize;
-                    windowStart = today - lookbackTotal;
-                    SumY = 0.0;
-                    SumXY = 0.0;
-                    sumAbs = 0.0;
-                    tempValue2 = lookbackTotal as f64;
-                    for j in windowStart..today + 1 {
-                        tempValue1 = inReal[j];
-                        SumY += tempValue1;
-                        SumXY += tempValue2 * tempValue1;
-                        sumAbs += tempValue1.abs();
-                        tempValue2 -= 1.0;
+        if 64 < 1 { return RetCode::InternalError; }
+        if 64 as usize <= 64usize {
+            work = &mut local_work[..64 as usize];
+        } else {
+            heap_work = vec![0.0_f64; (64) as usize];
+            work = &mut heap_work;
+        }
+        nbBar = endIdx - startIdx;
+        while nbBar > 0 {
+            nbBlock = if nbBar < 64 { nbBar } else { 64 };
+            k = 0;
+            if k < nbBlock {
+                let _wn: usize = nbBlock - k;
+                let _w0 = &inReal[today..][.._wn];
+                let _w1 = &inReal[trailingIdx..][.._wn];
+                let _w2 = &mut work[k..][.._wn];
+                for _wk in 0.._wn {
+                    weightedTrailing = (optInTimePeriod as f64) * trailingValue;
+                    SumXY = SumXY + SumY - weightedTrailing;
+                    SumY = SumY - trailingValue + _w0[_wk];
+                    sumAbs = sumAbs - trailingValue.abs() + _w0[_wk].abs();
+                    barsSinceReseed -= 1;
+                    if barsSinceReseed <= 0 || weightedTrailing.abs() > 100.0 * sumAbs {
+                        today = core::hint::black_box(today);
+                        barsSinceReseed = (32 * optInTimePeriod) as usize;
+                        windowStart = today - lookbackTotal;
+                        SumY = 0.0;
+                        SumXY = 0.0;
+                        sumAbs = 0.0;
+                        tempValue2 = lookbackTotal as f64;
+                        for j in windowStart..today + 1 {
+                            tempValue1 = inReal[j];
+                            SumY += tempValue1;
+                            SumXY += tempValue2 * tempValue1;
+                            sumAbs += tempValue1.abs();
+                            tempValue2 -= 1.0;
+                        }
                     }
+                    trailingValue = _w1[_wk];
+                    trailingIdx += 1;
+                    _w2[_wk] = ((optInTimePeriod as f64) * SumXY - SumX * SumY) / Divisor;
+                    today += 1;
                 }
-                m = ((optInTimePeriod as f64) * SumXY - SumX * SumY) / Divisor;
-                trailingValue = _w1[_wk];
-                _w2[_wk] = m.atan() * (180.0 / 3.141592653589793);
-                outIdx += 1;
-                today += 1;
             }
+            k = 0;
+            if k < nbBlock {
+                let _wn: usize = nbBlock - k;
+                let _w0 = &mut outReal[outIdx + k..][.._wn];
+                let _w1 = &work[k..][.._wn];
+                for _wk in 0.._wn {
+                    _w0[_wk] = (_w1[_wk].atan() * (180.0 / 3.141592653589793)) as f64;
+                    k += 1;
+                }
+            }
+            outIdx += nbBlock;
+            nbBar -= nbBlock;
         }
         *outBegIdx = startIdx;
         *outNBElement = outIdx;
