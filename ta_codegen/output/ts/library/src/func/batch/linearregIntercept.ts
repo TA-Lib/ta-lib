@@ -19,6 +19,8 @@
  *                (outReal==inReal) calls stay correct. See issue #130.
  *  082426 MF,CC  Fix #254. Re-anchor the running sums: every 32*period bars,
  *                and on the bar a large value leaves the window.
+ *  122926 MF,CC  #780 The line is evaluated from the window mean, which leaves one
+ *                divide per bar. Last digits move.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -50,7 +52,7 @@ export function linearregInterceptImpl(
   let SumY = 0;
   let SumXSqr = 0;
   let Divisor = 0;
-  let m = 0;
+  let slopeScale = 0;
   let i = 0;
   let j = 0;
   let windowStart = 0;
@@ -105,6 +107,8 @@ export function linearregInterceptImpl(
   SumX = optInTimePeriod * (optInTimePeriod - 1) * 0.5;
   SumXSqr = optInTimePeriod * (optInTimePeriod - 1) * (((2 * optInTimePeriod) | 0) - 1) / 6.0;
   Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+  /* The line passes through the window mean at its middle bar; the first bar is (n-1)/2 bars before it. */
+  slopeScale = 0.5 * (optInTimePeriod - 1) / Divisor;
   /* Prime the two data-dependent window sums for the first output with a
    * one-time full-window scan. SumX/SumXSqr/Divisor are period-only constants;
    * SumY = sum of the window, SumXY = sum of i*value (i the reversed
@@ -119,16 +123,15 @@ export function linearregInterceptImpl(
     SumXY += i * tempValue1;
     sumAbs += Math.abs(tempValue1);
   }
-  m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
   barsSinceReseed = ((32 * optInTimePeriod) | 0);
   trailingValue = inReal[trailingIdx];
   trailingIdx += 1;
-  outReal[outIdx++] = (SumY - m * SumX) / optInTimePeriod;
+  outReal[outIdx++] = SumY / optInTimePeriod - slopeScale * (optInTimePeriod * SumXY - SumX * SumY);
   today += 1;
   /* Slide the window one bar at a time, keeping both sums in O(1): advancing
    * the window raises every retained value's weight by 1 (adds SumY) and drops
    * the departing value at full weight (subtracts period*trailingValue). Same
-   * incremental identity as WMA/CORREL; the output arithmetic is unchanged.
+   * incremental identity as WMA/CORREL.
    * (perf #103 -- numerics-changing: running total vs per-bar fresh sum.)
    * Each departing value is read before the output write of the same bar:
    * with outReal==inReal (in-place, #130) that write lands on the cell the
@@ -213,10 +216,14 @@ export function linearregInterceptImpl(
         tempValue2 -= 1.0;
       }
     }
-    m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
+    /* The product stays a statement of its own, before the trailing read:
+     * inline, V8 on arm64 swaps the two sums' registers on every bar.
+     */
+    tempValue1 = SumX * SumY;
+    tempValue2 = SumY / optInTimePeriod - slopeScale * (optInTimePeriod * SumXY - tempValue1);
     trailingValue = inReal[trailingIdx];
     trailingIdx += 1;
-    outReal[outIdx++] = (SumY - m * SumX) / optInTimePeriod;
+    outReal[outIdx++] = tempValue2;
     today += 1;
   }
   outBegIdx.value = startIdx;

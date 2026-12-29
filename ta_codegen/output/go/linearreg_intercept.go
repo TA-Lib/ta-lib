@@ -31,7 +31,7 @@ func (c *Core) linearregInterceptImpl(startIdx, endIdx int32, inReal []float64, 
 	var SumY float64
 	var SumXSqr float64
 	var Divisor float64
-	var m float64
+	var slopeScale float64
 	var i int32
 	var j int32
 	var windowStart int32
@@ -67,6 +67,7 @@ func (c *Core) linearregInterceptImpl(startIdx, endIdx int32, inReal []float64, 
 	SumX = float64(float64(float64(optInTimePeriod)*float64(optInTimePeriod-1)) * 0.5)
 	SumXSqr = float64(float64(float64(optInTimePeriod)*float64(optInTimePeriod-1))*float64(2*optInTimePeriod-1)) / 6.0
 	Divisor = float64(SumX*SumX) - float64(float64(optInTimePeriod)*SumXSqr)
+	slopeScale = float64(0.5*float64(optInTimePeriod-1)) / Divisor
 	SumXY = 0.0
 	SumY = 0.0
 	sumAbs = 0.0
@@ -81,11 +82,10 @@ func (c *Core) linearregInterceptImpl(startIdx, endIdx int32, inReal []float64, 
 		SumXY += float64(float64(i) * tempValue1)
 		sumAbs += math.Abs(tempValue1)
 	}
-	m = (float64(float64(optInTimePeriod)*SumXY) - float64(SumX*SumY)) / Divisor
 	barsSinceReseed = 32 * optInTimePeriod
 	trailingValue = inReal[trailingIdx]
 	trailingIdx += 1
-	outReal[outIdx] = (SumY - float64(m*SumX)) / float64(optInTimePeriod)
+	outReal[outIdx] = SumY/float64(optInTimePeriod) - float64(slopeScale*(float64(float64(optInTimePeriod)*SumXY)-float64(SumX*SumY)))
 	outIdx++
 	today += 1
 	if _n1 := int(endIdx) - int(today) + 1; _n1 > 0 {
@@ -113,9 +113,10 @@ func (c *Core) linearregInterceptImpl(startIdx, endIdx int32, inReal []float64, 
 					tempValue2 -= 1.0
 				}
 			}
-			m = (float64(float64(optInTimePeriod)*SumXY) - float64(SumX*SumY)) / Divisor
+			tempValue1 = float64(SumX * SumY)
+			tempValue2 = SumY/float64(optInTimePeriod) - float64(slopeScale*(float64(float64(optInTimePeriod)*SumXY)-tempValue1))
 			trailingValue = _r4[_k2]
-			_r5[_k2] = (SumY - float64(m*SumX)) / float64(optInTimePeriod)
+			_r5[_k2] = tempValue2
 		}
 		outIdx += int32(_n1)
 	}
@@ -238,7 +239,7 @@ type LINEARREG_INTERCEPTStream struct {
 	SumX            float64
 	SumXY           float64
 	SumY            float64
-	Divisor         float64
+	slopeScale      float64
 	barsSinceReseed int32
 	trailingValue   float64
 	sumAbs          float64
@@ -281,7 +282,6 @@ func (sp *LINEARREG_INTERCEPTStream) Update(inReal float64) (float64, error) {
 		return 0, BadParam
 	}
 	sp.outRangeCount++
-	var m float64
 	var windowStart int32
 	var tempValue1 float64
 	var tempValue2 float64
@@ -325,10 +325,11 @@ func (sp *LINEARREG_INTERCEPTStream) Update(inReal float64) (float64, error) {
 		sp.j = j
 		sp.sumAbs = sumAbs
 	}
-	m = (float64(float64(sp.optInTimePeriod)*sp.SumXY) - float64(sp.SumX*sp.SumY)) / sp.Divisor
+	tempValue1 = float64(sp.SumX * sp.SumY)
+	tempValue2 = sp.SumY/float64(sp.optInTimePeriod) - float64(sp.slopeScale*(float64(float64(sp.optInTimePeriod)*sp.SumXY)-tempValue1))
 	sp.trailingValue = sp.x_inReal[sp.trailingIdx&sp.xMask]
 	sp.trailingIdx += 1
-	sp.cur_outReal = (sp.SumY - float64(m*sp.SumX)) / float64(sp.optInTimePeriod)
+	sp.cur_outReal = tempValue2
 	sp.today += 1
 	return sp.cur_outReal, nil
 }
@@ -339,7 +340,6 @@ func (sp *LINEARREG_INTERCEPTStream) Peek(inReal float64) (float64, error) {
 	if inReal-inReal != 0 {
 		return 0, BadParam
 	}
-	var m float64
 	var windowStart int32
 	var tempValue1 float64
 	var tempValue2 float64
@@ -386,8 +386,9 @@ func (sp *LINEARREG_INTERCEPTStream) Peek(inReal float64) (float64, error) {
 			tempValue2 -= 1.0
 		}
 	}
-	m = (float64(float64(sp.optInTimePeriod)*SumXY) - float64(sp.SumX*SumY)) / sp.Divisor
-	cur_outReal = (SumY - float64(m*sp.SumX)) / float64(sp.optInTimePeriod)
+	tempValue1 = float64(sp.SumX * SumY)
+	tempValue2 = SumY/float64(sp.optInTimePeriod) - float64(sp.slopeScale*(float64(float64(sp.optInTimePeriod)*SumXY)-tempValue1))
+	cur_outReal = tempValue2
 	return cur_outReal, nil
 }
 
@@ -414,7 +415,7 @@ func (c *Core) linearregInterceptOpenImpl(sp *LINEARREG_INTERCEPTStream, inReal 
 	var SumY float64
 	var SumXSqr float64
 	var Divisor float64
-	var m float64
+	var slopeScale float64
 	var i int32
 	var j int32
 	var windowStart int32
@@ -454,6 +455,7 @@ func (c *Core) linearregInterceptOpenImpl(sp *LINEARREG_INTERCEPTStream, inReal 
 	SumX = float64(float64(float64(optInTimePeriod)*float64(optInTimePeriod-1)) * 0.5)
 	SumXSqr = float64(float64(float64(optInTimePeriod)*float64(optInTimePeriod-1))*float64(2*optInTimePeriod-1)) / 6.0
 	Divisor = float64(SumX*SumX) - float64(float64(optInTimePeriod)*SumXSqr)
+	slopeScale = float64(0.5*float64(optInTimePeriod-1)) / Divisor
 	SumXY = 0.0
 	SumY = 0.0
 	sumAbs = 0.0
@@ -468,11 +470,10 @@ func (c *Core) linearregInterceptOpenImpl(sp *LINEARREG_INTERCEPTStream, inReal 
 		SumXY += float64(float64(i) * tempValue1)
 		sumAbs += math.Abs(tempValue1)
 	}
-	m = (float64(float64(optInTimePeriod)*SumXY) - float64(SumX*SumY)) / Divisor
 	barsSinceReseed = 32 * optInTimePeriod
 	trailingValue = inReal[trailingIdx]
 	trailingIdx += 1
-	outReal[outIdx*outStride] = (SumY - float64(m*SumX)) / float64(optInTimePeriod)
+	outReal[outIdx*outStride] = SumY/float64(optInTimePeriod) - float64(slopeScale*(float64(float64(optInTimePeriod)*SumXY)-float64(SumX*SumY)))
 	outIdx++
 	today += 1
 	for today <= endIdx {
@@ -496,10 +497,11 @@ func (c *Core) linearregInterceptOpenImpl(sp *LINEARREG_INTERCEPTStream, inReal 
 				tempValue2 -= 1.0
 			}
 		}
-		m = (float64(float64(optInTimePeriod)*SumXY) - float64(SumX*SumY)) / Divisor
+		tempValue1 = float64(SumX * SumY)
+		tempValue2 = SumY/float64(optInTimePeriod) - float64(slopeScale*(float64(float64(optInTimePeriod)*SumXY)-tempValue1))
 		trailingValue = inReal[trailingIdx]
 		trailingIdx += 1
-		outReal[outIdx*outStride] = (SumY - float64(m*SumX)) / float64(optInTimePeriod)
+		outReal[outIdx*outStride] = tempValue2
 		outIdx++
 		today += 1
 	}
@@ -523,7 +525,7 @@ func (c *Core) linearregInterceptOpenImpl(sp *LINEARREG_INTERCEPTStream, inReal 
 	sp.SumX = SumX
 	sp.SumXY = SumXY
 	sp.SumY = SumY
-	sp.Divisor = Divisor
+	sp.slopeScale = slopeScale
 	sp.barsSinceReseed = barsSinceReseed
 	sp.trailingValue = trailingValue
 	sp.sumAbs = sumAbs

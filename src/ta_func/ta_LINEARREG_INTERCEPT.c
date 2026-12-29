@@ -31,6 +31,8 @@
  *                (outReal==inReal) calls stay correct. See issue #130.
  *  082426 MF,CC  Fix #254. Re-anchor the running sums: every 32*period bars,
  *                and on the bar a large value leaves the window.
+ *  122926 MF,CC  #780 The line is evaluated from the window mean, which leaves one
+ *                divide per bar. Last digits move.
  */
 
 TA_LIB_API int TA_LINEARREG_INTERCEPT_Lookback( int optInTimePeriod )
@@ -68,7 +70,7 @@ TA_LIB_API TA_RetCode TA_LINEARREG_INTERCEPT( int    startIdx,
    double SumY;
    double SumXSqr;
    double Divisor;
-   double m;
+   double slopeScale;
    int i;
    int j;
    int windowStart;
@@ -131,6 +133,8 @@ TA_LIB_API TA_RetCode TA_LINEARREG_INTERCEPT( int    startIdx,
    SumX = (double)optInTimePeriod * (optInTimePeriod - 1) * 0.5;
    SumXSqr = (double)optInTimePeriod * (optInTimePeriod - 1) * (2 * optInTimePeriod - 1) / 6.0;
    Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+   /* The line passes through the window mean at its middle bar; the first bar is (n-1)/2 bars before it. */
+   slopeScale = 0.5 * (optInTimePeriod - 1) / Divisor;
    /* Prime the two data-dependent window sums for the first output with a
     * one-time full-window scan. SumX/SumXSqr/Divisor are period-only constants;
     * SumY = sum of the window, SumXY = sum of i*value (i the reversed
@@ -146,16 +150,15 @@ TA_LIB_API TA_RetCode TA_LINEARREG_INTERCEPT( int    startIdx,
       SumXY += (double)i * tempValue1;
       sumAbs += fabs(tempValue1);
    }
-   m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
    barsSinceReseed = 32 * optInTimePeriod;
    trailingValue = inReal[trailingIdx];
    trailingIdx += 1;
-   outReal[outIdx++] = (SumY - m * SumX) / (double)optInTimePeriod;
+   outReal[outIdx++] = SumY / (double)optInTimePeriod - slopeScale * (optInTimePeriod * SumXY - SumX * SumY);
    today += 1;
    /* Slide the window one bar at a time, keeping both sums in O(1): advancing
     * the window raises every retained value's weight by 1 (adds SumY) and drops
     * the departing value at full weight (subtracts period*trailingValue). Same
-    * incremental identity as WMA/CORREL; the output arithmetic is unchanged.
+    * incremental identity as WMA/CORREL.
     * (perf #103 -- numerics-changing: running total vs per-bar fresh sum.)
     * Each departing value is read before the output write of the same bar:
     * with outReal==inReal (in-place, #130) that write lands on the cell the
@@ -243,10 +246,14 @@ TA_LIB_API TA_RetCode TA_LINEARREG_INTERCEPT( int    startIdx,
             tempValue2 -= 1.0;
          }
       }
-      m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
+      /* The product stays a statement of its own, before the trailing read:
+       * inline, V8 on arm64 swaps the two sums' registers on every bar.
+       */
+      tempValue1 = SumX * SumY;
+      tempValue2 = SumY / (double)optInTimePeriod - slopeScale * (optInTimePeriod * SumXY - tempValue1);
       trailingValue = inReal[trailingIdx];
       trailingIdx += 1;
-      outReal[outIdx++] = (SumY - m * SumX) / (double)optInTimePeriod;
+      outReal[outIdx++] = tempValue2;
       today += 1;
    }
    *outBegIdx= startIdx;
@@ -271,7 +278,7 @@ TA_RetCode TA_S_LINEARREG_INTERCEPT( int    startIdx,
    double SumY;
    double SumXSqr;
    double Divisor;
-   double m;
+   double slopeScale;
    int i;
    int j;
    int windowStart;
@@ -315,6 +322,7 @@ TA_RetCode TA_S_LINEARREG_INTERCEPT( int    startIdx,
    SumX = (double)optInTimePeriod * (optInTimePeriod - 1) * 0.5;
    SumXSqr = (double)optInTimePeriod * (optInTimePeriod - 1) * (2 * optInTimePeriod - 1) / 6.0;
    Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+   slopeScale = 0.5 * (optInTimePeriod - 1) / Divisor;
    SumXY = 0;
    SumY = 0;
    sumAbs = 0;
@@ -325,11 +333,10 @@ TA_RetCode TA_S_LINEARREG_INTERCEPT( int    startIdx,
       SumXY += (double)i * tempValue1;
       sumAbs += fabs(tempValue1);
    }
-   m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
    barsSinceReseed = 32 * optInTimePeriod;
    trailingValue = (double)inReal[trailingIdx];
    trailingIdx += 1;
-   outReal[outIdx++] = (SumY - m * SumX) / (double)optInTimePeriod;
+   outReal[outIdx++] = SumY / (double)optInTimePeriod - slopeScale * (optInTimePeriod * SumXY - SumX * SumY);
    today += 1;
    while( today <= endIdx )
    {
@@ -355,10 +362,11 @@ TA_RetCode TA_S_LINEARREG_INTERCEPT( int    startIdx,
             tempValue2 -= 1.0;
          }
       }
-      m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
+      tempValue1 = SumX * SumY;
+      tempValue2 = SumY / (double)optInTimePeriod - slopeScale * (optInTimePeriod * SumXY - tempValue1);
       trailingValue = (double)inReal[trailingIdx];
       trailingIdx += 1;
-      outReal[outIdx++] = (SumY - m * SumX) / (double)optInTimePeriod;
+      outReal[outIdx++] = tempValue2;
       today += 1;
    }
    *outBegIdx= startIdx;
@@ -382,7 +390,7 @@ struct TA_LINEARREG_INTERCEPT_Stream {
    double SumXY;
    double SumY;
    double pad_1;
-   double Divisor;
+   double slopeScale;
    int barsSinceReseed;
    double trailingValue;
    double sumAbs;
@@ -405,7 +413,6 @@ static void TA_LINEARREG_INTERCEPT_ReleaseImpl( struct TA_LINEARREG_INTERCEPT_St
 /* Private function, not in public API. */
 static void TA_LINEARREG_INTERCEPT_StepImpl( struct TA_LINEARREG_INTERCEPT_Stream *sp, double inReal, double *outReal )
 {
-   double m;
    int windowStart;
    double tempValue1;
    double tempValue2;
@@ -492,10 +499,14 @@ static void TA_LINEARREG_INTERCEPT_StepImpl( struct TA_LINEARREG_INTERCEPT_Strea
          tempValue2 -= 1.0;
       }
    }
-   m = (TA_INT_TO_REAL(sp->optInTimePeriod) * sp->SumXY - sp->SumX * sp->SumY) / sp->Divisor;
+   /* The product stays a statement of its own, before the trailing read:
+    * inline, V8 on arm64 swaps the two sums' registers on every bar.
+    */
+   tempValue1 = sp->SumX * sp->SumY;
+   tempValue2 = sp->SumY / TA_INT_TO_REAL(sp->optInTimePeriod) - sp->slopeScale * (TA_INT_TO_REAL(sp->optInTimePeriod) * sp->SumXY - tempValue1);
    sp->trailingValue = sp->x_inReal[sp->trailingIdx & sp->xMask];
    sp->trailingIdx += 1;
-   *outReal= (sp->SumY - m * sp->SumX) / TA_INT_TO_REAL(sp->optInTimePeriod);
+   *outReal= tempValue2;
    sp->today += 1;
    sp->cur_outReal = *outReal;
 }
@@ -516,8 +527,8 @@ static TA_OPEN_INLINE TA_RetCode TA_LINEARREG_INTERCEPT_OpenBody( struct TA_LINE
       double SumXY = 0.0;
       double SumY = 0.0;
       double SumXSqr;
-      double Divisor = 0.0;
-      double m;
+      double Divisor;
+      double slopeScale = 0.0;
       int i;
       int j = 0;
       int windowStart;
@@ -563,6 +574,8 @@ static TA_OPEN_INLINE TA_RetCode TA_LINEARREG_INTERCEPT_OpenBody( struct TA_LINE
       SumX = (double)optInTimePeriod * (optInTimePeriod - 1) * 0.5;
       SumXSqr = (double)optInTimePeriod * (optInTimePeriod - 1) * (2 * optInTimePeriod - 1) / 6.0;
       Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+      /* The line passes through the window mean at its middle bar; the first bar is (n-1)/2 bars before it. */
+      slopeScale = 0.5 * (optInTimePeriod - 1) / Divisor;
       /* Prime the two data-dependent window sums for the first output with a
        * one-time full-window scan. SumX/SumXSqr/Divisor are period-only constants;
        * SumY = sum of the window, SumXY = sum of i*value (i the reversed
@@ -578,16 +591,15 @@ static TA_OPEN_INLINE TA_RetCode TA_LINEARREG_INTERCEPT_OpenBody( struct TA_LINE
          SumXY += (double)i * tempValue1;
          sumAbs += fabs(tempValue1);
       }
-      m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
       barsSinceReseed = 32 * optInTimePeriod;
       trailingValue = inReal[trailingIdx];
       trailingIdx += 1;
-      outReal[outIdx++ * outStride] = (SumY - m * SumX) / (double)optInTimePeriod;
+      outReal[outIdx++ * outStride] = SumY / (double)optInTimePeriod - slopeScale * (optInTimePeriod * SumXY - SumX * SumY);
       today += 1;
       /* Slide the window one bar at a time, keeping both sums in O(1): advancing
        * the window raises every retained value's weight by 1 (adds SumY) and drops
        * the departing value at full weight (subtracts period*trailingValue). Same
-       * incremental identity as WMA/CORREL; the output arithmetic is unchanged.
+       * incremental identity as WMA/CORREL.
        * (perf #103 -- numerics-changing: running total vs per-bar fresh sum.)
        * Each departing value is read before the output write of the same bar:
        * with outReal==inReal (in-place, #130) that write lands on the cell the
@@ -675,10 +687,14 @@ static TA_OPEN_INLINE TA_RetCode TA_LINEARREG_INTERCEPT_OpenBody( struct TA_LINE
                tempValue2 -= 1.0;
             }
          }
-         m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
+         /* The product stays a statement of its own, before the trailing read:
+          * inline, V8 on arm64 swaps the two sums' registers on every bar.
+          */
+         tempValue1 = SumX * SumY;
+         tempValue2 = SumY / (double)optInTimePeriod - slopeScale * (optInTimePeriod * SumXY - tempValue1);
          trailingValue = inReal[trailingIdx];
          trailingIdx += 1;
-         outReal[outIdx++ * outStride] = (SumY - m * SumX) / (double)optInTimePeriod;
+         outReal[outIdx++ * outStride] = tempValue2;
          today += 1;
       }
       *outBegIdx= startIdx;
@@ -694,7 +710,7 @@ static TA_OPEN_INLINE TA_RetCode TA_LINEARREG_INTERCEPT_OpenBody( struct TA_LINE
       sp->SumX = SumX;
       sp->SumXY = SumXY;
       sp->SumY = SumY;
-      sp->Divisor = Divisor;
+      sp->slopeScale = slopeScale;
       sp->barsSinceReseed = barsSinceReseed;
       sp->trailingValue = trailingValue;
       sp->sumAbs = sumAbs;
@@ -812,7 +828,6 @@ TA_LIB_API TA_RetCode TA_LINEARREG_INTERCEPT_Update( TA_LINEARREG_INTERCEPT_Stre
 TA_LIB_API TA_RetCode TA_LINEARREG_INTERCEPT_Peek( const TA_LINEARREG_INTERCEPT_Stream *stream, double inReal, double *outReal )
 {
    const struct TA_LINEARREG_INTERCEPT_Stream *sp = stream;
-   double m;
    int windowStart;
    double tempValue1;
    double tempValue2;
@@ -920,10 +935,14 @@ TA_LIB_API TA_RetCode TA_LINEARREG_INTERCEPT_Peek( const TA_LINEARREG_INTERCEPT_
          tempValue2 -= 1.0;
       }
    }
-   m = (TA_INT_TO_REAL(sp->optInTimePeriod) * SumXY - sp->SumX * SumY) / sp->Divisor;
+   /* The product stays a statement of its own, before the trailing read:
+    * inline, V8 on arm64 swaps the two sums' registers on every bar.
+    */
+   tempValue1 = sp->SumX * SumY;
+   tempValue2 = SumY / TA_INT_TO_REAL(sp->optInTimePeriod) - sp->slopeScale * (TA_INT_TO_REAL(sp->optInTimePeriod) * SumXY - tempValue1);
    trailingValue = ((trailingIdx & sp->xMask) != pkSlot0) ? x_inReal[trailingIdx & sp->xMask] : pkVal0;
    trailingIdx += 1;
-   *outReal= (SumY - m * sp->SumX) / TA_INT_TO_REAL(sp->optInTimePeriod);
+   *outReal= tempValue2;
    return TA_SUCCESS;
 }
 

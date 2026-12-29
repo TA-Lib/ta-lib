@@ -29,6 +29,8 @@ public partial class Core
     *                (outReal==inReal) calls stay correct. See issue #130.
     *  082426 MF,CC  Fix #254. Re-anchor the running sums: every 32*period bars,
     *                and on the bar a large value leaves the window.
+    *  122926 MF,CC  #780 The line is evaluated from the window mean, which leaves one
+    *                divide per bar. Last digits move.
     */
    /// <summary>
    /// Number of leading input bars <c>LinearregIntercept</c> consumes before it
@@ -93,7 +95,7 @@ public partial class Core
       double SumY;
       double SumXSqr;
       double Divisor;
-      double m;
+      double slopeScale;
       int i;
       int j;
       int windowStart;
@@ -151,6 +153,8 @@ public partial class Core
       SumX = (double)optInTimePeriod * (optInTimePeriod - 1) * 0.5;
       SumXSqr = (double)optInTimePeriod * (optInTimePeriod - 1) * (2 * optInTimePeriod - 1) / 6.0;
       Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+      /* The line passes through the window mean at its middle bar; the first bar is (n-1)/2 bars before it. */
+      slopeScale = 0.5 * (optInTimePeriod - 1) / Divisor;
       /* Prime the two data-dependent window sums for the first output with a
        * one-time full-window scan. SumX/SumXSqr/Divisor are period-only constants;
        * SumY = sum of the window, SumXY = sum of i*value (i the reversed
@@ -165,16 +169,15 @@ public partial class Core
          SumXY += (double)i * tempValue1;
          sumAbs += Math.Abs(tempValue1);
       }
-      m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
       barsSinceReseed = 32 * optInTimePeriod;
       trailingValue = inReal[trailingIdx];
       trailingIdx += 1;
-      outReal[outIdx++] = (SumY - m * SumX) / (double)optInTimePeriod;
+      outReal[outIdx++] = SumY / (double)optInTimePeriod - slopeScale * (optInTimePeriod * SumXY - SumX * SumY);
       today += 1;
       /* Slide the window one bar at a time, keeping both sums in O(1): advancing
        * the window raises every retained value's weight by 1 (adds SumY) and drops
        * the departing value at full weight (subtracts period*trailingValue). Same
-       * incremental identity as WMA/CORREL; the output arithmetic is unchanged.
+       * incremental identity as WMA/CORREL.
        * (perf #103 -- numerics-changing: running total vs per-bar fresh sum.)
        * Each departing value is read before the output write of the same bar:
        * with outReal==inReal (in-place, #130) that write lands on the cell the
@@ -259,10 +262,14 @@ public partial class Core
                tempValue2 -= 1.0;
             }
          }
-         m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
+         /* The product stays a statement of its own, before the trailing read:
+          * inline, V8 on arm64 swaps the two sums' registers on every bar.
+          */
+         tempValue1 = SumX * SumY;
+         tempValue2 = SumY / (double)optInTimePeriod - slopeScale * (optInTimePeriod * SumXY - tempValue1);
          trailingValue = inReal[trailingIdx];
          trailingIdx += 1;
-         outReal[outIdx++] = (SumY - m * SumX) / (double)optInTimePeriod;
+         outReal[outIdx++] = tempValue2;
          today += 1;
       }
       outBegIdx = startIdx;
@@ -288,7 +295,7 @@ public partial class Core
       double SumY;
       double SumXSqr;
       double Divisor;
-      double m;
+      double slopeScale;
       int i;
       int j;
       int windowStart;
@@ -327,6 +334,7 @@ public partial class Core
       SumX = (double)optInTimePeriod * (optInTimePeriod - 1) * 0.5;
       SumXSqr = (double)optInTimePeriod * (optInTimePeriod - 1) * (2 * optInTimePeriod - 1) / 6.0;
       Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+      slopeScale = 0.5 * (optInTimePeriod - 1) / Divisor;
       SumXY = 0;
       SumY = 0;
       sumAbs = 0;
@@ -336,11 +344,10 @@ public partial class Core
          SumXY += (double)i * tempValue1;
          sumAbs += Math.Abs(tempValue1);
       }
-      m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
       barsSinceReseed = 32 * optInTimePeriod;
       trailingValue = (double)inReal[trailingIdx];
       trailingIdx += 1;
-      outReal[outIdx++] = (SumY - m * SumX) / (double)optInTimePeriod;
+      outReal[outIdx++] = SumY / (double)optInTimePeriod - slopeScale * (optInTimePeriod * SumXY - SumX * SumY);
       today += 1;
       while( today <= endIdx ) {
          weightedTrailing = (double)optInTimePeriod * trailingValue;
@@ -363,10 +370,11 @@ public partial class Core
                tempValue2 -= 1.0;
             }
          }
-         m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
+         tempValue1 = SumX * SumY;
+         tempValue2 = SumY / (double)optInTimePeriod - slopeScale * (optInTimePeriod * SumXY - tempValue1);
          trailingValue = (double)inReal[trailingIdx];
          trailingIdx += 1;
-         outReal[outIdx++] = (SumY - m * SumX) / (double)optInTimePeriod;
+         outReal[outIdx++] = tempValue2;
          today += 1;
       }
       outBegIdx = startIdx;
@@ -557,7 +565,7 @@ public partial class Core
       internal double SumX;
       internal double SumXY;
       internal double SumY;
-      internal double Divisor;
+      internal double slopeScale;
       internal int barsSinceReseed;
       internal double trailingValue;
       internal double sumAbs;
@@ -612,7 +620,7 @@ public partial class Core
          this.SumX = other.SumX;
          this.SumXY = other.SumXY;
          this.SumY = other.SumY;
-         this.Divisor = other.Divisor;
+         this.slopeScale = other.slopeScale;
          this.barsSinceReseed = other.barsSinceReseed;
          this.trailingValue = other.trailingValue;
          this.sumAbs = other.sumAbs;
@@ -670,7 +678,6 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("LINEARREG_INTERCEPT", "peek", nameof(inReal));
          LinearregInterceptStream sp = this;
-         double m;
          int windowStart;
          double tempValue1;
          double tempValue2;
@@ -764,9 +771,13 @@ public partial class Core
                tempValue2 -= 1.0;
             }
          }
-         m = (sp.optInTimePeriod * SumXY - sp.SumX * SumY) / sp.Divisor;
+         /* The product stays a statement of its own, before the trailing read:
+          * inline, V8 on arm64 swaps the two sums' registers on every bar.
+          */
+         tempValue1 = sp.SumX * SumY;
+         tempValue2 = SumY / (double)sp.optInTimePeriod - sp.slopeScale * (sp.optInTimePeriod * SumXY - tempValue1);
          trailingIdx += 1;
-         cur_outReal = (SumY - m * sp.SumX) / (double)sp.optInTimePeriod;
+         cur_outReal = tempValue2;
          return cur_outReal;
       }
 
@@ -789,7 +800,6 @@ public partial class Core
 
    private static void LinearregInterceptStepImpl( LinearregInterceptStream sp, double inReal )
    {
-      double m;
       int windowStart;
       double tempValue1;
       double tempValue2;
@@ -873,10 +883,14 @@ public partial class Core
             tempValue2 -= 1.0;
          }
       }
-      m = (sp.optInTimePeriod * sp.SumXY - sp.SumX * sp.SumY) / sp.Divisor;
+      /* The product stays a statement of its own, before the trailing read:
+       * inline, V8 on arm64 swaps the two sums' registers on every bar.
+       */
+      tempValue1 = sp.SumX * sp.SumY;
+      tempValue2 = sp.SumY / (double)sp.optInTimePeriod - sp.slopeScale * (sp.optInTimePeriod * sp.SumXY - tempValue1);
       sp.trailingValue = sp.x_inReal[sp.trailingIdx & sp.xMask];
       sp.trailingIdx += 1;
-      sp.cur_outReal = (sp.SumY - m * sp.SumX) / (double)sp.optInTimePeriod;
+      sp.cur_outReal = tempValue2;
       sp.today += 1;
    }
 
@@ -893,7 +907,7 @@ public partial class Core
       double SumY;
       double SumXSqr;
       double Divisor;
-      double m;
+      double slopeScale;
       int i;
       int j = 0;
       int windowStart = 0;
@@ -952,6 +966,8 @@ public partial class Core
       SumX = (double)optInTimePeriod * (optInTimePeriod - 1) * 0.5;
       SumXSqr = (double)optInTimePeriod * (optInTimePeriod - 1) * (2 * optInTimePeriod - 1) / 6.0;
       Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+      /* The line passes through the window mean at its middle bar; the first bar is (n-1)/2 bars before it. */
+      slopeScale = 0.5 * (optInTimePeriod - 1) / Divisor;
       /* Prime the two data-dependent window sums for the first output with a
        * one-time full-window scan. SumX/SumXSqr/Divisor are period-only constants;
        * SumY = sum of the window, SumXY = sum of i*value (i the reversed
@@ -966,16 +982,15 @@ public partial class Core
          SumXY += (double)i * tempValue1;
          sumAbs += Math.Abs(tempValue1);
       }
-      m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
       barsSinceReseed = 32 * optInTimePeriod;
       trailingValue = inReal[trailingIdx];
       trailingIdx += 1;
-      outReal[outIdx++ * outStride] = (SumY - m * SumX) / (double)optInTimePeriod;
+      outReal[outIdx++ * outStride] = SumY / (double)optInTimePeriod - slopeScale * (optInTimePeriod * SumXY - SumX * SumY);
       today += 1;
       /* Slide the window one bar at a time, keeping both sums in O(1): advancing
        * the window raises every retained value's weight by 1 (adds SumY) and drops
        * the departing value at full weight (subtracts period*trailingValue). Same
-       * incremental identity as WMA/CORREL; the output arithmetic is unchanged.
+       * incremental identity as WMA/CORREL.
        * (perf #103 -- numerics-changing: running total vs per-bar fresh sum.)
        * Each departing value is read before the output write of the same bar:
        * with outReal==inReal (in-place, #130) that write lands on the cell the
@@ -1060,10 +1075,14 @@ public partial class Core
                tempValue2 -= 1.0;
             }
          }
-         m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
+         /* The product stays a statement of its own, before the trailing read:
+          * inline, V8 on arm64 swaps the two sums' registers on every bar.
+          */
+         tempValue1 = SumX * SumY;
+         tempValue2 = SumY / (double)optInTimePeriod - slopeScale * (optInTimePeriod * SumXY - tempValue1);
          trailingValue = inReal[trailingIdx];
          trailingIdx += 1;
-         outReal[outIdx++ * outStride] = (SumY - m * SumX) / (double)optInTimePeriod;
+         outReal[outIdx++ * outStride] = tempValue2;
          today += 1;
       }
       outBegIdx = startIdx;
@@ -1087,7 +1106,7 @@ public partial class Core
       sp.SumX = SumX;
       sp.SumXY = SumXY;
       sp.SumY = SumY;
-      sp.Divisor = Divisor;
+      sp.slopeScale = slopeScale;
       sp.barsSinceReseed = barsSinceReseed;
       sp.trailingValue = trailingValue;
       sp.sumAbs = sumAbs;

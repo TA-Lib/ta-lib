@@ -16,6 +16,8 @@
  *                (outReal==inReal) calls stay correct. See issue #130.
  *  082426 MF,CC  Fix #254. Re-anchor the running sums: every 32*period bars,
  *                and on the bar a large value leaves the window.
+ *  122926 MF,CC  #780 The line is evaluated from the window mean, which leaves one
+ *                divide per bar. Last digits move.
  */
 
 int linearreg_intercept_lookback(int optInTimePeriod)
@@ -32,9 +34,8 @@ TA_RetCode linearreg_intercept(int startIdx, int endIdx,
    int outIdx;
 
    int today, lookbackTotal, trailingIdx;
-   double SumX, SumXY, SumY, SumXSqr, Divisor;
+   double SumX, SumXY, SumY, SumXSqr, Divisor, slopeScale;
 
-   double m;
    int i, j, windowStart, barsSinceReseed;
 
    double tempValue1, tempValue2, trailingValue, weightedTrailing, sumAbs;
@@ -77,6 +78,8 @@ TA_RetCode linearreg_intercept(int startIdx, int endIdx,
    SumX = (double)optInTimePeriod * ( optInTimePeriod - 1 ) * 0.5;
    SumXSqr = (double)optInTimePeriod * ( optInTimePeriod - 1 ) * ( 2 * optInTimePeriod - 1 ) / 6.0;
    Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+   /* The line passes through the window mean at its middle bar; the first bar is (n-1)/2 bars before it. */
+   slopeScale = 0.5 * ( optInTimePeriod - 1 ) / Divisor;
 
    /* Prime the two data-dependent window sums for the first output with a
     * one-time full-window scan. SumX/SumXSqr/Divisor are period-only constants;
@@ -91,17 +94,16 @@ TA_RetCode linearreg_intercept(int startIdx, int endIdx,
       SumXY += (double)i * tempValue1;
       sumAbs += fabs(tempValue1);
    }
-   m = ( optInTimePeriod * SumXY - SumX * SumY) / Divisor;
    barsSinceReseed = 32 * optInTimePeriod;
    trailingValue = inReal[trailingIdx];
    trailingIdx++;
-   outReal[outIdx++] = ( SumY - m * SumX ) / (double)optInTimePeriod;
+   outReal[outIdx++] = SumY / (double)optInTimePeriod - slopeScale * ( optInTimePeriod * SumXY - SumX * SumY );
    today++;
 
    /* Slide the window one bar at a time, keeping both sums in O(1): advancing
     * the window raises every retained value's weight by 1 (adds SumY) and drops
     * the departing value at full weight (subtracts period*trailingValue). Same
-    * incremental identity as WMA/CORREL; the output arithmetic is unchanged.
+    * incremental identity as WMA/CORREL.
     * (perf #103 -- numerics-changing: running total vs per-bar fresh sum.)
     * Each departing value is read before the output write of the same bar:
     * with outReal==inReal (in-place, #130) that write lands on the cell the
@@ -188,10 +190,14 @@ TA_RetCode linearreg_intercept(int startIdx, int endIdx,
             tempValue2 -= 1.0;
          }
       }
-      m = ( optInTimePeriod * SumXY - SumX * SumY) / Divisor;
+      /* The product stays a statement of its own, before the trailing read:
+       * inline, V8 on arm64 swaps the two sums' registers on every bar.
+       */
+      tempValue1 = SumX * SumY;
+      tempValue2 = SumY / (double)optInTimePeriod - slopeScale * ( optInTimePeriod * SumXY - tempValue1 );
       trailingValue = inReal[trailingIdx];
       trailingIdx++;
-      outReal[outIdx++] = ( SumY - m * SumX ) / (double)optInTimePeriod;
+      outReal[outIdx++] = tempValue2;
       today++;
    }
 

@@ -94,6 +94,7 @@ static const TaRefTol TOL[] = {
    { "TRIMA",    TA_REF_TOL_REL_OUT_INFLOOR, 4.1e-14, 0.0 }, /* measured 1.35e-14 */
    /* #780 the regression line evaluated from the window mean. */
    { "LINEARREG", TA_REF_TOL_REL_OUT_INFLOOR, 9.5e-16, 0.0 }, /* measured 3.16e-16 */
+   { "LINEARREG_INTERCEPT", TA_REF_TOL_REL_OUT_INFLOOR, 9.5e-16, 0.0 }, /* measured 3.16e-16 */
 };
 
 /* Each ceiling sits halfway between the largest share measured on one function

@@ -35,7 +35,7 @@ export class LinearregInterceptStream {
   /** @internal */
   SumY: number = 0;
   /** @internal */
-  Divisor: number = 0;
+  slopeScale: number = 0;
   /** @internal */
   barsSinceReseed: number = 0;
   /** @internal */
@@ -122,7 +122,6 @@ export class LinearregInterceptStream {
     }
     const sp = this;
     const inReal = real;
-    let m = 0;
     let windowStart = 0;
     let tempValue1 = 0;
     let tempValue2 = 0;
@@ -215,8 +214,12 @@ export class LinearregInterceptStream {
         tempValue2 -= 1.0;
       }
     }
-    m = (sp.optInTimePeriod * SumXY - sp.SumX * SumY) / sp.Divisor;
-    cur_outReal = (SumY - m * sp.SumX) / sp.optInTimePeriod;
+    /* The product stays a statement of its own, before the trailing read:
+     * inline, V8 on arm64 swaps the two sums' registers on every bar.
+     */
+    tempValue1 = sp.SumX * SumY;
+    tempValue2 = SumY / sp.optInTimePeriod - sp.slopeScale * (sp.optInTimePeriod * SumXY - tempValue1);
+    cur_outReal = tempValue2;
     return cur_outReal;
   }
 
@@ -239,7 +242,7 @@ export class LinearregInterceptStream {
     c.SumX = this.SumX;
     c.SumXY = this.SumXY;
     c.SumY = this.SumY;
-    c.Divisor = this.Divisor;
+    c.slopeScale = this.slopeScale;
     c.barsSinceReseed = this.barsSinceReseed;
     c.trailingValue = this.trailingValue;
     c.sumAbs = this.sumAbs;
@@ -255,7 +258,6 @@ export class LinearregInterceptStream {
 }
 
 function linearregInterceptStepImpl(sp: LinearregInterceptStream, inReal: number): void {
-  let m = 0;
   let windowStart = 0;
   let tempValue1 = 0;
   let tempValue2 = 0;
@@ -339,10 +341,14 @@ function linearregInterceptStepImpl(sp: LinearregInterceptStream, inReal: number
       tempValue2 -= 1.0;
     }
   }
-  m = (sp.optInTimePeriod * sp.SumXY - sp.SumX * sp.SumY) / sp.Divisor;
+  /* The product stays a statement of its own, before the trailing read:
+   * inline, V8 on arm64 swaps the two sums' registers on every bar.
+   */
+  tempValue1 = sp.SumX * sp.SumY;
+  tempValue2 = sp.SumY / sp.optInTimePeriod - sp.slopeScale * (sp.optInTimePeriod * sp.SumXY - tempValue1);
   sp.trailingValue = sp.x_inReal[sp.trailingIdx & sp.xMask];
   sp.trailingIdx += 1;
-  sp.cur_outReal = (sp.SumY - m * sp.SumX) / sp.optInTimePeriod;
+  sp.cur_outReal = tempValue2;
   sp.today += 1;
 }
 
@@ -366,7 +372,7 @@ function linearregInterceptOpenImpl(
   let SumY = 0;
   let SumXSqr = 0;
   let Divisor = 0;
-  let m = 0;
+  let slopeScale = 0;
   let i = 0;
   let j = 0;
   let windowStart = 0;
@@ -425,6 +431,8 @@ function linearregInterceptOpenImpl(
   SumX = optInTimePeriod * (optInTimePeriod - 1) * 0.5;
   SumXSqr = optInTimePeriod * (optInTimePeriod - 1) * (((2 * optInTimePeriod) | 0) - 1) / 6.0;
   Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+  /* The line passes through the window mean at its middle bar; the first bar is (n-1)/2 bars before it. */
+  slopeScale = 0.5 * (optInTimePeriod - 1) / Divisor;
   /* Prime the two data-dependent window sums for the first output with a
    * one-time full-window scan. SumX/SumXSqr/Divisor are period-only constants;
    * SumY = sum of the window, SumXY = sum of i*value (i the reversed
@@ -439,16 +447,15 @@ function linearregInterceptOpenImpl(
     SumXY += i * tempValue1;
     sumAbs += Math.abs(tempValue1);
   }
-  m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
   barsSinceReseed = ((32 * optInTimePeriod) | 0);
   trailingValue = inReal[trailingIdx];
   trailingIdx += 1;
-  outReal[((outIdx++ * outStride) | 0)] = (SumY - m * SumX) / optInTimePeriod;
+  outReal[((outIdx++ * outStride) | 0)] = SumY / optInTimePeriod - slopeScale * (optInTimePeriod * SumXY - SumX * SumY);
   today += 1;
   /* Slide the window one bar at a time, keeping both sums in O(1): advancing
    * the window raises every retained value's weight by 1 (adds SumY) and drops
    * the departing value at full weight (subtracts period*trailingValue). Same
-   * incremental identity as WMA/CORREL; the output arithmetic is unchanged.
+   * incremental identity as WMA/CORREL.
    * (perf #103 -- numerics-changing: running total vs per-bar fresh sum.)
    * Each departing value is read before the output write of the same bar:
    * with outReal==inReal (in-place, #130) that write lands on the cell the
@@ -533,10 +540,14 @@ function linearregInterceptOpenImpl(
         tempValue2 -= 1.0;
       }
     }
-    m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
+    /* The product stays a statement of its own, before the trailing read:
+     * inline, V8 on arm64 swaps the two sums' registers on every bar.
+     */
+    tempValue1 = SumX * SumY;
+    tempValue2 = SumY / optInTimePeriod - slopeScale * (optInTimePeriod * SumXY - tempValue1);
     trailingValue = inReal[trailingIdx];
     trailingIdx += 1;
-    outReal[((outIdx++ * outStride) | 0)] = (SumY - m * SumX) / optInTimePeriod;
+    outReal[((outIdx++ * outStride) | 0)] = tempValue2;
     today += 1;
   }
   outBegIdx.value = startIdx;
@@ -559,7 +570,7 @@ function linearregInterceptOpenImpl(
   sp.SumX = SumX;
   sp.SumXY = SumXY;
   sp.SumY = SumY;
-  sp.Divisor = Divisor;
+  sp.slopeScale = slopeScale;
   sp.barsSinceReseed = barsSinceReseed;
   sp.trailingValue = trailingValue;
   sp.sumAbs = sumAbs;
