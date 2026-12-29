@@ -7557,7 +7557,7 @@ static int sv_steq_TA_TSF( const struct TA_TSF_Stream *a, const struct TA_TSF_St
    if( sv_xtier_ne(a->SumX, b->SumX, z) ) { *w = "SumX"; return 1; }
    if( sv_xtier_ne(a->SumXY, b->SumXY, z) ) { *w = "SumXY"; return 1; }
    if( sv_xtier_ne(a->SumY, b->SumY, z) ) { *w = "SumY"; return 1; }
-   if( sv_xtier_ne(a->Divisor, b->Divisor, z) ) { *w = "Divisor"; return 1; }
+   if( sv_xtier_ne(a->slopeScale, b->slopeScale, z) ) { *w = "slopeScale"; return 1; }
    if( a->barsSinceReseed != b->barsSinceReseed ) { *w = "barsSinceReseed"; return 1; }
    if( sv_xtier_ne(a->trailingValue, b->trailingValue, z) ) { *w = "trailingValue"; return 1; }
    if( sv_xtier_ne(a->sumAbs, b->sumAbs, z) ) { *w = "sumAbs"; return 1; }

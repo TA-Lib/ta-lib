@@ -19,6 +19,8 @@
  *                (outReal==inReal) calls stay correct. See issue #130.
  *  082426 MF,CC  Fix #254. Re-anchor the running sums: every 32*period bars,
  *                and on the bar a large value leaves the window.
+ *  122926 MF,CC  #780 The line is evaluated from the window mean, which leaves one
+ *                divide per bar. Last digits move.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -51,8 +53,8 @@ export function tsfImpl(
   let SumY = 0;
   let SumXSqr = 0;
   let Divisor = 0;
-  let m = 0;
-  let b = 0;
+  let slopeScale = 0;
+  let fit = 0;
   let i = 0;
   let j = 0;
   let windowStart = 0;
@@ -107,6 +109,8 @@ export function tsfImpl(
   SumX = optInTimePeriod * (optInTimePeriod - 1) * 0.5;
   SumXSqr = optInTimePeriod * (optInTimePeriod - 1) * (((2 * optInTimePeriod) | 0) - 1) / 6.0;
   Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+  /* The line passes through the window mean at its middle bar; the next bar is (n+1)/2 bars past it. */
+  slopeScale = 0.5 * (optInTimePeriod + 1) / Divisor;
   /* Prime the two data-dependent window sums for the first output with a
    * one-time full-window scan. SumX/SumXSqr/Divisor are period-only constants;
    * SumY = sum of the window, SumXY = sum of i*value (i the reversed
@@ -121,17 +125,16 @@ export function tsfImpl(
     SumXY += i * tempValue1;
     sumAbs += Math.abs(tempValue1);
   }
-  m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-  b = (SumY - m * SumX) / optInTimePeriod;
+  fit = fma(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / optInTimePeriod);
   barsSinceReseed = ((32 * optInTimePeriod) | 0);
   trailingValue = inReal[trailingIdx];
   trailingIdx += 1;
-  outReal[outIdx++] = fma(m, optInTimePeriod, b);
+  outReal[outIdx++] = fit;
   today += 1;
   /* Slide the window one bar at a time, keeping both sums in O(1): advancing
    * the window raises every retained value's weight by 1 (adds SumY) and drops
    * the departing value at full weight (subtracts period*trailingValue). Same
-   * incremental identity as WMA/CORREL; the output arithmetic is unchanged.
+   * incremental identity as WMA/CORREL.
    * (perf #103 -- numerics-changing: running total vs per-bar fresh sum.)
    * Each departing value is read before the output write of the same bar:
    * with outReal==inReal (in-place, #130) that write lands on the cell the
@@ -216,12 +219,8 @@ export function tsfImpl(
         tempValue2 -= 1.0;
       }
     }
-    m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-    b = (SumY - m * SumX) / optInTimePeriod;
-    trailingValue = inReal[trailingIdx];
-    trailingIdx += 1;
     {
-      const _a: number = m, _b: number = optInTimePeriod, _c: number = b;
+      const _a: number = slopeScale, _b: number = optInTimePeriod * SumXY - SumX * SumY, _c: number = SumY / optInTimePeriod;
       const _p = _a * _b;
       let _t = 134217729 * _a;
       const _ah = _t - (_t - _a), _al = _a - _ah;
@@ -231,10 +230,13 @@ export function tsfImpl(
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
       const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      outReal[outIdx++] = _w && (_pl === 0 || _v === 0) ? _th
+      fit = _w && (_pl === 0 || _v === 0) ? _th
         : _w && _v2 !== (_th + _v2) - _th ? _th + _v
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
+    trailingValue = inReal[trailingIdx];
+    trailingIdx += 1;
+    outReal[outIdx++] = fit;
     today += 1;
   }
   outBegIdx.value = startIdx;

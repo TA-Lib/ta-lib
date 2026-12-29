@@ -255150,6 +255150,8 @@ public final class Core {
  *                (outReal==inReal) calls stay correct. See issue #130.
  *  082426 MF,CC  Fix #254. Re-anchor the running sums: every 32*period bars,
  *                and on the bar a large value leaves the window.
+ *  122926 MF,CC  #780 The line is evaluated from the window mean, which leaves one
+ *                divide per bar. Last digits move.
  */
 
    /**
@@ -255212,8 +255214,8 @@ public final class Core {
       double SumY;
       double SumXSqr;
       double Divisor;
-      double m;
-      double b;
+      double slopeScale;
+      double fit;
       int i;
       int j;
       int windowStart;
@@ -255268,6 +255270,8 @@ public final class Core {
       SumX = (double)optInTimePeriod * (optInTimePeriod - 1) * 0.5;
       SumXSqr = (double)optInTimePeriod * (optInTimePeriod - 1) * (2 * optInTimePeriod - 1) / 6.0;
       Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+      /* The line passes through the window mean at its middle bar; the next bar is (n+1)/2 bars past it. */
+      slopeScale = 0.5 * (optInTimePeriod + 1) / Divisor;
       /* Prime the two data-dependent window sums for the first output with a
        * one-time full-window scan. SumX/SumXSqr/Divisor are period-only constants;
        * SumY = sum of the window, SumXY = sum of i*value (i the reversed
@@ -255282,17 +255286,16 @@ public final class Core {
          SumXY += (double)i * tempValue1;
          sumAbs += Math.abs(tempValue1);
       }
-      m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-      b = (SumY - m * SumX) / (double)optInTimePeriod;
+      fit = Math.fma(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / (double)optInTimePeriod);
       barsSinceReseed = 32 * optInTimePeriod;
       trailingValue = inReal[trailingIdx];
       trailingIdx += 1;
-      outReal[outIdx++] = Math.fma(m, (double)optInTimePeriod, b);
+      outReal[outIdx++] = fit;
       today += 1;
       /* Slide the window one bar at a time, keeping both sums in O(1): advancing
        * the window raises every retained value's weight by 1 (adds SumY) and drops
        * the departing value at full weight (subtracts period*trailingValue). Same
-       * incremental identity as WMA/CORREL; the output arithmetic is unchanged.
+       * incremental identity as WMA/CORREL.
        * (perf #103 -- numerics-changing: running total vs per-bar fresh sum.)
        * Each departing value is read before the output write of the same bar:
        * with outReal==inReal (in-place, #130) that write lands on the cell the
@@ -255377,11 +255380,10 @@ public final class Core {
                tempValue2 -= 1.0;
             }
          }
-         m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-         b = (SumY - m * SumX) / (double)optInTimePeriod;
+         fit = Math.fma(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / (double)optInTimePeriod);
          trailingValue = inReal[trailingIdx];
          trailingIdx += 1;
-         outReal[outIdx++] = Math.fma(m, (double)optInTimePeriod, b);
+         outReal[outIdx++] = fit;
          today += 1;
       }
       outBegIdx.value = startIdx;
@@ -255405,8 +255407,8 @@ public final class Core {
       double SumY;
       double SumXSqr;
       double Divisor;
-      double m;
-      double b;
+      double slopeScale;
+      double fit;
       int i;
       int j;
       int windowStart;
@@ -255442,6 +255444,7 @@ public final class Core {
       SumX = (double)optInTimePeriod * (optInTimePeriod - 1) * 0.5;
       SumXSqr = (double)optInTimePeriod * (optInTimePeriod - 1) * (2 * optInTimePeriod - 1) / 6.0;
       Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+      slopeScale = 0.5 * (optInTimePeriod + 1) / Divisor;
       SumXY = 0;
       SumY = 0;
       sumAbs = 0;
@@ -255451,12 +255454,11 @@ public final class Core {
          SumXY += (double)i * tempValue1;
          sumAbs += Math.abs(tempValue1);
       }
-      m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-      b = (SumY - m * SumX) / (double)optInTimePeriod;
+      fit = Math.fma(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / (double)optInTimePeriod);
       barsSinceReseed = 32 * optInTimePeriod;
       trailingValue = (double)inReal[trailingIdx];
       trailingIdx += 1;
-      outReal[outIdx++] = Math.fma(m, (double)optInTimePeriod, b);
+      outReal[outIdx++] = fit;
       today += 1;
       while( today <= endIdx ) {
          weightedTrailing = (double)optInTimePeriod * trailingValue;
@@ -255479,11 +255481,10 @@ public final class Core {
                tempValue2 -= 1.0;
             }
          }
-         m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-         b = (SumY - m * SumX) / (double)optInTimePeriod;
+         fit = Math.fma(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / (double)optInTimePeriod);
          trailingValue = (double)inReal[trailingIdx];
          trailingIdx += 1;
-         outReal[outIdx++] = Math.fma(m, (double)optInTimePeriod, b);
+         outReal[outIdx++] = fit;
          today += 1;
       }
       outBegIdx.value = startIdx;
@@ -255628,6 +255629,7 @@ public final class Core {
     * re-open — the result is bit-identical by contract.
     */
    public static final class TsfStream {
+      private int optInTimePeriod;
       private double optInTimePeriodReal;
       private int lookbackTotal;
       private double lookbackTotalReal;
@@ -255635,7 +255637,7 @@ public final class Core {
       private double SumX;
       private double SumXY;
       private double SumY;
-      private double Divisor;
+      private double slopeScale;
       private int barsSinceReseed;
       private double trailingValue;
       private double sumAbs;
@@ -255684,6 +255686,7 @@ public final class Core {
       }
 
       private TsfStream( TsfStream other ) {
+         this.optInTimePeriod = other.optInTimePeriod;
          this.optInTimePeriodReal = other.optInTimePeriodReal;
          this.lookbackTotal = other.lookbackTotal;
          this.lookbackTotalReal = other.lookbackTotalReal;
@@ -255691,7 +255694,7 @@ public final class Core {
          this.SumX = other.SumX;
          this.SumXY = other.SumXY;
          this.SumY = other.SumY;
-         this.Divisor = other.Divisor;
+         this.slopeScale = other.slopeScale;
          this.barsSinceReseed = other.barsSinceReseed;
          this.trailingValue = other.trailingValue;
          this.sumAbs = other.sumAbs;
@@ -255744,8 +255747,7 @@ public final class Core {
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("TSF peek", "inReal");
          TsfStream sp = this;
-         double m;
-         double b;
+         double fit;
          int windowStart;
          double tempValue1;
          double tempValue2;
@@ -255839,10 +255841,9 @@ public final class Core {
                tempValue2 -= 1.0;
             }
          }
-         m = (sp.optInTimePeriodReal * SumXY - sp.SumX * SumY) / sp.Divisor;
-         b = (SumY - m * sp.SumX) / sp.optInTimePeriodReal;
+         fit = Math.fma(sp.slopeScale, sp.optInTimePeriod * SumXY - sp.SumX * SumY, SumY / sp.optInTimePeriodReal);
          trailingIdx += 1;
-         cur_outReal = Math.fma(m, sp.optInTimePeriodReal, b);
+         cur_outReal = fit;
          return cur_outReal;
       }
 
@@ -255872,8 +255873,7 @@ public final class Core {
    }
    private static void tsfStepImpl( TsfStream sp, double inReal )
    {
-      double m;
-      double b;
+      double fit;
       int windowStart;
       double tempValue1;
       double tempValue2;
@@ -255943,7 +255943,7 @@ public final class Core {
        */
       sp.barsSinceReseed -= 1;
       if( sp.barsSinceReseed <= 0 || Math.abs(weightedTrailing) > 100.0 * sp.sumAbs ) {
-         sp.barsSinceReseed = 32 * (int)sp.optInTimePeriodReal;
+         sp.barsSinceReseed = 32 * sp.optInTimePeriod;
          windowStart = sp.today - sp.lookbackTotal;
          sp.SumY = 0;
          sp.SumXY = 0;
@@ -255957,11 +255957,10 @@ public final class Core {
             tempValue2 -= 1.0;
          }
       }
-      m = (sp.optInTimePeriodReal * sp.SumXY - sp.SumX * sp.SumY) / sp.Divisor;
-      b = (sp.SumY - m * sp.SumX) / sp.optInTimePeriodReal;
+      fit = Math.fma(sp.slopeScale, sp.optInTimePeriod * sp.SumXY - sp.SumX * sp.SumY, sp.SumY / sp.optInTimePeriodReal);
       sp.trailingValue = sp.x_inReal[sp.trailingIdx & sp.xMask];
       sp.trailingIdx += 1;
-      sp.cur_outReal = Math.fma(m, sp.optInTimePeriodReal, b);
+      sp.cur_outReal = fit;
       sp.today += 1;
    }
    private RetCode tsfOpenImpl( TsfStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
@@ -255975,8 +255974,8 @@ public final class Core {
       double SumY;
       double SumXSqr;
       double Divisor;
-      double m;
-      double b;
+      double slopeScale;
+      double fit;
       int i;
       int j = 0;
       int windowStart = 0;
@@ -256035,6 +256034,8 @@ public final class Core {
       SumX = (double)optInTimePeriod * (optInTimePeriod - 1) * 0.5;
       SumXSqr = (double)optInTimePeriod * (optInTimePeriod - 1) * (2 * optInTimePeriod - 1) / 6.0;
       Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+      /* The line passes through the window mean at its middle bar; the next bar is (n+1)/2 bars past it. */
+      slopeScale = 0.5 * (optInTimePeriod + 1) / Divisor;
       /* Prime the two data-dependent window sums for the first output with a
        * one-time full-window scan. SumX/SumXSqr/Divisor are period-only constants;
        * SumY = sum of the window, SumXY = sum of i*value (i the reversed
@@ -256049,17 +256050,16 @@ public final class Core {
          SumXY += (double)i * tempValue1;
          sumAbs += Math.abs(tempValue1);
       }
-      m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-      b = (SumY - m * SumX) / (double)optInTimePeriod;
+      fit = Math.fma(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / (double)optInTimePeriod);
       barsSinceReseed = 32 * optInTimePeriod;
       trailingValue = inReal[trailingIdx];
       trailingIdx += 1;
-      outReal[outIdx++ * outStride] = Math.fma(m, (double)optInTimePeriod, b);
+      outReal[outIdx++ * outStride] = fit;
       today += 1;
       /* Slide the window one bar at a time, keeping both sums in O(1): advancing
        * the window raises every retained value's weight by 1 (adds SumY) and drops
        * the departing value at full weight (subtracts period*trailingValue). Same
-       * incremental identity as WMA/CORREL; the output arithmetic is unchanged.
+       * incremental identity as WMA/CORREL.
        * (perf #103 -- numerics-changing: running total vs per-bar fresh sum.)
        * Each departing value is read before the output write of the same bar:
        * with outReal==inReal (in-place, #130) that write lands on the cell the
@@ -256144,11 +256144,10 @@ public final class Core {
                tempValue2 -= 1.0;
             }
          }
-         m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-         b = (SumY - m * SumX) / (double)optInTimePeriod;
+         fit = Math.fma(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / (double)optInTimePeriod);
          trailingValue = inReal[trailingIdx];
          trailingIdx += 1;
-         outReal[outIdx++ * outStride] = Math.fma(m, (double)optInTimePeriod, b);
+         outReal[outIdx++ * outStride] = fit;
          today += 1;
       }
       outBegIdx.value = startIdx;
@@ -256166,6 +256165,7 @@ public final class Core {
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
+      sp.optInTimePeriod = optInTimePeriod;
       sp.optInTimePeriodReal = optInTimePeriod;
       sp.lookbackTotal = lookbackTotal;
       sp.lookbackTotalReal = lookbackTotal;
@@ -256173,7 +256173,7 @@ public final class Core {
       sp.SumX = SumX;
       sp.SumXY = SumXY;
       sp.SumY = SumY;
-      sp.Divisor = Divisor;
+      sp.slopeScale = slopeScale;
       sp.barsSinceReseed = barsSinceReseed;
       sp.trailingValue = trailingValue;
       sp.sumAbs = sumAbs;

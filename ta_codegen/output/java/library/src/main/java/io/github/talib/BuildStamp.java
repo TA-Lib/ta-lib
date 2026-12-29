@@ -6,7 +6,7 @@
 package io.github.talib;
 
 final class BuildStamp {
-    static final String GENCODE_DIGEST = "f23f6f827604320b";
+    static final String GENCODE_DIGEST = "bffff42b8fd1ed25";
 
     private BuildStamp() {
     }
