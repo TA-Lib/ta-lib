@@ -46,11 +46,34 @@ start (`beg_idx`, in the input series' coordinates) and how many there are
 (`count`); `*_lookback` methods return how many leading values an indicator
 consumes before the first one exists.
 
-To get one value per input bar instead, call `out.pad(&mut sma, f64::NAN)?`: the
-output then lines up with the input, with NaN where there is no value.
-
 A range that ends before the lookback is a **success with no values** (`count == 0`),
 not an error — the same contract as C, Java and C#.
+
+## One value per bar
+
+`OutRange::pad` lines an output up with its input, so that indicators with different
+lookbacks share one index:
+
+```rust
+use ta_lib::{Core, RetCode};
+
+fn main() -> Result<(), RetCode> {
+    let close = [11.0, 12.0, 13.0, 14.0, 15.0, 16.0];
+    let last = close.len() - 1;
+    let core = Core::new();
+    let mut fast = vec![0.0; close.len()];
+    let mut slow = vec![0.0; close.len()];
+
+    core.sma(0, last, &close, 2, &mut fast)?.pad(&mut fast, f64::NAN)?;
+    core.sma(0, last, &close, 4, &mut slow)?.pad(&mut slow, f64::NAN)?;
+
+    // fast: [NaN, 11.5, 12.5, 13.5, 14.5, 15.5]
+    // slow: [NaN,  NaN,  NaN, 12.5, 13.5, 14.5]
+    assert!(slow[2].is_nan());
+    assert_eq!((fast[3], slow[3]), (13.5, 12.5)); // both for bar 3
+    Ok(())
+}
+```
 
 ## Configuration
 

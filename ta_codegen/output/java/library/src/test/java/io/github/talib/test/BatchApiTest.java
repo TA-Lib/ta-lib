@@ -682,6 +682,54 @@ public class BatchApiTest {
         check(Double.isNaN(slow[2]) && slow[3] == 12.5 && slow[5] == 14.5, "pad: SMA(4)");
     }
 
+    /** Each padded bar against a call for that bar alone, which needs no padding. */
+    static void padPutsRealOutputsOnTheirBars() {
+        final int n = 40;
+        double[] open = new double[n], high = new double[n], low = new double[n], close = new double[n];
+        for (int i = 0; i < n; i++) {
+            close[i] = 100.0 + (i * 37) % 23;
+            open[i] = i % 3 == 0 ? close[i] : close[i] - 2.0;
+            high[i] = close[i] + 3.0;
+            low[i] = close[i] - 3.0;
+        }
+        // The whole series, a range inside it, and one that ends before the lookback.
+        for (int[] range : new int[][] {{0, n - 1}, {25, 33}, {0, 3}}) {
+            int start = range[0], end = range[1];
+            double[][] out = new double[3][n];
+            OutRange r = Core.DEFAULT.bbands(start, end, close, 20, 2.0, 2.0, MAType.SMA, out[0], out[1], out[2]);
+            for (double[] band : out) {
+                r.pad(band, Double.NaN);
+            }
+            int[] doji = new int[n];
+            Core.DEFAULT.cdldoji(start, end, open, high, low, close, doji).pad(doji, -1);
+            boolean hit = false, miss = false, none = false;
+            for (int bar = 0; bar < n; bar++) {
+                String where = " " + start + ".." + end + ", bar " + bar;
+                boolean asked = bar >= start && bar <= end;
+                double[][] one = new double[3][1];
+                boolean hasValue = asked && !Core.DEFAULT.bbands(bar, bar, close, 20, 2.0, 2.0, MAType.SMA,
+                    one[0], one[1], one[2]).isEmpty();
+                for (int k = 0; k < 3; k++) {
+                    check(hasValue ? Math.abs(out[k][bar] - one[k][0]) < 1e-9 : Double.isNaN(out[k][bar]),
+                          "pad: BBANDS output " + k + where);
+                }
+                int[] single = {-1};
+                if (asked) {
+                    Core.DEFAULT.cdldoji(bar, bar, open, high, low, close, single);
+                }
+                check(doji[bar] == single[0], "pad: CDLDOJI" + where);
+                hit |= doji[bar] == 100;
+                miss |= doji[bar] == 0;
+                none |= doji[bar] == -1;
+            }
+            check(end < n - 1 || (hit && miss && none), "pad: CDLDOJI has a hit, a miss and a padded bar");
+        }
+        // An output sized to a range that starts late has no room for the bars before it.
+        double[] tight = new double[9];
+        OutRange late = Core.DEFAULT.sma(25, 33, close, 5, tight);
+        checkCode(RetCode.BAD_PARAM, () -> late.pad(tight, Double.NaN), "pad: an output sized to a late range");
+    }
+
     static void everyFailureCarriesItsCode() {
         final double[] in = closes(200);
         final double[] out = new double[200];
@@ -1246,6 +1294,7 @@ public class BatchApiTest {
         floatOverloadHasTheSameShape();
         outRangeValueSemantics();
         padLinesTheOutputUpWithTheInput();
+        padPutsRealOutputsOnTheirBars();
         everyFailureCarriesItsCode();
         anIndexFaultOutranksAnAbsentArgument();
         aBadParameterOutranksAnAbsentBuffer();

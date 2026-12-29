@@ -45,7 +45,7 @@ public static class AllTests
     // fails until the floor is lowered on purpose.
     private static readonly Dictionary<string, int> MinChecks = new()
     {
-        ["BatchApiTest"] = 422,
+        ["BatchApiTest"] = 906,
         ["CoreBuilderTest"] = 86,
         ["DivZeroTest"] = 91,
         ["ExamplesTest"] = 420,

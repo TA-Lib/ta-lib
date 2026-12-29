@@ -3563,6 +3563,23 @@ assert_eq!(sma[0], 12.0); // (11 + 12 + 13) / 3"#,
 /// The builder. The read-back is what makes it an assertion rather than a
 /// syntax demonstration: `build()` is the tier that can reject, so a sample
 /// that stops at `build()?` proves only that the call compiles.
+const EXAMPLE_PAD: FrontPageExample = FrontPageExample {
+    uses: &["Core", "RetCode"],
+    body: r#"let close = [11.0, 12.0, 13.0, 14.0, 15.0, 16.0];
+let last = close.len() - 1;
+let core = Core::new();
+let mut fast = vec![0.0; close.len()];
+let mut slow = vec![0.0; close.len()];
+
+core.sma(0, last, &close, 2, &mut fast)?.pad(&mut fast, f64::NAN)?;
+core.sma(0, last, &close, 4, &mut slow)?.pad(&mut slow, f64::NAN)?;
+
+// fast: [NaN, 11.5, 12.5, 13.5, 14.5, 15.5]
+// slow: [NaN,  NaN,  NaN, 12.5, 13.5, 14.5]
+assert!(slow[2].is_nan());
+assert_eq!((fast[3], slow[3]), (13.5, 12.5)); // both for bar 3"#,
+};
+
 const EXAMPLE_CONFIGURATION: FrontPageExample = FrontPageExample {
     uses: &["Core", "FuncUnstId"],
     body: r#"let core = Core::builder()
@@ -3649,6 +3666,7 @@ fn generate_rust_crate_scaffolding(
             .replace("$EX_QUICK_START_DOC", &EXAMPLE_QUICK_START.as_doc("//!"))
             .replace("$EX_QUICK_START_MD", &EXAMPLE_QUICK_START.as_readme())
             .replace("$EX_CONFIGURATION_DOC", &EXAMPLE_CONFIGURATION.as_doc("//!"))
+            .replace("$EX_PAD_MD", &EXAMPLE_PAD.as_readme())
             .replace("$EX_CONFIGURATION_MD", &EXAMPLE_CONFIGURATION.as_readme())
             .replace("$EX_LIVE_DATA_DOC", &EXAMPLE_LIVE_DATA.as_doc("//!"))
             .replace("$EX_LIVE_DATA_MD", &EXAMPLE_LIVE_DATA.as_readme())
@@ -4105,11 +4123,15 @@ start (`beg_idx`, in the input series' coordinates) and how many there are
 (`count`); `*_lookback` methods return how many leading values an indicator
 consumes before the first one exists.
 
-To get one value per input bar instead, call `out.pad(&mut sma, f64::NAN)?`: the
-output then lines up with the input, with NaN where there is no value.
-
 A range that ends before the lookback is a **success with no values** (`count == 0`),
 not an error — the same contract as C, Java and C#.
+
+## One value per bar
+
+`OutRange::pad` lines an output up with its input, so that indicators with different
+lookbacks share one index:
+
+$EX_PAD_MD
 
 ## Configuration
 

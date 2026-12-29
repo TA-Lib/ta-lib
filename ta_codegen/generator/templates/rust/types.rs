@@ -1487,4 +1487,53 @@ mod pad_tests {
         }
         assert_eq!(OutRange { beg_idx: usize::MAX, count: 1 }.pad(&mut [0], 0), Err(RetCode::BadParam));
     }
+
+    /// Each padded bar against a call for that bar alone, which needs no padding.
+    #[test]
+    fn pad_puts_real_outputs_on_their_bars() {
+        const N: usize = 40;
+        let core = Core::new();
+        let close: Vec<f64> = (0..N).map(|i| 100.0 + ((i * 37) % 23) as f64).collect();
+        let open: Vec<f64> = close.iter().enumerate().map(|(i, c)| if i % 3 == 0 { *c } else { c - 2.0 }).collect();
+        let high: Vec<f64> = close.iter().map(|c| c + 3.0).collect();
+        let low: Vec<f64> = close.iter().map(|c| c - 3.0).collect();
+        let bands = |start: usize, end: usize, out: &mut [Vec<f64>; 3]| {
+            let [up, mid, dn] = out;
+            core.bbands(start, end, &close, 20, 2.0, 2.0, crate::MAType::SMA, up, mid, dn).unwrap()
+        };
+        // The whole series, a range inside it, and one that ends before the lookback.
+        for (start, end) in [(0, N - 1), (25, 33), (0, 3)] {
+            let mut out = [vec![0.0; N], vec![0.0; N], vec![0.0; N]];
+            let range = bands(start, end, &mut out);
+            for band in &mut out {
+                range.pad(band, f64::NAN).unwrap();
+            }
+            let mut doji = vec![0; N];
+            core.cdldoji(start, end, &open, &high, &low, &close, &mut doji).unwrap().pad(&mut doji, -1).unwrap();
+            for bar in 0..N {
+                let asked = (start..=end).contains(&bar);
+                let mut one = [vec![0.0], vec![0.0], vec![0.0]];
+                let has_value = asked && !bands(bar, bar, &mut one).is_empty();
+                for (band, one) in out.iter().zip(&one) {
+                    if has_value {
+                        assert!((band[bar] - one[0]).abs() < 1e-9, "{start}..={end}, bar {bar}");
+                    } else {
+                        assert!(band[bar].is_nan(), "{start}..={end}, bar {bar}");
+                    }
+                }
+                let mut hit = [-1];
+                if asked {
+                    let _ = core.cdldoji(bar, bar, &open, &high, &low, &close, &mut hit).unwrap();
+                }
+                assert_eq!(doji[bar], hit[0], "CDLDOJI {start}..={end}, bar {bar}");
+            }
+            if start == 0 && end == N - 1 {
+                assert!([-1, 0, 100].iter().all(|v| doji.contains(v)), "{doji:?}");
+            }
+        }
+        // An output sized to a range that starts late has no room for the bars before it.
+        let mut short = vec![0.0; 9];
+        let range = core.sma(25, 33, &close, 5, &mut short).unwrap();
+        assert_eq!(range.pad(&mut short, f64::NAN), Err(RetCode::BadParam));
+    }
 }
