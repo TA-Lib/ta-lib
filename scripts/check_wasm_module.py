@@ -39,6 +39,9 @@ RELAXED = {
 ALLOWED = 0x107
 # f64x2.relaxed_min to f64x2.pmin and f64x2.relaxed_max to f64x2.pmax, same length.
 MIN_MAX = {0x10f: (b'\xfd\x8f\x02', b'\xfd\xf6\x01'), 0x110: (b'\xfd\x90\x02', b'\xfd\xf7\x01')}
+# i8x16.shuffle taking lane 0 of its first operand twice, and drop, f64x2.extract_lane 0,
+# f64x2.splat and nops, same length.
+LANE_COPY = (b'\xfd\x0d' + bytes(range(8)) * 2, b'\x1a\xfd\x21\x00\xfd\x14' + b'\x01' * 12)
 PROBE_EXPORT = 'fma_probe'
 # Fewer bodies than this using the fused instruction means fmadd! no longer
 # compiles to it; the shipped module has several times as many.
@@ -177,11 +180,12 @@ def instruction(r, relaxed):
 
 def scan(data):
     """{'imports', 'func_imports', 'exports' {name: (kind, index)}, 'custom'
-    [names], 'bodies' [{relaxed opcode: [offset]}] in code-section order}."""
+    [names], 'bodies' [{relaxed opcode: [offset]}] in code-section order,
+    'lane_copies' [offset]}."""
     if data[:8] != b'\0asm\x01\0\0\0':
         raise ValueError('not a WebAssembly 1.0 binary module')
     r = Reader(data, 8)
-    found = {'imports': 0, 'func_imports': 0, 'exports': {}, 'custom': [], 'bodies': []}
+    found = {'imports': 0, 'func_imports': 0, 'exports': {}, 'custom': [], 'bodies': [], 'lane_copies': []}
     while r.pos < r.end:
         sid = r.byte()
         size = r.u()
@@ -225,7 +229,10 @@ def scan(data):
                     body.byte()
                 relaxed = {}
                 while body.pos < body.end:
+                    at = body.pos
                     instruction(body, relaxed)
+                    if data[at:body.pos] == LANE_COPY[0]:
+                        found['lane_copies'].append(at)
                 sec.pos = body.end
                 found['bodies'].append(relaxed)
         r.pos = start + size
@@ -250,6 +257,19 @@ def exact_min_max(data):
                 out[at:at + 3] = now
                 n += 1
     return bytes(out), n
+
+
+def splat_lane_copies(data):
+    """The module with each shuffle that copies lane 0 to both lanes made a splat, in place.
+
+    On ARM64 V8 before 14.3 (Node 22 and 24) compiles the shuffle to inserts of
+    part of a register, and a recurrence through it runs slower.
+    """
+    out = bytearray(data)
+    was, now = LANE_COPY
+    for at in scan(data)['lane_copies']:
+        out[at:at + len(was)] = now
+    return bytes(out)
 
 
 def build_paths():

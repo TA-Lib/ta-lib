@@ -456,11 +456,11 @@ def build_wasm(root_dir: str) -> int:
     built = os.path.join(crate, 'target', WASM_TARGET, 'release', 'ta_lib_wasm.wasm')
     staged = out + '.tmp'
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    from check_wasm_module import exact_min_max
+    from check_wasm_module import exact_min_max, splat_lane_copies
     with open(built, 'rb') as f:
         module, _ = exact_min_max(f.read())
     with open(staged, 'wb') as f:
-        f.write(module)
+        f.write(splat_lane_copies(module))
     os.replace(staged, out)
     rc = subprocess.run([sys.executable, os.path.join(root_dir, 'scripts', 'check_wasm_module.py'),
                          out]).returncode
