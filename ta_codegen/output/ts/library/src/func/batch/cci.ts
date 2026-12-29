@@ -44,6 +44,8 @@
  *  122126 MF,CC  A window where no typical price moved by more than rounding
  *                from the one before is 0: prices equal on paper but an ulp
  *                apart left a residue above the band at long periods.
+ *  122926 MF,CC  #780 C and Rust batch sum the deviations of four bars a pass.
+ *                Bit-identical.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';

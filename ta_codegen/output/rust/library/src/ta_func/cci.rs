@@ -54,10 +54,14 @@
  *  122126 MF,CC  A window where no typical price moved by more than rounding
  *                from the one before is 0: prices equal on paper but an ulp
  *                apart left a residue above the band at long periods.
+ *  122926 MF,CC  #780 C and Rust batch sum the deviations of four bars a pass.
+ *                Bit-identical.
  */
 
 // Import types from parent module
 use super::*;
+
+/* Using cci_ALT1 for TA_ALT={BATCH,RUST} */
 
 impl Core {
     /// Lookback period for [`Core::cci`]: the number of leading input values consumed before the
@@ -144,33 +148,48 @@ impl Core {
         let mut tempReal3: f64 = 0.0_f64;
         let mut theAverage: f64 = 0.0_f64;
         let mut lastValue: f64 = 0.0_f64;
+        let mut v: f64 = 0.0_f64;
         let mut periodTotal: f64 = 0.0_f64;
         let mut periodPeak: f64 = 0.0_f64;
         let mut prevValue: f64 = 0.0_f64;
         let mut periodReal: f64 = 0.0_f64;
+        let mut a0: f64 = 0.0_f64;
+        let mut a1: f64 = 0.0_f64;
+        let mut a2: f64 = 0.0_f64;
+        let mut a3: f64 = 0.0_f64;
+        let mut s0: f64 = 0.0_f64;
+        let mut s1: f64 = 0.0_f64;
+        let mut s2: f64 = 0.0_f64;
+        let mut s3: f64 = 0.0_f64;
+        let mut old1: f64 = 0.0_f64;
+        let mut old2: f64 = 0.0_f64;
+        let mut old3: f64 = 0.0_f64;
+        let mut new0: f64 = 0.0_f64;
+        let mut new1: f64 = 0.0_f64;
+        let mut new2: f64 = 0.0_f64;
+        let mut new3: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         let mut j: usize = 0_usize;
         let mut k: usize = 0_usize;
-        let mut m: usize = 0_usize;
+        let mut q: usize = 0_usize;
+        let mut bars: usize = 0_usize;
+        let mut slot: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
         let mut flatRun: usize = 0_usize;
         let mut local_circBuffer: [f64; 30] = [0.0_f64; 30];
         let mut heap_circBuffer: Vec<f64> = Vec::new();
         let mut circBuffer: &mut [f64] = &mut [];
-        let mut circBuffer_Idx: usize = 0;
-        // This ptr will points on a circular buffer of
-        // at least "optInTimePeriod" element.
-        // Identify the minimum number of price bar needed
-        // to calculate at least one output.
+        let mut local_work: [f64; 16] = [0.0_f64; 16];
+        let mut heap_work: Vec<f64> = Vec::new();
+        let mut work: &mut [f64] = &mut [];
+        // The pass as columns of 4, so that each divide is a vector: the typical
+        // prices, their averages, the mean deviations, the outputs.
         lookbackTotal = (optInTimePeriod - 1) as usize;
         periodReal = optInTimePeriod as f64;
-        // Move up the start index if there is not
-        // enough initial data.
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
         }
-        // Make sure there is still something to evaluate.
         if startIdx > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
@@ -179,8 +198,6 @@ impl Core {
         let inHigh = &inHigh[..=endIdx];
         let inLow = &inLow[..=endIdx];
         let inClose = &inClose[..=endIdx];
-        // Allocate a circular buffer equal to the requested
-        // period.
         if optInTimePeriod < 1 { return RetCode::InternalError; }
         if optInTimePeriod as usize <= 30usize {
             circBuffer = &mut local_circBuffer[..optInTimePeriod as usize];
@@ -188,21 +205,27 @@ impl Core {
             heap_circBuffer = vec![0.0_f64; (optInTimePeriod) as usize];
             circBuffer = &mut heap_circBuffer;
         }
-        circBuffer_Idx = 0;
-        // Do the MA calculation using tight loops.
-        // Add-up the initial period, except for the last value.
-        // Fill up the circular buffer at the same time.
+        if 16 < 1 { return RetCode::InternalError; }
+        if 16 as usize <= 16usize {
+            work = &mut local_work[..16 as usize];
+        } else {
+            heap_work = vec![0.0_f64; (16) as usize];
+            work = &mut heap_work;
+        }
         i = startIdx - lookbackTotal;
-        if optInTimePeriod > 1 {
-            while i < startIdx {
-                circBuffer[circBuffer_Idx] = (inHigh[i] + inLow[i] + inClose[i]) / 3_f64;
+        slot = 0;
+        if i < startIdx {
+            let _wn: usize = startIdx - i;
+            let _w0 = &mut circBuffer[slot..][.._wn];
+            let _w1 = &inClose[i..][.._wn];
+            let _w2 = &inHigh[i..][.._wn];
+            let _w3 = &inLow[i..][.._wn];
+            for _wk in 0.._wn {
+                _w0[_wk] = (_w2[_wk] + _w3[_wk] + _w1[_wk]) / 3_f64;
                 i += 1;
-                circBuffer_Idx += 1;
-                if circBuffer_Idx >= circBuffer.len() { circBuffer_Idx = 0; }
+                slot += 1;
             }
         }
-        // The run of bars equal to the one before them, ending on the last bar
-        // filled above.
         prevValue = (inHigh[startIdx - 1] + inLow[startIdx - 1] + inClose[startIdx - 1]) / 3_f64;
         flatRun = 0;
         k = startIdx - 1;
@@ -210,167 +233,203 @@ impl Core {
             flatRun += 1;
             k -= 1;
         }
-        // Proceed with the calculation for the requested range.
-        // Note that this algorithm allows the inReal and
-        // outReal to be the same buffer.
         outIdx = 0;
         periodTotal = 0.0;
         periodPeak = 0.0;
-        loop {
-            lastValue = (inHigh[i] + inLow[i] + inClose[i]) / 3_f64;
-            if lastValue == prevValue {
-                if flatRun < (optInTimePeriod as usize) {
-                    flatRun += 1;
-                }
+        a0 = 0.0;
+        a1 = 0.0;
+        a2 = 0.0;
+        a3 = 0.0;
+        old1 = 0.0;
+        old2 = 0.0;
+        old3 = 0.0;
+        while i <= endIdx {
+            // The four slots of a pass must be adjacent: single bars up to the wrap.
+            bars = 1;
+            if slot + 3 < (optInTimePeriod as usize) && i + 3 <= endIdx {
+                bars = 4;
+                work[0] = (inHigh[i] + inLow[i] + inClose[i]) / 3_f64;
+                work[1] = (inHigh[i + 1] + inLow[i + 1] + inClose[i + 1]) / 3_f64;
+                work[2] = (inHigh[i + 2] + inLow[i + 2] + inClose[i + 2]) / 3_f64;
+                work[3] = (inHigh[i + 3] + inLow[i + 3] + inClose[i + 3]) / 3_f64;
             } else {
-                flatRun = 0;
+                work[0] = (inHigh[i] + inLow[i] + inClose[i]) / 3_f64;
             }
-            // A running sum carries the rounding of every bar it took and gave
-            // back, at the scale of the sum when it did. The full pass on the bar
-            // that stores into the last slot, and whenever the sum falls below 2/3
-            // of the largest it held since the last pass, keeps that rounding at the
-            // scale of the current window. An identical-price window's sum is its
-            // price times the period instead: the residue of a plain sum of N equal
-            // prices grows with N, and from about N = 360 the flatness band applied
-            // to the deviation below no longer absorbs it. That sum takes the price of
-            // the bar before, equal on a flat bar, so the average does not wait on
-            // this bar's price.
-            // Keep the peak test negated: a NaN sum must take the full pass too.
-            if circBuffer_Idx != ((optInTimePeriod - 1) as usize) && lastValue != circBuffer[circBuffer_Idx] {
-                periodTotal += lastValue - circBuffer[circBuffer_Idx];
+            // The averages, one bar after the other. Each bar's leaving value is
+            // kept: the bars before it in this pass still sum it.
+            // for( q = 0; q < bars; q += 1 )
+            q = 0;
+            while q < bars {
+                lastValue = work[q];
+                if lastValue == prevValue {
+                    if flatRun < (optInTimePeriod as usize) {
+                        flatRun += 1;
+                    }
+                } else {
+                    flatRun = 0;
+                }
+                old1 = old2;
+                old2 = old3;
+                old3 = circBuffer[slot + q];
+                if slot + q != ((optInTimePeriod - 1) as usize) && lastValue != old3 {
+                    periodTotal += lastValue - old3;
+                }
+                circBuffer[slot + q] = lastValue;
+                tempReal = periodTotal.abs();
+                periodPeak = if tempReal > periodPeak { tempReal } else { periodPeak };
+                if flatRun >= ((optInTimePeriod - 1) as usize) {
+                    periodTotal = prevValue * periodReal;
+                    periodPeak = periodTotal.abs();
+                } else if slot + q == ((optInTimePeriod - 1) as usize) || !(periodPeak <= 1.5 * tempReal) {
+                    tempReal = 0.0;
+                    j = 0;
+                    if j < (optInTimePeriod as usize) {
+                        let _wn: usize = (optInTimePeriod as usize) - j;
+                        let _w0 = &circBuffer[j..][.._wn];
+                        for _wk in 0.._wn {
+                            tempReal += _w0[_wk];
+                            j += 1;
+                        }
+                    }
+                    periodTotal = tempReal;
+                    periodPeak = tempReal.abs();
+                }
+                a0 = a1;
+                a1 = a2;
+                a2 = a3;
+                a3 = periodTotal;
+                prevValue = lastValue;
+                q += 1;
             }
-            circBuffer[circBuffer_Idx] = lastValue;
-            tempReal = periodTotal.abs();
-            periodPeak = if tempReal > periodPeak { tempReal } else { periodPeak };
-            if flatRun >= ((optInTimePeriod - 1) as usize) {
-                periodTotal = prevValue * periodReal;
-                periodPeak = periodTotal.abs();
-                theAverage = periodTotal / periodReal;
-            } else if circBuffer_Idx == ((optInTimePeriod - 1) as usize) || !(periodPeak <= 1.5 * tempReal) {
-                tempReal = 0.0;
+            if bars == 4 {
+                work[4] = a0 / periodReal;
+                work[5] = a1 / periodReal;
+                work[6] = a2 / periodReal;
+                work[7] = a3 / periodReal;
+                a0 = work[4];
+                a1 = work[5];
+                a2 = work[6];
+                a3 = work[7];
+                s0 = 0.0;
+                s1 = 0.0;
+                s2 = 0.0;
+                s3 = 0.0;
                 j = 0;
-                if j < circBuffer_Idx {
-                    let _wn: usize = circBuffer_Idx - j;
+                if j < slot {
+                    let _wn: usize = slot - j;
                     let _w0 = &circBuffer[j..][.._wn];
                     for _wk in 0.._wn {
-                        tempReal += _w0[_wk];
+                        v = _w0[_wk];
+                        s0 += (v - a0).abs();
+                        s1 += (v - a1).abs();
+                        s2 += (v - a2).abs();
+                        s3 += (v - a3).abs();
                     }
                 }
-                tempReal += lastValue;
-                j = circBuffer_Idx + 1;
+                new0 = work[0];
+                new1 = work[1];
+                new2 = work[2];
+                new3 = work[3];
+                s0 += (new0 - a0).abs();
+                s1 += (new0 - a1).abs();
+                s2 += (new0 - a2).abs();
+                s3 += (new0 - a3).abs();
+                s0 += (old1 - a0).abs();
+                s1 += (new1 - a1).abs();
+                s2 += (new1 - a2).abs();
+                s3 += (new1 - a3).abs();
+                s0 += (old2 - a0).abs();
+                s1 += (old2 - a1).abs();
+                s2 += (new2 - a2).abs();
+                s3 += (new2 - a3).abs();
+                s0 += (old3 - a0).abs();
+                s1 += (old3 - a1).abs();
+                s2 += (old3 - a2).abs();
+                s3 += (new3 - a3).abs();
+                j = slot + 4;
                 if j < (optInTimePeriod as usize) {
                     let _wn: usize = (optInTimePeriod as usize) - j;
                     let _w0 = &circBuffer[j..][.._wn];
                     for _wk in 0.._wn {
-                        tempReal += _w0[_wk];
+                        v = _w0[_wk];
+                        s0 += (v - a0).abs();
+                        s1 += (v - a1).abs();
+                        s2 += (v - a2).abs();
+                        s3 += (v - a3).abs();
+                        j += 1;
                     }
                 }
-                periodTotal = tempReal;
-                periodPeak = tempReal.abs();
-                theAverage = tempReal / periodReal;
+                work[8] = s0 / periodReal;
+                work[9] = s1 / periodReal;
+                work[10] = s2 / periodReal;
+                work[11] = s3 / periodReal;
+                work[12] = (work[0] - work[4]) / (0.015 * work[8]);
+                work[13] = (work[1] - work[5]) / (0.015 * work[9]);
+                work[14] = (work[2] - work[6]) / (0.015 * work[10]);
+                work[15] = (work[3] - work[7]) / (0.015 * work[11]);
             } else {
-                theAverage = periodTotal / periodReal;
-            }
-            prevValue = lastValue;
-            // Do the summation of the ABS(TypePrice-average)
-            // for the whole period, then its mean.
-            tempReal2 = 0.0;
-            j = 0;
-            if j < circBuffer_Idx {
-                let _wn: usize = circBuffer_Idx - j;
-                let _w0 = &circBuffer[j..][.._wn];
-                for _wk in 0.._wn {
-                    tempReal2 += (_w0[_wk] - theAverage).abs();
+                a0 = a3 / periodReal;
+                s0 = 0.0;
+                j = 0;
+                if j < (optInTimePeriod as usize) {
+                    let _wn: usize = (optInTimePeriod as usize) - j;
+                    let _w0 = &circBuffer[j..][.._wn];
+                    for _wk in 0.._wn {
+                        s0 += (_w0[_wk] - a0).abs();
+                        j += 1;
+                    }
                 }
+                work[4] = a0;
+                work[8] = s0 / periodReal;
+                work[12] = (work[0] - a0) / (0.015 * work[8]);
             }
-            tempReal2 += (lastValue - theAverage).abs();
-            j = circBuffer_Idx + 1;
-            if j < (optInTimePeriod as usize) {
-                let _wn: usize = (optInTimePeriod as usize) - j;
-                let _w0 = &circBuffer[j..][.._wn];
+            q = 0;
+            if q < bars {
+                let _wn: usize = bars - q;
+                let _w0 = &work[q..][.._wn + 8];
                 for _wk in 0.._wn {
-                    tempReal2 += (_w0[_wk] - theAverage).abs();
-                    j += 1;
-                }
-            }
-            tempReal2 /= periodReal;
-            // And finally, the CCI...
-            tempReal = lastValue - theAverage;
-            // The third test is the divisor itself, and it is not implied by the
-            // second: the deviation's band is RELATIVE and the product's underflow is
-            // ABSOLUTE, so below ~1.6e-308 the band admits a deviation whose scaled
-            // copy is exactly 0.0 (issue #395). An exact test, not a band -- the
-            // flatness question is already answered above, and this one is only
-            // asking whether the value the division uses exists.
-            //
-            // The first two tests are relative to the window's own price level (#253).
-            // They ask "is this window flat?", and flatness is a property of the
-            // prices relative to each other -- but a deviation carries the quote
-            // unit, so the fixed TA_IS_ZERO band these used to be answered "flat" for
-            // every window of an instrument quoted below it and zeroed the whole
-            // output. The band is still wide enough (~90 ulp of the average) to
-            // absorb the sub-epsilon residue an identical-price window leaves in the
-            // average, which is what it was widened for in the first place (#7).
-            // That residue grows with the period and the band does not, so a window
-            // of bars within the band of each other is answered by the scan below.
-            tempReal3 = theAverage.abs();
-            // Test this bar's own deviation first: on a flat window it settles the
-            // output without waiting on the mean deviation.
-            // The gate on the mean deviation must hold that of every window whose
-            // bars are each within the band of the one before, or such a window
-            // keeps its residue as its value. Keep it wider than the band: a window
-            // inside the band but above the gate would divide instead of returning 0.
-            if !(tempReal.abs() <= 1e-14 * tempReal3) {
-                k = 1;
-                if tempReal2 <= 0.00000000000002 * periodReal * tempReal3 {
-                    k = 0;
-                    if !(tempReal2.abs() <= 1e-14 * tempReal3) {
-                        m = 1;
-                        if m < (optInTimePeriod as usize) {
-                            let _wn: usize = (optInTimePeriod as usize) - m;
-                            if let Some(_w0) = circBuffer.get(m.wrapping_sub(1)..).and_then(|w| w.get(.._wn + 1)) {
-                                let _w0 = &_w0[.._wn + 1];
-                                for _wk in 0.._wn {
-                                    if m != circBuffer_Idx + 1 && !((_w0[_wk + 1] - _w0[_wk]).abs() <= 1e-14 * _w0[_wk + 1].abs()) {
+                    theAverage = _w0[_wk + 4];
+                    tempReal2 = _w0[_wk + 8];
+                    // The base explains these tests.
+                    tempReal = _w0[_wk] - theAverage;
+                    tempReal3 = theAverage.abs();
+                    if !(tempReal.abs() <= 1e-14 * tempReal3) {
+                        k = 1;
+                        if tempReal2 <= 0.00000000000002 * periodReal * tempReal3 {
+                            k = 0;
+                            if !(tempReal2.abs() <= 1e-14 * tempReal3) {
+                                i = core::hint::black_box(i);
+                                // From the bars: the ring already holds later ones.
+                                v = (inHigh[i - lookbackTotal] + inLow[i - lookbackTotal] + inClose[i - lookbackTotal]) / 3_f64;
+                                for m in i - lookbackTotal + 1..i + 1 {
+                                    lastValue = (inHigh[m] + inLow[m] + inClose[m]) / 3_f64;
+                                    if !((lastValue - v).abs() <= 1e-14 * lastValue.abs()) {
                                         k += 1;
                                     }
-                                    m += 1;
-                                }
-                            } else {
-                                while m < (optInTimePeriod as usize) {
-                                    if m != circBuffer_Idx + 1 && !((circBuffer[m] - circBuffer[m - 1]).abs() <= 1e-14 * circBuffer[m].abs()) {
-                                        k += 1;
-                                    }
-                                    m += 1;
+                                    v = lastValue;
                                 }
                             }
                         }
-                        if circBuffer_Idx + 1 != (optInTimePeriod as usize) && !((circBuffer[0] - circBuffer[(optInTimePeriod - 1) as usize]).abs() <= 1e-14 * circBuffer[0].abs()) {
-                            k += 1;
+                        if k != 0 && 0.015 * tempReal2 != 0.0 {
+                            outReal[outIdx] = work[12 + q] as f64;
+                        } else {
+                            outReal[outIdx] = 0.0;
                         }
+                    } else {
+                        outReal[outIdx] = 0.0;
                     }
-                }
-                if k != 0 && 0.015 * tempReal2 != 0.0 {
-                    outReal[outIdx] = tempReal / (0.015 * tempReal2);
                     outIdx += 1;
-                } else {
-                    outReal[outIdx] = 0.0;
-                    outIdx += 1;
+                    i += 1;
+                    q += 1;
                 }
-            } else {
-                outReal[outIdx] = 0.0;
-                outIdx += 1;
             }
-            // Move forward the circular buffer indexes.
-            circBuffer_Idx += 1;
-            if circBuffer_Idx >= circBuffer.len() { circBuffer_Idx = 0; }
-            i += 1;
-            if !(i <= endIdx) { break; }
+            slot += bars;
+            if slot >= (optInTimePeriod as usize) {
+                slot = 0;
+            }
         }
-        // All done. Indicate the output limits and return.
         *outNBElement = outIdx;
         *outBegIdx = startIdx;
-        // Free the circular buffer if it was dynamically allocated.
         return RetCode::Success;
     }
     /// Commodity Channel Index: measures the current typical price relative to its simple moving

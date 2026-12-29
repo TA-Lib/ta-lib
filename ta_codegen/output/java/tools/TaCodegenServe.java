@@ -24489,6 +24489,8 @@ class Core {
      *  122126 MF,CC  A window where no typical price moved by more than rounding
      *                from the one before is 0: prices equal on paper but an ulp
      *                apart left a residue above the band at long periods.
+     *  122926 MF,CC  #780 C and Rust batch sum the deviations of four bars a pass.
+     *                Bit-identical.
      */
 
        /**
@@ -278225,7 +278227,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "081ac489f34ba5d0";
+    static final String SPLICED_GENCODE_DIGEST = "af5b3b51387268cd";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

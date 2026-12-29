@@ -18,7 +18,7 @@
 # Written by `ta_codegen generate`. Do not renumber by hand -- the number is
 # the only thing a bug report carries, and it has to mean the same guard in the
 # next release as it did in the last.
-next: 616
+next: 617
 sites:
   AC.cbsize.oscBuffer: 184
   AC.circbuf.oscBuffer: 181
@@ -50,6 +50,7 @@ sites:
   BETA.extrema: 191
   CCI.cbsize.circBuffer: 193
   CCI.circbuf.circBuffer: 192
+  CCI.circbuf.work: 616
   CDL2CROWS.ringcap.BodyLongTrailingIdx: 194
   CDL3BLACKCROWS.ringcap.ShadowVeryShortTrailingIdx: 504
   CDL3INSIDE.ringcap.BodyLongTrailingIdx: 196

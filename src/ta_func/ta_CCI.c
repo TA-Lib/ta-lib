@@ -56,7 +56,11 @@
  *  122126 MF,CC  A window where no typical price moved by more than rounding
  *                from the one before is 0: prices equal on paper but an ulp
  *                apart left a residue above the band at long periods.
+ *  122926 MF,CC  #780 C and Rust batch sum the deviations of four bars a pass.
+ *                Bit-identical.
  */
+
+/* Using cci_ALT1 for TA_ALT={BATCH,C} */
 
 TA_LIB_API int TA_CCI_Lookback( int optInTimePeriod )
 {
@@ -91,14 +95,33 @@ TA_LIB_API TA_RetCode TA_CCI( int    startIdx,
    double tempReal3;
    double theAverage;
    double lastValue;
+   double v;
    double periodTotal;
    double periodPeak;
    double prevValue;
    double periodReal;
+   double a0;
+   double a1;
+   double a2;
+   double a3;
+   double s0;
+   double s1;
+   double s2;
+   double s3;
+   double old1;
+   double old2;
+   double old3;
+   double new0;
+   double new1;
+   double new2;
+   double new3;
    int i;
    int j;
    int k;
    int m;
+   int q;
+   int bars;
+   int slot;
    int outIdx;
    int lookbackTotal;
    int flatRun;
@@ -106,6 +129,8 @@ TA_LIB_API TA_RetCode TA_CCI( int    startIdx,
    double *circBuffer = &local_circBuffer[0];
    int circBuffer_Idx;
    int maxIdx_circBuffer;
+   double local_work[16];
+   double *work = &local_work[0];
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -127,31 +152,21 @@ TA_LIB_API TA_RetCode TA_CCI( int    startIdx,
    if( !outReal )
       return TA_BAD_PARAM;
 
-   /* This ptr will points on a circular buffer of
-    * at least "optInTimePeriod" element.
-    */
-   /* Identify the minimum number of price bar needed
-    * to calculate at least one output.
+   /* The pass as columns of 4, so that each divide is a vector: the typical
+    * prices, their averages, the mean deviations, the outputs.
     */
    lookbackTotal = optInTimePeriod - 1;
    periodReal = optInTimePeriod;
-   /* Move up the start index if there is not
-    * enough initial data.
-    */
    if( startIdx < lookbackTotal )
    {
       startIdx = lookbackTotal;
    }
-   /* Make sure there is still something to evaluate. */
    if( startIdx > endIdx )
    {
       *outBegIdx= 0;
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   /* Allocate a circular buffer equal to the requested
-    * period.
-    */
    if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(192);
    if( (int)optInTimePeriod > (int)(sizeof(local_circBuffer)/sizeof(double)) )
    {
@@ -167,24 +182,28 @@ TA_LIB_API TA_RetCode TA_CCI( int    startIdx,
    }
    maxIdx_circBuffer = (optInTimePeriod-1);
    circBuffer_Idx = 0;
-   /* Do the MA calculation using tight loops. */
-   /* Add-up the initial period, except for the last value.
-    * Fill up the circular buffer at the same time.
-    */
-   i = startIdx - lookbackTotal;
-   if( optInTimePeriod > 1 )
+   if( (16) < 1 ) return TA_INTERNAL_ERROR(616);
+   if( (int)(16) > (int)(sizeof(local_work)/sizeof(double)) )
    {
-      while( i < startIdx )
+      work = TA_Malloc( sizeof(double)*(16) );
+      if( !work )
       {
-         circBuffer[circBuffer_Idx] = (inHigh[i] + inLow[i] + inClose[i]) / 3;
-         i += 1;
-         circBuffer_Idx++;
-         if( circBuffer_Idx > maxIdx_circBuffer ) circBuffer_Idx = 0;
+         if( circBuffer != &local_circBuffer[0] ) TA_Free( circBuffer );
+         return TA_ALLOC_ERR;
       }
    }
-   /* The run of bars equal to the one before them, ending on the last bar
-    * filled above.
-    */
+   else
+   {
+      work = &local_work[0];
+   }
+   i = startIdx - lookbackTotal;
+   slot = 0;
+   while( i < startIdx )
+   {
+      circBuffer[slot] = (inHigh[i] + inLow[i] + inClose[i]) / 3;
+      i += 1;
+      slot += 1;
+   }
    prevValue = (inHigh[startIdx - 1] + inLow[startIdx - 1] + inClose[startIdx - 1]) / 3;
    flatRun = 0;
    k = startIdx - 1;
@@ -193,154 +212,199 @@ TA_LIB_API TA_RetCode TA_CCI( int    startIdx,
       flatRun += 1;
       k -= 1;
    }
-   /* Proceed with the calculation for the requested range.
-    * Note that this algorithm allows the inReal and
-    * outReal to be the same buffer.
-    */
    outIdx = 0;
    periodTotal = 0.0;
    periodPeak = 0.0;
-   do
+   a0 = 0.0;
+   a1 = 0.0;
+   a2 = 0.0;
+   a3 = 0.0;
+   old1 = 0.0;
+   old2 = 0.0;
+   old3 = 0.0;
+   while( i <= endIdx )
    {
-      lastValue = (inHigh[i] + inLow[i] + inClose[i]) / 3;
-      if( lastValue == prevValue )
+      /* The four slots of a pass must be adjacent: single bars up to the wrap. */
+      bars = 1;
+      if( slot + 3 < optInTimePeriod && i + 3 <= endIdx )
       {
-         if( flatRun < optInTimePeriod )
-         {
-            flatRun += 1;
-         }
+         bars = 4;
+         work[0] = (inHigh[i] + inLow[i] + inClose[i]) / 3;
+         work[1] = (inHigh[i + 1] + inLow[i + 1] + inClose[i + 1]) / 3;
+         work[2] = (inHigh[i + 2] + inLow[i + 2] + inClose[i + 2]) / 3;
+         work[3] = (inHigh[i + 3] + inLow[i + 3] + inClose[i + 3]) / 3;
       } else 
       {
-         flatRun = 0;
+         work[0] = (inHigh[i] + inLow[i] + inClose[i]) / 3;
       }
-      /* A running sum carries the rounding of every bar it took and gave
-       * back, at the scale of the sum when it did. The full pass on the bar
-       * that stores into the last slot, and whenever the sum falls below 2/3
-       * of the largest it held since the last pass, keeps that rounding at the
-       * scale of the current window. An identical-price window's sum is its
-       * price times the period instead: the residue of a plain sum of N equal
-       * prices grows with N, and from about N = 360 the flatness band applied
-       * to the deviation below no longer absorbs it. That sum takes the price of
-       * the bar before, equal on a flat bar, so the average does not wait on
-       * this bar's price.
-       * Keep the peak test negated: a NaN sum must take the full pass too.
+      /* The averages, one bar after the other. Each bar's leaving value is
+       * kept: the bars before it in this pass still sum it.
        */
-      if( circBuffer_Idx != optInTimePeriod - 1 && lastValue != circBuffer[circBuffer_Idx] )
+      for( q = 0; q < bars; q += 1 )
       {
-         periodTotal += lastValue - circBuffer[circBuffer_Idx];
-      }
-      circBuffer[circBuffer_Idx] = lastValue;
-      tempReal = fabs(periodTotal);
-      periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
-      if( flatRun >= optInTimePeriod - 1 )
-      {
-         periodTotal = prevValue * periodReal;
-         periodPeak = fabs(periodTotal);
-         theAverage = periodTotal / periodReal;
-      } else if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) )
-      {
-         tempReal = 0;
-         for( j = 0; j < circBuffer_Idx; j += 1 )
+         lastValue = work[q];
+         if( lastValue == prevValue )
          {
-            tempReal += circBuffer[j];
-         }
-         tempReal += lastValue;
-         for( j = circBuffer_Idx + 1; j < optInTimePeriod; j += 1 )
-         {
-            tempReal += circBuffer[j];
-         }
-         periodTotal = tempReal;
-         periodPeak = fabs(tempReal);
-         theAverage = tempReal / periodReal;
-      } else 
-      {
-         theAverage = periodTotal / periodReal;
-      }
-      prevValue = lastValue;
-      /* Do the summation of the ABS(TypePrice-average)
-       * for the whole period, then its mean.
-       */
-      tempReal2 = 0;
-      for( j = 0; j < circBuffer_Idx; j += 1 )
-      {
-         tempReal2 += fabs(circBuffer[j] - theAverage);
-      }
-      tempReal2 += fabs(lastValue - theAverage);
-      for( j = circBuffer_Idx + 1; j < optInTimePeriod; j += 1 )
-      {
-         tempReal2 += fabs(circBuffer[j] - theAverage);
-      }
-      tempReal2 /= periodReal;
-      /* And finally, the CCI... */
-      tempReal = lastValue - theAverage;
-      /* The third test is the divisor itself, and it is not implied by the
-       * second: the deviation's band is RELATIVE and the product's underflow is
-       * ABSOLUTE, so below ~1.6e-308 the band admits a deviation whose scaled
-       * copy is exactly 0.0 (issue #395). An exact test, not a band -- the
-       * flatness question is already answered above, and this one is only
-       * asking whether the value the division uses exists.
-       *
-       * The first two tests are relative to the window's own price level (#253).
-       * They ask "is this window flat?", and flatness is a property of the
-       * prices relative to each other -- but a deviation carries the quote
-       * unit, so the fixed TA_IS_ZERO band these used to be answered "flat" for
-       * every window of an instrument quoted below it and zeroed the whole
-       * output. The band is still wide enough (~90 ulp of the average) to
-       * absorb the sub-epsilon residue an identical-price window leaves in the
-       * average, which is what it was widened for in the first place (#7).
-       * That residue grows with the period and the band does not, so a window
-       * of bars within the band of each other is answered by the scan below.
-       */
-      tempReal3 = fabs(theAverage);
-      /* Test this bar's own deviation first: on a flat window it settles the
-       * output without waiting on the mean deviation.
-       * The gate on the mean deviation must hold that of every window whose
-       * bars are each within the band of the one before, or such a window
-       * keeps its residue as its value. Keep it wider than the band: a window
-       * inside the band but above the gate would divide instead of returning 0.
-       */
-      if( !TA_IS_ZERO_SCALED(tempReal, tempReal3) )
-      {
-         k = 1;
-         if( tempReal2 <= 0.00000000000002 * periodReal * tempReal3 )
-         {
-            k = 0;
-            if( !TA_IS_ZERO_SCALED(tempReal2, tempReal3) )
+            if( flatRun < optInTimePeriod )
             {
-               for( m = 1; m < optInTimePeriod; m += 1 )
-               {
-                  if( m != circBuffer_Idx + 1 && !TA_IS_ZERO_SCALED(circBuffer[m] - circBuffer[m - 1], fabs(circBuffer[m])) )
-                  {
-                     k += 1;
-                  }
-               }
-               if( circBuffer_Idx + 1 != optInTimePeriod && !TA_IS_ZERO_SCALED(circBuffer[0] - circBuffer[optInTimePeriod - 1], fabs(circBuffer[0])) )
-               {
-                  k += 1;
-               }
+               flatRun += 1;
             }
-         }
-         if( k != 0 && 0.015 * tempReal2 != 0.0 )
-         {
-            outReal[outIdx++] = tempReal / (0.015 * tempReal2);
          } else 
          {
-            outReal[outIdx++] = 0.0;
+            flatRun = 0;
          }
+         old1 = old2;
+         old2 = old3;
+         old3 = circBuffer[slot + q];
+         if( slot + q != optInTimePeriod - 1 && lastValue != old3 )
+         {
+            periodTotal += lastValue - old3;
+         }
+         circBuffer[slot + q] = lastValue;
+         tempReal = fabs(periodTotal);
+         periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
+         if( flatRun >= optInTimePeriod - 1 )
+         {
+            periodTotal = prevValue * periodReal;
+            periodPeak = fabs(periodTotal);
+         } else if( slot + q == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) )
+         {
+            tempReal = 0;
+            for( j = 0; j < optInTimePeriod; j += 1 )
+            {
+               tempReal += circBuffer[j];
+            }
+            periodTotal = tempReal;
+            periodPeak = fabs(tempReal);
+         }
+         a0 = a1;
+         a1 = a2;
+         a2 = a3;
+         a3 = periodTotal;
+         prevValue = lastValue;
+      }
+      if( bars == 4 )
+      {
+         work[4] = a0 / periodReal;
+         work[5] = a1 / periodReal;
+         work[6] = a2 / periodReal;
+         work[7] = a3 / periodReal;
+         a0 = work[4];
+         a1 = work[5];
+         a2 = work[6];
+         a3 = work[7];
+         s0 = 0;
+         s1 = 0;
+         s2 = 0;
+         s3 = 0;
+         for( j = 0; j < slot; j += 1 )
+         {
+            v = circBuffer[j];
+            s0 += fabs(v - a0);
+            s1 += fabs(v - a1);
+            s2 += fabs(v - a2);
+            s3 += fabs(v - a3);
+         }
+         new0 = work[0];
+         new1 = work[1];
+         new2 = work[2];
+         new3 = work[3];
+         s0 += fabs(new0 - a0);
+         s1 += fabs(new0 - a1);
+         s2 += fabs(new0 - a2);
+         s3 += fabs(new0 - a3);
+         s0 += fabs(old1 - a0);
+         s1 += fabs(new1 - a1);
+         s2 += fabs(new1 - a2);
+         s3 += fabs(new1 - a3);
+         s0 += fabs(old2 - a0);
+         s1 += fabs(old2 - a1);
+         s2 += fabs(new2 - a2);
+         s3 += fabs(new2 - a3);
+         s0 += fabs(old3 - a0);
+         s1 += fabs(old3 - a1);
+         s2 += fabs(old3 - a2);
+         s3 += fabs(new3 - a3);
+         for( j = slot + 4; j < optInTimePeriod; j += 1 )
+         {
+            v = circBuffer[j];
+            s0 += fabs(v - a0);
+            s1 += fabs(v - a1);
+            s2 += fabs(v - a2);
+            s3 += fabs(v - a3);
+         }
+         work[8] = s0 / periodReal;
+         work[9] = s1 / periodReal;
+         work[10] = s2 / periodReal;
+         work[11] = s3 / periodReal;
+         work[12] = (work[0] - work[4]) / (0.015 * work[8]);
+         work[13] = (work[1] - work[5]) / (0.015 * work[9]);
+         work[14] = (work[2] - work[6]) / (0.015 * work[10]);
+         work[15] = (work[3] - work[7]) / (0.015 * work[11]);
       } else 
       {
-         outReal[outIdx++] = 0.0;
+         a0 = a3 / periodReal;
+         s0 = 0;
+         for( j = 0; j < optInTimePeriod; j += 1 )
+         {
+            s0 += fabs(circBuffer[j] - a0);
+         }
+         work[4] = a0;
+         work[8] = s0 / periodReal;
+         work[12] = (work[0] - a0) / (0.015 * work[8]);
       }
-      /* Move forward the circular buffer indexes. */
-      circBuffer_Idx++;
-      if( circBuffer_Idx > maxIdx_circBuffer ) circBuffer_Idx = 0;
-      i += 1;
-   } while( i <= endIdx );
-   /* All done. Indicate the output limits and return. */
+      for( q = 0; q < bars; q += 1 )
+      {
+         theAverage = work[4 + q];
+         tempReal2 = work[8 + q];
+         /* The base explains these tests. */
+         tempReal = work[q] - theAverage;
+         tempReal3 = fabs(theAverage);
+         if( !TA_IS_ZERO_SCALED(tempReal, tempReal3) )
+         {
+            k = 1;
+            if( tempReal2 <= 0.00000000000002 * periodReal * tempReal3 )
+            {
+               k = 0;
+               if( !TA_IS_ZERO_SCALED(tempReal2, tempReal3) )
+               {
+                  /* From the bars: the ring already holds later ones. */
+                  v = (inHigh[i - lookbackTotal] + inLow[i - lookbackTotal] + inClose[i - lookbackTotal]) / 3;
+                  for( m = i - lookbackTotal + 1; m <= i; m += 1 )
+                  {
+                     lastValue = (inHigh[m] + inLow[m] + inClose[m]) / 3;
+                     if( !TA_IS_ZERO_SCALED(lastValue - v, fabs(lastValue)) )
+                     {
+                        k += 1;
+                     }
+                     v = lastValue;
+                  }
+               }
+            }
+            if( k != 0 && 0.015 * tempReal2 != 0.0 )
+            {
+               outReal[outIdx] = work[12 + q];
+            } else 
+            {
+               outReal[outIdx] = 0.0;
+            }
+         } else 
+         {
+            outReal[outIdx] = 0.0;
+         }
+         outIdx += 1;
+         i += 1;
+      }
+      slot += bars;
+      if( slot >= optInTimePeriod )
+      {
+         slot = 0;
+      }
+   }
    *outNBElement= outIdx;
    *outBegIdx= startIdx;
-   /* Free the circular buffer if it was dynamically allocated. */
    if( circBuffer != &local_circBuffer[0] ) { TA_Free( circBuffer ); circBuffer = &local_circBuffer[0]; }
+   if( work != &local_work[0] ) { TA_Free( work ); work = &local_work[0]; }
    return TA_SUCCESS;
 }
 
@@ -359,14 +423,33 @@ TA_RetCode TA_S_CCI( int    startIdx,
    double tempReal3;
    double theAverage;
    double lastValue;
+   double v;
    double periodTotal;
    double periodPeak;
    double prevValue;
    double periodReal;
+   double a0;
+   double a1;
+   double a2;
+   double a3;
+   double s0;
+   double s1;
+   double s2;
+   double s3;
+   double old1;
+   double old2;
+   double old3;
+   double new0;
+   double new1;
+   double new2;
+   double new3;
    int i;
    int j;
    int k;
    int m;
+   int q;
+   int bars;
+   int slot;
    int outIdx;
    int lookbackTotal;
    int flatRun;
@@ -374,6 +457,8 @@ TA_RetCode TA_S_CCI( int    startIdx,
    double *circBuffer = &local_circBuffer[0];
    int circBuffer_Idx;
    int maxIdx_circBuffer;
+   double local_work[16];
+   double *work = &local_work[0];
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -422,16 +507,27 @@ TA_RetCode TA_S_CCI( int    startIdx,
    }
    maxIdx_circBuffer = (optInTimePeriod-1);
    circBuffer_Idx = 0;
-   i = startIdx - lookbackTotal;
-   if( optInTimePeriod > 1 )
+   if( (16) < 1 ) return TA_INTERNAL_ERROR(616);
+   if( (int)(16) > (int)(sizeof(local_work)/sizeof(double)) )
    {
-      while( i < startIdx )
+      work = TA_Malloc( sizeof(double)*(16) );
+      if( !work )
       {
-         circBuffer[circBuffer_Idx] = ((double)inHigh[i] + (double)inLow[i] + (double)inClose[i]) / 3;
-         i += 1;
-         circBuffer_Idx++;
-         if( circBuffer_Idx > maxIdx_circBuffer ) circBuffer_Idx = 0;
+         if( circBuffer != &local_circBuffer[0] ) TA_Free( circBuffer );
+         return TA_ALLOC_ERR;
       }
+   }
+   else
+   {
+      work = &local_work[0];
+   }
+   i = startIdx - lookbackTotal;
+   slot = 0;
+   while( i < startIdx )
+   {
+      circBuffer[slot] = ((double)inHigh[i] + (double)inLow[i] + (double)inClose[i]) / 3;
+      i += 1;
+      slot += 1;
    }
    prevValue = ((double)inHigh[startIdx - 1] + (double)inLow[startIdx - 1] + (double)inClose[startIdx - 1]) / 3;
    flatRun = 0;
@@ -444,103 +540,190 @@ TA_RetCode TA_S_CCI( int    startIdx,
    outIdx = 0;
    periodTotal = 0.0;
    periodPeak = 0.0;
-   do
+   a0 = 0.0;
+   a1 = 0.0;
+   a2 = 0.0;
+   a3 = 0.0;
+   old1 = 0.0;
+   old2 = 0.0;
+   old3 = 0.0;
+   while( i <= endIdx )
    {
-      lastValue = ((double)inHigh[i] + (double)inLow[i] + (double)inClose[i]) / 3;
-      if( lastValue == prevValue )
+      bars = 1;
+      if( slot + 3 < optInTimePeriod && i + 3 <= endIdx )
       {
-         if( flatRun < optInTimePeriod )
-         {
-            flatRun += 1;
-         }
+         bars = 4;
+         work[0] = ((double)inHigh[i] + (double)inLow[i] + (double)inClose[i]) / 3;
+         work[1] = ((double)inHigh[i + 1] + (double)inLow[i + 1] + (double)inClose[i + 1]) / 3;
+         work[2] = ((double)inHigh[i + 2] + (double)inLow[i + 2] + (double)inClose[i + 2]) / 3;
+         work[3] = ((double)inHigh[i + 3] + (double)inLow[i + 3] + (double)inClose[i + 3]) / 3;
       } else 
       {
-         flatRun = 0;
+         work[0] = ((double)inHigh[i] + (double)inLow[i] + (double)inClose[i]) / 3;
       }
-      if( circBuffer_Idx != optInTimePeriod - 1 && lastValue != circBuffer[circBuffer_Idx] )
+      for( q = 0; q < bars; q += 1 )
       {
-         periodTotal += lastValue - circBuffer[circBuffer_Idx];
-      }
-      circBuffer[circBuffer_Idx] = lastValue;
-      tempReal = fabs(periodTotal);
-      periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
-      if( flatRun >= optInTimePeriod - 1 )
-      {
-         periodTotal = prevValue * periodReal;
-         periodPeak = fabs(periodTotal);
-         theAverage = periodTotal / periodReal;
-      } else if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) )
-      {
-         tempReal = 0;
-         for( j = 0; j < circBuffer_Idx; j += 1 )
+         lastValue = work[q];
+         if( lastValue == prevValue )
          {
-            tempReal += circBuffer[j];
-         }
-         tempReal += lastValue;
-         for( j = circBuffer_Idx + 1; j < optInTimePeriod; j += 1 )
-         {
-            tempReal += circBuffer[j];
-         }
-         periodTotal = tempReal;
-         periodPeak = fabs(tempReal);
-         theAverage = tempReal / periodReal;
-      } else 
-      {
-         theAverage = periodTotal / periodReal;
-      }
-      prevValue = lastValue;
-      tempReal2 = 0;
-      for( j = 0; j < circBuffer_Idx; j += 1 )
-      {
-         tempReal2 += fabs(circBuffer[j] - theAverage);
-      }
-      tempReal2 += fabs(lastValue - theAverage);
-      for( j = circBuffer_Idx + 1; j < optInTimePeriod; j += 1 )
-      {
-         tempReal2 += fabs(circBuffer[j] - theAverage);
-      }
-      tempReal2 /= periodReal;
-      tempReal = lastValue - theAverage;
-      tempReal3 = fabs(theAverage);
-      if( !TA_IS_ZERO_SCALED(tempReal, tempReal3) )
-      {
-         k = 1;
-         if( tempReal2 <= 0.00000000000002 * periodReal * tempReal3 )
-         {
-            k = 0;
-            if( !TA_IS_ZERO_SCALED(tempReal2, tempReal3) )
+            if( flatRun < optInTimePeriod )
             {
-               for( m = 1; m < optInTimePeriod; m += 1 )
-               {
-                  if( m != circBuffer_Idx + 1 && !TA_IS_ZERO_SCALED(circBuffer[m] - circBuffer[m - 1], fabs(circBuffer[m])) )
-                  {
-                     k += 1;
-                  }
-               }
-               if( circBuffer_Idx + 1 != optInTimePeriod && !TA_IS_ZERO_SCALED(circBuffer[0] - circBuffer[optInTimePeriod - 1], fabs(circBuffer[0])) )
-               {
-                  k += 1;
-               }
+               flatRun += 1;
             }
-         }
-         if( k != 0 && 0.015 * tempReal2 != 0.0 )
-         {
-            outReal[outIdx++] = tempReal / (0.015 * tempReal2);
          } else 
          {
-            outReal[outIdx++] = 0.0;
+            flatRun = 0;
          }
+         old1 = old2;
+         old2 = old3;
+         old3 = circBuffer[slot + q];
+         if( slot + q != optInTimePeriod - 1 && lastValue != old3 )
+         {
+            periodTotal += lastValue - old3;
+         }
+         circBuffer[slot + q] = lastValue;
+         tempReal = fabs(periodTotal);
+         periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
+         if( flatRun >= optInTimePeriod - 1 )
+         {
+            periodTotal = prevValue * periodReal;
+            periodPeak = fabs(periodTotal);
+         } else if( slot + q == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) )
+         {
+            tempReal = 0;
+            for( j = 0; j < optInTimePeriod; j += 1 )
+            {
+               tempReal += circBuffer[j];
+            }
+            periodTotal = tempReal;
+            periodPeak = fabs(tempReal);
+         }
+         a0 = a1;
+         a1 = a2;
+         a2 = a3;
+         a3 = periodTotal;
+         prevValue = lastValue;
+      }
+      if( bars == 4 )
+      {
+         work[4] = a0 / periodReal;
+         work[5] = a1 / periodReal;
+         work[6] = a2 / periodReal;
+         work[7] = a3 / periodReal;
+         a0 = work[4];
+         a1 = work[5];
+         a2 = work[6];
+         a3 = work[7];
+         s0 = 0;
+         s1 = 0;
+         s2 = 0;
+         s3 = 0;
+         for( j = 0; j < slot; j += 1 )
+         {
+            v = circBuffer[j];
+            s0 += fabs(v - a0);
+            s1 += fabs(v - a1);
+            s2 += fabs(v - a2);
+            s3 += fabs(v - a3);
+         }
+         new0 = work[0];
+         new1 = work[1];
+         new2 = work[2];
+         new3 = work[3];
+         s0 += fabs(new0 - a0);
+         s1 += fabs(new0 - a1);
+         s2 += fabs(new0 - a2);
+         s3 += fabs(new0 - a3);
+         s0 += fabs(old1 - a0);
+         s1 += fabs(new1 - a1);
+         s2 += fabs(new1 - a2);
+         s3 += fabs(new1 - a3);
+         s0 += fabs(old2 - a0);
+         s1 += fabs(old2 - a1);
+         s2 += fabs(new2 - a2);
+         s3 += fabs(new2 - a3);
+         s0 += fabs(old3 - a0);
+         s1 += fabs(old3 - a1);
+         s2 += fabs(old3 - a2);
+         s3 += fabs(new3 - a3);
+         for( j = slot + 4; j < optInTimePeriod; j += 1 )
+         {
+            v = circBuffer[j];
+            s0 += fabs(v - a0);
+            s1 += fabs(v - a1);
+            s2 += fabs(v - a2);
+            s3 += fabs(v - a3);
+         }
+         work[8] = s0 / periodReal;
+         work[9] = s1 / periodReal;
+         work[10] = s2 / periodReal;
+         work[11] = s3 / periodReal;
+         work[12] = (work[0] - work[4]) / (0.015 * work[8]);
+         work[13] = (work[1] - work[5]) / (0.015 * work[9]);
+         work[14] = (work[2] - work[6]) / (0.015 * work[10]);
+         work[15] = (work[3] - work[7]) / (0.015 * work[11]);
       } else 
       {
-         outReal[outIdx++] = 0.0;
+         a0 = a3 / periodReal;
+         s0 = 0;
+         for( j = 0; j < optInTimePeriod; j += 1 )
+         {
+            s0 += fabs(circBuffer[j] - a0);
+         }
+         work[4] = a0;
+         work[8] = s0 / periodReal;
+         work[12] = (work[0] - a0) / (0.015 * work[8]);
       }
-      circBuffer_Idx++;
-      if( circBuffer_Idx > maxIdx_circBuffer ) circBuffer_Idx = 0;
-      i += 1;
-   } while( i <= endIdx );
+      for( q = 0; q < bars; q += 1 )
+      {
+         theAverage = work[4 + q];
+         tempReal2 = work[8 + q];
+         tempReal = work[q] - theAverage;
+         tempReal3 = fabs(theAverage);
+         if( !TA_IS_ZERO_SCALED(tempReal, tempReal3) )
+         {
+            k = 1;
+            if( tempReal2 <= 0.00000000000002 * periodReal * tempReal3 )
+            {
+               k = 0;
+               if( !TA_IS_ZERO_SCALED(tempReal2, tempReal3) )
+               {
+                  v = ((double)inHigh[i - lookbackTotal] + (double)inLow[i - lookbackTotal] + (double)inClose[i - lookbackTotal]) / 3;
+                  for( m = i - lookbackTotal + 1; m <= i; m += 1 )
+                  {
+                     lastValue = ((double)inHigh[m] + (double)inLow[m] + (double)inClose[m]) / 3;
+                     if( !TA_IS_ZERO_SCALED(lastValue - v, fabs(lastValue)) )
+                     {
+                        k += 1;
+                     }
+                     v = lastValue;
+                  }
+               }
+            }
+            if( k != 0 && 0.015 * tempReal2 != 0.0 )
+            {
+               outReal[outIdx] = work[12 + q];
+            } else 
+            {
+               outReal[outIdx] = 0.0;
+            }
+         } else 
+         {
+            outReal[outIdx] = 0.0;
+         }
+         outIdx += 1;
+         i += 1;
+      }
+      slot += bars;
+      if( slot >= optInTimePeriod )
+      {
+         slot = 0;
+      }
+   }
    *outNBElement= outIdx;
    *outBegIdx= startIdx;
    if( circBuffer != &local_circBuffer[0] ) { TA_Free( circBuffer ); circBuffer = &local_circBuffer[0]; }
+   if( work != &local_work[0] ) { TA_Free( work ); work = &local_work[0]; }
    return TA_SUCCESS;
 }
 
