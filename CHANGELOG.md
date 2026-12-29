@@ -39,6 +39,9 @@ Batch calls, with factors measured in C:
 - ~1.5x: EMA, EFI and ZLEMA (#690, #776)
 - STOCH, OBV, VAR, STDDEV and BBANDS (#691)
 - WMA: ~2.3x on Apple Silicon, about level on Intel. Also HMA and COPPOCK. (#692)
+- TRIMA ~1.6x, AVGDEV ~1.5x, FOSC ~1.5x, LINEARREG and TSF ~1.35x, LINEARREG_INTERCEPT ~1.2x.
+  Less on Apple Silicon for the regression functions. (#780)
+- C and Rust, same values: AD, ADOSC and CCI. Also LINEARREG_ANGLE, in TypeScript too. (#780)
 - C built with gcc 11 to 13: CPR (#629). Thanks @Kartikmaheshwari080205 !
 
 npm package, batch calls in the WebAssembly engine: CDLXSIDEGAP3METHODS, CDL3OUTSIDE, CDLENGULFING
@@ -72,6 +75,10 @@ Rust on Apple Silicon: batch SIN, COS, TAN, ASIN, ACOS, ATAN, SINH, COSH, TANH, 
 now use Apple's vForce, as C does. Values can differ in the last digits. (#701)
 
 VIDYA, and any function with an MAType set to `TA_MAType_VIDYA`: values move in the last digits. (#761)
+
+Values move in the last digits, from floating-point re-ordering (#780):
+- LINEARREG, LINEARREG_INTERCEPT, TSF, FOSC, SQZMOM and TRIMA.
+- With an MAType set to `TA_MAType_TRIMA`: the functions listed above for WMA.
 
 EMV: a bad tick no longer makes the values after it less accurate. Other values can differ in the
 last digits. (#742)
