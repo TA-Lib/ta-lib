@@ -4939,6 +4939,8 @@ class Core {
      *  120802 MF   Template creation.
      *  052603 MF   Adapt code to compile with .NET Managed C++
      *  100726 MF,CC  #492. Under an Auto level the bars its two EMAs' cancelling costs.
+     *  122926 MF,CC  #780 C and Rust batch divide 32 bars at a time, apart from the
+     *                running sums. Bit-identical.
      */
 
        /**
@@ -278077,7 +278079,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "6f2ea2f1bcf7fcb5";
+    static final String SPLICED_GENCODE_DIGEST = "d8d21c580c7006ce";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

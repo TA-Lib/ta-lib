@@ -27,7 +27,11 @@
  *  120802 MF   Template creation.
  *  052603 MF   Adapt code to compile with .NET Managed C++
  *  100726 MF,CC  #492. Under an Auto level the bars its two EMAs' cancelling costs.
+ *  122926 MF,CC  #780 C and Rust batch divide 32 bars at a time, apart from the
+ *                running sums. Bit-identical.
  */
+
+/* Using adosc_ALT1 for TA_ALT={BATCH,C} */
 
 static TA_COLD int adosc_auto_offset( int optInFastPeriod, int optInSlowPeriod )
 {
@@ -85,10 +89,14 @@ TA_LIB_API TA_RetCode TA_ADOSC( int    startIdx,
    int today;
    int outIdx;
    int lookbackTotal;
+   int k;
+   int nbBar;
+   int nbBlock;
    double high;
    double low;
    double close;
    double tmp;
+   double flow;
    double slowEMA;
    double slowk;
    double one_minus_slowk;
@@ -96,6 +104,8 @@ TA_LIB_API TA_RetCode TA_ADOSC( int    startIdx,
    double fastk;
    double one_minus_fastk;
    double ad;
+   double local_work[32];
+   double *work = &local_work[0];
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -123,35 +133,11 @@ TA_LIB_API TA_RetCode TA_ADOSC( int    startIdx,
    if( !outReal )
       return TA_BAD_PARAM;
 
-   /* Implementation Note:
-    *     The fastEMA varaible is not neceseraly the
-    *     fastest EMA.
-    *     In the same way, slowEMA is not neceseraly the
-    *     slowest EMA.
-    *
-    *     The ADOSC is always the (fastEMA - slowEMA) regardless
-    *     of the period specified. In other word:
-    *
-    *     ADOSC(3,10) = EMA(3,AD) - EMA(10,AD)
-    *
-    *        while
-    *
-    *     ADOSC(10,3) = EMA(10,AD)- EMA(3,AD)
-    *
-    *     In the first case the EMA(3) is truly a faster EMA,
-    *     while in the second case, the EMA(10) is still call
-    *     fastEMA in the algorithm, even if it is in fact slower.
-    *
-    *     This gives more flexibility to the user if they want to
-    *     experiment with unusual parameter settings.
-    */
-   /* Adjust startIdx to account for the lookback period. */
    lookbackTotal = TA_ADOSC_Lookback(optInFastPeriod,optInSlowPeriod);
    if( startIdx < lookbackTotal )
    {
       startIdx = lookbackTotal;
    }
-   /* Make sure there is still something to evaluate. */
    if( startIdx > endIdx )
    {
       *outBegIdx= 0;
@@ -160,13 +146,7 @@ TA_LIB_API TA_RetCode TA_ADOSC( int    startIdx,
    }
    *outBegIdx= startIdx;
    today = startIdx - lookbackTotal;
-   /* The following variables are used to
-    * calculate the "ad".
-    */
    ad = 0.0;
-   /* Constants for EMA. Each pair must sum to exactly 1.0, or a flat A/D
-    * line drifts off its level.
-    */
    one_minus_fastk = (double)(optInFastPeriod - 1) / (double)(optInFastPeriod + 1);
    fastk = 1.0 - one_minus_fastk;
    if( one_minus_fastk < 0.5 )
@@ -179,13 +159,6 @@ TA_LIB_API TA_RetCode TA_ADOSC( int    startIdx,
    {
       one_minus_slowk = 1.0 - slowk;
    }
-   /* Initialize the two EMA
-    *
-    * Use the same range of initialization inputs for
-    * both EMA and simply seed with the first A/D value.
-    *
-    * Note: Metastock do the same.
-    */
    high = inHigh[today];
    low = inLow[today];
    tmp = high - low;
@@ -197,7 +170,6 @@ TA_LIB_API TA_RetCode TA_ADOSC( int    startIdx,
    today += 1;
    fastEMA = ad;
    slowEMA = ad;
-   /* Initialize the EMA and skip the unstable period. */
    while( today < startIdx )
    {
       high = inHigh[today];
@@ -212,24 +184,47 @@ TA_LIB_API TA_RetCode TA_ADOSC( int    startIdx,
       fastEMA = fma(one_minus_fastk, fastEMA, fastk * ad);
       slowEMA = fma(one_minus_slowk, slowEMA, slowk * ad);
    }
-   /* Perform the calculation for the requested range */
    outIdx = 0;
-   while( today <= endIdx )
+   if( (32) < 1 ) return TA_INTERNAL_ERROR(615);
+   if( (int)(32) > (int)(sizeof(local_work)/sizeof(double)) )
    {
-      high = inHigh[today];
-      low = inLow[today];
-      tmp = high - low;
-      close = inClose[today];
-      if( tmp > 0.0 )
+      work = TA_Malloc( sizeof(double)*(32) );
+      if( !work )
       {
-         ad += (close - low - (high - close)) / tmp * (double)inVolume[today];
+         return TA_ALLOC_ERR;
       }
-      today += 1;
-      fastEMA = fma(one_minus_fastk, fastEMA, fastk * ad);
-      slowEMA = fma(one_minus_slowk, slowEMA, slowk * ad);
-      outReal[outIdx++] = fastEMA - slowEMA;
+   }
+   else
+   {
+      work = &local_work[0];
+   }
+   nbBar = endIdx - startIdx + 1;
+   while( nbBar > 0 )
+   {
+      nbBlock = (nbBar < 32) ? nbBar : 32;
+      for( k = 0; k < nbBlock; k += 1 )
+      {
+         tmp = inHigh[today + k] - inLow[today + k];
+         flow = (inClose[today + k] - inLow[today + k] - (inHigh[today + k] - inClose[today + k])) / tmp * inVolume[today + k];
+         work[k] = flow;
+         if( !(tmp > 0.0) )
+         {
+            work[k] = -0.0;
+         }
+      }
+      for( k = 0; k < nbBlock; k += 1 )
+      {
+         ad += work[k];
+         fastEMA = fma(one_minus_fastk, fastEMA, fastk * ad);
+         slowEMA = fma(one_minus_slowk, slowEMA, slowk * ad);
+         outReal[outIdx + k] = fastEMA - slowEMA;
+      }
+      today += nbBlock;
+      outIdx += nbBlock;
+      nbBar -= nbBlock;
    }
    *outNBElement= outIdx;
+   if( work != &local_work[0] ) { TA_Free( work ); work = &local_work[0]; }
    return TA_SUCCESS;
 }
 
@@ -249,10 +244,14 @@ TA_RetCode TA_S_ADOSC( int    startIdx,
    int today;
    int outIdx;
    int lookbackTotal;
+   int k;
+   int nbBar;
+   int nbBlock;
    double high;
    double low;
    double close;
    double tmp;
+   double flow;
    double slowEMA;
    double slowk;
    double one_minus_slowk;
@@ -260,6 +259,8 @@ TA_RetCode TA_S_ADOSC( int    startIdx,
    double fastk;
    double one_minus_fastk;
    double ad;
+   double local_work[32];
+   double *work = &local_work[0];
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -339,22 +340,46 @@ TA_RetCode TA_S_ADOSC( int    startIdx,
       slowEMA = fma(one_minus_slowk, slowEMA, slowk * ad);
    }
    outIdx = 0;
-   while( today <= endIdx )
+   if( (32) < 1 ) return TA_INTERNAL_ERROR(615);
+   if( (int)(32) > (int)(sizeof(local_work)/sizeof(double)) )
    {
-      high = (double)inHigh[today];
-      low = (double)inLow[today];
-      tmp = high - low;
-      close = (double)inClose[today];
-      if( tmp > 0.0 )
+      work = TA_Malloc( sizeof(double)*(32) );
+      if( !work )
       {
-         ad += (close - low - (high - close)) / tmp * (double)inVolume[today];
+         return TA_ALLOC_ERR;
       }
-      today += 1;
-      fastEMA = fma(one_minus_fastk, fastEMA, fastk * ad);
-      slowEMA = fma(one_minus_slowk, slowEMA, slowk * ad);
-      outReal[outIdx++] = fastEMA - slowEMA;
+   }
+   else
+   {
+      work = &local_work[0];
+   }
+   nbBar = endIdx - startIdx + 1;
+   while( nbBar > 0 )
+   {
+      nbBlock = (nbBar < 32) ? nbBar : 32;
+      for( k = 0; k < nbBlock; k += 1 )
+      {
+         tmp = (double)inHigh[today + k] - (double)inLow[today + k];
+         flow = ((double)inClose[today + k] - (double)inLow[today + k] - ((double)inHigh[today + k] - (double)inClose[today + k])) / tmp * (double)inVolume[today + k];
+         work[k] = flow;
+         if( !(tmp > 0.0) )
+         {
+            work[k] = -0.0;
+         }
+      }
+      for( k = 0; k < nbBlock; k += 1 )
+      {
+         ad += work[k];
+         fastEMA = fma(one_minus_fastk, fastEMA, fastk * ad);
+         slowEMA = fma(one_minus_slowk, slowEMA, slowk * ad);
+         outReal[outIdx + k] = fastEMA - slowEMA;
+      }
+      today += nbBlock;
+      outIdx += nbBlock;
+      nbBar -= nbBlock;
    }
    *outNBElement= outIdx;
+   if( work != &local_work[0] ) { TA_Free( work ); work = &local_work[0]; }
    return TA_SUCCESS;
 }
 

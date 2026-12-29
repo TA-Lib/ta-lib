@@ -12,7 +12,8 @@
  *  120802 MF   Template creation.
  *  052603 MF   Adapt code to compile with .NET Managed C++
  *  100726 MF,CC  #492. Under an Auto level the bars its two EMAs' cancelling costs.
- *
+ *  122926 MF,CC  #780 C and Rust batch divide 32 bars at a time, apart from the
+ *                running sums. Bit-identical.
  */
 
 int adosc_lookback(int optInFastPeriod, int optInSlowPeriod)
@@ -156,5 +157,92 @@ TA_RetCode adosc(int startIdx, int endIdx,
    }
    *outNBElement = outIdx;
 
+   return TA_SUCCESS;
+}
+
+/* PRAGMA TA_ALT={BATCH,C} the divides leave the running sums, so they run as vectors */
+/* PRAGMA TA_ALT={BATCH,RUST} */
+TA_RetCode adosc_ALT1(int startIdx, int endIdx,
+   const double inHigh[],
+   const double inLow[],
+   const double inClose[],
+   const double inVolume[],
+   int optInFastPeriod,
+   int optInSlowPeriod,
+   int *outBegIdx, int *outNBElement,
+   double outReal[])
+{
+   int today, outIdx, lookbackTotal, k, nbBar, nbBlock;
+   double high, low, close, tmp, flow;
+   double slowEMA, slowk, one_minus_slowk;
+   double fastEMA, fastk, one_minus_fastk;
+   double ad;
+   CIRCBUF_PROLOG( work, double, 32 );
+   lookbackTotal = adosc_lookback( optInFastPeriod, optInSlowPeriod );
+   if( startIdx < lookbackTotal )
+      startIdx = lookbackTotal;
+   if( startIdx > endIdx )
+   {
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return TA_SUCCESS;
+   }
+   *outBegIdx = startIdx;
+   today  = startIdx-lookbackTotal;
+   ad = 0.0;
+   one_minus_fastk = ((double)(optInFastPeriod - 1)) / ((double)(optInFastPeriod + 1));
+   fastk = 1.0 - one_minus_fastk;
+   if( one_minus_fastk < 0.5 ) one_minus_fastk = 1.0 - fastk;
+   one_minus_slowk = ((double)(optInSlowPeriod - 1)) / ((double)(optInSlowPeriod + 1));
+   slowk = 1.0 - one_minus_slowk;
+   if( one_minus_slowk < 0.5 ) one_minus_slowk = 1.0 - slowk;
+   high  = inHigh[today];
+   low   = inLow[today];
+   tmp   = high-low;
+   close = inClose[today];
+   if( tmp > 0.0 )
+      ad += (((close-low)-(high-close))/tmp)*((double)inVolume[today]);
+   today++;
+   fastEMA = ad;
+   slowEMA = ad;
+   while( today < startIdx )
+   {
+      high  = inHigh[today];
+      low   = inLow[today];
+      tmp   = high-low;
+      close = inClose[today];
+      if( tmp > 0.0 )
+         ad += (((close-low)-(high-close))/tmp)*((double)inVolume[today]);
+      today++;
+      fastEMA = (fastk*ad)+(one_minus_fastk*fastEMA);
+      slowEMA = (slowk*ad)+(one_minus_slowk*slowEMA);
+   }
+   outIdx = 0;
+   CIRCBUF_INIT( work, double, 32 );
+   nbBar = endIdx-startIdx+1;
+   while( nbBar > 0 )
+   {
+      nbBlock = nbBar < 32 ? nbBar : 32;
+      for( k=0; k < nbBlock; k++ )
+      {
+         tmp = inHigh[today+k]-inLow[today+k];
+         flow = (((inClose[today+k]-inLow[today+k])-(inHigh[today+k]-inClose[today+k]))/tmp)*inVolume[today+k];
+         work[k] = flow;
+         if( !(tmp > 0.0) )
+            work[k] = -0.0;
+      }
+      for( k=0; k < nbBlock; k++ )
+      {
+         ad += work[k];
+         fastEMA = (fastk*ad)+(one_minus_fastk*fastEMA);
+         slowEMA = (slowk*ad)+(one_minus_slowk*slowEMA);
+         outReal[outIdx+k] = fastEMA - slowEMA;
+      }
+      today += nbBlock;
+      outIdx += nbBlock;
+      nbBar -= nbBlock;
+   }
+   *outNBElement = outIdx;
+   CIRCBUF_DESTROY( work );
    return TA_SUCCESS;
 }

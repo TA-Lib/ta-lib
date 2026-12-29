@@ -15,6 +15,8 @@
  *  120802 MF   Template creation.
  *  052603 MF   Adapt code to compile with .NET Managed C++
  *  100726 MF,CC  #492. Under an Auto level the bars its two EMAs' cancelling costs.
+ *  122926 MF,CC  #780 C and Rust batch divide 32 bars at a time, apart from the
+ *                running sums. Bit-identical.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
