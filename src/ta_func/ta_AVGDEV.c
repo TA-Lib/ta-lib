@@ -27,7 +27,10 @@
  *  -------------------------------------------------------------------
  *  090812 AB     Initial Version
  *  111726 MF,CC  Bind the window mean once per bar, before the deviation loop.
+ *  122926 MF,CC  #780 Batch sums four windows a pass. Bit-identical.
  */
+
+/* Using avgdev_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 TA_LIB_API int TA_AVGDEV_Lookback( int optInTimePeriod )
 {
@@ -58,6 +61,19 @@ TA_LIB_API TA_RetCode TA_AVGDEV( int    startIdx,
    int today;
    int outIdx;
    int lookback;
+   int oldest;
+   int i;
+   int b;
+   double v;
+   double periodReal;
+   double s0;
+   double s1;
+   double s2;
+   double s3;
+   double m0;
+   double m1;
+   double m2;
+   double m3;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -80,38 +96,102 @@ TA_LIB_API TA_RetCode TA_AVGDEV( int    startIdx,
    {
       startIdx = lookback;
    }
-   today = startIdx;
-   /* Make sure there is still something to evaluate. */
-   if( today > endIdx )
+   if( startIdx > endIdx )
    {
       *outBegIdx= 0;
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   /* Process the initial DM and TR */
-   *outBegIdx= today;
+   periodReal = (double)optInTimePeriod;
    outIdx = 0;
+   today = startIdx;
+   /* 4 bars per pass, each with its own sums taken in the same order as the
+    * base, newest bar first: the same bits. The 4 windows share all but 3 bars
+    * at each end, and the shared bars are read once: indexed per window, gcc
+    * carries the loads between iterations and loses the vectors.
+    * Every window of a pass is read before any of its outputs is written, so
+    * outReal may alias inReal.
+    */
+   while( optInTimePeriod >= 4 && today + 3 <= endIdx )
+   {
+      oldest = today - lookback + 3;
+      s0 = 0.0;
+      s1 = 0.0;
+      s2 = 0.0;
+      s3 = 0.0;
+      s1 += inReal[today + 1];
+      s2 += inReal[today + 2];
+      s2 += inReal[today + 1];
+      s3 += inReal[today + 3];
+      s3 += inReal[today + 2];
+      s3 += inReal[today + 1];
+      for( b = today; b >= oldest; b -= 1 )
+      {
+         v = inReal[b];
+         s0 += v;
+         s1 += v;
+         s2 += v;
+         s3 += v;
+      }
+      s0 += inReal[oldest - 1];
+      s0 += inReal[oldest - 2];
+      s0 += inReal[oldest - 3];
+      s1 += inReal[oldest - 1];
+      s1 += inReal[oldest - 2];
+      s2 += inReal[oldest - 1];
+      m0 = s0 / periodReal;
+      m1 = s1 / periodReal;
+      m2 = s2 / periodReal;
+      m3 = s3 / periodReal;
+      s0 = 0.0;
+      s1 = 0.0;
+      s2 = 0.0;
+      s3 = 0.0;
+      s1 += fabs(inReal[today + 1] - m1);
+      s2 += fabs(inReal[today + 2] - m2);
+      s2 += fabs(inReal[today + 1] - m2);
+      s3 += fabs(inReal[today + 3] - m3);
+      s3 += fabs(inReal[today + 2] - m3);
+      s3 += fabs(inReal[today + 1] - m3);
+      for( b = today; b >= oldest; b -= 1 )
+      {
+         v = inReal[b];
+         s0 += fabs(v - m0);
+         s1 += fabs(v - m1);
+         s2 += fabs(v - m2);
+         s3 += fabs(v - m3);
+      }
+      s0 += fabs(inReal[oldest - 1] - m0);
+      s0 += fabs(inReal[oldest - 2] - m0);
+      s0 += fabs(inReal[oldest - 3] - m0);
+      s1 += fabs(inReal[oldest - 1] - m1);
+      s1 += fabs(inReal[oldest - 2] - m1);
+      s2 += fabs(inReal[oldest - 1] - m2);
+      outReal[outIdx] = s0 / periodReal;
+      outReal[outIdx + 1] = s1 / periodReal;
+      outReal[outIdx + 2] = s2 / periodReal;
+      outReal[outIdx + 3] = s3 / periodReal;
+      outIdx += 4;
+      today += 4;
+   }
    while( today <= endIdx )
    {
-      double todaySum;
-      double todayMean;
-      double todayDev;
-      int i;
-      todaySum = 0.0;
+      s0 = 0.0;
       for( i = 0; i < optInTimePeriod; i += 1 )
       {
-         todaySum += inReal[today - i];
+         s0 += inReal[today - i];
       }
-      todayMean = todaySum / optInTimePeriod;
-      todayDev = 0.0;
+      m0 = s0 / periodReal;
+      s0 = 0.0;
       for( i = 0; i < optInTimePeriod; i += 1 )
       {
-         todayDev += fabs(inReal[today - i] - todayMean);
+         s0 += fabs(inReal[today - i] - m0);
       }
-      outReal[outIdx] = todayDev / optInTimePeriod;
+      outReal[outIdx] = s0 / periodReal;
       outIdx += 1;
       today += 1;
    }
+   *outBegIdx= startIdx;
    *outNBElement= outIdx;
    return TA_SUCCESS;
 }
@@ -127,6 +207,19 @@ TA_RetCode TA_S_AVGDEV( int    startIdx,
    int today;
    int outIdx;
    int lookback;
+   int oldest;
+   int i;
+   int b;
+   double v;
+   double periodReal;
+   double s0;
+   double s1;
+   double s2;
+   double s3;
+   double m0;
+   double m1;
+   double m2;
+   double m3;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -149,36 +242,95 @@ TA_RetCode TA_S_AVGDEV( int    startIdx,
    {
       startIdx = lookback;
    }
-   today = startIdx;
-   if( today > endIdx )
+   if( startIdx > endIdx )
    {
       *outBegIdx= 0;
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   *outBegIdx= today;
+   periodReal = (double)optInTimePeriod;
    outIdx = 0;
+   today = startIdx;
+   while( optInTimePeriod >= 4 && today + 3 <= endIdx )
+   {
+      oldest = today - lookback + 3;
+      s0 = 0.0;
+      s1 = 0.0;
+      s2 = 0.0;
+      s3 = 0.0;
+      s1 += (double)inReal[today + 1];
+      s2 += (double)inReal[today + 2];
+      s2 += (double)inReal[today + 1];
+      s3 += (double)inReal[today + 3];
+      s3 += (double)inReal[today + 2];
+      s3 += (double)inReal[today + 1];
+      for( b = today; b >= oldest; b -= 1 )
+      {
+         v = (double)inReal[b];
+         s0 += v;
+         s1 += v;
+         s2 += v;
+         s3 += v;
+      }
+      s0 += (double)inReal[oldest - 1];
+      s0 += (double)inReal[oldest - 2];
+      s0 += (double)inReal[oldest - 3];
+      s1 += (double)inReal[oldest - 1];
+      s1 += (double)inReal[oldest - 2];
+      s2 += (double)inReal[oldest - 1];
+      m0 = s0 / periodReal;
+      m1 = s1 / periodReal;
+      m2 = s2 / periodReal;
+      m3 = s3 / periodReal;
+      s0 = 0.0;
+      s1 = 0.0;
+      s2 = 0.0;
+      s3 = 0.0;
+      s1 += fabs((double)inReal[today + 1] - m1);
+      s2 += fabs((double)inReal[today + 2] - m2);
+      s2 += fabs((double)inReal[today + 1] - m2);
+      s3 += fabs((double)inReal[today + 3] - m3);
+      s3 += fabs((double)inReal[today + 2] - m3);
+      s3 += fabs((double)inReal[today + 1] - m3);
+      for( b = today; b >= oldest; b -= 1 )
+      {
+         v = (double)inReal[b];
+         s0 += fabs(v - m0);
+         s1 += fabs(v - m1);
+         s2 += fabs(v - m2);
+         s3 += fabs(v - m3);
+      }
+      s0 += fabs((double)inReal[oldest - 1] - m0);
+      s0 += fabs((double)inReal[oldest - 2] - m0);
+      s0 += fabs((double)inReal[oldest - 3] - m0);
+      s1 += fabs((double)inReal[oldest - 1] - m1);
+      s1 += fabs((double)inReal[oldest - 2] - m1);
+      s2 += fabs((double)inReal[oldest - 1] - m2);
+      outReal[outIdx] = s0 / periodReal;
+      outReal[outIdx + 1] = s1 / periodReal;
+      outReal[outIdx + 2] = s2 / periodReal;
+      outReal[outIdx + 3] = s3 / periodReal;
+      outIdx += 4;
+      today += 4;
+   }
    while( today <= endIdx )
    {
-      double todaySum;
-      double todayMean;
-      double todayDev;
-      int i;
-      todaySum = 0.0;
+      s0 = 0.0;
       for( i = 0; i < optInTimePeriod; i += 1 )
       {
-         todaySum += (double)inReal[today - i];
+         s0 += (double)inReal[today - i];
       }
-      todayMean = todaySum / optInTimePeriod;
-      todayDev = 0.0;
+      m0 = s0 / periodReal;
+      s0 = 0.0;
       for( i = 0; i < optInTimePeriod; i += 1 )
       {
-         todayDev += fabs((double)inReal[today - i] - todayMean);
+         s0 += fabs((double)inReal[today - i] - m0);
       }
-      outReal[outIdx] = todayDev / optInTimePeriod;
+      outReal[outIdx] = s0 / periodReal;
       outIdx += 1;
       today += 1;
    }
+   *outBegIdx= startIdx;
    *outNBElement= outIdx;
    return TA_SUCCESS;
 }

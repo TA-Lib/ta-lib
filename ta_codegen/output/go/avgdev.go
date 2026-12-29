@@ -8,6 +8,8 @@ package talib
 
 import "math"
 
+// Using avgdev_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES}
+
 func (c *Core) avgdevLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 14
@@ -21,6 +23,19 @@ func (c *Core) avgdevImpl(startIdx, endIdx int32, inReal []float64, optInTimePer
 	var today int32
 	var outIdx int32
 	var lookback int32
+	var oldest int32
+	var i int32
+	var b int32
+	var v float64
+	var periodReal float64
+	var s0 float64
+	var s1 float64
+	var s2 float64
+	var s3 float64
+	var m0 float64
+	var m1 float64
+	var m2 float64
+	var m3 float64
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -36,32 +51,90 @@ func (c *Core) avgdevImpl(startIdx, endIdx int32, inReal []float64, optInTimePer
 	if startIdx < lookback {
 		startIdx = lookback
 	}
-	today = startIdx
-	if today > endIdx {
+	if startIdx > endIdx {
 		*outBegIdx = 0
 		*outNBElement = 0
 		return Success
 	}
-	*outBegIdx = today
+	periodReal = float64(optInTimePeriod)
 	outIdx = 0
-	for today <= endIdx {
-		var todaySum float64
-		var todayMean float64
-		var todayDev float64
-		var i int32
-		todaySum = 0.0
-		for i = 0; i < optInTimePeriod; i += 1 {
-			todaySum += inReal[today-i]
+	today = startIdx
+	for optInTimePeriod >= 4 && today+3 <= endIdx {
+		oldest = today - lookback + 3
+		s0 = 0.0
+		s1 = 0.0
+		s2 = 0.0
+		s3 = 0.0
+		s1 += inReal[today+1]
+		s2 += inReal[today+2]
+		s2 += inReal[today+1]
+		s3 += inReal[today+3]
+		s3 += inReal[today+2]
+		s3 += inReal[today+1]
+		for b = today; b >= oldest; b -= 1 {
+			v = inReal[b]
+			s0 += v
+			s1 += v
+			s2 += v
+			s3 += v
 		}
-		todayMean = todaySum / float64(optInTimePeriod)
-		todayDev = 0.0
-		for i = 0; i < optInTimePeriod; i += 1 {
-			todayDev += math.Abs(inReal[today-i] - todayMean)
+		s0 += inReal[oldest-1]
+		s0 += inReal[oldest-2]
+		s0 += inReal[oldest-3]
+		s1 += inReal[oldest-1]
+		s1 += inReal[oldest-2]
+		s2 += inReal[oldest-1]
+		m0 = s0 / periodReal
+		m1 = s1 / periodReal
+		m2 = s2 / periodReal
+		m3 = s3 / periodReal
+		s0 = 0.0
+		s1 = 0.0
+		s2 = 0.0
+		s3 = 0.0
+		s1 += math.Abs(inReal[today+1] - m1)
+		s2 += math.Abs(inReal[today+2] - m2)
+		s2 += math.Abs(inReal[today+1] - m2)
+		s3 += math.Abs(inReal[today+3] - m3)
+		s3 += math.Abs(inReal[today+2] - m3)
+		s3 += math.Abs(inReal[today+1] - m3)
+		for b = today; b >= oldest; b -= 1 {
+			v = inReal[b]
+			s0 += math.Abs(v - m0)
+			s1 += math.Abs(v - m1)
+			s2 += math.Abs(v - m2)
+			s3 += math.Abs(v - m3)
 		}
-		outReal[outIdx] = todayDev / float64(optInTimePeriod)
-		outIdx += 1
-		today += 1
+		s0 += math.Abs(inReal[oldest-1] - m0)
+		s0 += math.Abs(inReal[oldest-2] - m0)
+		s0 += math.Abs(inReal[oldest-3] - m0)
+		s1 += math.Abs(inReal[oldest-1] - m1)
+		s1 += math.Abs(inReal[oldest-2] - m1)
+		s2 += math.Abs(inReal[oldest-1] - m2)
+		outReal[outIdx] = s0 / periodReal
+		outReal[outIdx+1] = s1 / periodReal
+		outReal[outIdx+2] = s2 / periodReal
+		outReal[outIdx+3] = s3 / periodReal
+		outIdx += 4
+		today += 4
 	}
+	if _n0 := int(endIdx) - int(today) + 1; _n0 > 0 {
+		_r2 := outReal[outIdx:][:_n0]
+		for _k1 := range _r2 {
+			s0 = 0.0
+			for i = 0; i < optInTimePeriod; i += 1 {
+				s0 += inReal[today+int32(_k1)-i]
+			}
+			m0 = s0 / periodReal
+			s0 = 0.0
+			for i = 0; i < optInTimePeriod; i += 1 {
+				s0 += math.Abs(inReal[today+int32(_k1)-i] - m0)
+			}
+			_r2[_k1] = s0 / periodReal
+		}
+		outIdx += int32(_n0)
+	}
+	*outBegIdx = startIdx
 	*outNBElement = outIdx
 	return Success
 }

@@ -25,10 +25,13 @@
  *  -------------------------------------------------------------------
  *  090812 AB     Initial Version
  *  111726 MF,CC  Bind the window mean once per bar, before the deviation loop.
+ *  122926 MF,CC  #780 Batch sums four windows a pass. Bit-identical.
  */
 
 // Import types from parent module
 use super::*;
+
+/* Using avgdev_ALT2 for TA_ALT={BATCH,RUST} */
 
 impl Core {
     /// Lookback period for [`Core::avgdev`]: the number of leading input values consumed before the
@@ -107,48 +110,101 @@ impl Core {
         let mut today: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut lookback: usize = 0_usize;
+        let mut i: usize = 0_usize;
+        let mut periodReal: f64 = 0.0_f64;
+        let mut s0: f64 = 0.0_f64;
+        let mut s1: f64 = 0.0_f64;
+        let mut s2: f64 = 0.0_f64;
+        let mut s3: f64 = 0.0_f64;
+        let mut m0: f64 = 0.0_f64;
+        let mut m1: f64 = 0.0_f64;
+        let mut m2: f64 = 0.0_f64;
+        let mut m3: f64 = 0.0_f64;
         lookback = (optInTimePeriod - 1) as usize;
         if startIdx < lookback {
             startIdx = lookback;
         }
-        today = startIdx;
-        // Make sure there is still something to evaluate.
-        if today > endIdx {
+        if startIdx > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
             return RetCode::Success;
         }
-        // Process the initial DM and TR
-        *outBegIdx = today;
+        let inReal = &inReal[..=endIdx];
+        periodReal = optInTimePeriod as f64;
         outIdx = 0;
+        today = startIdx;
+        // 4 bars per pass, each with its own sums taken in the same order as the
+        // base: the same bits. Every window of a pass is read before any of its
+        // outputs is written, so outReal may alias inReal.
+        while today + 3 <= endIdx {
+            s0 = 0.0;
+            s1 = 0.0;
+            s2 = 0.0;
+            s3 = 0.0;
+            i = 0;
+            if i < (optInTimePeriod as usize) {
+                let _wn: usize = (optInTimePeriod as usize) - i;
+                let _w0 = &inReal[today - (i + (_wn - 1))..][.._wn + 3];
+                for _wk in (0.._wn).rev() {
+                    s0 += _w0[_wk];
+                    s1 += _w0[_wk + 1];
+                    s2 += _w0[_wk + 2];
+                    s3 += _w0[_wk + 3];
+                }
+            }
+            m0 = s0 / periodReal;
+            m1 = s1 / periodReal;
+            m2 = s2 / periodReal;
+            m3 = s3 / periodReal;
+            s0 = 0.0;
+            s1 = 0.0;
+            s2 = 0.0;
+            s3 = 0.0;
+            i = 0;
+            if i < (optInTimePeriod as usize) {
+                let _wn: usize = (optInTimePeriod as usize) - i;
+                let _w0 = &inReal[today - (i + (_wn - 1))..][.._wn + 3];
+                for _wk in (0.._wn).rev() {
+                    s0 += (_w0[_wk] - m0).abs();
+                    s1 += (_w0[_wk + 1] - m1).abs();
+                    s2 += (_w0[_wk + 2] - m2).abs();
+                    s3 += (_w0[_wk + 3] - m3).abs();
+                    i += 1;
+                }
+            }
+            outReal[outIdx] = s0 / periodReal;
+            outReal[outIdx + 1] = s1 / periodReal;
+            outReal[outIdx + 2] = s2 / periodReal;
+            outReal[outIdx + 3] = s3 / periodReal;
+            outIdx += 4;
+            today += 4;
+        }
         while today <= endIdx {
-            let mut todaySum: f64 = 0.0_f64;
-            let mut todayMean: f64 = 0.0_f64;
-            let mut todayDev: f64 = 0.0_f64;
-            let mut i: usize = 0_usize;
-            todaySum = 0.0;
+            s0 = 0.0;
             i = 0;
             if i < (optInTimePeriod as usize) {
                 let _wn: usize = (optInTimePeriod as usize) - i;
                 let _w0 = &inReal[today - (i + (_wn - 1))..][.._wn];
                 for _wk in (0.._wn).rev() {
-                    todaySum += _w0[_wk];
+                    s0 += _w0[_wk];
                 }
             }
-            todayMean = todaySum / (optInTimePeriod as f64);
-            todayDev = 0.0;
+            m0 = s0 / periodReal;
+            s0 = 0.0;
             i = 0;
             if i < (optInTimePeriod as usize) {
                 let _wn: usize = (optInTimePeriod as usize) - i;
                 let _w0 = &inReal[today - (i + (_wn - 1))..][.._wn];
                 for _wk in (0.._wn).rev() {
-                    todayDev += (_w0[_wk] - todayMean).abs();
+                    s0 += (_w0[_wk] - m0).abs();
+                    i += 1;
                 }
             }
-            outReal[outIdx] = todayDev / (optInTimePeriod as f64);
+            outReal[outIdx] = s0 / periodReal;
             outIdx += 1;
             today += 1;
         }
+        *outBegIdx = startIdx;
         *outNBElement = outIdx;
         return RetCode::Success;
     }

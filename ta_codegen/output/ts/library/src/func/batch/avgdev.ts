@@ -15,6 +15,7 @@
  *  -------------------------------------------------------------------
  *  090812 AB     Initial Version
  *  111726 MF,CC  Bind the window mean once per bar, before the deviation loop.
+ *  122926 MF,CC  #780 Batch sums four windows a pass. Bit-identical.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -25,6 +26,8 @@ import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, avgdevLookbackPositional, avgdevOptionsOf } from '../shared/avgdev.ts';
 import type { AvgdevOptions, AvgdevResult, avgdevLookback } from '../shared/avgdev.ts';
+
+/* Using avgdev_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 /** @internal */
 export function avgdevImpl(
@@ -40,6 +43,19 @@ export function avgdevImpl(
   let today = 0;
   let outIdx = 0;
   let lookback = 0;
+  let oldest = 0;
+  let i = 0;
+  let b = 0;
+  let v = 0;
+  let periodReal = 0;
+  let s0 = 0;
+  let s1 = 0;
+  let s2 = 0;
+  let s3 = 0;
+  let m0 = 0;
+  let m1 = 0;
+  let m2 = 0;
+  let m3 = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -55,34 +71,95 @@ export function avgdevImpl(
   if (startIdx < lookback) {
     startIdx = lookback;
   }
-  today = startIdx;
-  /* Make sure there is still something to evaluate. */
-  if (today > endIdx) {
+  if (startIdx > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
-  /* Process the initial DM and TR */
-  outBegIdx.value = today;
+  periodReal = optInTimePeriod;
   outIdx = 0;
+  today = startIdx;
+  /* 4 bars per pass, each with its own sums taken in the same order as the
+   * base, newest bar first: the same bits. The 4 windows share all but 3 bars
+   * at each end, and the shared bars are read once: indexed per window, gcc
+   * carries the loads between iterations and loses the vectors.
+   * Every window of a pass is read before any of its outputs is written, so
+   * outReal may alias inReal.
+   */
+  while (optInTimePeriod >= 4 && today + 3 <= endIdx) {
+    oldest = today - lookback + 3;
+    s0 = 0.0;
+    s1 = 0.0;
+    s2 = 0.0;
+    s3 = 0.0;
+    s1 += inReal[today + 1];
+    s2 += inReal[today + 2];
+    s2 += inReal[today + 1];
+    s3 += inReal[today + 3];
+    s3 += inReal[today + 2];
+    s3 += inReal[today + 1];
+    for (b = today; b >= oldest; b -= 1) {
+      v = inReal[b];
+      s0 += v;
+      s1 += v;
+      s2 += v;
+      s3 += v;
+    }
+    s0 += inReal[oldest - 1];
+    s0 += inReal[oldest - 2];
+    s0 += inReal[oldest - 3];
+    s1 += inReal[oldest - 1];
+    s1 += inReal[oldest - 2];
+    s2 += inReal[oldest - 1];
+    m0 = s0 / periodReal;
+    m1 = s1 / periodReal;
+    m2 = s2 / periodReal;
+    m3 = s3 / periodReal;
+    s0 = 0.0;
+    s1 = 0.0;
+    s2 = 0.0;
+    s3 = 0.0;
+    s1 += Math.abs(inReal[today + 1] - m1);
+    s2 += Math.abs(inReal[today + 2] - m2);
+    s2 += Math.abs(inReal[today + 1] - m2);
+    s3 += Math.abs(inReal[today + 3] - m3);
+    s3 += Math.abs(inReal[today + 2] - m3);
+    s3 += Math.abs(inReal[today + 1] - m3);
+    for (b = today; b >= oldest; b -= 1) {
+      v = inReal[b];
+      s0 += Math.abs(v - m0);
+      s1 += Math.abs(v - m1);
+      s2 += Math.abs(v - m2);
+      s3 += Math.abs(v - m3);
+    }
+    s0 += Math.abs(inReal[oldest - 1] - m0);
+    s0 += Math.abs(inReal[oldest - 2] - m0);
+    s0 += Math.abs(inReal[oldest - 3] - m0);
+    s1 += Math.abs(inReal[oldest - 1] - m1);
+    s1 += Math.abs(inReal[oldest - 2] - m1);
+    s2 += Math.abs(inReal[oldest - 1] - m2);
+    outReal[outIdx] = s0 / periodReal;
+    outReal[outIdx + 1] = s1 / periodReal;
+    outReal[outIdx + 2] = s2 / periodReal;
+    outReal[outIdx + 3] = s3 / periodReal;
+    outIdx += 4;
+    today += 4;
+  }
   while (today <= endIdx) {
-    let todaySum = 0;
-    let todayMean = 0;
-    let todayDev = 0;
-    let i = 0;
-    todaySum = 0.0;
+    s0 = 0.0;
     for (i = 0; i < optInTimePeriod; i += 1) {
-      todaySum += inReal[today - i];
+      s0 += inReal[today - i];
     }
-    todayMean = todaySum / optInTimePeriod;
-    todayDev = 0.0;
+    m0 = s0 / periodReal;
+    s0 = 0.0;
     for (i = 0; i < optInTimePeriod; i += 1) {
-      todayDev += Math.abs(inReal[today - i] - todayMean);
+      s0 += Math.abs(inReal[today - i] - m0);
     }
-    outReal[outIdx] = todayDev / optInTimePeriod;
+    outReal[outIdx] = s0 / periodReal;
     outIdx += 1;
     today += 1;
   }
+  outBegIdx.value = startIdx;
   outNBElement.value = outIdx;
   return RetCode.SUCCESS;
 }
