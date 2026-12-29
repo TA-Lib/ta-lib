@@ -10,6 +10,8 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version. See issue #345.
+ *  122926 MF,CC  #780 The line is evaluated from the window mean, which leaves one
+ *                divide per bar. Last digits move.
  */
 
    /**
@@ -72,8 +74,8 @@
       double SumY;
       double SumXSqr;
       double Divisor;
-      double m;
-      double b;
+      double slopeScale;
+      double fit;
       double closeValue;
       int i;
       int j;
@@ -126,6 +128,8 @@
       SumX = (double)optInTimePeriod * (optInTimePeriod - 1) * 0.5;
       SumXSqr = (double)optInTimePeriod * (optInTimePeriod - 1) * (2 * optInTimePeriod - 1) / 6.0;
       Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+      /* The line passes through the window mean at its middle bar; the next bar is (n+1)/2 bars past it. */
+      slopeScale = 0.5 * (optInTimePeriod + 1) / Divisor;
       SumXY = 0;
       SumY = 0;
       sumAbs = 0;
@@ -135,14 +139,13 @@
          SumXY += (double)i * tempValue1;
          sumAbs += Math.abs(tempValue1);
       }
-      m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-      b = (SumY - m * SumX) / (double)optInTimePeriod;
+      fit = Math.fma(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / (double)optInTimePeriod);
       barsSinceReseed = 32 * optInTimePeriod;
       trailingValue = inReal[trailingIdx];
       trailingIdx += 1;
       closeValue = inReal[today];
       if( closeValue != 0.0 ) {
-         outReal[outIdx++] = 100.0 * (closeValue - (Math.fma(m, (double)optInTimePeriod, b))) / closeValue;
+         outReal[outIdx++] = 100.0 * (closeValue - fit) / closeValue;
       } else {
          outReal[outIdx++] = 0.0;
       }
@@ -168,13 +171,12 @@
                tempValue2 -= 1.0;
             }
          }
-         m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-         b = (SumY - m * SumX) / (double)optInTimePeriod;
+         fit = Math.fma(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / (double)optInTimePeriod);
          trailingValue = inReal[trailingIdx];
          trailingIdx += 1;
          closeValue = inReal[today];
          if( closeValue != 0.0 ) {
-            outReal[outIdx++] = 100.0 * (closeValue - (Math.fma(m, (double)optInTimePeriod, b))) / closeValue;
+            outReal[outIdx++] = 100.0 * (closeValue - fit) / closeValue;
          } else {
             outReal[outIdx++] = 0.0;
          }
@@ -201,8 +203,8 @@
       double SumY;
       double SumXSqr;
       double Divisor;
-      double m;
-      double b;
+      double slopeScale;
+      double fit;
       double closeValue;
       int i;
       int j;
@@ -239,6 +241,7 @@
       SumX = (double)optInTimePeriod * (optInTimePeriod - 1) * 0.5;
       SumXSqr = (double)optInTimePeriod * (optInTimePeriod - 1) * (2 * optInTimePeriod - 1) / 6.0;
       Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+      slopeScale = 0.5 * (optInTimePeriod + 1) / Divisor;
       SumXY = 0;
       SumY = 0;
       sumAbs = 0;
@@ -248,14 +251,13 @@
          SumXY += (double)i * tempValue1;
          sumAbs += Math.abs(tempValue1);
       }
-      m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-      b = (SumY - m * SumX) / (double)optInTimePeriod;
+      fit = Math.fma(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / (double)optInTimePeriod);
       barsSinceReseed = 32 * optInTimePeriod;
       trailingValue = (double)inReal[trailingIdx];
       trailingIdx += 1;
       closeValue = (double)inReal[today];
       if( closeValue != 0.0 ) {
-         outReal[outIdx++] = 100.0 * (closeValue - (Math.fma(m, (double)optInTimePeriod, b))) / closeValue;
+         outReal[outIdx++] = 100.0 * (closeValue - fit) / closeValue;
       } else {
          outReal[outIdx++] = 0.0;
       }
@@ -281,13 +283,12 @@
                tempValue2 -= 1.0;
             }
          }
-         m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-         b = (SumY - m * SumX) / (double)optInTimePeriod;
+         fit = Math.fma(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / (double)optInTimePeriod);
          trailingValue = (double)inReal[trailingIdx];
          trailingIdx += 1;
          closeValue = (double)inReal[today];
          if( closeValue != 0.0 ) {
-            outReal[outIdx++] = 100.0 * (closeValue - (Math.fma(m, (double)optInTimePeriod, b))) / closeValue;
+            outReal[outIdx++] = 100.0 * (closeValue - fit) / closeValue;
          } else {
             outReal[outIdx++] = 0.0;
          }
@@ -451,6 +452,7 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class FoscStream {
+      private int optInTimePeriod;
       private double optInTimePeriodLess1Real;
       private double optInTimePeriodReal;
       private int lookbackTotal;
@@ -458,7 +460,7 @@
       private double SumX;
       private double SumXY;
       private double SumY;
-      private double Divisor;
+      private double slopeScale;
       private int barsSinceReseed;
       private double trailingValue;
       private double sumAbs;
@@ -507,6 +509,7 @@
       }
 
       private FoscStream( FoscStream other ) {
+         this.optInTimePeriod = other.optInTimePeriod;
          this.optInTimePeriodLess1Real = other.optInTimePeriodLess1Real;
          this.optInTimePeriodReal = other.optInTimePeriodReal;
          this.lookbackTotal = other.lookbackTotal;
@@ -514,7 +517,7 @@
          this.SumX = other.SumX;
          this.SumXY = other.SumXY;
          this.SumY = other.SumY;
-         this.Divisor = other.Divisor;
+         this.slopeScale = other.slopeScale;
          this.barsSinceReseed = other.barsSinceReseed;
          this.trailingValue = other.trailingValue;
          this.sumAbs = other.sumAbs;
@@ -567,8 +570,7 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("FOSC peek", "inReal");
          FoscStream sp = this;
-         double m;
-         double b;
+         double fit;
          double closeValue;
          int windowStart;
          double tempValue1;
@@ -605,12 +607,11 @@
                tempValue2 -= 1.0;
             }
          }
-         m = (sp.optInTimePeriodReal * SumXY - sp.SumX * SumY) / sp.Divisor;
-         b = (SumY - m * sp.SumX) / sp.optInTimePeriodReal;
+         fit = Math.fma(sp.slopeScale, sp.optInTimePeriod * SumXY - sp.SumX * SumY, SumY / sp.optInTimePeriodReal);
          trailingIdx += 1;
          closeValue = pkVal0;
          if( closeValue != 0.0 ) {
-            cur_outReal = 100.0 * (closeValue - (Math.fma(m, sp.optInTimePeriodReal, b))) / closeValue;
+            cur_outReal = 100.0 * (closeValue - fit) / closeValue;
          } else {
             cur_outReal = 0.0;
          }
@@ -643,8 +644,7 @@
    }
    private static void foscStepImpl( FoscStream sp, double inReal )
    {
-      double m;
-      double b;
+      double fit;
       double closeValue;
       int windowStart;
       double tempValue1;
@@ -657,7 +657,7 @@
       sp.sumAbs = sp.sumAbs - Math.abs(sp.trailingValue) + Math.abs(sp.x_inReal[(sp.today - 1) & sp.xMask]);
       sp.barsSinceReseed -= 1;
       if( sp.barsSinceReseed <= 0 || Math.abs(weightedTrailing) > 100.0 * sp.sumAbs ) {
-         sp.barsSinceReseed = 32 * (int)sp.optInTimePeriodReal;
+         sp.barsSinceReseed = 32 * sp.optInTimePeriod;
          windowStart = sp.today - sp.lookbackTotal;
          sp.SumY = 0;
          sp.SumXY = 0;
@@ -671,13 +671,12 @@
             tempValue2 -= 1.0;
          }
       }
-      m = (sp.optInTimePeriodReal * sp.SumXY - sp.SumX * sp.SumY) / sp.Divisor;
-      b = (sp.SumY - m * sp.SumX) / sp.optInTimePeriodReal;
+      fit = Math.fma(sp.slopeScale, sp.optInTimePeriod * sp.SumXY - sp.SumX * sp.SumY, sp.SumY / sp.optInTimePeriodReal);
       sp.trailingValue = sp.x_inReal[sp.trailingIdx & sp.xMask];
       sp.trailingIdx += 1;
       closeValue = sp.x_inReal[sp.today & sp.xMask];
       if( closeValue != 0.0 ) {
-         sp.cur_outReal = 100.0 * (closeValue - (Math.fma(m, sp.optInTimePeriodReal, b))) / closeValue;
+         sp.cur_outReal = 100.0 * (closeValue - fit) / closeValue;
       } else {
          sp.cur_outReal = 0.0;
       }
@@ -694,8 +693,8 @@
       double SumY;
       double SumXSqr;
       double Divisor;
-      double m;
-      double b;
+      double slopeScale;
+      double fit;
       double closeValue;
       int i;
       int j = 0;
@@ -752,6 +751,8 @@
       SumX = (double)optInTimePeriod * (optInTimePeriod - 1) * 0.5;
       SumXSqr = (double)optInTimePeriod * (optInTimePeriod - 1) * (2 * optInTimePeriod - 1) / 6.0;
       Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+      /* The line passes through the window mean at its middle bar; the next bar is (n+1)/2 bars past it. */
+      slopeScale = 0.5 * (optInTimePeriod + 1) / Divisor;
       SumXY = 0;
       SumY = 0;
       sumAbs = 0;
@@ -761,14 +762,13 @@
          SumXY += (double)i * tempValue1;
          sumAbs += Math.abs(tempValue1);
       }
-      m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-      b = (SumY - m * SumX) / (double)optInTimePeriod;
+      fit = Math.fma(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / (double)optInTimePeriod);
       barsSinceReseed = 32 * optInTimePeriod;
       trailingValue = inReal[trailingIdx];
       trailingIdx += 1;
       closeValue = inReal[today];
       if( closeValue != 0.0 ) {
-         outReal[outIdx++ * outStride] = 100.0 * (closeValue - (Math.fma(m, (double)optInTimePeriod, b))) / closeValue;
+         outReal[outIdx++ * outStride] = 100.0 * (closeValue - fit) / closeValue;
       } else {
          outReal[outIdx++ * outStride] = 0.0;
       }
@@ -794,13 +794,12 @@
                tempValue2 -= 1.0;
             }
          }
-         m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-         b = (SumY - m * SumX) / (double)optInTimePeriod;
+         fit = Math.fma(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / (double)optInTimePeriod);
          trailingValue = inReal[trailingIdx];
          trailingIdx += 1;
          closeValue = inReal[today];
          if( closeValue != 0.0 ) {
-            outReal[outIdx++ * outStride] = 100.0 * (closeValue - (Math.fma(m, (double)optInTimePeriod, b))) / closeValue;
+            outReal[outIdx++ * outStride] = 100.0 * (closeValue - fit) / closeValue;
          } else {
             outReal[outIdx++ * outStride] = 0.0;
          }
@@ -821,6 +820,7 @@
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
       }
+      sp.optInTimePeriod = optInTimePeriod;
       sp.optInTimePeriodLess1Real = optInTimePeriod - 1;
       sp.optInTimePeriodReal = optInTimePeriod;
       sp.lookbackTotal = lookbackTotal;
@@ -828,7 +828,7 @@
       sp.SumX = SumX;
       sp.SumXY = SumXY;
       sp.SumY = SumY;
-      sp.Divisor = Divisor;
+      sp.slopeScale = slopeScale;
       sp.barsSinceReseed = barsSinceReseed;
       sp.trailingValue = trailingValue;
       sp.sumAbs = sumAbs;

@@ -23,6 +23,8 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version. See issue #345.
+ *  122926 MF,CC  #780 The line is evaluated from the window mean, which leaves one
+ *                divide per bar. Last digits move.
  */
 
 // Import types from parent module
@@ -143,8 +145,8 @@ impl Core {
         let mut SumY: f64 = 0.0_f64;
         let mut SumXSqr: f64 = 0.0_f64;
         let mut Divisor: f64 = 0.0_f64;
-        let mut m: f64 = 0.0_f64;
-        let mut b: f64 = 0.0_f64;
+        let mut slopeScale: f64 = 0.0_f64;
+        let mut fit: f64 = 0.0_f64;
         let mut closeValue: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         let mut j: usize = 0_usize;
@@ -186,6 +188,8 @@ impl Core {
         SumX = (optInTimePeriod as f64) * ((optInTimePeriod - 1) as f64) * 0.5;
         SumXSqr = (optInTimePeriod as f64) * ((optInTimePeriod - 1) as f64) * ((2 * optInTimePeriod - 1) as f64) / 6.0;
         Divisor = SumX * SumX - (optInTimePeriod as f64) * SumXSqr;
+        // The line passes through the window mean at its middle bar; the next bar is (n+1)/2 bars past it.
+        slopeScale = settled!(0.5 * (((optInTimePeriod + 1)) as f64) / Divisor);
         SumXY = 0.0;
         SumY = 0.0;
         sumAbs = 0.0;
@@ -201,14 +205,13 @@ impl Core {
                 sumAbs += tempValue1.abs();
             }
         }
-        m = ((optInTimePeriod as f64) * SumXY - SumX * SumY) / Divisor;
-        b = (SumY - m * SumX) / (optInTimePeriod as f64);
+        fit = fmadd!(slopeScale, (optInTimePeriod as f64) * SumXY - SumX * SumY, SumY / (optInTimePeriod as f64));
         barsSinceReseed = (32 * optInTimePeriod) as usize;
         trailingValue = inReal[trailingIdx];
         trailingIdx += 1;
         closeValue = inReal[today];
         if closeValue != 0.0 {
-            outReal[outIdx] = 100.0 * (closeValue - fmadd!(m, optInTimePeriod as f64, b)) / closeValue;
+            outReal[outIdx] = 100.0 * (closeValue - fit) / closeValue;
             outIdx += 1;
         } else {
             outReal[outIdx] = 0.0;
@@ -239,13 +242,12 @@ impl Core {
                     j += 1;
                 }
             }
-            m = ((optInTimePeriod as f64) * SumXY - SumX * SumY) / Divisor;
-            b = (SumY - m * SumX) / (optInTimePeriod as f64);
+            fit = fmadd!(slopeScale, (optInTimePeriod as f64) * SumXY - SumX * SumY, SumY / (optInTimePeriod as f64));
             trailingValue = inReal[trailingIdx];
             trailingIdx += 1;
             closeValue = inReal[today];
             if closeValue != 0.0 {
-                outReal[outIdx] = 100.0 * (closeValue - fmadd!(m, optInTimePeriod as f64, b)) / closeValue;
+                outReal[outIdx] = 100.0 * (closeValue - fit) / closeValue;
                 outIdx += 1;
             } else {
                 outReal[outIdx] = 0.0;
@@ -387,7 +389,7 @@ pub struct FoscStream {
 #[derive(Debug, Clone)]
 struct FoscStreamState {
     SumX: f64,
-    Divisor: f64,
+    slopeScale: f64,
     x_inReal: Box<[f64]>,
     SumXY: f64,
     today: i32,
@@ -412,7 +414,7 @@ struct FoscStreamState {
     SumX: f64,
     SumXY: f64,
     SumY: f64,
-    Divisor: f64,
+    slopeScale: f64,
     barsSinceReseed: u32,
     trailingValue: f64,
     sumAbs: f64,
@@ -427,8 +429,7 @@ impl Core {
     fn fosc_step_impl(sp: &mut FoscStreamState, inReal: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
-        let mut m: f64 = 0.0_f64;
-        let mut b: f64 = 0.0_f64;
+        let mut fit: f64 = 0.0_f64;
         let mut closeValue: f64 = 0.0_f64;
         let mut windowStart: usize = 0_usize;
         let mut tempValue1: f64 = 0.0_f64;
@@ -458,13 +459,12 @@ impl Core {
                 sp.j += 1;
             }
         }
-        m = ((sp.optInTimePeriod as f64) * sp.SumXY - sp.SumX * sp.SumY) / sp.Divisor;
-        b = (sp.SumY - m * sp.SumX) / (sp.optInTimePeriod as f64);
+        fit = fmadd!(sp.slopeScale, (sp.optInTimePeriod as f64) * sp.SumXY - sp.SumX * sp.SumY, sp.SumY / (sp.optInTimePeriod as f64));
         sp.trailingValue = sp.x_inReal[(sp.trailingIdx & sp.xMask) as usize];
         sp.trailingIdx += 1;
         closeValue = sp.x_inReal[(sp.today & sp.xMask) as usize];
         if closeValue != 0.0 {
-            *outReal = 100.0 * (closeValue - fmadd!(m, sp.optInTimePeriod as f64, b)) / closeValue;
+            *outReal = 100.0 * (closeValue - fit) / closeValue;
         } else {
             *outReal = 0.0;
         }
@@ -521,8 +521,8 @@ impl Core {
         let mut SumY: f64 = 0.0_f64;
         let mut SumXSqr: f64 = 0.0_f64;
         let mut Divisor: f64 = 0.0_f64;
-        let mut m: f64 = 0.0_f64;
-        let mut b: f64 = 0.0_f64;
+        let mut slopeScale: f64 = 0.0_f64;
+        let mut fit: f64 = 0.0_f64;
         let mut closeValue: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         let mut j: usize = 0_usize;
@@ -563,6 +563,8 @@ impl Core {
         SumX = (optInTimePeriod as f64) * ((optInTimePeriod - 1) as f64) * 0.5;
         SumXSqr = (optInTimePeriod as f64) * ((optInTimePeriod - 1) as f64) * ((2 * optInTimePeriod - 1) as f64) / 6.0;
         Divisor = SumX * SumX - (optInTimePeriod as f64) * SumXSqr;
+        // The line passes through the window mean at its middle bar; the next bar is (n+1)/2 bars past it.
+        slopeScale = 0.5 * ((optInTimePeriod + 1) as f64) / Divisor;
         SumXY = 0.0;
         SumY = 0.0;
         sumAbs = 0.0;
@@ -574,14 +576,13 @@ impl Core {
             SumXY += (i as f64) * tempValue1;
             sumAbs += tempValue1.abs();
         }
-        m = ((optInTimePeriod as f64) * SumXY - SumX * SumY) / Divisor;
-        b = (SumY - m * SumX) / (optInTimePeriod as f64);
+        fit = fmadd!(slopeScale, (optInTimePeriod as f64) * SumXY - SumX * SumY, SumY / (optInTimePeriod as f64));
         barsSinceReseed = (32 * optInTimePeriod) as usize;
         trailingValue = inReal[trailingIdx];
         trailingIdx += 1;
         closeValue = inReal[today];
         if closeValue != 0.0 {
-            outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = 100.0 * (closeValue - fmadd!(m, optInTimePeriod as f64, b)) / closeValue;
+            outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = 100.0 * (closeValue - fit) / closeValue;
         } else {
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = 0.0;
         }
@@ -610,13 +611,12 @@ impl Core {
                     j += 1;
                 }
             }
-            m = ((optInTimePeriod as f64) * SumXY - SumX * SumY) / Divisor;
-            b = (SumY - m * SumX) / (optInTimePeriod as f64);
+            fit = fmadd!(slopeScale, (optInTimePeriod as f64) * SumXY - SumX * SumY, SumY / (optInTimePeriod as f64));
             trailingValue = inReal[trailingIdx];
             trailingIdx += 1;
             closeValue = inReal[today];
             if closeValue != 0.0 {
-                outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = 100.0 * (closeValue - fmadd!(m, optInTimePeriod as f64, b)) / closeValue;
+                outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = 100.0 * (closeValue - fit) / closeValue;
             } else {
                 outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = 0.0;
             }
@@ -649,7 +649,7 @@ impl Core {
             SumX,
             SumXY,
             SumY,
-            Divisor,
+            slopeScale,
             barsSinceReseed: barsSinceReseed as u32,
             trailingValue,
             sumAbs,
@@ -818,8 +818,7 @@ impl FoscStream {
         {
             let sp = &self.state;
             let outReal = &mut outReal;
-            let mut m: f64 = 0.0_f64;
-            let mut b: f64 = 0.0_f64;
+            let mut fit: f64 = 0.0_f64;
             let mut closeValue: f64 = 0.0_f64;
             let mut windowStart: usize = 0_usize;
             let mut tempValue1: f64 = 0.0_f64;
@@ -855,11 +854,10 @@ impl FoscStream {
                     j += 1;
                 }
             }
-            m = ((sp.optInTimePeriod as f64) * SumXY - sp.SumX * SumY) / sp.Divisor;
-            b = (SumY - m * sp.SumX) / (sp.optInTimePeriod as f64);
+            fit = fmadd!(sp.slopeScale, (sp.optInTimePeriod as f64) * SumXY - sp.SumX * SumY, SumY / (sp.optInTimePeriod as f64));
             closeValue = pkVal0;
             if closeValue != 0.0 {
-                *outReal = 100.0 * (closeValue - fmadd!(m, sp.optInTimePeriod as f64, b)) / closeValue;
+                *outReal = 100.0 * (closeValue - fit) / closeValue;
             } else {
                 *outReal = 0.0;
             }

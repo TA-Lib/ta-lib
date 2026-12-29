@@ -5,10 +5,11 @@
  * the flat-start 0/0 (#480), TRIX at a period of 1 (#505), the index named
  * on a tie (#503), inputs near the domain bound for six of the rows, the
  * VORTEX/ULTOSC windows whose running sums are now rebuilt (#588), COPPOCK
- * on a rate of change past 1e6 percent (#692), and NATR at a period of 1
- * (#738). The adapters take the current neutral value for 0.8.1's 0 on an MFI
- * window with no money flow (#760), and on a window with no price range for
- * STOCH, STOCHF, KDJ, STOCHRSI, WILLR and ULTOSC (#763). */
+ * on a rate of change past 1e6 percent (#692), NATR at a period of 1 (#738),
+ * and FOSC on a close far below an earlier one (#780). The adapters take the
+ * current neutral value for 0.8.1's 0 on an MFI window with no money flow
+ * (#760), and on a window with no price range for STOCH, STOCHF, KDJ,
+ * STOCHRSI, WILLR and ULTOSC (#763). */
 
 #include <math.h>
 #include <stddef.h>
@@ -96,12 +97,13 @@ static const TaRefTol TOL[] = {
    { "LINEARREG", TA_REF_TOL_REL_OUT_INFLOOR, 9.5e-16, 0.0 }, /* measured 3.16e-16 */
    { "LINEARREG_INTERCEPT", TA_REF_TOL_REL_OUT_INFLOOR, 9.5e-16, 0.0 }, /* measured 3.16e-16 */
    { "TSF",      TA_REF_TOL_REL_OUT_INFLOOR, 9.5e-16, 0.0 }, /* measured 3.16e-16 */
+   { "FOSC",     TA_REF_TOL_REL_OUT_FLOOR1,  1.6e-13, 0.0 }, /* measured 5.17e-14 */
 };
 
 /* Each ceiling sits halfway between the largest share measured on one function
  * and 1, except the #588 two: their predicate replays the exact sums, so they
  * sit at about 3x the largest share measured (0.31%). */
-enum { W_RSI, W_TRIX1, W_INDEX_TIE, W_DOMAIN_EDGE, W_REBUILT_EDGE, W_REBUILT, W_COPPOCK, W_DI1, W_NATR1 };
+enum { W_RSI, W_TRIX1, W_INDEX_TIE, W_DOMAIN_EDGE, W_REBUILT_EDGE, W_REBUILT, W_COPPOCK, W_DI1, W_NATR1, W_FOSC };
 static const TaRefWaiver WAIVERS[] = {
    [W_RSI] = { "rsi_flat_480",
                "RSI with no change from the first bar read to the first output, where 0.8.1 answers 0 for 0/0, and STOCHRSI once a move follows (#480)", 0.56 },
@@ -121,6 +123,8 @@ static const TaRefWaiver WAIVERS[] = {
                "PLUS_DI/MINUS_DI at a period of 1, where 0.8.1 answers DM/TR and the current library 100*DM/TR, the scale of every other period (#735)", 0.55 },
    [W_NATR1] = { "natr_period_1",
                  "NATR at a period of 1, where 0.8.1 answers TR and the current library 100*TR/close, the scale of every other period (#738)", 0.55 },
+   [W_FOSC] = { "fosc_unresolved_780",
+                "FOSC on a close under 1e-9 of an earlier one: the running sums' rounding, divided by that close, is the output of both libraries (#780)", 0.57 },
 };
 
 /* Keeps those rows at their ordinary-data size: a case whose inputs pass
@@ -294,6 +298,22 @@ static int flat( const double *x, int from, int to )
    return 1;
 }
 
+static int fosc_unresolved( const TaRefCase *c )
+{
+   int j, first;
+   double peak = 0.0, mag;
+
+   if( c->lookback < 0 || c->endIdx >= c->n ) return 0;
+   first = (c->startIdx > c->lookback) ? c->startIdx : c->lookback;
+   for( j = first - c->lookback; j <= c->endIdx; j++ )
+   {
+      mag = fabs( c->close[j] );
+      if( mag != 0.0 && mag < 1e-9 * peak ) return 1;
+      if( mag > peak ) peak = mag;
+   }
+   return 0;
+}
+
 /* STOCHRSI ranks the RSI inside its own recent range: on input flat
  * throughout both RSIs are constant, so it is waived only when a move follows
  * the flat start. Its lookback also spans the stochastic,
@@ -307,6 +327,7 @@ static int waive( const TaRefCase *c )
    if( domain_edge( c ) ) return W_DOMAIN_EDGE;
    if( strcmp( c->func, "VORTEX" ) == 0 ) return vortex_rebuilt( c );
    if( strcmp( c->func, "ULTOSC" ) == 0 ) return ultosc_rebuilt( c );
+   if( strcmp( c->func, "FOSC" ) == 0 ) return fosc_unresolved( c ) ? W_FOSC : -1;
    if( strcmp( c->func, "COPPOCK" ) == 0 ) return coppock_rate( c ) ? W_COPPOCK : -1;
    if( strcmp( c->func, "PLUS_DI" ) == 0 || strcmp( c->func, "MINUS_DI" ) == 0 )
       return (int)ta_ref_opt( c, "optInTimePeriod", 0 ) == 1 ? W_DI1 : -1;

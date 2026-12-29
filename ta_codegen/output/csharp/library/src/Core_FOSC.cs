@@ -23,6 +23,8 @@ public partial class Core
     *  MMDDYY BY     Description
     *  -------------------------------------------------------------------
     *  090426 MF,CC  First version. See issue #345.
+    *  122926 MF,CC  #780 The line is evaluated from the window mean, which leaves one
+    *                divide per bar. Last digits move.
     */
    /// <summary>
    /// Number of leading input bars <c>Fosc</c> consumes before it can produce
@@ -87,8 +89,8 @@ public partial class Core
       double SumY;
       double SumXSqr;
       double Divisor;
-      double m;
-      double b;
+      double slopeScale;
+      double fit;
       double closeValue;
       int i;
       int j;
@@ -144,6 +146,8 @@ public partial class Core
       SumX = (double)optInTimePeriod * (optInTimePeriod - 1) * 0.5;
       SumXSqr = (double)optInTimePeriod * (optInTimePeriod - 1) * (2 * optInTimePeriod - 1) / 6.0;
       Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+      /* The line passes through the window mean at its middle bar; the next bar is (n+1)/2 bars past it. */
+      slopeScale = 0.5 * (optInTimePeriod + 1) / Divisor;
       SumXY = 0;
       SumY = 0;
       sumAbs = 0;
@@ -153,14 +157,13 @@ public partial class Core
          SumXY += (double)i * tempValue1;
          sumAbs += Math.Abs(tempValue1);
       }
-      m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-      b = (SumY - m * SumX) / (double)optInTimePeriod;
+      fit = Math.FusedMultiplyAdd(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / (double)optInTimePeriod);
       barsSinceReseed = 32 * optInTimePeriod;
       trailingValue = inReal[trailingIdx];
       trailingIdx += 1;
       closeValue = inReal[today];
       if( closeValue != 0.0 ) {
-         outReal[outIdx++] = 100.0 * (closeValue - (Math.FusedMultiplyAdd(m, (double)optInTimePeriod, b))) / closeValue;
+         outReal[outIdx++] = 100.0 * (closeValue - fit) / closeValue;
       } else {
          outReal[outIdx++] = 0.0;
       }
@@ -186,13 +189,12 @@ public partial class Core
                tempValue2 -= 1.0;
             }
          }
-         m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-         b = (SumY - m * SumX) / (double)optInTimePeriod;
+         fit = Math.FusedMultiplyAdd(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / (double)optInTimePeriod);
          trailingValue = inReal[trailingIdx];
          trailingIdx += 1;
          closeValue = inReal[today];
          if( closeValue != 0.0 ) {
-            outReal[outIdx++] = 100.0 * (closeValue - (Math.FusedMultiplyAdd(m, (double)optInTimePeriod, b))) / closeValue;
+            outReal[outIdx++] = 100.0 * (closeValue - fit) / closeValue;
          } else {
             outReal[outIdx++] = 0.0;
          }
@@ -221,8 +223,8 @@ public partial class Core
       double SumY;
       double SumXSqr;
       double Divisor;
-      double m;
-      double b;
+      double slopeScale;
+      double fit;
       double closeValue;
       int i;
       int j;
@@ -262,6 +264,7 @@ public partial class Core
       SumX = (double)optInTimePeriod * (optInTimePeriod - 1) * 0.5;
       SumXSqr = (double)optInTimePeriod * (optInTimePeriod - 1) * (2 * optInTimePeriod - 1) / 6.0;
       Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+      slopeScale = 0.5 * (optInTimePeriod + 1) / Divisor;
       SumXY = 0;
       SumY = 0;
       sumAbs = 0;
@@ -271,14 +274,13 @@ public partial class Core
          SumXY += (double)i * tempValue1;
          sumAbs += Math.Abs(tempValue1);
       }
-      m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-      b = (SumY - m * SumX) / (double)optInTimePeriod;
+      fit = Math.FusedMultiplyAdd(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / (double)optInTimePeriod);
       barsSinceReseed = 32 * optInTimePeriod;
       trailingValue = (double)inReal[trailingIdx];
       trailingIdx += 1;
       closeValue = (double)inReal[today];
       if( closeValue != 0.0 ) {
-         outReal[outIdx++] = 100.0 * (closeValue - (Math.FusedMultiplyAdd(m, (double)optInTimePeriod, b))) / closeValue;
+         outReal[outIdx++] = 100.0 * (closeValue - fit) / closeValue;
       } else {
          outReal[outIdx++] = 0.0;
       }
@@ -304,13 +306,12 @@ public partial class Core
                tempValue2 -= 1.0;
             }
          }
-         m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-         b = (SumY - m * SumX) / (double)optInTimePeriod;
+         fit = Math.FusedMultiplyAdd(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / (double)optInTimePeriod);
          trailingValue = (double)inReal[trailingIdx];
          trailingIdx += 1;
          closeValue = (double)inReal[today];
          if( closeValue != 0.0 ) {
-            outReal[outIdx++] = 100.0 * (closeValue - (Math.FusedMultiplyAdd(m, (double)optInTimePeriod, b))) / closeValue;
+            outReal[outIdx++] = 100.0 * (closeValue - fit) / closeValue;
          } else {
             outReal[outIdx++] = 0.0;
          }
@@ -518,7 +519,7 @@ public partial class Core
       internal double SumX;
       internal double SumXY;
       internal double SumY;
-      internal double Divisor;
+      internal double slopeScale;
       internal int barsSinceReseed;
       internal double trailingValue;
       internal double sumAbs;
@@ -573,7 +574,7 @@ public partial class Core
          this.SumX = other.SumX;
          this.SumXY = other.SumXY;
          this.SumY = other.SumY;
-         this.Divisor = other.Divisor;
+         this.slopeScale = other.slopeScale;
          this.barsSinceReseed = other.barsSinceReseed;
          this.trailingValue = other.trailingValue;
          this.sumAbs = other.sumAbs;
@@ -631,8 +632,7 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("FOSC", "peek", nameof(inReal));
          FoscStream sp = this;
-         double m;
-         double b;
+         double fit;
          double closeValue;
          int windowStart;
          double tempValue1;
@@ -669,12 +669,11 @@ public partial class Core
                tempValue2 -= 1.0;
             }
          }
-         m = (sp.optInTimePeriod * SumXY - sp.SumX * SumY) / sp.Divisor;
-         b = (SumY - m * sp.SumX) / (double)sp.optInTimePeriod;
+         fit = Math.FusedMultiplyAdd(sp.slopeScale, sp.optInTimePeriod * SumXY - sp.SumX * SumY, SumY / (double)sp.optInTimePeriod);
          trailingIdx += 1;
          closeValue = pkVal0;
          if( closeValue != 0.0 ) {
-            cur_outReal = 100.0 * (closeValue - (Math.FusedMultiplyAdd(m, (double)sp.optInTimePeriod, b))) / closeValue;
+            cur_outReal = 100.0 * (closeValue - fit) / closeValue;
          } else {
             cur_outReal = 0.0;
          }
@@ -700,8 +699,7 @@ public partial class Core
 
    private static void FoscStepImpl( FoscStream sp, double inReal )
    {
-      double m;
-      double b;
+      double fit;
       double closeValue;
       int windowStart;
       double tempValue1;
@@ -728,13 +726,12 @@ public partial class Core
             tempValue2 -= 1.0;
          }
       }
-      m = (sp.optInTimePeriod * sp.SumXY - sp.SumX * sp.SumY) / sp.Divisor;
-      b = (sp.SumY - m * sp.SumX) / (double)sp.optInTimePeriod;
+      fit = Math.FusedMultiplyAdd(sp.slopeScale, sp.optInTimePeriod * sp.SumXY - sp.SumX * sp.SumY, sp.SumY / (double)sp.optInTimePeriod);
       sp.trailingValue = sp.x_inReal[sp.trailingIdx & sp.xMask];
       sp.trailingIdx += 1;
       closeValue = sp.x_inReal[sp.today & sp.xMask];
       if( closeValue != 0.0 ) {
-         sp.cur_outReal = 100.0 * (closeValue - (Math.FusedMultiplyAdd(m, (double)sp.optInTimePeriod, b))) / closeValue;
+         sp.cur_outReal = 100.0 * (closeValue - fit) / closeValue;
       } else {
          sp.cur_outReal = 0.0;
       }
@@ -754,8 +751,8 @@ public partial class Core
       double SumY;
       double SumXSqr;
       double Divisor;
-      double m;
-      double b;
+      double slopeScale;
+      double fit;
       double closeValue;
       int i;
       int j = 0;
@@ -812,6 +809,8 @@ public partial class Core
       SumX = (double)optInTimePeriod * (optInTimePeriod - 1) * 0.5;
       SumXSqr = (double)optInTimePeriod * (optInTimePeriod - 1) * (2 * optInTimePeriod - 1) / 6.0;
       Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+      /* The line passes through the window mean at its middle bar; the next bar is (n+1)/2 bars past it. */
+      slopeScale = 0.5 * (optInTimePeriod + 1) / Divisor;
       SumXY = 0;
       SumY = 0;
       sumAbs = 0;
@@ -821,14 +820,13 @@ public partial class Core
          SumXY += (double)i * tempValue1;
          sumAbs += Math.Abs(tempValue1);
       }
-      m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-      b = (SumY - m * SumX) / (double)optInTimePeriod;
+      fit = Math.FusedMultiplyAdd(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / (double)optInTimePeriod);
       barsSinceReseed = 32 * optInTimePeriod;
       trailingValue = inReal[trailingIdx];
       trailingIdx += 1;
       closeValue = inReal[today];
       if( closeValue != 0.0 ) {
-         outReal[outIdx++ * outStride] = 100.0 * (closeValue - (Math.FusedMultiplyAdd(m, (double)optInTimePeriod, b))) / closeValue;
+         outReal[outIdx++ * outStride] = 100.0 * (closeValue - fit) / closeValue;
       } else {
          outReal[outIdx++ * outStride] = 0.0;
       }
@@ -854,13 +852,12 @@ public partial class Core
                tempValue2 -= 1.0;
             }
          }
-         m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-         b = (SumY - m * SumX) / (double)optInTimePeriod;
+         fit = Math.FusedMultiplyAdd(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / (double)optInTimePeriod);
          trailingValue = inReal[trailingIdx];
          trailingIdx += 1;
          closeValue = inReal[today];
          if( closeValue != 0.0 ) {
-            outReal[outIdx++ * outStride] = 100.0 * (closeValue - (Math.FusedMultiplyAdd(m, (double)optInTimePeriod, b))) / closeValue;
+            outReal[outIdx++ * outStride] = 100.0 * (closeValue - fit) / closeValue;
          } else {
             outReal[outIdx++ * outStride] = 0.0;
          }
@@ -887,7 +884,7 @@ public partial class Core
       sp.SumX = SumX;
       sp.SumXY = SumXY;
       sp.SumY = SumY;
-      sp.Divisor = Divisor;
+      sp.slopeScale = slopeScale;
       sp.barsSinceReseed = barsSinceReseed;
       sp.trailingValue = trailingValue;
       sp.sumAbs = sumAbs;

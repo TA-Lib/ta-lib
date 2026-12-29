@@ -31,8 +31,8 @@ func (c *Core) foscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 	var SumY float64
 	var SumXSqr float64
 	var Divisor float64
-	var m float64
-	var b float64
+	var slopeScale float64
+	var fit float64
 	var closeValue float64
 	var i int32
 	var j int32
@@ -69,6 +69,7 @@ func (c *Core) foscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 	SumX = float64(float64(float64(optInTimePeriod)*float64(optInTimePeriod-1)) * 0.5)
 	SumXSqr = float64(float64(float64(optInTimePeriod)*float64(optInTimePeriod-1))*float64(2*optInTimePeriod-1)) / 6.0
 	Divisor = float64(SumX*SumX) - float64(float64(optInTimePeriod)*SumXSqr)
+	slopeScale = float64(0.5*float64(optInTimePeriod+1)) / Divisor
 	SumXY = 0.0
 	SumY = 0.0
 	sumAbs = 0.0
@@ -83,14 +84,13 @@ func (c *Core) foscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 		SumXY += float64(float64(i) * tempValue1)
 		sumAbs += math.Abs(tempValue1)
 	}
-	m = (float64(float64(optInTimePeriod)*SumXY) - float64(SumX*SumY)) / Divisor
-	b = (SumY - float64(m*SumX)) / float64(optInTimePeriod)
+	fit = math.FMA(slopeScale, float64(float64(optInTimePeriod)*SumXY)-float64(SumX*SumY), SumY/float64(optInTimePeriod))
 	barsSinceReseed = 32 * optInTimePeriod
 	trailingValue = inReal[trailingIdx]
 	trailingIdx += 1
 	closeValue = inReal[today]
 	if closeValue != 0.0 {
-		outReal[outIdx] = float64(100.0*(closeValue-math.FMA(m, float64(optInTimePeriod), b))) / closeValue
+		outReal[outIdx] = float64(100.0*(closeValue-fit)) / closeValue
 		outIdx++
 	} else {
 		outReal[outIdx] = 0.0
@@ -123,12 +123,11 @@ func (c *Core) foscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 					tempValue2 -= 1.0
 				}
 			}
-			m = (float64(float64(optInTimePeriod)*SumXY) - float64(SumX*SumY)) / Divisor
-			b = (SumY - float64(m*SumX)) / float64(optInTimePeriod)
+			fit = math.FMA(slopeScale, float64(float64(optInTimePeriod)*SumXY)-float64(SumX*SumY), SumY/float64(optInTimePeriod))
 			trailingValue = _r4[_k2]
 			closeValue = _r5[_k2]
 			if closeValue != 0.0 {
-				_r6[_k2] = float64(100.0*(closeValue-math.FMA(m, float64(optInTimePeriod), b))) / closeValue
+				_r6[_k2] = float64(100.0*(closeValue-fit)) / closeValue
 			} else {
 				_r6[_k2] = 0.0
 			}
@@ -249,7 +248,7 @@ type FOSCStream struct {
 	SumX            float64
 	SumXY           float64
 	SumY            float64
-	Divisor         float64
+	slopeScale      float64
 	barsSinceReseed int32
 	trailingValue   float64
 	sumAbs          float64
@@ -291,8 +290,7 @@ func (sp *FOSCStream) Update(inReal float64) (float64, error) {
 		return 0, BadParam
 	}
 	sp.outRangeCount++
-	var m float64
-	var b float64
+	var fit float64
 	var closeValue float64
 	var windowStart int32
 	var tempValue1 float64
@@ -337,13 +335,12 @@ func (sp *FOSCStream) Update(inReal float64) (float64, error) {
 		sp.j = j
 		sp.sumAbs = sumAbs
 	}
-	m = (float64(float64(sp.optInTimePeriod)*sp.SumXY) - float64(sp.SumX*sp.SumY)) / sp.Divisor
-	b = (sp.SumY - float64(m*sp.SumX)) / float64(sp.optInTimePeriod)
+	fit = math.FMA(sp.slopeScale, float64(float64(sp.optInTimePeriod)*sp.SumXY)-float64(sp.SumX*sp.SumY), sp.SumY/float64(sp.optInTimePeriod))
 	sp.trailingValue = sp.x_inReal[sp.trailingIdx&sp.xMask]
 	sp.trailingIdx += 1
 	closeValue = sp.x_inReal[sp.today&sp.xMask]
 	if closeValue != 0.0 {
-		sp.cur_outReal = float64(100.0*(closeValue-math.FMA(m, float64(sp.optInTimePeriod), b))) / closeValue
+		sp.cur_outReal = float64(100.0*(closeValue-fit)) / closeValue
 	} else {
 		sp.cur_outReal = 0.0
 	}
@@ -357,8 +354,7 @@ func (sp *FOSCStream) Peek(inReal float64) (float64, error) {
 	if inReal-inReal != 0 {
 		return 0, BadParam
 	}
-	var m float64
-	var b float64
+	var fit float64
 	var closeValue float64
 	var windowStart int32
 	var tempValue1 float64
@@ -418,11 +414,10 @@ func (sp *FOSCStream) Peek(inReal float64) (float64, error) {
 			tempValue2 -= 1.0
 		}
 	}
-	m = (float64(float64(sp.optInTimePeriod)*SumXY) - float64(sp.SumX*SumY)) / sp.Divisor
-	b = (SumY - float64(m*sp.SumX)) / float64(sp.optInTimePeriod)
+	fit = math.FMA(sp.slopeScale, float64(float64(sp.optInTimePeriod)*SumXY)-float64(sp.SumX*SumY), SumY/float64(sp.optInTimePeriod))
 	closeValue = pkVal0
 	if closeValue != 0.0 {
-		cur_outReal = float64(100.0*(closeValue-math.FMA(m, float64(sp.optInTimePeriod), b))) / closeValue
+		cur_outReal = float64(100.0*(closeValue-fit)) / closeValue
 	} else {
 		cur_outReal = 0.0
 	}
@@ -452,8 +447,8 @@ func (c *Core) foscOpenImpl(sp *FOSCStream, inReal []float64, startIdx, optInTim
 	var SumY float64
 	var SumXSqr float64
 	var Divisor float64
-	var m float64
-	var b float64
+	var slopeScale float64
+	var fit float64
 	var closeValue float64
 	var i int32
 	var j int32
@@ -494,6 +489,7 @@ func (c *Core) foscOpenImpl(sp *FOSCStream, inReal []float64, startIdx, optInTim
 	SumX = float64(float64(float64(optInTimePeriod)*float64(optInTimePeriod-1)) * 0.5)
 	SumXSqr = float64(float64(float64(optInTimePeriod)*float64(optInTimePeriod-1))*float64(2*optInTimePeriod-1)) / 6.0
 	Divisor = float64(SumX*SumX) - float64(float64(optInTimePeriod)*SumXSqr)
+	slopeScale = float64(0.5*float64(optInTimePeriod+1)) / Divisor
 	SumXY = 0.0
 	SumY = 0.0
 	sumAbs = 0.0
@@ -508,14 +504,13 @@ func (c *Core) foscOpenImpl(sp *FOSCStream, inReal []float64, startIdx, optInTim
 		SumXY += float64(float64(i) * tempValue1)
 		sumAbs += math.Abs(tempValue1)
 	}
-	m = (float64(float64(optInTimePeriod)*SumXY) - float64(SumX*SumY)) / Divisor
-	b = (SumY - float64(m*SumX)) / float64(optInTimePeriod)
+	fit = math.FMA(slopeScale, float64(float64(optInTimePeriod)*SumXY)-float64(SumX*SumY), SumY/float64(optInTimePeriod))
 	barsSinceReseed = 32 * optInTimePeriod
 	trailingValue = inReal[trailingIdx]
 	trailingIdx += 1
 	closeValue = inReal[today]
 	if closeValue != 0.0 {
-		outReal[outIdx*outStride] = float64(100.0*(closeValue-math.FMA(m, float64(optInTimePeriod), b))) / closeValue
+		outReal[outIdx*outStride] = float64(100.0*(closeValue-fit)) / closeValue
 		outIdx++
 	} else {
 		outReal[outIdx*outStride] = 0.0
@@ -543,13 +538,12 @@ func (c *Core) foscOpenImpl(sp *FOSCStream, inReal []float64, startIdx, optInTim
 				tempValue2 -= 1.0
 			}
 		}
-		m = (float64(float64(optInTimePeriod)*SumXY) - float64(SumX*SumY)) / Divisor
-		b = (SumY - float64(m*SumX)) / float64(optInTimePeriod)
+		fit = math.FMA(slopeScale, float64(float64(optInTimePeriod)*SumXY)-float64(SumX*SumY), SumY/float64(optInTimePeriod))
 		trailingValue = inReal[trailingIdx]
 		trailingIdx += 1
 		closeValue = inReal[today]
 		if closeValue != 0.0 {
-			outReal[outIdx*outStride] = float64(100.0*(closeValue-math.FMA(m, float64(optInTimePeriod), b))) / closeValue
+			outReal[outIdx*outStride] = float64(100.0*(closeValue-fit)) / closeValue
 			outIdx++
 		} else {
 			outReal[outIdx*outStride] = 0.0
@@ -577,7 +571,7 @@ func (c *Core) foscOpenImpl(sp *FOSCStream, inReal []float64, startIdx, optInTim
 	sp.SumX = SumX
 	sp.SumXY = SumXY
 	sp.SumY = SumY
-	sp.Divisor = Divisor
+	sp.slopeScale = slopeScale
 	sp.barsSinceReseed = barsSinceReseed
 	sp.trailingValue = trailingValue
 	sp.sumAbs = sumAbs

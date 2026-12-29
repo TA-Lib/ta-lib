@@ -10,6 +10,8 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version. See issue #345.
+ *  122926 MF,CC  #780 The line is evaluated from the window mean, which leaves one
+ *                divide per bar. Last digits move.
  */
 
 int fosc_lookback(int optInTimePeriod)
@@ -26,9 +28,9 @@ TA_RetCode fosc(int startIdx, int endIdx,
    int outIdx;
 
    int today, lookbackTotal, trailingIdx;
-   double SumX, SumXY, SumY, SumXSqr, Divisor;
+   double SumX, SumXY, SumY, SumXSqr, Divisor, slopeScale;
 
-   double m, b, closeValue;
+   double fit, closeValue;
    int i, j, windowStart, barsSinceReseed;
 
    double tempValue1, tempValue2, trailingValue, weightedTrailing, sumAbs;
@@ -69,6 +71,8 @@ TA_RetCode fosc(int startIdx, int endIdx,
    SumX = (double)optInTimePeriod * ( optInTimePeriod - 1 ) * 0.5;
    SumXSqr = (double)optInTimePeriod * ( optInTimePeriod - 1 ) * ( 2 * optInTimePeriod - 1 ) / 6.0;
    Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+   /* The line passes through the window mean at its middle bar; the next bar is (n+1)/2 bars past it. */
+   slopeScale = 0.5 * ( optInTimePeriod + 1 ) / Divisor;
 
    SumXY = 0;
    SumY = 0;
@@ -79,14 +83,13 @@ TA_RetCode fosc(int startIdx, int endIdx,
       SumXY += (double)i * tempValue1;
       sumAbs += fabs(tempValue1);
    }
-   m = ( optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-   b = ( SumY - m * SumX ) / (double)optInTimePeriod;
+   fit = SumY / (double)optInTimePeriod + slopeScale * ( optInTimePeriod * SumXY - SumX * SumY );
    barsSinceReseed = 32 * optInTimePeriod;
    trailingValue = inReal[trailingIdx];
    trailingIdx++;
    closeValue = inReal[today];
    if( closeValue != 0.0 )
-      outReal[outIdx++] = 100.0 * ( closeValue - ( b + m * (double)optInTimePeriod ) ) / closeValue;
+      outReal[outIdx++] = 100.0 * ( closeValue - fit ) / closeValue;
    else
       outReal[outIdx++] = 0.0;
    today++;
@@ -116,13 +119,12 @@ TA_RetCode fosc(int startIdx, int endIdx,
             tempValue2 -= 1.0;
          }
       }
-      m = ( optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-      b = ( SumY - m * SumX ) / (double)optInTimePeriod;
+      fit = SumY / (double)optInTimePeriod + slopeScale * ( optInTimePeriod * SumXY - SumX * SumY );
       trailingValue = inReal[trailingIdx];
       trailingIdx++;
       closeValue = inReal[today];
       if( closeValue != 0.0 )
-         outReal[outIdx++] = 100.0 * ( closeValue - ( b + m * (double)optInTimePeriod ) ) / closeValue;
+         outReal[outIdx++] = 100.0 * ( closeValue - fit ) / closeValue;
       else
          outReal[outIdx++] = 0.0;
       today++;

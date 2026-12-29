@@ -35,7 +35,7 @@ export class FoscStream {
   /** @internal */
   SumY: number = 0;
   /** @internal */
-  Divisor: number = 0;
+  slopeScale: number = 0;
   /** @internal */
   barsSinceReseed: number = 0;
   /** @internal */
@@ -150,11 +150,9 @@ export class FoscStream {
         tempValue2 -= 1.0;
       }
     }
-    const SumX = sp.SumX;
-    const m = (optInTimePeriod * SumXY - SumX * SumY2) / sp.Divisor;
     let cur_outReal = 0;
     if (real !== 0.0) {
-      cur_outReal = 100.0 * (real - fma(m, optInTimePeriod, (SumY2 - m * SumX) / optInTimePeriod)) / real;
+      cur_outReal = 100.0 * (real - fma(sp.slopeScale, optInTimePeriod * SumXY - sp.SumX * SumY2, SumY2 / optInTimePeriod)) / real;
     }
     return cur_outReal;
   }
@@ -178,7 +176,7 @@ export class FoscStream {
     c.SumX = this.SumX;
     c.SumXY = this.SumXY;
     c.SumY = this.SumY;
-    c.Divisor = this.Divisor;
+    c.slopeScale = this.slopeScale;
     c.barsSinceReseed = this.barsSinceReseed;
     c.trailingValue = this.trailingValue;
     c.sumAbs = this.sumAbs;
@@ -194,8 +192,7 @@ export class FoscStream {
 }
 
 function foscStepImpl(sp: FoscStream, inReal: number): void {
-  let m = 0;
-  let b = 0;
+  let fit = 0;
   let closeValue = 0;
   let windowStart = 0;
   let tempValue1 = 0;
@@ -222,13 +219,12 @@ function foscStepImpl(sp: FoscStream, inReal: number): void {
       tempValue2 -= 1.0;
     }
   }
-  m = (sp.optInTimePeriod * sp.SumXY - sp.SumX * sp.SumY) / sp.Divisor;
-  b = (sp.SumY - m * sp.SumX) / sp.optInTimePeriod;
+  fit = fma(sp.slopeScale, sp.optInTimePeriod * sp.SumXY - sp.SumX * sp.SumY, sp.SumY / sp.optInTimePeriod);
   sp.trailingValue = sp.x_inReal[sp.trailingIdx & sp.xMask];
   sp.trailingIdx += 1;
   closeValue = sp.x_inReal[sp.today & sp.xMask];
   if (closeValue !== 0.0) {
-    sp.cur_outReal = 100.0 * (closeValue - (fma(m, sp.optInTimePeriod, b))) / closeValue;
+    sp.cur_outReal = 100.0 * (closeValue - fit) / closeValue;
   } else {
     sp.cur_outReal = 0.0;
   }
@@ -255,8 +251,8 @@ function foscOpenImpl(
   let SumY = 0;
   let SumXSqr = 0;
   let Divisor = 0;
-  let m = 0;
-  let b = 0;
+  let slopeScale = 0;
+  let fit = 0;
   let closeValue = 0;
   let i = 0;
   let j = 0;
@@ -313,6 +309,8 @@ function foscOpenImpl(
   SumX = optInTimePeriod * (optInTimePeriod - 1) * 0.5;
   SumXSqr = optInTimePeriod * (optInTimePeriod - 1) * (((2 * optInTimePeriod) | 0) - 1) / 6.0;
   Divisor = SumX * SumX - optInTimePeriod * SumXSqr;
+  /* The line passes through the window mean at its middle bar; the next bar is (n+1)/2 bars past it. */
+  slopeScale = 0.5 * (optInTimePeriod + 1) / Divisor;
   SumXY = 0;
   SumY = 0;
   sumAbs = 0;
@@ -322,14 +320,13 @@ function foscOpenImpl(
     SumXY += i * tempValue1;
     sumAbs += Math.abs(tempValue1);
   }
-  m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-  b = (SumY - m * SumX) / optInTimePeriod;
+  fit = fma(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / optInTimePeriod);
   barsSinceReseed = ((32 * optInTimePeriod) | 0);
   trailingValue = inReal[trailingIdx];
   trailingIdx += 1;
   closeValue = inReal[today];
   if (closeValue !== 0.0) {
-    outReal[((outIdx++ * outStride) | 0)] = 100.0 * (closeValue - (fma(m, optInTimePeriod, b))) / closeValue;
+    outReal[((outIdx++ * outStride) | 0)] = 100.0 * (closeValue - fit) / closeValue;
   } else {
     outReal[((outIdx++ * outStride) | 0)] = 0.0;
   }
@@ -355,29 +352,26 @@ function foscOpenImpl(
         tempValue2 -= 1.0;
       }
     }
-    m = (optInTimePeriod * SumXY - SumX * SumY) / Divisor;
-    b = (SumY - m * SumX) / optInTimePeriod;
+    {
+      const _a: number = slopeScale, _b: number = optInTimePeriod * SumXY - SumX * SumY, _c: number = SumY / optInTimePeriod;
+      const _p = _a * _b;
+      let _t = 134217729 * _a;
+      const _ah = _t - (_t - _a), _al = _a - _ah;
+      _t = 134217729 * _b;
+      const _bh = _t - (_t - _b), _bl = _b - _bh;
+      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
+      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
+      const _v = _tl + _pl, _v2 = _v + _v;
+      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
+      fit = _w && (_pl === 0 || _v === 0) ? _th
+        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
+        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    }
     trailingValue = inReal[trailingIdx];
     trailingIdx += 1;
     closeValue = inReal[today];
     if (closeValue !== 0.0) {
-      let _fma0: number;
-      {
-        const _a: number = m, _b: number = optInTimePeriod, _c: number = b;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        _fma0 = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      outReal[((outIdx++ * outStride) | 0)] = 100.0 * (closeValue - _fma0) / closeValue;
+      outReal[((outIdx++ * outStride) | 0)] = 100.0 * (closeValue - fit) / closeValue;
     } else {
       outReal[((outIdx++ * outStride) | 0)] = 0.0;
     }
@@ -403,7 +397,7 @@ function foscOpenImpl(
   sp.SumX = SumX;
   sp.SumXY = SumXY;
   sp.SumY = SumY;
-  sp.Divisor = Divisor;
+  sp.slopeScale = slopeScale;
   sp.barsSinceReseed = barsSinceReseed;
   sp.trailingValue = trailingValue;
   sp.sumAbs = sumAbs;
