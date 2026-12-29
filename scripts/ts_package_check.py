@@ -562,20 +562,26 @@ METHOD_LINE = re.compile(r"^(\s+)((?:(?:static|readonly|abstract|override)\s+)*)
 
 def methods_as_properties(lines):
     """tsc checks a method's parameters bivariantly, a property's contravariantly,
-    so a narrowed parameter only fails as a property. An overload stays a method."""
-    count, block = {}, 0
+    so a narrowed parameter only fails as a property. Overloads become one
+    property, the intersection of their signatures, and the lines stay as many."""
+    overloads, keys, block = {}, [], 0
     for line in lines:
         block += bool(line) and not line[0].isspace()
         m = METHOD_LINE.match(line)
+        keys.append(m and (block, m.group(2), m.group(3)))
         if m:
-            count[(block, m.group(2), m.group(3))] = count.get((block, m.group(2), m.group(3)), 0) + 1
-    out, block = [], 0
-    for line in lines:
-        block += bool(line) and not line[0].isspace()
-        m = METHOD_LINE.match(line)
-        if m and count[(block, m.group(2), m.group(3))] == 1:
-            indent, modifiers, name, optional, generics, params, returns = m.groups()
-            line = "%s%s%s%s: %s(%s) => %s;" % (indent, modifiers, name, optional, generics or "", params, returns)
+            overloads.setdefault(keys[-1], []).append(m)
+    out = []
+    for line, key in zip(lines, keys):
+        matches = overloads.pop(key, None) if key else []
+        if matches is None:
+            line = ""
+        elif matches:
+            indent, modifiers, name, optional, *_signature = matches[0].groups()
+            signatures = ["%s(%s) => %s" % (m.group(5) or "", m.group(6), m.group(7)) for m in matches]
+            if len(signatures) > 1:
+                signatures = ["(%s)" % signature for signature in signatures]
+            line = "%s%s%s%s: %s;" % (indent, modifiers, name, optional, " & ".join(signatures))
         out.append(line)
     return out
 
