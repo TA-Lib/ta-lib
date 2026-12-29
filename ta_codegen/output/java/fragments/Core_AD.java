@@ -15,6 +15,8 @@
  *  111705 MF,JD  Fix#1359452 for handling properly start/end range.
  *  120926 MF,CC  #691 TS batch divides on every bar and adds the picked flow,
  *                -0.0 on a flat bar. Bit-identical.
+ *  122926 MF,CC  #780 C and Rust batch divide 16 bars at a time, apart from the
+ *                running sum. Bit-identical.
  */
 
    /**

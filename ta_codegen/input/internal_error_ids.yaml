@@ -18,7 +18,7 @@
 # Written by `ta_codegen generate`. Do not renumber by hand -- the number is
 # the only thing a bug report carries, and it has to mean the same guard in the
 # next release as it did in the last.
-next: 614
+next: 615
 sites:
   AC.cbsize.oscBuffer: 184
   AC.circbuf.oscBuffer: 181
@@ -28,6 +28,7 @@ sites:
   AC.winring.k: 588
   ACCBANDS.ringcap.trailingIdx: 185
   ACCBANDS.winring.j: 589
+  AD.circbuf.work: 614
   ADR.ringcap.trailingIdx: 407
   ADR.winring.j: 583
   ADXR.lagdepth.adx.1.t0: 518

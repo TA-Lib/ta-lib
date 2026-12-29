@@ -30,7 +30,11 @@
  *  111705 MF,JD  Fix#1359452 for handling properly start/end range.
  *  120926 MF,CC  #691 TS batch divides on every bar and adds the picked flow,
  *                -0.0 on a flat bar. Bit-identical.
+ *  122926 MF,CC  #780 C and Rust batch divide 16 bars at a time, apart from the
+ *                running sum. Bit-identical.
  */
+
+/* Using ad_ALT2 for TA_ALT={BATCH,C} */
 
 TA_LIB_API int TA_AD_Lookback( void )
 {
@@ -55,14 +59,16 @@ TA_LIB_API TA_RetCode TA_AD( int    startIdx,
                              int          *outNBElement,
                              double        outReal[] )
 {
-   int nbBar;
-   int currentBar;
+   int i;
+   int k;
    int outIdx;
-   double high;
-   double low;
-   double close;
+   int nbBar;
+   int nbBlock;
    double tmp;
+   double flow;
    double ad;
+   double local_work[16];
+   double *work = &local_work[0];
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -82,41 +88,55 @@ TA_LIB_API TA_RetCode TA_AD( int    startIdx,
    if( !outReal )
       return TA_BAD_PARAM;
 
-   /* Note: Results from this function might vary slightly
-    *       from Metastock outputs. The reason being that
-    *       Metastock use float instead of double and this
-    *       cause a different floating-point precision to
-    *       be used.
-    *
-    *       For most function, this is not an apparent difference
-    *       but for function using large cummulative values (like
-    *       this AD function), minor imprecision adds up and becomes
-    *       significative.
-    *
-    *       For better precision, TA-Lib use double in all its
-    *       its calculations.
-    */
-   /* Default return values */
    nbBar = endIdx - startIdx + 1;
    *outNBElement= nbBar;
    *outBegIdx= startIdx;
-   currentBar = startIdx;
+   i = startIdx;
    outIdx = 0;
    ad = 0.0;
-   while( nbBar != 0 )
+   /* Each block's flows, then their running sum. A block must stay short enough
+    * for the CPU to overlap the two loops: at 256 bars the gain is gone. Apart
+    * from outReal, or long series lose it.
+    */
+   if( (16) < 1 ) return TA_INTERNAL_ERROR(614);
+   if( (int)(16) > (int)(sizeof(local_work)/sizeof(double)) )
    {
-      high = inHigh[currentBar];
-      low = inLow[currentBar];
-      tmp = high - low;
-      close = inClose[currentBar];
-      if( tmp > 0.0 )
+      work = TA_Malloc( sizeof(double)*(16) );
+      if( !work )
       {
-         ad += (close - low - (high - close)) / tmp * (double)inVolume[currentBar];
+         return TA_ALLOC_ERR;
       }
-      outReal[outIdx++] = ad;
-      currentBar += 1;
-      nbBar -= 1;
    }
+   else
+   {
+      work = &local_work[0];
+   }
+   while( nbBar > 0 )
+   {
+      nbBlock = (nbBar < 16) ? nbBar : 16;
+      for( k = 0; k < nbBlock; k += 1 )
+      {
+         tmp = inHigh[i + k] - inLow[i + k];
+         flow = (inClose[i + k] - inLow[i + k] - (inHigh[i + k] - inClose[i + k])) / tmp * inVolume[i + k];
+         /* Stored, then replaced on a flat bar: gcc keeps a guarded divide
+          * scalar. Adding -0.0 leaves any sum as it is.
+          */
+         work[k] = flow;
+         if( !(tmp > 0.0) )
+         {
+            work[k] = -0.0;
+         }
+      }
+      for( k = 0; k < nbBlock; k += 1 )
+      {
+         ad += work[k];
+         outReal[outIdx + k] = ad;
+      }
+      i += nbBlock;
+      outIdx += nbBlock;
+      nbBar -= nbBlock;
+   }
+   if( work != &local_work[0] ) { TA_Free( work ); work = &local_work[0]; }
    return TA_SUCCESS;
 }
 
@@ -130,14 +150,16 @@ TA_RetCode TA_S_AD( int    startIdx,
                     int          *outNBElement,
                     double        outReal[] )
 {
-   int nbBar;
-   int currentBar;
+   int i;
+   int k;
    int outIdx;
-   double high;
-   double low;
-   double close;
+   int nbBar;
+   int nbBlock;
    double tmp;
+   double flow;
    double ad;
+   double local_work[16];
+   double *work = &local_work[0];
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -160,23 +182,45 @@ TA_RetCode TA_S_AD( int    startIdx,
    nbBar = endIdx - startIdx + 1;
    *outNBElement= nbBar;
    *outBegIdx= startIdx;
-   currentBar = startIdx;
+   i = startIdx;
    outIdx = 0;
    ad = 0.0;
-   while( nbBar != 0 )
+   if( (16) < 1 ) return TA_INTERNAL_ERROR(614);
+   if( (int)(16) > (int)(sizeof(local_work)/sizeof(double)) )
    {
-      high = (double)inHigh[currentBar];
-      low = (double)inLow[currentBar];
-      tmp = high - low;
-      close = (double)inClose[currentBar];
-      if( tmp > 0.0 )
+      work = TA_Malloc( sizeof(double)*(16) );
+      if( !work )
       {
-         ad += (close - low - (high - close)) / tmp * (double)inVolume[currentBar];
+         return TA_ALLOC_ERR;
       }
-      outReal[outIdx++] = ad;
-      currentBar += 1;
-      nbBar -= 1;
    }
+   else
+   {
+      work = &local_work[0];
+   }
+   while( nbBar > 0 )
+   {
+      nbBlock = (nbBar < 16) ? nbBar : 16;
+      for( k = 0; k < nbBlock; k += 1 )
+      {
+         tmp = (double)inHigh[i + k] - (double)inLow[i + k];
+         flow = ((double)inClose[i + k] - (double)inLow[i + k] - ((double)inHigh[i + k] - (double)inClose[i + k])) / tmp * (double)inVolume[i + k];
+         work[k] = flow;
+         if( !(tmp > 0.0) )
+         {
+            work[k] = -0.0;
+         }
+      }
+      for( k = 0; k < nbBlock; k += 1 )
+      {
+         ad += work[k];
+         outReal[outIdx + k] = ad;
+      }
+      i += nbBlock;
+      outIdx += nbBlock;
+      nbBar -= nbBlock;
+   }
+   if( work != &local_work[0] ) { TA_Free( work ); work = &local_work[0]; }
    return TA_SUCCESS;
 }
 
