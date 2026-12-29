@@ -41,6 +41,9 @@ Batch calls, with factors measured in C:
 - WMA: ~2.3x on Apple Silicon, about level on Intel. Also HMA and COPPOCK. (#692)
 - C built with gcc 11 to 13: CPR (#629). Thanks @Kartikmaheshwari080205 !
 
+npm package, batch calls in the WebAssembly engine: CDLXSIDEGAP3METHODS, CDL3OUTSIDE, CDLENGULFING
+and PERCENTRANK ~2x or more on x86-64. Also MOM, the ROC family, SQRT and others. (#661)
+
 Rust streams, built as a dependency with cargo's default release profile:
 - `update` is at least 10% faster for about a third of the functions, `peek` for about a quarter (#777)
 
