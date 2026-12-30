@@ -26,6 +26,31 @@ pub const CANDLE_SETTINGS: &[&str] = &[
 /// The three properties each candle setting can reference.
 const CANDLE_PROPERTIES: &[&str] = &["rangeType", "avgPeriod", "factor"];
 
+/// The settings `func` reads, in enum order. Derived from its source, never
+/// declared: `ta_regtest` holds each against the lookback it moves.
+pub fn settings_read(func: &crate::ir::FuncDef) -> Vec<&'static str> {
+    let bodies = [&func.body, &func.private_body];
+    let found: BTreeSet<String> = bodies
+        .into_iter()
+        .chain(func.alternates.iter().map(|a| &a.body))
+        .flat_map(|b| detect_candle_settings(b))
+        .collect();
+    CANDLE_SETTINGS.iter().copied().filter(|s| found.contains(*s)).collect()
+}
+
+/// The `TA_CANDLE_FLG_*` bits of `settings` (`flag_sync` pins them to the header).
+pub fn flag_bits<S: AsRef<str>>(settings: &[S]) -> u32 {
+    settings.iter().fold(0, |bits, s| {
+        let at = CANDLE_SETTINGS.iter().position(|c| *c == s.as_ref());
+        bits | 1 << at.unwrap_or_else(|| panic!("`{}` is not a candle setting", s.as_ref()))
+    })
+}
+
+/// `BodyLong` as `BODY_LONG`, the member name in C, Rust, Java and TypeScript.
+pub fn flag_name(setting: &str) -> String {
+    pascal_to_snake_case(setting).to_uppercase()
+}
+
 /// Whether `name` is a setting's `avgPeriod`, which every backend's setter keeps
 /// non-negative.
 pub fn is_avg_period(name: &str) -> bool {

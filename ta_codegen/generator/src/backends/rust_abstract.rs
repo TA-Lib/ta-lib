@@ -170,6 +170,12 @@ fn render_ordered(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>, order: &[
         let _ = writeln!(o, "    {:?},", f.attributes);
     }
     o.push_str("];\n\n");
+    let _ = writeln!(o, "/// [`FuncInfo::candle_settings`], indexed by [`FuncId`].");
+    let _ = writeln!(o, "static CANDLE_SETTINGS: [CandleSettingFlags; {n}] = [");
+    for f in &sorted {
+        let _ = writeln!(o, "    CandleSettingFlags({:#010x}),", f.candle_settings);
+    }
+    o.push_str("];\n\n");
     o.push_str(
         "/// All function metadata, indexed by [`FuncId`]. Link-time const, in `.rodata`.\n\
          ///\n\
@@ -1823,6 +1829,34 @@ flag_newtype!(
     /// close >= open, negative otherwise.
     PATTERN_COLOR = 0x0004_0000,
 });
+flag_newtype!(
+    /// The candle settings a function reads (C: the `TA_CANDLE_FLG_*` bits):
+    /// the bit of a setting is `1 <<` its
+    /// [`CandleSettingType`](crate::CandleSettingType).
+    CandleSettingFlags {
+    /// The function reads [`CandleSettingType::BodyLong`](crate::CandleSettingType::BodyLong).
+    BODY_LONG = 0x0000_0001,
+    /// The function reads [`CandleSettingType::BodyVeryLong`](crate::CandleSettingType::BodyVeryLong). No shipped function sets this.
+    BODY_VERY_LONG = 0x0000_0002,
+    /// The function reads [`CandleSettingType::BodyShort`](crate::CandleSettingType::BodyShort).
+    BODY_SHORT = 0x0000_0004,
+    /// The function reads [`CandleSettingType::BodyDoji`](crate::CandleSettingType::BodyDoji).
+    BODY_DOJI = 0x0000_0008,
+    /// The function reads [`CandleSettingType::ShadowLong`](crate::CandleSettingType::ShadowLong).
+    SHADOW_LONG = 0x0000_0010,
+    /// The function reads [`CandleSettingType::ShadowVeryLong`](crate::CandleSettingType::ShadowVeryLong).
+    SHADOW_VERY_LONG = 0x0000_0020,
+    /// The function reads [`CandleSettingType::ShadowShort`](crate::CandleSettingType::ShadowShort).
+    SHADOW_SHORT = 0x0000_0040,
+    /// The function reads [`CandleSettingType::ShadowVeryShort`](crate::CandleSettingType::ShadowVeryShort).
+    SHADOW_VERY_SHORT = 0x0000_0080,
+    /// The function reads [`CandleSettingType::Near`](crate::CandleSettingType::Near).
+    NEAR = 0x0000_0100,
+    /// The function reads [`CandleSettingType::Far`](crate::CandleSettingType::Far).
+    FAR = 0x0000_0200,
+    /// The function reads [`CandleSettingType::Equal`](crate::CandleSettingType::Equal).
+    EQUAL = 0x0000_0400,
+});
 
 /// A required input parameter.
 #[derive(Debug, Clone, Copy)]
@@ -1944,6 +1978,11 @@ impl FuncInfo {
     /// Ignore a key you do not know: a release may add one
     /// ([keys](https://ta-lib.org/spec/abstract/#attributes)).
     #[inline] pub fn attributes(&self) -> &'static str { ATTRIBUTES[self.id as usize] }
+    /// The candle settings the function reads
+    /// ([`CoreBuilder::candle_setting`](crate::CoreBuilder::candle_setting)); no
+    /// other one changes its lookback or its output. Empty when it reads none, as
+    /// some `CDL*` functions do.
+    #[inline] pub fn candle_settings(&self) -> CandleSettingFlags { CANDLE_SETTINGS[self.id as usize] }
 }
 
 "#;

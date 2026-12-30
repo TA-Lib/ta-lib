@@ -122,12 +122,13 @@ static const TA_OptInputParameterInfo *TA_WAVETREND_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION_ATTRIBUTES( WAVETREND,
-                         TA_GroupId_MomentumIndicators,
-                         "WaveTrend Oscillator",
-                         TA_FUNC_FLG_STREAM,
-                         "{\"outputs\":{\"outWT1\":{\"levels\":[-60,-53,53,60]}}}"
-                       );
+DEF_FUNCTION_EX( WAVETREND,
+                 TA_GroupId_MomentumIndicators,
+                 "WaveTrend Oscillator",
+                 TA_FUNC_FLG_STREAM,
+                 0,
+                 "{\"outputs\":{\"outWT1\":{\"levels\":[-60,-53,53,60]}}}"
+               );
 /* WAVETREND END */
 
 /* WCLPRICE BEGIN */
@@ -174,12 +175,13 @@ static const TA_OptInputParameterInfo *TA_WILLR_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION_ATTRIBUTES( WILLR,
-                         TA_GroupId_MomentumIndicators,
-                         "Williams' %R",
-                         TA_FUNC_FLG_STREAM,
-                         "{\"outputs\":{\"outReal\":{\"levels\":[-80,-20]}}}"
-                       );
+DEF_FUNCTION_EX( WILLR,
+                 TA_GroupId_MomentumIndicators,
+                 "Williams' %R",
+                 TA_FUNC_FLG_STREAM,
+                 0,
+                 "{\"outputs\":{\"outReal\":{\"levels\":[-80,-20]}}}"
+               );
 /* WILLR END */
 
 /* WMA BEGIN */

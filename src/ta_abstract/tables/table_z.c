@@ -142,12 +142,13 @@ static const TA_OptInputParameterInfo *TA_ZSCORE_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION_ATTRIBUTES( ZSCORE,
-                         TA_GroupId_Statistic,
-                         "Z-Score",
-                         TA_FUNC_FLG_STREAM,
-                         "{\"outputs\":{\"outReal\":{\"levels\":[-2,2]}}}"
-                       );
+DEF_FUNCTION_EX( ZSCORE,
+                 TA_GroupId_Statistic,
+                 "Z-Score",
+                 TA_FUNC_FLG_STREAM,
+                 0,
+                 "{\"outputs\":{\"outReal\":{\"levels\":[-2,2]}}}"
+               );
 /* ZSCORE END */
 
 /****************************************************************************

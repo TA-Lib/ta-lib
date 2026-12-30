@@ -137,3 +137,29 @@ export const OutputFlags = Object.freeze({
   PATTERN_COLOR: 0x00040000,
 } as const);
 
+/** The candle settings a function reads (`FuncInfo.candleSettings`). Values match C's `TA_CANDLE_FLG_*`: the bit of a setting is `1 <<` its `CandleSettingType`. */
+export const CandleSettingFlags = Object.freeze({
+  /** The function reads `CandleSettingType.BODY_LONG`. */
+  BODY_LONG: 0x00000001,
+  /** The function reads `CandleSettingType.BODY_VERY_LONG`. */
+  BODY_VERY_LONG: 0x00000002,
+  /** The function reads `CandleSettingType.BODY_SHORT`. */
+  BODY_SHORT: 0x00000004,
+  /** The function reads `CandleSettingType.BODY_DOJI`. */
+  BODY_DOJI: 0x00000008,
+  /** The function reads `CandleSettingType.SHADOW_LONG`. */
+  SHADOW_LONG: 0x00000010,
+  /** The function reads `CandleSettingType.SHADOW_VERY_LONG`. */
+  SHADOW_VERY_LONG: 0x00000020,
+  /** The function reads `CandleSettingType.SHADOW_SHORT`. */
+  SHADOW_SHORT: 0x00000040,
+  /** The function reads `CandleSettingType.SHADOW_VERY_SHORT`. */
+  SHADOW_VERY_SHORT: 0x00000080,
+  /** The function reads `CandleSettingType.NEAR`. */
+  NEAR: 0x00000100,
+  /** The function reads `CandleSettingType.FAR`. */
+  FAR: 0x00000200,
+  /** The function reads `CandleSettingType.EQUAL`. */
+  EQUAL: 0x00000400,
+} as const);
+

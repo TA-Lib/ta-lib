@@ -687,6 +687,10 @@ fn inject_flags(
 
     let mut block = String::from("## Properties\n\n");
     block.push_str(&stability_line(func, enums, all));
+    if func.is_candlestick() {
+        block.push_str("\n\n");
+        block.push_str(&candle_settings_line(func));
+    }
     // Markdown cannot express a table without a header row, so the cell is emitted empty
     // and the row it renders as is hidden via the `.flag-table` wrapper, which also
     // releases the theme's `overflow-x: auto` on tables so the first row's tooltip is not
@@ -709,6 +713,17 @@ fn inject_flags(
         }
         None => format!("{body}\n{block}"),
     }
+}
+
+/// The candle settings a pattern reads, for a reader deciding which to change.
+fn candle_settings_line(func: &FuncDef) -> String {
+    let read = crate::candle_settings::settings_read(func);
+    let names = if read.is_empty() {
+        "none".to_string()
+    } else {
+        read.iter().map(|s| format!("`{s}`")).collect::<Vec<_>>().join(", ")
+    };
+    format!("**[Candlestick Settings](/api/candle-settings/):** {names}")
 }
 
 /// The one-line numerical-stability statement: the state that applies, linked to its

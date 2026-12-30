@@ -406,6 +406,29 @@ TA_RetCode TA_GetFuncAttributes( const TA_FuncHandle *handle,
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_GetFuncCandleSettings( const TA_FuncHandle *handle,
+                                     TA_CandleSettingFlags *flags )
+{
+   const TA_FuncDef *funcDef;
+
+   if( !flags || !handle )
+   {
+      return TA_BAD_PARAM;
+   }
+
+   *flags = 0;
+
+   funcDef = (const TA_FuncDef *)handle;
+   if( funcDef->magicNumber != TA_FUNC_DEF_MAGIC_NB )
+   {
+      return TA_INVALID_HANDLE;
+   }
+
+   *flags = funcDef->candleSettings;
+
+   return TA_SUCCESS;
+}
+
 TA_RetCode TA_GetInputParameterInfo( const TA_FuncHandle *handle,
                                      unsigned int paramIndex,
                                      const TA_InputParameterInfo **info )

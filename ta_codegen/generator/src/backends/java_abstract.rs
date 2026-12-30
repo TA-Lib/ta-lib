@@ -55,7 +55,7 @@ fn emit_handlers() -> String {
         if (f == null) return "{\"retCode\":2}";
         return "{\"name\":" + absStr(f.name()) + ",\"group\":" + absStr(f.group())
              + ",\"hint\":" + absStr(f.hint())
-             + ",\"flags\":" + f.flags() + ",\"nbInput\":" + f.inputs().size()
+             + ",\"flags\":" + f.flags() + ",\"candleSettings\":" + f.candleSettings() + ",\"nbInput\":" + f.inputs().size()
              + ",\"nbOptInput\":" + f.optInputs().size() + ",\"nbOutput\":" + f.outputs().size() + "}";
     }
 

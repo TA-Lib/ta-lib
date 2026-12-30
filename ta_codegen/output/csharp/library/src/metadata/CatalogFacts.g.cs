@@ -27,12 +27,13 @@ internal static class CatalogFacts
     internal const uint AllInputFlags = 0x0000071FU;
     internal const uint AllOptInputFlags = 0x00100000U;
     internal const uint AllOutputFlags = 0x0007DFFDU;
+    internal const uint AllCandleSettingFlags = 0x000007FDU;
 
     /* Flag members no shipped function sets. Pinned rather than deleted:
       these are the C vocabulary, and the day a definition starts using
       one this list is what tells you, instead of the fact changing
       quietly under consumers. */
-    internal const int DeadFlagCount = 8;
+    internal const int DeadFlagCount = 9;
     internal static readonly string[] DeadFlags =
     [
         "FuncFlags.VolumeUsed",
@@ -43,5 +44,6 @@ internal static class CatalogFacts
         "OptInputFlags.Advanced",
         "OutputFlags.DotLine",
         "OutputFlags.Nullable",
+        "CandleSettingFlags.BodyVeryLong",
     ];
 }

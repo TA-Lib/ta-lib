@@ -419,10 +419,11 @@ public static class MetadataTest
 
     private static void FlagsAreExact()
     {
-        uint func = 0, input = 0, opt = 0, output = 0;
+        uint func = 0, input = 0, opt = 0, output = 0, candle = 0;
         foreach (FuncInfo f in FunctionCatalog.Default)
         {
             func |= (uint)f.Flags;
+            candle |= (uint)f.CandleSettings;
             foreach (InputInfo i in f.Inputs)
             {
                 input |= (uint)i.Flags;
@@ -448,6 +449,8 @@ public static class MetadataTest
             $"optional-parameter flags OR to 0x{CatalogFacts.AllOptInputFlags:X8} (got 0x{opt:X8})");
         Check(output == CatalogFacts.AllOutputFlags,
             $"output flags OR to 0x{CatalogFacts.AllOutputFlags:X8} (got 0x{output:X8})");
+        Check(candle == CatalogFacts.AllCandleSettingFlags,
+            $"candle settings OR to 0x{CatalogFacts.AllCandleSettingFlags:X8} (got 0x{candle:X8})");
 
         // The dead set is pinned, so the day a definition starts using one of
         // these the change is announced rather than absorbed.

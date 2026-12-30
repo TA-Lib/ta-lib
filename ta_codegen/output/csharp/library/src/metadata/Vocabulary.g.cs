@@ -260,6 +260,47 @@ public enum OutputFlags : uint
     Nullable = 0x00002000,
 }
 
+/// <summary>The candle settings a function reads, <see cref="FuncInfo.CandleSettings"/>. Values match C's <c>TA_CANDLE_FLG_*</c>: the bit of a setting is 1 shifted left by its <see cref="CandleSettingType"/>.</summary>
+[Flags]
+public enum CandleSettingFlags : uint
+{
+    /// <summary>No flags.</summary>
+    None = 0,
+
+    /// <summary>The function reads <see cref="CandleSettingType.BodyLong"/>.</summary>
+    BodyLong = 0x00000001,
+
+    /// <summary>The function reads <see cref="CandleSettingType.BodyVeryLong"/>. No shipped function sets this bit.</summary>
+    BodyVeryLong = 0x00000002,
+
+    /// <summary>The function reads <see cref="CandleSettingType.BodyShort"/>.</summary>
+    BodyShort = 0x00000004,
+
+    /// <summary>The function reads <see cref="CandleSettingType.BodyDoji"/>.</summary>
+    BodyDoji = 0x00000008,
+
+    /// <summary>The function reads <see cref="CandleSettingType.ShadowLong"/>.</summary>
+    ShadowLong = 0x00000010,
+
+    /// <summary>The function reads <see cref="CandleSettingType.ShadowVeryLong"/>.</summary>
+    ShadowVeryLong = 0x00000020,
+
+    /// <summary>The function reads <see cref="CandleSettingType.ShadowShort"/>.</summary>
+    ShadowShort = 0x00000040,
+
+    /// <summary>The function reads <see cref="CandleSettingType.ShadowVeryShort"/>.</summary>
+    ShadowVeryShort = 0x00000080,
+
+    /// <summary>The function reads <see cref="CandleSettingType.Near"/>.</summary>
+    Near = 0x00000100,
+
+    /// <summary>The function reads <see cref="CandleSettingType.Far"/>.</summary>
+    Far = 0x00000200,
+
+    /// <summary>The function reads <see cref="CandleSettingType.Equal"/>.</summary>
+    Equal = 0x00000400,
+}
+
 /// <summary>What a required input carries. Mirrors C's <c>TA_InputParameterType</c>.</summary>
 public enum InputKind
 {

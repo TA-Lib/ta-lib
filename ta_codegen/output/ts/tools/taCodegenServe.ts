@@ -636,7 +636,7 @@ function absFuncInfo(p: Params): string {
   const f = absLookup(p);
   if (f === undefined) return '{"retCode":2}';
   return `{"name":${JSON.stringify(f.name)},"group":${JSON.stringify(f.group)},"hint":${JSON.stringify(f.hint)}`
-    + `,"flags":${f.flags >>> 0},"nbInput":${f.inputs.length},"nbOptInput":${f.optInputs.length}`
+    + `,"flags":${f.flags >>> 0},"candleSettings":${f.candleSettings},"nbInput":${f.inputs.length},"nbOptInput":${f.optInputs.length}`
     + `,"nbOutput":${f.outputs.length}}`;
 }
 

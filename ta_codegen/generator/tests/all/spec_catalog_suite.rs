@@ -124,6 +124,14 @@ fn the_spec_flag_catalog_is_complete() {
             csharp: "OutputFlags",
             used: or(&|r| r.outputs.iter().fold(0, |a, o| a | o.flags)),
         },
+        Family {
+            c_prefix: "TA_CANDLE_FLG_",
+            except: None,
+            rust: "CandleSettingFlags",
+            java: "CandleSettingFlags",
+            csharp: "CandleSettingFlags",
+            used: or(&|r| r.candle_settings),
+        },
     ];
 
     let header = read("include/ta_abstract.h");

@@ -302,3 +302,36 @@ const (
 	// when close >= open, negative otherwise.
 	OutPatternColor OutputFlags = 0x00040000
 )
+
+// CandleSettingFlags are the candle settings a function reads, [FuncInfo.CandleSettings]. The
+// values are C's TA_CANDLE_FLG_*: the bit of a setting is 1 << its [talib.CandleSettingType].
+type CandleSettingFlags uint32
+
+// The CandleSettingFlags bits.
+const (
+	// CandleBodyLong: the function reads [talib.CandleSettingTypeBodyLong].
+	CandleBodyLong CandleSettingFlags = 0x00000001
+	// CandleBodyVeryLong: the function reads
+	// [talib.CandleSettingTypeBodyVeryLong].
+	CandleBodyVeryLong CandleSettingFlags = 0x00000002
+	// CandleBodyShort: the function reads [talib.CandleSettingTypeBodyShort].
+	CandleBodyShort CandleSettingFlags = 0x00000004
+	// CandleBodyDoji: the function reads [talib.CandleSettingTypeBodyDoji].
+	CandleBodyDoji CandleSettingFlags = 0x00000008
+	// CandleShadowLong: the function reads [talib.CandleSettingTypeShadowLong].
+	CandleShadowLong CandleSettingFlags = 0x00000010
+	// CandleShadowVeryLong: the function reads
+	// [talib.CandleSettingTypeShadowVeryLong].
+	CandleShadowVeryLong CandleSettingFlags = 0x00000020
+	// CandleShadowShort: the function reads [talib.CandleSettingTypeShadowShort].
+	CandleShadowShort CandleSettingFlags = 0x00000040
+	// CandleShadowVeryShort: the function reads
+	// [talib.CandleSettingTypeShadowVeryShort].
+	CandleShadowVeryShort CandleSettingFlags = 0x00000080
+	// CandleNear: the function reads [talib.CandleSettingTypeNear].
+	CandleNear CandleSettingFlags = 0x00000100
+	// CandleFar: the function reads [talib.CandleSettingTypeFar].
+	CandleFar CandleSettingFlags = 0x00000200
+	// CandleEqual: the function reads [talib.CandleSettingTypeEqual].
+	CandleEqual CandleSettingFlags = 0x00000400
+)

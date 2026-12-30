@@ -49,6 +49,7 @@ fn write_function(out: &mut String, func: &FuncDef) {
     let _ = writeln!(out, "\t\t<GroupId>{}</GroupId>", func.group);
 
     write_func_flags(out, &func.flags);
+    write_candle_settings(out, func);
     let attributes = super::ta_abstract_c::attributes_json(func);
     if attributes != crate::attributes::EMPTY {
         let _ = writeln!(out, "\t\t<Attributes><![CDATA[{attributes}]]></Attributes>");
@@ -97,6 +98,18 @@ fn write_func_flags(out: &mut String, flags: &[String]) {
         let _ = writeln!(out, "\t\t\t<Flag>{name}</Flag>");
     }
     out.push_str("\t\t</Flags>\n");
+}
+
+fn write_candle_settings(out: &mut String, func: &FuncDef) {
+    let settings = crate::candle_settings::settings_read(func);
+    if settings.is_empty() {
+        return;
+    }
+    out.push_str("\t\t<CandleSettings>\n");
+    for s in &settings {
+        let _ = writeln!(out, "\t\t\t<CandleSetting>{s}</CandleSetting>");
+    }
+    out.push_str("\t\t</CandleSettings>\n");
 }
 
 // --- Required inputs ---

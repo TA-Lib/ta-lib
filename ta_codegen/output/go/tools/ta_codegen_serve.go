@@ -528,7 +528,8 @@ func absFuncInfo(p params) string {
 		return absNotFound
 	}
 	return `{"name":` + jstr(f.Name()) + `,"group":` + jstr(f.Group().String()) + `,"hint":` + jstr(f.Hint()) +
-		`,"flags":` + strconv.FormatUint(uint64(f.Flags()), 10) + `,"nbInput":` + strconv.Itoa(len(f.Inputs())) +
+		`,"flags":` + strconv.FormatUint(uint64(f.Flags()), 10) +
+		`,"candleSettings":` + strconv.FormatUint(uint64(f.CandleSettings()), 10) + `,"nbInput":` + strconv.Itoa(len(f.Inputs())) +
 		`,"nbOptInput":` + strconv.Itoa(len(f.OptInputs())) + `,"nbOutput":` + strconv.Itoa(len(f.Outputs())) + `}`
 }
 

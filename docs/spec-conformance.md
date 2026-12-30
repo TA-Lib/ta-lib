@@ -270,6 +270,8 @@ What enters a lookback, in C, in a bare run:
   every function at its default parameters: another range type and factor on
   every candle setting moves no lookback; seven more bars on every averaging
   period move a candlestick lookback by seven or not at all, and no other;
+  each averaging period raised alone moves a candlestick lookback exactly
+  when `TA_GetFuncCandleSettings` has the setting's bit;
   all three candle components plus an unstable period move no display shift;
   with every
   unstable period, then every averaging period, at `TA_INDEX_MAX` the lookback

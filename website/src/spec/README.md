@@ -106,8 +106,9 @@ What each flag means: [flags](/spec/abstract/#flags).
 | an input | `TA_IN_` | `InputFlags` |
 | an optional parameter | `TA_OPTIN_` | `OptInputFlags` |
 | an output | `TA_OUT_` | `OutputFlags` |
+| a function's [candle settings](/spec/abstract/#flags-candle) | `TA_CANDLE_FLG_` | `CandleSettingFlags` |
 
-Members are upper case in Rust, Java and TypeScript, UpperCamel in C#, and UpperCamel constants of package `abstract` in Go, prefixed `Func`, `In`, `Opt` and `Out` (`abstract.FuncStream`), and can use other words than C's (`FuncFlags.STREAMING` in Java and TypeScript is `TA_FUNC_FLG_STREAM`): match a member to its C name by its bit value ([rA7](/spec/abstract/#ra7)). Each C# flag enum also has `None`: no flag set. C# and Go name one price component, where a method takes or lists one, with `PriceComponents`, whose values are its `TA_IN_PRICE_` bits.
+Members are upper case in Rust, Java and TypeScript, UpperCamel in C#, and UpperCamel constants of package `abstract` in Go, prefixed `Func`, `In`, `Opt`, `Out` and `Candle` (`abstract.FuncStream`), and can use other words than C's (`FuncFlags.STREAMING` in Java and TypeScript is `TA_FUNC_FLG_STREAM`): match a member to its C name by its bit value ([rA7](/spec/abstract/#ra7)). Each C# flag enum also has `None`: no flag set. C# and Go name one price component, where a method takes or lists one, with `PriceComponents`, whose values are its `TA_IN_PRICE_` bits.
 
 ## How a failure reaches the caller {#failures}
 

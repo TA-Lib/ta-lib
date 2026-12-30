@@ -21,6 +21,7 @@ type FuncInfo struct {
 	optInputs    []OptInputInfo
 	outputs      []OutputInfo
 	attributes   string
+	candles      CandleSettingFlags
 	lookback     func(*talib.Core, *ParamHolder) (int, error)
 	displayShift func(*talib.Core, *ParamHolder, int) (int, error)
 	call         func(*talib.Core, *ParamHolder, int, int) (talib.OutRange, error)
@@ -81,6 +82,11 @@ func (f FuncInfo) Outputs() []OutputInfo {
 // TA_GetFuncAttributes. Ignore a key you do not know, since a release may add
 // one: https://ta-lib.org/spec/abstract/#attributes.
 func (f FuncInfo) Attributes() string { return f.attributes }
+
+// CandleSettings returns the candle settings the function reads:
+// [talib.Core.SetCandleSetting] on any other changes neither its lookback nor
+// its output. It is 0 when the function reads none, as some CDL* functions do.
+func (f FuncInfo) CandleSettings() CandleSettingFlags { return f.candles }
 
 // String returns the function's name.
 func (f FuncInfo) String() string { return f.name }

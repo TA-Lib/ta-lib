@@ -250,13 +250,8 @@ pub fn all_abstract_rows() -> Vec<ta_codegen_lib::backends::abstract_rows::FuncR
 }
 
 pub fn abstract_rows_of(names: &[String]) -> Vec<ta_codegen_lib::backends::abstract_rows::FuncRow> {
-    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ta_codegen/input");
-    let enums = parser::enums::load_enums(&base.join("enums.yaml"));
-    let funcs: Vec<ir::FuncDef> = names
-        .iter()
-        .map(|n| parser::yaml::parse_yaml(&base.join(format!("{n}/{n}.yaml"))))
-        .collect();
-    backends::abstract_rows::rows(&funcs, &enums)
+    let funcs: Vec<ir::FuncDef> = names.iter().map(|n| load_indicator(n).0).collect();
+    backends::abstract_rows::rows(&funcs, &load_enums())
 }
 
 // ---------------------------------------------------------------------------

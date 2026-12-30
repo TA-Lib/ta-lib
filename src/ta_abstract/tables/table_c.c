@@ -30,12 +30,13 @@ static const TA_OptInputParameterInfo *TA_CCI_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION_ATTRIBUTES( CCI,
-                         TA_GroupId_MomentumIndicators,
-                         "Commodity Channel Index",
-                         TA_FUNC_FLG_STREAM,
-                         "{\"outputs\":{\"outReal\":{\"levels\":[-100,100]}}}"
-                       );
+DEF_FUNCTION_EX( CCI,
+                 TA_GroupId_MomentumIndicators,
+                 "Commodity Channel Index",
+                 TA_FUNC_FLG_STREAM,
+                 0,
+                 "{\"outputs\":{\"outReal\":{\"levels\":[-100,100]}}}"
+               );
 /* CCI END */
 
 /* CDL2CROWS BEGIN */
@@ -57,11 +58,13 @@ static const TA_OutputParameterInfo   *TA_CDL2CROWS_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDL2CROWS_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDL2CROWS,
-              TA_GroupId_PatternRecognition,
-              "Two Crows",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDL2CROWS,
+                 TA_GroupId_PatternRecognition,
+                 "Two Crows",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG,
+                 "{}"
+               );
 /* CDL2CROWS END */
 
 /* CDL3BLACKCROWS BEGIN */
@@ -83,11 +86,13 @@ static const TA_OutputParameterInfo   *TA_CDL3BLACKCROWS_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDL3BLACKCROWS_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDL3BLACKCROWS,
-              TA_GroupId_PatternRecognition,
-              "Three Black Crows",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDL3BLACKCROWS,
+                 TA_GroupId_PatternRecognition,
+                 "Three Black Crows",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_SHADOW_VERY_SHORT,
+                 "{}"
+               );
 /* CDL3BLACKCROWS END */
 
 /* CDL3INSIDE BEGIN */
@@ -109,11 +114,13 @@ static const TA_OutputParameterInfo   *TA_CDL3INSIDE_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDL3INSIDE_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDL3INSIDE,
-              TA_GroupId_PatternRecognition,
-              "Three Inside Up/Down",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDL3INSIDE,
+                 TA_GroupId_PatternRecognition,
+                 "Three Inside Up/Down",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_BODY_SHORT,
+                 "{}"
+               );
 /* CDL3INSIDE END */
 
 /* CDL3LINESTRIKE BEGIN */
@@ -135,11 +142,13 @@ static const TA_OutputParameterInfo   *TA_CDL3LINESTRIKE_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDL3LINESTRIKE_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDL3LINESTRIKE,
-              TA_GroupId_PatternRecognition,
-              "Three-Line Strike",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDL3LINESTRIKE,
+                 TA_GroupId_PatternRecognition,
+                 "Three-Line Strike",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_NEAR,
+                 "{}"
+               );
 /* CDL3LINESTRIKE END */
 
 /* CDL3OUTSIDE BEGIN */
@@ -187,11 +196,13 @@ static const TA_OutputParameterInfo   *TA_CDL3STARSINSOUTH_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDL3STARSINSOUTH_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDL3STARSINSOUTH,
-              TA_GroupId_PatternRecognition,
-              "Three Stars In The South",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDL3STARSINSOUTH,
+                 TA_GroupId_PatternRecognition,
+                 "Three Stars In The South",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_BODY_SHORT | TA_CANDLE_FLG_SHADOW_LONG | TA_CANDLE_FLG_SHADOW_VERY_SHORT,
+                 "{}"
+               );
 /* CDL3STARSINSOUTH END */
 
 /* CDL3WHITESOLDIERS BEGIN */
@@ -213,11 +224,13 @@ static const TA_OutputParameterInfo   *TA_CDL3WHITESOLDIERS_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDL3WHITESOLDIERS_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDL3WHITESOLDIERS,
-              TA_GroupId_PatternRecognition,
-              "Three Advancing White Soldiers",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDL3WHITESOLDIERS,
+                 TA_GroupId_PatternRecognition,
+                 "Three Advancing White Soldiers",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_SHORT | TA_CANDLE_FLG_SHADOW_VERY_SHORT | TA_CANDLE_FLG_NEAR | TA_CANDLE_FLG_FAR,
+                 "{}"
+               );
 /* CDL3WHITESOLDIERS END */
 
 /* CDLABANDONEDBABY BEGIN */
@@ -241,11 +254,13 @@ static const TA_OptInputParameterInfo *TA_CDLABANDONEDBABY_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION( CDLABANDONEDBABY,
-              TA_GroupId_PatternRecognition,
-              "Abandoned Baby",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLABANDONEDBABY,
+                 TA_GroupId_PatternRecognition,
+                 "Abandoned Baby",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_BODY_SHORT | TA_CANDLE_FLG_BODY_DOJI,
+                 "{}"
+               );
 /* CDLABANDONEDBABY END */
 
 /* CDLADVANCEBLOCK BEGIN */
@@ -267,11 +282,13 @@ static const TA_OutputParameterInfo   *TA_CDLADVANCEBLOCK_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLADVANCEBLOCK_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLADVANCEBLOCK,
-              TA_GroupId_PatternRecognition,
-              "Advance Block",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLADVANCEBLOCK,
+                 TA_GroupId_PatternRecognition,
+                 "Advance Block",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_SHADOW_LONG | TA_CANDLE_FLG_SHADOW_SHORT | TA_CANDLE_FLG_NEAR | TA_CANDLE_FLG_FAR,
+                 "{}"
+               );
 /* CDLADVANCEBLOCK END */
 
 /* CDLBELTHOLD BEGIN */
@@ -293,11 +310,13 @@ static const TA_OutputParameterInfo   *TA_CDLBELTHOLD_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLBELTHOLD_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLBELTHOLD,
-              TA_GroupId_PatternRecognition,
-              "Belt-hold",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLBELTHOLD,
+                 TA_GroupId_PatternRecognition,
+                 "Belt-hold",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_SHADOW_VERY_SHORT,
+                 "{}"
+               );
 /* CDLBELTHOLD END */
 
 /* CDLBREAKAWAY BEGIN */
@@ -319,11 +338,13 @@ static const TA_OutputParameterInfo   *TA_CDLBREAKAWAY_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLBREAKAWAY_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLBREAKAWAY,
-              TA_GroupId_PatternRecognition,
-              "Breakaway",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLBREAKAWAY,
+                 TA_GroupId_PatternRecognition,
+                 "Breakaway",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG,
+                 "{}"
+               );
 /* CDLBREAKAWAY END */
 
 /* CDLCLOSINGMARUBOZU BEGIN */
@@ -345,11 +366,13 @@ static const TA_OutputParameterInfo   *TA_CDLCLOSINGMARUBOZU_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLCLOSINGMARUBOZU_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLCLOSINGMARUBOZU,
-              TA_GroupId_PatternRecognition,
-              "Closing Marubozu",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLCLOSINGMARUBOZU,
+                 TA_GroupId_PatternRecognition,
+                 "Closing Marubozu",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_SHADOW_VERY_SHORT,
+                 "{}"
+               );
 /* CDLCLOSINGMARUBOZU END */
 
 /* CDLCONCEALBABYSWALL BEGIN */
@@ -371,11 +394,13 @@ static const TA_OutputParameterInfo   *TA_CDLCONCEALBABYSWALL_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLCONCEALBABYSWALL_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLCONCEALBABYSWALL,
-              TA_GroupId_PatternRecognition,
-              "Concealing Baby Swallow",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLCONCEALBABYSWALL,
+                 TA_GroupId_PatternRecognition,
+                 "Concealing Baby Swallow",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_SHADOW_VERY_SHORT,
+                 "{}"
+               );
 /* CDLCONCEALBABYSWALL END */
 
 /* CDLCOUNTERATTACK BEGIN */
@@ -397,11 +422,13 @@ static const TA_OutputParameterInfo   *TA_CDLCOUNTERATTACK_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLCOUNTERATTACK_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLCOUNTERATTACK,
-              TA_GroupId_PatternRecognition,
-              "Counterattack",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLCOUNTERATTACK,
+                 TA_GroupId_PatternRecognition,
+                 "Counterattack",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_EQUAL,
+                 "{}"
+               );
 /* CDLCOUNTERATTACK END */
 
 /* CDLDARKCLOUDCOVER BEGIN */
@@ -425,11 +452,13 @@ static const TA_OptInputParameterInfo *TA_CDLDARKCLOUDCOVER_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION( CDLDARKCLOUDCOVER,
-              TA_GroupId_PatternRecognition,
-              "Dark Cloud Cover",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLDARKCLOUDCOVER,
+                 TA_GroupId_PatternRecognition,
+                 "Dark Cloud Cover",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG,
+                 "{}"
+               );
 /* CDLDARKCLOUDCOVER END */
 
 /* CDLDOJI BEGIN */
@@ -451,11 +480,13 @@ static const TA_OutputParameterInfo   *TA_CDLDOJI_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLDOJI_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLDOJI,
-              TA_GroupId_PatternRecognition,
-              "Doji",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLDOJI,
+                 TA_GroupId_PatternRecognition,
+                 "Doji",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_DOJI,
+                 "{}"
+               );
 /* CDLDOJI END */
 
 /* CDLDOJISTAR BEGIN */
@@ -477,11 +508,13 @@ static const TA_OutputParameterInfo   *TA_CDLDOJISTAR_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLDOJISTAR_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLDOJISTAR,
-              TA_GroupId_PatternRecognition,
-              "Doji Star",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLDOJISTAR,
+                 TA_GroupId_PatternRecognition,
+                 "Doji Star",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_BODY_DOJI,
+                 "{}"
+               );
 /* CDLDOJISTAR END */
 
 /* CDLDRAGONFLYDOJI BEGIN */
@@ -503,11 +536,13 @@ static const TA_OutputParameterInfo   *TA_CDLDRAGONFLYDOJI_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLDRAGONFLYDOJI_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLDRAGONFLYDOJI,
-              TA_GroupId_PatternRecognition,
-              "Dragonfly Doji",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLDRAGONFLYDOJI,
+                 TA_GroupId_PatternRecognition,
+                 "Dragonfly Doji",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_DOJI | TA_CANDLE_FLG_SHADOW_VERY_SHORT,
+                 "{}"
+               );
 /* CDLDRAGONFLYDOJI END */
 
 /* CDLENGULFING BEGIN */
@@ -557,11 +592,13 @@ static const TA_OptInputParameterInfo *TA_CDLEVENINGDOJISTAR_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION( CDLEVENINGDOJISTAR,
-              TA_GroupId_PatternRecognition,
-              "Evening Doji Star",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLEVENINGDOJISTAR,
+                 TA_GroupId_PatternRecognition,
+                 "Evening Doji Star",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_BODY_SHORT | TA_CANDLE_FLG_BODY_DOJI,
+                 "{}"
+               );
 /* CDLEVENINGDOJISTAR END */
 
 /* CDLEVENINGSTAR BEGIN */
@@ -585,11 +622,13 @@ static const TA_OptInputParameterInfo *TA_CDLEVENINGSTAR_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION( CDLEVENINGSTAR,
-              TA_GroupId_PatternRecognition,
-              "Evening Star",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLEVENINGSTAR,
+                 TA_GroupId_PatternRecognition,
+                 "Evening Star",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_BODY_SHORT,
+                 "{}"
+               );
 /* CDLEVENINGSTAR END */
 
 /* CDLGAPSIDESIDEWHITE BEGIN */
@@ -611,11 +650,13 @@ static const TA_OutputParameterInfo   *TA_CDLGAPSIDESIDEWHITE_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLGAPSIDESIDEWHITE_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLGAPSIDESIDEWHITE,
-              TA_GroupId_PatternRecognition,
-              "Up/Down-gap side-by-side white lines",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLGAPSIDESIDEWHITE,
+                 TA_GroupId_PatternRecognition,
+                 "Up/Down-gap side-by-side white lines",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_NEAR | TA_CANDLE_FLG_EQUAL,
+                 "{}"
+               );
 /* CDLGAPSIDESIDEWHITE END */
 
 /* CDLGRAVESTONEDOJI BEGIN */
@@ -637,11 +678,13 @@ static const TA_OutputParameterInfo   *TA_CDLGRAVESTONEDOJI_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLGRAVESTONEDOJI_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLGRAVESTONEDOJI,
-              TA_GroupId_PatternRecognition,
-              "Gravestone Doji",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLGRAVESTONEDOJI,
+                 TA_GroupId_PatternRecognition,
+                 "Gravestone Doji",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_DOJI | TA_CANDLE_FLG_SHADOW_VERY_SHORT,
+                 "{}"
+               );
 /* CDLGRAVESTONEDOJI END */
 
 /* CDLHAMMER BEGIN */
@@ -663,11 +706,13 @@ static const TA_OutputParameterInfo   *TA_CDLHAMMER_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLHAMMER_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLHAMMER,
-              TA_GroupId_PatternRecognition,
-              "Hammer",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLHAMMER,
+                 TA_GroupId_PatternRecognition,
+                 "Hammer",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_SHORT | TA_CANDLE_FLG_SHADOW_LONG | TA_CANDLE_FLG_SHADOW_VERY_SHORT | TA_CANDLE_FLG_NEAR,
+                 "{}"
+               );
 /* CDLHAMMER END */
 
 /* CDLHANGINGMAN BEGIN */
@@ -689,11 +734,13 @@ static const TA_OutputParameterInfo   *TA_CDLHANGINGMAN_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLHANGINGMAN_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLHANGINGMAN,
-              TA_GroupId_PatternRecognition,
-              "Hanging Man",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLHANGINGMAN,
+                 TA_GroupId_PatternRecognition,
+                 "Hanging Man",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_SHORT | TA_CANDLE_FLG_SHADOW_LONG | TA_CANDLE_FLG_SHADOW_VERY_SHORT | TA_CANDLE_FLG_NEAR,
+                 "{}"
+               );
 /* CDLHANGINGMAN END */
 
 /* CDLHARAMI BEGIN */
@@ -715,11 +762,13 @@ static const TA_OutputParameterInfo   *TA_CDLHARAMI_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLHARAMI_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLHARAMI,
-              TA_GroupId_PatternRecognition,
-              "Harami Pattern",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLHARAMI,
+                 TA_GroupId_PatternRecognition,
+                 "Harami Pattern",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_BODY_SHORT,
+                 "{}"
+               );
 /* CDLHARAMI END */
 
 /* CDLHARAMICROSS BEGIN */
@@ -741,11 +790,13 @@ static const TA_OutputParameterInfo   *TA_CDLHARAMICROSS_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLHARAMICROSS_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLHARAMICROSS,
-              TA_GroupId_PatternRecognition,
-              "Harami Cross Pattern",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLHARAMICROSS,
+                 TA_GroupId_PatternRecognition,
+                 "Harami Cross Pattern",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_BODY_DOJI,
+                 "{}"
+               );
 /* CDLHARAMICROSS END */
 
 /* CDLHIGHWAVE BEGIN */
@@ -767,11 +818,13 @@ static const TA_OutputParameterInfo   *TA_CDLHIGHWAVE_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLHIGHWAVE_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLHIGHWAVE,
-              TA_GroupId_PatternRecognition,
-              "High-Wave Candle",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLHIGHWAVE,
+                 TA_GroupId_PatternRecognition,
+                 "High-Wave Candle",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_SHORT | TA_CANDLE_FLG_SHADOW_VERY_LONG,
+                 "{}"
+               );
 /* CDLHIGHWAVE END */
 
 /* CDLHIKKAKE BEGIN */
@@ -819,11 +872,13 @@ static const TA_OutputParameterInfo   *TA_CDLHIKKAKEMOD_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLHIKKAKEMOD_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLHIKKAKEMOD,
-              TA_GroupId_PatternRecognition,
-              "Modified Hikkake Pattern",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLHIKKAKEMOD,
+                 TA_GroupId_PatternRecognition,
+                 "Modified Hikkake Pattern",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_NEAR,
+                 "{}"
+               );
 /* CDLHIKKAKEMOD END */
 
 /* CDLHOMINGPIGEON BEGIN */
@@ -845,11 +900,13 @@ static const TA_OutputParameterInfo   *TA_CDLHOMINGPIGEON_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLHOMINGPIGEON_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLHOMINGPIGEON,
-              TA_GroupId_PatternRecognition,
-              "Homing Pigeon",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLHOMINGPIGEON,
+                 TA_GroupId_PatternRecognition,
+                 "Homing Pigeon",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_BODY_SHORT,
+                 "{}"
+               );
 /* CDLHOMINGPIGEON END */
 
 /* CDLIDENTICAL3CROWS BEGIN */
@@ -871,11 +928,13 @@ static const TA_OutputParameterInfo   *TA_CDLIDENTICAL3CROWS_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLIDENTICAL3CROWS_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLIDENTICAL3CROWS,
-              TA_GroupId_PatternRecognition,
-              "Identical Three Crows",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLIDENTICAL3CROWS,
+                 TA_GroupId_PatternRecognition,
+                 "Identical Three Crows",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_SHADOW_VERY_SHORT | TA_CANDLE_FLG_EQUAL,
+                 "{}"
+               );
 /* CDLIDENTICAL3CROWS END */
 
 /* CDLINNECK BEGIN */
@@ -897,11 +956,13 @@ static const TA_OutputParameterInfo   *TA_CDLINNECK_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLINNECK_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLINNECK,
-              TA_GroupId_PatternRecognition,
-              "In-Neck Pattern",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLINNECK,
+                 TA_GroupId_PatternRecognition,
+                 "In-Neck Pattern",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_EQUAL,
+                 "{}"
+               );
 /* CDLINNECK END */
 
 /* CDLINVERTEDHAMMER BEGIN */
@@ -923,11 +984,13 @@ static const TA_OutputParameterInfo   *TA_CDLINVERTEDHAMMER_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLINVERTEDHAMMER_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLINVERTEDHAMMER,
-              TA_GroupId_PatternRecognition,
-              "Inverted Hammer",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLINVERTEDHAMMER,
+                 TA_GroupId_PatternRecognition,
+                 "Inverted Hammer",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_SHORT | TA_CANDLE_FLG_SHADOW_LONG | TA_CANDLE_FLG_SHADOW_VERY_SHORT,
+                 "{}"
+               );
 /* CDLINVERTEDHAMMER END */
 
 /* CDLKICKING BEGIN */
@@ -949,11 +1012,13 @@ static const TA_OutputParameterInfo   *TA_CDLKICKING_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLKICKING_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLKICKING,
-              TA_GroupId_PatternRecognition,
-              "Kicking",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLKICKING,
+                 TA_GroupId_PatternRecognition,
+                 "Kicking",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_SHADOW_VERY_SHORT,
+                 "{}"
+               );
 /* CDLKICKING END */
 
 /* CDLKICKINGBYLENGTH BEGIN */
@@ -975,11 +1040,13 @@ static const TA_OutputParameterInfo   *TA_CDLKICKINGBYLENGTH_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLKICKINGBYLENGTH_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLKICKINGBYLENGTH,
-              TA_GroupId_PatternRecognition,
-              "Kicking - bull/bear determined by the longer marubozu",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLKICKINGBYLENGTH,
+                 TA_GroupId_PatternRecognition,
+                 "Kicking - bull/bear determined by the longer marubozu",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_SHADOW_VERY_SHORT,
+                 "{}"
+               );
 /* CDLKICKINGBYLENGTH END */
 
 /* CDLLADDERBOTTOM BEGIN */
@@ -1001,11 +1068,13 @@ static const TA_OutputParameterInfo   *TA_CDLLADDERBOTTOM_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLLADDERBOTTOM_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLLADDERBOTTOM,
-              TA_GroupId_PatternRecognition,
-              "Ladder Bottom",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLLADDERBOTTOM,
+                 TA_GroupId_PatternRecognition,
+                 "Ladder Bottom",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_SHADOW_VERY_SHORT,
+                 "{}"
+               );
 /* CDLLADDERBOTTOM END */
 
 /* CDLLONGLEGGEDDOJI BEGIN */
@@ -1027,11 +1096,13 @@ static const TA_OutputParameterInfo   *TA_CDLLONGLEGGEDDOJI_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLLONGLEGGEDDOJI_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLLONGLEGGEDDOJI,
-              TA_GroupId_PatternRecognition,
-              "Long Legged Doji",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLLONGLEGGEDDOJI,
+                 TA_GroupId_PatternRecognition,
+                 "Long Legged Doji",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_DOJI | TA_CANDLE_FLG_SHADOW_LONG,
+                 "{}"
+               );
 /* CDLLONGLEGGEDDOJI END */
 
 /* CDLLONGLINE BEGIN */
@@ -1053,11 +1124,13 @@ static const TA_OutputParameterInfo   *TA_CDLLONGLINE_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLLONGLINE_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLLONGLINE,
-              TA_GroupId_PatternRecognition,
-              "Long Line Candle",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLLONGLINE,
+                 TA_GroupId_PatternRecognition,
+                 "Long Line Candle",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_SHADOW_SHORT,
+                 "{}"
+               );
 /* CDLLONGLINE END */
 
 /* CDLMARUBOZU BEGIN */
@@ -1079,11 +1152,13 @@ static const TA_OutputParameterInfo   *TA_CDLMARUBOZU_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLMARUBOZU_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLMARUBOZU,
-              TA_GroupId_PatternRecognition,
-              "Marubozu",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLMARUBOZU,
+                 TA_GroupId_PatternRecognition,
+                 "Marubozu",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_SHADOW_VERY_SHORT,
+                 "{}"
+               );
 /* CDLMARUBOZU END */
 
 /* CDLMATCHINGLOW BEGIN */
@@ -1105,11 +1180,13 @@ static const TA_OutputParameterInfo   *TA_CDLMATCHINGLOW_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLMATCHINGLOW_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLMATCHINGLOW,
-              TA_GroupId_PatternRecognition,
-              "Matching Low",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLMATCHINGLOW,
+                 TA_GroupId_PatternRecognition,
+                 "Matching Low",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_EQUAL,
+                 "{}"
+               );
 /* CDLMATCHINGLOW END */
 
 /* CDLMATHOLD BEGIN */
@@ -1133,11 +1210,13 @@ static const TA_OptInputParameterInfo *TA_CDLMATHOLD_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION( CDLMATHOLD,
-              TA_GroupId_PatternRecognition,
-              "Mat Hold",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLMATHOLD,
+                 TA_GroupId_PatternRecognition,
+                 "Mat Hold",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_BODY_SHORT,
+                 "{}"
+               );
 /* CDLMATHOLD END */
 
 /* CDLMORNINGDOJISTAR BEGIN */
@@ -1161,11 +1240,13 @@ static const TA_OptInputParameterInfo *TA_CDLMORNINGDOJISTAR_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION( CDLMORNINGDOJISTAR,
-              TA_GroupId_PatternRecognition,
-              "Morning Doji Star",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLMORNINGDOJISTAR,
+                 TA_GroupId_PatternRecognition,
+                 "Morning Doji Star",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_BODY_SHORT | TA_CANDLE_FLG_BODY_DOJI,
+                 "{}"
+               );
 /* CDLMORNINGDOJISTAR END */
 
 /* CDLMORNINGSTAR BEGIN */
@@ -1189,11 +1270,13 @@ static const TA_OptInputParameterInfo *TA_CDLMORNINGSTAR_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION( CDLMORNINGSTAR,
-              TA_GroupId_PatternRecognition,
-              "Morning Star",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLMORNINGSTAR,
+                 TA_GroupId_PatternRecognition,
+                 "Morning Star",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_BODY_SHORT,
+                 "{}"
+               );
 /* CDLMORNINGSTAR END */
 
 /* CDLONNECK BEGIN */
@@ -1215,11 +1298,13 @@ static const TA_OutputParameterInfo   *TA_CDLONNECK_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLONNECK_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLONNECK,
-              TA_GroupId_PatternRecognition,
-              "On-Neck Pattern",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLONNECK,
+                 TA_GroupId_PatternRecognition,
+                 "On-Neck Pattern",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_EQUAL,
+                 "{}"
+               );
 /* CDLONNECK END */
 
 /* CDLPIERCING BEGIN */
@@ -1241,11 +1326,13 @@ static const TA_OutputParameterInfo   *TA_CDLPIERCING_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLPIERCING_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLPIERCING,
-              TA_GroupId_PatternRecognition,
-              "Piercing Pattern",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLPIERCING,
+                 TA_GroupId_PatternRecognition,
+                 "Piercing Pattern",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG,
+                 "{}"
+               );
 /* CDLPIERCING END */
 
 /* CDLRICKSHAWMAN BEGIN */
@@ -1267,11 +1354,13 @@ static const TA_OutputParameterInfo   *TA_CDLRICKSHAWMAN_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLRICKSHAWMAN_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLRICKSHAWMAN,
-              TA_GroupId_PatternRecognition,
-              "Rickshaw Man",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLRICKSHAWMAN,
+                 TA_GroupId_PatternRecognition,
+                 "Rickshaw Man",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_DOJI | TA_CANDLE_FLG_SHADOW_LONG | TA_CANDLE_FLG_NEAR,
+                 "{}"
+               );
 /* CDLRICKSHAWMAN END */
 
 /* CDLRISEFALL3METHODS BEGIN */
@@ -1293,11 +1382,13 @@ static const TA_OutputParameterInfo   *TA_CDLRISEFALL3METHODS_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLRISEFALL3METHODS_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLRISEFALL3METHODS,
-              TA_GroupId_PatternRecognition,
-              "Rising/Falling Three Methods",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLRISEFALL3METHODS,
+                 TA_GroupId_PatternRecognition,
+                 "Rising/Falling Three Methods",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_BODY_SHORT,
+                 "{}"
+               );
 /* CDLRISEFALL3METHODS END */
 
 /* CDLSEPARATINGLINES BEGIN */
@@ -1319,11 +1410,13 @@ static const TA_OutputParameterInfo   *TA_CDLSEPARATINGLINES_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLSEPARATINGLINES_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLSEPARATINGLINES,
-              TA_GroupId_PatternRecognition,
-              "Separating Lines",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLSEPARATINGLINES,
+                 TA_GroupId_PatternRecognition,
+                 "Separating Lines",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_SHADOW_VERY_SHORT | TA_CANDLE_FLG_EQUAL,
+                 "{}"
+               );
 /* CDLSEPARATINGLINES END */
 
 /* CDLSHOOTINGSTAR BEGIN */
@@ -1345,11 +1438,13 @@ static const TA_OutputParameterInfo   *TA_CDLSHOOTINGSTAR_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLSHOOTINGSTAR_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLSHOOTINGSTAR,
-              TA_GroupId_PatternRecognition,
-              "Shooting Star",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLSHOOTINGSTAR,
+                 TA_GroupId_PatternRecognition,
+                 "Shooting Star",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_SHORT | TA_CANDLE_FLG_SHADOW_LONG | TA_CANDLE_FLG_SHADOW_VERY_SHORT,
+                 "{}"
+               );
 /* CDLSHOOTINGSTAR END */
 
 /* CDLSHORTLINE BEGIN */
@@ -1371,11 +1466,13 @@ static const TA_OutputParameterInfo   *TA_CDLSHORTLINE_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLSHORTLINE_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLSHORTLINE,
-              TA_GroupId_PatternRecognition,
-              "Short Line Candle",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLSHORTLINE,
+                 TA_GroupId_PatternRecognition,
+                 "Short Line Candle",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_SHORT | TA_CANDLE_FLG_SHADOW_SHORT,
+                 "{}"
+               );
 /* CDLSHORTLINE END */
 
 /* CDLSPINNINGTOP BEGIN */
@@ -1397,11 +1494,13 @@ static const TA_OutputParameterInfo   *TA_CDLSPINNINGTOP_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLSPINNINGTOP_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLSPINNINGTOP,
-              TA_GroupId_PatternRecognition,
-              "Spinning Top",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLSPINNINGTOP,
+                 TA_GroupId_PatternRecognition,
+                 "Spinning Top",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_SHORT,
+                 "{}"
+               );
 /* CDLSPINNINGTOP END */
 
 /* CDLSTALLEDPATTERN BEGIN */
@@ -1423,11 +1522,13 @@ static const TA_OutputParameterInfo   *TA_CDLSTALLEDPATTERN_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLSTALLEDPATTERN_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLSTALLEDPATTERN,
-              TA_GroupId_PatternRecognition,
-              "Stalled Pattern",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLSTALLEDPATTERN,
+                 TA_GroupId_PatternRecognition,
+                 "Stalled Pattern",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_BODY_SHORT | TA_CANDLE_FLG_SHADOW_VERY_SHORT | TA_CANDLE_FLG_NEAR,
+                 "{}"
+               );
 /* CDLSTALLEDPATTERN END */
 
 /* CDLSTICKSANDWICH BEGIN */
@@ -1449,11 +1550,13 @@ static const TA_OutputParameterInfo   *TA_CDLSTICKSANDWICH_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLSTICKSANDWICH_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLSTICKSANDWICH,
-              TA_GroupId_PatternRecognition,
-              "Stick Sandwich",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLSTICKSANDWICH,
+                 TA_GroupId_PatternRecognition,
+                 "Stick Sandwich",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_EQUAL,
+                 "{}"
+               );
 /* CDLSTICKSANDWICH END */
 
 /* CDLTAKURI BEGIN */
@@ -1475,11 +1578,13 @@ static const TA_OutputParameterInfo   *TA_CDLTAKURI_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLTAKURI_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLTAKURI,
-              TA_GroupId_PatternRecognition,
-              "Takuri (Dragonfly Doji with very long lower shadow)",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLTAKURI,
+                 TA_GroupId_PatternRecognition,
+                 "Takuri (Dragonfly Doji with very long lower shadow)",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_DOJI | TA_CANDLE_FLG_SHADOW_VERY_LONG | TA_CANDLE_FLG_SHADOW_VERY_SHORT,
+                 "{}"
+               );
 /* CDLTAKURI END */
 
 /* CDLTASUKIGAP BEGIN */
@@ -1501,11 +1606,13 @@ static const TA_OutputParameterInfo   *TA_CDLTASUKIGAP_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLTASUKIGAP_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLTASUKIGAP,
-              TA_GroupId_PatternRecognition,
-              "Tasuki Gap",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLTASUKIGAP,
+                 TA_GroupId_PatternRecognition,
+                 "Tasuki Gap",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_NEAR,
+                 "{}"
+               );
 /* CDLTASUKIGAP END */
 
 /* CDLTHRUSTING BEGIN */
@@ -1527,11 +1634,13 @@ static const TA_OutputParameterInfo   *TA_CDLTHRUSTING_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLTHRUSTING_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLTHRUSTING,
-              TA_GroupId_PatternRecognition,
-              "Thrusting Pattern",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLTHRUSTING,
+                 TA_GroupId_PatternRecognition,
+                 "Thrusting Pattern",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_EQUAL,
+                 "{}"
+               );
 /* CDLTHRUSTING END */
 
 /* CDLTRISTAR BEGIN */
@@ -1553,11 +1662,13 @@ static const TA_OutputParameterInfo   *TA_CDLTRISTAR_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLTRISTAR_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLTRISTAR,
-              TA_GroupId_PatternRecognition,
-              "Tristar Pattern",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLTRISTAR,
+                 TA_GroupId_PatternRecognition,
+                 "Tristar Pattern",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_DOJI,
+                 "{}"
+               );
 /* CDLTRISTAR END */
 
 /* CDLUNIQUE3RIVER BEGIN */
@@ -1579,11 +1690,13 @@ static const TA_OutputParameterInfo   *TA_CDLUNIQUE3RIVER_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLUNIQUE3RIVER_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLUNIQUE3RIVER,
-              TA_GroupId_PatternRecognition,
-              "Unique 3 River",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLUNIQUE3RIVER,
+                 TA_GroupId_PatternRecognition,
+                 "Unique 3 River",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_BODY_SHORT,
+                 "{}"
+               );
 /* CDLUNIQUE3RIVER END */
 
 /* CDLUPSIDEGAP2CROWS BEGIN */
@@ -1605,11 +1718,13 @@ static const TA_OutputParameterInfo   *TA_CDLUPSIDEGAP2CROWS_Outputs[]   =
 static const TA_OptInputParameterInfo *TA_CDLUPSIDEGAP2CROWS_OptInputs[] =
 { NULL };
 
-DEF_FUNCTION( CDLUPSIDEGAP2CROWS,
-              TA_GroupId_PatternRecognition,
-              "Upside Gap Two Crows",
-              TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM
-             );
+DEF_FUNCTION_EX( CDLUPSIDEGAP2CROWS,
+                 TA_GroupId_PatternRecognition,
+                 "Upside Gap Two Crows",
+                 TA_FUNC_FLG_CANDLESTICK | TA_FUNC_FLG_STREAM,
+                 TA_CANDLE_FLG_BODY_LONG | TA_CANDLE_FLG_BODY_SHORT,
+                 "{}"
+               );
 /* CDLUPSIDEGAP2CROWS END */
 
 /* CDLXSIDEGAP3METHODS BEGIN */
@@ -1801,12 +1916,13 @@ static const TA_OptInputParameterInfo *TA_CHOP_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION_ATTRIBUTES( CHOP,
-                         TA_GroupId_MomentumIndicators,
-                         "Choppiness Index",
-                         TA_FUNC_FLG_STREAM | TA_FUNC_FLG_USES_TRANSCENDENTAL,
-                         "{\"outputs\":{\"outReal\":{\"levels\":[38.2,61.8]}}}"
-                       );
+DEF_FUNCTION_EX( CHOP,
+                 TA_GroupId_MomentumIndicators,
+                 "Choppiness Index",
+                 TA_FUNC_FLG_STREAM | TA_FUNC_FLG_USES_TRANSCENDENTAL,
+                 0,
+                 "{\"outputs\":{\"outReal\":{\"levels\":[38.2,61.8]}}}"
+               );
 /* CHOP END */
 
 /* CHOPTR BEGIN */
@@ -1972,12 +2088,13 @@ static const TA_OptInputParameterInfo *TA_CMO_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION_ATTRIBUTES( CMO,
-                         TA_GroupId_MomentumIndicators,
-                         "Chande Momentum Oscillator",
-                         TA_FUNC_FLG_UNST_PER | TA_FUNC_FLG_STREAM,
-                         "{\"outputs\":{\"outReal\":{\"levels\":[-50,50]}}}"
-                       );
+DEF_FUNCTION_EX( CMO,
+                 TA_GroupId_MomentumIndicators,
+                 "Chande Momentum Oscillator",
+                 TA_FUNC_FLG_UNST_PER | TA_FUNC_FLG_STREAM,
+                 0,
+                 "{\"outputs\":{\"outReal\":{\"levels\":[-50,50]}}}"
+               );
 /* CMO END */
 
 /* CMOU BEGIN */
@@ -2293,12 +2410,13 @@ static const TA_OptInputParameterInfo *TA_CRSI_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION_ATTRIBUTES( CRSI,
-                         TA_GroupId_MomentumIndicators,
-                         "Connors Relative Strength Index",
-                         TA_FUNC_FLG_STREAM | TA_FUNC_FLG_POSITIVE_INPUT,
-                         "{\"outputs\":{\"outReal\":{\"levels\":[10,90]}}}"
-                       );
+DEF_FUNCTION_EX( CRSI,
+                 TA_GroupId_MomentumIndicators,
+                 "Connors Relative Strength Index",
+                 TA_FUNC_FLG_STREAM | TA_FUNC_FLG_POSITIVE_INPUT,
+                 0,
+                 "{\"outputs\":{\"outReal\":{\"levels\":[10,90]}}}"
+               );
 /* CRSI END */
 
 /* CTI BEGIN */

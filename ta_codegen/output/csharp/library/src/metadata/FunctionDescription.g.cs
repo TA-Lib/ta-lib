@@ -1779,6 +1779,9 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -1840,6 +1843,9 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>ShadowVeryShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -1901,6 +1907,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>BodyShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -1963,6 +1973,9 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>Near</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -2087,6 +2100,12 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>BodyShort</CandleSetting>
+			<CandleSetting>ShadowLong</CandleSetting>
+			<CandleSetting>ShadowVeryShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -2148,6 +2167,12 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyShort</CandleSetting>
+			<CandleSetting>ShadowVeryShort</CandleSetting>
+			<CandleSetting>Near</CandleSetting>
+			<CandleSetting>Far</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -2209,6 +2234,11 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>BodyShort</CandleSetting>
+			<CandleSetting>BodyDoji</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -2287,6 +2317,13 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>ShadowLong</CandleSetting>
+			<CandleSetting>ShadowShort</CandleSetting>
+			<CandleSetting>Near</CandleSetting>
+			<CandleSetting>Far</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -2348,6 +2385,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>ShadowVeryShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -2410,6 +2451,9 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -2472,6 +2516,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>ShadowVeryShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -2534,6 +2582,9 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>ShadowVeryShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -2595,6 +2646,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>Equal</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -2657,6 +2712,9 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -2734,6 +2792,9 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyDoji</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -2795,6 +2856,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>BodyDoji</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -2857,6 +2922,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyDoji</CandleSetting>
+			<CandleSetting>ShadowVeryShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -2981,6 +3050,11 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>BodyShort</CandleSetting>
+			<CandleSetting>BodyDoji</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -3058,6 +3132,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>BodyShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -3135,6 +3213,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>Near</CandleSetting>
+			<CandleSetting>Equal</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -3197,6 +3279,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyDoji</CandleSetting>
+			<CandleSetting>ShadowVeryShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -3258,6 +3344,12 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyShort</CandleSetting>
+			<CandleSetting>ShadowLong</CandleSetting>
+			<CandleSetting>ShadowVeryShort</CandleSetting>
+			<CandleSetting>Near</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -3319,6 +3411,12 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyShort</CandleSetting>
+			<CandleSetting>ShadowLong</CandleSetting>
+			<CandleSetting>ShadowVeryShort</CandleSetting>
+			<CandleSetting>Near</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -3380,6 +3478,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>BodyShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -3443,6 +3545,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>BodyDoji</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -3506,6 +3612,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyShort</CandleSetting>
+			<CandleSetting>ShadowVeryLong</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -3631,6 +3741,9 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>Near</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -3694,6 +3807,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>BodyShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -3755,6 +3872,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>ShadowVeryShort</CandleSetting>
+			<CandleSetting>Equal</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -3816,6 +3937,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>Equal</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -3877,6 +4002,11 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyShort</CandleSetting>
+			<CandleSetting>ShadowLong</CandleSetting>
+			<CandleSetting>ShadowVeryShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -3938,6 +4068,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>ShadowVeryShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -4000,6 +4134,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>ShadowVeryShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -4062,6 +4200,9 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>ShadowVeryShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -4123,6 +4264,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyDoji</CandleSetting>
+			<CandleSetting>ShadowLong</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -4184,6 +4329,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>ShadowShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -4246,6 +4395,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>ShadowVeryShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -4308,6 +4461,9 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>Equal</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -4369,6 +4525,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>BodyShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -4446,6 +4606,11 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>BodyShort</CandleSetting>
+			<CandleSetting>BodyDoji</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -4523,6 +4688,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>BodyShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -4600,6 +4769,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>Equal</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -4661,6 +4834,9 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -4722,6 +4898,11 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyDoji</CandleSetting>
+			<CandleSetting>ShadowLong</CandleSetting>
+			<CandleSetting>Near</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -4783,6 +4964,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>BodyShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -4845,6 +5030,11 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>ShadowVeryShort</CandleSetting>
+			<CandleSetting>Equal</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -4907,6 +5097,11 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyShort</CandleSetting>
+			<CandleSetting>ShadowLong</CandleSetting>
+			<CandleSetting>ShadowVeryShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -4968,6 +5163,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyShort</CandleSetting>
+			<CandleSetting>ShadowShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -5030,6 +5229,9 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -5092,6 +5294,12 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>BodyShort</CandleSetting>
+			<CandleSetting>ShadowVeryShort</CandleSetting>
+			<CandleSetting>Near</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -5153,6 +5361,9 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>Equal</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -5214,6 +5425,11 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyDoji</CandleSetting>
+			<CandleSetting>ShadowVeryLong</CandleSetting>
+			<CandleSetting>ShadowVeryShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -5275,6 +5491,9 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>Near</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -5337,6 +5556,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>Equal</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -5398,6 +5621,9 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyDoji</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -5460,6 +5686,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>BodyShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>
@@ -5521,6 +5751,10 @@ public static class FunctionDescription
 			<Flag>Candlestick</Flag>
 			<Flag>Streaming</Flag>
 		</Flags>
+		<CandleSettings>
+			<CandleSetting>BodyLong</CandleSetting>
+			<CandleSetting>BodyShort</CandleSetting>
+		</CandleSettings>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
 				<Type>Open</Type>

@@ -222,6 +222,7 @@ fn gen_def_ui_h() -> String {
          \x20  const TA_FrameFunction function;\n\
          \x20  const TA_FrameLookback lookback;\n\
          \x20  const TA_FrameDisplayShift displayShift;\n\
+         \x20  const TA_CandleSettingFlags candleSettings;\n\
          \x20  const char * const attributes;\n\
          } TA_FuncDef;\n\n",
     );
@@ -229,11 +230,12 @@ fn gen_def_ui_h() -> String {
     // DEF_FUNCTION macro
     o.push_str(
         "#if !defined( TA_GEN_CODE )\n\
-         \x20  #define DEF_FUNCTION_ATTRIBUTES( name, \\\n\
-         \x20                                   groupId, \\\n\
-         \x20                                   hint, \\\n\
-         \x20                                   flags, \\\n\
-         \x20                                   attributes ) \\\n\
+         \x20  #define DEF_FUNCTION_EX( name, \\\n\
+         \x20                           groupId, \\\n\
+         \x20                           hint, \\\n\
+         \x20                           flags, \\\n\
+         \x20                           candleSettings, \\\n\
+         \x20                           attributes ) \\\n\
          \x20  \\\n\
          \x20  TA_FuncInfo TA_INFO_##name; \\\n\
          \x20  \\\n\
@@ -248,6 +250,7 @@ fn gen_def_ui_h() -> String {
          \x20     TA_##name##_FramePP, \\\n\
          \x20     TA_##name##_FramePPLB, \\\n\
          \x20     TA_##name##_FramePPDS, \\\n\
+         \x20     candleSettings, \\\n\
          \x20     attributes \\\n\
          \x20  }; \\\n\
          \x20  TA_FuncInfo TA_INFO_##name = \\\n\
@@ -262,11 +265,12 @@ fn gen_def_ui_h() -> String {
          \x20     (const TA_FuncHandle * const)&TA_DEF_##name \\\n\
          \x20  };\n\
          #else\n\
-         \x20  #define DEF_FUNCTION_ATTRIBUTES( name, \\\n\
-         \x20                                   groupId, \\\n\
-         \x20                                   hint, \\\n\
-         \x20                                   flags, \\\n\
-         \x20                                   attributes ) \\\n\
+         \x20  #define DEF_FUNCTION_EX( name, \\\n\
+         \x20                           groupId, \\\n\
+         \x20                           hint, \\\n\
+         \x20                           flags, \\\n\
+         \x20                           candleSettings, \\\n\
+         \x20                           attributes ) \\\n\
          \x20  \\\n\
          \x20  TA_FuncInfo TA_INFO_##name; \\\n\
          \x20  \\\n\
@@ -281,6 +285,7 @@ fn gen_def_ui_h() -> String {
          \x20     NULL, \\\n\
          \x20     NULL, \\\n\
          \x20     NULL, \\\n\
+         \x20     candleSettings, \\\n\
          \x20     attributes \\\n\
          \x20  }; \\\n\
          \x20  TA_FuncInfo TA_INFO_##name = \\\n\
@@ -296,7 +301,7 @@ fn gen_def_ui_h() -> String {
          \x20  };\n\
          #endif\n\n\
          #define DEF_FUNCTION( name, groupId, hint, flags ) \\\n\
-         \x20  DEF_FUNCTION_ATTRIBUTES( name, groupId, hint, flags, \"{}\" )\n\n",
+         \x20  DEF_FUNCTION_EX( name, groupId, hint, flags, 0, \"{}\" )\n\n",
     );
 
     o.push_str("#define ADD_TO_TABLE(name) &TA_DEF_##name\n\n");
@@ -1262,7 +1267,11 @@ fn emit_table_function(o: &mut String, func: &FuncDef) {
     let flags_str = func_flags_string(&func.flags);
 
     let attributes = attributes_json(func);
-    if attributes == crate::attributes::EMPTY {
+    let candle_settings: Vec<String> = crate::candle_settings::settings_read(func)
+        .iter()
+        .map(|s| format!("TA_CANDLE_FLG_{}", crate::candle_settings::flag_name(s)))
+        .collect();
+    if attributes == crate::attributes::EMPTY && candle_settings.is_empty() {
         let _ = writeln!(
             o,
             "DEF_FUNCTION( {name},\n\
@@ -1274,12 +1283,14 @@ fn emit_table_function(o: &mut String, func: &FuncDef) {
     } else {
         let _ = writeln!(
             o,
-            "DEF_FUNCTION_ATTRIBUTES( {name},\n\
-             \x20                        {group_id},\n\
-             \x20                        \"{hint}\",\n\
-             \x20                        {flags_str},\n\
-             \x20                        \"{}\"\n\
-             \x20                      );",
+            "DEF_FUNCTION_EX( {name},\n\
+             \x20                {group_id},\n\
+             \x20                \"{hint}\",\n\
+             \x20                {flags_str},\n\
+             \x20                {},\n\
+             \x20                \"{}\"\n\
+             \x20              );",
+            if candle_settings.is_empty() { "0".to_string() } else { candle_settings.join(" | ") },
             attributes.replace('\\', "\\\\").replace('"', "\\\"")
         );
     }
@@ -2358,6 +2369,27 @@ fn gen_ta_abstract_c() -> String {
          \x20     return TA_INVALID_HANDLE;\n\
          \x20  }\n\n\
          \x20  *json = funcDef->attributes;\n\n\
+         \x20  return TA_SUCCESS;\n\
+         }\n\n",
+    );
+
+    // --- TA_GetFuncCandleSettings ---
+    o.push_str(
+        "TA_RetCode TA_GetFuncCandleSettings( const TA_FuncHandle *handle,\n\
+         \x20                                    TA_CandleSettingFlags *flags )\n\
+         {\n\
+         \x20  const TA_FuncDef *funcDef;\n\n\
+         \x20  if( !flags || !handle )\n\
+         \x20  {\n\
+         \x20     return TA_BAD_PARAM;\n\
+         \x20  }\n\n\
+         \x20  *flags = 0;\n\n\
+         \x20  funcDef = (const TA_FuncDef *)handle;\n\
+         \x20  if( funcDef->magicNumber != TA_FUNC_DEF_MAGIC_NB )\n\
+         \x20  {\n\
+         \x20     return TA_INVALID_HANDLE;\n\
+         \x20  }\n\n\
+         \x20  *flags = funcDef->candleSettings;\n\n\
          \x20  return TA_SUCCESS;\n\
          }\n\n",
     );

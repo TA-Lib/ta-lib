@@ -56,6 +56,18 @@ public record FuncInfo(
     }
 
     /**
+     * The candle settings this function reads (see {@link CandleSettingFlags}):
+     * {@link io.github.talib.CoreBuilder#candleSetting} on any other changes
+     * neither its lookback nor its output.
+     *
+     * @return the bits; 0 when the function reads none, as some {@code CDL*}
+     *         functions do, or this record names no function
+     */
+    public int candleSettings() {
+       return Functions.candleSettingsOf(name);
+    }
+
+    /**
      * The id that sets this function's unstable period through
      * {@link io.github.talib.CoreBuilder#unstablePeriod}.
      *

@@ -58,7 +58,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000710},
 		},
-		"{}", lookbackAC, displayShiftAC, callAC},
+		"{}", 0x00000000, lookbackAC, displayShiftAC, callAC},
 	{"ACCBANDS", GroupOverlapStudies, "Acceleration Bands", 0x03000008, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000050E},
@@ -71,7 +71,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outRealMiddleBand", 0x00000001},
 			{OutputReal, "outRealLowerBand", 0x00001000},
 		},
-		"{}", lookbackACCBANDS, displayShiftACCBANDS, callACCBANDS},
+		"{}", 0x00000000, lookbackACCBANDS, displayShiftACCBANDS, callACCBANDS},
 	{"ACOS", GroupMathTransform, "Vector Trigonometric ACos", 0x42000004, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -80,7 +80,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackACOS, displayShiftACOS, callACOS},
+		"{}", 0x00000000, lookbackACOS, displayShiftACOS, callACOS},
 	{"AD", GroupVolumeIndicators, "Chaikin A/D Line", 0x22000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLCV", 0x0000071E},
@@ -89,7 +89,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackAD, displayShiftAD, callAD},
+		"{}", 0x00000000, lookbackAD, displayShiftAD, callAD},
 	{"ADD", GroupMathOperators, "Vector Arithmetic Add", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal0", 0x00000700},
@@ -99,7 +99,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackADD, displayShiftADD, callADD},
+		"{}", 0x00000000, lookbackADD, displayShiftADD, callADD},
 	{"ADOSC", GroupVolumeIndicators, "Chaikin A/D Oscillator", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLCV", 0x0000071E},
@@ -111,7 +111,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackADOSC, displayShiftADOSC, callADOSC},
+		"{}", 0x00000000, lookbackADOSC, displayShiftADOSC, callADOSC},
 	{"ADR", GroupVolatilityIndicators, "Average Day Range", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -122,7 +122,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackADR, displayShiftADR, callADR},
+		"{}", 0x00000000, lookbackADR, displayShiftADR, callADR},
 	{"ADX", GroupMomentumIndicators, "Average Directional Movement Index", 0x0A000000, talib.FuncUnstIdADX,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -133,7 +133,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{\"outputs\":{\"outReal\":{\"levels\":[25]}}}", lookbackADX, displayShiftADX, callADX},
+		"{\"outputs\":{\"outReal\":{\"levels\":[25]}}}", 0x00000000, lookbackADX, displayShiftADX, callADX},
 	{"ADXR", GroupMomentumIndicators, "Average Directional Movement Index Rating", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -144,7 +144,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{\"outputs\":{\"outReal\":{\"levels\":[25]}}}", lookbackADXR, displayShiftADXR, callADXR},
+		"{\"outputs\":{\"outReal\":{\"levels\":[25]}}}", 0x00000000, lookbackADXR, displayShiftADXR, callADXR},
 	{"ALLIGATOR", GroupOverlapStudies, "Williams Alligator", 0x03000002, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -162,7 +162,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outTeeth", 0x00004001},
 			{OutputReal, "outLips", 0x00004001},
 		},
-		"{}", lookbackALLIGATOR, displayShiftALLIGATOR, callALLIGATOR},
+		"{}", 0x00000000, lookbackALLIGATOR, displayShiftALLIGATOR, callALLIGATOR},
 	{"ALMA", GroupOverlapStudies, "Arnaud Legoux Moving Average", 0x03000005, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -175,7 +175,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackALMA, displayShiftALMA, callALMA},
+		"{}", 0x00000000, lookbackALMA, displayShiftALMA, callALMA},
 	{"AO", GroupMomentumIndicators, "Awesome Oscillator", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -187,7 +187,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000710},
 		},
-		"{}", lookbackAO, displayShiftAO, callAO},
+		"{}", 0x00000000, lookbackAO, displayShiftAO, callAO},
 	{"APO", GroupMomentumIndicators, "Absolute Price Oscillator", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -200,7 +200,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackAPO, displayShiftAPO, callAPO},
+		"{}", 0x00000000, lookbackAPO, displayShiftAPO, callAPO},
 	{"AROON", GroupMomentumIndicators, "Aroon", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -212,7 +212,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outAroonDown", 0x00000504},
 			{OutputReal, "outAroonUp", 0x00000501},
 		},
-		"{\"outputs\":{\"outAroonUp\":{\"levels\":[30,70]}}}", lookbackAROON, displayShiftAROON, callAROON},
+		"{\"outputs\":{\"outAroonUp\":{\"levels\":[30,70]}}}", 0x00000000, lookbackAROON, displayShiftAROON, callAROON},
 	{"AROONOSC", GroupMomentumIndicators, "Aroon Oscillator", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -223,7 +223,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackAROONOSC, displayShiftAROONOSC, callAROONOSC},
+		"{}", 0x00000000, lookbackAROONOSC, displayShiftAROONOSC, callAROONOSC},
 	{"ASI", GroupMomentumIndicators, "Wilder Accumulative Swing Index", 0x22000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -234,7 +234,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackASI, displayShiftASI, callASI},
+		"{}", 0x00000000, lookbackASI, displayShiftASI, callASI},
 	{"ASIN", GroupMathTransform, "Vector Trigonometric ASin", 0x42000004, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -243,7 +243,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackASIN, displayShiftASIN, callASIN},
+		"{}", 0x00000000, lookbackASIN, displayShiftASIN, callASIN},
 	{"ATAN", GroupMathTransform, "Vector Trigonometric ATan", 0x02000004, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -252,7 +252,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackATAN, displayShiftATAN, callATAN},
+		"{}", 0x00000000, lookbackATAN, displayShiftATAN, callATAN},
 	{"ATR", GroupVolatilityIndicators, "Average True Range", 0x0A000000, talib.FuncUnstIdATR,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -263,7 +263,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackATR, displayShiftATR, callATR},
+		"{}", 0x00000000, lookbackATR, displayShiftATR, callATR},
 	{"AVGDEV", GroupPriceTransform, "Average Deviation", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -274,7 +274,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackAVGDEV, displayShiftAVGDEV, callAVGDEV},
+		"{}", 0x00000000, lookbackAVGDEV, displayShiftAVGDEV, callAVGDEV},
 	{"AVGPRICE", GroupPriceTransform, "Average Price", 0x03000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -283,7 +283,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackAVGPRICE, displayShiftAVGPRICE, callAVGPRICE},
+		"{}", 0x00000000, lookbackAVGPRICE, displayShiftAVGPRICE, callAVGPRICE},
 	{"BBANDS", GroupOverlapStudies, "Bollinger Bands", 0x03000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -299,7 +299,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outRealMiddleBand", 0x00000001},
 			{OutputReal, "outRealLowerBand", 0x00001000},
 		},
-		"{}", lookbackBBANDS, displayShiftBBANDS, callBBANDS},
+		"{}", 0x00000000, lookbackBBANDS, displayShiftBBANDS, callBBANDS},
 	{"BBW", GroupVolatilityIndicators, "Bollinger BandWidth", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -313,7 +313,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackBBW, displayShiftBBW, callBBW},
+		"{}", 0x00000000, lookbackBBW, displayShiftBBW, callBBW},
 	{"BETA", GroupStatisticFunctions, "Beta", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal0", 0x00000100},
@@ -325,7 +325,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackBETA, displayShiftBETA, callBETA},
+		"{}", 0x00000000, lookbackBETA, displayShiftBETA, callBETA},
 	{"BOP", GroupMomentumIndicators, "Balance Of Power", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -334,7 +334,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackBOP, displayShiftBOP, callBOP},
+		"{}", 0x00000000, lookbackBOP, displayShiftBOP, callBOP},
 	{"CCI", GroupMomentumIndicators, "Commodity Channel Index", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -345,7 +345,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{\"outputs\":{\"outReal\":{\"levels\":[-100,100]}}}", lookbackCCI, displayShiftCCI, callCCI},
+		"{\"outputs\":{\"outReal\":{\"levels\":[-100,100]}}}", 0x00000000, lookbackCCI, displayShiftCCI, callCCI},
 	{"CDL2CROWS", GroupPatternRecognition, "Two Crows", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -354,7 +354,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000640},
 		},
-		"{}", lookbackCDL2CROWS, displayShiftCDL2CROWS, callCDL2CROWS},
+		"{}", 0x00000001, lookbackCDL2CROWS, displayShiftCDL2CROWS, callCDL2CROWS},
 	{"CDL3BLACKCROWS", GroupPatternRecognition, "Three Black Crows", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -363,7 +363,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000640},
 		},
-		"{}", lookbackCDL3BLACKCROWS, displayShiftCDL3BLACKCROWS, callCDL3BLACKCROWS},
+		"{}", 0x00000080, lookbackCDL3BLACKCROWS, displayShiftCDL3BLACKCROWS, callCDL3BLACKCROWS},
 	{"CDL3INSIDE", GroupPatternRecognition, "Three Inside Up/Down", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -372,7 +372,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000740},
 		},
-		"{}", lookbackCDL3INSIDE, displayShiftCDL3INSIDE, callCDL3INSIDE},
+		"{}", 0x00000005, lookbackCDL3INSIDE, displayShiftCDL3INSIDE, callCDL3INSIDE},
 	{"CDL3LINESTRIKE", GroupPatternRecognition, "Three-Line Strike", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -381,7 +381,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000740},
 		},
-		"{}", lookbackCDL3LINESTRIKE, displayShiftCDL3LINESTRIKE, callCDL3LINESTRIKE},
+		"{}", 0x00000100, lookbackCDL3LINESTRIKE, displayShiftCDL3LINESTRIKE, callCDL3LINESTRIKE},
 	{"CDL3OUTSIDE", GroupPatternRecognition, "Three Outside Up/Down", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -390,7 +390,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000740},
 		},
-		"{}", lookbackCDL3OUTSIDE, displayShiftCDL3OUTSIDE, callCDL3OUTSIDE},
+		"{}", 0x00000000, lookbackCDL3OUTSIDE, displayShiftCDL3OUTSIDE, callCDL3OUTSIDE},
 	{"CDL3STARSINSOUTH", GroupPatternRecognition, "Three Stars In The South", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -399,7 +399,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000540},
 		},
-		"{}", lookbackCDL3STARSINSOUTH, displayShiftCDL3STARSINSOUTH, callCDL3STARSINSOUTH},
+		"{}", 0x00000095, lookbackCDL3STARSINSOUTH, displayShiftCDL3STARSINSOUTH, callCDL3STARSINSOUTH},
 	{"CDL3WHITESOLDIERS", GroupPatternRecognition, "Three Advancing White Soldiers", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -408,7 +408,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000540},
 		},
-		"{}", lookbackCDL3WHITESOLDIERS, displayShiftCDL3WHITESOLDIERS, callCDL3WHITESOLDIERS},
+		"{}", 0x00000384, lookbackCDL3WHITESOLDIERS, displayShiftCDL3WHITESOLDIERS, callCDL3WHITESOLDIERS},
 	{"CDLABANDONEDBABY", GroupPatternRecognition, "Abandoned Baby", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -419,7 +419,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000740},
 		},
-		"{}", lookbackCDLABANDONEDBABY, displayShiftCDLABANDONEDBABY, callCDLABANDONEDBABY},
+		"{}", 0x0000000D, lookbackCDLABANDONEDBABY, displayShiftCDLABANDONEDBABY, callCDLABANDONEDBABY},
 	{"CDLADVANCEBLOCK", GroupPatternRecognition, "Advance Block", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -428,7 +428,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000640},
 		},
-		"{}", lookbackCDLADVANCEBLOCK, displayShiftCDLADVANCEBLOCK, callCDLADVANCEBLOCK},
+		"{}", 0x00000351, lookbackCDLADVANCEBLOCK, displayShiftCDLADVANCEBLOCK, callCDLADVANCEBLOCK},
 	{"CDLBELTHOLD", GroupPatternRecognition, "Belt-hold", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -437,7 +437,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000740},
 		},
-		"{}", lookbackCDLBELTHOLD, displayShiftCDLBELTHOLD, callCDLBELTHOLD},
+		"{}", 0x00000081, lookbackCDLBELTHOLD, displayShiftCDLBELTHOLD, callCDLBELTHOLD},
 	{"CDLBREAKAWAY", GroupPatternRecognition, "Breakaway", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -446,7 +446,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000740},
 		},
-		"{}", lookbackCDLBREAKAWAY, displayShiftCDLBREAKAWAY, callCDLBREAKAWAY},
+		"{}", 0x00000001, lookbackCDLBREAKAWAY, displayShiftCDLBREAKAWAY, callCDLBREAKAWAY},
 	{"CDLCLOSINGMARUBOZU", GroupPatternRecognition, "Closing Marubozu", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -455,7 +455,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000740},
 		},
-		"{}", lookbackCDLCLOSINGMARUBOZU, displayShiftCDLCLOSINGMARUBOZU, callCDLCLOSINGMARUBOZU},
+		"{}", 0x00000081, lookbackCDLCLOSINGMARUBOZU, displayShiftCDLCLOSINGMARUBOZU, callCDLCLOSINGMARUBOZU},
 	{"CDLCONCEALBABYSWALL", GroupPatternRecognition, "Concealing Baby Swallow", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -464,7 +464,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000540},
 		},
-		"{}", lookbackCDLCONCEALBABYSWALL, displayShiftCDLCONCEALBABYSWALL, callCDLCONCEALBABYSWALL},
+		"{}", 0x00000080, lookbackCDLCONCEALBABYSWALL, displayShiftCDLCONCEALBABYSWALL, callCDLCONCEALBABYSWALL},
 	{"CDLCOUNTERATTACK", GroupPatternRecognition, "Counterattack", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -473,7 +473,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000740},
 		},
-		"{}", lookbackCDLCOUNTERATTACK, displayShiftCDLCOUNTERATTACK, callCDLCOUNTERATTACK},
+		"{}", 0x00000401, lookbackCDLCOUNTERATTACK, displayShiftCDLCOUNTERATTACK, callCDLCOUNTERATTACK},
 	{"CDLDARKCLOUDCOVER", GroupPatternRecognition, "Dark Cloud Cover", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -484,7 +484,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000640},
 		},
-		"{}", lookbackCDLDARKCLOUDCOVER, displayShiftCDLDARKCLOUDCOVER, callCDLDARKCLOUDCOVER},
+		"{}", 0x00000001, lookbackCDLDARKCLOUDCOVER, displayShiftCDLDARKCLOUDCOVER, callCDLDARKCLOUDCOVER},
 	{"CDLDOJI", GroupPatternRecognition, "Doji", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -493,7 +493,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000520},
 		},
-		"{}", lookbackCDLDOJI, displayShiftCDLDOJI, callCDLDOJI},
+		"{}", 0x00000008, lookbackCDLDOJI, displayShiftCDLDOJI, callCDLDOJI},
 	{"CDLDOJISTAR", GroupPatternRecognition, "Doji Star", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -502,7 +502,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000740},
 		},
-		"{}", lookbackCDLDOJISTAR, displayShiftCDLDOJISTAR, callCDLDOJISTAR},
+		"{}", 0x00000009, lookbackCDLDOJISTAR, displayShiftCDLDOJISTAR, callCDLDOJISTAR},
 	{"CDLDRAGONFLYDOJI", GroupPatternRecognition, "Dragonfly Doji", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -511,7 +511,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000520},
 		},
-		"{}", lookbackCDLDRAGONFLYDOJI, displayShiftCDLDRAGONFLYDOJI, callCDLDRAGONFLYDOJI},
+		"{}", 0x00000088, lookbackCDLDRAGONFLYDOJI, displayShiftCDLDRAGONFLYDOJI, callCDLDRAGONFLYDOJI},
 	{"CDLENGULFING", GroupPatternRecognition, "Engulfing Pattern", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -520,7 +520,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00008740},
 		},
-		"{}", lookbackCDLENGULFING, displayShiftCDLENGULFING, callCDLENGULFING},
+		"{}", 0x00000000, lookbackCDLENGULFING, displayShiftCDLENGULFING, callCDLENGULFING},
 	{"CDLEVENINGDOJISTAR", GroupPatternRecognition, "Evening Doji Star", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -531,7 +531,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000640},
 		},
-		"{}", lookbackCDLEVENINGDOJISTAR, displayShiftCDLEVENINGDOJISTAR, callCDLEVENINGDOJISTAR},
+		"{}", 0x0000000D, lookbackCDLEVENINGDOJISTAR, displayShiftCDLEVENINGDOJISTAR, callCDLEVENINGDOJISTAR},
 	{"CDLEVENINGSTAR", GroupPatternRecognition, "Evening Star", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -542,7 +542,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000640},
 		},
-		"{}", lookbackCDLEVENINGSTAR, displayShiftCDLEVENINGSTAR, callCDLEVENINGSTAR},
+		"{}", 0x00000005, lookbackCDLEVENINGSTAR, displayShiftCDLEVENINGSTAR, callCDLEVENINGSTAR},
 	{"CDLGAPSIDESIDEWHITE", GroupPatternRecognition, "Up/Down-gap side-by-side white lines", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -551,7 +551,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000740},
 		},
-		"{}", lookbackCDLGAPSIDESIDEWHITE, displayShiftCDLGAPSIDESIDEWHITE, callCDLGAPSIDESIDEWHITE},
+		"{}", 0x00000500, lookbackCDLGAPSIDESIDEWHITE, displayShiftCDLGAPSIDESIDEWHITE, callCDLGAPSIDESIDEWHITE},
 	{"CDLGRAVESTONEDOJI", GroupPatternRecognition, "Gravestone Doji", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -560,7 +560,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000520},
 		},
-		"{}", lookbackCDLGRAVESTONEDOJI, displayShiftCDLGRAVESTONEDOJI, callCDLGRAVESTONEDOJI},
+		"{}", 0x00000088, lookbackCDLGRAVESTONEDOJI, displayShiftCDLGRAVESTONEDOJI, callCDLGRAVESTONEDOJI},
 	{"CDLHAMMER", GroupPatternRecognition, "Hammer", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -569,7 +569,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000540},
 		},
-		"{}", lookbackCDLHAMMER, displayShiftCDLHAMMER, callCDLHAMMER},
+		"{}", 0x00000194, lookbackCDLHAMMER, displayShiftCDLHAMMER, callCDLHAMMER},
 	{"CDLHANGINGMAN", GroupPatternRecognition, "Hanging Man", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -578,7 +578,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000640},
 		},
-		"{}", lookbackCDLHANGINGMAN, displayShiftCDLHANGINGMAN, callCDLHANGINGMAN},
+		"{}", 0x00000194, lookbackCDLHANGINGMAN, displayShiftCDLHANGINGMAN, callCDLHANGINGMAN},
 	{"CDLHARAMI", GroupPatternRecognition, "Harami Pattern", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -587,7 +587,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00008740},
 		},
-		"{}", lookbackCDLHARAMI, displayShiftCDLHARAMI, callCDLHARAMI},
+		"{}", 0x00000005, lookbackCDLHARAMI, displayShiftCDLHARAMI, callCDLHARAMI},
 	{"CDLHARAMICROSS", GroupPatternRecognition, "Harami Cross Pattern", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -596,7 +596,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00008740},
 		},
-		"{}", lookbackCDLHARAMICROSS, displayShiftCDLHARAMICROSS, callCDLHARAMICROSS},
+		"{}", 0x00000009, lookbackCDLHARAMICROSS, displayShiftCDLHARAMICROSS, callCDLHARAMICROSS},
 	{"CDLHIGHWAVE", GroupPatternRecognition, "High-Wave Candle", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -605,7 +605,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00040700},
 		},
-		"{}", lookbackCDLHIGHWAVE, displayShiftCDLHIGHWAVE, callCDLHIGHWAVE},
+		"{}", 0x00000024, lookbackCDLHIGHWAVE, displayShiftCDLHIGHWAVE, callCDLHIGHWAVE},
 	{"CDLHIKKAKE", GroupPatternRecognition, "Hikkake Pattern", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -614,7 +614,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x000007C0},
 		},
-		"{}", lookbackCDLHIKKAKE, displayShiftCDLHIKKAKE, callCDLHIKKAKE},
+		"{}", 0x00000000, lookbackCDLHIKKAKE, displayShiftCDLHIKKAKE, callCDLHIKKAKE},
 	{"CDLHIKKAKEMOD", GroupPatternRecognition, "Modified Hikkake Pattern", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -623,7 +623,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x000007C0},
 		},
-		"{}", lookbackCDLHIKKAKEMOD, displayShiftCDLHIKKAKEMOD, callCDLHIKKAKEMOD},
+		"{}", 0x00000100, lookbackCDLHIKKAKEMOD, displayShiftCDLHIKKAKEMOD, callCDLHIKKAKEMOD},
 	{"CDLHOMINGPIGEON", GroupPatternRecognition, "Homing Pigeon", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -632,7 +632,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000540},
 		},
-		"{}", lookbackCDLHOMINGPIGEON, displayShiftCDLHOMINGPIGEON, callCDLHOMINGPIGEON},
+		"{}", 0x00000005, lookbackCDLHOMINGPIGEON, displayShiftCDLHOMINGPIGEON, callCDLHOMINGPIGEON},
 	{"CDLIDENTICAL3CROWS", GroupPatternRecognition, "Identical Three Crows", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -641,7 +641,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000640},
 		},
-		"{}", lookbackCDLIDENTICAL3CROWS, displayShiftCDLIDENTICAL3CROWS, callCDLIDENTICAL3CROWS},
+		"{}", 0x00000480, lookbackCDLIDENTICAL3CROWS, displayShiftCDLIDENTICAL3CROWS, callCDLIDENTICAL3CROWS},
 	{"CDLINNECK", GroupPatternRecognition, "In-Neck Pattern", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -650,7 +650,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000640},
 		},
-		"{}", lookbackCDLINNECK, displayShiftCDLINNECK, callCDLINNECK},
+		"{}", 0x00000401, lookbackCDLINNECK, displayShiftCDLINNECK, callCDLINNECK},
 	{"CDLINVERTEDHAMMER", GroupPatternRecognition, "Inverted Hammer", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -659,7 +659,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000540},
 		},
-		"{}", lookbackCDLINVERTEDHAMMER, displayShiftCDLINVERTEDHAMMER, callCDLINVERTEDHAMMER},
+		"{}", 0x00000094, lookbackCDLINVERTEDHAMMER, displayShiftCDLINVERTEDHAMMER, callCDLINVERTEDHAMMER},
 	{"CDLKICKING", GroupPatternRecognition, "Kicking", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -668,7 +668,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000740},
 		},
-		"{}", lookbackCDLKICKING, displayShiftCDLKICKING, callCDLKICKING},
+		"{}", 0x00000081, lookbackCDLKICKING, displayShiftCDLKICKING, callCDLKICKING},
 	{"CDLKICKINGBYLENGTH", GroupPatternRecognition, "Kicking - bull/bear determined by the longer marubozu", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -677,7 +677,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000740},
 		},
-		"{}", lookbackCDLKICKINGBYLENGTH, displayShiftCDLKICKINGBYLENGTH, callCDLKICKINGBYLENGTH},
+		"{}", 0x00000081, lookbackCDLKICKINGBYLENGTH, displayShiftCDLKICKINGBYLENGTH, callCDLKICKINGBYLENGTH},
 	{"CDLLADDERBOTTOM", GroupPatternRecognition, "Ladder Bottom", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -686,7 +686,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000540},
 		},
-		"{}", lookbackCDLLADDERBOTTOM, displayShiftCDLLADDERBOTTOM, callCDLLADDERBOTTOM},
+		"{}", 0x00000080, lookbackCDLLADDERBOTTOM, displayShiftCDLLADDERBOTTOM, callCDLLADDERBOTTOM},
 	{"CDLLONGLEGGEDDOJI", GroupPatternRecognition, "Long Legged Doji", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -695,7 +695,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000520},
 		},
-		"{}", lookbackCDLLONGLEGGEDDOJI, displayShiftCDLLONGLEGGEDDOJI, callCDLLONGLEGGEDDOJI},
+		"{}", 0x00000018, lookbackCDLLONGLEGGEDDOJI, displayShiftCDLLONGLEGGEDDOJI, callCDLLONGLEGGEDDOJI},
 	{"CDLLONGLINE", GroupPatternRecognition, "Long Line Candle", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -704,7 +704,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000740},
 		},
-		"{}", lookbackCDLLONGLINE, displayShiftCDLLONGLINE, callCDLLONGLINE},
+		"{}", 0x00000041, lookbackCDLLONGLINE, displayShiftCDLLONGLINE, callCDLLONGLINE},
 	{"CDLMARUBOZU", GroupPatternRecognition, "Marubozu", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -713,7 +713,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000740},
 		},
-		"{}", lookbackCDLMARUBOZU, displayShiftCDLMARUBOZU, callCDLMARUBOZU},
+		"{}", 0x00000081, lookbackCDLMARUBOZU, displayShiftCDLMARUBOZU, callCDLMARUBOZU},
 	{"CDLMATCHINGLOW", GroupPatternRecognition, "Matching Low", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -722,7 +722,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000540},
 		},
-		"{}", lookbackCDLMATCHINGLOW, displayShiftCDLMATCHINGLOW, callCDLMATCHINGLOW},
+		"{}", 0x00000400, lookbackCDLMATCHINGLOW, displayShiftCDLMATCHINGLOW, callCDLMATCHINGLOW},
 	{"CDLMATHOLD", GroupPatternRecognition, "Mat Hold", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -733,7 +733,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000540},
 		},
-		"{}", lookbackCDLMATHOLD, displayShiftCDLMATHOLD, callCDLMATHOLD},
+		"{}", 0x00000005, lookbackCDLMATHOLD, displayShiftCDLMATHOLD, callCDLMATHOLD},
 	{"CDLMORNINGDOJISTAR", GroupPatternRecognition, "Morning Doji Star", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -744,7 +744,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000540},
 		},
-		"{}", lookbackCDLMORNINGDOJISTAR, displayShiftCDLMORNINGDOJISTAR, callCDLMORNINGDOJISTAR},
+		"{}", 0x0000000D, lookbackCDLMORNINGDOJISTAR, displayShiftCDLMORNINGDOJISTAR, callCDLMORNINGDOJISTAR},
 	{"CDLMORNINGSTAR", GroupPatternRecognition, "Morning Star", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -755,7 +755,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000540},
 		},
-		"{}", lookbackCDLMORNINGSTAR, displayShiftCDLMORNINGSTAR, callCDLMORNINGSTAR},
+		"{}", 0x00000005, lookbackCDLMORNINGSTAR, displayShiftCDLMORNINGSTAR, callCDLMORNINGSTAR},
 	{"CDLONNECK", GroupPatternRecognition, "On-Neck Pattern", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -764,7 +764,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000640},
 		},
-		"{}", lookbackCDLONNECK, displayShiftCDLONNECK, callCDLONNECK},
+		"{}", 0x00000401, lookbackCDLONNECK, displayShiftCDLONNECK, callCDLONNECK},
 	{"CDLPIERCING", GroupPatternRecognition, "Piercing Pattern", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -773,7 +773,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000540},
 		},
-		"{}", lookbackCDLPIERCING, displayShiftCDLPIERCING, callCDLPIERCING},
+		"{}", 0x00000001, lookbackCDLPIERCING, displayShiftCDLPIERCING, callCDLPIERCING},
 	{"CDLRICKSHAWMAN", GroupPatternRecognition, "Rickshaw Man", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -782,7 +782,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000520},
 		},
-		"{}", lookbackCDLRICKSHAWMAN, displayShiftCDLRICKSHAWMAN, callCDLRICKSHAWMAN},
+		"{}", 0x00000118, lookbackCDLRICKSHAWMAN, displayShiftCDLRICKSHAWMAN, callCDLRICKSHAWMAN},
 	{"CDLRISEFALL3METHODS", GroupPatternRecognition, "Rising/Falling Three Methods", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -791,7 +791,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000740},
 		},
-		"{}", lookbackCDLRISEFALL3METHODS, displayShiftCDLRISEFALL3METHODS, callCDLRISEFALL3METHODS},
+		"{}", 0x00000005, lookbackCDLRISEFALL3METHODS, displayShiftCDLRISEFALL3METHODS, callCDLRISEFALL3METHODS},
 	{"CDLSEPARATINGLINES", GroupPatternRecognition, "Separating Lines", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -800,7 +800,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000740},
 		},
-		"{}", lookbackCDLSEPARATINGLINES, displayShiftCDLSEPARATINGLINES, callCDLSEPARATINGLINES},
+		"{}", 0x00000481, lookbackCDLSEPARATINGLINES, displayShiftCDLSEPARATINGLINES, callCDLSEPARATINGLINES},
 	{"CDLSHOOTINGSTAR", GroupPatternRecognition, "Shooting Star", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -809,7 +809,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000640},
 		},
-		"{}", lookbackCDLSHOOTINGSTAR, displayShiftCDLSHOOTINGSTAR, callCDLSHOOTINGSTAR},
+		"{}", 0x00000094, lookbackCDLSHOOTINGSTAR, displayShiftCDLSHOOTINGSTAR, callCDLSHOOTINGSTAR},
 	{"CDLSHORTLINE", GroupPatternRecognition, "Short Line Candle", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -818,7 +818,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00040700},
 		},
-		"{}", lookbackCDLSHORTLINE, displayShiftCDLSHORTLINE, callCDLSHORTLINE},
+		"{}", 0x00000044, lookbackCDLSHORTLINE, displayShiftCDLSHORTLINE, callCDLSHORTLINE},
 	{"CDLSPINNINGTOP", GroupPatternRecognition, "Spinning Top", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -827,7 +827,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00040700},
 		},
-		"{}", lookbackCDLSPINNINGTOP, displayShiftCDLSPINNINGTOP, callCDLSPINNINGTOP},
+		"{}", 0x00000004, lookbackCDLSPINNINGTOP, displayShiftCDLSPINNINGTOP, callCDLSPINNINGTOP},
 	{"CDLSTALLEDPATTERN", GroupPatternRecognition, "Stalled Pattern", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -836,7 +836,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000640},
 		},
-		"{}", lookbackCDLSTALLEDPATTERN, displayShiftCDLSTALLEDPATTERN, callCDLSTALLEDPATTERN},
+		"{}", 0x00000185, lookbackCDLSTALLEDPATTERN, displayShiftCDLSTALLEDPATTERN, callCDLSTALLEDPATTERN},
 	{"CDLSTICKSANDWICH", GroupPatternRecognition, "Stick Sandwich", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -845,7 +845,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000540},
 		},
-		"{}", lookbackCDLSTICKSANDWICH, displayShiftCDLSTICKSANDWICH, callCDLSTICKSANDWICH},
+		"{}", 0x00000400, lookbackCDLSTICKSANDWICH, displayShiftCDLSTICKSANDWICH, callCDLSTICKSANDWICH},
 	{"CDLTAKURI", GroupPatternRecognition, "Takuri (Dragonfly Doji with very long lower shadow)", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -854,7 +854,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000520},
 		},
-		"{}", lookbackCDLTAKURI, displayShiftCDLTAKURI, callCDLTAKURI},
+		"{}", 0x000000A8, lookbackCDLTAKURI, displayShiftCDLTAKURI, callCDLTAKURI},
 	{"CDLTASUKIGAP", GroupPatternRecognition, "Tasuki Gap", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -863,7 +863,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000740},
 		},
-		"{}", lookbackCDLTASUKIGAP, displayShiftCDLTASUKIGAP, callCDLTASUKIGAP},
+		"{}", 0x00000100, lookbackCDLTASUKIGAP, displayShiftCDLTASUKIGAP, callCDLTASUKIGAP},
 	{"CDLTHRUSTING", GroupPatternRecognition, "Thrusting Pattern", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -872,7 +872,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000640},
 		},
-		"{}", lookbackCDLTHRUSTING, displayShiftCDLTHRUSTING, callCDLTHRUSTING},
+		"{}", 0x00000401, lookbackCDLTHRUSTING, displayShiftCDLTHRUSTING, callCDLTHRUSTING},
 	{"CDLTRISTAR", GroupPatternRecognition, "Tristar Pattern", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -881,7 +881,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000740},
 		},
-		"{}", lookbackCDLTRISTAR, displayShiftCDLTRISTAR, callCDLTRISTAR},
+		"{}", 0x00000008, lookbackCDLTRISTAR, displayShiftCDLTRISTAR, callCDLTRISTAR},
 	{"CDLUNIQUE3RIVER", GroupPatternRecognition, "Unique 3 River", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -890,7 +890,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000540},
 		},
-		"{}", lookbackCDLUNIQUE3RIVER, displayShiftCDLUNIQUE3RIVER, callCDLUNIQUE3RIVER},
+		"{}", 0x00000005, lookbackCDLUNIQUE3RIVER, displayShiftCDLUNIQUE3RIVER, callCDLUNIQUE3RIVER},
 	{"CDLUPSIDEGAP2CROWS", GroupPatternRecognition, "Upside Gap Two Crows", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -899,7 +899,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000640},
 		},
-		"{}", lookbackCDLUPSIDEGAP2CROWS, displayShiftCDLUPSIDEGAP2CROWS, callCDLUPSIDEGAP2CROWS},
+		"{}", 0x00000005, lookbackCDLUPSIDEGAP2CROWS, displayShiftCDLUPSIDEGAP2CROWS, callCDLUPSIDEGAP2CROWS},
 	{"CDLXSIDEGAP3METHODS", GroupPatternRecognition, "Upside/Downside Gap Three Methods", 0x12000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -908,7 +908,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000740},
 		},
-		"{}", lookbackCDLXSIDEGAP3METHODS, displayShiftCDLXSIDEGAP3METHODS, callCDLXSIDEGAP3METHODS},
+		"{}", 0x00000000, lookbackCDLXSIDEGAP3METHODS, displayShiftCDLXSIDEGAP3METHODS, callCDLXSIDEGAP3METHODS},
 	{"CE", GroupOverlapStudies, "Chandelier Exit", 0x03000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -921,7 +921,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outRealLong", 0x00001000},
 			{OutputReal, "outRealShort", 0x00000800},
 		},
-		"{}", lookbackCE, displayShiftCE, callCE},
+		"{}", 0x00000000, lookbackCE, displayShiftCE, callCE},
 	{"CEIL", GroupMathTransform, "Vector Ceil", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -930,7 +930,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackCEIL, displayShiftCEIL, callCEIL},
+		"{}", 0x00000000, lookbackCEIL, displayShiftCEIL, callCEIL},
 	{"CG", GroupMomentumIndicators, "Center of Gravity Oscillator", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -941,7 +941,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000201},
 		},
-		"{}", lookbackCG, displayShiftCG, callCG},
+		"{}", 0x00000000, lookbackCG, displayShiftCG, callCG},
 	{"CHOP", GroupMomentumIndicators, "Choppiness Index", 0x02000004, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -952,7 +952,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{\"outputs\":{\"outReal\":{\"levels\":[38.2,61.8]}}}", lookbackCHOP, displayShiftCHOP, callCHOP},
+		"{\"outputs\":{\"outReal\":{\"levels\":[38.2,61.8]}}}", 0x00000000, lookbackCHOP, displayShiftCHOP, callCHOP},
 	{"CHOPTR", GroupMomentumIndicators, "Choppiness Index (True Range Box)", 0x02000004, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -963,7 +963,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackCHOPTR, displayShiftCHOPTR, callCHOPTR},
+		"{}", 0x00000000, lookbackCHOPTR, displayShiftCHOPTR, callCHOPTR},
 	{"CKSP", GroupOverlapStudies, "Chande Kroll Stop", 0x03000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -977,7 +977,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outHighStop", 0x00000001},
 			{OutputReal, "outLowStop", 0x00000001},
 		},
-		"{}", lookbackCKSP, displayShiftCKSP, callCKSP},
+		"{}", 0x00000000, lookbackCKSP, displayShiftCKSP, callCKSP},
 	{"CMF", GroupVolumeIndicators, "Chaikin Money Flow", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLCV", 0x0000071E},
@@ -988,7 +988,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackCMF, displayShiftCMF, callCMF},
+		"{}", 0x00000000, lookbackCMF, displayShiftCMF, callCMF},
 	{"CMO", GroupMomentumIndicators, "Chande Momentum Oscillator", 0x0A000000, talib.FuncUnstIdCMO,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -999,7 +999,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{\"outputs\":{\"outReal\":{\"levels\":[-50,50]}}}", lookbackCMO, displayShiftCMO, callCMO},
+		"{\"outputs\":{\"outReal\":{\"levels\":[-50,50]}}}", 0x00000000, lookbackCMO, displayShiftCMO, callCMO},
 	{"CMOU", GroupMomentumIndicators, "Chande Momentum Oscillator (Unsmoothed)", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1010,7 +1010,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackCMOU, displayShiftCMOU, callCMOU},
+		"{}", 0x00000000, lookbackCMOU, displayShiftCMOU, callCMOU},
 	{"COPPOCK", GroupMomentumIndicators, "Coppock Curve", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -1023,7 +1023,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackCOPPOCK, displayShiftCOPPOCK, callCOPPOCK},
+		"{}", 0x00000000, lookbackCOPPOCK, displayShiftCOPPOCK, callCOPPOCK},
 	{"CORREL", GroupStatisticFunctions, "Pearson's Correlation Coefficient (r)", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal0", 0x00000700},
@@ -1035,7 +1035,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackCORREL, displayShiftCORREL, callCORREL},
+		"{}", 0x00000000, lookbackCORREL, displayShiftCORREL, callCORREL},
 	{"COS", GroupMathTransform, "Vector Trigonometric Cos", 0x02000004, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1044,7 +1044,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000301},
 		},
-		"{}", lookbackCOS, displayShiftCOS, callCOS},
+		"{}", 0x00000000, lookbackCOS, displayShiftCOS, callCOS},
 	{"COSH", GroupMathTransform, "Vector Trigonometric Cosh", 0x42000004, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1053,7 +1053,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000101},
 		},
-		"{}", lookbackCOSH, displayShiftCOSH, callCOSH},
+		"{}", 0x00000000, lookbackCOSH, displayShiftCOSH, callCOSH},
 	{"CPR", GroupOverlapStudies, "Central Pivot Range", 0x03000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -1064,7 +1064,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outRealMiddleBand", 0x00000001},
 			{OutputReal, "outRealLowerBand", 0x00001000},
 		},
-		"{}", lookbackCPR, displayShiftCPR, callCPR},
+		"{}", 0x00000000, lookbackCPR, displayShiftCPR, callCPR},
 	{"CRSI", GroupMomentumIndicators, "Connors Relative Strength Index", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -1077,7 +1077,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{\"outputs\":{\"outReal\":{\"levels\":[10,90]}}}", lookbackCRSI, displayShiftCRSI, callCRSI},
+		"{\"outputs\":{\"outReal\":{\"levels\":[10,90]}}}", 0x00000000, lookbackCRSI, displayShiftCRSI, callCRSI},
 	{"CTI", GroupMomentumIndicators, "Correlation Trend Indicator", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1088,7 +1088,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackCTI, displayShiftCTI, callCTI},
+		"{}", 0x00000000, lookbackCTI, displayShiftCTI, callCTI},
 	{"CUMSUM", GroupMathOperators, "Cumulative Sum", 0x22000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1097,7 +1097,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackCUMSUM, displayShiftCUMSUM, callCUMSUM},
+		"{}", 0x00000000, lookbackCUMSUM, displayShiftCUMSUM, callCUMSUM},
 	{"CVI", GroupVolatilityIndicators, "Chaikin's Volatility", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -1109,7 +1109,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackCVI, displayShiftCVI, callCVI},
+		"{}", 0x00000000, lookbackCVI, displayShiftCVI, callCVI},
 	{"DEMA", GroupOverlapStudies, "Double Exponential Moving Average", 0x03000001, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1120,7 +1120,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackDEMA, displayShiftDEMA, callDEMA},
+		"{}", 0x00000000, lookbackDEMA, displayShiftDEMA, callDEMA},
 	{"DISPARITY", GroupMomentumIndicators, "Disparity Index", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -1132,7 +1132,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackDISPARITY, displayShiftDISPARITY, callDISPARITY},
+		"{}", 0x00000000, lookbackDISPARITY, displayShiftDISPARITY, callDISPARITY},
 	{"DIV", GroupMathOperators, "Vector Arithmetic Div", 0x42000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal0", 0x00000700},
@@ -1142,7 +1142,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackDIV, displayShiftDIV, callDIV},
+		"{}", 0x00000000, lookbackDIV, displayShiftDIV, callDIV},
 	{"DONCHIAN", GroupOverlapStudies, "Donchian Channels", 0x03000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -1155,7 +1155,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outRealMiddleBand", 0x00000001},
 			{OutputReal, "outRealLowerBand", 0x00001000},
 		},
-		"{}", lookbackDONCHIAN, displayShiftDONCHIAN, callDONCHIAN},
+		"{}", 0x00000000, lookbackDONCHIAN, displayShiftDONCHIAN, callDONCHIAN},
 	{"DOSC", GroupMomentumIndicators, "Derivative Oscillator", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1169,7 +1169,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000710},
 		},
-		"{}", lookbackDOSC, displayShiftDOSC, callDOSC},
+		"{}", 0x00000000, lookbackDOSC, displayShiftDOSC, callDOSC},
 	{"DPO", GroupMomentumIndicators, "Detrended Price Oscillator", 0x02000002, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1180,7 +1180,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00004701},
 		},
-		"{}", lookbackDPO, displayShiftDPO, callDPO},
+		"{}", 0x00000000, lookbackDPO, displayShiftDPO, callDPO},
 	{"DX", GroupMomentumIndicators, "Directional Movement Index", 0x0A000000, talib.FuncUnstIdDX,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -1191,7 +1191,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackDX, displayShiftDX, callDX},
+		"{}", 0x00000000, lookbackDX, displayShiftDX, callDX},
 	{"EFI", GroupVolumeIndicators, "Elder's Force Index", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceCV", 0x00000718},
@@ -1202,7 +1202,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackEFI, displayShiftEFI, callEFI},
+		"{}", 0x00000000, lookbackEFI, displayShiftEFI, callEFI},
 	{"EMA", GroupOverlapStudies, "Exponential Moving Average", 0x0B000001, talib.FuncUnstIdEMA,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1213,7 +1213,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackEMA, displayShiftEMA, callEMA},
+		"{}", 0x00000000, lookbackEMA, displayShiftEMA, callEMA},
 	{"EMV", GroupVolumeIndicators, "Arms Ease of Movement", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLV", 0x00000716},
@@ -1225,7 +1225,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackEMV, displayShiftEMV, callEMV},
+		"{}", 0x00000000, lookbackEMV, displayShiftEMV, callEMV},
 	{"ER", GroupMomentumIndicators, "Kaufman Efficiency Ratio", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1236,7 +1236,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackER, displayShiftER, callER},
+		"{}", 0x00000000, lookbackER, displayShiftER, callER},
 	{"ERI", GroupMomentumIndicators, "Elder Ray Index (Bull Power / Bear Power)", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -1248,7 +1248,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outBullPower", 0x00000701},
 			{OutputReal, "outBearPower", 0x00000701},
 		},
-		"{}", lookbackERI, displayShiftERI, callERI},
+		"{}", 0x00000000, lookbackERI, displayShiftERI, callERI},
 	{"EXP", GroupMathTransform, "Vector Arithmetic Exp", 0x42000004, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1257,7 +1257,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackEXP, displayShiftEXP, callEXP},
+		"{}", 0x00000000, lookbackEXP, displayShiftEXP, callEXP},
 	{"FISHER", GroupMomentumIndicators, "Fisher Transform", 0x0A000004, talib.FuncUnstIdFISHER,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -1269,7 +1269,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outFisher", 0x00000701},
 			{OutputReal, "outTrigger", 0x00000704},
 		},
-		"{}", lookbackFISHER, displayShiftFISHER, callFISHER},
+		"{}", 0x00000000, lookbackFISHER, displayShiftFISHER, callFISHER},
 	{"FLOOR", GroupMathTransform, "Vector Floor", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1278,7 +1278,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackFLOOR, displayShiftFLOOR, callFLOOR},
+		"{}", 0x00000000, lookbackFLOOR, displayShiftFLOOR, callFLOOR},
 	{"FOSC", GroupMomentumIndicators, "Forecast Oscillator", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -1289,7 +1289,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackFOSC, displayShiftFOSC, callFOSC},
+		"{}", 0x00000000, lookbackFOSC, displayShiftFOSC, callFOSC},
 	{"FRACTAL", GroupMomentumIndicators, "Williams Fractal", 0x02000002, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -1302,7 +1302,7 @@ var registry = [...]FuncInfo{
 			{OutputInteger, "outSwingHigh", 0x00004520},
 			{OutputInteger, "outSwingLow", 0x00004520},
 		},
-		"{}", lookbackFRACTAL, displayShiftFRACTAL, callFRACTAL},
+		"{}", 0x00000000, lookbackFRACTAL, displayShiftFRACTAL, callFRACTAL},
 	{"FRAMA", GroupOverlapStudies, "Fractal Adaptive Moving Average", 0x0B000004, talib.FuncUnstIdFRAMA,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -1313,7 +1313,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackFRAMA, displayShiftFRAMA, callFRAMA},
+		"{}", 0x00000000, lookbackFRAMA, displayShiftFRAMA, callFRAMA},
 	{"GATOR", GroupMomentumIndicators, "Gator Oscillator", 0x02000002, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -1330,7 +1330,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outUpper", 0x00004510},
 			{OutputReal, "outLower", 0x00004610},
 		},
-		"{}", lookbackGATOR, displayShiftGATOR, callGATOR},
+		"{}", 0x00000000, lookbackGATOR, displayShiftGATOR, callGATOR},
 	{"HA", GroupPriceTransform, "Heikin-Ashi Candles", 0x0B000000, talib.FuncUnstIdHA,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -1342,7 +1342,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outHALow", 0x00001001},
 			{OutputReal, "outHAClose", 0x00000001},
 		},
-		"{}", lookbackHA, displayShiftHA, callHA},
+		"{}", 0x00000000, lookbackHA, displayShiftHA, callHA},
 	{"HMA", GroupOverlapStudies, "Hull Moving Average", 0x03000001, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1353,7 +1353,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackHMA, displayShiftHMA, callHMA},
+		"{}", 0x00000000, lookbackHMA, displayShiftHMA, callHMA},
 	{"HT_DCPERIOD", GroupCycleIndicators, "Hilbert Transform - Dominant Cycle Period", 0x0A000004, talib.FuncUnstIdHT_DCPERIOD,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1362,7 +1362,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000101},
 		},
-		"{}", lookbackHT_DCPERIOD, displayShiftHT_DCPERIOD, callHT_DCPERIOD},
+		"{}", 0x00000000, lookbackHT_DCPERIOD, displayShiftHT_DCPERIOD, callHT_DCPERIOD},
 	{"HT_DCPHASE", GroupCycleIndicators, "Hilbert Transform - Dominant Cycle Phase", 0x0A000004, talib.FuncUnstIdHT_DCPHASE,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1371,7 +1371,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000301},
 		},
-		"{}", lookbackHT_DCPHASE, displayShiftHT_DCPHASE, callHT_DCPHASE},
+		"{}", 0x00000000, lookbackHT_DCPHASE, displayShiftHT_DCPHASE, callHT_DCPHASE},
 	{"HT_PHASOR", GroupCycleIndicators, "Hilbert Transform - Phasor Components", 0x0A000004, talib.FuncUnstIdHT_PHASOR,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1381,7 +1381,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outInPhase", 0x00000701},
 			{OutputReal, "outQuadrature", 0x00000704},
 		},
-		"{}", lookbackHT_PHASOR, displayShiftHT_PHASOR, callHT_PHASOR},
+		"{}", 0x00000000, lookbackHT_PHASOR, displayShiftHT_PHASOR, callHT_PHASOR},
 	{"HT_SINE", GroupCycleIndicators, "Hilbert Transform - SineWave", 0x0A000004, talib.FuncUnstIdHT_SINE,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1391,7 +1391,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outSine", 0x00000301},
 			{OutputReal, "outLeadSine", 0x00000304},
 		},
-		"{}", lookbackHT_SINE, displayShiftHT_SINE, callHT_SINE},
+		"{}", 0x00000000, lookbackHT_SINE, displayShiftHT_SINE, callHT_SINE},
 	{"HT_TRENDLINE", GroupOverlapStudies, "Hilbert Transform - Instantaneous Trendline", 0x0B000004, talib.FuncUnstIdHT_TRENDLINE,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1400,7 +1400,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackHT_TRENDLINE, displayShiftHT_TRENDLINE, callHT_TRENDLINE},
+		"{}", 0x00000000, lookbackHT_TRENDLINE, displayShiftHT_TRENDLINE, callHT_TRENDLINE},
 	{"HT_TRENDMODE", GroupCycleIndicators, "Hilbert Transform - Trend vs Cycle Mode", 0x0A000004, talib.FuncUnstIdHT_TRENDMODE,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1409,7 +1409,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00000501},
 		},
-		"{}", lookbackHT_TRENDMODE, displayShiftHT_TRENDMODE, callHT_TRENDMODE},
+		"{}", 0x00000000, lookbackHT_TRENDMODE, displayShiftHT_TRENDMODE, callHT_TRENDMODE},
 	{"HV", GroupVolatilityIndicators, "Historical Volatility", 0x0200000C, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -1421,7 +1421,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackHV, displayShiftHV, callHV},
+		"{}", 0x00000000, lookbackHV, displayShiftHV, callHV},
 	{"IBS", GroupMomentumIndicators, "Internal Bar Strength", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -1430,7 +1430,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{\"outputs\":{\"outReal\":{\"levels\":[0.2,0.8]}}}", lookbackIBS, displayShiftIBS, callIBS},
+		"{\"outputs\":{\"outReal\":{\"levels\":[0.2,0.8]}}}", 0x00000000, lookbackIBS, displayShiftIBS, callIBS},
 	{"ICHIMOKU", GroupOverlapStudies, "Ichimoku Kinko Hyo", 0x03000002, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -1446,7 +1446,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outSenkouSpanA", 0x00004001},
 			{OutputReal, "outSenkouSpanB", 0x00004001},
 		},
-		"{}", lookbackICHIMOKU, displayShiftICHIMOKU, callICHIMOKU},
+		"{}", 0x00000000, lookbackICHIMOKU, displayShiftICHIMOKU, callICHIMOKU},
 	{"IMI", GroupMomentumIndicators, "Intraday Momentum Index", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOC", 0x00000709},
@@ -1457,7 +1457,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{\"outputs\":{\"outReal\":{\"levels\":[30,70]}}}", lookbackIMI, displayShiftIMI, callIMI},
+		"{\"outputs\":{\"outReal\":{\"levels\":[30,70]}}}", 0x00000000, lookbackIMI, displayShiftIMI, callIMI},
 	{"KAMA", GroupOverlapStudies, "Kaufman Adaptive Moving Average", 0x0B000001, talib.FuncUnstIdKAMA,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1468,7 +1468,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackKAMA, displayShiftKAMA, callKAMA},
+		"{}", 0x00000000, lookbackKAMA, displayShiftKAMA, callKAMA},
 	{"KC", GroupOverlapStudies, "Keltner Channels", 0x03000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -1483,7 +1483,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outRealMiddleBand", 0x00000001},
 			{OutputReal, "outRealLowerBand", 0x00001000},
 		},
-		"{}", lookbackKC, displayShiftKC, callKC},
+		"{}", 0x00000000, lookbackKC, displayShiftKC, callKC},
 	{"KDJ", GroupMomentumIndicators, "KDJ Stochastic", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -1500,7 +1500,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outD", 0x00000704},
 			{OutputReal, "outJ", 0x00000701},
 		},
-		"{\"outputs\":{\"outK\":{\"levels\":[20,80]}}}", lookbackKDJ, displayShiftKDJ, callKDJ},
+		"{\"outputs\":{\"outK\":{\"levels\":[20,80]}}}", 0x00000000, lookbackKDJ, displayShiftKDJ, callKDJ},
 	{"KST", GroupMomentumIndicators, "Know Sure Thing (Pring)", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -1520,7 +1520,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outKST", 0x00000701},
 			{OutputReal, "outKSTSignal", 0x00000704},
 		},
-		"{}", lookbackKST, displayShiftKST, callKST},
+		"{}", 0x00000000, lookbackKST, displayShiftKST, callKST},
 	{"KSTEXT", GroupMomentumIndicators, "Know Sure Thing with controllable MA type", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -1542,7 +1542,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outKST", 0x00000701},
 			{OutputReal, "outKSTSignal", 0x00000704},
 		},
-		"{}", lookbackKSTEXT, displayShiftKSTEXT, callKSTEXT},
+		"{}", 0x00000000, lookbackKSTEXT, displayShiftKSTEXT, callKSTEXT},
 	{"KURTOSIS", GroupStatisticFunctions, "Rolling Excess Kurtosis", 0x42000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1553,7 +1553,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackKURTOSIS, displayShiftKURTOSIS, callKURTOSIS},
+		"{}", 0x00000000, lookbackKURTOSIS, displayShiftKURTOSIS, callKURTOSIS},
 	{"KVO", GroupVolumeIndicators, "Klinger Volume Oscillator", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLCV", 0x0000071E},
@@ -1567,7 +1567,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outKVO", 0x00000701},
 			{OutputReal, "outKVOSignal", 0x00000704},
 		},
-		"{}", lookbackKVO, displayShiftKVO, callKVO},
+		"{}", 0x00000000, lookbackKVO, displayShiftKVO, callKVO},
 	{"LINEARREG", GroupStatisticFunctions, "Linear Regression", 0x03000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1578,7 +1578,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackLINEARREG, displayShiftLINEARREG, callLINEARREG},
+		"{}", 0x00000000, lookbackLINEARREG, displayShiftLINEARREG, callLINEARREG},
 	{"LINEARREG_ANGLE", GroupStatisticFunctions, "Linear Regression Angle", 0x02000004, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1589,7 +1589,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackLINEARREG_ANGLE, displayShiftLINEARREG_ANGLE, callLINEARREG_ANGLE},
+		"{}", 0x00000000, lookbackLINEARREG_ANGLE, displayShiftLINEARREG_ANGLE, callLINEARREG_ANGLE},
 	{"LINEARREG_INTERCEPT", GroupStatisticFunctions, "Linear Regression Intercept", 0x03000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1600,7 +1600,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackLINEARREG_INTERCEPT, displayShiftLINEARREG_INTERCEPT, callLINEARREG_INTERCEPT},
+		"{}", 0x00000000, lookbackLINEARREG_INTERCEPT, displayShiftLINEARREG_INTERCEPT, callLINEARREG_INTERCEPT},
 	{"LINEARREG_SLOPE", GroupStatisticFunctions, "Linear Regression Slope", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1611,7 +1611,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackLINEARREG_SLOPE, displayShiftLINEARREG_SLOPE, callLINEARREG_SLOPE},
+		"{}", 0x00000000, lookbackLINEARREG_SLOPE, displayShiftLINEARREG_SLOPE, callLINEARREG_SLOPE},
 	{"LN", GroupMathTransform, "Vector Log Natural", 0x4200000C, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -1620,7 +1620,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackLN, displayShiftLN, callLN},
+		"{}", 0x00000000, lookbackLN, displayShiftLN, callLN},
 	{"LOG10", GroupMathTransform, "Vector Log10", 0x4200000C, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -1629,7 +1629,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackLOG10, displayShiftLOG10, callLOG10},
+		"{}", 0x00000000, lookbackLOG10, displayShiftLOG10, callLOG10},
 	{"LRSI", GroupMomentumIndicators, "Ehlers Laguerre RSI", 0x0A000000, talib.FuncUnstIdLRSI,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1640,7 +1640,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{\"outputs\":{\"outReal\":{\"levels\":[0.2,0.8]}}}", lookbackLRSI, displayShiftLRSI, callLRSI},
+		"{\"outputs\":{\"outReal\":{\"levels\":[0.2,0.8]}}}", 0x00000000, lookbackLRSI, displayShiftLRSI, callLRSI},
 	{"MA", GroupOverlapStudies, "Moving average", 0x03000001, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1652,7 +1652,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackMA, displayShiftMA, callMA},
+		"{}", 0x00000000, lookbackMA, displayShiftMA, callMA},
 	{"MACD", GroupMomentumIndicators, "Moving Average Convergence/Divergence", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1667,7 +1667,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outMACDSignal", 0x00000704},
 			{OutputReal, "outMACDHist", 0x00000710},
 		},
-		"{}", lookbackMACD, displayShiftMACD, callMACD},
+		"{}", 0x00000000, lookbackMACD, displayShiftMACD, callMACD},
 	{"MACDEXT", GroupMomentumIndicators, "MACD with controllable MA type", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1685,7 +1685,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outMACDSignal", 0x00000704},
 			{OutputReal, "outMACDHist", 0x00000710},
 		},
-		"{}", lookbackMACDEXT, displayShiftMACDEXT, callMACDEXT},
+		"{}", 0x00000000, lookbackMACDEXT, displayShiftMACDEXT, callMACDEXT},
 	{"MACDFIX", GroupMomentumIndicators, "Moving Average Convergence/Divergence Fix 12/26", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1698,7 +1698,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outMACDSignal", 0x00000704},
 			{OutputReal, "outMACDHist", 0x00000710},
 		},
-		"{}", lookbackMACDFIX, displayShiftMACDFIX, callMACDFIX},
+		"{}", 0x00000000, lookbackMACDFIX, displayShiftMACDFIX, callMACDFIX},
 	{"MACDV", GroupMomentumIndicators, "MACD-V, Volatility Normalised Momentum", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -1713,7 +1713,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outMACDVSignal", 0x00000704},
 			{OutputReal, "outMACDVHist", 0x00000710},
 		},
-		"{\"outputs\":{\"outMACDV\":{\"levels\":[-150,-50,50,150]}}}", lookbackMACDV, displayShiftMACDV, callMACDV},
+		"{\"outputs\":{\"outMACDV\":{\"levels\":[-150,-50,50,150]}}}", 0x00000000, lookbackMACDV, displayShiftMACDV, callMACDV},
 	{"MAENV", GroupOverlapStudies, "Moving Average Envelope", 0x03000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1729,7 +1729,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outRealMiddleBand", 0x00000001},
 			{OutputReal, "outRealLowerBand", 0x00001000},
 		},
-		"{}", lookbackMAENV, displayShiftMAENV, callMAENV},
+		"{}", 0x00000000, lookbackMAENV, displayShiftMAENV, callMAENV},
 	{"MAMA", GroupOverlapStudies, "MESA Adaptive Moving Average", 0x0B000004, talib.FuncUnstIdMAMA,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1742,7 +1742,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outMAMA", 0x00000001},
 			{OutputReal, "outFAMA", 0x00000004},
 		},
-		"{}", lookbackMAMA, displayShiftMAMA, callMAMA},
+		"{}", 0x00000000, lookbackMAMA, displayShiftMAMA, callMAMA},
 	{"MARKETFI", GroupVolumeIndicators, "Market Facilitation Index", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLV", 0x00000716},
@@ -1751,7 +1751,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackMARKETFI, displayShiftMARKETFI, callMARKETFI},
+		"{}", 0x00000000, lookbackMARKETFI, displayShiftMARKETFI, callMARKETFI},
 	{"MASSI", GroupVolatilityIndicators, "Mass Index", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -1763,7 +1763,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000101},
 		},
-		"{\"outputs\":{\"outReal\":{\"levels\":[26.5,27]}}}", lookbackMASSI, displayShiftMASSI, callMASSI},
+		"{\"outputs\":{\"outReal\":{\"levels\":[26.5,27]}}}", 0x00000000, lookbackMASSI, displayShiftMASSI, callMASSI},
 	{"MAVP", GroupOverlapStudies, "Moving average with variable period", 0x03000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1777,7 +1777,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackMAVP, displayShiftMAVP, callMAVP},
+		"{}", 0x00000000, lookbackMAVP, displayShiftMAVP, callMAVP},
 	{"MAX", GroupMathOperators, "Highest value over a specified period", 0x03000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1788,7 +1788,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackMAX, displayShiftMAX, callMAX},
+		"{}", 0x00000000, lookbackMAX, displayShiftMAX, callMAX},
 	{"MAXDD", GroupVolatilityIndicators, "Rolling Maximum Drawdown", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -1799,7 +1799,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackMAXDD, displayShiftMAXDD, callMAXDD},
+		"{}", 0x00000000, lookbackMAXDD, displayShiftMAXDD, callMAXDD},
 	{"MAXINDEX", GroupMathOperators, "Index of highest value over a specified period", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1810,7 +1810,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00010001},
 		},
-		"{}", lookbackMAXINDEX, displayShiftMAXINDEX, callMAXINDEX},
+		"{}", 0x00000000, lookbackMAXINDEX, displayShiftMAXINDEX, callMAXINDEX},
 	{"MCGD", GroupOverlapStudies, "McGinley Dynamic", 0x0B000008, talib.FuncUnstIdMCGD,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -1821,7 +1821,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackMCGD, displayShiftMCGD, callMCGD},
+		"{}", 0x00000000, lookbackMCGD, displayShiftMCGD, callMCGD},
 	{"MEDIAN", GroupStatisticFunctions, "Rolling Median", 0x03000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1832,7 +1832,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackMEDIAN, displayShiftMEDIAN, callMEDIAN},
+		"{}", 0x00000000, lookbackMEDIAN, displayShiftMEDIAN, callMEDIAN},
 	{"MEDPRICE", GroupPriceTransform, "Median Price", 0x03000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -1841,7 +1841,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackMEDPRICE, displayShiftMEDPRICE, callMEDPRICE},
+		"{}", 0x00000000, lookbackMEDPRICE, displayShiftMEDPRICE, callMEDPRICE},
 	{"MFI", GroupMomentumIndicators, "Money Flow Index", 0x02000008, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLCV", 0x0000051E},
@@ -1852,7 +1852,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{\"outputs\":{\"outReal\":{\"levels\":[20,80]}}}", lookbackMFI, displayShiftMFI, callMFI},
+		"{\"outputs\":{\"outReal\":{\"levels\":[20,80]}}}", 0x00000000, lookbackMFI, displayShiftMFI, callMFI},
 	{"MIDPOINT", GroupOverlapStudies, "MidPoint over period", 0x03000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1863,7 +1863,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackMIDPOINT, displayShiftMIDPOINT, callMIDPOINT},
+		"{}", 0x00000000, lookbackMIDPOINT, displayShiftMIDPOINT, callMIDPOINT},
 	{"MIDPRICE", GroupOverlapStudies, "Midpoint Price over period", 0x03000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -1874,7 +1874,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackMIDPRICE, displayShiftMIDPRICE, callMIDPRICE},
+		"{}", 0x00000000, lookbackMIDPRICE, displayShiftMIDPRICE, callMIDPRICE},
 	{"MIN", GroupMathOperators, "Lowest value over a specified period", 0x03000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1885,7 +1885,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackMIN, displayShiftMIN, callMIN},
+		"{}", 0x00000000, lookbackMIN, displayShiftMIN, callMIN},
 	{"MININDEX", GroupMathOperators, "Index of lowest value over a specified period", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1896,7 +1896,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputInteger, "outInteger", 0x00010001},
 		},
-		"{}", lookbackMININDEX, displayShiftMININDEX, callMININDEX},
+		"{}", 0x00000000, lookbackMININDEX, displayShiftMININDEX, callMININDEX},
 	{"MINMAX", GroupMathOperators, "Lowest and highest values over a specified period", 0x03000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1908,7 +1908,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outMin", 0x00000001},
 			{OutputReal, "outMax", 0x00000001},
 		},
-		"{}", lookbackMINMAX, displayShiftMINMAX, callMINMAX},
+		"{}", 0x00000000, lookbackMINMAX, displayShiftMINMAX, callMINMAX},
 	{"MINMAXINDEX", GroupMathOperators, "Indexes of lowest and highest values over a specified period", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1920,7 +1920,7 @@ var registry = [...]FuncInfo{
 			{OutputInteger, "outMinIdx", 0x00010001},
 			{OutputInteger, "outMaxIdx", 0x00010001},
 		},
-		"{}", lookbackMINMAXINDEX, displayShiftMINMAXINDEX, callMINMAXINDEX},
+		"{}", 0x00000000, lookbackMINMAXINDEX, displayShiftMINMAXINDEX, callMINMAXINDEX},
 	{"MINUS_DI", GroupMomentumIndicators, "Minus Directional Indicator", 0x0A000000, talib.FuncUnstIdMINUS_DI,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -1931,7 +1931,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackMINUS_DI, displayShiftMINUS_DI, callMINUS_DI},
+		"{}", 0x00000000, lookbackMINUS_DI, displayShiftMINUS_DI, callMINUS_DI},
 	{"MINUS_DM", GroupMomentumIndicators, "Minus Directional Movement", 0x0A000000, talib.FuncUnstIdMINUS_DM,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -1942,7 +1942,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackMINUS_DM, displayShiftMINUS_DM, callMINUS_DM},
+		"{}", 0x00000000, lookbackMINUS_DM, displayShiftMINUS_DM, callMINUS_DM},
 	{"MOM", GroupMomentumIndicators, "Momentum", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1953,7 +1953,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackMOM, displayShiftMOM, callMOM},
+		"{}", 0x00000000, lookbackMOM, displayShiftMOM, callMOM},
 	{"MULT", GroupMathOperators, "Vector Arithmetic Mult", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal0", 0x00000700},
@@ -1963,7 +1963,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackMULT, displayShiftMULT, callMULT},
+		"{}", 0x00000000, lookbackMULT, displayShiftMULT, callMULT},
 	{"NATR", GroupVolatilityIndicators, "Normalized Average True Range", 0x0A000008, talib.FuncUnstIdNATR,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000010E},
@@ -1974,7 +1974,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackNATR, displayShiftNATR, callNATR},
+		"{}", 0x00000000, lookbackNATR, displayShiftNATR, callNATR},
 	{"NVI", GroupVolumeIndicators, "Negative Volume Index", 0x22000008, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceCV", 0x00000118},
@@ -1983,7 +1983,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackNVI, displayShiftNVI, callNVI},
+		"{}", 0x00000000, lookbackNVI, displayShiftNVI, callNVI},
 	{"OBV", GroupVolumeIndicators, "On Balance Volume", 0x22000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -1993,7 +1993,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackOBV, displayShiftOBV, callOBV},
+		"{}", 0x00000000, lookbackOBV, displayShiftOBV, callOBV},
 	{"PERCENTB", GroupVolatilityIndicators, "Bollinger Bands %B", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2007,7 +2007,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{\"outputs\":{\"outReal\":{\"levels\":[0,1]}}}", lookbackPERCENTB, displayShiftPERCENTB, callPERCENTB},
+		"{\"outputs\":{\"outReal\":{\"levels\":[0,1]}}}", 0x00000000, lookbackPERCENTB, displayShiftPERCENTB, callPERCENTB},
 	{"PERCENTILE", GroupStatisticFunctions, "Percentile (nearest rank)", 0x03000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2019,7 +2019,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackPERCENTILE, displayShiftPERCENTILE, callPERCENTILE},
+		"{}", 0x00000000, lookbackPERCENTILE, displayShiftPERCENTILE, callPERCENTILE},
 	{"PERCENTRANK", GroupStatisticFunctions, "Percent Rank", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2030,7 +2030,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackPERCENTRANK, displayShiftPERCENTRANK, callPERCENTRANK},
+		"{}", 0x00000000, lookbackPERCENTRANK, displayShiftPERCENTRANK, callPERCENTRANK},
 	{"PLUS_DI", GroupMomentumIndicators, "Plus Directional Indicator", 0x0A000000, talib.FuncUnstIdPLUS_DI,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -2041,7 +2041,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackPLUS_DI, displayShiftPLUS_DI, callPLUS_DI},
+		"{}", 0x00000000, lookbackPLUS_DI, displayShiftPLUS_DI, callPLUS_DI},
 	{"PLUS_DM", GroupMomentumIndicators, "Plus Directional Movement", 0x0A000000, talib.FuncUnstIdPLUS_DM,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -2052,7 +2052,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackPLUS_DM, displayShiftPLUS_DM, callPLUS_DM},
+		"{}", 0x00000000, lookbackPLUS_DM, displayShiftPLUS_DM, callPLUS_DM},
 	{"PPO", GroupMomentumIndicators, "Percentage Price Oscillator", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -2065,7 +2065,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackPPO, displayShiftPPO, callPPO},
+		"{}", 0x00000000, lookbackPPO, displayShiftPPO, callPPO},
 	{"PSO", GroupMomentumIndicators, "Premier Stochastic Oscillator", 0x02000004, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -2077,7 +2077,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{\"outputs\":{\"outReal\":{\"levels\":[-0.9,-0.2,0.2,0.9]}}}", lookbackPSO, displayShiftPSO, callPSO},
+		"{\"outputs\":{\"outReal\":{\"levels\":[-0.9,-0.2,0.2,0.9]}}}", 0x00000000, lookbackPSO, displayShiftPSO, callPSO},
 	{"PSY", GroupMomentumIndicators, "Psychological Line", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2088,7 +2088,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}", lookbackPSY, displayShiftPSY, callPSY},
+		"{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}", 0x00000000, lookbackPSY, displayShiftPSY, callPSY},
 	{"PVI", GroupVolumeIndicators, "Positive Volume Index", 0x22000008, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceCV", 0x00000118},
@@ -2097,7 +2097,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackPVI, displayShiftPVI, callPVI},
+		"{}", 0x00000000, lookbackPVI, displayShiftPVI, callPVI},
 	{"PVO", GroupVolumeIndicators, "Percentage Volume Oscillator", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceV", 0x00000710},
@@ -2110,7 +2110,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackPVO, displayShiftPVO, callPVO},
+		"{}", 0x00000000, lookbackPVO, displayShiftPVO, callPVO},
 	{"PVT", GroupVolumeIndicators, "Price Volume Trend", 0x22000008, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceCV", 0x00000118},
@@ -2119,7 +2119,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackPVT, displayShiftPVT, callPVT},
+		"{}", 0x00000000, lookbackPVT, displayShiftPVT, callPVT},
 	{"QSTICK", GroupMomentumIndicators, "Qstick", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOC", 0x00000709},
@@ -2130,7 +2130,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackQSTICK, displayShiftQSTICK, callQSTICK},
+		"{}", 0x00000000, lookbackQSTICK, displayShiftQSTICK, callQSTICK},
 	{"RMA", GroupOverlapStudies, "Wilder's Smoothed Moving Average", 0x0B000001, talib.FuncUnstIdRMA,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2141,7 +2141,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackRMA, displayShiftRMA, callRMA},
+		"{}", 0x00000000, lookbackRMA, displayShiftRMA, callRMA},
 	{"ROC", GroupMomentumIndicators, "Rate of change : ((price/prevPrice)-1)*100", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -2152,7 +2152,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackROC, displayShiftROC, callROC},
+		"{}", 0x00000000, lookbackROC, displayShiftROC, callROC},
 	{"ROCP", GroupMomentumIndicators, "Rate of change Percentage: (price-prevPrice)/prevPrice", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -2163,7 +2163,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackROCP, displayShiftROCP, callROCP},
+		"{}", 0x00000000, lookbackROCP, displayShiftROCP, callROCP},
 	{"ROCR", GroupMomentumIndicators, "Rate of change ratio: (price/prevPrice)", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -2174,7 +2174,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000101},
 		},
-		"{}", lookbackROCR, displayShiftROCR, callROCR},
+		"{}", 0x00000000, lookbackROCR, displayShiftROCR, callROCR},
 	{"ROCR100", GroupMomentumIndicators, "Rate of change ratio 100 scale: (price/prevPrice)*100", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -2185,7 +2185,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000101},
 		},
-		"{}", lookbackROCR100, displayShiftROCR100, callROCR100},
+		"{}", 0x00000000, lookbackROCR100, displayShiftROCR100, callROCR100},
 	{"ROGERSSATCHELL", GroupVolatilityIndicators, "Rogers-Satchell Volatility", 0x0200000C, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000010F},
@@ -2197,7 +2197,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackROGERSSATCHELL, displayShiftROGERSSATCHELL, callROGERSSATCHELL},
+		"{}", 0x00000000, lookbackROGERSSATCHELL, displayShiftROGERSSATCHELL, callROGERSSATCHELL},
 	{"ROOFING", GroupCycleIndicators, "Ehlers Roofing Filter", 0x0A000004, talib.FuncUnstIdROOFING,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2209,7 +2209,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackROOFING, displayShiftROOFING, callROOFING},
+		"{}", 0x00000000, lookbackROOFING, displayShiftROOFING, callROOFING},
 	{"RSI", GroupMomentumIndicators, "Relative Strength Index", 0x0A000000, talib.FuncUnstIdRSI,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2220,7 +2220,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{\"outputs\":{\"outReal\":{\"levels\":[30,70]}}}", lookbackRSI, displayShiftRSI, callRSI},
+		"{\"outputs\":{\"outReal\":{\"levels\":[30,70]}}}", 0x00000000, lookbackRSI, displayShiftRSI, callRSI},
 	{"RVI", GroupVolatilityIndicators, "Relative Volatility Index", 0x0A000000, talib.FuncUnstIdRVI,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2232,7 +2232,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackRVI, displayShiftRVI, callRVI},
+		"{}", 0x00000000, lookbackRVI, displayShiftRVI, callRVI},
 	{"RVIR", GroupVolatilityIndicators, "Relative Volatility Index, refined high/low form", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -2244,7 +2244,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackRVIR, displayShiftRVIR, callRVIR},
+		"{}", 0x00000000, lookbackRVIR, displayShiftRVIR, callRVIR},
 	{"RVOL", GroupVolumeIndicators, "Relative Volume", 0x42000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceV", 0x00000710},
@@ -2255,7 +2255,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackRVOL, displayShiftRVOL, callRVOL},
+		"{}", 0x00000000, lookbackRVOL, displayShiftRVOL, callRVOL},
 	{"SAR", GroupOverlapStudies, "Parabolic SAR", 0x23000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -2267,7 +2267,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000008},
 		},
-		"{}", lookbackSAR, displayShiftSAR, callSAR},
+		"{}", 0x00000000, lookbackSAR, displayShiftSAR, callSAR},
 	{"SAREXT", GroupOverlapStudies, "Parabolic SAR - Extended", 0x23000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -2285,7 +2285,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000008},
 		},
-		"{}", lookbackSAREXT, displayShiftSAREXT, callSAREXT},
+		"{}", 0x00000000, lookbackSAREXT, displayShiftSAREXT, callSAREXT},
 	{"SHARPE", GroupStatisticFunctions, "Rolling Sharpe Ratio", 0x42000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -2298,7 +2298,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackSHARPE, displayShiftSHARPE, callSHARPE},
+		"{}", 0x00000000, lookbackSHARPE, displayShiftSHARPE, callSHARPE},
 	{"SI", GroupMomentumIndicators, "Wilder Swing Index", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceOHLC", 0x0000070F},
@@ -2309,7 +2309,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackSI, displayShiftSI, callSI},
+		"{}", 0x00000000, lookbackSI, displayShiftSI, callSI},
 	{"SIN", GroupMathTransform, "Vector Trigonometric Sin", 0x02000004, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2318,7 +2318,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackSIN, displayShiftSIN, callSIN},
+		"{}", 0x00000000, lookbackSIN, displayShiftSIN, callSIN},
 	{"SINH", GroupMathTransform, "Vector Trigonometric Sinh", 0x42000004, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2327,7 +2327,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackSINH, displayShiftSINH, callSINH},
+		"{}", 0x00000000, lookbackSINH, displayShiftSINH, callSINH},
 	{"SINWMA", GroupOverlapStudies, "Sine Weighted Moving Average", 0x03000005, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2338,7 +2338,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackSINWMA, displayShiftSINWMA, callSINWMA},
+		"{}", 0x00000000, lookbackSINWMA, displayShiftSINWMA, callSINWMA},
 	{"SKEW", GroupStatisticFunctions, "Rolling Skewness", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2349,7 +2349,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackSKEW, displayShiftSKEW, callSKEW},
+		"{}", 0x00000000, lookbackSKEW, displayShiftSKEW, callSKEW},
 	{"SMA", GroupOverlapStudies, "Simple Moving Average", 0x03000001, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2360,7 +2360,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackSMA, displayShiftSMA, callSMA},
+		"{}", 0x00000000, lookbackSMA, displayShiftSMA, callSMA},
 	{"SMI", GroupMomentumIndicators, "Stochastic Momentum Index", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -2375,7 +2375,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outSMI", 0x00000701},
 			{OutputReal, "outSMISignal", 0x00000704},
 		},
-		"{\"outputs\":{\"outSMI\":{\"levels\":[-40,40]}}}", lookbackSMI, displayShiftSMI, callSMI},
+		"{\"outputs\":{\"outSMI\":{\"levels\":[-40,40]}}}", 0x00000000, lookbackSMI, displayShiftSMI, callSMI},
 	{"SORTINO", GroupStatisticFunctions, "Rolling Sortino Ratio", 0x42000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -2388,7 +2388,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackSORTINO, displayShiftSORTINO, callSORTINO},
+		"{}", 0x00000000, lookbackSORTINO, displayShiftSORTINO, callSORTINO},
 	{"SQRT", GroupMathTransform, "Vector Square Root", 0x42000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000500},
@@ -2397,7 +2397,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackSQRT, displayShiftSQRT, callSQRT},
+		"{}", 0x00000000, lookbackSQRT, displayShiftSQRT, callSQRT},
 	{"SQZMOM", GroupMomentumIndicators, "Squeeze Momentum and Level", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -2414,7 +2414,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outMomentum", 0x00000710},
 			{OutputInteger, "outSqueeze", 0x00000701},
 		},
-		"{}", lookbackSQZMOM, displayShiftSQZMOM, callSQZMOM},
+		"{}", 0x00000000, lookbackSQZMOM, displayShiftSQZMOM, callSQZMOM},
 	{"SSF", GroupOverlapStudies, "Ehlers SuperSmoother Filter", 0x0B000005, talib.FuncUnstIdSSF,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2425,7 +2425,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackSSF, displayShiftSSF, callSSF},
+		"{}", 0x00000000, lookbackSSF, displayShiftSSF, callSSF},
 	{"STC", GroupMomentumIndicators, "Schaff Trend Cycle", 0x0A000000, talib.FuncUnstIdSTC,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2438,7 +2438,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}", lookbackSTC, displayShiftSTC, callSTC},
+		"{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}", 0x00000000, lookbackSTC, displayShiftSTC, callSTC},
 	{"STDDEV", GroupStatisticFunctions, "Standard Deviation", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2450,7 +2450,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackSTDDEV, displayShiftSTDDEV, callSTDDEV},
+		"{}", 0x00000000, lookbackSTDDEV, displayShiftSTDDEV, callSTDDEV},
 	{"STOCH", GroupMomentumIndicators, "Stochastic", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -2466,7 +2466,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outSlowK", 0x00000701},
 			{OutputReal, "outSlowD", 0x00000704},
 		},
-		"{\"outputs\":{\"outSlowK\":{\"levels\":[20,80]}}}", lookbackSTOCH, displayShiftSTOCH, callSTOCH},
+		"{\"outputs\":{\"outSlowK\":{\"levels\":[20,80]}}}", 0x00000000, lookbackSTOCH, displayShiftSTOCH, callSTOCH},
 	{"STOCHF", GroupMomentumIndicators, "Stochastic Fast", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -2480,7 +2480,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outFastK", 0x00000501},
 			{OutputReal, "outFastD", 0x00000704},
 		},
-		"{\"outputs\":{\"outFastK\":{\"levels\":[20,80]}}}", lookbackSTOCHF, displayShiftSTOCHF, callSTOCHF},
+		"{\"outputs\":{\"outFastK\":{\"levels\":[20,80]}}}", 0x00000000, lookbackSTOCHF, displayShiftSTOCHF, callSTOCHF},
 	{"STOCHRSI", GroupMomentumIndicators, "Stochastic Relative Strength Index", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2495,7 +2495,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outFastK", 0x00000501},
 			{OutputReal, "outFastD", 0x00000704},
 		},
-		"{\"outputs\":{\"outFastK\":{\"levels\":[20,80]}}}", lookbackSTOCHRSI, displayShiftSTOCHRSI, callSTOCHRSI},
+		"{\"outputs\":{\"outFastK\":{\"levels\":[20,80]}}}", 0x00000000, lookbackSTOCHRSI, displayShiftSTOCHRSI, callSTOCHRSI},
 	{"SUB", GroupMathOperators, "Vector Arithmetic Subtraction", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal0", 0x00000700},
@@ -2505,7 +2505,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackSUB, displayShiftSUB, callSUB},
+		"{}", 0x00000000, lookbackSUB, displayShiftSUB, callSUB},
 	{"SUM", GroupMathOperators, "Summation", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2516,7 +2516,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackSUM, displayShiftSUM, callSUM},
+		"{}", 0x00000000, lookbackSUM, displayShiftSUM, callSUM},
 	{"SUPERTREND", GroupOverlapStudies, "SuperTrend", 0x23000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -2529,7 +2529,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outSupertrend", 0x00020001},
 			{OutputInteger, "outTrend", 0x00000301},
 		},
-		"{}", lookbackSUPERTREND, displayShiftSUPERTREND, callSUPERTREND},
+		"{}", 0x00000000, lookbackSUPERTREND, displayShiftSUPERTREND, callSUPERTREND},
 	{"SWAK_2PHP", GroupCycleIndicators, "Swiss Army Knife - Two-Pole High-Pass Filter", 0x0A000004, talib.FuncUnstIdSWAK_2PHP,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2540,7 +2540,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackSWAK_2PHP, displayShiftSWAK_2PHP, callSWAK_2PHP},
+		"{}", 0x00000000, lookbackSWAK_2PHP, displayShiftSWAK_2PHP, callSWAK_2PHP},
 	{"SWAK_BP", GroupCycleIndicators, "Swiss Army Knife - Band-Pass Filter", 0x0A000004, talib.FuncUnstIdSWAK_BP,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2552,7 +2552,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackSWAK_BP, displayShiftSWAK_BP, callSWAK_BP},
+		"{}", 0x00000000, lookbackSWAK_BP, displayShiftSWAK_BP, callSWAK_BP},
 	{"SWAK_BUTTER", GroupOverlapStudies, "Swiss Army Knife - Butterworth Filter", 0x0B000004, talib.FuncUnstIdSWAK_BUTTER,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2563,7 +2563,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackSWAK_BUTTER, displayShiftSWAK_BUTTER, callSWAK_BUTTER},
+		"{}", 0x00000000, lookbackSWAK_BUTTER, displayShiftSWAK_BUTTER, callSWAK_BUTTER},
 	{"SWAK_GAUSS", GroupOverlapStudies, "Swiss Army Knife - Gaussian Filter", 0x0B000004, talib.FuncUnstIdSWAK_GAUSS,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2574,7 +2574,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackSWAK_GAUSS, displayShiftSWAK_GAUSS, callSWAK_GAUSS},
+		"{}", 0x00000000, lookbackSWAK_GAUSS, displayShiftSWAK_GAUSS, callSWAK_GAUSS},
 	{"SWAK_HP", GroupCycleIndicators, "Swiss Army Knife - High-Pass Filter", 0x0A000004, talib.FuncUnstIdSWAK_HP,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2585,7 +2585,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackSWAK_HP, displayShiftSWAK_HP, callSWAK_HP},
+		"{}", 0x00000000, lookbackSWAK_HP, displayShiftSWAK_HP, callSWAK_HP},
 	{"SWMA", GroupOverlapStudies, "Symmetrically Weighted Moving Average", 0x03000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2594,7 +2594,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackSWMA, displayShiftSWMA, callSWMA},
+		"{}", 0x00000000, lookbackSWMA, displayShiftSWMA, callSWMA},
 	{"T3", GroupOverlapStudies, "Triple Exponential Moving Average (T3)", 0x0B000001, talib.FuncUnstIdT3,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2606,7 +2606,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackT3, displayShiftT3, callT3},
+		"{}", 0x00000000, lookbackT3, displayShiftT3, callT3},
 	{"TAN", GroupMathTransform, "Vector Trigonometric Tan", 0x02000004, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2615,7 +2615,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackTAN, displayShiftTAN, callTAN},
+		"{}", 0x00000000, lookbackTAN, displayShiftTAN, callTAN},
 	{"TANH", GroupMathTransform, "Vector Trigonometric Tanh", 0x02000004, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2624,7 +2624,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackTANH, displayShiftTANH, callTANH},
+		"{}", 0x00000000, lookbackTANH, displayShiftTANH, callTANH},
 	{"TEMA", GroupOverlapStudies, "Triple Exponential Moving Average", 0x03000001, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2635,7 +2635,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackTEMA, displayShiftTEMA, callTEMA},
+		"{}", 0x00000000, lookbackTEMA, displayShiftTEMA, callTEMA},
 	{"TRANGE", GroupVolatilityIndicators, "True Range", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -2644,7 +2644,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackTRANGE, displayShiftTRANGE, callTRANGE},
+		"{}", 0x00000000, lookbackTRANGE, displayShiftTRANGE, callTRANGE},
 	{"TRIMA", GroupOverlapStudies, "Triangular Moving Average", 0x03000001, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2655,7 +2655,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackTRIMA, displayShiftTRIMA, callTRIMA},
+		"{}", 0x00000000, lookbackTRIMA, displayShiftTRIMA, callTRIMA},
 	{"TRIX", GroupMomentumIndicators, "1-day Rate-Of-Change (ROC) of a Triple Smooth EMA", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -2666,7 +2666,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackTRIX, displayShiftTRIX, callTRIX},
+		"{}", 0x00000000, lookbackTRIX, displayShiftTRIX, callTRIX},
 	{"TSF", GroupStatisticFunctions, "Time Series Forecast", 0x03000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2677,7 +2677,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackTSF, displayShiftTSF, callTSF},
+		"{}", 0x00000000, lookbackTSF, displayShiftTSF, callTSF},
 	{"TSI", GroupMomentumIndicators, "True Strength Index", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2689,7 +2689,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackTSI, displayShiftTSI, callTSI},
+		"{}", 0x00000000, lookbackTSI, displayShiftTSI, callTSI},
 	{"TYPPRICE", GroupPriceTransform, "Typical Price", 0x03000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -2698,7 +2698,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackTYPPRICE, displayShiftTYPPRICE, callTYPPRICE},
+		"{}", 0x00000000, lookbackTYPPRICE, displayShiftTYPPRICE, callTYPPRICE},
 	{"ULCER", GroupVolatilityIndicators, "Ulcer Index", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -2709,7 +2709,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackULCER, displayShiftULCER, callULCER},
+		"{}", 0x00000000, lookbackULCER, displayShiftULCER, callULCER},
 	{"ULCER_ROLL", GroupVolatilityIndicators, "Ulcer Index, rolling high", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -2720,7 +2720,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackULCER_ROLL, displayShiftULCER_ROLL, callULCER_ROLL},
+		"{}", 0x00000000, lookbackULCER_ROLL, displayShiftULCER_ROLL, callULCER_ROLL},
 	{"ULTOSC", GroupMomentumIndicators, "Ultimate Oscillator", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -2733,7 +2733,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{\"outputs\":{\"outReal\":{\"levels\":[30,70]}}}", lookbackULTOSC, displayShiftULTOSC, callULTOSC},
+		"{\"outputs\":{\"outReal\":{\"levels\":[30,70]}}}", 0x00000000, lookbackULTOSC, displayShiftULTOSC, callULTOSC},
 	{"UNIOSC", GroupMomentumIndicators, "Ehlers Universal Oscillator", 0x0A000004, talib.FuncUnstIdUNIOSC,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2744,7 +2744,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackUNIOSC, displayShiftUNIOSC, callUNIOSC},
+		"{}", 0x00000000, lookbackUNIOSC, displayShiftUNIOSC, callUNIOSC},
 	{"USF", GroupOverlapStudies, "Ehlers Ultimate Smoother", 0x0B000005, talib.FuncUnstIdUSF,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2755,7 +2755,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackUSF, displayShiftUSF, callUSF},
+		"{}", 0x00000000, lookbackUSF, displayShiftUSF, callUSF},
 	{"VAR", GroupStatisticFunctions, "Variance", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2767,7 +2767,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackVAR, displayShiftVAR, callVAR},
+		"{}", 0x00000000, lookbackVAR, displayShiftVAR, callVAR},
 	{"VHF", GroupMomentumIndicators, "Vertical Horizontal Filter", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2778,7 +2778,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000501},
 		},
-		"{}", lookbackVHF, displayShiftVHF, callVHF},
+		"{}", 0x00000000, lookbackVHF, displayShiftVHF, callVHF},
 	{"VIDYA", GroupOverlapStudies, "Variable Index Dynamic Average", 0x0B000001, talib.FuncUnstIdVIDYA,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2790,7 +2790,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackVIDYA, displayShiftVIDYA, callVIDYA},
+		"{}", 0x00000000, lookbackVIDYA, displayShiftVIDYA, callVIDYA},
 	{"VORTEX", GroupMomentumIndicators, "Vortex Indicator", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -2802,7 +2802,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outPlusVI", 0x00000501},
 			{OutputReal, "outMinusVI", 0x00000501},
 		},
-		"{}", lookbackVORTEX, displayShiftVORTEX, callVORTEX},
+		"{}", 0x00000000, lookbackVORTEX, displayShiftVORTEX, callVORTEX},
 	{"VWAP", GroupVolumeIndicators, "Volume Weighted Average Price", 0x23000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLCV", 0x0000071E},
@@ -2811,7 +2811,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackVWAP, displayShiftVWAP, callVWAP},
+		"{}", 0x00000000, lookbackVWAP, displayShiftVWAP, callVWAP},
 	{"VWMA", GroupOverlapStudies, "Volume Weighted Moving Average", 0x43000001, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2823,7 +2823,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackVWMA, displayShiftVWMA, callVWMA},
+		"{}", 0x00000000, lookbackVWMA, displayShiftVWMA, callVWMA},
 	{"WAD", GroupMomentumIndicators, "Williams' Accumulation/Distribution", 0x22000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -2832,7 +2832,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{}", lookbackWAD, displayShiftWAD, callWAD},
+		"{}", 0x00000000, lookbackWAD, displayShiftWAD, callWAD},
 	{"WAVETREND", GroupMomentumIndicators, "WaveTrend Oscillator", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -2846,7 +2846,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outWT1", 0x00000701},
 			{OutputReal, "outWT2", 0x00000704},
 		},
-		"{\"outputs\":{\"outWT1\":{\"levels\":[-60,-53,53,60]}}}", lookbackWAVETREND, displayShiftWAVETREND, callWAVETREND},
+		"{\"outputs\":{\"outWT1\":{\"levels\":[-60,-53,53,60]}}}", 0x00000000, lookbackWAVETREND, displayShiftWAVETREND, callWAVETREND},
 	{"WCLPRICE", GroupPriceTransform, "Weighted Close Price", 0x03000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -2855,7 +2855,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackWCLPRICE, displayShiftWCLPRICE, callWCLPRICE},
+		"{}", 0x00000000, lookbackWCLPRICE, displayShiftWCLPRICE, callWCLPRICE},
 	{"WILLR", GroupMomentumIndicators, "Williams' %R", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -2866,7 +2866,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000601},
 		},
-		"{\"outputs\":{\"outReal\":{\"levels\":[-80,-20]}}}", lookbackWILLR, displayShiftWILLR, callWILLR},
+		"{\"outputs\":{\"outReal\":{\"levels\":[-80,-20]}}}", 0x00000000, lookbackWILLR, displayShiftWILLR, callWILLR},
 	{"WMA", GroupOverlapStudies, "Weighted Moving Average", 0x03000001, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2877,7 +2877,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackWMA, displayShiftWMA, callWMA},
+		"{}", 0x00000000, lookbackWMA, displayShiftWMA, callWMA},
 	{"ZIGZAG", GroupOverlapStudies, "Zig Zag", 0x23000008, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000106},
@@ -2891,7 +2891,7 @@ var registry = [...]FuncInfo{
 			{OutputInteger, "outTrend", 0x00000301},
 			{OutputInteger, "outPivotIdx", 0x00010001},
 		},
-		"{}", lookbackZIGZAG, displayShiftZIGZAG, callZIGZAG},
+		"{}", 0x00000000, lookbackZIGZAG, displayShiftZIGZAG, callZIGZAG},
 	{"ZLEMA", GroupOverlapStudies, "Zero-Lag Exponential Moving Average", 0x03000001, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2902,7 +2902,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
-		"{}", lookbackZLEMA, displayShiftZLEMA, callZLEMA},
+		"{}", 0x00000000, lookbackZLEMA, displayShiftZLEMA, callZLEMA},
 	{"ZSCORE", GroupStatisticFunctions, "Z-Score", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -2913,7 +2913,7 @@ var registry = [...]FuncInfo{
 		[]OutputInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
-		"{\"outputs\":{\"outReal\":{\"levels\":[-2,2]}}}", lookbackZSCORE, displayShiftZSCORE, callZSCORE},
+		"{\"outputs\":{\"outReal\":{\"levels\":[-2,2]}}}", 0x00000000, lookbackZSCORE, displayShiftZSCORE, callZSCORE},
 }
 
 func lookbackAC(c *talib.Core, h *ParamHolder) (int, error) {

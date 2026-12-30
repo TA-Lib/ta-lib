@@ -1158,7 +1158,7 @@ public class TaCodegenServe {
         if (f is null) return "{\"retCode\":2}";
         return $"{{\"name\":{AbsStr(f.Name)},\"group\":{AbsStr(f.Group.ToDisplayName())}"
              + $",\"hint\":{AbsStr(f.Hint)}"
-             + $",\"flags\":{(uint)f.Flags},\"nbInput\":{f.Inputs.Length}"
+             + $",\"flags\":{(uint)f.Flags},\"candleSettings\":{(uint)f.CandleSettings},\"nbInput\":{f.Inputs.Length}"
              + $",\"nbOptInput\":{f.OptInputs.Length},\"nbOutput\":{f.Outputs.Length}}}";
     }
 

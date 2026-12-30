@@ -4555,6 +4555,7 @@ const RUST_ABSTRACT_METADATA_HANDLERS: &str = r#"        "TA_GetFuncInfo" => {
                         "group": fi.group.as_str(),
                         "hint": fi.hint,
                         "flags": fi.flags.bits(),
+                        "candleSettings": fi.candle_settings().bits(),
                         "nbInput": fi.nb_input(),
                         "nbOptInput": fi.nb_opt_input(),
                         "nbOutput": fi.nb_output(),
@@ -5145,7 +5146,7 @@ const CSHARP_ABSTRACT_HANDLERS: &str = r#"    static string AbsStr(string? v) {
         if (f is null) return "{\"retCode\":2}";
         return $"{{\"name\":{AbsStr(f.Name)},\"group\":{AbsStr(f.Group.ToDisplayName())}"
              + $",\"hint\":{AbsStr(f.Hint)}"
-             + $",\"flags\":{(uint)f.Flags},\"nbInput\":{f.Inputs.Length}"
+             + $",\"flags\":{(uint)f.Flags},\"candleSettings\":{(uint)f.CandleSettings},\"nbInput\":{f.Inputs.Length}"
              + $",\"nbOptInput\":{f.OptInputs.Length},\"nbOutput\":{f.Outputs.Length}}}";
     }
 
@@ -5730,7 +5731,7 @@ function absFuncInfo(p: Params): string {
   const f = absLookup(p);
   if (f === undefined) return '{"retCode":2}';
   return `{"name":${JSON.stringify(f.name)},"group":${JSON.stringify(f.group)},"hint":${JSON.stringify(f.hint)}`
-    + `,"flags":${f.flags >>> 0},"nbInput":${f.inputs.length},"nbOptInput":${f.optInputs.length}`
+    + `,"flags":${f.flags >>> 0},"candleSettings":${f.candleSettings},"nbInput":${f.inputs.length},"nbOptInput":${f.optInputs.length}`
     + `,"nbOutput":${f.outputs.length}}`;
 }
 
@@ -6963,7 +6964,8 @@ func absFuncInfo(p params) string {
 		return absNotFound
 	}
 	return `{"name":` + jstr(f.Name()) + `,"group":` + jstr(f.Group().String()) + `,"hint":` + jstr(f.Hint()) +
-		`,"flags":` + strconv.FormatUint(uint64(f.Flags()), 10) + `,"nbInput":` + strconv.Itoa(len(f.Inputs())) +
+		`,"flags":` + strconv.FormatUint(uint64(f.Flags()), 10) +
+		`,"candleSettings":` + strconv.FormatUint(uint64(f.CandleSettings()), 10) + `,"nbInput":` + strconv.Itoa(len(f.Inputs())) +
 		`,"nbOptInput":` + strconv.Itoa(len(f.OptInputs())) + `,"nbOutput":` + strconv.Itoa(len(f.Outputs())) + `}`
 }
 

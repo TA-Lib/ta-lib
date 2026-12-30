@@ -260,6 +260,8 @@ pub struct FuncRow {
     pub unst: Option<UnstRow>,
     /// The canonical JSON of [`crate::attributes`]; `{}` when none.
     pub attributes: String,
+    /// The `TA_CANDLE_FLG_*` bits of the candle settings the function reads.
+    pub candle_settings: u32,
 }
 
 /// Build every function's row, name-sorted — the order every registry enumerates in.
@@ -284,6 +286,7 @@ fn row(f: &FuncDef, enums: &HashMap<String, EnumDef>) -> FuncRow {
         outputs: output_rows(&f.outputs),
         unst: unst_row(&f.name, enums),
         attributes,
+        candle_settings: crate::candle_settings::flag_bits(&crate::candle_settings::settings_read(f)),
     }
 }
 

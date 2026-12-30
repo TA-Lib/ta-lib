@@ -445,13 +445,18 @@ static void handle_TA_GetFuncInfo(const char *json, char *resp, int resp_size) {
    const TA_FuncInfo *fi;
    TA_GetFuncInfo(handle, &fi);
 
+   int candleSettings = 0;
+#ifndef TA_REF_SERVE
+   TA_GetFuncCandleSettings(handle, &candleSettings);
+#endif
+
    snprintf(resp, resp_size,
       "{\"name\":\"%s\",\"group\":\"%s\",\"hint\":\"%s\","
-      "\"flags\":%d,"
+      "\"flags\":%d,\"candleSettings\":%d,"
       "\"nbInput\":%u,\"nbOptInput\":%u,\"nbOutput\":%u}",
       fi->name, fi->group,
       fi->hint ? fi->hint : "",
-      (int)fi->flags,
+      (int)fi->flags, candleSettings,
       fi->nbInput, fi->nbOptInput, fi->nbOutput);
 }
 

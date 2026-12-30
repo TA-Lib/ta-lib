@@ -30,6 +30,7 @@ Two more are on other pages: one thread per holder ([confine](/spec/settings-thr
 | function descriptor | `TA_GetFuncInfo` | `FuncId::info` | `FuncInfo` | `FuncInfo` | `FuncInfo` | `FuncInfo` |
 | a function's [flags](/spec/abstract/#flags) | `flags` of `TA_FuncInfo` | `flags` | `flags()`, `hasFlags` | `Flags` | `flags`, `hasFlags` | `Flags()`, `HasFlags` |
 | a function's [attributes](/spec/abstract/#attributes) | `TA_GetFuncAttributes` | `attributes` | `attributes()` | `Attributes` | `attributes` | `Attributes()` |
+| a function's [candle settings](/spec/abstract/#flags-candle) | `TA_GetFuncCandleSettings` | `candle_settings` | `candleSettings()` | `CandleSettings` | `candleSettings` | `CandleSettings()` |
 | a function's unstable-period id | none: `TA_FUNC_UNST_<name>` | `unst_id` | `unstableId()` | `UnstableId` | `unstableId` | `UnstableID()` |
 | input, optional parameter, output descriptors | `TA_GetInputParameterInfo`, `TA_GetOptInputParameterInfo`, `TA_GetOutputParameterInfo` | `inputs`, `opt_inputs`, `outputs` | `inputs()`, `optInputs()`, `outputs()` | `Inputs`, `OptInputs`, `Outputs` | `inputs`, `optInputs`, `outputs` | `Inputs()`, `OptInputs()`, `Outputs()` |
 | make a parameter holder | `TA_ParamHolderAlloc` | `FuncId::new_call` | `FuncInfo.newCall` | `FuncInfo.CreateCall` | `FuncInfo.newCall` | `FuncInfo.NewCall` |
@@ -48,7 +49,7 @@ What a descriptor holds:
 
 | Descriptor | Holds |
 |---|---|
-| function | canonical name ([names](/spec/#names)), group, one-line hint, [flags](/spec/abstract/#flags), [attributes](/spec/abstract/#attributes) and the unstable-period id (neither in C's `TA_FuncInfo`) |
+| function | canonical name ([names](/spec/#names)), group, one-line hint, [flags](/spec/abstract/#flags), [attributes](/spec/abstract/#attributes), [candle settings](/spec/abstract/#flags-candle) and the unstable-period id (the last three not in C's `TA_FuncInfo`) |
 | input | name, kind, the [signs it admits](/spec/abstract/#input-signs), and for a price input the [series it consumes](/spec/abstract/#flags-price) |
 | optional parameter | name, display name, hint, [flags](/spec/abstract/#flags-display), kind, default, and its accepted values ([rP2](/spec/inputs-outputs/#rp2)): for a range its bounds, a suggested sweep (start, end, increment) and, for a real range, a display precision; for a list its named values |
 | output | name, kind, [flags](/spec/abstract/#flags) |
@@ -116,7 +117,7 @@ RSI's: `{"outputs":{"outReal":{"levels":[30,70]}}}`.
 
 ## Flags {#flags}
 
-A function, an input, an optional parameter and an output each carry one word of flags, a bitmask. From these a program reads what it would otherwise hard-code per function: whether a function can write NaN or ±Inf, which signs an input admits, which series a price input consumes, how a chart draws an output, and which values a pattern output writes. The tables below list every flag under its C name; [Rust, Java, C#, TypeScript and Go spell them](/spec/#flag-names) in their own flag types. A flag's row links any rule that depends on it.
+A function, an input, an optional parameter and an output each carry one word of flags, a bitmask, and a function a second one for the [candle settings](/spec/abstract/#flags-candle) it reads. From these a program reads what it would otherwise hard-code per function: whether a function can write NaN or ±Inf, which signs an input admits, which series a price input consumes, how a chart draws an output, and which values a pattern output writes. The tables below list every flag under its C name; [Rust, Java, C#, TypeScript and Go spell them](/spec/#flag-names) in their own flag types. A flag's row links any rule that depends on it.
 
 ### Capability {#flags-capability}
 
@@ -127,6 +128,24 @@ What a function or an output supports.
 | `TA_FUNC_FLG_STREAM` | The function has a streaming API ([rH9](/spec/streaming/#rh9)). |
 | `TA_FUNC_FLG_CANDLESTICK` | A `CDL*` candlestick pattern function ([rL7](/spec/lookback/#rl7), [rW7](/spec/inputs-outputs/#rw7)). |
 | `TA_OUT_NULLABLE` | Deprecated: no output is optional. No function sets it. TypeScript and Go have no member for it. |
+
+### Candle settings {#flags-candle}
+
+The [candle settings](/api/candle-settings/) a function reads: setting any other changes neither its lookback nor its output ([rL7](/spec/lookback/#rl7)). The word is 0 for a function that reads none, as some `CDL*` functions do. The bit of a setting is `1 <<` its `TA_CandleSettingType` value.
+
+| Flag | Meaning |
+|---|---|
+| `TA_CANDLE_FLG_BODY_LONG` | The function reads `TA_BodyLong`. |
+| `TA_CANDLE_FLG_BODY_VERY_LONG` | The function reads `TA_BodyVeryLong`. No function sets it. |
+| `TA_CANDLE_FLG_BODY_SHORT` | The function reads `TA_BodyShort`. |
+| `TA_CANDLE_FLG_BODY_DOJI` | The function reads `TA_BodyDoji`. |
+| `TA_CANDLE_FLG_SHADOW_LONG` | The function reads `TA_ShadowLong`. |
+| `TA_CANDLE_FLG_SHADOW_VERY_LONG` | The function reads `TA_ShadowVeryLong`. |
+| `TA_CANDLE_FLG_SHADOW_SHORT` | The function reads `TA_ShadowShort`. |
+| `TA_CANDLE_FLG_SHADOW_VERY_SHORT` | The function reads `TA_ShadowVeryShort`. |
+| `TA_CANDLE_FLG_NEAR` | The function reads `TA_Near`. |
+| `TA_CANDLE_FLG_FAR` | The function reads `TA_Far`. |
+| `TA_CANDLE_FLG_EQUAL` | The function reads `TA_Equal`. |
 
 ### Price components {#flags-price}
 

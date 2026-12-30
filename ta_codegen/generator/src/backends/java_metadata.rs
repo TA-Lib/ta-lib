@@ -21,6 +21,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use super::abstract_rows::{rows, FuncRow, Group, InputKind, OptDomain, OutputKind};
+use crate::candle_settings::{flag_bits, flag_name, CANDLE_SETTINGS};
 use crate::ir::{EnumDef, FuncDef};
 
 /// Java package (and directory) the registry is emitted into.
@@ -169,6 +170,7 @@ pub fn generate(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>, lib_src: &P
         ("InputFlags.java", input_flags_class()),
         ("OptInputFlags.java", opt_input_flags_class()),
         ("OutputFlags.java", output_flags_class()),
+        ("CandleSettingFlags.java", candle_setting_flags_class()),
         ("InputInfo.java", input_info_record()),
         ("OptInputInfo.java", opt_input_info_record()),
         ("OptInputDomain.java", opt_input_domain_interface()),
@@ -428,6 +430,27 @@ fn func_flags_class() -> String {
                  Set on every function with an input that does not admit negative values.",
             ),
         ],
+        &[],
+        &[],
+    )
+}
+
+fn candle_setting_flags_class() -> String {
+    let members: Vec<(String, u32, String)> = CANDLE_SETTINGS
+        .iter()
+        .map(|s| {
+            let name = flag_name(s);
+            let doc = format!("The function reads {{@link io.github.talib.CandleSettingType#{name}}}.");
+            (name, flag_bits(&[s]), doc)
+        })
+        .collect();
+    let consts: Vec<(&str, u32, &str)> = members.iter().map(|(n, b, d)| (n.as_str(), *b, d.as_str())).collect();
+    flag_class(
+        "CandleSettingFlags",
+        "The candle settings a function reads, {@link FuncInfo#candleSettings()}. Values match C's \
+         {@code TA_CANDLE_FLG_*}: the bit of a setting is {@code 1 <<} the ordinal of its \
+         {@link io.github.talib.CandleSettingType}.",
+        &consts,
         &[],
         &[],
     )
@@ -721,6 +744,18 @@ fn function_info_record() -> String {
          \x20   }\n\
          \n\
          \x20   /**\n\
+         \x20    * The candle settings this function reads (see {@link CandleSettingFlags}):\n\
+         \x20    * {@link io.github.talib.CoreBuilder#candleSetting} on any other changes\n\
+         \x20    * neither its lookback nor its output.\n\
+         \x20    *\n\
+         \x20    * @return the bits; 0 when the function reads none, as some {@code CDL*}\n\
+         \x20    *         functions do, or this record names no function\n\
+         \x20    */\n\
+         \x20   public int candleSettings() {\n\
+         \x20      return Functions.candleSettingsOf(name);\n\
+         \x20   }\n\
+         \n\
+         \x20   /**\n\
          \x20    * The id that sets this function's unstable period through\n\
          \x20    * {@link io.github.talib.CoreBuilder#unstablePeriod}.\n\
          \x20    *\n\
@@ -800,6 +835,13 @@ fn functions_registry(rows: &[FuncRow]) -> String {
         let _ = writeln!(s, "      Map.entry({}, {}){sep}", js(&row.name), js(&row.attributes));
     }
     s.push_str("   );\n\n");
+    s.push_str("   private static final Map<String, Integer> CANDLE_SETTINGS = Map.ofEntries(\n");
+    let reading: Vec<&FuncRow> = rows.iter().filter(|r| r.candle_settings != 0).collect();
+    for (i, row) in reading.iter().enumerate() {
+        let sep = if i + 1 == reading.len() { "" } else { "," };
+        let _ = writeln!(s, "      Map.entry({}, 0x{:08X}){sep}", js(&row.name), row.candle_settings);
+    }
+    s.push_str("   );\n\n");
     s.push_str("   private static final Map<String, FuncUnstId> UNSTABLE = Map.ofEntries(\n");
     let unstable: Vec<(&str, &str)> =
         rows.iter().filter_map(|r| r.unst.as_ref().map(|u| (r.name.as_str(), u.name.as_str()))).collect();
@@ -812,6 +854,9 @@ fn functions_registry(rows: &[FuncRow]) -> String {
     s.push_str(
         "   static String attributesOf(String name) {\n\
          \x20     return name == null ? \"{}\" : ATTRIBUTES.getOrDefault(name, \"{}\");\n\
+         \x20  }\n\n\
+         \x20  static int candleSettingsOf(String name) {\n\
+         \x20     return name == null ? 0 : CANDLE_SETTINGS.getOrDefault(name, 0);\n\
          \x20  }\n\n\
          \x20  static FuncUnstId unstableIdOf(String name) {\n\
          \x20     return name == null ? null : UNSTABLE.get(name);\n\

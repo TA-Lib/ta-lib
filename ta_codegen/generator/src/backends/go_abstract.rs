@@ -12,6 +12,7 @@ use std::path::Path;
 use super::abstract_rows::{
     func_flag_bits, opt_flag_bits, output_flag_bits, rows, FuncRow, Group, InputKind, OptDomain, OutputKind,
 };
+use crate::candle_settings::{flag_bits, CANDLE_SETTINGS};
 use crate::ir::{EnumDef, FuncDef, ParamType, PriceComponent, Signs};
 
 /// The package's import path.
@@ -385,6 +386,18 @@ fn vocabulary() -> String {
          // its levels (100 always).",
         &out,
     );
+    let settings: Vec<(String, u32, String)> = CANDLE_SETTINGS
+        .iter()
+        .map(|s| (format!("Candle{s}"), flag_bits(&[s]), format!("the function reads [talib.CandleSettingType{s}].")))
+        .collect();
+    let candle: Vec<(&str, u32, &str)> = settings.iter().map(|(n, b, d)| (n.as_str(), *b, d.as_str())).collect();
+    flag_block(
+        &mut s,
+        "CandleSettingFlags",
+        "CandleSettingFlags are the candle settings a function reads, [FuncInfo.CandleSettings]. The\n\
+         // values are C's TA_CANDLE_FLG_*: the bit of a setting is 1 << its [talib.CandleSettingType].",
+        &candle,
+    );
     s
 }
 
@@ -406,6 +419,7 @@ type FuncInfo struct {
 	optInputs    []OptInputInfo
 	outputs      []OutputInfo
 	attributes   string
+	candles      CandleSettingFlags
 	lookback     func(*talib.Core, *ParamHolder) (int, error)
 	displayShift func(*talib.Core, *ParamHolder, int) (int, error)
 	call         func(*talib.Core, *ParamHolder, int, int) (talib.OutRange, error)
@@ -466,6 +480,11 @@ func (f FuncInfo) Outputs() []OutputInfo {
 // TA_GetFuncAttributes. Ignore a key you do not know, since a release may add
 // one: https://ta-lib.org/spec/abstract/#attributes.
 func (f FuncInfo) Attributes() string { return f.attributes }
+
+// CandleSettings returns the candle settings the function reads:
+// [talib.Core.SetCandleSetting] on any other changes neither its lookback nor
+// its output. It is 0 when the function reads none, as some CDL* functions do.
+func (f FuncInfo) CandleSettings() CandleSettingFlags { return f.candles }
 
 // String returns the function's name.
 func (f FuncInfo) String() string { return f.name }
@@ -1037,7 +1056,7 @@ fn emit_row(s: &mut String, r: &FuncRow) {
         }
     }
     let n = &r.name;
-    let _ = writeln!(s, "\t\t{}, lookback{n}, displayShift{n}, call{n}}},", lit(&r.attributes));
+    let _ = writeln!(s, "\t\t{}, 0x{:08X}, lookback{n}, displayShift{n}, call{n}}},", lit(&r.attributes), r.candle_settings);
 }
 
 /// The three thunks of one function, each calling its public method.

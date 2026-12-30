@@ -49,6 +49,12 @@ export class StreamFuncInfo {
    * ([keys](https://ta-lib.org/spec/abstract/#attributes)).
    */
   readonly attributes: string;
+  /**
+   * The candle settings the function reads (`CandleSettingFlags`):
+   * `CoreBuilder.candleSetting` on any other changes neither its lookback nor its
+   * output. 0 when it reads none, as some `CDL*` functions do.
+   */
+  readonly candleSettings: number;
   /** The id `CoreBuilder.unstablePeriod` takes for this function; `undefined` when it has no unstable period. */
   readonly unstableId: Exclude<FuncUnstId, typeof FuncUnstId.ALL> | undefined;
   readonly #dispatch: ReadonlyMap<string, StreamThunks>;
@@ -62,6 +68,7 @@ export class StreamFuncInfo {
     optInputs: readonly OptInputInfo[],
     outputs: readonly OutputInfo[],
     attributes: string,
+    candleSettings: number,
     unstableId: Exclude<FuncUnstId, typeof FuncUnstId.ALL> | undefined,
     dispatch: ReadonlyMap<string, StreamThunks>,
   ) {
@@ -73,6 +80,7 @@ export class StreamFuncInfo {
     this.optInputs = freezeAll(optInputs);
     this.outputs = freezeAll(outputs);
     this.attributes = attributes;
+    this.candleSettings = candleSettings;
     this.unstableId = unstableId;
     this.#dispatch = dispatch;
     Object.freeze(this);
@@ -88,10 +96,11 @@ export class StreamFuncInfo {
     optInputs: readonly OptInputInfo[],
     outputs: readonly OutputInfo[],
     attributes: string,
+    candleSettings: number,
     unstableId: Exclude<FuncUnstId, typeof FuncUnstId.ALL> | undefined,
     dispatch: ReadonlyMap<string, StreamThunks>,
   ): StreamFuncInfo {
-    return new this(name, group, hint, flags, inputs, optInputs, outputs, attributes, unstableId, dispatch);
+    return new this(name, group, hint, flags, inputs, optInputs, outputs, attributes, candleSettings, unstableId, dispatch);
   }
 
   /**

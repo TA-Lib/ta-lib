@@ -1635,6 +1635,7 @@ fn dispatch(core: &mut Core, ref_data: &mut RefData, method: &str, params: &Valu
                         "group": fi.group.as_str(),
                         "hint": fi.hint,
                         "flags": fi.flags.bits(),
+                        "candleSettings": fi.candle_settings().bits(),
                         "nbInput": fi.nb_input(),
                         "nbOptInput": fi.nb_opt_input(),
                         "nbOutput": fi.nb_output(),

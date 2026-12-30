@@ -104,12 +104,13 @@ static const TA_OptInputParameterInfo *TA_PERCENTB_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION_ATTRIBUTES( PERCENTB,
-                         TA_GroupId_VolatilityIndicators,
-                         "Bollinger Bands %B",
-                         TA_FUNC_FLG_STREAM,
-                         "{\"outputs\":{\"outReal\":{\"levels\":[0,1]}}}"
-                       );
+DEF_FUNCTION_EX( PERCENTB,
+                 TA_GroupId_VolatilityIndicators,
+                 "Bollinger Bands %B",
+                 TA_FUNC_FLG_STREAM,
+                 0,
+                 "{\"outputs\":{\"outReal\":{\"levels\":[0,1]}}}"
+               );
 /* PERCENTB END */
 
 /* PERCENTILE BEGIN */
@@ -435,12 +436,13 @@ static const TA_OptInputParameterInfo *TA_PSO_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION_ATTRIBUTES( PSO,
-                         TA_GroupId_MomentumIndicators,
-                         "Premier Stochastic Oscillator",
-                         TA_FUNC_FLG_STREAM | TA_FUNC_FLG_USES_TRANSCENDENTAL,
-                         "{\"outputs\":{\"outReal\":{\"levels\":[-0.9,-0.2,0.2,0.9]}}}"
-                       );
+DEF_FUNCTION_EX( PSO,
+                 TA_GroupId_MomentumIndicators,
+                 "Premier Stochastic Oscillator",
+                 TA_FUNC_FLG_STREAM | TA_FUNC_FLG_USES_TRANSCENDENTAL,
+                 0,
+                 "{\"outputs\":{\"outReal\":{\"levels\":[-0.9,-0.2,0.2,0.9]}}}"
+               );
 /* PSO END */
 
 /* PSY BEGIN */
@@ -478,12 +480,13 @@ static const TA_OptInputParameterInfo *TA_PSY_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION_ATTRIBUTES( PSY,
-                         TA_GroupId_MomentumIndicators,
-                         "Psychological Line",
-                         TA_FUNC_FLG_STREAM,
-                         "{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}"
-                       );
+DEF_FUNCTION_EX( PSY,
+                 TA_GroupId_MomentumIndicators,
+                 "Psychological Line",
+                 TA_FUNC_FLG_STREAM,
+                 0,
+                 "{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}"
+               );
 /* PSY END */
 
 /* PVI BEGIN */

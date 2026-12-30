@@ -238,6 +238,26 @@ mod tests {
         }
     }
 
+    /// `TA_CANDLE_FLG_<X>` is `1 <<` the `TA_CandleSettingType` it names, for
+    /// every setting and nothing else.
+    #[test]
+    fn candle_setting_flags_match_the_enum() {
+        use crate::candle_settings::{flag_bits, flag_name, CANDLE_SETTINGS};
+        let defs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../include/ta_defs.h");
+        let defs = std::fs::read_to_string(&defs).unwrap_or_else(|e| panic!("cannot read {}: {e}", defs.display()));
+        let header = header_flags("TA_CANDLE_FLG_");
+        for setting in CANDLE_SETTINGS {
+            let value = defs
+                .lines()
+                .find_map(|l| l.trim().strip_prefix(&format!("TA_{setting} "))?.trim().strip_prefix('=')?.trim_end_matches(',').trim().parse::<u32>().ok())
+                .unwrap_or_else(|| panic!("ta_defs.h: no `TA_{setting} = <n>`"));
+            let c_name = format!("TA_CANDLE_FLG_{}", flag_name(setting));
+            assert_eq!(header.get(&c_name), Some(&(1 << value)), "`{c_name}` is not 1 << TA_{setting}");
+            assert_eq!(flag_bits(&[setting]), 1 << value, "candle_settings::flag_bits is not 1 << TA_{setting}");
+        }
+        assert_eq!(header.len(), CANDLE_SETTINGS.len(), "a TA_CANDLE_FLG_* define names no candle setting: {header:?}");
+    }
+
     #[test]
     fn output_flags_in_sync_across_all_surfaces() {
         for (c_name, bits) in header_flags("TA_OUT_") {

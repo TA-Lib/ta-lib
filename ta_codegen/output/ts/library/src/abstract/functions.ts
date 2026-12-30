@@ -36,6 +36,7 @@ export type Row = [
   optInputs: readonly OptInputInfo[],
   outputs: readonly OutputInfo[],
   attributes: string,
+  candleSettings: number,
   unstableId: Exclude<FuncUnstId, typeof FuncUnstId.ALL> | undefined,
 ];
 
@@ -58,7 +59,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000710 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ACCBANDS', 'Overlap Studies', 'Acceleration Bands', 0x03000008,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000050E },
@@ -71,7 +72,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outRealMiddleBand', key: 'outMiddleBand', flags: 0x00000001 },
         { type: OutputType.REAL, paramName: 'outRealLowerBand', key: 'outLowerBand', flags: 0x00001000 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ACOS', 'Math Transform', 'Vector Trigonometric ACos', 0x42000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -80,7 +81,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('AD', 'Volume Indicators', 'Chaikin A/D Line', 0x22000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLCV', key: 'prices', flags: 0x0000071E },
@@ -89,7 +90,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ADD', 'Math Operators', 'Vector Arithmetic Add', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal0', key: 'real0', flags: 0x00000700 },
@@ -99,7 +100,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ADOSC', 'Volume Indicators', 'Chaikin A/D Oscillator', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLCV', key: 'prices', flags: 0x0000071E },
@@ -111,7 +112,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ADR', 'Volatility Indicators', 'Average Day Range', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },
@@ -122,7 +123,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ADX', 'Momentum Indicators', 'Average Directional Movement Index', 0x0A000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -133,7 +134,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{"outputs":{"outReal":{"levels":[25]}}}', FuncUnstId.ADX),
+      '{"outputs":{"outReal":{"levels":[25]}}}', 0x00000000, FuncUnstId.ADX),
     of('ADXR', 'Momentum Indicators', 'Average Directional Movement Index Rating', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -144,7 +145,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{"outputs":{"outReal":{"levels":[25]}}}', undefined),
+      '{"outputs":{"outReal":{"levels":[25]}}}', 0x00000000, undefined),
     of('ALLIGATOR', 'Overlap Studies', 'Williams Alligator', 0x03000002,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },
@@ -162,7 +163,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outTeeth', key: 'outTeeth', flags: 0x00004001 },
         { type: OutputType.REAL, paramName: 'outLips', key: 'outLips', flags: 0x00004001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ALMA', 'Overlap Studies', 'Arnaud Legoux Moving Average', 0x03000005,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -175,7 +176,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('AO', 'Momentum Indicators', 'Awesome Oscillator', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },
@@ -187,7 +188,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000710 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('APO', 'Momentum Indicators', 'Absolute Price Oscillator', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -200,7 +201,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('AROON', 'Momentum Indicators', 'Aroon', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },
@@ -212,7 +213,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outAroonDown', key: 'outAroonDown', flags: 0x00000504 },
         { type: OutputType.REAL, paramName: 'outAroonUp', key: 'outAroonUp', flags: 0x00000501 },
       ],
-      '{"outputs":{"outAroonUp":{"levels":[30,70]}}}', undefined),
+      '{"outputs":{"outAroonUp":{"levels":[30,70]}}}', 0x00000000, undefined),
     of('AROONOSC', 'Momentum Indicators', 'Aroon Oscillator', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },
@@ -223,7 +224,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ASI', 'Momentum Indicators', 'Wilder Accumulative Swing Index', 0x22000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -234,7 +235,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ASIN', 'Math Transform', 'Vector Trigonometric ASin', 0x42000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -243,7 +244,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ATAN', 'Math Transform', 'Vector Trigonometric ATan', 0x02000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -252,7 +253,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ATR', 'Volatility Indicators', 'Average True Range', 0x0A000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -263,7 +264,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', FuncUnstId.ATR),
+      '{}', 0x00000000, FuncUnstId.ATR),
     of('AVGDEV', 'Price Transform', 'Average Deviation', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -274,7 +275,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('AVGPRICE', 'Price Transform', 'Average Price', 0x03000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -283,7 +284,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('BBANDS', 'Overlap Studies', 'Bollinger Bands', 0x03000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -299,7 +300,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outRealMiddleBand', key: 'outMiddleBand', flags: 0x00000001 },
         { type: OutputType.REAL, paramName: 'outRealLowerBand', key: 'outLowerBand', flags: 0x00001000 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('BBW', 'Volatility Indicators', 'Bollinger BandWidth', 0x02000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -313,7 +314,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('BETA', 'Statistic Functions', 'Beta', 0x02000008,
       [
         { type: InputType.REAL, paramName: 'inReal0', key: 'real0', flags: 0x00000100 },
@@ -325,7 +326,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('BOP', 'Momentum Indicators', 'Balance Of Power', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -334,7 +335,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('CCI', 'Momentum Indicators', 'Commodity Channel Index', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -345,7 +346,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{"outputs":{"outReal":{"levels":[-100,100]}}}', undefined),
+      '{"outputs":{"outReal":{"levels":[-100,100]}}}', 0x00000000, undefined),
     of('CDL2CROWS', 'Pattern Recognition', 'Two Crows', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -354,7 +355,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000640 },
       ],
-      '{}', undefined),
+      '{}', 0x00000001, undefined),
     of('CDL3BLACKCROWS', 'Pattern Recognition', 'Three Black Crows', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -363,7 +364,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000640 },
       ],
-      '{}', undefined),
+      '{}', 0x00000080, undefined),
     of('CDL3INSIDE', 'Pattern Recognition', 'Three Inside Up/Down', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -372,7 +373,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000740 },
       ],
-      '{}', undefined),
+      '{}', 0x00000005, undefined),
     of('CDL3LINESTRIKE', 'Pattern Recognition', 'Three-Line Strike', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -381,7 +382,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000740 },
       ],
-      '{}', undefined),
+      '{}', 0x00000100, undefined),
     of('CDL3OUTSIDE', 'Pattern Recognition', 'Three Outside Up/Down', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -390,7 +391,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000740 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('CDL3STARSINSOUTH', 'Pattern Recognition', 'Three Stars In The South', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -399,7 +400,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000540 },
       ],
-      '{}', undefined),
+      '{}', 0x00000095, undefined),
     of('CDL3WHITESOLDIERS', 'Pattern Recognition', 'Three Advancing White Soldiers', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -408,7 +409,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000540 },
       ],
-      '{}', undefined),
+      '{}', 0x00000384, undefined),
     of('CDLABANDONEDBABY', 'Pattern Recognition', 'Abandoned Baby', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -419,7 +420,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000740 },
       ],
-      '{}', undefined),
+      '{}', 0x0000000D, undefined),
     of('CDLADVANCEBLOCK', 'Pattern Recognition', 'Advance Block', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -428,7 +429,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000640 },
       ],
-      '{}', undefined),
+      '{}', 0x00000351, undefined),
     of('CDLBELTHOLD', 'Pattern Recognition', 'Belt-hold', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -437,7 +438,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000740 },
       ],
-      '{}', undefined),
+      '{}', 0x00000081, undefined),
     of('CDLBREAKAWAY', 'Pattern Recognition', 'Breakaway', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -446,7 +447,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000740 },
       ],
-      '{}', undefined),
+      '{}', 0x00000001, undefined),
     of('CDLCLOSINGMARUBOZU', 'Pattern Recognition', 'Closing Marubozu', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -455,7 +456,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000740 },
       ],
-      '{}', undefined),
+      '{}', 0x00000081, undefined),
     of('CDLCONCEALBABYSWALL', 'Pattern Recognition', 'Concealing Baby Swallow', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -464,7 +465,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000540 },
       ],
-      '{}', undefined),
+      '{}', 0x00000080, undefined),
     of('CDLCOUNTERATTACK', 'Pattern Recognition', 'Counterattack', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -473,7 +474,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000740 },
       ],
-      '{}', undefined),
+      '{}', 0x00000401, undefined),
     of('CDLDARKCLOUDCOVER', 'Pattern Recognition', 'Dark Cloud Cover', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -484,7 +485,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000640 },
       ],
-      '{}', undefined),
+      '{}', 0x00000001, undefined),
     of('CDLDOJI', 'Pattern Recognition', 'Doji', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -493,7 +494,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000520 },
       ],
-      '{}', undefined),
+      '{}', 0x00000008, undefined),
     of('CDLDOJISTAR', 'Pattern Recognition', 'Doji Star', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -502,7 +503,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000740 },
       ],
-      '{}', undefined),
+      '{}', 0x00000009, undefined),
     of('CDLDRAGONFLYDOJI', 'Pattern Recognition', 'Dragonfly Doji', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -511,7 +512,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000520 },
       ],
-      '{}', undefined),
+      '{}', 0x00000088, undefined),
     of('CDLENGULFING', 'Pattern Recognition', 'Engulfing Pattern', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -520,7 +521,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00008740 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('CDLEVENINGDOJISTAR', 'Pattern Recognition', 'Evening Doji Star', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -531,7 +532,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000640 },
       ],
-      '{}', undefined),
+      '{}', 0x0000000D, undefined),
     of('CDLEVENINGSTAR', 'Pattern Recognition', 'Evening Star', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -542,7 +543,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000640 },
       ],
-      '{}', undefined),
+      '{}', 0x00000005, undefined),
     of('CDLGAPSIDESIDEWHITE', 'Pattern Recognition', 'Up/Down-gap side-by-side white lines', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -551,7 +552,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000740 },
       ],
-      '{}', undefined),
+      '{}', 0x00000500, undefined),
     of('CDLGRAVESTONEDOJI', 'Pattern Recognition', 'Gravestone Doji', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -560,7 +561,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000520 },
       ],
-      '{}', undefined),
+      '{}', 0x00000088, undefined),
     of('CDLHAMMER', 'Pattern Recognition', 'Hammer', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -569,7 +570,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000540 },
       ],
-      '{}', undefined),
+      '{}', 0x00000194, undefined),
     of('CDLHANGINGMAN', 'Pattern Recognition', 'Hanging Man', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -578,7 +579,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000640 },
       ],
-      '{}', undefined),
+      '{}', 0x00000194, undefined),
     of('CDLHARAMI', 'Pattern Recognition', 'Harami Pattern', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -587,7 +588,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00008740 },
       ],
-      '{}', undefined),
+      '{}', 0x00000005, undefined),
     of('CDLHARAMICROSS', 'Pattern Recognition', 'Harami Cross Pattern', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -596,7 +597,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00008740 },
       ],
-      '{}', undefined),
+      '{}', 0x00000009, undefined),
     of('CDLHIGHWAVE', 'Pattern Recognition', 'High-Wave Candle', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -605,7 +606,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00040700 },
       ],
-      '{}', undefined),
+      '{}', 0x00000024, undefined),
     of('CDLHIKKAKE', 'Pattern Recognition', 'Hikkake Pattern', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -614,7 +615,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x000007C0 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('CDLHIKKAKEMOD', 'Pattern Recognition', 'Modified Hikkake Pattern', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -623,7 +624,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x000007C0 },
       ],
-      '{}', undefined),
+      '{}', 0x00000100, undefined),
     of('CDLHOMINGPIGEON', 'Pattern Recognition', 'Homing Pigeon', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -632,7 +633,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000540 },
       ],
-      '{}', undefined),
+      '{}', 0x00000005, undefined),
     of('CDLIDENTICAL3CROWS', 'Pattern Recognition', 'Identical Three Crows', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -641,7 +642,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000640 },
       ],
-      '{}', undefined),
+      '{}', 0x00000480, undefined),
     of('CDLINNECK', 'Pattern Recognition', 'In-Neck Pattern', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -650,7 +651,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000640 },
       ],
-      '{}', undefined),
+      '{}', 0x00000401, undefined),
     of('CDLINVERTEDHAMMER', 'Pattern Recognition', 'Inverted Hammer', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -659,7 +660,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000540 },
       ],
-      '{}', undefined),
+      '{}', 0x00000094, undefined),
     of('CDLKICKING', 'Pattern Recognition', 'Kicking', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -668,7 +669,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000740 },
       ],
-      '{}', undefined),
+      '{}', 0x00000081, undefined),
     of('CDLKICKINGBYLENGTH', 'Pattern Recognition', 'Kicking - bull/bear determined by the longer marubozu', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -677,7 +678,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000740 },
       ],
-      '{}', undefined),
+      '{}', 0x00000081, undefined),
     of('CDLLADDERBOTTOM', 'Pattern Recognition', 'Ladder Bottom', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -686,7 +687,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000540 },
       ],
-      '{}', undefined),
+      '{}', 0x00000080, undefined),
     of('CDLLONGLEGGEDDOJI', 'Pattern Recognition', 'Long Legged Doji', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -695,7 +696,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000520 },
       ],
-      '{}', undefined),
+      '{}', 0x00000018, undefined),
     of('CDLLONGLINE', 'Pattern Recognition', 'Long Line Candle', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -704,7 +705,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000740 },
       ],
-      '{}', undefined),
+      '{}', 0x00000041, undefined),
     of('CDLMARUBOZU', 'Pattern Recognition', 'Marubozu', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -713,7 +714,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000740 },
       ],
-      '{}', undefined),
+      '{}', 0x00000081, undefined),
     of('CDLMATCHINGLOW', 'Pattern Recognition', 'Matching Low', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -722,7 +723,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000540 },
       ],
-      '{}', undefined),
+      '{}', 0x00000400, undefined),
     of('CDLMATHOLD', 'Pattern Recognition', 'Mat Hold', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -733,7 +734,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000540 },
       ],
-      '{}', undefined),
+      '{}', 0x00000005, undefined),
     of('CDLMORNINGDOJISTAR', 'Pattern Recognition', 'Morning Doji Star', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -744,7 +745,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000540 },
       ],
-      '{}', undefined),
+      '{}', 0x0000000D, undefined),
     of('CDLMORNINGSTAR', 'Pattern Recognition', 'Morning Star', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -755,7 +756,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000540 },
       ],
-      '{}', undefined),
+      '{}', 0x00000005, undefined),
     of('CDLONNECK', 'Pattern Recognition', 'On-Neck Pattern', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -764,7 +765,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000640 },
       ],
-      '{}', undefined),
+      '{}', 0x00000401, undefined),
     of('CDLPIERCING', 'Pattern Recognition', 'Piercing Pattern', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -773,7 +774,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000540 },
       ],
-      '{}', undefined),
+      '{}', 0x00000001, undefined),
     of('CDLRICKSHAWMAN', 'Pattern Recognition', 'Rickshaw Man', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -782,7 +783,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000520 },
       ],
-      '{}', undefined),
+      '{}', 0x00000118, undefined),
     of('CDLRISEFALL3METHODS', 'Pattern Recognition', 'Rising/Falling Three Methods', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -791,7 +792,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000740 },
       ],
-      '{}', undefined),
+      '{}', 0x00000005, undefined),
     of('CDLSEPARATINGLINES', 'Pattern Recognition', 'Separating Lines', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -800,7 +801,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000740 },
       ],
-      '{}', undefined),
+      '{}', 0x00000481, undefined),
     of('CDLSHOOTINGSTAR', 'Pattern Recognition', 'Shooting Star', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -809,7 +810,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000640 },
       ],
-      '{}', undefined),
+      '{}', 0x00000094, undefined),
     of('CDLSHORTLINE', 'Pattern Recognition', 'Short Line Candle', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -818,7 +819,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00040700 },
       ],
-      '{}', undefined),
+      '{}', 0x00000044, undefined),
     of('CDLSPINNINGTOP', 'Pattern Recognition', 'Spinning Top', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -827,7 +828,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00040700 },
       ],
-      '{}', undefined),
+      '{}', 0x00000004, undefined),
     of('CDLSTALLEDPATTERN', 'Pattern Recognition', 'Stalled Pattern', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -836,7 +837,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000640 },
       ],
-      '{}', undefined),
+      '{}', 0x00000185, undefined),
     of('CDLSTICKSANDWICH', 'Pattern Recognition', 'Stick Sandwich', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -845,7 +846,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000540 },
       ],
-      '{}', undefined),
+      '{}', 0x00000400, undefined),
     of('CDLTAKURI', 'Pattern Recognition', 'Takuri (Dragonfly Doji with very long lower shadow)', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -854,7 +855,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000520 },
       ],
-      '{}', undefined),
+      '{}', 0x000000A8, undefined),
     of('CDLTASUKIGAP', 'Pattern Recognition', 'Tasuki Gap', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -863,7 +864,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000740 },
       ],
-      '{}', undefined),
+      '{}', 0x00000100, undefined),
     of('CDLTHRUSTING', 'Pattern Recognition', 'Thrusting Pattern', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -872,7 +873,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000640 },
       ],
-      '{}', undefined),
+      '{}', 0x00000401, undefined),
     of('CDLTRISTAR', 'Pattern Recognition', 'Tristar Pattern', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -881,7 +882,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000740 },
       ],
-      '{}', undefined),
+      '{}', 0x00000008, undefined),
     of('CDLUNIQUE3RIVER', 'Pattern Recognition', 'Unique 3 River', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -890,7 +891,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000540 },
       ],
-      '{}', undefined),
+      '{}', 0x00000005, undefined),
     of('CDLUPSIDEGAP2CROWS', 'Pattern Recognition', 'Upside Gap Two Crows', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -899,7 +900,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000640 },
       ],
-      '{}', undefined),
+      '{}', 0x00000005, undefined),
     of('CDLXSIDEGAP3METHODS', 'Pattern Recognition', 'Upside/Downside Gap Three Methods', 0x12000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -908,7 +909,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000740 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('CE', 'Overlap Studies', 'Chandelier Exit', 0x03000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -921,7 +922,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outRealLong', key: 'outLong', flags: 0x00001000 },
         { type: OutputType.REAL, paramName: 'outRealShort', key: 'outShort', flags: 0x00000800 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('CEIL', 'Math Transform', 'Vector Ceil', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -930,7 +931,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('CG', 'Momentum Indicators', 'Center of Gravity Oscillator', 0x02000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -941,7 +942,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000201 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('CHOP', 'Momentum Indicators', 'Choppiness Index', 0x02000004,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -952,7 +953,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{"outputs":{"outReal":{"levels":[38.2,61.8]}}}', undefined),
+      '{"outputs":{"outReal":{"levels":[38.2,61.8]}}}', 0x00000000, undefined),
     of('CHOPTR', 'Momentum Indicators', 'Choppiness Index (True Range Box)', 0x02000004,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -963,7 +964,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('CKSP', 'Overlap Studies', 'Chande Kroll Stop', 0x03000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -977,7 +978,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outHighStop', key: 'outHighStop', flags: 0x00000001 },
         { type: OutputType.REAL, paramName: 'outLowStop', key: 'outLowStop', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('CMF', 'Volume Indicators', 'Chaikin Money Flow', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLCV', key: 'prices', flags: 0x0000071E },
@@ -988,7 +989,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('CMO', 'Momentum Indicators', 'Chande Momentum Oscillator', 0x0A000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -999,7 +1000,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{"outputs":{"outReal":{"levels":[-50,50]}}}', FuncUnstId.CMO),
+      '{"outputs":{"outReal":{"levels":[-50,50]}}}', 0x00000000, FuncUnstId.CMO),
     of('CMOU', 'Momentum Indicators', 'Chande Momentum Oscillator (Unsmoothed)', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1010,7 +1011,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('COPPOCK', 'Momentum Indicators', 'Coppock Curve', 0x02000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -1023,7 +1024,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('CORREL', 'Statistic Functions', 'Pearson\'s Correlation Coefficient (r)', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal0', key: 'real0', flags: 0x00000700 },
@@ -1035,7 +1036,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('COS', 'Math Transform', 'Vector Trigonometric Cos', 0x02000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1044,7 +1045,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000301 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('COSH', 'Math Transform', 'Vector Trigonometric Cosh', 0x42000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1053,7 +1054,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000101 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('CPR', 'Overlap Studies', 'Central Pivot Range', 0x03000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -1064,7 +1065,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outRealMiddleBand', key: 'outMiddleBand', flags: 0x00000001 },
         { type: OutputType.REAL, paramName: 'outRealLowerBand', key: 'outLowerBand', flags: 0x00001000 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('CRSI', 'Momentum Indicators', 'Connors Relative Strength Index', 0x02000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -1077,7 +1078,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{"outputs":{"outReal":{"levels":[10,90]}}}', undefined),
+      '{"outputs":{"outReal":{"levels":[10,90]}}}', 0x00000000, undefined),
     of('CTI', 'Momentum Indicators', 'Correlation Trend Indicator', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1088,7 +1089,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('CUMSUM', 'Math Operators', 'Cumulative Sum', 0x22000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1097,7 +1098,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('CVI', 'Volatility Indicators', 'Chaikin\'s Volatility', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },
@@ -1109,7 +1110,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('DEMA', 'Overlap Studies', 'Double Exponential Moving Average', 0x03000001,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1120,7 +1121,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('DISPARITY', 'Momentum Indicators', 'Disparity Index', 0x02000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -1132,7 +1133,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('DIV', 'Math Operators', 'Vector Arithmetic Div', 0x42000000,
       [
         { type: InputType.REAL, paramName: 'inReal0', key: 'real0', flags: 0x00000700 },
@@ -1142,7 +1143,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('DONCHIAN', 'Overlap Studies', 'Donchian Channels', 0x03000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },
@@ -1155,7 +1156,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outRealMiddleBand', key: 'outMiddleBand', flags: 0x00000001 },
         { type: OutputType.REAL, paramName: 'outRealLowerBand', key: 'outLowerBand', flags: 0x00001000 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('DOSC', 'Momentum Indicators', 'Derivative Oscillator', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1169,7 +1170,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000710 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('DPO', 'Momentum Indicators', 'Detrended Price Oscillator', 0x02000002,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1180,7 +1181,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00004701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('DX', 'Momentum Indicators', 'Directional Movement Index', 0x0A000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -1191,7 +1192,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', FuncUnstId.DX),
+      '{}', 0x00000000, FuncUnstId.DX),
     of('EFI', 'Volume Indicators', 'Elder\'s Force Index', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceCV', key: 'prices', flags: 0x00000718 },
@@ -1202,7 +1203,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('EMA', 'Overlap Studies', 'Exponential Moving Average', 0x0B000001,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1213,7 +1214,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', FuncUnstId.EMA),
+      '{}', 0x00000000, FuncUnstId.EMA),
     of('EMV', 'Volume Indicators', 'Arms Ease of Movement', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLV', key: 'prices', flags: 0x00000716 },
@@ -1225,7 +1226,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ER', 'Momentum Indicators', 'Kaufman Efficiency Ratio', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1236,7 +1237,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ERI', 'Momentum Indicators', 'Elder Ray Index (Bull Power / Bear Power)', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -1248,7 +1249,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outBullPower', key: 'outBullPower', flags: 0x00000701 },
         { type: OutputType.REAL, paramName: 'outBearPower', key: 'outBearPower', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('EXP', 'Math Transform', 'Vector Arithmetic Exp', 0x42000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1257,7 +1258,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('FISHER', 'Momentum Indicators', 'Fisher Transform', 0x0A000004,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },
@@ -1269,7 +1270,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outFisher', key: 'outFisher', flags: 0x00000701 },
         { type: OutputType.REAL, paramName: 'outTrigger', key: 'outTrigger', flags: 0x00000704 },
       ],
-      '{}', FuncUnstId.FISHER),
+      '{}', 0x00000000, FuncUnstId.FISHER),
     of('FLOOR', 'Math Transform', 'Vector Floor', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1278,7 +1279,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('FOSC', 'Momentum Indicators', 'Forecast Oscillator', 0x02000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -1289,7 +1290,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('FRACTAL', 'Momentum Indicators', 'Williams Fractal', 0x02000002,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },
@@ -1302,7 +1303,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.INTEGER, paramName: 'outSwingHigh', key: 'outSwingHigh', flags: 0x00004520 },
         { type: OutputType.INTEGER, paramName: 'outSwingLow', key: 'outSwingLow', flags: 0x00004520 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('FRAMA', 'Overlap Studies', 'Fractal Adaptive Moving Average', 0x0B000004,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },
@@ -1313,7 +1314,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', FuncUnstId.FRAMA),
+      '{}', 0x00000000, FuncUnstId.FRAMA),
     of('GATOR', 'Momentum Indicators', 'Gator Oscillator', 0x02000002,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },
@@ -1330,7 +1331,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outUpper', key: 'outUpper', flags: 0x00004510 },
         { type: OutputType.REAL, paramName: 'outLower', key: 'outLower', flags: 0x00004610 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('HA', 'Price Transform', 'Heikin-Ashi Candles', 0x0B000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -1342,7 +1343,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outHALow', key: 'outHaLow', flags: 0x00001001 },
         { type: OutputType.REAL, paramName: 'outHAClose', key: 'outHaClose', flags: 0x00000001 },
       ],
-      '{}', FuncUnstId.HA),
+      '{}', 0x00000000, FuncUnstId.HA),
     of('HMA', 'Overlap Studies', 'Hull Moving Average', 0x03000001,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1353,7 +1354,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('HT_DCPERIOD', 'Cycle Indicators', 'Hilbert Transform - Dominant Cycle Period', 0x0A000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1362,7 +1363,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000101 },
       ],
-      '{}', FuncUnstId.HT_DCPERIOD),
+      '{}', 0x00000000, FuncUnstId.HT_DCPERIOD),
     of('HT_DCPHASE', 'Cycle Indicators', 'Hilbert Transform - Dominant Cycle Phase', 0x0A000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1371,7 +1372,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000301 },
       ],
-      '{}', FuncUnstId.HT_DCPHASE),
+      '{}', 0x00000000, FuncUnstId.HT_DCPHASE),
     of('HT_PHASOR', 'Cycle Indicators', 'Hilbert Transform - Phasor Components', 0x0A000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1381,7 +1382,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outInPhase', key: 'outInPhase', flags: 0x00000701 },
         { type: OutputType.REAL, paramName: 'outQuadrature', key: 'outQuadrature', flags: 0x00000704 },
       ],
-      '{}', FuncUnstId.HT_PHASOR),
+      '{}', 0x00000000, FuncUnstId.HT_PHASOR),
     of('HT_SINE', 'Cycle Indicators', 'Hilbert Transform - SineWave', 0x0A000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1391,7 +1392,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outSine', key: 'outSine', flags: 0x00000301 },
         { type: OutputType.REAL, paramName: 'outLeadSine', key: 'outLeadSine', flags: 0x00000304 },
       ],
-      '{}', FuncUnstId.HT_SINE),
+      '{}', 0x00000000, FuncUnstId.HT_SINE),
     of('HT_TRENDLINE', 'Overlap Studies', 'Hilbert Transform - Instantaneous Trendline', 0x0B000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1400,7 +1401,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', FuncUnstId.HT_TRENDLINE),
+      '{}', 0x00000000, FuncUnstId.HT_TRENDLINE),
     of('HT_TRENDMODE', 'Cycle Indicators', 'Hilbert Transform - Trend vs Cycle Mode', 0x0A000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1409,7 +1410,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000501 },
       ],
-      '{}', FuncUnstId.HT_TRENDMODE),
+      '{}', 0x00000000, FuncUnstId.HT_TRENDMODE),
     of('HV', 'Volatility Indicators', 'Historical Volatility', 0x0200000C,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -1421,7 +1422,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('IBS', 'Momentum Indicators', 'Internal Bar Strength', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -1430,7 +1431,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{"outputs":{"outReal":{"levels":[0.2,0.8]}}}', undefined),
+      '{"outputs":{"outReal":{"levels":[0.2,0.8]}}}', 0x00000000, undefined),
     of('ICHIMOKU', 'Overlap Studies', 'Ichimoku Kinko Hyo', 0x03000002,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },
@@ -1446,7 +1447,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outSenkouSpanA', key: 'outSenkouSpanA', flags: 0x00004001 },
         { type: OutputType.REAL, paramName: 'outSenkouSpanB', key: 'outSenkouSpanB', flags: 0x00004001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('IMI', 'Momentum Indicators', 'Intraday Momentum Index', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOC', key: 'prices', flags: 0x00000709 },
@@ -1457,7 +1458,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{"outputs":{"outReal":{"levels":[30,70]}}}', undefined),
+      '{"outputs":{"outReal":{"levels":[30,70]}}}', 0x00000000, undefined),
     of('KAMA', 'Overlap Studies', 'Kaufman Adaptive Moving Average', 0x0B000001,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1468,7 +1469,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', FuncUnstId.KAMA),
+      '{}', 0x00000000, FuncUnstId.KAMA),
     of('KC', 'Overlap Studies', 'Keltner Channels', 0x03000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -1483,7 +1484,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outRealMiddleBand', key: 'outMiddleBand', flags: 0x00000001 },
         { type: OutputType.REAL, paramName: 'outRealLowerBand', key: 'outLowerBand', flags: 0x00001000 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('KDJ', 'Momentum Indicators', 'KDJ Stochastic', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -1500,7 +1501,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outD', key: 'outD', flags: 0x00000704 },
         { type: OutputType.REAL, paramName: 'outJ', key: 'outJ', flags: 0x00000701 },
       ],
-      '{"outputs":{"outK":{"levels":[20,80]}}}', undefined),
+      '{"outputs":{"outK":{"levels":[20,80]}}}', 0x00000000, undefined),
     of('KST', 'Momentum Indicators', 'Know Sure Thing (Pring)', 0x02000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -1520,7 +1521,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outKST', key: 'outKst', flags: 0x00000701 },
         { type: OutputType.REAL, paramName: 'outKSTSignal', key: 'outKstSignal', flags: 0x00000704 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('KSTEXT', 'Momentum Indicators', 'Know Sure Thing with controllable MA type', 0x02000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -1542,7 +1543,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outKST', key: 'outKst', flags: 0x00000701 },
         { type: OutputType.REAL, paramName: 'outKSTSignal', key: 'outKstSignal', flags: 0x00000704 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('KURTOSIS', 'Statistic Functions', 'Rolling Excess Kurtosis', 0x42000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1553,7 +1554,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('KVO', 'Volume Indicators', 'Klinger Volume Oscillator', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLCV', key: 'prices', flags: 0x0000071E },
@@ -1567,7 +1568,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outKVO', key: 'outKvo', flags: 0x00000701 },
         { type: OutputType.REAL, paramName: 'outKVOSignal', key: 'outKvoSignal', flags: 0x00000704 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('LINEARREG', 'Statistic Functions', 'Linear Regression', 0x03000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1578,7 +1579,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('LINEARREG_ANGLE', 'Statistic Functions', 'Linear Regression Angle', 0x02000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1589,7 +1590,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('LINEARREG_INTERCEPT', 'Statistic Functions', 'Linear Regression Intercept', 0x03000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1600,7 +1601,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('LINEARREG_SLOPE', 'Statistic Functions', 'Linear Regression Slope', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1611,7 +1612,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('LN', 'Math Transform', 'Vector Log Natural', 0x4200000C,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -1620,7 +1621,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('LOG10', 'Math Transform', 'Vector Log10', 0x4200000C,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -1629,7 +1630,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('LRSI', 'Momentum Indicators', 'Ehlers Laguerre RSI', 0x0A000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1640,7 +1641,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{"outputs":{"outReal":{"levels":[0.2,0.8]}}}', FuncUnstId.LRSI),
+      '{"outputs":{"outReal":{"levels":[0.2,0.8]}}}', 0x00000000, FuncUnstId.LRSI),
     of('MA', 'Overlap Studies', 'Moving average', 0x03000001,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1652,7 +1653,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('MACD', 'Momentum Indicators', 'Moving Average Convergence/Divergence', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1667,7 +1668,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outMACDSignal', key: 'outMacdSignal', flags: 0x00000704 },
         { type: OutputType.REAL, paramName: 'outMACDHist', key: 'outMacdHist', flags: 0x00000710 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('MACDEXT', 'Momentum Indicators', 'MACD with controllable MA type', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1685,7 +1686,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outMACDSignal', key: 'outMacdSignal', flags: 0x00000704 },
         { type: OutputType.REAL, paramName: 'outMACDHist', key: 'outMacdHist', flags: 0x00000710 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('MACDFIX', 'Momentum Indicators', 'Moving Average Convergence/Divergence Fix 12/26', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1698,7 +1699,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outMACDSignal', key: 'outMacdSignal', flags: 0x00000704 },
         { type: OutputType.REAL, paramName: 'outMACDHist', key: 'outMacdHist', flags: 0x00000710 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('MACDV', 'Momentum Indicators', 'MACD-V, Volatility Normalised Momentum', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -1713,7 +1714,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outMACDVSignal', key: 'outMacdvSignal', flags: 0x00000704 },
         { type: OutputType.REAL, paramName: 'outMACDVHist', key: 'outMacdvHist', flags: 0x00000710 },
       ],
-      '{"outputs":{"outMACDV":{"levels":[-150,-50,50,150]}}}', undefined),
+      '{"outputs":{"outMACDV":{"levels":[-150,-50,50,150]}}}', 0x00000000, undefined),
     of('MAENV', 'Overlap Studies', 'Moving Average Envelope', 0x03000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1729,7 +1730,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outRealMiddleBand', key: 'outMiddleBand', flags: 0x00000001 },
         { type: OutputType.REAL, paramName: 'outRealLowerBand', key: 'outLowerBand', flags: 0x00001000 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('MAMA', 'Overlap Studies', 'MESA Adaptive Moving Average', 0x0B000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1742,7 +1743,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outMAMA', key: 'outMama', flags: 0x00000001 },
         { type: OutputType.REAL, paramName: 'outFAMA', key: 'outFama', flags: 0x00000004 },
       ],
-      '{}', FuncUnstId.MAMA),
+      '{}', 0x00000000, FuncUnstId.MAMA),
     of('MARKETFI', 'Volume Indicators', 'Market Facilitation Index', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLV', key: 'prices', flags: 0x00000716 },
@@ -1751,7 +1752,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('MASSI', 'Volatility Indicators', 'Mass Index', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },
@@ -1763,7 +1764,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000101 },
       ],
-      '{"outputs":{"outReal":{"levels":[26.5,27]}}}', undefined),
+      '{"outputs":{"outReal":{"levels":[26.5,27]}}}', 0x00000000, undefined),
     of('MAVP', 'Overlap Studies', 'Moving average with variable period', 0x03000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1777,7 +1778,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('MAX', 'Math Operators', 'Highest value over a specified period', 0x03000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1788,7 +1789,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('MAXDD', 'Volatility Indicators', 'Rolling Maximum Drawdown', 0x02000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -1799,7 +1800,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('MAXINDEX', 'Math Operators', 'Index of highest value over a specified period', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1810,7 +1811,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00010001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('MCGD', 'Overlap Studies', 'McGinley Dynamic', 0x0B000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -1821,7 +1822,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', FuncUnstId.MCGD),
+      '{}', 0x00000000, FuncUnstId.MCGD),
     of('MEDIAN', 'Statistic Functions', 'Rolling Median', 0x03000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1832,7 +1833,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('MEDPRICE', 'Price Transform', 'Median Price', 0x03000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },
@@ -1841,7 +1842,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('MFI', 'Momentum Indicators', 'Money Flow Index', 0x02000008,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLCV', key: 'prices', flags: 0x0000051E },
@@ -1852,7 +1853,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{"outputs":{"outReal":{"levels":[20,80]}}}', undefined),
+      '{"outputs":{"outReal":{"levels":[20,80]}}}', 0x00000000, undefined),
     of('MIDPOINT', 'Overlap Studies', 'MidPoint over period', 0x03000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1863,7 +1864,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('MIDPRICE', 'Overlap Studies', 'Midpoint Price over period', 0x03000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },
@@ -1874,7 +1875,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('MIN', 'Math Operators', 'Lowest value over a specified period', 0x03000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1885,7 +1886,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('MININDEX', 'Math Operators', 'Index of lowest value over a specified period', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1896,7 +1897,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00010001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('MINMAX', 'Math Operators', 'Lowest and highest values over a specified period', 0x03000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1908,7 +1909,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outMin', key: 'outMin', flags: 0x00000001 },
         { type: OutputType.REAL, paramName: 'outMax', key: 'outMax', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('MINMAXINDEX', 'Math Operators', 'Indexes of lowest and highest values over a specified period', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1920,7 +1921,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.INTEGER, paramName: 'outMinIdx', key: 'outMinIdx', flags: 0x00010001 },
         { type: OutputType.INTEGER, paramName: 'outMaxIdx', key: 'outMaxIdx', flags: 0x00010001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('MINUS_DI', 'Momentum Indicators', 'Minus Directional Indicator', 0x0A000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -1931,7 +1932,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', FuncUnstId.MINUS_DI),
+      '{}', 0x00000000, FuncUnstId.MINUS_DI),
     of('MINUS_DM', 'Momentum Indicators', 'Minus Directional Movement', 0x0A000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },
@@ -1942,7 +1943,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', FuncUnstId.MINUS_DM),
+      '{}', 0x00000000, FuncUnstId.MINUS_DM),
     of('MOM', 'Momentum Indicators', 'Momentum', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1953,7 +1954,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('MULT', 'Math Operators', 'Vector Arithmetic Mult', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal0', key: 'real0', flags: 0x00000700 },
@@ -1963,7 +1964,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('NATR', 'Volatility Indicators', 'Normalized Average True Range', 0x0A000008,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000010E },
@@ -1974,7 +1975,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', FuncUnstId.NATR),
+      '{}', 0x00000000, FuncUnstId.NATR),
     of('NVI', 'Volume Indicators', 'Negative Volume Index', 0x22000008,
       [
         { type: InputType.PRICE, paramName: 'inPriceCV', key: 'prices', flags: 0x00000118 },
@@ -1983,7 +1984,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('OBV', 'Volume Indicators', 'On Balance Volume', 0x22000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -1993,7 +1994,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('PERCENTB', 'Volatility Indicators', 'Bollinger Bands %B', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2007,7 +2008,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{"outputs":{"outReal":{"levels":[0,1]}}}', undefined),
+      '{"outputs":{"outReal":{"levels":[0,1]}}}', 0x00000000, undefined),
     of('PERCENTILE', 'Statistic Functions', 'Percentile (nearest rank)', 0x03000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2019,7 +2020,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('PERCENTRANK', 'Statistic Functions', 'Percent Rank', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2030,7 +2031,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('PLUS_DI', 'Momentum Indicators', 'Plus Directional Indicator', 0x0A000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -2041,7 +2042,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', FuncUnstId.PLUS_DI),
+      '{}', 0x00000000, FuncUnstId.PLUS_DI),
     of('PLUS_DM', 'Momentum Indicators', 'Plus Directional Movement', 0x0A000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },
@@ -2052,7 +2053,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', FuncUnstId.PLUS_DM),
+      '{}', 0x00000000, FuncUnstId.PLUS_DM),
     of('PPO', 'Momentum Indicators', 'Percentage Price Oscillator', 0x02000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -2065,7 +2066,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('PSO', 'Momentum Indicators', 'Premier Stochastic Oscillator', 0x02000004,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -2077,7 +2078,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{"outputs":{"outReal":{"levels":[-0.9,-0.2,0.2,0.9]}}}', undefined),
+      '{"outputs":{"outReal":{"levels":[-0.9,-0.2,0.2,0.9]}}}', 0x00000000, undefined),
     of('PSY', 'Momentum Indicators', 'Psychological Line', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2088,7 +2089,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{"outputs":{"outReal":{"levels":[25,75]}}}', undefined),
+      '{"outputs":{"outReal":{"levels":[25,75]}}}', 0x00000000, undefined),
     of('PVI', 'Volume Indicators', 'Positive Volume Index', 0x22000008,
       [
         { type: InputType.PRICE, paramName: 'inPriceCV', key: 'prices', flags: 0x00000118 },
@@ -2097,7 +2098,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('PVO', 'Volume Indicators', 'Percentage Volume Oscillator', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceV', key: 'prices', flags: 0x00000710 },
@@ -2110,7 +2111,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('PVT', 'Volume Indicators', 'Price Volume Trend', 0x22000008,
       [
         { type: InputType.PRICE, paramName: 'inPriceCV', key: 'prices', flags: 0x00000118 },
@@ -2119,7 +2120,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('QSTICK', 'Momentum Indicators', 'Qstick', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOC', key: 'prices', flags: 0x00000709 },
@@ -2130,7 +2131,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('RMA', 'Overlap Studies', 'Wilder\'s Smoothed Moving Average', 0x0B000001,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2141,7 +2142,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', FuncUnstId.RMA),
+      '{}', 0x00000000, FuncUnstId.RMA),
     of('ROC', 'Momentum Indicators', 'Rate of change : ((price/prevPrice)-1)*100', 0x02000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -2152,7 +2153,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ROCP', 'Momentum Indicators', 'Rate of change Percentage: (price-prevPrice)/prevPrice', 0x02000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -2163,7 +2164,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ROCR', 'Momentum Indicators', 'Rate of change ratio: (price/prevPrice)', 0x02000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -2174,7 +2175,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000101 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ROCR100', 'Momentum Indicators', 'Rate of change ratio 100 scale: (price/prevPrice)*100', 0x02000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -2185,7 +2186,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000101 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ROGERSSATCHELL', 'Volatility Indicators', 'Rogers-Satchell Volatility', 0x0200000C,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000010F },
@@ -2197,7 +2198,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ROOFING', 'Cycle Indicators', 'Ehlers Roofing Filter', 0x0A000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2209,7 +2210,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', FuncUnstId.ROOFING),
+      '{}', 0x00000000, FuncUnstId.ROOFING),
     of('RSI', 'Momentum Indicators', 'Relative Strength Index', 0x0A000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2220,7 +2221,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{"outputs":{"outReal":{"levels":[30,70]}}}', FuncUnstId.RSI),
+      '{"outputs":{"outReal":{"levels":[30,70]}}}', 0x00000000, FuncUnstId.RSI),
     of('RVI', 'Volatility Indicators', 'Relative Volatility Index', 0x0A000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2232,7 +2233,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', FuncUnstId.RVI),
+      '{}', 0x00000000, FuncUnstId.RVI),
     of('RVIR', 'Volatility Indicators', 'Relative Volatility Index, refined high/low form', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },
@@ -2244,7 +2245,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('RVOL', 'Volume Indicators', 'Relative Volume', 0x42000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceV', key: 'prices', flags: 0x00000710 },
@@ -2255,7 +2256,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('SAR', 'Overlap Studies', 'Parabolic SAR', 0x23000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },
@@ -2267,7 +2268,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000008 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('SAREXT', 'Overlap Studies', 'Parabolic SAR - Extended', 0x23000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },
@@ -2285,7 +2286,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000008 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('SHARPE', 'Statistic Functions', 'Rolling Sharpe Ratio', 0x42000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -2298,7 +2299,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('SI', 'Momentum Indicators', 'Wilder Swing Index', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceOHLC', key: 'prices', flags: 0x0000070F },
@@ -2309,7 +2310,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('SIN', 'Math Transform', 'Vector Trigonometric Sin', 0x02000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2318,7 +2319,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('SINH', 'Math Transform', 'Vector Trigonometric Sinh', 0x42000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2327,7 +2328,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('SINWMA', 'Overlap Studies', 'Sine Weighted Moving Average', 0x03000005,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2338,7 +2339,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('SKEW', 'Statistic Functions', 'Rolling Skewness', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2349,7 +2350,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('SMA', 'Overlap Studies', 'Simple Moving Average', 0x03000001,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2360,7 +2361,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('SMI', 'Momentum Indicators', 'Stochastic Momentum Index', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -2375,7 +2376,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outSMI', key: 'outSmi', flags: 0x00000701 },
         { type: OutputType.REAL, paramName: 'outSMISignal', key: 'outSmiSignal', flags: 0x00000704 },
       ],
-      '{"outputs":{"outSMI":{"levels":[-40,40]}}}', undefined),
+      '{"outputs":{"outSMI":{"levels":[-40,40]}}}', 0x00000000, undefined),
     of('SORTINO', 'Statistic Functions', 'Rolling Sortino Ratio', 0x42000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -2388,7 +2389,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('SQRT', 'Math Transform', 'Vector Square Root', 0x42000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000500 },
@@ -2397,7 +2398,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('SQZMOM', 'Momentum Indicators', 'Squeeze Momentum and Level', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -2414,7 +2415,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outMomentum', key: 'outMomentum', flags: 0x00000710 },
         { type: OutputType.INTEGER, paramName: 'outSqueeze', key: 'outSqueeze', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('SSF', 'Overlap Studies', 'Ehlers SuperSmoother Filter', 0x0B000005,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2425,7 +2426,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', FuncUnstId.SSF),
+      '{}', 0x00000000, FuncUnstId.SSF),
     of('STC', 'Momentum Indicators', 'Schaff Trend Cycle', 0x0A000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2438,7 +2439,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{"outputs":{"outReal":{"levels":[25,75]}}}', FuncUnstId.STC),
+      '{"outputs":{"outReal":{"levels":[25,75]}}}', 0x00000000, FuncUnstId.STC),
     of('STDDEV', 'Statistic Functions', 'Standard Deviation', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2450,7 +2451,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('STOCH', 'Momentum Indicators', 'Stochastic', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -2466,7 +2467,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outSlowK', key: 'outSlowK', flags: 0x00000701 },
         { type: OutputType.REAL, paramName: 'outSlowD', key: 'outSlowD', flags: 0x00000704 },
       ],
-      '{"outputs":{"outSlowK":{"levels":[20,80]}}}', undefined),
+      '{"outputs":{"outSlowK":{"levels":[20,80]}}}', 0x00000000, undefined),
     of('STOCHF', 'Momentum Indicators', 'Stochastic Fast', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -2480,7 +2481,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outFastK', key: 'outFastK', flags: 0x00000501 },
         { type: OutputType.REAL, paramName: 'outFastD', key: 'outFastD', flags: 0x00000704 },
       ],
-      '{"outputs":{"outFastK":{"levels":[20,80]}}}', undefined),
+      '{"outputs":{"outFastK":{"levels":[20,80]}}}', 0x00000000, undefined),
     of('STOCHRSI', 'Momentum Indicators', 'Stochastic Relative Strength Index', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2495,7 +2496,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outFastK', key: 'outFastK', flags: 0x00000501 },
         { type: OutputType.REAL, paramName: 'outFastD', key: 'outFastD', flags: 0x00000704 },
       ],
-      '{"outputs":{"outFastK":{"levels":[20,80]}}}', undefined),
+      '{"outputs":{"outFastK":{"levels":[20,80]}}}', 0x00000000, undefined),
     of('SUB', 'Math Operators', 'Vector Arithmetic Subtraction', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal0', key: 'real0', flags: 0x00000700 },
@@ -2505,7 +2506,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('SUM', 'Math Operators', 'Summation', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2516,7 +2517,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('SUPERTREND', 'Overlap Studies', 'SuperTrend', 0x23000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -2529,7 +2530,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outSupertrend', key: 'outSupertrend', flags: 0x00020001 },
         { type: OutputType.INTEGER, paramName: 'outTrend', key: 'outTrend', flags: 0x00000301 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('SWAK_2PHP', 'Cycle Indicators', 'Swiss Army Knife - Two-Pole High-Pass Filter', 0x0A000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2540,7 +2541,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', FuncUnstId.SWAK_2PHP),
+      '{}', 0x00000000, FuncUnstId.SWAK_2PHP),
     of('SWAK_BP', 'Cycle Indicators', 'Swiss Army Knife - Band-Pass Filter', 0x0A000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2552,7 +2553,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', FuncUnstId.SWAK_BP),
+      '{}', 0x00000000, FuncUnstId.SWAK_BP),
     of('SWAK_BUTTER', 'Overlap Studies', 'Swiss Army Knife - Butterworth Filter', 0x0B000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2563,7 +2564,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', FuncUnstId.SWAK_BUTTER),
+      '{}', 0x00000000, FuncUnstId.SWAK_BUTTER),
     of('SWAK_GAUSS', 'Overlap Studies', 'Swiss Army Knife - Gaussian Filter', 0x0B000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2574,7 +2575,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', FuncUnstId.SWAK_GAUSS),
+      '{}', 0x00000000, FuncUnstId.SWAK_GAUSS),
     of('SWAK_HP', 'Cycle Indicators', 'Swiss Army Knife - High-Pass Filter', 0x0A000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2585,7 +2586,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', FuncUnstId.SWAK_HP),
+      '{}', 0x00000000, FuncUnstId.SWAK_HP),
     of('SWMA', 'Overlap Studies', 'Symmetrically Weighted Moving Average', 0x03000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2594,7 +2595,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('T3', 'Overlap Studies', 'Triple Exponential Moving Average (T3)', 0x0B000001,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2606,7 +2607,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', FuncUnstId.T3),
+      '{}', 0x00000000, FuncUnstId.T3),
     of('TAN', 'Math Transform', 'Vector Trigonometric Tan', 0x02000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2615,7 +2616,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('TANH', 'Math Transform', 'Vector Trigonometric Tanh', 0x02000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2624,7 +2625,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('TEMA', 'Overlap Studies', 'Triple Exponential Moving Average', 0x03000001,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2635,7 +2636,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('TRANGE', 'Volatility Indicators', 'True Range', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -2644,7 +2645,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('TRIMA', 'Overlap Studies', 'Triangular Moving Average', 0x03000001,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2655,7 +2656,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('TRIX', 'Momentum Indicators', '1-day Rate-Of-Change (ROC) of a Triple Smooth EMA', 0x02000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -2666,7 +2667,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('TSF', 'Statistic Functions', 'Time Series Forecast', 0x03000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2677,7 +2678,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('TSI', 'Momentum Indicators', 'True Strength Index', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2689,7 +2690,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('TYPPRICE', 'Price Transform', 'Typical Price', 0x03000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -2698,7 +2699,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ULCER', 'Volatility Indicators', 'Ulcer Index', 0x02000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -2709,7 +2710,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ULCER_ROLL', 'Volatility Indicators', 'Ulcer Index, rolling high', 0x02000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -2720,7 +2721,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ULTOSC', 'Momentum Indicators', 'Ultimate Oscillator', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -2733,7 +2734,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{"outputs":{"outReal":{"levels":[30,70]}}}', undefined),
+      '{"outputs":{"outReal":{"levels":[30,70]}}}', 0x00000000, undefined),
     of('UNIOSC', 'Momentum Indicators', 'Ehlers Universal Oscillator', 0x0A000004,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2744,7 +2745,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', FuncUnstId.UNIOSC),
+      '{}', 0x00000000, FuncUnstId.UNIOSC),
     of('USF', 'Overlap Studies', 'Ehlers Ultimate Smoother', 0x0B000005,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2755,7 +2756,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', FuncUnstId.USF),
+      '{}', 0x00000000, FuncUnstId.USF),
     of('VAR', 'Statistic Functions', 'Variance', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2767,7 +2768,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('VHF', 'Momentum Indicators', 'Vertical Horizontal Filter', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2778,7 +2779,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('VIDYA', 'Overlap Studies', 'Variable Index Dynamic Average', 0x0B000001,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2790,7 +2791,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', FuncUnstId.VIDYA),
+      '{}', 0x00000000, FuncUnstId.VIDYA),
     of('VORTEX', 'Momentum Indicators', 'Vortex Indicator', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -2802,7 +2803,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outPlusVI', key: 'outPlusVi', flags: 0x00000501 },
         { type: OutputType.REAL, paramName: 'outMinusVI', key: 'outMinusVi', flags: 0x00000501 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('VWAP', 'Volume Indicators', 'Volume Weighted Average Price', 0x23000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLCV', key: 'prices', flags: 0x0000071E },
@@ -2811,7 +2812,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('VWMA', 'Overlap Studies', 'Volume Weighted Moving Average', 0x43000001,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2823,7 +2824,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('WAD', 'Momentum Indicators', 'Williams\' Accumulation/Distribution', 0x22000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -2832,7 +2833,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('WAVETREND', 'Momentum Indicators', 'WaveTrend Oscillator', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -2846,7 +2847,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outWT1', key: 'outWt1', flags: 0x00000701 },
         { type: OutputType.REAL, paramName: 'outWT2', key: 'outWt2', flags: 0x00000704 },
       ],
-      '{"outputs":{"outWT1":{"levels":[-60,-53,53,60]}}}', undefined),
+      '{"outputs":{"outWT1":{"levels":[-60,-53,53,60]}}}', 0x00000000, undefined),
     of('WCLPRICE', 'Price Transform', 'Weighted Close Price', 0x03000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -2855,7 +2856,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('WILLR', 'Momentum Indicators', 'Williams\' %R', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
@@ -2866,7 +2867,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000601 },
       ],
-      '{"outputs":{"outReal":{"levels":[-80,-20]}}}', undefined),
+      '{"outputs":{"outReal":{"levels":[-80,-20]}}}', 0x00000000, undefined),
     of('WMA', 'Overlap Studies', 'Weighted Moving Average', 0x03000001,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2877,7 +2878,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ZIGZAG', 'Overlap Studies', 'Zig Zag', 0x23000008,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000106 },
@@ -2891,7 +2892,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.INTEGER, paramName: 'outTrend', key: 'outTrend', flags: 0x00000301 },
         { type: OutputType.INTEGER, paramName: 'outPivotIdx', key: 'outPivotIdx', flags: 0x00010001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ZLEMA', 'Overlap Studies', 'Zero-Lag Exponential Moving Average', 0x03000001,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2902,7 +2903,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
-      '{}', undefined),
+      '{}', 0x00000000, undefined),
     of('ZSCORE', 'Statistic Functions', 'Z-Score', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
@@ -2913,7 +2914,7 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
-      '{"outputs":{"outReal":{"levels":[-2,2]}}}', undefined),
+      '{"outputs":{"outReal":{"levels":[-2,2]}}}', 0x00000000, undefined),
   ]);
   const byName: ReadonlyMap<string, I> = new Map(all.map((f) => [f.name, f]));
   const groups: readonly string[] = Object.freeze(['Cycle Indicators', 'Math Operators', 'Math Transform', 'Momentum Indicators', 'Overlap Studies', 'Pattern Recognition', 'Price Transform', 'Statistic Functions', 'Volatility Indicators', 'Volume Indicators']);

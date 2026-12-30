@@ -68,6 +68,66 @@ public final class Functions {
       Map.entry("ZSCORE", "{\"outputs\":{\"outReal\":{\"levels\":[-2,2]}}}")
    );
 
+   private static final Map<String, Integer> CANDLE_SETTINGS = Map.ofEntries(
+      Map.entry("CDL2CROWS", 0x00000001),
+      Map.entry("CDL3BLACKCROWS", 0x00000080),
+      Map.entry("CDL3INSIDE", 0x00000005),
+      Map.entry("CDL3LINESTRIKE", 0x00000100),
+      Map.entry("CDL3STARSINSOUTH", 0x00000095),
+      Map.entry("CDL3WHITESOLDIERS", 0x00000384),
+      Map.entry("CDLABANDONEDBABY", 0x0000000D),
+      Map.entry("CDLADVANCEBLOCK", 0x00000351),
+      Map.entry("CDLBELTHOLD", 0x00000081),
+      Map.entry("CDLBREAKAWAY", 0x00000001),
+      Map.entry("CDLCLOSINGMARUBOZU", 0x00000081),
+      Map.entry("CDLCONCEALBABYSWALL", 0x00000080),
+      Map.entry("CDLCOUNTERATTACK", 0x00000401),
+      Map.entry("CDLDARKCLOUDCOVER", 0x00000001),
+      Map.entry("CDLDOJI", 0x00000008),
+      Map.entry("CDLDOJISTAR", 0x00000009),
+      Map.entry("CDLDRAGONFLYDOJI", 0x00000088),
+      Map.entry("CDLEVENINGDOJISTAR", 0x0000000D),
+      Map.entry("CDLEVENINGSTAR", 0x00000005),
+      Map.entry("CDLGAPSIDESIDEWHITE", 0x00000500),
+      Map.entry("CDLGRAVESTONEDOJI", 0x00000088),
+      Map.entry("CDLHAMMER", 0x00000194),
+      Map.entry("CDLHANGINGMAN", 0x00000194),
+      Map.entry("CDLHARAMI", 0x00000005),
+      Map.entry("CDLHARAMICROSS", 0x00000009),
+      Map.entry("CDLHIGHWAVE", 0x00000024),
+      Map.entry("CDLHIKKAKEMOD", 0x00000100),
+      Map.entry("CDLHOMINGPIGEON", 0x00000005),
+      Map.entry("CDLIDENTICAL3CROWS", 0x00000480),
+      Map.entry("CDLINNECK", 0x00000401),
+      Map.entry("CDLINVERTEDHAMMER", 0x00000094),
+      Map.entry("CDLKICKING", 0x00000081),
+      Map.entry("CDLKICKINGBYLENGTH", 0x00000081),
+      Map.entry("CDLLADDERBOTTOM", 0x00000080),
+      Map.entry("CDLLONGLEGGEDDOJI", 0x00000018),
+      Map.entry("CDLLONGLINE", 0x00000041),
+      Map.entry("CDLMARUBOZU", 0x00000081),
+      Map.entry("CDLMATCHINGLOW", 0x00000400),
+      Map.entry("CDLMATHOLD", 0x00000005),
+      Map.entry("CDLMORNINGDOJISTAR", 0x0000000D),
+      Map.entry("CDLMORNINGSTAR", 0x00000005),
+      Map.entry("CDLONNECK", 0x00000401),
+      Map.entry("CDLPIERCING", 0x00000001),
+      Map.entry("CDLRICKSHAWMAN", 0x00000118),
+      Map.entry("CDLRISEFALL3METHODS", 0x00000005),
+      Map.entry("CDLSEPARATINGLINES", 0x00000481),
+      Map.entry("CDLSHOOTINGSTAR", 0x00000094),
+      Map.entry("CDLSHORTLINE", 0x00000044),
+      Map.entry("CDLSPINNINGTOP", 0x00000004),
+      Map.entry("CDLSTALLEDPATTERN", 0x00000185),
+      Map.entry("CDLSTICKSANDWICH", 0x00000400),
+      Map.entry("CDLTAKURI", 0x000000A8),
+      Map.entry("CDLTASUKIGAP", 0x00000100),
+      Map.entry("CDLTHRUSTING", 0x00000401),
+      Map.entry("CDLTRISTAR", 0x00000008),
+      Map.entry("CDLUNIQUE3RIVER", 0x00000005),
+      Map.entry("CDLUPSIDEGAP2CROWS", 0x00000005)
+   );
+
    private static final Map<String, FuncUnstId> UNSTABLE = Map.ofEntries(
       Map.entry("ADX", FuncUnstId.ADX),
       Map.entry("ATR", FuncUnstId.ATR),
@@ -113,6 +173,10 @@ public final class Functions {
 
    static String attributesOf(String name) {
       return name == null ? "{}" : ATTRIBUTES.getOrDefault(name, "{}");
+   }
+
+   static int candleSettingsOf(String name) {
+      return name == null ? 0 : CANDLE_SETTINGS.getOrDefault(name, 0);
    }
 
    static FuncUnstId unstableIdOf(String name) {

@@ -317,6 +317,7 @@ public sealed record FuncInfo
                           ImmutableArray<OptInputInfo> optInputs,
                           ImmutableArray<OutputInfo> outputs,
                           string attributes,
+                          CandleSettingFlags candleSettings,
                           LookbackThunk lookback, DisplayShiftThunk displayShift,
                           InvokeThunk invoke)
     {
@@ -329,6 +330,7 @@ public sealed record FuncInfo
         OptInputs = optInputs;
         Outputs = outputs;
         Attributes = attributes;
+        CandleSettings = candleSettings;
         Lookback = lookback;
         DisplayShift = displayShift;
         Invoke = invoke;
@@ -369,6 +371,12 @@ public sealed record FuncInfo
     /// <remarks>Ignore a key you do not know: a release may add one
     /// (<see href="https://ta-lib.org/spec/abstract/#attributes">keys</see>).</remarks>
     public string Attributes { get; }
+
+    /// <summary>The candle settings the function reads;
+    /// <see cref="CoreBuilder.CandleSetting"/> on any other changes neither its
+    /// lookback nor its output. <see cref="CandleSettingFlags.None"/> when it reads
+    /// none, as some <c>CDL*</c> functions do.</summary>
+    public CandleSettingFlags CandleSettings { get; }
 
     internal LookbackThunk Lookback { get; }
 

@@ -218,12 +218,13 @@ static const TA_OptInputParameterInfo *TA_LRSI_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION_ATTRIBUTES( LRSI,
-                         TA_GroupId_MomentumIndicators,
-                         "Ehlers Laguerre RSI",
-                         TA_FUNC_FLG_UNST_PER | TA_FUNC_FLG_STREAM,
-                         "{\"outputs\":{\"outReal\":{\"levels\":[0.2,0.8]}}}"
-                       );
+DEF_FUNCTION_EX( LRSI,
+                 TA_GroupId_MomentumIndicators,
+                 "Ehlers Laguerre RSI",
+                 TA_FUNC_FLG_UNST_PER | TA_FUNC_FLG_STREAM,
+                 0,
+                 "{\"outputs\":{\"outReal\":{\"levels\":[0.2,0.8]}}}"
+               );
 /* LRSI END */
 
 /****************************************************************************

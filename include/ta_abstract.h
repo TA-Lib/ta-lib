@@ -269,6 +269,27 @@ TA_LIB_API TA_RetCode TA_GetFuncInfo( const TA_FuncHandle *handle,
 TA_LIB_API TA_RetCode TA_GetFuncAttributes( const TA_FuncHandle *handle,
                                             const char **json );
 
+/* The candle settings a function reads: TA_SetCandleSettings on any other
+ * leaves its lookback and its output as they were. 0 when it reads none, as
+ * some CDL* functions do. The bit of a setting is 1 << its
+ * TA_CandleSettingType.
+ */
+typedef int TA_CandleSettingFlags;
+#define TA_CANDLE_FLG_BODY_LONG         0x00000001
+#define TA_CANDLE_FLG_BODY_VERY_LONG    0x00000002
+#define TA_CANDLE_FLG_BODY_SHORT        0x00000004
+#define TA_CANDLE_FLG_BODY_DOJI         0x00000008
+#define TA_CANDLE_FLG_SHADOW_LONG       0x00000010
+#define TA_CANDLE_FLG_SHADOW_VERY_LONG  0x00000020
+#define TA_CANDLE_FLG_SHADOW_SHORT      0x00000040
+#define TA_CANDLE_FLG_SHADOW_VERY_SHORT 0x00000080
+#define TA_CANDLE_FLG_NEAR              0x00000100
+#define TA_CANDLE_FLG_FAR               0x00000200
+#define TA_CANDLE_FLG_EQUAL             0x00000400
+
+TA_LIB_API TA_RetCode TA_GetFuncCandleSettings( const TA_FuncHandle *handle,
+                                                TA_CandleSettingFlags *flags );
+
 
 /* An alternate way to access all the functions is through the
  * use of the TA_ForEachFunc(). You can setup a function to be

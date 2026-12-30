@@ -1,2 +1,16 @@
 #nullable enable
+TALib.Metadata.CandleSettingFlags
+TALib.Metadata.CandleSettingFlags.BodyDoji = 8 -> TALib.Metadata.CandleSettingFlags
+TALib.Metadata.CandleSettingFlags.BodyLong = 1 -> TALib.Metadata.CandleSettingFlags
+TALib.Metadata.CandleSettingFlags.BodyShort = 4 -> TALib.Metadata.CandleSettingFlags
+TALib.Metadata.CandleSettingFlags.BodyVeryLong = 2 -> TALib.Metadata.CandleSettingFlags
+TALib.Metadata.CandleSettingFlags.Equal = 1024 -> TALib.Metadata.CandleSettingFlags
+TALib.Metadata.CandleSettingFlags.Far = 512 -> TALib.Metadata.CandleSettingFlags
+TALib.Metadata.CandleSettingFlags.Near = 256 -> TALib.Metadata.CandleSettingFlags
+TALib.Metadata.CandleSettingFlags.None = 0 -> TALib.Metadata.CandleSettingFlags
+TALib.Metadata.CandleSettingFlags.ShadowLong = 16 -> TALib.Metadata.CandleSettingFlags
+TALib.Metadata.CandleSettingFlags.ShadowShort = 64 -> TALib.Metadata.CandleSettingFlags
+TALib.Metadata.CandleSettingFlags.ShadowVeryLong = 32 -> TALib.Metadata.CandleSettingFlags
+TALib.Metadata.CandleSettingFlags.ShadowVeryShort = 128 -> TALib.Metadata.CandleSettingFlags
+TALib.Metadata.FuncInfo.CandleSettings.get -> TALib.Metadata.CandleSettingFlags
 TALib.OutRange.Pad<T>(System.Span<T> output, T fill) -> void

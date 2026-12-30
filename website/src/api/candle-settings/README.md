@@ -4,7 +4,7 @@ description: "Tune the thresholds the CDL* pattern functions judge candles again
 toc: false
 ---
 
-The candlestick pattern functions (the `CDL*` family) judge each candle (is its body "long", its shadow "short", two candles "near") relative to a set of tunable thresholds. These settings control those judgements.
+The candlestick pattern functions (the `CDL*` family) judge each candle (is its body "long", its shadow "short", two candles "near") relative to a set of tunable thresholds. These settings control those judgements. Each pattern reads only some of them, listed under Properties on its [function page](/functions/) and by the [Abstract API](/spec/abstract/#flags-candle).
 
 ## API
 

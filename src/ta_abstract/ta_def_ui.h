@@ -113,15 +113,17 @@ typedef struct
    const TA_FrameFunction function;
    const TA_FrameLookback lookback;
    const TA_FrameDisplayShift displayShift;
+   const TA_CandleSettingFlags candleSettings;
    const char * const attributes;
 } TA_FuncDef;
 
 #if !defined( TA_GEN_CODE )
-   #define DEF_FUNCTION_ATTRIBUTES( name, \
-                                    groupId, \
-                                    hint, \
-                                    flags, \
-                                    attributes ) \
+   #define DEF_FUNCTION_EX( name, \
+                            groupId, \
+                            hint, \
+                            flags, \
+                            candleSettings, \
+                            attributes ) \
    \
    TA_FuncInfo TA_INFO_##name; \
    \
@@ -136,6 +138,7 @@ typedef struct
       TA_##name##_FramePP, \
       TA_##name##_FramePPLB, \
       TA_##name##_FramePPDS, \
+      candleSettings, \
       attributes \
    }; \
    TA_FuncInfo TA_INFO_##name = \
@@ -150,11 +153,12 @@ typedef struct
       (const TA_FuncHandle * const)&TA_DEF_##name \
    };
 #else
-   #define DEF_FUNCTION_ATTRIBUTES( name, \
-                                    groupId, \
-                                    hint, \
-                                    flags, \
-                                    attributes ) \
+   #define DEF_FUNCTION_EX( name, \
+                            groupId, \
+                            hint, \
+                            flags, \
+                            candleSettings, \
+                            attributes ) \
    \
    TA_FuncInfo TA_INFO_##name; \
    \
@@ -169,6 +173,7 @@ typedef struct
       NULL, \
       NULL, \
       NULL, \
+      candleSettings, \
       attributes \
    }; \
    TA_FuncInfo TA_INFO_##name = \
@@ -185,7 +190,7 @@ typedef struct
 #endif
 
 #define DEF_FUNCTION( name, groupId, hint, flags ) \
-   DEF_FUNCTION_ATTRIBUTES( name, groupId, hint, flags, "{}" )
+   DEF_FUNCTION_EX( name, groupId, hint, flags, 0, "{}" )
 
 #define ADD_TO_TABLE(name) &TA_DEF_##name
 

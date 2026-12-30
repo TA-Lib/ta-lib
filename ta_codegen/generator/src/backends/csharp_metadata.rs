@@ -40,6 +40,7 @@ use super::abstract_rows::{
     OptDomain, OptRow, OutputKind, OutputRow,
 };
 use super::csharp_doc::xml_escape_raw;
+use crate::candle_settings::{flag_bits, CANDLE_SETTINGS};
 use crate::ir::{EnumDef, FuncDef, ParamType, PriceComponent, Signs};
 
 /// Namespace (and directory) the registry is emitted into.
@@ -458,12 +459,14 @@ struct FlagCensus {
     signs: u32,
     opt: u32,
     output: u32,
+    candle: u32,
 }
 
 fn census(rows: &[FuncRow]) -> FlagCensus {
-    let mut c = FlagCensus { func: 0, input: 0, signs: 0, opt: 0, output: 0 };
+    let mut c = FlagCensus { func: 0, input: 0, signs: 0, opt: 0, output: 0, candle: 0 };
     for r in rows {
         c.func |= r.flags;
+        c.candle |= r.candle_settings;
         for i in &r.inputs {
             c.input |= i.flags;
             c.signs |= i.signs;
@@ -476,6 +479,23 @@ fn census(rows: &[FuncRow]) -> FlagCensus {
         }
     }
     c
+}
+
+/// Each `CandleSettingFlags` member, named as its setting, with its doc.
+fn candle_members() -> Vec<(&'static str, String)> {
+    CANDLE_SETTINGS
+        .iter()
+        .map(|s| (*s, format!("The function reads <see cref=\"CandleSettingType.{s}\"/>.")))
+        .collect()
+}
+
+fn candle_settings_expr(bits: u32) -> String {
+    let named: Vec<String> = CANDLE_SETTINGS
+        .iter()
+        .filter(|s| flag_bits(&[**s]) & bits != 0)
+        .map(|s| format!("CandleSettingFlags.{s}"))
+        .collect();
+    if named.is_empty() { "CandleSettingFlags.None".to_string() } else { named.join(" | ") }
 }
 
 /// The remark appended to a flag member no shipped function sets. Derived from
@@ -642,6 +662,17 @@ fn vocabulary(rows: &[FuncRow]) -> String {
         output_flag_bits,
         c.output,
         OUTPUT_RETIRED,
+    );
+    let members = candle_members();
+    let members: Vec<(&str, &str, &str)> = members.iter().map(|(s, d)| (*s, *s, d.as_str())).collect();
+    flags_enum(
+        &mut s,
+        "CandleSettingFlags",
+        "The candle settings a function reads, <see cref=\"FuncInfo.CandleSettings\"/>. Values match C's <c>TA_CANDLE_FLG_*</c>: the bit of a setting is 1 shifted left by its <see cref=\"CandleSettingType\"/>.",
+        &members,
+        flag_bits,
+        c.candle,
+        &[],
     );
 
     // --- parameter kinds ---
@@ -964,6 +995,7 @@ fn emit_factory(s: &mut String, r: &FuncRow, by_name: &HashMap<&str, &FuncDef>) 
     emit_list(s, "optInputs", &r.opt_inputs.iter().map(opt_expr).collect::<Vec<_>>());
     emit_list(s, "outputs", &r.outputs.iter().map(output_expr).collect::<Vec<_>>());
     let _ = writeln!(s, "        attributes: {},", cs(&r.attributes));
+    let _ = writeln!(s, "        candleSettings: {},", candle_settings_expr(r.candle_settings));
 
     // --- the thunks ---
     let opt_args = opt_arg_exprs(def);
@@ -1117,6 +1149,7 @@ fn catalog_facts(rows: &[FuncRow]) -> String {
     let _ = writeln!(s, "    internal const uint AllInputFlags = 0x{:08X}U;", c.input | c.signs);
     let _ = writeln!(s, "    internal const uint AllOptInputFlags = 0x{:08X}U;", c.opt);
     let _ = writeln!(s, "    internal const uint AllOutputFlags = 0x{:08X}U;", c.output);
+    let _ = writeln!(s, "    internal const uint AllCandleSettingFlags = 0x{:08X}U;", c.candle);
 
     let mut dead: Vec<String> = Vec::new();
     for (token, member, _) in FUNC_FLAGS {
@@ -1146,6 +1179,11 @@ fn catalog_facts(rows: &[FuncRow]) -> String {
     }
     for (member, _) in OUTPUT_RETIRED {
         dead.push(format!("OutputFlags.{member}"));
+    }
+    for setting in CANDLE_SETTINGS {
+        if flag_bits(&[*setting]) & c.candle == 0 {
+            dead.push(format!("CandleSettingFlags.{setting}"));
+        }
     }
     s.push_str(
         "\n    /* Flag members no shipped function sets. Pinned rather than deleted:\n\
@@ -1534,6 +1572,7 @@ public sealed record FuncInfo
                           ImmutableArray<OptInputInfo> optInputs,
                           ImmutableArray<OutputInfo> outputs,
                           string attributes,
+                          CandleSettingFlags candleSettings,
                           LookbackThunk lookback, DisplayShiftThunk displayShift,
                           InvokeThunk invoke)
     {
@@ -1546,6 +1585,7 @@ public sealed record FuncInfo
         OptInputs = optInputs;
         Outputs = outputs;
         Attributes = attributes;
+        CandleSettings = candleSettings;
         Lookback = lookback;
         DisplayShift = displayShift;
         Invoke = invoke;
@@ -1586,6 +1626,12 @@ public sealed record FuncInfo
     /// <remarks>Ignore a key you do not know: a release may add one
     /// (<see href="https://ta-lib.org/spec/abstract/#attributes">keys</see>).</remarks>
     public string Attributes { get; }
+
+    /// <summary>The candle settings the function reads;
+    /// <see cref="CoreBuilder.CandleSetting"/> on any other changes neither its
+    /// lookback nor its output. <see cref="CandleSettingFlags.None"/> when it reads
+    /// none, as some <c>CDL*</c> functions do.</summary>
+    public CandleSettingFlags CandleSettings { get; }
 
     internal LookbackThunk Lookback { get; }
 

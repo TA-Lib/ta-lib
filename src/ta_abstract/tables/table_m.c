@@ -371,12 +371,13 @@ static const TA_OptInputParameterInfo *TA_MACDV_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION_ATTRIBUTES( MACDV,
-                         TA_GroupId_MomentumIndicators,
-                         "MACD-V, Volatility Normalised Momentum",
-                         TA_FUNC_FLG_STREAM,
-                         "{\"outputs\":{\"outMACDV\":{\"levels\":[-150,-50,50,150]}}}"
-                       );
+DEF_FUNCTION_EX( MACDV,
+                 TA_GroupId_MomentumIndicators,
+                 "MACD-V, Volatility Normalised Momentum",
+                 TA_FUNC_FLG_STREAM,
+                 0,
+                 "{\"outputs\":{\"outMACDV\":{\"levels\":[-150,-50,50,150]}}}"
+               );
 /* MACDV END */
 
 /* MAENV BEGIN */
@@ -664,12 +665,13 @@ static const TA_OptInputParameterInfo *TA_MASSI_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION_ATTRIBUTES( MASSI,
-                         TA_GroupId_VolatilityIndicators,
-                         "Mass Index",
-                         TA_FUNC_FLG_STREAM,
-                         "{\"outputs\":{\"outReal\":{\"levels\":[26.5,27]}}}"
-                       );
+DEF_FUNCTION_EX( MASSI,
+                 TA_GroupId_VolatilityIndicators,
+                 "Mass Index",
+                 TA_FUNC_FLG_STREAM,
+                 0,
+                 "{\"outputs\":{\"outReal\":{\"levels\":[26.5,27]}}}"
+               );
 /* MASSI END */
 
 /* MAVP BEGIN */
@@ -999,12 +1001,13 @@ static const TA_OptInputParameterInfo *TA_MFI_OptInputs[] =
   NULL
 };
 
-DEF_FUNCTION_ATTRIBUTES( MFI,
-                         TA_GroupId_MomentumIndicators,
-                         "Money Flow Index",
-                         TA_FUNC_FLG_STREAM | TA_FUNC_FLG_POSITIVE_INPUT,
-                         "{\"outputs\":{\"outReal\":{\"levels\":[20,80]}}}"
-                       );
+DEF_FUNCTION_EX( MFI,
+                 TA_GroupId_MomentumIndicators,
+                 "Money Flow Index",
+                 TA_FUNC_FLG_STREAM | TA_FUNC_FLG_POSITIVE_INPUT,
+                 0,
+                 "{\"outputs\":{\"outReal\":{\"levels\":[20,80]}}}"
+               );
 /* MFI END */
 
 /* MIDPOINT BEGIN */

@@ -69,6 +69,8 @@ What candlestick values mean: [Candlestick Outputs](/api/candlestick-outputs/). 
 
 **Numerical Stability:** [Start-Independent](/functions/stability.md#start-independent)
 
+**[Candlestick Settings](/api/candle-settings/):** `BodyLong`, `BodyShort`, `BodyDoji`
+
 <div class="flag-cols">
 
 <div class="flag-table">

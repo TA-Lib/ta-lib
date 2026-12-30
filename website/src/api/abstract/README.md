@@ -61,7 +61,7 @@ TA_ForEachFunc( printIfTranscendental, NULL );
 use ta_lib::abstract_api::{for_each_func, get_func_handle, FuncFlags, OptInputType};
 
 let id = get_func_handle("SMA").expect("unknown function");
-let info = id.info();   // name, group, hint, flags, inputs, opt_inputs, outputs, attributes
+let info = id.info();   // name, group, hint, flags, inputs, opt_inputs, outputs, attributes, candle_settings
 
 let overlay = info.flags.contains(FuncFlags::OVERLAP);   // true: drawn over the price chart
 
@@ -87,7 +87,7 @@ import io.github.talib.metadata.Functions;
 import io.github.talib.metadata.OptInputDomain;
 import io.github.talib.metadata.OptInputInfo;
 
-FuncInfo f = Functions.byName("SMA");   // name(), group(), hint(), flags(), inputs(), optInputs(), outputs(), attributes()
+FuncInfo f = Functions.byName("SMA");   // name(), group(), hint(), flags(), inputs(), optInputs(), outputs(), attributes(), candleSettings()
 
 boolean overlay = f.hasFlags(FuncFlags.OVERLAP_STUDY);   // true: drawn over the price chart
 
@@ -110,7 +110,7 @@ for (FuncInfo fi : Functions.all()) {
 using TALib;
 using TALib.Metadata;
 
-FuncInfo f = Core.Functions["SMA"];   // Name, Group, Hint, Flags, Inputs, OptInputs, Outputs, Attributes
+FuncInfo f = Core.Functions["SMA"];   // Name, Group, Hint, Flags, Inputs, OptInputs, Outputs, Attributes, CandleSettings
 
 bool overlay = f.Flags.HasFlag(FuncFlags.Overlap);   // true: drawn over the price chart
 
@@ -135,7 +135,7 @@ foreach (var fi in Core.Functions)
 ```ts
 import { FuncFlags, Functions, OptInputType } from 'ta-lib/abstract';   // or 'ta-lib/js/abstract', which never loads WebAssembly
 
-const f = Functions.byName('SMA')!;   // name, group, hint, flags, inputs, optInputs, outputs, attributes
+const f = Functions.byName('SMA')!;   // name, group, hint, flags, inputs, optInputs, outputs, attributes, candleSettings
 
 const overlay = f.hasFlags(FuncFlags.OVERLAP_STUDY);   // true: drawn over the price chart
 
@@ -157,7 +157,7 @@ for (const fi of Functions.all()) {
 ```go
 import "ta-lib.github.io/go/abstract"
 
-f, ok := abstract.Lookup("SMA")   // Name(), Group(), Hint(), Flags(), Inputs(), OptInputs(), Outputs(), Attributes()
+f, ok := abstract.Lookup("SMA")   // Name(), Group(), Hint(), Flags(), Inputs(), OptInputs(), Outputs(), Attributes(), CandleSettings()
 
 overlay := f.HasFlags(abstract.FuncOverlap)   // true: drawn over the price chart
 
@@ -337,3 +337,130 @@ shift, err := call.DisplayShift(0)   // output 0: -11
 :::
 
 A function with at least one shifted output carries the display-shift flag, and so does each such output, so a generic client can skip the query for every other function. The exact rules: [Lookback and Shift](/spec/lookback/).
+
+## Which candle settings a function reads
+
+Each `CDL*` function reads only some of the [candle settings](/api/candle-settings/), and changing any other has no effect on it. The candle-setting flags say which: one bit per setting, none for a function that reads no setting. The specification lists every [flag](/spec/abstract/#flags-candle).
+
+::: code-tabs#lang
+
+@tab C
+
+```c
+static void printIfReadsNear( const TA_FuncInfo *fi, void *opaqueData )
+{
+   TA_CandleSettingFlags settings;
+
+   TA_GetFuncCandleSettings( fi->handle, &settings );
+   if( settings & TA_CANDLE_FLG_NEAR )
+      printf( "%s\n", fi->name );
+}
+
+const TA_FuncHandle *handle;
+TA_CandleSettingFlags settings;
+
+TA_GetFuncHandle( "CDLHAMMER", &handle );
+TA_GetFuncCandleSettings( handle, &settings );
+
+int readsNear = (settings & TA_CANDLE_FLG_NEAR) != 0;   /* 1: TA_SetCandleSettings( TA_Near, ... ) affects it */
+int readsFar  = (settings & TA_CANDLE_FLG_FAR) != 0;    /* 0: TA_Far does not */
+
+/* Every function that a change of TA_Near affects. */
+TA_ForEachFunc( printIfReadsNear, NULL );
+```
+
+@tab Rust
+
+```rust
+use ta_lib::abstract_api::{for_each_func, get_func_handle, CandleSettingFlags};
+
+let settings = get_func_handle("CDLHAMMER").expect("unknown function").info().candle_settings();
+
+let near = settings.contains(CandleSettingFlags::NEAR);   // true: CandleSettingType::Near affects it
+let far = settings.contains(CandleSettingFlags::FAR);     // false: CandleSettingType::Far does not
+
+// Every function that a change of CandleSettingType::Near affects.
+for_each_func(|f| {
+    if f.candle_settings().contains(CandleSettingFlags::NEAR) {
+        println!("{}", f.name);
+    }
+});
+```
+
+@tab Java
+
+```java
+import io.github.talib.metadata.CandleSettingFlags;
+import io.github.talib.metadata.FuncInfo;
+import io.github.talib.metadata.Functions;
+
+int settings = Functions.byName("CDLHAMMER").candleSettings();
+
+boolean near = (settings & CandleSettingFlags.NEAR) != 0;   // true: CandleSettingType.NEAR affects it
+boolean far = (settings & CandleSettingFlags.FAR) != 0;     // false: CandleSettingType.FAR does not
+
+// Every function that a change of CandleSettingType.NEAR affects.
+for (FuncInfo fi : Functions.all()) {
+    if ((fi.candleSettings() & CandleSettingFlags.NEAR) != 0) {
+        System.out.println(fi.name());
+    }
+}
+```
+
+@tab C\#
+
+```csharp
+using TALib;
+using TALib.Metadata;
+
+CandleSettingFlags settings = Core.Functions["CDLHAMMER"].CandleSettings;
+
+bool near = settings.HasFlag(CandleSettingFlags.Near);   // true: CandleSettingType.Near affects it
+bool far = settings.HasFlag(CandleSettingFlags.Far);     // false: CandleSettingType.Far does not
+
+// Every function that a change of CandleSettingType.Near affects.
+foreach (var fi in Core.Functions)
+{
+    if (fi.CandleSettings.HasFlag(CandleSettingFlags.Near))
+        Console.WriteLine(fi.Name);
+}
+```
+
+@tab TypeScript
+
+```ts
+import { CandleSettingFlags, Functions } from 'ta-lib/abstract';
+
+const settings = Functions.byName('CDLHAMMER')!.candleSettings;
+
+const near = (settings & CandleSettingFlags.NEAR) !== 0;   // true: CandleSettingType.NEAR affects it
+const far = (settings & CandleSettingFlags.FAR) !== 0;     // false: CandleSettingType.FAR does not
+
+// Every function that a change of CandleSettingType.NEAR affects.
+for (const fi of Functions.all()) {
+  if ((fi.candleSettings & CandleSettingFlags.NEAR) !== 0) {
+    console.log(fi.name);
+  }
+}
+```
+
+@tab Go
+
+```go
+import "ta-lib.github.io/go/abstract"
+
+f, _ := abstract.Lookup("CDLHAMMER")
+settings := f.CandleSettings()
+
+near := settings&abstract.CandleNear != 0   // true: CandleSettingTypeNear affects it
+far := settings&abstract.CandleFar != 0     // false: CandleSettingTypeFar does not
+
+// Every function that a change of CandleSettingTypeNear affects.
+for _, fi := range abstract.All() {
+	if fi.CandleSettings()&abstract.CandleNear != 0 {
+		fmt.Println(fi.Name())
+	}
+}
+```
+
+:::

@@ -105,10 +105,12 @@ static long long g_dsSrvSettingNonZero[3] = { 0, 0, 0 };
 static long long g_rejectedAtBoundClean = 0;
 static long long g_rejectedAboveMinClean = 0;
 /* What a setting may move; see abstract_lookback_under_settings. Candlestick
- * functions whose lookback follows an averaging period, lookbacks that
- * grew by an unstable period, then by an averaging period, at the ceiling,
- * and the ceiling reached again with an integer parameter at its maximum. */
+ * functions whose lookback follows an averaging period, declared candle
+ * settings each found to move one, lookbacks that grew by an unstable period,
+ * then by an averaging period, at the ceiling, and the ceiling reached again
+ * with an integer parameter at its maximum. */
 static long long g_lsCdlMoved = 0;
+static long long g_lsCandleBits = 0;
 static long long g_lsCeilingUnst = 0;
 static long long g_lsCeilingCandle = 0;
 static long long g_lsCeilingAtMax = 0;
@@ -178,7 +180,7 @@ void test_abstract_set_server(CodegenPipe *cp, const char *lang)
    g_dsSrvSettingLive[0] = g_dsSrvSettingLive[1] = g_dsSrvSettingLive[2] = 0;
    g_dsSrvSettingNonZero[0] = g_dsSrvSettingNonZero[1] = g_dsSrvSettingNonZero[2] = 0;
    g_rejectedAtBoundClean = g_rejectedAboveMinClean = 0;
-   g_lsCdlMoved = g_lsCeilingUnst = g_lsCeilingCandle = 0;
+   g_lsCdlMoved = g_lsCandleBits = g_lsCeilingUnst = g_lsCeilingCandle = 0;
    g_lsCeilingAtMax = 0;
    g_d2OorNotRejected = g_d2SentNotDefault = 0;
    if( cp )
@@ -491,6 +493,7 @@ static int abstract_json_get_unescaped(const char *json, const char *field,
 static int g_optHintCompared = 0;
 static int g_optExtendedCompared = 0;
 static int g_attrNonEmptyCompared = 0;
+static int g_candleSettingsCompared = 0;
 
 /* Verify all ta_abstract metadata for a function against the server.
  * Calls TA_GetFuncInfo, TA_GetInputParameterInfo, TA_GetOptInputParameterInfo,
@@ -561,6 +564,17 @@ static ErrorNumber abstract_verify_func_metadata(
         printf("  ABSTRACT ERROR [%s]: TA_GetFuncInfo flags C=%d server=%d\n",
                funcName, (int)fi->flags, srvFlags);
         return TA_ABSTRACT_CALL_MISMATCH;
+    }
+    {
+        TA_CandleSettingFlags candle = 0;
+        int srvCandle = abstract_json_get_int(g_abstractRespBuf, "candleSettings");
+        if( TA_GetFuncCandleSettings(handle, &candle) != TA_SUCCESS || srvCandle != (int)candle ) {
+            printf("  ABSTRACT ERROR [%s]: candle settings C=0x%X server=0x%X\n",
+                   funcName, (unsigned int)candle, (unsigned int)srvCandle);
+            return TA_ABSTRACT_CALL_MISMATCH;
+        }
+        if( candle != 0 )
+            g_candleSettingsCompared++;
     }
 
     {
@@ -1051,6 +1065,7 @@ ErrorNumber test_abstract_server_metadata( const char *functionFilter )
     g_optHintCompared = 0;
     g_optExtendedCompared = 0;
     g_attrNonEmptyCompared = 0;
+    g_candleSettingsCompared = 0;
     g_metaParityChecked = 0;
     TA_ForEachFunc( metaParityCb, &ctx );
     g_metaParityChecked = ctx.checked;
@@ -1081,12 +1096,13 @@ ErrorNumber test_abstract_server_metadata( const char *functionFilter )
      * abstract_verify_for_each_func fails on that unconditionally. */
     if( functionFilter == NULL &&
         (ctx.checked == 0 || g_optHintCompared == 0 || g_optExtendedCompared == 0 ||
-         g_attrNonEmptyCompared == 0) )
+         g_attrNonEmptyCompared == 0 || g_candleSettingsCompared == 0) )
     {
         printf( "  ABSTRACT ERROR: metadata parity compared %d functions, %d opt hints, "
-                "%d opt ranges/lists and %d attribute strings other than {} over the whole "
-                "library — expected all non-zero\n",
-                ctx.checked, g_optHintCompared, g_optExtendedCompared, g_attrNonEmptyCompared );
+                "%d opt ranges/lists, %d attribute strings other than {} and %d functions reading "
+                "a candle setting over the whole library — expected all non-zero\n",
+                ctx.checked, g_optHintCompared, g_optExtendedCompared, g_attrNonEmptyCompared,
+                g_candleSettingsCompared );
         freeLib();
         return TA_ABSTRACT_CALL_MISMATCH;
     }
@@ -1991,14 +2007,19 @@ static ErrorNumber abstract_rejected_call_writes_nothing( const char *funcName,
 
 /* What a setting may and may not move, at the declared default parameters.
  *
- * A candle range type or factor moves no lookback. A candle averaging period
- * moves only the lookback of a candlestick function or a gate fixture, by
- * exactly what was added or not at all. With every unstable period and
- * averaging period at TA_INDEX_MAX a lookback is still a count: it only grows.
+ * A candle range type or factor moves no lookback. More bars on every candle
+ * averaging period move only the lookback of a candlestick function or a gate
+ * fixture, by exactly what was added or not at all. One averaging period raised
+ * above the others moves a candlestick's lookback exactly when
+ * TA_GetFuncCandleSettings has the setting's bit; a gate fixture may read a
+ * setting its lookback leaves out, and no other function has a bit. With every
+ * unstable period and averaging period at TA_INDEX_MAX a lookback is still a
+ * count: it only grows.
  *
  * Leaves the settings as it found them, on failure too.
  */
 #define LS_BUMP 7
+#define LS_ABOVE_ALL 1000
 static ErrorNumber abstract_lookback_under_settings( const char *funcName,
                                                      const TA_FuncHandle *handle,
                                                      const TA_FuncInfo *funcInfo,
@@ -2012,6 +2033,7 @@ static ErrorNumber abstract_lookback_under_settings( const char *funcName,
     int isCdl = (funcInfo->flags & TA_FUNC_FLG_CANDLESTICK) != 0;
     /* A gate fixture may read a candle setting without being a candlestick. */
     int readsCandle = isCdl || strncmp(funcName, "SYNTH", 5) == 0;
+    TA_CandleSettingFlags declared = 0;
     unsigned int k;
     int pass;
 
@@ -2041,6 +2063,29 @@ static ErrorNumber abstract_lookback_under_settings( const char *funcName,
                             "is not a candlestick";
     if( !bad && got != base && isCdl )
         g_lsCdlMoved++;
+
+    /* Each averaging period on its own, above all the others. */
+    if( TA_GetFuncCandleSettings(handle, &declared) != TA_SUCCESS )
+        bad = "TA_GetFuncCandleSettings failed";
+    if( !bad && declared != 0 && !readsCandle )
+        bad = "candle settings declared by a function that is not a candlestick";
+    for( k = 0; !bad && k < TA_NB_CANDLE_SETTING; k++ )
+    {
+        int reads = (declared >> savedCandle[k].settingType) & 1;
+        memcpy(TA_Globals->candleSettings, savedCandle, sizeof(savedCandle));
+        TA_SetCandleSettings( savedCandle[k].settingType, savedCandle[k].rangeType,
+                              LS_ABOVE_ALL, savedCandle[k].factor );
+        TA_GetLookback(paramHolder, &got);
+        if( isCdl ? (got != base) != reads : (got != base && !reads) )
+        {
+            printf("  [%s] candle setting %d: %s by TA_GetFuncCandleSettings, lookback %d -> %d\n",
+                   funcName, (int)savedCandle[k].settingType,
+                   reads ? "declared" : "not declared", (int)base, (int)got);
+            bad = "TA_GetFuncCandleSettings disagrees with the lookback";
+        }
+        else if( got != base )
+            g_lsCandleBits++;
+    }
 
     /* The ceiling, at the default parameters and with every integer range at
      * its maximum. Zero settings first: a combination the function rejects
@@ -2896,14 +2941,15 @@ ErrorNumber test_abstract( void )
       return TA_ABS_TST_FAIL_DISPLAY_SHIFT_VACUOUS;
    }
 
-   if( g_lsCdlMoved == 0 || g_lsCeilingUnst == 0 ||
+   if( g_lsCdlMoved == 0 || g_lsCandleBits == 0 || g_lsCeilingUnst == 0 ||
        g_lsCeilingCandle == 0 || g_lsCeilingAtMax == 0 )
    {
       printf( "  Failed: the settings sweep saw %lld candlestick lookback(s) follow an "
-              "averaging period, and reached the ceiling through an unstable period %lld "
+              "averaging period and %lld declared candle setting(s) move one, and reached "
+              "the ceiling through an unstable period %lld "
               "time(s), through an averaging period %lld, and with an integer parameter "
               "at its maximum %lld\n",
-              g_lsCdlMoved, g_lsCeilingUnst, g_lsCeilingCandle,
+              g_lsCdlMoved, g_lsCandleBits, g_lsCeilingUnst, g_lsCeilingCandle,
               g_lsCeilingAtMax );
       return TA_ABS_TST_FAIL_LOOKBACK_SETTINGS_VACUOUS;
    }
@@ -6110,6 +6156,7 @@ static ErrorNumber test_default_calls(void)
       const TA_OutputParameterInfo *outInfo = NULL;
       TA_ParamHolder *holder = NULL;
       const char *attributes = NULL;
+      TA_CandleSettingFlags candle = 1;
 
       if( TA_GetFuncHandle( "SMA", &sma ) != TA_SUCCESS ||
           TA_GetFuncInfo( sma, &info ) != TA_SUCCESS ||
@@ -6118,6 +6165,10 @@ static ErrorNumber test_default_calls(void)
           TA_GetFuncAttributes( forged, &attributes ) != TA_INVALID_HANDLE || attributes != NULL ||
           TA_GetFuncAttributes( NULL, &attributes ) != TA_BAD_PARAM ||
           TA_GetFuncAttributes( sma, NULL ) != TA_BAD_PARAM ||
+          TA_GetFuncCandleSettings( sma, &candle ) != TA_SUCCESS || candle != 0 ||
+          TA_GetFuncCandleSettings( forged, &candle ) != TA_INVALID_HANDLE ||
+          TA_GetFuncCandleSettings( NULL, &candle ) != TA_BAD_PARAM ||
+          TA_GetFuncCandleSettings( sma, NULL ) != TA_BAD_PARAM ||
           TA_GetFuncInfo( forged, &noInfo ) != TA_INVALID_HANDLE ||
           TA_GetInputParameterInfo( forged, 0, &inInfo ) != TA_INVALID_HANDLE ||
           TA_GetOptInputParameterInfo( forged, 0, &optInfo ) != TA_INVALID_HANDLE ||
@@ -6131,6 +6182,35 @@ static ErrorNumber test_default_calls(void)
       {
          printf( "Failed: a handle or parameter-index misuse did not answer its code\n" );
          errNumber = TA_ABS_TST_FAIL_HOLDER_CONTRACT;
+      }
+   }
+
+   /* Read by hand from each function's source. Together they carry every bit a
+    * function sets. */
+   if( errNumber == TA_TEST_PASS )
+   {
+      static const struct { const char *name; TA_CandleSettingFlags settings; } golden[] = {
+         { "CDLDOJI",             0x008 },
+         { "CDLTAKURI",           0x0A8 },
+         { "CDLHAMMER",           0x194 },
+         { "CDLADVANCEBLOCK",     0x351 },
+         { "CDLIDENTICAL3CROWS",  0x480 },
+         { "CDLENGULFING",        0x000 },
+         { "SMA",                 0x000 }
+      };
+      unsigned int g;
+      for( g = 0; g < sizeof(golden)/sizeof(golden[0]); g++ )
+      {
+         const TA_FuncHandle *handle = NULL;
+         TA_CandleSettingFlags settings = -1;
+         if( TA_GetFuncHandle( golden[g].name, &handle ) != TA_SUCCESS ||
+             TA_GetFuncCandleSettings( handle, &settings ) != TA_SUCCESS ||
+             settings != golden[g].settings )
+         {
+            printf( "Failed: %s candle settings 0x%X, expected 0x%X\n", golden[g].name,
+                    (unsigned int)settings, (unsigned int)golden[g].settings );
+            errNumber = TA_ABS_TST_FAIL_HOLDER_CONTRACT;
+         }
       }
    }
 
