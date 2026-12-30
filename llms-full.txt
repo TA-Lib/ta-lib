@@ -504,8 +504,9 @@ description: >-
 <blockquote>
 <p><a href="#direct_call">3.1 Batch Processing</a><br>
 <a href="#output_size">3.2 Output Size and Lookback</a><br>
-<a href="#display_shift">3.3 Display Shift</a><br>
-<a href="#retcode">3.4 Results and Return Codes</a><br></p>
+<a href="#pad">3.3 One Value per Bar</a><br>
+<a href="#display_shift">3.4 Display Shift</a><br>
+<a href="#retcode">3.5 Results and Return Codes</a><br></p>
 </blockquote>
 
 <p><a href="#advanced">4.0 Advanced Features</a></p>
@@ -650,7 +651,38 @@ let mut out = vec![0.0; allocation_size];
 
 Too little data is a success, not an error: a range that ends before the lookback simply produces no values, and the returned range is empty (`count == 0`). The output still needs one element on such a call: an empty slice is refused as an absent argument.
 
-### 3.3 Display Shift {#display_shift}
+### 3.3 One Value per Bar {#pad}
+
+An output starts with its first value, whichever bar that is for: element 0 of a 20-day average is for bar 19, and element 0 of a 50-day average is for bar 49. To put them side by side, `OutRange::pad` moves the values of an output to the bars they belong to and fills the rest:
+
+```rust
+let last = close.len() - 1;
+let mut fast = vec![0.0; close.len()];
+let mut slow = vec![0.0; close.len()];
+
+core.sma(0, last, &close, 20, &mut fast)?.pad(&mut fast, f64::NAN)?;
+core.sma(0, last, &close, 50, &mut slow)?.pad(&mut slow, f64::NAN)?;
+
+// fast[i] and slow[i] are now both for bar i.
+```
+
+With a 2-day and a 4-day average of the prices 11 to 16:
+
+| Element | 0 | 1 | 2 | 3 | 4 | 5 |
+|-----|---|---|---|---|---|---|
+| 4-day average, as written | 12.5 | 13.5 | 14.5 | | | |
+| 4-day average, padded | NaN | NaN | NaN | 12.5 | 13.5 | 14.5 |
+| 2-day average, padded | NaN | 11.5 | 12.5 | 13.5 | 14.5 | 15.5 |
+
+* **Size the output like the input.** The slice has to reach bar `endIdx`, whatever `startIdx` is. A shorter one is `Err(RetCode::BadParam)`, and is left as it was.
+* **Choose the fill value.** NaN suits a real output. For a candlestick pattern use 0, which already means "no pattern".
+* **Several outputs share one range.** Keep it, and pad each output with it: `range.pad(&mut upper, f64::NAN)?`, then the next one.
+* **Pad an output once.** A second call would move the values again.
+* **Pad last.** Do not pass an output padded with NaN to another function: its results are undefined for a NaN input.
+
+The values themselves do not change, and no display shift is applied.
+
+### 3.4 Display Shift {#display_shift}
 
 This section is about charting only. Every TA-Lib output is aligned with its input: the value at an index is computed from that bar and earlier ones, never from a later bar, so no output carries hindsight.
 
@@ -662,7 +694,7 @@ let shift = core.dpo_display_shift(20, 0)?;   // period 20, first output: -11
 
 The same answer comes from the [Abstract API](/api/abstract/). The rules are in the [specification](/spec/lookback/#display-shift).
 
-### 3.4 Results and Return Codes {#retcode}
+### 3.5 Results and Return Codes {#retcode}
 
 Every TA function returns `Result<OutRange, RetCode>`, so it composes with `?`. `RetCode` implements `std::error::Error`.
 
@@ -869,8 +901,9 @@ description: >-
 <blockquote>
 <p><a href="#direct_call">3.1 Batch Processing</a><br>
 <a href="#output_size">3.2 Output Size and Lookback</a><br>
-<a href="#display_shift">3.3 Display Shift</a><br>
-<a href="#retcode">3.4 Errors</a><br></p>
+<a href="#pad">3.3 One Value per Bar</a><br>
+<a href="#display_shift">3.4 Display Shift</a><br>
+<a href="#retcode">3.5 Errors</a><br></p>
 </blockquote>
 
 <p><a href="#advanced">4.0 Advanced Features</a></p>
@@ -981,7 +1014,38 @@ int lookback = Core.DEFAULT.smaLookback(30);    // 29 for a 30-period SMA
 
 Each TA method has a matching `<name>Lookback` method, taking the same optional parameters as the method itself. The lookback is how many inputs are consumed before the first output.
 
-### 3.3 Display Shift {#display_shift}
+### 3.3 One Value per Bar {#pad}
+
+An output starts with its first value, whichever bar that is for: element 0 of a 20-day average is for bar 19, and element 0 of a 50-day average is for bar 49. To put them side by side, `OutRange.pad` moves the values of an output to the bars they belong to and fills the rest:
+
+```java
+int last = close.length - 1;
+double[] fast = new double[close.length];
+double[] slow = new double[close.length];
+
+Core.DEFAULT.sma(0, last, close, 20, fast).pad(fast, Double.NaN);
+Core.DEFAULT.sma(0, last, close, 50, slow).pad(slow, Double.NaN);
+
+// fast[i] and slow[i] are now both for bar i.
+```
+
+With a 2-day and a 4-day average of the prices 11 to 16:
+
+| Element | 0 | 1 | 2 | 3 | 4 | 5 |
+|-----|---|---|---|---|---|---|
+| 4-day average, as written | 12.5 | 13.5 | 14.5 | | | |
+| 4-day average, padded | NaN | NaN | NaN | 12.5 | 13.5 | 14.5 |
+| 2-day average, padded | NaN | 11.5 | 12.5 | 13.5 | 14.5 | 15.5 |
+
+* **Size the output like the input.** The array has to reach bar `endIdx`, whatever `startIdx` is. A shorter one is refused with a `TALibArgumentException`, and is left as it was.
+* **Choose the fill value.** NaN suits a real output. For a candlestick pattern use 0, which already means "no pattern".
+* **Several outputs share one range.** Keep it, and pad each output with it: `r.pad(upper, Double.NaN)`, then the next one.
+* **Pad an output once.** A second call would move the values again.
+* **Pad last.** Do not pass an output padded with NaN to another function: its results are undefined for a NaN input.
+
+The values themselves do not change, and no display shift is applied.
+
+### 3.4 Display Shift {#display_shift}
 
 This section is about charting only. Every TA-Lib output is aligned with its input: the value at an index is computed from that bar and earlier ones, never from a later bar, so no output carries hindsight.
 
@@ -993,7 +1057,7 @@ int shift = Core.DEFAULT.dpoDisplayShift(20, 0);   // period 20, first output: -
 
 The same answer comes from the [Abstract API](/api/abstract/). The rules are in the [specification](/spec/lookback/#display-shift).
 
-### 3.4 Errors {#retcode}
+### 3.5 Errors {#retcode}
 
 Misuse throws rather than returning a return code:
 
@@ -1231,8 +1295,9 @@ description: >-
 <blockquote>
 <p><a href="#direct_call">3.1 Batch Processing</a><br>
 <a href="#output_size">3.2 Output Size and Lookback</a><br>
-<a href="#display_shift">3.3 Display Shift</a><br>
-<a href="#retcode">3.4 Errors</a><br></p>
+<a href="#pad">3.3 One Value per Bar</a><br>
+<a href="#display_shift">3.4 Display Shift</a><br>
+<a href="#retcode">3.5 Errors</a><br></p>
 </blockquote>
 
 <p><a href="#advanced">4.0 Advanced Features</a></p>
@@ -1348,7 +1413,38 @@ int lookback = core.SmaLookback(30);   // 29 for a 30-period SMA
 
 Each TA method has a matching `<Name>Lookback` method, taking the same optional parameters as the method itself. The lookback is how many inputs are consumed before the first output.
 
-### 3.3 Display Shift {#display_shift}
+### 3.3 One Value per Bar {#pad}
+
+An output starts with its first value, whichever bar that is for: element 0 of a 20-day average is for bar 19, and element 0 of a 50-day average is for bar 49. To put them side by side, `OutRange.Pad` moves the values of an output to the bars they belong to and fills the rest:
+
+```csharp
+int last = close.Length - 1;
+var fast = new double[close.Length];
+var slow = new double[close.Length];
+
+core.Sma(0, last, close, 20, fast).Pad(fast, double.NaN);
+core.Sma(0, last, close, 50, slow).Pad(slow, double.NaN);
+
+// fast[i] and slow[i] are now both for bar i.
+```
+
+With a 2-day and a 4-day average of the prices 11 to 16:
+
+| Element | 0 | 1 | 2 | 3 | 4 | 5 |
+|-----|---|---|---|---|---|---|
+| 4-day average, as written | 12.5 | 13.5 | 14.5 | | | |
+| 4-day average, padded | NaN | NaN | NaN | 12.5 | 13.5 | 14.5 |
+| 2-day average, padded | NaN | 11.5 | 12.5 | 13.5 | 14.5 | 15.5 |
+
+* **Size the output like the input.** The span has to reach bar `endIdx`, whatever `startIdx` is. A shorter one is refused with a `TALibArgumentException`, and is left as it was.
+* **Choose the fill value.** NaN suits a real output. For a candlestick pattern use 0, which already means "no pattern".
+* **Several outputs share one range.** Keep it, and pad each output with it: `r.Pad(upper, double.NaN)`, then the next one.
+* **Pad an output once.** A second call would move the values again.
+* **Pad last.** Do not pass an output padded with NaN to another function: its results are undefined for a NaN input.
+
+The values themselves do not change, and no display shift is applied.
+
+### 3.4 Display Shift {#display_shift}
 
 This section is about charting only. Every TA-Lib output is aligned with its input: the value at an index is computed from that bar and earlier ones, never from a later bar, so no output carries hindsight.
 
@@ -1360,7 +1456,7 @@ int shift = core.DpoDisplayShift(20, 0);   // period 20, first output: -11
 
 The same answer comes from the [Abstract API](/api/abstract/). The rules are in the [specification](/spec/lookback/#display-shift).
 
-### 3.4 Errors {#retcode}
+### 3.5 Errors {#retcode}
 
 The public methods throw rather than return a status code:
 
@@ -1800,7 +1896,7 @@ A `NaN` or `±Inf` inside an input series is not detected, and neither is an ele
 
 ### 4.1 Abstract API {#abstract}
 
-The `ta-lib/abstract` entry point describes every function at run time and calls it without naming it at compile time, routing each call as `ta-lib` does ([2.1](#wasm)); `ta-lib/js/abstract` is the same API without `ready`, with WebAssembly never loaded. Either one references every function. Useful for a UI, a scripting bridge, or anything that enumerates indicators. See the [Abstract API](/api/abstract/) page.
+The `ta-lib/abstract` entry point describes every function at run time and calls it without naming it at compile time, routing each call as `ta-lib` does ([2.1](#wasm)); `ta-lib/js/abstract` is the same API without `ready`, with WebAssembly never loaded. Either one references every function. Useful for a UI, a scripting bridge, or anything that enumerates indicators. Both call in batch; `ta-lib/abstract/stream` [opens streams by name](/api/typescript/stream/#by-name). See the [Abstract API](/api/abstract/) page.
 
 ### 4.2 Numerical Stability {#numerical_stability}
 
@@ -1978,9 +2074,51 @@ Every rejection is a `TALibError`; branch on its `code`.
 | `advance` | `'TA_OUT_OF_RANGE_END_INDEX'` once the range has reached bar `Core.INDEX_MAX`, the last index the batch API addresses. |
 | `value` / `clone` / `outRange` | Never throw, except `value(out)` on a multi-output stream: it rejects the same sink as `update` and `peek` do. |
 
-## Discovering streamable functions
+## Streaming by name {#by-name}
 
-When driving TA-Lib through the [Abstract API](/api/typescript/#abstract), streamable functions carry the `FuncFlags.STREAMING` bit in `FuncInfo.flags`.
+`ta-lib/abstract/stream` opens a stream of a function chosen at run time. It has the function list of the [Abstract API](/api/typescript/#abstract), with `newStream` in place of `newCall`:
+
+```ts
+import { Functions } from 'ta-lib/abstract/stream';
+
+const atr = Functions.byName('ATR')!.newStream()
+  .setPriceInput(0, { high, low, close })   // the history
+  .setOptInput('timePeriod', 14)
+  .open();
+
+const [forming] = atr.peek([{ high: 101.2, low: 99.8, close: 100.9 }]);
+const [closed] = atr.update([{ high: 101.4, low: 99.8, close: 101.1 }]);
+```
+
+* `update` and `peek` take the bar as a list with one entry per input, in the order of `info.inputs`: an object of prices for a price input, which may hold more prices than the function reads, and a number for any other. They return one number per output, in the order of `info.outputs`.
+* `openAndFill()` also writes the outputs over the history into the arrays bound with `setOutput`, and returns `{ stream, begIdx, count }`: the stream, and the bars those arrays hold.
+* `value`, `clone`, `outRange` and `advance` work as above.
+* The values and the errors are those of the function's own stream. A bar of the wrong shape, such as a candle outside a list, throws `'TA_INVALID_PARAM_HOLDER_TYPE'`, so a price that is not finite is the only bar `'TA_BAD_PARAM'` rejects.
+
+One loop serves every function and every candle:
+
+```ts
+import { Functions, InputType } from 'ta-lib/abstract/stream';
+
+const streams = ['ATR', 'RSI', 'CDLDOJI'].map((name) => {
+  const holder = Functions.byName(name)!.newStream();
+  holder.info.inputs.forEach((input, i) => {
+    if (input.type === InputType.PRICE) holder.setPriceInput(i, { open, high, low, close, volume });
+    else holder.setInput(i, close);
+  });
+  return holder.open();
+});
+
+function onClosed(candle: { open: number; high: number; low: number; close: number; volume: number }) {
+  for (const s of streams) {
+    s.update(s.info.inputs.map((input) => (input.type === InputType.PRICE ? candle : candle.close)));
+  }
+}
+```
+
+With many streams, share one `[candle]` and one `[candle.close]` per bar between them, and pass an array or a `Float64Array` as the second argument of `update` and `peek` to reuse it for the outputs: a call then creates no list.
+
+`ta-lib/js/abstract/stream` is the same entry: a stream never runs in WebAssembly.
 
 ---
 
@@ -2423,7 +2561,7 @@ TA_ForEachFunc( printIfTranscendental, NULL );
 use ta_lib::abstract_api::{for_each_func, get_func_handle, FuncFlags, OptInputType};
 
 let id = get_func_handle("SMA").expect("unknown function");
-let info = id.info();   // name, group, hint, flags, inputs, opt_inputs, outputs, attributes
+let info = id.info();   // name, group, hint, flags, inputs, opt_inputs, outputs, attributes, candle_settings
 
 let overlay = info.flags.contains(FuncFlags::OVERLAP);   // true: drawn over the price chart
 
@@ -2449,7 +2587,7 @@ import io.github.talib.metadata.Functions;
 import io.github.talib.metadata.OptInputDomain;
 import io.github.talib.metadata.OptInputInfo;
 
-FuncInfo f = Functions.byName("SMA");   // name(), group(), hint(), flags(), inputs(), optInputs(), outputs(), attributes()
+FuncInfo f = Functions.byName("SMA");   // name(), group(), hint(), flags(), inputs(), optInputs(), outputs(), attributes(), candleSettings()
 
 boolean overlay = f.hasFlags(FuncFlags.OVERLAP_STUDY);   // true: drawn over the price chart
 
@@ -2472,7 +2610,7 @@ for (FuncInfo fi : Functions.all()) {
 using TALib;
 using TALib.Metadata;
 
-FuncInfo f = Core.Functions["SMA"];   // Name, Group, Hint, Flags, Inputs, OptInputs, Outputs, Attributes
+FuncInfo f = Core.Functions["SMA"];   // Name, Group, Hint, Flags, Inputs, OptInputs, Outputs, Attributes, CandleSettings
 
 bool overlay = f.Flags.HasFlag(FuncFlags.Overlap);   // true: drawn over the price chart
 
@@ -2497,7 +2635,7 @@ foreach (var fi in Core.Functions)
 ```ts
 import { FuncFlags, Functions, OptInputType } from 'ta-lib/abstract';   // or 'ta-lib/js/abstract', which never loads WebAssembly
 
-const f = Functions.byName('SMA')!;   // name, group, hint, flags, inputs, optInputs, outputs, attributes
+const f = Functions.byName('SMA')!;   // name, group, hint, flags, inputs, optInputs, outputs, attributes, candleSettings
 
 const overlay = f.hasFlags(FuncFlags.OVERLAP_STUDY);   // true: drawn over the price chart
 
@@ -2519,7 +2657,7 @@ for (const fi of Functions.all()) {
 ```go
 import "ta-lib.github.io/go/abstract"
 
-f, ok := abstract.Lookup("SMA")   // Name(), Group(), Hint(), Flags(), Inputs(), OptInputs(), Outputs(), Attributes()
+f, ok := abstract.Lookup("SMA")   // Name(), Group(), Hint(), Flags(), Inputs(), OptInputs(), Outputs(), Attributes(), CandleSettings()
 
 overlay := f.HasFlags(abstract.FuncOverlap)   // true: drawn over the price chart
 
@@ -2699,6 +2837,133 @@ shift, err := call.DisplayShift(0)   // output 0: -11
 :::
 
 A function with at least one shifted output carries the display-shift flag, and so does each such output, so a generic client can skip the query for every other function. The exact rules: [Lookback and Shift](/spec/lookback/).
+
+## Which candle settings a function reads
+
+Each `CDL*` function reads only some of the [candle settings](/api/candle-settings/), and changing any other has no effect on it. The candle-setting flags say which: one bit per setting, none for a function that reads no setting. The specification lists every [flag](/spec/abstract/#flags-candle).
+
+::: code-tabs#lang
+
+@tab C
+
+```c
+static void printIfReadsNear( const TA_FuncInfo *fi, void *opaqueData )
+{
+   TA_CandleSettingFlags settings;
+
+   TA_GetFuncCandleSettings( fi->handle, &settings );
+   if( settings & TA_CANDLE_FLG_NEAR )
+      printf( "%s\n", fi->name );
+}
+
+const TA_FuncHandle *handle;
+TA_CandleSettingFlags settings;
+
+TA_GetFuncHandle( "CDLHAMMER", &handle );
+TA_GetFuncCandleSettings( handle, &settings );
+
+int readsNear = (settings & TA_CANDLE_FLG_NEAR) != 0;   /* 1: TA_SetCandleSettings( TA_Near, ... ) affects it */
+int readsFar  = (settings & TA_CANDLE_FLG_FAR) != 0;    /* 0: TA_Far does not */
+
+/* Every function that a change of TA_Near affects. */
+TA_ForEachFunc( printIfReadsNear, NULL );
+```
+
+@tab Rust
+
+```rust
+use ta_lib::abstract_api::{for_each_func, get_func_handle, CandleSettingFlags};
+
+let settings = get_func_handle("CDLHAMMER").expect("unknown function").info().candle_settings();
+
+let near = settings.contains(CandleSettingFlags::NEAR);   // true: CandleSettingType::Near affects it
+let far = settings.contains(CandleSettingFlags::FAR);     // false: CandleSettingType::Far does not
+
+// Every function that a change of CandleSettingType::Near affects.
+for_each_func(|f| {
+    if f.candle_settings().contains(CandleSettingFlags::NEAR) {
+        println!("{}", f.name);
+    }
+});
+```
+
+@tab Java
+
+```java
+import io.github.talib.metadata.CandleSettingFlags;
+import io.github.talib.metadata.FuncInfo;
+import io.github.talib.metadata.Functions;
+
+int settings = Functions.byName("CDLHAMMER").candleSettings();
+
+boolean near = (settings & CandleSettingFlags.NEAR) != 0;   // true: CandleSettingType.NEAR affects it
+boolean far = (settings & CandleSettingFlags.FAR) != 0;     // false: CandleSettingType.FAR does not
+
+// Every function that a change of CandleSettingType.NEAR affects.
+for (FuncInfo fi : Functions.all()) {
+    if ((fi.candleSettings() & CandleSettingFlags.NEAR) != 0) {
+        System.out.println(fi.name());
+    }
+}
+```
+
+@tab C#
+
+```csharp
+using TALib;
+using TALib.Metadata;
+
+CandleSettingFlags settings = Core.Functions["CDLHAMMER"].CandleSettings;
+
+bool near = settings.HasFlag(CandleSettingFlags.Near);   // true: CandleSettingType.Near affects it
+bool far = settings.HasFlag(CandleSettingFlags.Far);     // false: CandleSettingType.Far does not
+
+// Every function that a change of CandleSettingType.Near affects.
+foreach (var fi in Core.Functions)
+{
+    if (fi.CandleSettings.HasFlag(CandleSettingFlags.Near))
+        Console.WriteLine(fi.Name);
+}
+```
+
+@tab TypeScript
+
+```ts
+import { CandleSettingFlags, Functions } from 'ta-lib/abstract';
+
+const settings = Functions.byName('CDLHAMMER')!.candleSettings;
+
+const near = (settings & CandleSettingFlags.NEAR) !== 0;   // true: CandleSettingType.NEAR affects it
+const far = (settings & CandleSettingFlags.FAR) !== 0;     // false: CandleSettingType.FAR does not
+
+// Every function that a change of CandleSettingType.NEAR affects.
+for (const fi of Functions.all()) {
+  if ((fi.candleSettings & CandleSettingFlags.NEAR) !== 0) {
+    console.log(fi.name);
+  }
+}
+```
+
+@tab Go
+
+```go
+import "ta-lib.github.io/go/abstract"
+
+f, _ := abstract.Lookup("CDLHAMMER")
+settings := f.CandleSettings()
+
+near := settings&abstract.CandleNear != 0   // true: CandleSettingTypeNear affects it
+far := settings&abstract.CandleFar != 0     // false: CandleSettingTypeFar does not
+
+// Every function that a change of CandleSettingTypeNear affects.
+for _, fi := range abstract.All() {
+	if fi.CandleSettings()&abstract.CandleNear != 0 {
+		fmt.Println(fi.Name())
+	}
+}
+```
+
+:::
 
 ---
 
@@ -3528,7 +3793,7 @@ description: >-
 ---
 # Candlestick Settings
 
-The candlestick pattern functions (the `CDL*` family) judge each candle (is its body "long", its shadow "short", two candles "near") relative to a set of tunable thresholds. These settings control those judgements.
+The candlestick pattern functions (the `CDL*` family) judge each candle (is its body "long", its shadow "short", two candles "near") relative to a set of tunable thresholds. These settings control those judgements. Each pattern reads only some of them, listed under Properties on its [function page](/functions/) and by the [Abstract API](/spec/abstract/#flags-candle).
 
 ## API
 
@@ -3846,8 +4111,9 @@ What each flag means: [flags](/spec/abstract/#flags).
 | an input | `TA_IN_` | `InputFlags` |
 | an optional parameter | `TA_OPTIN_` | `OptInputFlags` |
 | an output | `TA_OUT_` | `OutputFlags` |
+| a function's [candle settings](/spec/abstract/#flags-candle) | `TA_CANDLE_FLG_` | `CandleSettingFlags` |
 
-Members are upper case in Rust, Java and TypeScript, UpperCamel in C#, and UpperCamel constants of package `abstract` in Go, prefixed `Func`, `In`, `Opt` and `Out` (`abstract.FuncStream`), and can use other words than C's (`FuncFlags.STREAMING` in Java and TypeScript is `TA_FUNC_FLG_STREAM`): match a member to its C name by its bit value ([rA7](/spec/abstract/#ra7)). Each C# flag enum also has `None`: no flag set. C# and Go name one price component, where a method takes or lists one, with `PriceComponents`, whose values are its `TA_IN_PRICE_` bits.
+Members are upper case in Rust, Java and TypeScript, UpperCamel in C#, and UpperCamel constants of package `abstract` in Go, prefixed `Func`, `In`, `Opt`, `Out` and `Candle` (`abstract.FuncStream`), and can use other words than C's (`FuncFlags.STREAMING` in Java and TypeScript is `TA_FUNC_FLG_STREAM`): match a member to its C name by its bit value ([rA7](/spec/abstract/#ra7)). Each C# flag enum also has `None`: no flag set. C# and Go name one price component, where a method takes or lists one, with `PriceComponents`, whose values are its `TA_IN_PRICE_` bits.
 
 ## How a failure reaches the caller {#failures}
 
@@ -3945,7 +4211,7 @@ An MA-type parameter accepts every `MAType` member, and a release may add member
 
 <a id="rw2"></a>**rW2** A valid range that ends before the lookback (`endIdx < lookback`) succeeds with `count` 0. Test `count`, not `begIdx`.
 
-<a id="rw3"></a>**rW3** Nothing in an output past `count` is written, except where that output is also an input ([rW6](/spec/inputs-outputs/#rw6)). No native API pads the warm-up with NaN or any other fill value.
+<a id="rw3"></a>**rW3** Nothing in an output past `count` is written, except where that output is also an input ([rW6](/spec/inputs-outputs/#rw6)). No native function pads the warm-up with NaN or any other fill value; in Rust, Java and C#, the `OutRange` method `pad` (`Pad` in C#) does it on request.
 
 <a id="rw4"></a>**rW4** What an integer output holds:
 
@@ -4033,7 +4299,7 @@ Every function has a lookback call. It takes exactly the batch call's optional p
 
 Accepted values: [rT3](/spec/settings-threads/#rt3). The functions that own an id, and how to set one: [Unstable Period](/api/unstable-period/). An inheriting function names its source in the Numerical Stability line of its [function page](/functions/).
 
-<a id="rl7"></a>**rL7** A candle setting's `avgPeriod`, bounded by [rT6](/spec/settings-threads/#rt6), enters the lookback of the CDL functions that read that setting, and of no function without the [metadata flag](/spec/abstract/#flags) `TA_FUNC_FLG_CANDLESTICK`. The model and the defaults: [Candlestick Settings](/api/candle-settings/).
+<a id="rl7"></a>**rL7** A candle setting's `avgPeriod`, bounded by [rT6](/spec/settings-threads/#rt6), enters the lookback of the CDL functions that [read that setting](/spec/abstract/#flags-candle), and of no function without the [metadata flag](/spec/abstract/#flags) `TA_FUNC_FLG_CANDLESTICK`. The model and the defaults: [Candlestick Settings](/api/candle-settings/).
 
 <a id="rl8"></a>**rL8** A function whose [metadata flags](/spec/abstract/#flags) include `TA_FUNC_FLG_PERIOD1_IDENTITY`, called with `optInTimePeriod` at 1, writes every output value as a bit-for-bit copy of `inReal` at the same bar (VWMA ignores its volume there). Its lookback at period 1 is 0 when every unstable period that reaches it is 0 or an Auto level. Which functions carry the flag: the "Identity at Period 1" row of each [function page](/functions/).
 
@@ -4226,7 +4492,7 @@ A bar is counted when it enters the range, by an accepted `Update` or by `Advanc
 
 ## Discovery
 
-<a id="rh9"></a>**rH9** Every function streams, in every language, and carries the [metadata flag](/spec/abstract/#flags) `TA_FUNC_FLG_STREAM`. The Abstract API opens no stream.
+<a id="rh9"></a>**rH9** Every function streams, in every language, and carries the [metadata flag](/spec/abstract/#flags) `TA_FUNC_FLG_STREAM`. In TypeScript the Abstract API opens a stream by name (`ta-lib/abstract/stream`), with the values and the codes of the function's own stream; in the other languages it opens none.
 
 ## Release
 
@@ -4246,7 +4512,7 @@ description: >-
 
 *Part of TA-Lib's [specification](/spec/), a reference for AI-agent-driven integration.*
 
-The Abstract API describes every function at run time and calls it by name ([rA6](/spec/abstract/#ra6)). The description is the metadata: a function's group, inputs, optional parameters, outputs and flags. The call runs the function's double-precision batch call through a parameter holder, and opens no stream ([rH9](/spec/streaming/#rh9)). From the metadata alone a program can list the functions, build a dialog for their parameters and call any of them, with no code written per function. Examples in each language: [Abstract API](/api/abstract/).
+The Abstract API describes every function at run time and calls it by name ([rA6](/spec/abstract/#ra6)). The description is the metadata: a function's group, inputs, optional parameters, outputs and flags. The call runs the function's double-precision batch call through a parameter holder; only TypeScript also opens a stream by name ([rH9](/spec/streaming/#rh9)). From the metadata alone a program can list the functions, build a dialog for their parameters and call any of them, with no code written per function. Examples in each language: [Abstract API](/api/abstract/).
 
 ## The caller must {#caller}
 
@@ -4271,6 +4537,7 @@ Two more are on other pages: one thread per holder ([confine](/spec/settings-thr
 | function descriptor | `TA_GetFuncInfo` | `FuncId::info` | `FuncInfo` | `FuncInfo` | `FuncInfo` | `FuncInfo` |
 | a function's [flags](/spec/abstract/#flags) | `flags` of `TA_FuncInfo` | `flags` | `flags()`, `hasFlags` | `Flags` | `flags`, `hasFlags` | `Flags()`, `HasFlags` |
 | a function's [attributes](/spec/abstract/#attributes) | `TA_GetFuncAttributes` | `attributes` | `attributes()` | `Attributes` | `attributes` | `Attributes()` |
+| a function's [candle settings](/spec/abstract/#flags-candle) | `TA_GetFuncCandleSettings` | `candle_settings` | `candleSettings()` | `CandleSettings` | `candleSettings` | `CandleSettings()` |
 | a function's unstable-period id | none: `TA_FUNC_UNST_<name>` | `unst_id` | `unstableId()` | `UnstableId` | `unstableId` | `UnstableID()` |
 | input, optional parameter, output descriptors | `TA_GetInputParameterInfo`, `TA_GetOptInputParameterInfo`, `TA_GetOutputParameterInfo` | `inputs`, `opt_inputs`, `outputs` | `inputs()`, `optInputs()`, `outputs()` | `Inputs`, `OptInputs`, `Outputs` | `inputs`, `optInputs`, `outputs` | `Inputs()`, `OptInputs()`, `Outputs()` |
 | make a parameter holder | `TA_ParamHolderAlloc` | `FuncId::new_call` | `FuncInfo.newCall` | `FuncInfo.CreateCall` | `FuncInfo.newCall` | `FuncInfo.NewCall` |
@@ -4289,7 +4556,7 @@ What a descriptor holds:
 
 | Descriptor | Holds |
 |---|---|
-| function | canonical name ([names](/spec/#names)), group, one-line hint, [flags](/spec/abstract/#flags), [attributes](/spec/abstract/#attributes) and the unstable-period id (neither in C's `TA_FuncInfo`) |
+| function | canonical name ([names](/spec/#names)), group, one-line hint, [flags](/spec/abstract/#flags), [attributes](/spec/abstract/#attributes), [candle settings](/spec/abstract/#flags-candle) and the unstable-period id (the last three not in C's `TA_FuncInfo`) |
 | input | name, kind, the [signs it admits](/spec/abstract/#input-signs), and for a price input the [series it consumes](/spec/abstract/#flags-price) |
 | optional parameter | name, display name, hint, [flags](/spec/abstract/#flags-display), kind, default, and its accepted values ([rP2](/spec/inputs-outputs/#rp2)): for a range its bounds, a suggested sweep (start, end, increment) and, for a real range, a display precision; for a list its named values |
 | output | name, kind, [flags](/spec/abstract/#flags) |
@@ -4324,7 +4591,7 @@ Besides the codes a function call returns ([return codes](/spec/errors/#return-c
 | 5 | `TA_FUNC_NOT_FOUND` | No function has that name. |
 | 6 | `TA_INVALID_HANDLE` | Not a function handle the Abstract API gave out. |
 | 7 | `TA_INVALID_PARAM_HOLDER` | Not a parameter holder it made, `TA_CallFunc` given no holder, or [rA1](/spec/abstract/#ra1)'s exception. |
-| 8 | `TA_INVALID_PARAM_HOLDER_TYPE` | A bind call given a value of another kind than the slot it names. |
+| 8 | `TA_INVALID_PARAM_HOLDER_TYPE` | A bind call given a value of another kind than the slot it names. In TypeScript also a bar of another shape than the stream's inputs. |
 | 10 | `TA_INPUT_NOT_ALL_INITIALIZE` | A call with an input left unbound. |
 | 11 | `TA_OUTPUT_NOT_ALL_INITIALIZE` | A call with an output left unbound. |
 | 15 | `TA_BAD_OBJECT` | Not a table it made, or a table given to the other kind's free call. |
@@ -4357,7 +4624,7 @@ RSI's: `{"outputs":{"outReal":{"levels":[30,70]}}}`.
 
 ## Flags {#flags}
 
-A function, an input, an optional parameter and an output each carry one word of flags, a bitmask. From these a program reads what it would otherwise hard-code per function: whether a function can write NaN or ±Inf, which signs an input admits, which series a price input consumes, how a chart draws an output, and which values a pattern output writes. The tables below list every flag under its C name; [Rust, Java, C#, TypeScript and Go spell them](/spec/#flag-names) in their own flag types. A flag's row links any rule that depends on it.
+A function, an input, an optional parameter and an output each carry one word of flags, a bitmask, and a function a second one for the [candle settings](/spec/abstract/#flags-candle) it reads. From these a program reads what it would otherwise hard-code per function: whether a function can write NaN or ±Inf, which signs an input admits, which series a price input consumes, how a chart draws an output, and which values a pattern output writes. The tables below list every flag under its C name; [Rust, Java, C#, TypeScript and Go spell them](/spec/#flag-names) in their own flag types. A flag's row links any rule that depends on it.
 
 ### Capability {#flags-capability}
 
@@ -4368,6 +4635,24 @@ What a function or an output supports.
 | `TA_FUNC_FLG_STREAM` | The function has a streaming API ([rH9](/spec/streaming/#rh9)). |
 | `TA_FUNC_FLG_CANDLESTICK` | A `CDL*` candlestick pattern function ([rL7](/spec/lookback/#rl7), [rW7](/spec/inputs-outputs/#rw7)). |
 | `TA_OUT_NULLABLE` | Deprecated: no output is optional. No function sets it. TypeScript and Go have no member for it. |
+
+### Candle settings {#flags-candle}
+
+The [candle settings](/api/candle-settings/) a function reads: setting any other changes neither its lookback nor its output ([rL7](/spec/lookback/#rl7)). The word is 0 for a function that reads none, as some `CDL*` functions do. The bit of a setting is `1 <<` its `TA_CandleSettingType` value.
+
+| Flag | Meaning |
+|---|---|
+| `TA_CANDLE_FLG_BODY_LONG` | The function reads `TA_BodyLong`. |
+| `TA_CANDLE_FLG_BODY_VERY_LONG` | The function reads `TA_BodyVeryLong`. No function sets it. |
+| `TA_CANDLE_FLG_BODY_SHORT` | The function reads `TA_BodyShort`. |
+| `TA_CANDLE_FLG_BODY_DOJI` | The function reads `TA_BodyDoji`. |
+| `TA_CANDLE_FLG_SHADOW_LONG` | The function reads `TA_ShadowLong`. |
+| `TA_CANDLE_FLG_SHADOW_VERY_LONG` | The function reads `TA_ShadowVeryLong`. |
+| `TA_CANDLE_FLG_SHADOW_SHORT` | The function reads `TA_ShadowShort`. |
+| `TA_CANDLE_FLG_SHADOW_VERY_SHORT` | The function reads `TA_ShadowVeryShort`. |
+| `TA_CANDLE_FLG_NEAR` | The function reads `TA_Near`. |
+| `TA_CANDLE_FLG_FAR` | The function reads `TA_Far`. |
+| `TA_CANDLE_FLG_EQUAL` | The function reads `TA_Equal`. |
 
 ### Price components {#flags-price}
 
@@ -4810,6 +5095,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 * [RMA](/functions/rma.md) — Wilder's Smoothed Moving Average
 * [SAR](/functions/sar.md) — Parabolic SAR
 * [SAREXT](/functions/sarext.md) — Parabolic SAR - Extended
+* [SINWMA](/functions/sinwma.md) — Sine Weighted Moving Average
 * [SMA](/functions/sma.md) — Simple Moving Average
 * [SSF](/functions/ssf.md) — Ehlers SuperSmoother Filter
 * [SUPERTREND](/functions/supertrend.md) — SuperTrend

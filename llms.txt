@@ -281,6 +281,7 @@ This documentation is built from the main branch and can be ahead of the newest 
 - [Wilder Swing Index (SI)](https://ta-lib.org/functions/si.md): Wilder's Swing Index: one number rating each bar against the bar before it, from both bars' open and close and the current bar's high and low, signed by…
 - [Vector Trigonometric Sin (SIN)](https://ta-lib.org/functions/sin.md): Element-wise sine of the input series.
 - [Vector Trigonometric Sinh (SINH)](https://ta-lib.org/functions/sinh.md): Element-wise hyperbolic sine of the input series.
+- [Sine Weighted Moving Average (SINWMA)](https://ta-lib.org/functions/sinwma.md): Sine Weighted Moving Average gives the middle of the last N bars more weight than either end. The weights follow half a sine wave.
 - [Rolling Skewness (SKEW)](https://ta-lib.org/functions/skew.md): An estimate, from the trailing window, of the skewness of the distribution its values come from: the third standardised moment.
 - [Simple Moving Average (SMA)](https://ta-lib.org/functions/sma.md): Simple Moving Average: the unweighted arithmetic mean of the last N input values. Used to smooth a series.
 - [Stochastic Momentum Index (SMI)](https://ta-lib.org/functions/smi.md): Stochastic Momentum Index: where the close sits relative to the midpoint of the recent high/low range, double-smoothed.

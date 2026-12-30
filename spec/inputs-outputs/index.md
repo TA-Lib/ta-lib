@@ -45,7 +45,7 @@ An MA-type parameter accepts every `MAType` member, and a release may add member
 
 <a id="rw2"></a>**rW2** A valid range that ends before the lookback (`endIdx < lookback`) succeeds with `count` 0. Test `count`, not `begIdx`.
 
-<a id="rw3"></a>**rW3** Nothing in an output past `count` is written, except where that output is also an input ([rW6](/spec/inputs-outputs/#rw6)). No native API pads the warm-up with NaN or any other fill value.
+<a id="rw3"></a>**rW3** Nothing in an output past `count` is written, except where that output is also an input ([rW6](/spec/inputs-outputs/#rw6)). No native function pads the warm-up with NaN or any other fill value; in Rust, Java and C#, the `OutRange` method `pad` (`Pad` in C#) does it on request.
 
 <a id="rw4"></a>**rW4** What an integer output holds:
 

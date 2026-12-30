@@ -16,8 +16,9 @@ description: >-
 <blockquote>
 <p><a href="#direct_call">3.1 Batch Processing</a><br>
 <a href="#output_size">3.2 Output Size and Lookback</a><br>
-<a href="#display_shift">3.3 Display Shift</a><br>
-<a href="#retcode">3.4 Results and Return Codes</a><br></p>
+<a href="#pad">3.3 One Value per Bar</a><br>
+<a href="#display_shift">3.4 Display Shift</a><br>
+<a href="#retcode">3.5 Results and Return Codes</a><br></p>
 </blockquote>
 
 <p><a href="#advanced">4.0 Advanced Features</a></p>
@@ -162,7 +163,38 @@ let mut out = vec![0.0; allocation_size];
 
 Too little data is a success, not an error: a range that ends before the lookback simply produces no values, and the returned range is empty (`count == 0`). The output still needs one element on such a call: an empty slice is refused as an absent argument.
 
-### 3.3 Display Shift {#display_shift}
+### 3.3 One Value per Bar {#pad}
+
+An output starts with its first value, whichever bar that is for: element 0 of a 20-day average is for bar 19, and element 0 of a 50-day average is for bar 49. To put them side by side, `OutRange::pad` moves the values of an output to the bars they belong to and fills the rest:
+
+```rust
+let last = close.len() - 1;
+let mut fast = vec![0.0; close.len()];
+let mut slow = vec![0.0; close.len()];
+
+core.sma(0, last, &close, 20, &mut fast)?.pad(&mut fast, f64::NAN)?;
+core.sma(0, last, &close, 50, &mut slow)?.pad(&mut slow, f64::NAN)?;
+
+// fast[i] and slow[i] are now both for bar i.
+```
+
+With a 2-day and a 4-day average of the prices 11 to 16:
+
+| Element | 0 | 1 | 2 | 3 | 4 | 5 |
+|-----|---|---|---|---|---|---|
+| 4-day average, as written | 12.5 | 13.5 | 14.5 | | | |
+| 4-day average, padded | NaN | NaN | NaN | 12.5 | 13.5 | 14.5 |
+| 2-day average, padded | NaN | 11.5 | 12.5 | 13.5 | 14.5 | 15.5 |
+
+* **Size the output like the input.** The slice has to reach bar `endIdx`, whatever `startIdx` is. A shorter one is `Err(RetCode::BadParam)`, and is left as it was.
+* **Choose the fill value.** NaN suits a real output. For a candlestick pattern use 0, which already means "no pattern".
+* **Several outputs share one range.** Keep it, and pad each output with it: `range.pad(&mut upper, f64::NAN)?`, then the next one.
+* **Pad an output once.** A second call would move the values again.
+* **Pad last.** Do not pass an output padded with NaN to another function: its results are undefined for a NaN input.
+
+The values themselves do not change, and no display shift is applied.
+
+### 3.4 Display Shift {#display_shift}
 
 This section is about charting only. Every TA-Lib output is aligned with its input: the value at an index is computed from that bar and earlier ones, never from a later bar, so no output carries hindsight.
 
@@ -174,7 +206,7 @@ let shift = core.dpo_display_shift(20, 0)?;   // period 20, first output: -11
 
 The same answer comes from the [Abstract API](/api/abstract/). The rules are in the [specification](/spec/lookback/#display-shift).
 
-### 3.4 Results and Return Codes {#retcode}
+### 3.5 Results and Return Codes {#retcode}
 
 Every TA function returns `Result<OutRange, RetCode>`, so it composes with `?`. `RetCode` implements `std::error::Error`.
 

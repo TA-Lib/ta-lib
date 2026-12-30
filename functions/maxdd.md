@@ -28,7 +28,7 @@ The largest percent decline from a running peak to a later value within each N-b
 
 **Outputs**
 
-* `outReal`: `line`
+* `outReal`: `line` · `zero` · `positive`
 
 :::
 
