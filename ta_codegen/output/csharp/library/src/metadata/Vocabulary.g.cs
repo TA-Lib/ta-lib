@@ -139,7 +139,7 @@ public enum PriceComponents : uint
 }
 
 /// <summary>An input's flag word, <see cref="InputInfo.Flags"/>: the OHLCV components a <see cref="InputKind.Price"/> input consumes (<c>Price*</c>), and the signs any input's bars may hold for the result to mean something (<see cref="Positive"/>, <see cref="Negative"/>, <see cref="Zero"/>). Values match C's <c>TA_IN_*</c>. Every input sets at least one sign, so test single bits, never compare the word whole.</summary>
-/// <remarks>A sign is admitted only where a bar of it gives the formula's true value, not a guarded placeholder; an input admitting every sign sets all three. On a <see cref="InputKind.Price"/> input they speak for the open, high, low and close; volume is never negative. Declaration only: the data is not checked, and a bar outside them gets a successful call and a value that may have no meaning.</remarks>
+/// <remarks>A sign is admitted only when the formula is defined for bars of that sign; an input admitting every sign sets all three. On a <see cref="InputKind.Price"/> input they speak for the open, high, low and close; volume is never negative. Declaration only: the data is not checked, and a bar outside them gets a successful call and a value that may have no meaning.</remarks>
 [Flags]
 public enum InputFlags : uint
 {

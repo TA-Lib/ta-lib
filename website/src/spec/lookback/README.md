@@ -14,7 +14,7 @@ The lookback call tells a program, before any series exists, whether a call acce
 
 ## Definition {#definition}
 
-<a id="rl1"></a>**rL1** The lookback is the number of input bars a function consumes before its first output (SMA at period 10 has lookback 9). A batch call reads no bar before `max(startIdx, lookback) - lookback`: changing an earlier bar changes nothing the call writes. Exception: a stage the [EMA variation](/spec/settings-threads/#ema-variation) seeds on the first bar ([rT16](/spec/settings-threads/#rt16)). Where a batch call's output starts, and how many values it writes: [rW1](/spec/inputs-outputs/#rw1), [rW2](/spec/inputs-outputs/#rw2). How much history a stream needs: [rS7](/spec/streaming/#rs7).
+<a id="rl1"></a>**rL1** The lookback is the number of input bars a function consumes before its first output (SMA at period 10 has lookback 9). A batch call reads no bar before `max(startIdx, lookback) - lookback`. Exception: a stage the [EMA variation](/spec/settings-threads/#ema-variation) seeds on the first bar ([rT16](/spec/settings-threads/#rt16)). Where a batch call's output starts, and how many values it writes: [rW1](/spec/inputs-outputs/#rw1), [rW2](/spec/inputs-outputs/#rw2). How much history a stream needs: [rS7](/spec/streaming/#rs7).
 
 ## Lookback calls {#calls}
 
@@ -39,7 +39,7 @@ Every function has a lookback call. It takes exactly the batch call's optional p
 
 Accepted values: [rT3](/spec/settings-threads/#rt3). The functions that own an id, and how to set one: [Unstable Period](/api/unstable-period/). An inheriting function names its source in the Numerical Stability line of its [function page](/functions/).
 
-<a id="rl7"></a>**rL7** A candle setting's `avgPeriod`, bounded by [rT6](/spec/settings-threads/#rt6), enters the lookback of the CDL functions that [read that setting](/spec/abstract/#flags-candle), and of no function without the [metadata flag](/spec/abstract/#flags) `TA_FUNC_FLG_CANDLESTICK`. The model and the defaults: [Candlestick Settings](/api/candle-settings/).
+<a id="rl7"></a>**rL7** A candle setting's `avgPeriod`, bounded by [rT6](/spec/settings-threads/#rt6), enters the lookback of the CDL functions that [read that setting](/spec/abstract/#flags-candle). The model and the defaults: [Candlestick Settings](/api/candle-settings/).
 
 <a id="rl8"></a>**rL8** A function whose [metadata flags](/spec/abstract/#flags) include `TA_FUNC_FLG_PERIOD1_IDENTITY`, called with `optInTimePeriod` at 1, writes every output value as a bit-for-bit copy of `inReal` at the same bar (VWMA ignores its volume there). Its lookback at period 1 is 0 when every unstable period that reaches it is 0 or an Auto level. Which functions carry the flag: the "Identity at Period 1" row of each [function page](/functions/).
 

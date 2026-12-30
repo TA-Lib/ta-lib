@@ -85,4 +85,4 @@ Outside the cases below, a level is expected to meet its [target](/spec/auto-sta
 - MCGD in a steady rise, once the product [above](/spec/auto-stabilization/#fixed-count) passes about 0.10: in the same example, a year that gains 29%. The line stays 20% under the price, where its rate is zero, and past that it amplifies its start: two starts agree only after the price comes back to the line.
 - VIDYA while its CMO rests at 0, as on a balanced range or a flat market. Its coefficient is 0 and it keeps its seed.
 - CRSI, while closes keep moving in one direction. Two starts carry different streaks until the first reversal after the later start, so a run longer than the count leaves their difference past it.
-- A path-dependent function, which stays path-dependent: no level changes AD, OBV or SAR ([metadata](/spec/lookback/#metadata)). SUPERTREND computes an ATR, so a level lengthens its lookback and promises nothing about its line.
+- A path-dependent function: no level changes AD, OBV or SAR ([metadata](/spec/lookback/#metadata)). SUPERTREND computes an ATR, so a level lengthens its lookback and promises nothing about its line.

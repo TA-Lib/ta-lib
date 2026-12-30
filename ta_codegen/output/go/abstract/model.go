@@ -83,9 +83,8 @@ func (f FuncInfo) Outputs() []OutputInfo {
 // one: https://ta-lib.org/spec/abstract/#attributes.
 func (f FuncInfo) Attributes() string { return f.attributes }
 
-// CandleSettings returns the candle settings the function reads:
-// [talib.Core.SetCandleSetting] on any other changes neither its lookback nor
-// its output. It is 0 when the function reads none, as some CDL* functions do.
+// CandleSettings returns the candle settings the function reads. It
+// is 0 when the function reads none, as some CDL* functions do.
 func (f FuncInfo) CandleSettings() CandleSettingFlags { return f.candles }
 
 // String returns the function's name.

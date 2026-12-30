@@ -464,8 +464,7 @@ fn input_flags_class() -> String {
          may hold for the result to mean something ({@link #POSITIVE}, {@link #NEGATIVE}, \
          {@link #ZERO}). Values match C's {@code TA_IN_*}. Every input sets at least one sign, so \
          test single bits, never compare the word whole.\n * \
-         <p>A sign is admitted only where a bar of it gives the formula's true value, not a \
-         guarded placeholder; an input admitting every sign sets all three. On a \
+         <p>A sign is admitted only when the formula is defined for bars of that sign; an input admitting every sign sets all three. On a \
          {@link InputType#PRICE} input they speak for the open, high, low and close; volume is \
          never negative. Declaration only: the data is not checked, and a bar outside them gets a \
          successful call and a value that may have no meaning.",
@@ -744,9 +743,7 @@ fn function_info_record() -> String {
          \x20   }\n\
          \n\
          \x20   /**\n\
-         \x20    * The candle settings this function reads (see {@link CandleSettingFlags}):\n\
-         \x20    * {@link io.github.talib.CoreBuilder#candleSetting} on any other changes\n\
-         \x20    * neither its lookback nor its output.\n\
+         \x20    * The candle settings this function reads (see {@link CandleSettingFlags}).\n\
          \x20    *\n\
          \x20    * @return the bits; 0 when the function reads none, as some {@code CDL*}\n\
          \x20    *         functions do, or this record names no function\n\

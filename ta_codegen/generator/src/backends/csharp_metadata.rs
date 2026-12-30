@@ -562,8 +562,7 @@ fn input_vocabularies(s: &mut String, c: &FlagCensus) {
          may hold for the result to mean something (<see cref=\"Positive\"/>, <see cref=\"Negative\"/>, \
          <see cref=\"Zero\"/>). Values match C's <c>TA_IN_*</c>. Every input sets at least one sign, so \
          test single bits, never compare the word whole.</summary>\n\
-         /// <remarks>A sign is admitted only where a bar of it gives the formula's true value, not a \
-         guarded placeholder; an input admitting every sign sets all three. On a \
+         /// <remarks>A sign is admitted only when the formula is defined for bars of that sign; an input admitting every sign sets all three. On a \
          <see cref=\"InputKind.Price\"/> input they speak for the open, high, low and close; volume is \
          never negative. Declaration only: the data is not checked, and a bar outside them gets a \
          successful call and a value that may have no meaning.</remarks>\n\
@@ -1627,10 +1626,9 @@ public sealed record FuncInfo
     /// (<see href="https://ta-lib.org/spec/abstract/#attributes">keys</see>).</remarks>
     public string Attributes { get; }
 
-    /// <summary>The candle settings the function reads;
-    /// <see cref="CoreBuilder.CandleSetting"/> on any other changes neither its
-    /// lookback nor its output. <see cref="CandleSettingFlags.None"/> when it reads
-    /// none, as some <c>CDL*</c> functions do.</summary>
+    /// <summary>The candle settings the function reads.
+    /// <see cref="CandleSettingFlags.None"/> when it reads none, as some
+    /// <c>CDL*</c> functions do.</summary>
     public CandleSettingFlags CandleSettings { get; }
 
     internal LookbackThunk Lookback { get; }

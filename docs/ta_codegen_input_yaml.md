@@ -238,7 +238,8 @@ would have the metadata promise a call that returns `TA_BAD_PARAM`.
 | `zero` | A bar of 0 gives the formula's true value | `TA_IN_ZERO` |
 
 Omitted, an input admits all three; listing all three fails `generate`. Admit a
-sign only where a bar of it gives the true value, not a guarded placeholder: an
+sign only when the formula is defined for bars of that sign, not when a
+guard writes a substitute value: an
 input under a logarithm is `[positive]`; under a square root, `[positive, zero]`;
 a divisor admits every sign its bars may take but zero (`[positive]` for a price,
 `[positive, negative]` for a series of either sign). The page's Notes say what a value outside them does.

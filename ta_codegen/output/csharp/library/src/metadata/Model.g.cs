@@ -372,10 +372,9 @@ public sealed record FuncInfo
     /// (<see href="https://ta-lib.org/spec/abstract/#attributes">keys</see>).</remarks>
     public string Attributes { get; }
 
-    /// <summary>The candle settings the function reads;
-    /// <see cref="CoreBuilder.CandleSetting"/> on any other changes neither its
-    /// lookback nor its output. <see cref="CandleSettingFlags.None"/> when it reads
-    /// none, as some <c>CDL*</c> functions do.</summary>
+    /// <summary>The candle settings the function reads.
+    /// <see cref="CandleSettingFlags.None"/> when it reads none, as some
+    /// <c>CDL*</c> functions do.</summary>
     public CandleSettingFlags CandleSettings { get; }
 
     internal LookbackThunk Lookback { get; }

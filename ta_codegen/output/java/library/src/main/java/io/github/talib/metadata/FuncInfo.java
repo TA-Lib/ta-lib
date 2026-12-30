@@ -56,9 +56,7 @@ public record FuncInfo(
     }
 
     /**
-     * The candle settings this function reads (see {@link CandleSettingFlags}):
-     * {@link io.github.talib.CoreBuilder#candleSetting} on any other changes
-     * neither its lookback nor its output.
+     * The candle settings this function reads (see {@link CandleSettingFlags}).
      *
      * @return the bits; 0 when the function reads none, as some {@code CDL*}
      *         functions do, or this record names no function

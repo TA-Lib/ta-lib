@@ -206,11 +206,11 @@ const (
 // InputFlags are an input's flag word, [InputInfo.Flags]: the components a price input consumes
 // (InPrice*), and the signs any input's bars may hold for the result to mean something
 // (InPositive, InNegative, InZero). The values are C's TA_IN_*. Every input sets at least one
-// sign, so test single bits, never compare the word whole. A sign is admitted only where a bar
-// of it gives the formula's true value, not a guarded placeholder; an input admitting every sign
-// sets all three. On a price input they speak for the open, high, low and close; volume is never
-// negative. Declaration only: the data is not checked, and a bar outside them gets a successful
-// call and a value that may have no meaning.
+// sign, so test single bits, never compare the word whole. A sign is admitted only when the
+// formula is defined for bars of that sign; an input admitting every sign sets all three. On a
+// price input they speak for the open, high, low and close; volume is never negative.
+// Declaration only: the data is not checked, and a bar outside them gets a successful call and
+// a value that may have no meaning.
 type InputFlags uint32
 
 // The InputFlags bits.

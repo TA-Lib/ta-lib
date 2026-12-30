@@ -362,11 +362,11 @@ fn vocabulary() -> String {
         "InputFlags are an input's flag word, [InputInfo.Flags]: the components a price input consumes\n\
          // (InPrice*), and the signs any input's bars may hold for the result to mean something\n\
          // (InPositive, InNegative, InZero). The values are C's TA_IN_*. Every input sets at least one\n\
-         // sign, so test single bits, never compare the word whole. A sign is admitted only where a bar\n\
-         // of it gives the formula's true value, not a guarded placeholder; an input admitting every sign\n\
-         // sets all three. On a price input they speak for the open, high, low and close; volume is never\n\
-         // negative. Declaration only: the data is not checked, and a bar outside them gets a successful\n\
-         // call and a value that may have no meaning.",
+         // sign, so test single bits, never compare the word whole. A sign is admitted only when the\n\
+         // formula is defined for bars of that sign; an input admitting every sign sets all three. On a\n\
+         // price input they speak for the open, high, low and close; volume is never negative.\n\
+         // Declaration only: the data is not checked, and a bar outside them gets a successful call and\n\
+         // a value that may have no meaning.",
         &input,
     );
     let opt: Vec<(&str, u32, &str)> = OPT_FLAGS.iter().map(|(t, n, d)| (*n, token(opt_flag_bits, t), *d)).collect();
@@ -481,9 +481,8 @@ func (f FuncInfo) Outputs() []OutputInfo {
 // one: https://ta-lib.org/spec/abstract/#attributes.
 func (f FuncInfo) Attributes() string { return f.attributes }
 
-// CandleSettings returns the candle settings the function reads:
-// [talib.Core.SetCandleSetting] on any other changes neither its lookback nor
-// its output. It is 0 when the function reads none, as some CDL* functions do.
+// CandleSettings returns the candle settings the function reads. It
+// is 0 when the function reads none, as some CDL* functions do.
 func (f FuncInfo) CandleSettings() CandleSettingFlags { return f.candles }
 
 // String returns the function's name.

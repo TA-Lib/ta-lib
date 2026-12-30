@@ -1736,11 +1736,11 @@ flag_newtype!(
     /// `ZERO`). Every input sets at least one sign, so test single bits with
     /// [`contains`](Self::contains), never compare the word whole.
     ///
-    /// A sign is admitted only where a bar of it gives the formula's true
-    /// value, not a guarded placeholder; an input that admits every sign sets
-    /// all three. On an [`InputType::Price`] they speak for the open, high, low
-    /// and close; volume is never negative. Declaration only: the data is not
-    /// checked, and a bar outside them gets a successful call and a value that
+    /// A sign is admitted only when the formula is defined for bars of that
+    /// sign; an input that admits every sign sets all three. On an
+    /// [`InputType::Price`] they speak for the open, high, low and close;
+    /// volume is never negative. Declaration only: the data is not checked,
+    /// and a bar outside them gets a successful call and a value that
     /// may have no meaning.
     InputFlags {
     /// Reads the open price.

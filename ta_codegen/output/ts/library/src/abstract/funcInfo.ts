@@ -141,9 +141,8 @@ export class FuncInfo {
    */
   readonly attributes: string;
   /**
-   * The candle settings the function reads (`CandleSettingFlags`):
-   * `CoreBuilder.candleSetting` on any other changes neither its lookback nor its
-   * output. 0 when it reads none, as some `CDL*` functions do.
+   * The candle settings the function reads (`CandleSettingFlags`). 0 when it
+   * reads none, as some `CDL*` functions do.
    */
   readonly candleSettings: number;
   /** The id `CoreBuilder.unstablePeriod` takes for this function; `undefined` when it has no unstable period. */

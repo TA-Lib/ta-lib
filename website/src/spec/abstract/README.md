@@ -131,7 +131,7 @@ What a function or an output supports.
 
 ### Candle settings {#flags-candle}
 
-The [candle settings](/api/candle-settings/) a function reads: setting any other changes neither its lookback nor its output ([rL7](/spec/lookback/#rl7)). The word is 0 for a function that reads none, as some `CDL*` functions do. The bit of a setting is `1 <<` its `TA_CandleSettingType` value.
+The [candle settings](/api/candle-settings/) a function reads. The word is 0 for a function that reads none, as some `CDL*` functions do. The bit of a setting is `1 <<` its `TA_CandleSettingType` value.
 
 | Flag | Meaning |
 |---|---|
@@ -188,7 +188,7 @@ What a function assumes of its input, and what can be said of the values it writ
 
 On a real output, the sign flags say which signs can occur for some valid parameter values over well-formed bars (low <= open, close <= high, volume >= 0) and inputs the function documents as valid. Rounding in a running sum can leave a value a few units in the last place past zero, which the flags do not count.
 
-<a id="input-signs"></a>An input's sign flags share its flags word with a price input's series: every input carries at least one, so test single bits, and mask with the `TA_IN_PRICE_` bits before reading a price input's series as a set. Every port carries the whole word as the input's flags. An input admits a sign where a bar of that sign gives the formula's true value, not a guarded placeholder. An input that admits every sign carries all three. On a price input they speak for the open, high, low and close; volume is never negative. A bar outside them: [input signs](/spec/inputs-outputs/#input-signs). `TA_IN_POSITIVE`, `TA_IN_NEGATIVE` and `TA_IN_ZERO` have the bit values of `TA_OUT_POSITIVE`, `TA_OUT_NEGATIVE` and `TA_OUT_ZERO`.
+<a id="input-signs"></a>An input's sign flags share its flags word with a price input's series: every input carries at least one, so test single bits, and mask with the `TA_IN_PRICE_` bits before reading a price input's series as a set. Every port carries the whole word as the input's flags. An input admits a sign when the formula is defined for bars of that sign: a logarithm admits only positive values. For any other sign, the function may write a substitute value. An input that admits every sign carries all three. On a price input they speak for the open, high, low and close; volume is never negative. A bar outside them: [input signs](/spec/inputs-outputs/#input-signs). `TA_IN_POSITIVE`, `TA_IN_NEGATIVE` and `TA_IN_ZERO` have the bit values of `TA_OUT_POSITIVE`, `TA_OUT_NEGATIVE` and `TA_OUT_ZERO`.
 
 ### Display hint {#flags-display}
 
