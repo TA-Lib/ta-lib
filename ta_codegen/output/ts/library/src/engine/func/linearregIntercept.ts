@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/linearregIntercept.ts';
 export * from '../../func/batch/linearregIntercept.ts';
 
+const WASM_FROM_BARS = 10000;
+
 /** @internal */
 export function linearregIntercept(real: ArrayLike<number>, options?: LinearregInterceptOptions): LinearregInterceptResult {
-  if (engineRoute.mode !== 0) {
-    let routed: LinearregInterceptResult | null;
-    try {
-      routed = linearregInterceptWasm(real, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('LINEARREG_INTERCEPT', linearregInterceptJs(real, options));
-    }
+  let routed: LinearregInterceptResult | null;
+  try {
+    routed = linearregInterceptWasm(real, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('LINEARREG_INTERCEPT', linearregInterceptJs(real, options));
   }
   return linearregInterceptJs(real, options);
 }
@@ -41,19 +41,17 @@ export function linearregInterceptPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = linearregInterceptPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('LINEARREG_INTERCEPT', linearregInterceptPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = linearregInterceptPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('LINEARREG_INTERCEPT', linearregInterceptPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core));
   }
   return linearregInterceptPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
 }
@@ -62,6 +60,9 @@ function linearregInterceptWasm(real: ArrayLike<number>, options: LinearregInter
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -97,6 +98,9 @@ function linearregInterceptWasm(real: ArrayLike<number>, options: LinearregInter
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return linearregInterceptBuffered(first, last, lo, lookback, n, real, optInTimePeriod, outReal, core);
   }
@@ -158,6 +162,9 @@ function linearregInterceptPositionalWasm(startIdx: number, endIdx: number, inRe
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -181,6 +188,9 @@ function linearregInterceptPositionalWasm(startIdx: number, endIdx: number, inRe
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

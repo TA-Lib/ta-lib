@@ -14,7 +14,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/pvo.ts';
 export * from '../../func/batch/pvo.ts';
 
-const WASM_FROM_BARS = 30;
+const WASM_FROM_BARS = 125;
 
 /** @internal */
 export function pvo(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLike<number> | undefined; low?: ArrayLike<number> | undefined; close?: ArrayLike<number> | undefined; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: PvoOptions): PvoResult {

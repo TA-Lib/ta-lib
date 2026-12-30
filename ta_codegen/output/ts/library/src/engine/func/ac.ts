@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/ac.ts';
 export * from '../../func/batch/ac.ts';
 
-const WASM_FROM_BARS = 2500;
-
 /** @internal */
 export function ac(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AcOptions): AcResult {
-  let routed: AcResult | null;
-  try {
-    routed = acWasm(prices, options);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('AC', acJs(prices, options));
+  if (engineRoute.mode !== 0) {
+    let routed: AcResult | null;
+    try {
+      routed = acWasm(prices, options);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('AC', acJs(prices, options));
+    }
   }
   return acJs(prices, options);
 }
@@ -44,17 +44,19 @@ export function acPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  let routed: OutRange | null;
-  try {
-    routed = acPositionalWasm(startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outReal, core);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('AC', acPositionalJs(startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outReal, core));
+  if (engineRoute.mode !== 0) {
+    let routed: OutRange | null;
+    try {
+      routed = acPositionalWasm(startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outReal, core);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('AC', acPositionalJs(startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outReal, core));
+    }
   }
   return acPositionalJs(startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outReal, core);
 }
@@ -68,9 +70,6 @@ function acWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<
   const n = seriesLength(inHighArg);
   if (n < 1) {
     return fellThrough('input');
-  }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
   }
   if (engineDown()) {
     return null;
@@ -113,9 +112,6 @@ function acWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   if (outReal !== undefined) {
     return acBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outReal, core);
   }
@@ -182,9 +178,6 @@ function acPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<nu
   if (n < 1) {
     return fellThrough('input');
   }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
-  }
   if (engineDown()) {
     return null;
   }
@@ -211,9 +204,6 @@ function acPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<nu
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

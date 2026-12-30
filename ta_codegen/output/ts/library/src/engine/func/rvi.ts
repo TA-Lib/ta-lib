@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/rvi.ts';
 export * from '../../func/batch/rvi.ts';
 
-const WASM_FROM_BARS = 30;
+const WASM_FROM_BARS = 125;
 
 /** @internal */
 export function rvi(real: ArrayLike<number>, options?: RviOptions): RviResult {

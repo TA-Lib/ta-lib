@@ -14,7 +14,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/ppo.ts';
 export * from '../../func/batch/ppo.ts';
 
-const WASM_FROM_BARS = 30;
+const WASM_FROM_BARS = 250;
 
 /** @internal */
 export function ppo(real: ArrayLike<number>, options?: PpoOptions): PpoResult {

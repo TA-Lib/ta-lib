@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/cdlbreakaway.ts';
 export * from '../../func/batch/cdlbreakaway.ts';
 
-const WASM_FROM_BARS = 30;
+const WASM_FROM_BARS = 1000;
 
 /** @internal */
 export function cdlbreakaway(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdlbreakawayOptions): CdlbreakawayResult {

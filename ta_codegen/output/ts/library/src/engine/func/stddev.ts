@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/stddev.ts';
 export * from '../../func/batch/stddev.ts';
 
-const WASM_FROM_BARS = 5000;
+const WASM_FROM_BARS = 500;
 
 /** @internal */
 export function stddev(real: ArrayLike<number>, options?: StddevOptions): StddevResult {

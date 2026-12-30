@@ -14,8 +14,8 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/stoch.ts';
 export * from '../../func/batch/stoch.ts';
 
-const WASM_FROM_BARS = 30;
-const WASM_TO_BARS = 500;
+const WASM_FROM_BARS = 250;
+const WASM_TO_BARS = 10000;
 
 /** @internal */
 export function stoch(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: StochOptions): StochResult {

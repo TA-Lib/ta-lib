@@ -14,21 +14,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/disparity.ts';
 export * from '../../func/batch/disparity.ts';
 
+const WASM_FROM_BARS = 2500;
+
 /** @internal */
 export function disparity(real: ArrayLike<number>, options?: DisparityOptions): DisparityResult {
-  if (engineRoute.mode !== 0) {
-    let routed: DisparityResult | null;
-    try {
-      routed = disparityWasm(real, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('DISPARITY', disparityJs(real, options));
-    }
+  let routed: DisparityResult | null;
+  try {
+    routed = disparityWasm(real, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('DISPARITY', disparityJs(real, options));
   }
   return disparityJs(real, options);
 }
@@ -43,19 +43,17 @@ export function disparityPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = disparityPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('DISPARITY', disparityPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = disparityPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('DISPARITY', disparityPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outReal, core));
   }
   return disparityPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outReal, core);
 }
@@ -64,6 +62,9 @@ function disparityWasm(real: ArrayLike<number>, options: DisparityOptions | unde
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -104,6 +105,9 @@ function disparityWasm(real: ArrayLike<number>, options: DisparityOptions | unde
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return disparityBuffered(first, last, lo, lookback, n, real, optInTimePeriod, optInMAType, outReal, core);
   }
@@ -165,6 +169,9 @@ function disparityPositionalWasm(startIdx: number, endIdx: number, inReal: Array
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -191,6 +198,9 @@ function disparityPositionalWasm(startIdx: number, endIdx: number, inReal: Array
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

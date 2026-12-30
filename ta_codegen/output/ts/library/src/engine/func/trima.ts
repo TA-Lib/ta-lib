@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/trima.ts';
 export * from '../../func/batch/trima.ts';
 
+const WASM_FROM_BARS = 1000;
+
 /** @internal */
 export function trima(real: ArrayLike<number>, options?: TrimaOptions): TrimaResult {
-  if (engineRoute.mode !== 0) {
-    let routed: TrimaResult | null;
-    try {
-      routed = trimaWasm(real, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('TRIMA', trimaJs(real, options));
-    }
+  let routed: TrimaResult | null;
+  try {
+    routed = trimaWasm(real, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('TRIMA', trimaJs(real, options));
   }
   return trimaJs(real, options);
 }
@@ -41,19 +41,17 @@ export function trimaPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = trimaPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('TRIMA', trimaPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = trimaPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('TRIMA', trimaPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core));
   }
   return trimaPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
 }
@@ -62,6 +60,9 @@ function trimaWasm(real: ArrayLike<number>, options: TrimaOptions | undefined): 
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -97,6 +98,9 @@ function trimaWasm(real: ArrayLike<number>, options: TrimaOptions | undefined): 
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return trimaBuffered(first, last, lo, lookback, n, real, optInTimePeriod, outReal);
   }
@@ -155,6 +159,9 @@ function trimaPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -178,6 +185,9 @@ function trimaPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

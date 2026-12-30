@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/cdl3blackcrows.ts';
 export * from '../../func/batch/cdl3blackcrows.ts';
 
-const WASM_FROM_BARS = 30;
+const WASM_FROM_BARS = 1000;
 
 /** @internal */
 export function cdl3blackcrows(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: Cdl3blackcrowsOptions): Cdl3blackcrowsResult {

@@ -14,6 +14,7 @@ export * from '../../func/shared/aroonosc.ts';
 export * from '../../func/batch/aroonosc.ts';
 
 const WASM_FROM_BARS = 1000;
+const WASM_TO_BARS = 10000;
 
 /** @internal */
 export function aroonosc(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AroonoscOptions): AroonoscResult {
@@ -107,7 +108,7 @@ function aroonoscWasm(prices: { open?: ArrayLike<number> | undefined; high: Arra
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
     return null;
   }
   if (outReal !== undefined) {
@@ -202,7 +203,7 @@ function aroonoscPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayL
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
     return null;
   }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow], [outReal], [Float64Array]);

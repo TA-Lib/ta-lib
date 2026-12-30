@@ -14,21 +14,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/bbands.ts';
 export * from '../../func/batch/bbands.ts';
 
+const WASM_FROM_BARS = 2500;
+
 /** @internal */
 export function bbands(real: ArrayLike<number>, options?: BbandsOptions): BbandsResult {
-  if (engineRoute.mode !== 0) {
-    let routed: BbandsResult | null;
-    try {
-      routed = bbandsWasm(real, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('BBANDS', bbandsJs(real, options));
-    }
+  let routed: BbandsResult | null;
+  try {
+    routed = bbandsWasm(real, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('BBANDS', bbandsJs(real, options));
   }
   return bbandsJs(real, options);
 }
@@ -47,19 +47,17 @@ export function bbandsPositional(
   outRealLowerBand: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = bbandsPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('BBANDS', bbandsPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = bbandsPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('BBANDS', bbandsPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core));
   }
   return bbandsPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
 }
@@ -68,6 +66,9 @@ function bbandsWasm(real: ArrayLike<number>, options: BbandsOptions | undefined)
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -114,6 +115,9 @@ function bbandsWasm(real: ArrayLike<number>, options: BbandsOptions | undefined)
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outRealUpperBand !== undefined || outRealMiddleBand !== undefined || outRealLowerBand !== undefined) {
     return bbandsBuffered(first, last, lo, lookback, n, real, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
   }
@@ -180,6 +184,9 @@ function bbandsPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLik
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -206,6 +213,9 @@ function bbandsPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLik
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outRealUpperBand, outRealMiddleBand, outRealLowerBand], [Float64Array, Float64Array, Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/macd.ts';
 export * from '../../func/batch/macd.ts';
 
-const WASM_FROM_BARS = 60;
+const WASM_FROM_BARS = 250;
 
 /** @internal */
 export function macd(real: ArrayLike<number>, options?: MacdOptions): MacdResult {

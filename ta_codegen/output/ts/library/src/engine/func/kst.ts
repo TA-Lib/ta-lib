@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/kst.ts';
 export * from '../../func/batch/kst.ts';
 
-const WASM_FROM_BARS = 60;
+const WASM_FROM_BARS = 250;
 
 /** @internal */
 export function kst(real: ArrayLike<number>, options?: KstOptions): KstResult {

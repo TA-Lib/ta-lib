@@ -13,8 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/aroon.ts';
 export * from '../../func/batch/aroon.ts';
 
-const WASM_FROM_BARS = 1000;
-const WASM_TO_BARS = 10000;
+const WASM_FROM_BARS = 500;
 
 /** @internal */
 export function aroon(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AroonOptions): AroonResult {
@@ -110,7 +109,7 @@ function aroonWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outAroonDown !== undefined || outAroonUp !== undefined) {
@@ -208,7 +207,7 @@ function aroonPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow], [outAroonDown, outAroonUp], [Float64Array, Float64Array]);

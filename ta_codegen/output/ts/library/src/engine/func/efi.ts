@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/efi.ts';
 export * from '../../func/batch/efi.ts';
 
-const WASM_FROM_BARS = 125;
+const WASM_FROM_BARS = 250;
 
 /** @internal */
 export function efi(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLike<number> | undefined; low?: ArrayLike<number> | undefined; close: ArrayLike<number>; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: EfiOptions): EfiResult {

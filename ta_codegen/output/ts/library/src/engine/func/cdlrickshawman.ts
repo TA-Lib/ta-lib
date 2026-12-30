@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/cdlrickshawman.ts';
 export * from '../../func/batch/cdlrickshawman.ts';
 
-const WASM_FROM_BARS = 60;
+const WASM_FROM_BARS = 250;
 
 /** @internal */
 export function cdlrickshawman(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdlrickshawmanOptions): CdlrickshawmanResult {

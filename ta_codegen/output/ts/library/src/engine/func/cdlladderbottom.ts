@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/cdlladderbottom.ts';
 export * from '../../func/batch/cdlladderbottom.ts';
 
-const WASM_FROM_BARS = 30;
+const WASM_FROM_BARS = 500;
 
 /** @internal */
 export function cdlladderbottom(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdlladderbottomOptions): CdlladderbottomResult {

@@ -14,7 +14,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/apo.ts';
 export * from '../../func/batch/apo.ts';
 
-const WASM_FROM_BARS = 30;
+const WASM_FROM_BARS = 125;
 
 /** @internal */
 export function apo(real: ArrayLike<number>, options?: ApoOptions): ApoResult {

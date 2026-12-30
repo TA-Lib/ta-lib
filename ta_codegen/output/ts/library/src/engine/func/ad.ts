@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/ad.ts';
 export * from '../../func/batch/ad.ts';
 
-const WASM_FROM_BARS = 250;
+const WASM_FROM_BARS = 2500;
 const WASM_TO_BARS = 10000;
 
 /** @internal */

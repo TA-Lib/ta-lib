@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/cdlrisefall3methods.ts';
 export * from '../../func/batch/cdlrisefall3methods.ts';
 
-const WASM_FROM_BARS = 30;
+const WASM_FROM_BARS = 500;
 
 /** @internal */
 export function cdlrisefall3methods(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: Cdlrisefall3methodsOptions): Cdlrisefall3methodsResult {

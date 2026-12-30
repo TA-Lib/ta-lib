@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/cdlidentical3crows.ts';
 export * from '../../func/batch/cdlidentical3crows.ts';
 
-const WASM_FROM_BARS = 30;
+const WASM_FROM_BARS = 250;
 
 /** @internal */
 export function cdlidentical3crows(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: Cdlidentical3crowsOptions): Cdlidentical3crowsResult {

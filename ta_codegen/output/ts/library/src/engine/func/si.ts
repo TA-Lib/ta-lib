@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/si.ts';
 export * from '../../func/batch/si.ts';
 
+const WASM_FROM_BARS = 500;
+
 /** @internal */
 export function si(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: SiOptions): SiResult {
-  if (engineRoute.mode !== 0) {
-    let routed: SiResult | null;
-    try {
-      routed = siWasm(prices, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('SI', siJs(prices, options));
-    }
+  let routed: SiResult | null;
+  try {
+    routed = siWasm(prices, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('SI', siJs(prices, options));
   }
   return siJs(prices, options);
 }
@@ -44,19 +44,17 @@ export function siPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = siPositionalWasm(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('SI', siPositionalJs(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = siPositionalWasm(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('SI', siPositionalJs(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outReal, core));
   }
   return siPositionalJs(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outReal, core);
 }
@@ -72,6 +70,9 @@ function siWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low:
   const n = seriesLength(inOpenArg);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -110,6 +111,9 @@ function siWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low:
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return siBuffered(first, last, lo, lookback, n, inOpenArg, inHighArg, inLowArg, inCloseArg, optInLimitMove, outReal, core);
   }
@@ -186,6 +190,9 @@ function siPositionalWasm(startIdx: number, endIdx: number, inOpen: ArrayLike<nu
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -212,6 +219,9 @@ function siPositionalWasm(startIdx: number, endIdx: number, inOpen: ArrayLike<nu
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inOpen, inHigh, inLow, inClose], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

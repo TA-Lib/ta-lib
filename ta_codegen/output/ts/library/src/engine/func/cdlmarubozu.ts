@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/cdlmarubozu.ts';
 export * from '../../func/batch/cdlmarubozu.ts';
 
-const WASM_FROM_BARS = 30;
+const WASM_FROM_BARS = 250;
 
 /** @internal */
 export function cdlmarubozu(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdlmarubozuOptions): CdlmarubozuResult {

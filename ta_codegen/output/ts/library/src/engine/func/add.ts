@@ -13,22 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/add.ts';
 export * from '../../func/batch/add.ts';
 
-const WASM_FROM_BARS = 2500;
-const WASM_TO_BARS = 10000;
-
 /** @internal */
 export function add(real0: ArrayLike<number>, real1: ArrayLike<number>, options?: AddOptions): AddResult {
-  let routed: AddResult | null;
-  try {
-    routed = addWasm(real0, real1, options);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('ADD', addJs(real0, real1, options));
+  if (engineRoute.mode !== 0) {
+    let routed: AddResult | null;
+    try {
+      routed = addWasm(real0, real1, options);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('ADD', addJs(real0, real1, options));
+    }
   }
   return addJs(real0, real1, options);
 }
@@ -42,17 +41,19 @@ export function addPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  let routed: OutRange | null;
-  try {
-    routed = addPositionalWasm(startIdx, endIdx, inReal0, inReal1, outReal, core);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('ADD', addPositionalJs(startIdx, endIdx, inReal0, inReal1, outReal, core));
+  if (engineRoute.mode !== 0) {
+    let routed: OutRange | null;
+    try {
+      routed = addPositionalWasm(startIdx, endIdx, inReal0, inReal1, outReal, core);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('ADD', addPositionalJs(startIdx, endIdx, inReal0, inReal1, outReal, core));
+    }
   }
   return addPositionalJs(startIdx, endIdx, inReal0, inReal1, outReal, core);
 }
@@ -61,9 +62,6 @@ function addWasm(real0: ArrayLike<number>, real1: ArrayLike<number>, options: Ad
   const n = seriesLength(real0);
   if (n < 1) {
     return fellThrough('input');
-  }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
   }
   if (engineDown()) {
     return null;
@@ -97,9 +95,6 @@ function addWasm(real0: ArrayLike<number>, real1: ArrayLike<number>, options: Ad
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
-    return null;
-  }
   if (outReal !== undefined) {
     return addBuffered(first, last, lo, lookback, n, real0, real1, outReal);
   }
@@ -163,9 +158,6 @@ function addPositionalWasm(startIdx: number, endIdx: number, inReal0: ArrayLike<
   if (n < 1) {
     return fellThrough('input');
   }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
-  }
   if (engineDown()) {
     return null;
   }
@@ -189,9 +181,6 @@ function addPositionalWasm(startIdx: number, endIdx: number, inReal0: ArrayLike<
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
-    return null;
-  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal0, inReal1], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

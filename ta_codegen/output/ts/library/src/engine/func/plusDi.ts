@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/plusDi.ts';
 export * from '../../func/batch/plusDi.ts';
 
-const WASM_FROM_BARS = 10000;
-
 /** @internal */
 export function plusDi(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: PlusDiOptions): PlusDiResult {
-  let routed: PlusDiResult | null;
-  try {
-    routed = plusDiWasm(prices, options);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('PLUS_DI', plusDiJs(prices, options));
+  if (engineRoute.mode !== 0) {
+    let routed: PlusDiResult | null;
+    try {
+      routed = plusDiWasm(prices, options);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('PLUS_DI', plusDiJs(prices, options));
+    }
   }
   return plusDiJs(prices, options);
 }
@@ -43,17 +43,19 @@ export function plusDiPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  let routed: OutRange | null;
-  try {
-    routed = plusDiPositionalWasm(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outReal, core);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('PLUS_DI', plusDiPositionalJs(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outReal, core));
+  if (engineRoute.mode !== 0) {
+    let routed: OutRange | null;
+    try {
+      routed = plusDiPositionalWasm(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outReal, core);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('PLUS_DI', plusDiPositionalJs(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outReal, core));
+    }
   }
   return plusDiPositionalJs(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outReal, core);
 }
@@ -68,9 +70,6 @@ function plusDiWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const n = seriesLength(inHighArg);
   if (n < 1) {
     return fellThrough('input');
-  }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
   }
   if (engineDown()) {
     return null;
@@ -109,9 +108,6 @@ function plusDiWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   if (outReal !== undefined) {
     return plusDiBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, inCloseArg, optInTimePeriod, outReal, core);
   }
@@ -183,9 +179,6 @@ function plusDiPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLik
   if (n < 1) {
     return fellThrough('input');
   }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
-  }
   if (engineDown()) {
     return null;
   }
@@ -212,9 +205,6 @@ function plusDiPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLik
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow, inClose], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

@@ -13,22 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/medprice.ts';
 export * from '../../func/batch/medprice.ts';
 
-const WASM_FROM_BARS = 2500;
-const WASM_TO_BARS = 10000;
-
 /** @internal */
 export function medprice(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: MedpriceOptions): MedpriceResult {
-  let routed: MedpriceResult | null;
-  try {
-    routed = medpriceWasm(prices, options);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('MEDPRICE', medpriceJs(prices, options));
+  if (engineRoute.mode !== 0) {
+    let routed: MedpriceResult | null;
+    try {
+      routed = medpriceWasm(prices, options);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('MEDPRICE', medpriceJs(prices, options));
+    }
   }
   return medpriceJs(prices, options);
 }
@@ -42,17 +41,19 @@ export function medpricePositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  let routed: OutRange | null;
-  try {
-    routed = medpricePositionalWasm(startIdx, endIdx, inHigh, inLow, outReal, core);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('MEDPRICE', medpricePositionalJs(startIdx, endIdx, inHigh, inLow, outReal, core));
+  if (engineRoute.mode !== 0) {
+    let routed: OutRange | null;
+    try {
+      routed = medpricePositionalWasm(startIdx, endIdx, inHigh, inLow, outReal, core);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('MEDPRICE', medpricePositionalJs(startIdx, endIdx, inHigh, inLow, outReal, core));
+    }
   }
   return medpricePositionalJs(startIdx, endIdx, inHigh, inLow, outReal, core);
 }
@@ -66,9 +67,6 @@ function medpriceWasm(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const n = seriesLength(inHighArg);
   if (n < 1) {
     return fellThrough('input');
-  }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
   }
   if (engineDown()) {
     return null;
@@ -102,9 +100,6 @@ function medpriceWasm(prices: { open?: ArrayLike<number> | undefined; high: Arra
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
-    return null;
-  }
   if (outReal !== undefined) {
     return medpriceBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, outReal);
   }
@@ -168,9 +163,6 @@ function medpricePositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayL
   if (n < 1) {
     return fellThrough('input');
   }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
-  }
   if (engineDown()) {
     return null;
   }
@@ -194,9 +186,6 @@ function medpricePositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayL
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
-    return null;
-  }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

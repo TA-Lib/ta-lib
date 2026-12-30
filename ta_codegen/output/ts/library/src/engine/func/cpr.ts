@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/cpr.ts';
 export * from '../../func/batch/cpr.ts';
 
+const WASM_FROM_BARS = 2500;
+
 /** @internal */
 export function cpr(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CprOptions): CprResult {
-  if (engineRoute.mode !== 0) {
-    let routed: CprResult | null;
-    try {
-      routed = cprWasm(prices, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('CPR', cprJs(prices, options));
-    }
+  let routed: CprResult | null;
+  try {
+    routed = cprWasm(prices, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('CPR', cprJs(prices, options));
   }
   return cprJs(prices, options);
 }
@@ -44,19 +44,17 @@ export function cprPositional(
   outRealLowerBand: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = cprPositionalWasm(startIdx, endIdx, inHigh, inLow, inClose, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('CPR', cprPositionalJs(startIdx, endIdx, inHigh, inLow, inClose, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = cprPositionalWasm(startIdx, endIdx, inHigh, inLow, inClose, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('CPR', cprPositionalJs(startIdx, endIdx, inHigh, inLow, inClose, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core));
   }
   return cprPositionalJs(startIdx, endIdx, inHigh, inLow, inClose, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
 }
@@ -71,6 +69,9 @@ function cprWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   const n = seriesLength(inHighArg);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -106,6 +107,9 @@ function cprWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outRealUpperBand !== undefined || outRealMiddleBand !== undefined || outRealLowerBand !== undefined) {
     return cprBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, inCloseArg, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
   }
@@ -179,6 +183,9 @@ function cprPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -202,6 +209,9 @@ function cprPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow, inClose], [outRealUpperBand, outRealMiddleBand, outRealLowerBand], [Float64Array, Float64Array, Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

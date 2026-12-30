@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/cdlunique3river.ts';
 export * from '../../func/batch/cdlunique3river.ts';
 
-const WASM_FROM_BARS = 60;
+const WASM_FROM_BARS = 500;
 
 /** @internal */
 export function cdlunique3river(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: Cdlunique3riverOptions): Cdlunique3riverResult {

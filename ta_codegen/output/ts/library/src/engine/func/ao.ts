@@ -13,22 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/ao.ts';
 export * from '../../func/batch/ao.ts';
 
-const WASM_FROM_BARS = 5000;
-const WASM_TO_BARS = 10000;
-
 /** @internal */
 export function ao(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AoOptions): AoResult {
-  let routed: AoResult | null;
-  try {
-    routed = aoWasm(prices, options);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('AO', aoJs(prices, options));
+  if (engineRoute.mode !== 0) {
+    let routed: AoResult | null;
+    try {
+      routed = aoWasm(prices, options);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('AO', aoJs(prices, options));
+    }
   }
   return aoJs(prices, options);
 }
@@ -44,17 +43,19 @@ export function aoPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  let routed: OutRange | null;
-  try {
-    routed = aoPositionalWasm(startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, outReal, core);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('AO', aoPositionalJs(startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, outReal, core));
+  if (engineRoute.mode !== 0) {
+    let routed: OutRange | null;
+    try {
+      routed = aoPositionalWasm(startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, outReal, core);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('AO', aoPositionalJs(startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, outReal, core));
+    }
   }
   return aoPositionalJs(startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, outReal, core);
 }
@@ -68,9 +69,6 @@ function aoWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<
   const n = seriesLength(inHighArg);
   if (n < 1) {
     return fellThrough('input');
-  }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
   }
   if (engineDown()) {
     return null;
@@ -111,9 +109,6 @@ function aoWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
-    return null;
-  }
   if (outReal !== undefined) {
     return aoBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, optInFastPeriod, optInSlowPeriod, outReal, core);
   }
@@ -180,9 +175,6 @@ function aoPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<nu
   if (n < 1) {
     return fellThrough('input');
   }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
-  }
   if (engineDown()) {
     return null;
   }
@@ -209,9 +201,6 @@ function aoPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<nu
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
-    return null;
-  }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
