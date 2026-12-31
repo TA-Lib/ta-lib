@@ -4,7 +4,6 @@
 import { badSink, coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, kvoLookbackPositional, kvoOptionsOf } from '../shared/kvo.ts';
@@ -145,9 +144,6 @@ export class KvoStream {
     }
     const sp = this;
     let cm = sp.cm;
-    const emaFast = sp.emaFast;
-    const emaSlow = sp.emaSlow;
-    const signalValue = sp.signalValue;
     const hlc = high + low + close;
     const dmToday = high - low;
     let trend = 0;
@@ -167,62 +163,13 @@ export class KvoStream {
     if (cm !== 0.0) {
       vf = volume * Math.abs(2.0 * (dmToday / cm) - 1.0) * 100.0 * trend;
     }
-    const _a: number = sp.betaFast;
-    const _c: number = sp.kFast * vf;
-    const _p = _a * emaFast;
-    const _t = 134217729 * _a;
-    const _ah = _t - (_t - _a);
-    const _al = _a - _ah;
-    const _t2 = 134217729 * emaFast;
-    const _bh = _t2 - (_t2 - emaFast);
-    const _bl = emaFast - _bh;
-    const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
-    const _th = _c + _p;
-    const _z = _th - _c;
-    const _tl = _c - (_th - _z) + (_p - _z);
-    const _v = _tl + _pl;
-    const _v2 = _v + _v;
-    const term = 2 ** -1000;
-    const _n = _p * _p > term;
-    const _a2: number = sp.betaSlow;
-    const _c2: number = sp.kSlow * vf;
-    const _p2 = _a2 * emaSlow;
-    const _t3 = 134217729 * _a2;
-    const _ah2 = _t3 - (_t3 - _a2);
-    const _al2 = _a2 - _ah2;
-    const _t4 = 134217729 * emaSlow;
-    const _bh2 = _t4 - (_t4 - emaSlow);
-    const _bl2 = emaSlow - _bh2;
-    const _pl2 = _ah2 * _bh2 - _p2 + _ah2 * _bl2 + _al2 * _bh2 + _al2 * _bl2;
-    const _th2 = _c2 + _p2;
-    const _z2 = _th2 - _c2;
-    const _tl2 = _c2 - (_th2 - _z2) + (_p2 - _z2);
-    const _v3 = _tl2 + _pl2;
-    const _v2_2 = _v3 + _v3;
-    const _n2 = _p2 * _p2 > term;
-    const kvoValue = (_n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || _a === 0 || emaFast === 0 ? _th : +fmaSlow(_a, emaFast, _c, _th, _tl, _pl)) - (_n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a2 === 0 || emaSlow === 0 ? _th2 : +fmaSlow(_a2, emaSlow, _c2, _th2, _tl2, _pl2));
-    const _a3: number = sp.betaSignal;
-    const _c3: number = sp.kSignal * kvoValue;
-    const _p3 = _a3 * signalValue;
-    const _t5 = 134217729 * _a3;
-    const _ah3 = _t5 - (_t5 - _a3);
-    const _al3 = _a3 - _ah3;
-    const _t6 = 134217729 * signalValue;
-    const _bh3 = _t6 - (_t6 - signalValue);
-    const _bl3 = signalValue - _bh3;
-    const _pl3 = _ah3 * _bh3 - _p3 + _ah3 * _bl3 + _al3 * _bh3 + _al3 * _bl3;
-    const _th3 = _c3 + _p3;
-    const _z3 = _th3 - _c3;
-    const _tl3 = _c3 - (_th3 - _z3) + (_p3 - _z3);
-    const _v4 = _tl3 + _pl3;
-    const _v2_3 = _v4 + _v4;
-    const _n3 = _p3 * _p3 > term;
-    const signalValue2 = _n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || _a3 === 0 || signalValue === 0 ? _th3 : +fmaSlow(_a3, signalValue, _c3, _th3, _tl3, _pl3);
+    const kvoValue = sp.kFast * vf + sp.betaFast * sp.emaFast - (sp.kSlow * vf + sp.betaSlow * sp.emaSlow);
+    const signalValue = sp.kSignal * kvoValue + sp.betaSignal * sp.signalValue;
     if (out === undefined) {
       out = new KvoOut();
     }
     out.outKvo = kvoValue;
-    out.outKvoSignal = signalValue2;
+    out.outKvoSignal = signalValue;
     return out;
   }
 
@@ -332,52 +279,10 @@ function kvoStepImpl(sp: KvoStream, inHigh: number, inLow: number, inClose: numb
   } else {
     vf = inVolume * Math.abs(2.0 * (dmToday / sp.cm) - 1.0) * 100.0 * trend;
   }
-  {
-    const _a: number = sp.betaFast, _b: number = sp.emaFast, _c: number = sp.kFast * vf;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _n = _p * _p > 2 ** -1000;
-    sp.emaFast = _n && _pl === 0 ? _th
-      : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-      : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.betaSlow, _b: number = sp.emaSlow, _c: number = sp.kSlow * vf;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _n = _p * _p > 2 ** -1000;
-    sp.emaSlow = _n && _pl === 0 ? _th
-      : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-      : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
+  sp.emaFast = sp.kFast * vf + sp.betaFast * sp.emaFast;
+  sp.emaSlow = sp.kSlow * vf + sp.betaSlow * sp.emaSlow;
   let kvoValue = sp.emaFast - sp.emaSlow;
-  {
-    const _a: number = sp.betaSignal, _b: number = sp.signalValue, _c: number = sp.kSignal * kvoValue;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _n = _p * _p > 2 ** -1000;
-    sp.signalValue = _n && _pl === 0 ? _th
-      : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-      : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
+  sp.signalValue = sp.kSignal * kvoValue + sp.betaSignal * sp.signalValue;
   sp.cur_outKVO = kvoValue;
   sp.cur_outKVOSignal = sp.signalValue;
   sp.prevHlc = hlc;
@@ -556,52 +461,10 @@ function kvoOpenImpl(
     } else {
       vf = inVolume[today] * Math.abs(2.0 * (dmToday / cm) - 1.0) * 100.0 * trend;
     }
-    {
-      const _a: number = betaFast, _b: number = emaFast, _c: number = kFast * vf;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      emaFast = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = betaSlow, _b: number = emaSlow, _c: number = kSlow * vf;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      emaSlow = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    emaFast = kFast * vf + betaFast * emaFast;
+    emaSlow = kSlow * vf + betaSlow * emaSlow;
     kvoValue = emaFast - emaSlow;
-    {
-      const _a: number = betaSignal, _b: number = signalValue, _c: number = kSignal * kvoValue;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      signalValue = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    signalValue = kSignal * kvoValue + betaSignal * signalValue;
     prevHlc = hlc;
     prevDm = dmToday;
     prevTrend = trend;
@@ -628,52 +491,10 @@ function kvoOpenImpl(
     } else {
       vf = inVolume[today] * Math.abs(2.0 * (dmToday / cm) - 1.0) * 100.0 * trend;
     }
-    {
-      const _a: number = betaFast, _b: number = emaFast, _c: number = kFast * vf;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      emaFast = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = betaSlow, _b: number = emaSlow, _c: number = kSlow * vf;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      emaSlow = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    emaFast = kFast * vf + betaFast * emaFast;
+    emaSlow = kSlow * vf + betaSlow * emaSlow;
     kvoValue = emaFast - emaSlow;
-    {
-      const _a: number = betaSignal, _b: number = signalValue, _c: number = kSignal * kvoValue;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      signalValue = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    signalValue = kSignal * kvoValue + betaSignal * signalValue;
     outKVO[((outIdx * outStride) | 0)] = kvoValue;
     outKVOSignal[((outIdx * outStride) | 0)] = signalValue;
     outIdx = outIdx + 1;

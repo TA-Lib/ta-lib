@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, atrLookbackPositional, atrOptionsOf } from '../shared/atr.ts';
@@ -12,6 +11,8 @@ import type { AtrOptions, AtrResult } from '../shared/atr.ts';
 import type { atr } from '../batch/atr.ts';
 
 /**** Streaming API *****/
+
+/* Using atr_ALT1 for TA_ALT={ALL_API,TS} */
 
 const finite = Number.isFinite;
 
@@ -25,11 +26,15 @@ const finite = Number.isFinite;
  */
 export class AtrStream {
   /** @internal */
-  prevATR: number = 0;
-  /** @internal */
   wAlpha: number = 0;
   /** @internal */
-  wBeta: number = 0;
+  back: number = 0;
+  /** @internal */
+  held: number = 0;
+  /** @internal */
+  wBeta2: number = 0;
+  /** @internal */
+  wBack: number = 0;
   /** @internal */
   lag1_inClose: number = 0;
   /** @internal */
@@ -99,12 +104,14 @@ export class AtrStream {
     if (val3 > greatest) {
       greatest = val3;
     }
-    const prevATR = fma(this.wBeta, this.prevATR, this.wAlpha * greatest);
-    this.prevATR = prevATR;
-    this.cur_outReal = prevATR;
+    const newAvg = this.held + this.wAlpha * greatest;
+    this.held = this.wBack * greatest;
+    const newAvg2 = this.wBeta2 * this.back + newAvg;
+    this.back = this.cur_outReal;
+    this.cur_outReal = newAvg2;
     this.lag1_inClose = close;
     this.left = (left - 1) | 0;
-    return prevATR;
+    return newAvg2;
   }
 
   /** @internal */
@@ -120,11 +127,13 @@ export class AtrStream {
     if (val3 > greatest) {
       greatest = val3;
     }
-    const prevATR = fma(this.wBeta, this.prevATR, this.wAlpha * greatest);
-    this.prevATR = prevATR;
-    this.cur_outReal = prevATR;
+    const newAvg = this.held + this.wAlpha * greatest;
+    this.held = this.wBack * greatest;
+    const newAvg2 = this.wBeta2 * this.back + newAvg;
+    this.back = this.cur_outReal;
+    this.cur_outReal = newAvg2;
     this.lag1_inClose = close;
-    return prevATR;
+    return newAvg2;
   }
 
   /**
@@ -144,20 +153,20 @@ export class AtrStream {
     const sp = this;
     const inHigh = high;
     const inLow = low;
+    let newAvg = 0;
     let val2 = 0;
     let val3 = 0;
     let greatest = 0;
     let tempCY = 0;
     let tempLT = 0;
     let tempHT = 0;
+    let back = sp.back;
     let cur_outReal = 0;
-    let prevATR = sp.prevATR;
-    /* Find the greatest of the 3 values. */
+    let held = sp.held;
     tempLT = inLow;
     tempHT = inHigh;
     tempCY = sp.lag1_inClose;
     greatest = tempHT - tempLT;
-    /* val1 */
     val2 = Math.abs(tempCY - tempHT);
     if (val2 > greatest) {
       greatest = val2;
@@ -166,8 +175,9 @@ export class AtrStream {
     if (val3 > greatest) {
       greatest = val3;
     }
-    prevATR = fma(sp.wBeta, prevATR, sp.wAlpha * greatest);
-    cur_outReal = prevATR;
+    newAvg = held + sp.wAlpha * greatest;
+    newAvg = sp.wBeta2 * back + newAvg;
+    cur_outReal = newAvg;
     return cur_outReal;
   }
 
@@ -184,9 +194,11 @@ export class AtrStream {
    */
   clone(): AtrStream {
     const c = new AtrStream();
-    c.prevATR = this.prevATR;
     c.wAlpha = this.wAlpha;
-    c.wBeta = this.wBeta;
+    c.back = this.back;
+    c.held = this.held;
+    c.wBeta2 = this.wBeta2;
+    c.wBack = this.wBack;
     c.lag1_inClose = this.lag1_inClose;
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
@@ -220,9 +232,11 @@ function atrStepImpl(sp: AtrStream, inHigh: number, inLow: number, inClose: numb
   if (val3 > greatest) {
     greatest = val3;
   }
-  const prevATR = fma(sp.wBeta, sp.prevATR, sp.wAlpha * greatest);
-  sp.prevATR = prevATR;
-  sp.cur_outReal = prevATR;
+  const newAvg = sp.held + sp.wAlpha * greatest;
+  sp.held = sp.wBack * greatest;
+  const newAvg2 = sp.wBeta2 * sp.back + newAvg;
+  sp.back = sp.cur_outReal;
+  sp.cur_outReal = newAvg2;
   sp.lag1_inClose = inClose;
 }
 
@@ -248,6 +262,11 @@ function atrOpenImpl(
   let periodTotal = 0;
   let wAlpha = 0;
   let wBeta = 0;
+  let newAvg = 0;
+  let back = 0;
+  let held = 0;
+  let wBeta2 = 0;
+  let wBack = 0;
   let val2 = 0;
   let val3 = 0;
   let greatest = 0;
@@ -272,72 +291,28 @@ function atrOpenImpl(
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* Average True Range is the greatest of the following:
-   *
-   *  val1 = distance from today's high to today's low.
-   *  val2 = distance from yesterday's close to today's high.
-   *  val3 = distance from yesterday's close to today's low.
-   *
-   * These value are averaged for the specified period using
-   * Wilder method. This method have an unstable period comparable
-   * to and Exponential Moving Average (EMA).
-   */
   outBegIdx.value = 0;
   outNBElement.value = 0;
-  /* Adjust startIdx to account for the lookback period. */
   lookbackTotal = atrLookbackPositional(optInTimePeriod, core);
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
   }
-  /* Make sure there is still something to evaluate. */
   if (startIdx > endIdx) {
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* wAlpha is derived FROM wBeta, never the reverse: only that order makes
-   * wAlpha + wBeta exactly 1 (Sterbenz -- wBeta lands in [0.5, 1)), and it
-   * measures closer to the exact recursion than the 1/period-first spelling
-   * at nearly every period. The order is a gated contract, not a preference:
-   * swapping it reddens the frozen-release comparison, and breaks the
-   * bit-for-bit identity TA_RMA(TA_TRANGE(h,l,c),n) == TA_ATR(n).
-   * The pair is exactly (1, 0) at period 1 -- hence no period-1 arm.
-   */
   wBeta = (optInTimePeriod - 1) / optInTimePeriod;
-  wAlpha = 1.0 - wBeta;
-  /* The True Range of each bar is computed inline in a single
-   * pass. No temporary buffer is needed.
-   *
-   * The arithmetic order below is the bit-exactness contract
-   * (do not reorder):
-   *  - True Range: start from high-low, then compare/replace
-   *    with the two previous-close distances, in that order.
-   *  - Seed: the first 'period' True Range values are summed,
-   *    accumulated from 0.0 in input order, then divided by
-   *    the period.
-   *  - Wilder smoothing: ONE statement. Splitting it back
-   *    unfuses the multiply-add and puts a second latency on
-   *    the recurrence's dependency chain.
-   *
-   * In-place (outReal being one of the input arrays) is
-   * supported: each output is written only after every input
-   * read at or before its bar, and the output index is always
-   * smaller than the bar index of any remaining read.
-   */
-  /* The first True Range needs the two price bars at
-   * startIdx-lookbackTotal+1 (a previous close is consumed).
-   */
+  wBeta2 = wBeta * wBeta;
+  wBack = 1.0 - wBeta2;
+  wAlpha = wBack / (1.0 + wBeta);
+  wBack = wBack - wAlpha;
   today = startIdx - lookbackTotal + 1;
-  /* Seed the ATR with a simple average of the True Range
-   * for the first 'period' bars.
-   */
   periodTotal = 0.0;
   i = optInTimePeriod;
   while (i-- > 0) {
-    /* Find the greatest of the 3 values. */
     tempLT = inLow[today];
     tempHT = inHigh[today];
     tempCY = inClose[today - 1];
     greatest = tempHT - tempLT;
-    /* val1 */
     val2 = Math.abs(tempCY - tempHT);
     if (val2 > greatest) {
       greatest = val2;
@@ -350,15 +325,14 @@ function atrOpenImpl(
     today += 1;
   }
   prevATR = periodTotal / optInTimePeriod;
-  /* Skip the unstable period. */
+  held = wBeta * prevATR;
+  back = 0.0;
   i = lookbackTotal - optInTimePeriod;
   while (i !== 0) {
-    /* Find the greatest of the 3 values. */
     tempLT = inLow[today];
     tempHT = inHigh[today];
     tempCY = inClose[today - 1];
     greatest = tempHT - tempLT;
-    /* val1 */
     val2 = Math.abs(tempCY - tempHT);
     if (val2 > greatest) {
       greatest = val2;
@@ -367,24 +341,22 @@ function atrOpenImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    prevATR = fma(wBeta, prevATR, wAlpha * greatest);
+    newAvg = held + wAlpha * greatest;
+    held = wBack * greatest;
+    newAvg = wBeta2 * back + newAvg;
+    back = prevATR;
+    prevATR = newAvg;
     today += 1;
     i -= 1;
   }
-  /* Now start to write the final ATR in the caller
-   * provided outReal.
-   */
   outIdx = 1;
   outReal[((0 * outStride) | 0)] = prevATR;
-  /* Now do the number of requested ATR. */
-  nbATR = endIdx - startIdx;
-  while (nbATR !== 0) {
-    /* Find the greatest of the 3 values. */
+  nbATR = endIdx - startIdx + 1;
+  while (--nbATR !== 0) {
     tempLT = inLow[today];
     tempHT = inHigh[today];
     tempCY = inClose[today - 1];
     greatest = tempHT - tempLT;
-    /* val1 */
     val2 = Math.abs(tempCY - tempHT);
     if (val2 > greatest) {
       greatest = val2;
@@ -393,16 +365,21 @@ function atrOpenImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    prevATR = fma(wBeta, prevATR, wAlpha * greatest);
+    newAvg = held + wAlpha * greatest;
+    held = wBack * greatest;
+    newAvg = wBeta2 * back + newAvg;
+    back = prevATR;
+    prevATR = newAvg;
     outReal[((outIdx++ * outStride) | 0)] = prevATR;
     today += 1;
-    nbATR -= 1;
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;
-  sp.prevATR = prevATR;
   sp.wAlpha = wAlpha;
-  sp.wBeta = wBeta;
+  sp.back = back;
+  sp.held = held;
+  sp.wBeta2 = wBeta2;
+  sp.wBack = wBack;
   sp.lag1_inClose = inClose[historyLen - 1];
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

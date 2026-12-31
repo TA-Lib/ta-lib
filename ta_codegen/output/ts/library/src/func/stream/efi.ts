@@ -5,7 +5,6 @@ import { EMAVariation } from '../../enums.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, efiLookbackPositional, efiOptionsOf } from '../shared/efi.ts';
@@ -97,7 +96,7 @@ export class EfiStream {
     const newMA = this.held + emaK * tempReal;
     const emaBeta2 = this.emaBeta2;
     this.held = (1.0 - emaBeta2 - emaK) * tempReal;
-    const newMA2 = fma(emaBeta2, this.backMA, newMA);
+    const newMA2 = emaBeta2 * this.backMA + newMA;
     this.backMA = this.cur_outReal;
     this.cur_outReal = newMA2;
     this.left = (left - 1) | 0;
@@ -132,7 +131,7 @@ export class EfiStream {
       let tempReal = (inClose - prevClose) * inVolume;
       let tempK = sp.emaK * tempReal;
       let newMA = held + tempK;
-      newMA = fma(sp.emaBeta2, backMA, newMA);
+      newMA = sp.emaBeta2 * backMA + newMA;
       cur_outReal = newMA;
     }
     return cur_outReal;
@@ -188,7 +187,7 @@ function efiStepImpl(sp: EfiStream, inClose: number, inVolume: number): void {
     const newMA = sp.held + emaK * tempReal;
     const emaBeta2 = sp.emaBeta2;
     sp.held = (1.0 - emaBeta2 - emaK) * tempReal;
-    const newMA2 = fma(emaBeta2, sp.backMA, newMA);
+    const newMA2 = emaBeta2 * sp.backMA + newMA;
     sp.backMA = sp.cur_outReal;
     sp.cur_outReal = newMA2;
   }
@@ -397,7 +396,7 @@ function efiOpenImpl(
       tempK = emaK * tempReal;
       newMA = held + tempK;
       held = emaBackK * tempReal;
-      newMA = fma(emaBeta2, backMA, newMA);
+      newMA = emaBeta2 * backMA + newMA;
       backMA = prevMA;
       prevMA = newMA;
       today = today + 1;
@@ -410,7 +409,7 @@ function efiOpenImpl(
       tempK = emaK * tempReal;
       newMA = held + tempK;
       held = emaBackK * tempReal;
-      newMA = fma(emaBeta2, backMA, newMA);
+      newMA = emaBeta2 * backMA + newMA;
       backMA = prevMA;
       prevMA = newMA;
       outReal[((outIdx * outStride) | 0)] = prevMA;

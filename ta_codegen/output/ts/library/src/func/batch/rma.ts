@@ -18,12 +18,13 @@
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, rmaLookbackPositional, rmaOptionsOf } from '../shared/rma.ts';
 import type { RmaOptions, RmaResult, rmaLookback } from '../shared/rma.ts';
+
+/* Using rma_ALT1 for TA_ALT={ALL_API,TS} */
 
 /** @internal */
 export function rmaImpl(
@@ -45,6 +46,12 @@ export function rmaImpl(
   let periodTotal = 0;
   let wAlpha = 0;
   let wBeta = 0;
+  let newAvg = 0;
+  let back = 0;
+  let held = 0;
+  let wBeta2 = 0;
+  let wBack = 0;
+  let tempReal = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -58,34 +65,19 @@ export function rmaImpl(
   }
   outBegIdx.value = 0;
   outNBElement.value = 0;
-  /* Adjust startIdx to account for the lookback period. */
   lookbackTotal = rmaLookbackPositional(optInTimePeriod, core);
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
   }
-  /* Make sure there is still something to evaluate. */
   if (startIdx > endIdx) {
     return RetCode.SUCCESS;
   }
-  /* wAlpha is derived FROM wBeta, never the reverse: only that order makes
-   * wAlpha + wBeta exactly 1 (Sterbenz -- wBeta lands in [0.5, 1)), and it
-   * measures closer to the exact recursion than the 1/period-first spelling
-   * at nearly every period. The order is a gated contract, not a preference:
-   * TA_RMA(TA_TRANGE(h,l,c),n) must equal TA_ATR(n) bit for bit.
-   * The pair is exactly (1, 0) at period 1 -- hence no period-1 arm.
-   */
   wBeta = (optInTimePeriod - 1) / optInTimePeriod;
-  wAlpha = 1.0 - wBeta;
-  /* The arithmetic order is the rest of that contract: the seed accumulates
-   * from 0.0 in input order, and the smoothing step stays ONE statement --
-   * splitting it unfuses the multiply-add and puts a second latency on the
-   * recurrence's dependency chain.
-   *
-   * In-place (outReal being inReal) is supported: the output index never
-   * passes the bar index of any remaining read.
-   */
+  wBeta2 = wBeta * wBeta;
+  wBack = 1.0 - wBeta2;
+  wAlpha = wBack / (1.0 + wBeta);
+  wBack = wBack - wAlpha;
   today = startIdx - lookbackTotal;
-  /* Seed with a simple average of the first 'period' values. */
   periodTotal = 0.0;
   i = optInTimePeriod;
   while (i-- > 0) {
@@ -93,25 +85,31 @@ export function rmaImpl(
     today += 1;
   }
   prevRMA = periodTotal / optInTimePeriod;
-  /* Skip the unstable period. */
+  held = wBeta * prevRMA;
+  back = 0.0;
   i = lookbackTotal - (optInTimePeriod - 1);
   while (i !== 0) {
-    prevRMA = fma(wBeta, prevRMA, wAlpha * inReal[today]);
+    tempReal = inReal[today];
+    newAvg = held + wAlpha * tempReal;
+    held = wBack * tempReal;
+    newAvg = wBeta2 * back + newAvg;
+    back = prevRMA;
+    prevRMA = newAvg;
     today += 1;
     i -= 1;
   }
-  /* Now start to write the final RMA in the caller
-   * provided outReal.
-   */
   outIdx = 1;
   outReal[0] = prevRMA;
-  /* Now do the number of requested RMA. */
-  nbRMA = endIdx - startIdx;
-  while (nbRMA !== 0) {
-    prevRMA = fma(wBeta, prevRMA, wAlpha * inReal[today]);
+  nbRMA = endIdx - startIdx + 1;
+  while (--nbRMA !== 0) {
+    tempReal = inReal[today];
+    newAvg = held + wAlpha * tempReal;
+    held = wBack * tempReal;
+    newAvg = wBeta2 * back + newAvg;
+    back = prevRMA;
+    prevRMA = newAvg;
     outReal[outIdx++] = prevRMA;
     today += 1;
-    nbRMA -= 1;
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;

@@ -5,7 +5,6 @@ import { EMAVariation } from '../../enums.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, zlemaLookbackPositional, zlemaOptionsOf } from '../shared/zlema.ts';
@@ -104,7 +103,7 @@ export class ZlemaStream {
     const newMA = this.held + emaK * tempReal;
     const emaBeta2 = this.emaBeta2;
     this.held = (1.0 - emaBeta2 - emaK) * tempReal;
-    const newMA2 = fma(emaBeta2, this.backMA, newMA);
+    const newMA2 = emaBeta2 * this.backMA + newMA;
     this.backMA = this.cur_outReal;
     this.cur_outReal = newMA2;
     const ringPosL_trailingIdx = this.ringPos_trailingIdx;
@@ -131,7 +130,7 @@ export class ZlemaStream {
       const newMA = this.held + emaK * tempReal;
       const emaBeta2 = this.emaBeta2;
       this.held = (1.0 - emaBeta2 - emaK) * tempReal;
-      const newMA2 = fma(emaBeta2, this.backMA, newMA);
+      const newMA2 = emaBeta2 * this.backMA + newMA;
       this.backMA = answer;
       answer = newMA2;
       const ringPosL_trailingIdx = this.ringPos_trailingIdx;
@@ -165,7 +164,7 @@ export class ZlemaStream {
     let tempReal = 2.0 * inReal - ((sp.ringCap_trailingIdx !== 0) ? sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] : inReal);
     let tempK = sp.emaK * tempReal;
     let newMA = held + tempK;
-    newMA = fma(sp.emaBeta2, backMA, newMA);
+    newMA = sp.emaBeta2 * backMA + newMA;
     return newMA;
   }
 
@@ -223,7 +222,7 @@ function zlemaStepImpl(sp: ZlemaStream, inReal: number): void {
     const newMA = sp.held + emaK * tempReal;
     const emaBeta2 = sp.emaBeta2;
     sp.held = (1.0 - emaBeta2 - emaK) * tempReal;
-    const newMA2 = fma(emaBeta2, sp.backMA, newMA);
+    const newMA2 = emaBeta2 * sp.backMA + newMA;
     sp.backMA = sp.cur_outReal;
     sp.cur_outReal = newMA2;
     const ringPosL_trailingIdx = sp.ringPos_trailingIdx;
@@ -362,7 +361,7 @@ function zlemaOpenImpl(
     tempK = emaK * tempReal;
     newMA = held + tempK;
     held = emaBackK * tempReal;
-    newMA = fma(emaBeta2, backMA, newMA);
+    newMA = emaBeta2 * backMA + newMA;
     backMA = prevMA;
     prevMA = newMA;
     today += 1;
@@ -375,7 +374,7 @@ function zlemaOpenImpl(
     tempK = emaK * tempReal;
     newMA = held + tempK;
     held = emaBackK * tempReal;
-    newMA = fma(emaBeta2, backMA, newMA);
+    newMA = emaBeta2 * backMA + newMA;
     backMA = prevMA;
     prevMA = newMA;
     today += 1;
@@ -571,7 +570,7 @@ export function zlemaStepTape(sp: ZlemaStream, tape: Float64Array, tapeBase: num
   let tempK = sp.emaK * tempReal;
   let newMA = sp.held + tempK;
   sp.held = (1.0 - sp.emaBeta2 - sp.emaK) * tempReal;
-  newMA = fma(sp.emaBeta2, sp.backMA, newMA);
+  newMA = sp.emaBeta2 * sp.backMA + newMA;
   sp.backMA = sp.cur_outReal;
   sp.cur_outReal = newMA;
   sp.left--;
@@ -593,7 +592,7 @@ export function zlemaPeekTape(sp: ZlemaStream, tape: Float64Array, tapeBase: num
   tempReal = 2.0 * inReal - ((((tapeBase - sp.ringCap_trailingIdx) & tapeMask) !== pkSlot0) ? tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask] : pkVal0);
   tempK = sp.emaK * tempReal;
   newMA = held + tempK;
-  newMA = fma(sp.emaBeta2, backMA, newMA);
+  newMA = sp.emaBeta2 * backMA + newMA;
   cur_outReal = newMA;
   return cur_outReal;
 }

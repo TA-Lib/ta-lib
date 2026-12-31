@@ -5,7 +5,6 @@ import { candleRange } from '../../runtime/candle.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, overlaps, requireArgument, requireHistory, requireHistoryLength, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { CandleSettingType, Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { cdlthrustingLookbackPositional, cdlthrustingOptionsOf } from '../shared/cdlthrusting.ts';
@@ -152,7 +151,7 @@ export class CdlthrustingStream {
     const lag1_inOpen = sp.lag1_inOpen;
     const term: number = -1;
     let cur_outInteger = 0;
-    if ((lag1_inClose >= lag1_inOpen ? 1 : term) === term && (close >= open ? 1 : term) === 1 && open < sp.lag1_inLow && Math.abs(lag1_inClose - lag1_inOpen) > sp.cs_BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal / BodyLong_avgPeriod : candleRange(BodyLong_rangeType, lag1_inOpen, sp.lag1_inHigh, sp.lag1_inLow, lag1_inClose)) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && close > lag1_inClose + sp.cs_Equal_factor * ((Equal_avgPeriod !== 0 ? sp.EqualPeriodTotal / Equal_avgPeriod : candleRange(Equal_rangeType, lag1_inOpen, sp.lag1_inHigh, sp.lag1_inLow, lag1_inClose)) / (Equal_rangeType === 2 ? 2.0 : 1.0)) && close <= fma(Math.abs(lag1_inClose - lag1_inOpen), 0.5, lag1_inClose)) {
+    if ((lag1_inClose >= lag1_inOpen ? 1 : term) === term && (close >= open ? 1 : term) === 1 && open < sp.lag1_inLow && Math.abs(lag1_inClose - lag1_inOpen) > sp.cs_BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal / BodyLong_avgPeriod : candleRange(BodyLong_rangeType, lag1_inOpen, sp.lag1_inHigh, sp.lag1_inLow, lag1_inClose)) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && close > lag1_inClose + sp.cs_Equal_factor * ((Equal_avgPeriod !== 0 ? sp.EqualPeriodTotal / Equal_avgPeriod : candleRange(Equal_rangeType, lag1_inOpen, sp.lag1_inHigh, sp.lag1_inLow, lag1_inClose)) / (Equal_rangeType === 2 ? 2.0 : 1.0)) && close <= lag1_inClose + Math.abs(lag1_inClose - lag1_inOpen) * 0.5) {
       cur_outInteger = -100;
     }
     return cur_outInteger;
@@ -228,7 +227,7 @@ function cdlthrustingStepImpl(sp: CdlthrustingStream, inOpen: number, inHigh: nu
   const lag1_inOpen = sp.lag1_inOpen;
   const test3 = lag1_inClose >= lag1_inOpen;
   const term: number = -1;
-  if ((test3 ? 1 : term) === term && (inClose >= inOpen ? 1 : term) === 1 && inOpen < sp.lag1_inLow && Math.abs(lag1_inClose - lag1_inOpen) > sp.cs_BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal / BodyLong_avgPeriod : test ? Math.abs(lag1_inClose - lag1_inOpen) : BodyLong_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : BodyLong_rangeType === 2 ? sp.lag1_inHigh - (test3 ? lag1_inClose : lag1_inOpen) + ((test3 ? lag1_inOpen : lag1_inClose) - sp.lag1_inLow) : 0.0) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && inClose > lag1_inClose + sp.cs_Equal_factor * ((Equal_avgPeriod !== 0 ? sp.EqualPeriodTotal / Equal_avgPeriod : test2 ? Math.abs(lag1_inClose - lag1_inOpen) : Equal_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : Equal_rangeType === 2 ? sp.lag1_inHigh - (test3 ? lag1_inClose : lag1_inOpen) + ((test3 ? lag1_inOpen : lag1_inClose) - sp.lag1_inLow) : 0.0) / (Equal_rangeType === 2 ? 2.0 : 1.0)) && inClose <= fma(Math.abs(lag1_inClose - lag1_inOpen), 0.5, lag1_inClose)) {
+  if ((test3 ? 1 : term) === term && (inClose >= inOpen ? 1 : term) === 1 && inOpen < sp.lag1_inLow && Math.abs(lag1_inClose - lag1_inOpen) > sp.cs_BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal / BodyLong_avgPeriod : test ? Math.abs(lag1_inClose - lag1_inOpen) : BodyLong_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : BodyLong_rangeType === 2 ? sp.lag1_inHigh - (test3 ? lag1_inClose : lag1_inOpen) + ((test3 ? lag1_inOpen : lag1_inClose) - sp.lag1_inLow) : 0.0) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && inClose > lag1_inClose + sp.cs_Equal_factor * ((Equal_avgPeriod !== 0 ? sp.EqualPeriodTotal / Equal_avgPeriod : test2 ? Math.abs(lag1_inClose - lag1_inOpen) : Equal_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : Equal_rangeType === 2 ? sp.lag1_inHigh - (test3 ? lag1_inClose : lag1_inOpen) + ((test3 ? lag1_inOpen : lag1_inClose) - sp.lag1_inLow) : 0.0) / (Equal_rangeType === 2 ? 2.0 : 1.0)) && inClose <= lag1_inClose + Math.abs(lag1_inClose - lag1_inOpen) * 0.5) {
     sp.cur_outInteger = -100;
   } else {
     sp.cur_outInteger = 0;
@@ -335,7 +334,7 @@ function cdlthrustingOpenImpl(
         inOpen[i] < inLow[i - 1] &&                            /* open below prior low */
         Math.abs(inClose[i - 1] - inOpen[i - 1]) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (BodyLongPeriodTotal / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(inClose[i - 1] - inOpen[i - 1])) : ((BodyLong_rangeType === 1) ? (inHigh[i - 1] - inLow[i - 1]) : ((BodyLong_rangeType === 2) ? ((inHigh[i - 1] - (((inClose[i - 1]) >= (inOpen[i - 1])) ? (inClose[i - 1]) : (inOpen[i - 1]))) + ((((inClose[i - 1]) >= (inOpen[i - 1])) ? (inOpen[i - 1]) : (inClose[i - 1])) - inLow[i - 1])) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* long */
         inClose[i] > inClose[i - 1] + ((Equal_factor * (((Equal_avgPeriod !== 0) ? (EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType === 0) ? (Math.abs(inClose[i - 1] - inOpen[i - 1])) : ((Equal_rangeType === 1) ? (inHigh[i - 1] - inLow[i - 1]) : ((Equal_rangeType === 2) ? ((inHigh[i - 1] - (((inClose[i - 1]) >= (inOpen[i - 1])) ? (inClose[i - 1]) : (inOpen[i - 1]))) + ((((inClose[i - 1]) >= (inOpen[i - 1])) ? (inOpen[i - 1]) : (inClose[i - 1])) - inLow[i - 1])) : 0.0)))) / ((Equal_rangeType === 2) ? 2.0 : 1.0)))) && /* close into prior body */
-        inClose[i] <= fma(Math.abs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1])) /* at or under the midpoint */
+        inClose[i] <= inClose[i - 1] + Math.abs(inClose[i - 1] - inOpen[i - 1]) * 0.5) /* at or under the midpoint */
     {
       outInteger[((outIdx++ * outStride) | 0)] = -100;
     } else {
@@ -492,7 +491,7 @@ function cdlthrustingOpenSinkFrame(
       inOpen[i] < inLow[i - 1] &&                            /* open below prior low */
       Math.abs(inClose[i - 1] - inOpen[i - 1]) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (BodyLongPeriodTotal / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(inClose[i - 1] - inOpen[i - 1])) : ((BodyLong_rangeType === 1) ? (inHigh[i - 1] - inLow[i - 1]) : ((BodyLong_rangeType === 2) ? ((inHigh[i - 1] - (((inClose[i - 1]) >= (inOpen[i - 1])) ? (inClose[i - 1]) : (inOpen[i - 1]))) + ((((inClose[i - 1]) >= (inOpen[i - 1])) ? (inOpen[i - 1]) : (inClose[i - 1])) - inLow[i - 1])) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* long */
       inClose[i] > inClose[i - 1] + ((Equal_factor * (((Equal_avgPeriod !== 0) ? (EqualPeriodTotal / Equal_avgPeriod) : ((Equal_rangeType === 0) ? (Math.abs(inClose[i - 1] - inOpen[i - 1])) : ((Equal_rangeType === 1) ? (inHigh[i - 1] - inLow[i - 1]) : ((Equal_rangeType === 2) ? ((inHigh[i - 1] - (((inClose[i - 1]) >= (inOpen[i - 1])) ? (inClose[i - 1]) : (inOpen[i - 1]))) + ((((inClose[i - 1]) >= (inOpen[i - 1])) ? (inOpen[i - 1]) : (inClose[i - 1])) - inLow[i - 1])) : 0.0)))) / ((Equal_rangeType === 2) ? 2.0 : 1.0)))) && /* close into prior body */
-      inClose[i] <= fma(Math.abs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1])) /* at or under the midpoint */
+      inClose[i] <= inClose[i - 1] + Math.abs(inClose[i - 1] - inOpen[i - 1]) * 0.5) /* at or under the midpoint */
   {
     outInteger[0] = -100;
     outIdx += 1;

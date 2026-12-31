@@ -5,7 +5,6 @@ import { EMAVariation } from '../../enums.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
@@ -94,7 +93,7 @@ export class CviStream {
     if (left <= 0 || !finite(high) || !finite(low)) {
       return +cviUpdateEvent(this, high, low);
     }
-    const prevEMA = fma(this.emaBeta, this.prevEMA, this.optInK_1 * (high - low));
+    const prevEMA = this.optInK_1 * (high - low) + this.emaBeta * this.prevEMA;
     this.prevEMA = prevEMA;
     const emaRing_Idx = this.emaRing_Idx;
     const cb_emaRing = this.cb_emaRing;
@@ -133,7 +132,7 @@ export class CviStream {
     let emaRing_Idx = sp.emaRing_Idx;
     let prevEMA = sp.prevEMA;
     tempReal = inHigh - inLow;
-    prevEMA = fma(sp.emaBeta, prevEMA, sp.optInK_1 * tempReal);
+    prevEMA = sp.optInK_1 * tempReal + sp.emaBeta * prevEMA;
     laggedEMA = sp.cb_emaRing[emaRing_Idx];
     /* In a flat run the EMA decays to a subnormal floor, where the ROC is
      * rounding noise: below the smallest normal double it answers 0. A NaN
@@ -187,7 +186,7 @@ function cviUpdateEvent(sp: CviStream, high: number, low: number): number {
 }
 
 function cviStepImpl(sp: CviStream, inHigh: number, inLow: number): void {
-  const prevEMA = fma(sp.emaBeta, sp.prevEMA, sp.optInK_1 * (inHigh - inLow));
+  const prevEMA = sp.optInK_1 * (inHigh - inLow) + sp.emaBeta * sp.prevEMA;
   sp.prevEMA = prevEMA;
   const emaRing_Idx = sp.emaRing_Idx;
   const cb_emaRing = sp.cb_emaRing;
@@ -308,7 +307,7 @@ function cviOpenImpl(
   }
   while (today < startIdx) {
     tempReal = inHigh[today] - inLow[today];
-    prevEMA = fma(emaBeta, prevEMA, optInK_1 * tempReal);
+    prevEMA = optInK_1 * tempReal + emaBeta * prevEMA;
     today += 1;
     emaRing[emaRing_Idx] = prevEMA;
     emaRing_Idx++;
@@ -322,7 +321,7 @@ function cviOpenImpl(
   outIdx = 0;
   while (today <= endIdx) {
     tempReal = inHigh[today] - inLow[today];
-    prevEMA = fma(emaBeta, prevEMA, optInK_1 * tempReal);
+    prevEMA = optInK_1 * tempReal + emaBeta * prevEMA;
     today += 1;
     laggedEMA = emaRing[emaRing_Idx];
     emaRing[emaRing_Idx] = prevEMA;

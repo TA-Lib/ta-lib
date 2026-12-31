@@ -21,7 +21,6 @@
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
@@ -109,7 +108,7 @@ export function swakHpImpl(
   i = lookbackTotal;
   while (i !== 0) {
     x0 = inReal[today];
-    y = fma(a1, y1, c0 * (x0 - x1));
+    y = a1 * y1 + c0 * (x0 - x1);
     x1 = x0;
     y1 = y;
     today += 1;
@@ -123,7 +122,7 @@ export function swakHpImpl(
      * bit moves with it.
      */
     x0 = inReal[today];
-    y = fma(a1, y1, c0 * (x0 - x1));
+    y = a1 * y1 + c0 * (x0 - x1);
     x1 = x0;
     y1 = y;
     outReal[outIdx] = y;

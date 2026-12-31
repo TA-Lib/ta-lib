@@ -4,7 +4,6 @@
 import { badSink, coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { rmaLookbackPositional } from '../shared/rma.ts';
@@ -131,73 +130,32 @@ export class AlligatorStream {
     if (out !== undefined && (typeof out !== 'object' || out === null)) {
       throw badSink('ALLIGATOR peek', 'AlligatorOut');
     }
-    const finite = Number.isFinite;
-    if (!finite(high) || !finite(low)) {
-      throw nonFiniteBar('ALLIGATOR peek', !finite(high) ? 'high' : 'low');
+    if (!Number.isFinite(high) || !Number.isFinite(low)) {
+      throw nonFiniteBar('ALLIGATOR peek', !Number.isFinite(high) ? 'high' : 'low');
     }
     const sp = this;
-    const jaw = sp.jaw;
-    const lips = sp.lips;
-    const teeth = sp.teeth;
-    const medianPrice = (high + low) / 2.0;
-    const _a: number = sp.jawBeta;
-    const _c: number = sp.jawAlpha * medianPrice;
-    const _p = _a * jaw;
-    const _t = 134217729 * _a;
-    const _ah = _t - (_t - _a);
-    const _al = _a - _ah;
-    const _t2 = 134217729 * jaw;
-    const _bh = _t2 - (_t2 - jaw);
-    const _bl = jaw - _bh;
-    const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
-    const _th = _c + _p;
-    const _z = _th - _c;
-    const _tl = _c - (_th - _z) + (_p - _z);
-    const _v = _tl + _pl;
-    const _v2 = _v + _v;
-    const term = 2 ** -1000;
-    const _n = _p * _p > term;
-    const jaw2 = _n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || _a === 0 || jaw === 0 ? _th : +fmaSlow(_a, jaw, _c, _th, _tl, _pl);
-    const _a2: number = sp.teethBeta;
-    const _c2: number = sp.teethAlpha * medianPrice;
-    const _p2 = _a2 * teeth;
-    const _t3 = 134217729 * _a2;
-    const _ah2 = _t3 - (_t3 - _a2);
-    const _al2 = _a2 - _ah2;
-    const _t4 = 134217729 * teeth;
-    const _bh2 = _t4 - (_t4 - teeth);
-    const _bl2 = teeth - _bh2;
-    const _pl2 = _ah2 * _bh2 - _p2 + _ah2 * _bl2 + _al2 * _bh2 + _al2 * _bl2;
-    const _th2 = _c2 + _p2;
-    const _z2 = _th2 - _c2;
-    const _tl2 = _c2 - (_th2 - _z2) + (_p2 - _z2);
-    const _v3 = _tl2 + _pl2;
-    const _v2_2 = _v3 + _v3;
-    const _n2 = _p2 * _p2 > term;
-    const teeth2 = _n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a2 === 0 || teeth === 0 ? _th2 : +fmaSlow(_a2, teeth, _c2, _th2, _tl2, _pl2);
-    const _a3: number = sp.lipsBeta;
-    const _c3: number = sp.lipsAlpha * medianPrice;
-    const _p3 = _a3 * lips;
-    const _t5 = 134217729 * _a3;
-    const _ah3 = _t5 - (_t5 - _a3);
-    const _al3 = _a3 - _ah3;
-    const _t6 = 134217729 * lips;
-    const _bh3 = _t6 - (_t6 - lips);
-    const _bl3 = lips - _bh3;
-    const _pl3 = _ah3 * _bh3 - _p3 + _ah3 * _bl3 + _al3 * _bh3 + _al3 * _bl3;
-    const _th3 = _c3 + _p3;
-    const _z3 = _th3 - _c3;
-    const _tl3 = _c3 - (_th3 - _z3) + (_p3 - _z3);
-    const _v4 = _tl3 + _pl3;
-    const _v2_3 = _v4 + _v4;
-    const _n3 = _p3 * _p3 > term;
-    const lips2 = _n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || _a3 === 0 || lips === 0 ? _th3 : +fmaSlow(_a3, lips, _c3, _th3, _tl3, _pl3);
+    const inHigh = high;
+    const inLow = low;
+    let medianPrice = 0;
+    let cur_outJaw = 0;
+    let cur_outLips = 0;
+    let cur_outTeeth = 0;
+    let jaw = sp.jaw;
+    let lips = sp.lips;
+    let teeth = sp.teeth;
+    medianPrice = (inHigh + inLow) / 2.0;
+    jaw = sp.jawAlpha * medianPrice + sp.jawBeta * jaw;
+    teeth = sp.teethAlpha * medianPrice + sp.teethBeta * teeth;
+    lips = sp.lipsAlpha * medianPrice + sp.lipsBeta * lips;
+    cur_outJaw = jaw;
+    cur_outTeeth = teeth;
+    cur_outLips = lips;
     if (out === undefined) {
       out = new AlligatorOut();
     }
-    out.outJaw = jaw2;
-    out.outTeeth = teeth2;
-    out.outLips = lips2;
+    out.outJaw = cur_outJaw;
+    out.outTeeth = cur_outTeeth;
+    out.outLips = cur_outLips;
     return out;
   }
 
@@ -287,55 +245,16 @@ function alligatorUpdateEvent(sp: AlligatorStream, high: number, low: number, ou
 }
 
 function alligatorStepImpl(sp: AlligatorStream, inHigh: number, inLow: number): void {
-  let medianPrice = (inHigh + inLow) / 2.0;
-  {
-    const _a: number = sp.jawBeta, _b: number = sp.jaw, _c: number = sp.jawAlpha * medianPrice;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _n = _p * _p > 2 ** -1000;
-    sp.jaw = _n && _pl === 0 ? _th
-      : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-      : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.teethBeta, _b: number = sp.teeth, _c: number = sp.teethAlpha * medianPrice;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _n = _p * _p > 2 ** -1000;
-    sp.teeth = _n && _pl === 0 ? _th
-      : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-      : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.lipsBeta, _b: number = sp.lips, _c: number = sp.lipsAlpha * medianPrice;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _n = _p * _p > 2 ** -1000;
-    sp.lips = _n && _pl === 0 ? _th
-      : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-      : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  sp.cur_outJaw = sp.jaw;
-  sp.cur_outTeeth = sp.teeth;
-  sp.cur_outLips = sp.lips;
+  const medianPrice = (inHigh + inLow) / 2.0;
+  const jaw = sp.jawAlpha * medianPrice + sp.jawBeta * sp.jaw;
+  sp.jaw = jaw;
+  const teeth = sp.teethAlpha * medianPrice + sp.teethBeta * sp.teeth;
+  sp.teeth = teeth;
+  const lips = sp.lipsAlpha * medianPrice + sp.lipsBeta * sp.lips;
+  sp.lips = lips;
+  sp.cur_outJaw = jaw;
+  sp.cur_outTeeth = teeth;
+  sp.cur_outLips = lips;
 }
 
 function alligatorOpenImpl(
@@ -448,21 +367,7 @@ function alligatorOpenImpl(
   jaw = periodTotal / optInJawPeriod;
   while (today <= startIdx) {
     medianPrice = (inHigh[today] + inLow[today]) / 2.0;
-    {
-      const _a: number = jawBeta, _b: number = jaw, _c: number = jawAlpha * medianPrice;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      jaw = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    jaw = jawAlpha * medianPrice + jawBeta * jaw;
     today += 1;
   }
   today = startIdx - rmaLookbackPositional(optInTeethPeriod, core);
@@ -474,21 +379,7 @@ function alligatorOpenImpl(
   teeth = periodTotal / optInTeethPeriod;
   while (today <= startIdx) {
     medianPrice = (inHigh[today] + inLow[today]) / 2.0;
-    {
-      const _a: number = teethBeta, _b: number = teeth, _c: number = teethAlpha * medianPrice;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      teeth = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    teeth = teethAlpha * medianPrice + teethBeta * teeth;
     today += 1;
   }
   today = startIdx - rmaLookbackPositional(optInLipsPeriod, core);
@@ -500,21 +391,7 @@ function alligatorOpenImpl(
   lips = periodTotal / optInLipsPeriod;
   while (today <= startIdx) {
     medianPrice = (inHigh[today] + inLow[today]) / 2.0;
-    {
-      const _a: number = lipsBeta, _b: number = lips, _c: number = lipsAlpha * medianPrice;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      lips = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    lips = lipsAlpha * medianPrice + lipsBeta * lips;
     today += 1;
   }
   /* An output may be aliased onto inHigh or inLow: no store lands on a bar
@@ -527,51 +404,9 @@ function alligatorOpenImpl(
   while (today <= endIdx) {
     medianPrice = (inHigh[today] + inLow[today]) / 2.0;
     today += 1;
-    {
-      const _a: number = jawBeta, _b: number = jaw, _c: number = jawAlpha * medianPrice;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      jaw = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = teethBeta, _b: number = teeth, _c: number = teethAlpha * medianPrice;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      teeth = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = lipsBeta, _b: number = lips, _c: number = lipsAlpha * medianPrice;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      lips = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    jaw = jawAlpha * medianPrice + jawBeta * jaw;
+    teeth = teethAlpha * medianPrice + teethBeta * teeth;
+    lips = lipsAlpha * medianPrice + lipsBeta * lips;
     outJaw[((outIdx * outStride) | 0)] = jaw;
     outTeeth[((outIdx * outStride) | 0)] = teeth;
     outLips[((outIdx * outStride) | 0)] = lips;

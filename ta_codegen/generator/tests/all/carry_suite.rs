@@ -79,21 +79,25 @@ fn arms(src: &str, cfg: &str, name: &str) -> Vec<(Vec<String>, String)> {
 #[test]
 fn native_carry_expands_to_the_unmarked_tokens() {
     let src = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("templates/rust/c_math.rs")).unwrap();
-    let native = "#[cfg(not(all(target_arch = \"wasm32\", target_feature = \"relaxed-simd\")))]";
-    let fmadd = arms(&src, native, "fmadd");
-    let (plain_pat, plain_body) = fmadd.last().unwrap().clone();
-    assert_eq!(plain_pat, ["$a:expr", "$b:expr", "$c:expr"]);
+    let native = "#[cfg(all(not(ta_lib_npm), not(all(target_arch = \"wasm32\", target_feature = \"relaxed-simd\"))))]";
+    let npm = arms(&src, "#[cfg(ta_lib_npm)]", "fmadd");
+    let grouped: Vec<_> = npm.into_iter().map(|(p, b)| (p, b.replace("($c)", "$c"))).collect();
     let mut marked = 0;
-    for (pat, body) in &fmadd[..fmadd.len() - 1] {
-        let at = pat.iter().position(|p| p == "$v:ident@$vc:ident").expect("an arm before the plain one marks an operand");
-        let stand_in = plain_pat[at].trim_end_matches(":expr");
-        let addend = &pat[2];
-        assert!(addend == "$c:expr" || addend == "$c:ident@$cc:ident", "{addend}");
-        assert_eq!(body.replace("$v", stand_in), plain_body, "the arm marking operand {at} expands differently");
-        marked += 1;
+    for (fmadd, want) in [(arms(&src, native, "fmadd"), "($a).mul_add($b,$c)"), (grouped, "($a)*($b)+$c")] {
+        let (plain_pat, plain_body) = fmadd.last().unwrap().clone();
+        assert_eq!(plain_pat, ["$a:expr", "$b:expr", "$c:expr"]);
+        assert_eq!(plain_body, want);
+        for (pat, body) in &fmadd[..fmadd.len() - 1] {
+            let at = pat.iter().position(|p| p == "$v:ident@$vc:ident").expect("an arm before the plain one marks an operand");
+            let stand_in = plain_pat[at].trim_end_matches(":expr");
+            let addend = &pat[2];
+            assert!(addend == "$c:expr" || addend == "$c:ident@$cc:ident", "{addend}");
+            assert_eq!(body.replace("$v", stand_in), plain_body, "the arm marking operand {at} expands differently");
+            marked += 1;
+        }
     }
-    assert_eq!(marked, 4);
-    let carry = arms(&src, native, "carry");
+    assert_eq!(marked, 8);
+    let carry = arms(&src, "#[cfg(not(all(not(ta_lib_npm), target_arch = \"wasm32\", target_feature = \"relaxed-simd\")))]", "carry");
     assert_eq!(carry.len(), 2);
     assert!(carry.iter().all(|(_, body)| body.is_empty()), "native carry! expands to something");
     let settled = arms(&src, native, "settled");
@@ -104,7 +108,7 @@ fn native_carry_expands_to_the_unmarked_tokens() {
 #[test]
 fn wasm_fmadd_takes_a_nested_one_before_any_other() {
     let src = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("templates/rust/c_math.rs")).unwrap();
-    let wasm = "#[cfg(all(target_arch = \"wasm32\", target_feature = \"relaxed-simd\"))]";
+    let wasm = "#[cfg(all(not(ta_lib_npm), target_arch = \"wasm32\", target_feature = \"relaxed-simd\"))]";
     let at = src.find(&format!("{wasm}\nmacro_rules! fmadd {{")).expect("the WASM fmadd!");
     let body = &src[at..at + src[at..].find("\n}\n").unwrap()];
     let nested = body.find("($a:expr, $b:expr, fmadd!($($inner:tt)+)) =>").expect("the nested arm");

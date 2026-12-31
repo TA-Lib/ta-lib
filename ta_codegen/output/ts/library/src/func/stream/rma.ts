@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, rmaLookbackPositional, rmaOptionsOf } from '../shared/rma.ts';
@@ -12,6 +11,8 @@ import type { RmaOptions, RmaResult } from '../shared/rma.ts';
 import type { rma } from '../batch/rma.ts';
 
 /**** Streaming API *****/
+
+/* Using rma_ALT1 for TA_ALT={ALL_API,TS} */
 
 const finite = Number.isFinite;
 
@@ -25,11 +26,15 @@ const finite = Number.isFinite;
  */
 export class RmaStream {
   /** @internal */
-  prevRMA: number = 0;
-  /** @internal */
   wAlpha: number = 0;
   /** @internal */
-  wBeta: number = 0;
+  back: number = 0;
+  /** @internal */
+  held: number = 0;
+  /** @internal */
+  wBeta2: number = 0;
+  /** @internal */
+  wBack: number = 0;
   /** @internal */
   cur_outReal: number = 0;
   // The first count past the ceiling, `left` bars from now.
@@ -84,19 +89,23 @@ export class RmaStream {
     if (left <= 0 || !finite(real)) {
       return +rmaUpdateEvent(this, real);
     }
-    const prevRMA = fma(this.wBeta, this.prevRMA, this.wAlpha * real);
-    this.prevRMA = prevRMA;
-    this.cur_outReal = prevRMA;
+    const newAvg = this.held + this.wAlpha * real;
+    this.held = this.wBack * real;
+    const newAvg2 = this.wBeta2 * this.back + newAvg;
+    this.back = this.cur_outReal;
+    this.cur_outReal = newAvg2;
     this.left = (left - 1) | 0;
-    return prevRMA;
+    return newAvg2;
   }
 
   /** @internal */
   step(real: number): number {
-    const prevRMA = fma(this.wBeta, this.prevRMA, this.wAlpha * real);
-    this.prevRMA = prevRMA;
-    this.cur_outReal = prevRMA;
-    return prevRMA;
+    const newAvg = this.held + this.wAlpha * real;
+    this.held = this.wBack * real;
+    const newAvg2 = this.wBeta2 * this.back + newAvg;
+    this.back = this.cur_outReal;
+    this.cur_outReal = newAvg2;
+    return newAvg2;
   }
 
   /**
@@ -113,10 +122,15 @@ export class RmaStream {
     }
     const sp = this;
     const inReal = real;
+    let newAvg = 0;
+    let tempReal = 0;
+    let back = sp.back;
     let cur_outReal = 0;
-    let prevRMA = sp.prevRMA;
-    prevRMA = fma(sp.wBeta, prevRMA, sp.wAlpha * inReal);
-    cur_outReal = prevRMA;
+    let held = sp.held;
+    tempReal = inReal;
+    newAvg = held + sp.wAlpha * tempReal;
+    newAvg = sp.wBeta2 * back + newAvg;
+    cur_outReal = newAvg;
     return cur_outReal;
   }
 
@@ -133,9 +147,11 @@ export class RmaStream {
    */
   clone(): RmaStream {
     const c = new RmaStream();
-    c.prevRMA = this.prevRMA;
     c.wAlpha = this.wAlpha;
-    c.wBeta = this.wBeta;
+    c.back = this.back;
+    c.held = this.held;
+    c.wBeta2 = this.wBeta2;
+    c.wBack = this.wBack;
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -157,9 +173,12 @@ function rmaUpdateEvent(sp: RmaStream, real: number): number {
 }
 
 function rmaStepImpl(sp: RmaStream, inReal: number): void {
-  const prevRMA = fma(sp.wBeta, sp.prevRMA, sp.wAlpha * inReal);
-  sp.prevRMA = prevRMA;
-  sp.cur_outReal = prevRMA;
+  let tempReal = inReal;
+  let newAvg = sp.held + sp.wAlpha * tempReal;
+  sp.held = sp.wBack * tempReal;
+  newAvg = sp.wBeta2 * sp.back + newAvg;
+  sp.back = sp.cur_outReal;
+  sp.cur_outReal = newAvg;
 }
 
 function rmaOpenImpl(
@@ -182,6 +201,12 @@ function rmaOpenImpl(
   let periodTotal = 0;
   let wAlpha = 0;
   let wBeta = 0;
+  let newAvg = 0;
+  let back = 0;
+  let held = 0;
+  let wBeta2 = 0;
+  let wBack = 0;
+  let tempReal = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -199,34 +224,19 @@ function rmaOpenImpl(
   }
   outBegIdx.value = 0;
   outNBElement.value = 0;
-  /* Adjust startIdx to account for the lookback period. */
   lookbackTotal = rmaLookbackPositional(optInTimePeriod, core);
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
   }
-  /* Make sure there is still something to evaluate. */
   if (startIdx > endIdx) {
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* wAlpha is derived FROM wBeta, never the reverse: only that order makes
-   * wAlpha + wBeta exactly 1 (Sterbenz -- wBeta lands in [0.5, 1)), and it
-   * measures closer to the exact recursion than the 1/period-first spelling
-   * at nearly every period. The order is a gated contract, not a preference:
-   * TA_RMA(TA_TRANGE(h,l,c),n) must equal TA_ATR(n) bit for bit.
-   * The pair is exactly (1, 0) at period 1 -- hence no period-1 arm.
-   */
   wBeta = (optInTimePeriod - 1) / optInTimePeriod;
-  wAlpha = 1.0 - wBeta;
-  /* The arithmetic order is the rest of that contract: the seed accumulates
-   * from 0.0 in input order, and the smoothing step stays ONE statement --
-   * splitting it unfuses the multiply-add and puts a second latency on the
-   * recurrence's dependency chain.
-   *
-   * In-place (outReal being inReal) is supported: the output index never
-   * passes the bar index of any remaining read.
-   */
+  wBeta2 = wBeta * wBeta;
+  wBack = 1.0 - wBeta2;
+  wAlpha = wBack / (1.0 + wBeta);
+  wBack = wBack - wAlpha;
   today = startIdx - lookbackTotal;
-  /* Seed with a simple average of the first 'period' values. */
   periodTotal = 0.0;
   i = optInTimePeriod;
   while (i-- > 0) {
@@ -234,31 +244,39 @@ function rmaOpenImpl(
     today += 1;
   }
   prevRMA = periodTotal / optInTimePeriod;
-  /* Skip the unstable period. */
+  held = wBeta * prevRMA;
+  back = 0.0;
   i = lookbackTotal - (optInTimePeriod - 1);
   while (i !== 0) {
-    prevRMA = fma(wBeta, prevRMA, wAlpha * inReal[today]);
+    tempReal = inReal[today];
+    newAvg = held + wAlpha * tempReal;
+    held = wBack * tempReal;
+    newAvg = wBeta2 * back + newAvg;
+    back = prevRMA;
+    prevRMA = newAvg;
     today += 1;
     i -= 1;
   }
-  /* Now start to write the final RMA in the caller
-   * provided outReal.
-   */
   outIdx = 1;
   outReal[((0 * outStride) | 0)] = prevRMA;
-  /* Now do the number of requested RMA. */
-  nbRMA = endIdx - startIdx;
-  while (nbRMA !== 0) {
-    prevRMA = fma(wBeta, prevRMA, wAlpha * inReal[today]);
+  nbRMA = endIdx - startIdx + 1;
+  while (--nbRMA !== 0) {
+    tempReal = inReal[today];
+    newAvg = held + wAlpha * tempReal;
+    held = wBack * tempReal;
+    newAvg = wBeta2 * back + newAvg;
+    back = prevRMA;
+    prevRMA = newAvg;
     outReal[((outIdx++ * outStride) | 0)] = prevRMA;
     today += 1;
-    nbRMA -= 1;
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;
-  sp.prevRMA = prevRMA;
   sp.wAlpha = wAlpha;
-  sp.wBeta = wBeta;
+  sp.back = back;
+  sp.held = held;
+  sp.wBeta2 = wBeta2;
+  sp.wBack = wBack;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;
 }

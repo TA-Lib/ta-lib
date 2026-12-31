@@ -439,7 +439,9 @@ pub fn generate(
     registry: &Registry,
     helpers: &HelperRegistry,
 ) -> String {
-    super::rust_prune::tidy(&generate_untidied(func, enums, registry, helpers))
+    let file = |f: &FuncDef| super::rust_prune::tidy(&generate_untidied(f, enums, registry, helpers));
+    let text = file(func);
+    func.for_wasm().map_or_else(|| text.clone(), |w| super::rust_npm::merge(&text, &file(&w)))
 }
 
 /// [`generate`] before its locals are tidied: what a test of an emitter sees
@@ -495,7 +497,8 @@ fn gen_imports() -> String {
         .to_string()
 }
 
-/// Every fused site, and only a fused site, invokes the crate's `c_math::fmadd!`.
+/// Every fused site, and only a fused site, invokes the crate's `c_math::fmadd!`, or its
+/// `fmadd_npm!` where [`super::rust_npm`] says so.
 pub const FMA_CALL: &str = "fmadd!(";
 
 /// A carried local `v`'s twin is `v` + this.
@@ -714,7 +717,8 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
         *body = ir_cleanup::drop_inert_guards(body);
         *body = super::eager_select::rewrite(body, &super::eager_select::Declared::of(func), &func.outputs, helpers);
         let sets = super::fma::build_fma_var_sets(body, &func.outputs, &super::fma::INDEX_PARAM_SEEDS);
-        if !func.has_explicit_private && lanes.is_none() {
+        // No CPU the lanes are for runs the WASM engine's body.
+        if !func.has_explicit_private && lanes.is_none() && !func.is_for_wasm() {
             lanes = super::segments::plan(func, body, &sets, helpers);
         }
         *body = super::rust_respell::rewrite(body, &sets.view(), helpers, &sets.recurrent_select_targets, &sets.ordered_step_targets, true);

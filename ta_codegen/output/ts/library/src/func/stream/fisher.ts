@@ -4,7 +4,6 @@
 import { badSink, coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, fisherLookbackPositional, fisherOptionsOf } from '../shared/fisher.ts';
@@ -200,14 +199,14 @@ export class FisherStream {
     }
     const tempReal2 = highest - lowest;
     const abs = Math.abs;
-    let smoothed = fma(0.67, sp.smoothed, 0.33 * 2.0 * ((!(abs(tempReal2) <= 0.00000000000001 * (abs(highest) + abs(lowest))) ? (price - lowest) / tempReal2 : 0.5) - 0.5));
+    let smoothed = 0.33 * 2.0 * ((!(abs(tempReal2) <= 0.00000000000001 * (abs(highest) + abs(lowest))) ? (price - lowest) / tempReal2 : 0.5) - 0.5) + 0.67 * sp.smoothed;
     if (smoothed > 0.99) {
       smoothed = 0.999;
     }
     if (smoothed < -0.99) {
       smoothed = -0.999;
     }
-    const fish = fma(0.5, Math.log((1.0 + smoothed) / (1.0 - smoothed)), 0.5 * sp.prevFish);
+    const fish = 0.5 * Math.log((1.0 + smoothed) / (1.0 - smoothed)) + 0.5 * sp.prevFish;
     if (out === undefined) {
       out = new FisherOut();
     }
@@ -355,7 +354,7 @@ function fisherStepImpl(sp: FisherStream, inHigh: number, inLow: number): void {
   const tempReal2 = highest - lowest;
   const abs = Math.abs;
   const ratio: number = !(abs(tempReal2) <= 0.00000000000001 * (abs(highest) + abs(lowest))) ? (price - lowest) / tempReal2 : 0.5;
-  const smoothed = fma(0.67, sp.smoothed, 0.33 * 2.0 * (ratio - 0.5));
+  const smoothed = 0.33 * 2.0 * (ratio - 0.5) + 0.67 * sp.smoothed;
   sp.smoothed = smoothed;
   if (smoothed > 0.99) {
     sp.smoothed = 0.999;
@@ -363,7 +362,7 @@ function fisherStepImpl(sp: FisherStream, inHigh: number, inLow: number): void {
   if (sp.smoothed < -0.99) {
     sp.smoothed = -0.999;
   }
-  const fish = fma(0.5, Math.log((1.0 + sp.smoothed) / (1.0 - sp.smoothed)), 0.5 * sp.prevFish);
+  const fish = 0.5 * Math.log((1.0 + sp.smoothed) / (1.0 - sp.smoothed)) + 0.5 * sp.prevFish;
   sp.cur_outFisher = fish;
   sp.cur_outTrigger = sp.prevFish;
   sp.prevFish = fish;
@@ -517,7 +516,7 @@ function fisherOpenImpl(
       ratio = 0.5;
     }
     /* The listing's .33*2*(r-.5) + .67*Value1[1]. */
-    smoothed = fma(0.67, smoothed, 0.33 * 2.0 * (ratio - 0.5));
+    smoothed = 0.33 * 2.0 * (ratio - 0.5) + 0.67 * smoothed;
     /* The clamp is what keeps atanh finite, and the CLAMPED smoothed is what
      * the next bar's smoothing reads -- the listing assigns it back to
      * Value1 rather than holding it for the transform alone.
@@ -528,7 +527,7 @@ function fisherOpenImpl(
     if (smoothed < -0.99) {
       smoothed = -0.999;
     }
-    fish = fma(0.5, Math.log((1.0 + smoothed) / (1.0 - smoothed)), 0.5 * prevFish);
+    fish = 0.5 * Math.log((1.0 + smoothed) / (1.0 - smoothed)) + 0.5 * prevFish;
     if (today >= startIdx) {
       outFisher[((outIdx * outStride) | 0)] = fish;
       /* The author's second plot is Fish[1]: the previous bar's smoothed,

@@ -225,3 +225,122 @@ TA_RetCode natr(int startIdx, int endIdx,
 
    return TA_SUCCESS;
 }
+
+/* PRAGMA TA_ALT={ALL_API,TS} Without fma, stepping from two bars back halves the wait on the last average */
+/* PRAGMA TA_ALT={BATCH,WASM} */
+TA_RetCode natr_ALT1(int startIdx, int endIdx,
+   const double inHigh[],
+   const double inLow[],
+   const double inClose[],
+   int optInTimePeriod,
+   int *outBegIdx, int *outNBElement,
+   double outReal[])
+{
+   int i, outIdx, today, lookbackTotal;
+   int nbATR;
+   double prevATR, periodTotal, tempValue, wAlpha, wBeta;
+   double newAvg, back, held, wBeta2, wBack;
+   double val2, val3, greatest;
+   double tempCY, tempLT, tempHT;
+
+   *outBegIdx = 0;
+   *outNBElement = 0;
+
+   lookbackTotal = natr_lookback( optInTimePeriod );
+
+   if( startIdx < lookbackTotal )
+      startIdx = lookbackTotal;
+
+   if( startIdx > endIdx )
+      return TA_SUCCESS;
+
+   wBeta  = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
+   wBeta2 = wBeta * wBeta;
+   wBack  = 1.0 - wBeta2;
+   wAlpha = wBack / (1.0 + wBeta);
+   wBack  = wBack - wAlpha;
+
+   today = startIdx - lookbackTotal + 1;
+
+   periodTotal = 0.0;
+   i = optInTimePeriod;
+   while( i-- > 0 )
+   {
+      tempLT = inLow[today];
+      tempHT = inHigh[today];
+      tempCY = inClose[today-1];
+      greatest = tempHT - tempLT;
+      val2 = fabs( tempCY - tempHT );
+      if( val2 > greatest )
+         greatest = val2;
+      val3 = fabs( tempCY - tempLT );
+      if( val3 > greatest )
+         greatest = val3;
+      periodTotal += greatest;
+      today++;
+   }
+   prevATR = periodTotal / optInTimePeriod;
+   held = wBeta * prevATR;
+   back = 0.0;
+
+   i = lookbackTotal - optInTimePeriod;
+   while( i != 0 )
+   {
+      tempLT = inLow[today];
+      tempHT = inHigh[today];
+      tempCY = inClose[today-1];
+      greatest = tempHT - tempLT;
+      val2 = fabs( tempCY - tempHT );
+      if( val2 > greatest )
+         greatest = val2;
+      val3 = fabs( tempCY - tempLT );
+      if( val3 > greatest )
+         greatest = val3;
+      newAvg = held + wAlpha * greatest;
+      held = wBack * greatest;
+      newAvg = wBeta2 * back + newAvg;
+      back = prevATR;
+      prevATR = newAvg;
+      today++;
+      i--;
+   }
+
+   outIdx = 1;
+   tempValue = inClose[startIdx];
+   if( tempValue != 0.0 )
+      outReal[0] = (prevATR/tempValue)*100.0;
+   else
+      outReal[0] = 0.0;
+
+   nbATR = (endIdx - startIdx)+1;
+   while( --nbATR != 0 )
+   {
+      tempLT = inLow[today];
+      tempHT = inHigh[today];
+      tempCY = inClose[today-1];
+      greatest = tempHT - tempLT;
+      val2 = fabs( tempCY - tempHT );
+      if( val2 > greatest )
+         greatest = val2;
+      val3 = fabs( tempCY - tempLT );
+      if( val3 > greatest )
+         greatest = val3;
+      newAvg = held + wAlpha * greatest;
+      held = wBack * greatest;
+      newAvg = wBeta2 * back + newAvg;
+      back = prevATR;
+      prevATR = newAvg;
+      tempValue = inClose[today];
+      if( tempValue != 0.0 )
+         outReal[outIdx] = (prevATR/tempValue)*100.0;
+      else
+         outReal[outIdx] = 0.0;
+      outIdx++;
+      today++;
+   }
+
+   *outBegIdx    = startIdx;
+   *outNBElement = outIdx;
+
+   return TA_SUCCESS;
+}

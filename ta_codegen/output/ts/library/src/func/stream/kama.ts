@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, kamaLookbackPositional, kamaOptionsOf } from '../shared/kama.ts';
@@ -170,12 +169,12 @@ export class KamaStream {
      * and outReal can be pointers to the same buffer.
      */
     /* Calculate the smoothing constant */
-    tempReal = fma(tempReal, sp.constDiff, sp.constMax);
+    tempReal = tempReal * sp.constDiff + sp.constMax;
     tempReal *= tempReal;
     /* Calculate the KAMA like an EMA, using the
      * smoothing constant as the adaptive factor.
      */
-    prevKAMA = fma(inReal - prevKAMA, tempReal, prevKAMA);
+    prevKAMA = (inReal - prevKAMA) * tempReal + prevKAMA;
     cur_outReal = prevKAMA;
     return cur_outReal;
   }
@@ -248,11 +247,10 @@ function kamaFastStepImpl(sp: KamaStream, inReal: number): void {
     }
   }
   sp.trailingValue = tempReal2;
-  const tempReal3 = fma(tempReal, sp.constDiff, sp.constMax);
-  const prevKAMA = sp.prevKAMA;
-  const prevKAMA2 = fma(inReal - prevKAMA, tempReal3 * tempReal3, prevKAMA);
-  sp.prevKAMA = prevKAMA2;
-  sp.cur_outReal = prevKAMA2;
+  const tempReal3 = tempReal * sp.constDiff + sp.constMax;
+  const prevKAMA = (inReal - sp.prevKAMA) * (tempReal3 * tempReal3) + sp.prevKAMA;
+  sp.prevKAMA = prevKAMA;
+  sp.cur_outReal = prevKAMA;
   sp.lag1_inReal = inReal;
   const ringPosL_trailingIdx = sp.ringPos_trailingIdx;
   ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
@@ -288,11 +286,10 @@ function kamaStepImpl(sp: KamaStream, inReal: number): void {
       }
     }
     sp.trailingValue = tempReal2;
-    const tempReal3 = fma(tempReal, sp.constDiff, sp.constMax);
-    const prevKAMA = sp.prevKAMA;
-    const prevKAMA2 = fma(inReal - prevKAMA, tempReal3 * tempReal3, prevKAMA);
-    sp.prevKAMA = prevKAMA2;
-    sp.cur_outReal = prevKAMA2;
+    const tempReal3 = tempReal * sp.constDiff + sp.constMax;
+    const prevKAMA = (inReal - sp.prevKAMA) * (tempReal3 * tempReal3) + sp.prevKAMA;
+    sp.prevKAMA = prevKAMA;
+    sp.cur_outReal = prevKAMA;
     sp.lag1_inReal = inReal;
     const ringPosL_trailingIdx = sp.ringPos_trailingIdx;
     ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
@@ -450,12 +447,12 @@ function kamaOpenImpl(
     }
   }
   /* Calculate the smoothing constant */
-  tempReal = fma(tempReal, constDiff, constMax);
+  tempReal = tempReal * constDiff + constMax;
   tempReal *= tempReal;
   /* Calculate the KAMA like an EMA, using the
    * smoothing constant as the adaptive factor.
    */
-  prevKAMA = fma(inReal[today++] - prevKAMA, tempReal, prevKAMA);
+  prevKAMA = (inReal[today++] - prevKAMA) * tempReal + prevKAMA;
   /* 'today' keep track of where the processing is within the
    * input.
    */
@@ -497,40 +494,12 @@ function kamaOpenImpl(
      */
     trailingValue = tempReal2;
     /* Calculate the smoothing constant */
-    {
-      const _a: number = tempReal, _b: number = constDiff, _c: number = constMax;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      tempReal = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    tempReal = tempReal * constDiff + constMax;
     tempReal *= tempReal;
     /* Calculate the KAMA like an EMA, using the
      * smoothing constant as the adaptive factor.
      */
-    {
-      const _a: number = inReal[today++] - prevKAMA, _b: number = tempReal, _c: number = prevKAMA;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevKAMA = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevKAMA = (inReal[today++] - prevKAMA) * tempReal + prevKAMA;
   }
   /* Write the first value. */
   outReal[((0 * outStride) | 0)] = prevKAMA;
@@ -572,40 +541,12 @@ function kamaOpenImpl(
      */
     trailingValue = tempReal2;
     /* Calculate the smoothing constant */
-    {
-      const _a: number = tempReal, _b: number = constDiff, _c: number = constMax;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      tempReal = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    tempReal = tempReal * constDiff + constMax;
     tempReal *= tempReal;
     /* Calculate the KAMA like an EMA, using the
      * smoothing constant as the adaptive factor.
      */
-    {
-      const _a: number = inReal[today++] - prevKAMA, _b: number = tempReal, _c: number = prevKAMA;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevKAMA = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevKAMA = (inReal[today++] - prevKAMA) * tempReal + prevKAMA;
     outReal[((outIdx++ * outStride) | 0)] = prevKAMA;
   }
   outNBElement.value = outIdx;
@@ -831,12 +772,12 @@ export function kamaStepTape(sp: KamaStream, tape: Float64Array, tapeBase: numbe
    */
   sp.trailingValue = tempReal2;
   /* Calculate the smoothing constant */
-  tempReal = fma(tempReal, sp.constDiff, sp.constMax);
+  tempReal = tempReal * sp.constDiff + sp.constMax;
   tempReal *= tempReal;
   /* Calculate the KAMA like an EMA, using the
    * smoothing constant as the adaptive factor.
    */
-  sp.prevKAMA = fma(inReal - sp.prevKAMA, tempReal, sp.prevKAMA);
+  sp.prevKAMA = (inReal - sp.prevKAMA) * tempReal + sp.prevKAMA;
   sp.cur_outReal = sp.prevKAMA;
   sp.lag1_inReal = inReal;
   sp.left--;
@@ -885,12 +826,12 @@ export function kamaPeekTape(sp: KamaStream, tape: Float64Array, tapeBase: numbe
    * and outReal can be pointers to the same buffer.
    */
   /* Calculate the smoothing constant */
-  tempReal = fma(tempReal, sp.constDiff, sp.constMax);
+  tempReal = tempReal * sp.constDiff + sp.constMax;
   tempReal *= tempReal;
   /* Calculate the KAMA like an EMA, using the
    * smoothing constant as the adaptive factor.
    */
-  prevKAMA = fma(inReal - prevKAMA, tempReal, prevKAMA);
+  prevKAMA = (inReal - prevKAMA) * tempReal + prevKAMA;
   cur_outReal = prevKAMA;
   return cur_outReal;
 }

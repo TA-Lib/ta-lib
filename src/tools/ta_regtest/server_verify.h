@@ -44,6 +44,7 @@ int server_verify_comparisons(void);
  * in a floor asking whether a test group verified anything: `comparisons` also
  * counts server_verify_lookback_parity, which compares no number. */
 int server_verify_value_comparisons(void);
+int server_verify_failures(void);
 
 /* Verify a C function call against all active servers.
  *

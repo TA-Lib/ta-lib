@@ -5,7 +5,6 @@ import { MAType, MATypes } from '../../enums.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, requireReal, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { MaStream, maOpenAndFillInternal, maStepTarget } from '../stream/ma.ts';
@@ -93,9 +92,30 @@ export class BbwStream {
     if (left <= 0 || !finite(real)) {
       return +bbwUpdateEvent(this, real);
     }
-    bbwStepImpl(this, real);
+    const win = this.sub1;
+    const tap = this.tap;
+    const cur_tempBuffer = tap !== null ? smaStepTape(tap, win.x_inReal, win.i, win.xMask, real) : this.sub0.step(real);
+    let cur_outReal = win.step(real);
+    if (tap !== null && tap.left < 0) {
+      bbwWindowEvent(tap, win);
+    }
+    const optInNbDevUp = this.optInNbDevUp;
+    if (optInNbDevUp === this.optInNbDevDn) {
+      const tempReal = Math.sqrt(cur_outReal) * optInNbDevUp;
+      cur_outReal = (cur_tempBuffer + tempReal - (cur_tempBuffer - tempReal)) / cur_tempBuffer * 100.0;
+      if (cur_tempBuffer === 0.0) {
+        cur_outReal = 0.0;
+      }
+    } else {
+      const deviation = Math.sqrt(cur_outReal);
+      cur_outReal = (cur_tempBuffer + deviation * optInNbDevUp - (cur_tempBuffer - deviation * this.optInNbDevDn)) / cur_tempBuffer * 100.0;
+      if (cur_tempBuffer === 0.0) {
+        cur_outReal = 0.0;
+      }
+    }
+    this.cur_outReal = cur_outReal;
     this.left = (left - 1) | 0;
-    return this.cur_outReal;
+    return cur_outReal;
   }
 
   /**
@@ -139,7 +159,7 @@ export class BbwStream {
     } else {
       middle = cur_tempBuffer;
       deviation = Math.sqrt(cur_outReal);
-      upper = fma(deviation, sp.optInNbDevUp, middle);
+      upper = middle + deviation * sp.optInNbDevUp;
       lower = middle - deviation * sp.optInNbDevDn;
       cur_outReal = (upper - lower) / middle * 100.0;
       if (middle === 0.0) {
@@ -211,7 +231,7 @@ function bbwStepImpl(sp: BbwStream, inReal: number): void {
     }
   } else {
     const deviation = Math.sqrt(cur_outReal);
-    cur_outReal = (fma(deviation, optInNbDevUp, cur_tempBuffer) - (cur_tempBuffer - deviation * sp.optInNbDevDn)) / cur_tempBuffer * 100.0;
+    cur_outReal = (cur_tempBuffer + deviation * optInNbDevUp - (cur_tempBuffer - deviation * sp.optInNbDevDn)) / cur_tempBuffer * 100.0;
     if (cur_tempBuffer === 0.0) {
       cur_outReal = 0.0;
     }
@@ -305,7 +325,7 @@ function bbwOpenImpl(
     for (i = 0; i < outNBElement.value; i += 1) {
       middle = tempBuffer[i + offset];
       deviation = Math.sqrt(sc_outReal[i]);
-      upper = fma(deviation, optInNbDevUp, middle);
+      upper = middle + deviation * optInNbDevUp;
       lower = middle - deviation * optInNbDevDn;
       sc_outReal[i] = (upper - lower) / middle * 100.0;
       if (middle === 0.0) {

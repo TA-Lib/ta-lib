@@ -112,6 +112,7 @@ impl Core {
     ) -> RetCode {
         self.dema_impl_scalar(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal)
     }
+    #[cfg(not(ta_lib_npm))]
     #[inline(always)]
     fn dema_impl_scalar(
         &self,
@@ -288,6 +289,241 @@ impl Core {
         *outNBElement = outIdx;
         return RetCode::Success;
     }
+    #[cfg(ta_lib_npm)]
+    #[inline(always)]
+    fn dema_impl_scalar(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 30;
+        } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.dema_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inReal.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut prevEMA1: f64 = 0.0_f64;
+        let mut prevEMA2: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut optInK_1: f64 = 0.0_f64;
+        let mut emaBeta: f64 = 0.0_f64;
+        let mut i: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut lookbackEMA: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut prevEMA1New: f64 = 0.0_f64;
+        let mut prevEMA1Held: f64 = 0.0_f64;
+        let mut prevEMA1Back: f64 = 0.0_f64;
+        let mut prevEMA1In: f64 = 0.0_f64;
+        let mut emaBeta2: f64 = 0.0_f64;
+        let mut emaBetaNowK: f64 = 0.0_f64;
+        let mut emaBetaBackK: f64 = 0.0_f64;
+        let mut prevEMA2New: f64 = 0.0_f64;
+        let mut prevEMA2Held: f64 = 0.0_f64;
+        let mut prevEMA2Back: f64 = 0.0_f64;
+        // For an explanation of this function, please read
+        //
+        // Stocks & Commodities V. 12:1 (11-19):
+        //   Smoothing Data With Faster Moving Averages
+        // Stocks & Commodities V. 12:2 (72-80):
+        //   Smoothing Data With Less Lag
+        //
+        // Both magazine articles written by Patrick G. Mulloy
+        //
+        // Essentially, a DEMA of time serie 't' is:
+        //   EMA2 = EMA(EMA(t,period),period)
+        //   DEMA = 2*EMA(t,period)- EMA2
+        //
+        // DEMA offers a moving average with less lags then the
+        // traditional EMA.
+        //
+        // Do not confuse a DEMA with the EMA2. Both are called
+        // "Double EMA" in the litterature, but EMA2 is a simple
+        // EMA of an EMA, while DEMA is a compostie of a single
+        // EMA with EMA2.
+        //
+        // TEMA is very similar (and from the same author).
+        // Will change only on success.
+        *outNBElement = 0;
+        *outBegIdx = 0;
+        // Adjust startIdx to account for the lookback period.
+        lookbackEMA = self.ema_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        lookbackTotal = lookbackEMA * 2;
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        // Make sure there is still something to evaluate.
+        if startIdx > endIdx {
+            return RetCode::Success;
+        }
+        let inReal = &inReal[..=endIdx];
+        // No smoothing at period of 1: the output is a copy of the input
+        // (same convention as TA_MA for every MAType). Explicit and separate
+        // from TA_EMA's own copy because the two EMA below are inlined here,
+        // not delegated -- at period 1 they run at a k of 1.0 and a beta of
+        // 0.0, which does not keep the sign of a -0.0 input. The unstable
+        // period still delays the first output, and at twice EMA's rate: TA_MA
+        // reports lookback 0 at period 1, so the two disagree on alignment when
+        // it is non-zero.
+        if optInTimePeriod == 1 {
+            *outBegIdx = startIdx;
+            outIdx = 0;
+            today = startIdx;
+            while today <= endIdx {
+                outReal[outIdx] = inReal[{ let _v = today; today += 1; _v }] as f64;
+                outIdx += 1;
+            }
+            *outNBElement = outIdx;
+            return RetCode::Success;
+        }
+        // Both EMA are computed in a single lockstep pass: each new
+        // EMA1 value is immediately fed into EMA2. No temporary
+        // buffers are needed.
+        //
+        // The arithmetic order below is the bit-exactness contract
+        // (do not reorder or fuse operations):
+        //  - EMA recursion: k*x + beta*prev. Each pair must sum to
+        //    exactly 1.0, or a flat input drifts off its level.
+        //  - Each EMA's default seed is the sum of its first 'period'
+        //    inputs, accumulated from 0.0 in input order (0.0+x is
+        //    not x for x=-0.0), divided by the period.
+        //
+        // In-place (inReal == outReal) is supported: outReal[outIdx]
+        // is written only after inReal[startIdx+outIdx] was read.
+        emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
+        optInK_1 = 1.0 - emaBeta;
+        if emaBeta < 0.5 {
+            guard_arm!();
+            emaBeta = 1.0 - (optInK_1 as f64);
+        }
+        emaBeta2 = emaBeta * emaBeta;
+        emaBetaBackK = 1.0 - emaBeta2;
+        emaBetaNowK = settled!(emaBetaBackK / (1.0 + emaBeta));
+        emaBetaBackK = emaBetaBackK - emaBetaNowK;
+        // The first-bar seed does not move with startIdx: EMA1 starts on
+        // inReal[0], EMA2 on the first EMA1 value of the call.
+        if self.ema_variation == EMAVariation::FirstBarSeed {
+            prevEMA1 = inReal[0];
+            prevEMA1Held = emaBeta * prevEMA1;
+            prevEMA1Back = 0.0;
+            today = 1;
+            while today <= startIdx - lookbackEMA {
+                prevEMA1In = inReal[{ let _v = today; today += 1; _v }];
+                prevEMA1New = fmadd!(emaBetaNowK, prevEMA1In, prevEMA1Held);
+                prevEMA1Held = emaBetaBackK * prevEMA1In;
+                prevEMA1New = fmadd!(emaBeta2, prevEMA1Back, prevEMA1New);
+                prevEMA1Back = prevEMA1;
+                prevEMA1 = prevEMA1New;
+            }
+            prevEMA2 = prevEMA1;
+            prevEMA2Held = emaBeta * prevEMA2;
+            prevEMA2Back = 0.0;
+        } else {
+            // Seed EMA1 with a simple average of the first
+            // 'period' price bars.
+            today = startIdx - lookbackTotal;
+            i = optInTimePeriod as usize;
+            tempReal = 0.0;
+            while { let _v = i; i = i.wrapping_sub(1); _v } > 0 {
+                tempReal += inReal[{ let _v = today; today += 1; _v }];
+            }
+            prevEMA1 = tempReal / (optInTimePeriod as f64);
+            prevEMA1Held = emaBeta * prevEMA1;
+            prevEMA1Back = 0.0;
+            // Advance EMA1 alone through its unstable period, up to
+            // the bar where EMA2 seeding begins.
+            while today <= startIdx - lookbackEMA {
+                prevEMA1In = inReal[{ let _v = today; today += 1; _v }];
+                prevEMA1New = fmadd!(emaBetaNowK, prevEMA1In, prevEMA1Held);
+                prevEMA1Held = emaBetaBackK * prevEMA1In;
+                prevEMA1New = fmadd!(emaBeta2, prevEMA1Back, prevEMA1New);
+                prevEMA1Back = prevEMA1;
+                prevEMA1 = prevEMA1New;
+            }
+            // Seed EMA2 with a simple average of the first 'period'
+            // EMA1 values, accumulated as EMA1 produces them.
+            tempReal = 0.0;
+            tempReal += prevEMA1;
+            i = (optInTimePeriod - 1) as usize;
+            if i > 0 {
+                let _wn: usize = i;
+                let _w0 = &inReal[today..][.._wn];
+                for _wk in 0.._wn {
+                    prevEMA1In = _w0[_wk];
+                    today += 1;
+                    prevEMA1New = fmadd!(emaBetaNowK, prevEMA1In, prevEMA1Held);
+                    prevEMA1Held = emaBetaBackK * prevEMA1In;
+                    prevEMA1New = fmadd!(emaBeta2, prevEMA1Back, prevEMA1New);
+                    prevEMA1Back = prevEMA1;
+                    prevEMA1 = prevEMA1New;
+                    tempReal += prevEMA1;
+                }
+            }
+            prevEMA2 = tempReal / (optInTimePeriod as f64);
+            prevEMA2Held = emaBeta * prevEMA2;
+            prevEMA2Back = 0.0;
+        }
+        // Advance both EMA in lockstep through the unstable period
+        // of EMA2, up to the first output bar.
+        while today <= startIdx {
+            prevEMA1In = inReal[{ let _v = today; today += 1; _v }];
+            prevEMA1New = fmadd!(emaBetaNowK, prevEMA1In, prevEMA1Held);
+            prevEMA1Held = emaBetaBackK * prevEMA1In;
+            prevEMA1New = fmadd!(emaBeta2, prevEMA1Back, prevEMA1New);
+            prevEMA1Back = prevEMA1;
+            prevEMA1 = prevEMA1New;
+            prevEMA2New = fmadd!(emaBetaNowK, prevEMA1, prevEMA2Held);
+            prevEMA2Held = emaBetaBackK * prevEMA1;
+            prevEMA2New = fmadd!(emaBeta2, prevEMA2Back, prevEMA2New);
+            prevEMA2Back = prevEMA2;
+            prevEMA2 = prevEMA2New;
+        }
+        // Stable zone: keep advancing both EMA in lockstep and
+        // write the DEMA into the output.
+        outReal[0] = 2.0 * prevEMA1 - prevEMA2;
+        outIdx = 1;
+        if today <= endIdx {
+            let _wn: usize = endIdx - today + 1;
+            let _w0 = &inReal[today..][.._wn];
+            let _w1 = &mut outReal[outIdx..][.._wn];
+            for _wk in 0.._wn {
+                prevEMA1In = _w0[_wk];
+                prevEMA1New = fmadd!(emaBetaNowK, prevEMA1In, prevEMA1Held);
+                prevEMA1Held = emaBetaBackK * prevEMA1In;
+                prevEMA1New = fmadd!(emaBeta2, prevEMA1Back, prevEMA1New);
+                prevEMA1Back = prevEMA1;
+                prevEMA1 = prevEMA1New;
+                prevEMA2New = fmadd!(emaBetaNowK, prevEMA1, prevEMA2Held);
+                prevEMA2Held = emaBetaBackK * prevEMA1;
+                prevEMA2New = fmadd!(emaBeta2, prevEMA2Back, prevEMA2New);
+                prevEMA2Back = prevEMA2;
+                prevEMA2 = prevEMA2New;
+                _w1[_wk] = 2.0 * prevEMA1 - prevEMA2;
+                outIdx += 1;
+            }
+        }
+        // Succeed. Indicate where the output starts relative to
+        // the caller input.
+        *outBegIdx = startIdx;
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
     /// Double Exponential Moving Average: an EMA combined with an EMA-of-EMA to reduce lag versus a
     /// plain EMA. Overlap Studies overlay on price.
     ///
@@ -390,7 +626,6 @@ impl Core {
             e => Err(e),
         }
     }
-
 }
 /**** Streaming API *****/
 

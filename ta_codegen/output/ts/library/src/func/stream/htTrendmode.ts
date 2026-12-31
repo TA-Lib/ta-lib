@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, overlaps, requireArgument, requireHistory, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { htTrendmodeLookbackPositional, htTrendmodeOptionsOf } from '../shared/htTrendmode.ts';
@@ -225,8 +224,6 @@ export class HtTrendmodeStream {
     let DCPhase = sp.DCPhase;
     const I1ForEvenPrev3 = sp.I1ForEvenPrev3;
     const I1ForOddPrev3 = sp.I1ForOddPrev3;
-    const Im = sp.Im;
-    const Re = sp.Re;
     let daysInTrend = sp.daysInTrend;
     const hilbertIdx = sp.hilbertIdx;
     const leadSine = sp.leadSine;
@@ -242,24 +239,8 @@ export class HtTrendmodeStream {
     let prev_jQ_Even = sp.prev_jQ_Even;
     let prev_jQ_Odd = sp.prev_jQ_Odd;
     const sine = sp.sine;
-    const smoothPeriod = sp.smoothPeriod;
     const pkSlot0 = sp.winPos_j + sp.winCap_j;
-    const _p = 0.075 * period;
-    const _t = 134217729 * 0.075;
-    const _ah = _t - (_t - 0.075);
-    const _al = 0.075 - _ah;
-    const _t2 = 134217729 * period;
-    const _bh = _t2 - (_t2 - period);
-    const _bl = period - _bh;
-    const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
-    const _th = 0.54 + _p;
-    const _z = _th - 0.54;
-    const _tl = 0.54 - (_th - _z) + (_p - _z);
-    const _v = _tl + _pl;
-    const _v2 = _v + _v;
-    const term = 2 ** -1000;
-    const _n = _p * _p > term;
-    const adjustedPrevPeriod = _n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || false || period === 0 ? _th : +fmaSlow(0.075, period, 0.54, _th, _tl, _pl);
+    const adjustedPrevPeriod = 0.075 * period + 0.54;
     const smoothedValue = (sp.periodWMASum + real * 4.0) * 0.1;
     const pkSlot1 = sp.smoothPrice_Idx;
     let Q2 = 0;
@@ -295,37 +276,8 @@ export class HtTrendmodeStream {
       prev_jQ_Even = b * sp.prev_jQ_input_Even;
       jQ += prev_jQ_Even;
       jQ *= adjustedPrevPeriod;
-      const _b: number = Q1 + jI;
-      const _c: number = 0.8 * prevQ2;
-      const _p2 = 0.2 * _b;
-      const _t3 = 134217729 * 0.2;
-      const _ah2 = _t3 - (_t3 - 0.2);
-      const _al2 = 0.2 - _ah2;
-      const _t4 = 134217729 * _b;
-      const _bh2 = _t4 - (_t4 - _b);
-      const _bl2 = _b - _bh2;
-      const _pl2 = _ah2 * _bh2 - _p2 + _ah2 * _bl2 + _al2 * _bh2 + _al2 * _bl2;
-      const _th2 = _c + _p2;
-      const _z2 = _th2 - _c;
-      const _tl2 = _c - (_th2 - _z2) + (_p2 - _z2);
-      const _v3 = _tl2 + _pl2;
-      const _v2_2 = _v3 + _v3;
-      const _n2 = _p2 * _p2 > term;
-      Q2 = _n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || false || _b === 0 ? _th2 : +fmaSlow(0.2, _b, _c, _th2, _tl2, _pl2);
-      const _b2: number = I1ForEvenPrev3 - jQ;
-      const _c2: number = 0.8 * prevI2;
-      const _p3 = 0.2 * _b2;
-      const _t5 = 134217729 * _b2;
-      const _bh3 = _t5 - (_t5 - _b2);
-      const _bl3 = _b2 - _bh3;
-      const _pl3 = _ah2 * _bh3 - _p3 + _ah2 * _bl3 + _al2 * _bh3 + _al2 * _bl3;
-      const _th3 = _c2 + _p3;
-      const _z3 = _th3 - _c2;
-      const _tl3 = _c2 - (_th3 - _z3) + (_p3 - _z3);
-      const _v4 = _tl3 + _pl3;
-      const _v2_3 = _v4 + _v4;
-      const _n3 = _p3 * _p3 > term;
-      I2 = _n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || false || _b2 === 0 ? _th3 : +fmaSlow(0.2, _b2, _c2, _th3, _tl3, _pl3);
+      Q2 = 0.2 * (Q1 + jI) + 0.8 * prevQ2;
+      I2 = 0.2 * (I1ForEvenPrev3 - jQ) + 0.8 * prevI2;
     } else {
       const a2 = sp.a;
       let hilbertTempReal = a2 * smoothedValue;
@@ -357,85 +309,14 @@ export class HtTrendmodeStream {
       prev_jQ_Odd = b2 * sp.prev_jQ_input_Odd;
       jQ += prev_jQ_Odd;
       jQ *= adjustedPrevPeriod;
-      const _b3: number = Q1 + jI;
-      const _c3: number = 0.8 * prevQ2;
-      const _p4 = 0.2 * _b3;
-      const _t6 = 134217729 * 0.2;
-      const _ah3 = _t6 - (_t6 - 0.2);
-      const _al3 = 0.2 - _ah3;
-      const _t7 = 134217729 * _b3;
-      const _bh4 = _t7 - (_t7 - _b3);
-      const _bl4 = _b3 - _bh4;
-      const _pl4 = _ah3 * _bh4 - _p4 + _ah3 * _bl4 + _al3 * _bh4 + _al3 * _bl4;
-      const _th4 = _c3 + _p4;
-      const _z4 = _th4 - _c3;
-      const _tl4 = _c3 - (_th4 - _z4) + (_p4 - _z4);
-      const _v5 = _tl4 + _pl4;
-      const _v2_4 = _v5 + _v5;
-      const _n4 = _p4 * _p4 > term;
-      Q2 = _n4 && _pl4 === 0 ? _th4 : _n4 && Math.abs(_th4 + _v2_4 - _th4 - _v2_4) > 0 ? _th4 + _v5 : (_n4 && _v5 === 0) || false || _b3 === 0 ? _th4 : +fmaSlow(0.2, _b3, _c3, _th4, _tl4, _pl4);
-      const _b4: number = I1ForOddPrev3 - jQ;
-      const _c4: number = 0.8 * prevI2;
-      const _p5 = 0.2 * _b4;
-      const _t8 = 134217729 * _b4;
-      const _bh5 = _t8 - (_t8 - _b4);
-      const _bl5 = _b4 - _bh5;
-      const _pl5 = _ah3 * _bh5 - _p5 + _ah3 * _bl5 + _al3 * _bh5 + _al3 * _bl5;
-      const _th5 = _c4 + _p5;
-      const _z5 = _th5 - _c4;
-      const _tl5 = _c4 - (_th5 - _z5) + (_p5 - _z5);
-      const _v6 = _tl5 + _pl5;
-      const _v2_5 = _v6 + _v6;
-      const _n5 = _p5 * _p5 > term;
-      I2 = _n5 && _pl5 === 0 ? _th5 : _n5 && Math.abs(_th5 + _v2_5 - _th5 - _v2_5) > 0 ? _th5 + _v6 : (_n5 && _v6 === 0) || false || _b4 === 0 ? _th5 : +fmaSlow(0.2, _b4, _c4, _th5, _tl5, _pl5);
+      Q2 = 0.2 * (Q1 + jI) + 0.8 * prevQ2;
+      I2 = 0.2 * (I1ForOddPrev3 - jQ) + 0.8 * prevI2;
     }
-    const _c5: number = Q2 * prevQ2;
-    const _p6 = I2 * prevI2;
-    const _t9 = 134217729 * I2;
-    const _ah4 = _t9 - (_t9 - I2);
-    const _al4 = I2 - _ah4;
-    const _t10 = 134217729 * prevI2;
-    const _bh6 = _t10 - (_t10 - prevI2);
-    const _bl6 = prevI2 - _bh6;
-    const _pl6 = _ah4 * _bh6 - _p6 + _ah4 * _bl6 + _al4 * _bh6 + _al4 * _bl6;
-    const _th6 = _c5 + _p6;
-    const _z6 = _th6 - _c5;
-    const _tl6 = _c5 - (_th6 - _z6) + (_p6 - _z6);
-    const _v7 = _tl6 + _pl6;
-    const _v2_6 = _v7 + _v7;
-    const _n6 = _p6 * _p6 > term;
-    const _c6: number = 0.2 * (_n6 && _pl6 === 0 ? _th6 : _n6 && Math.abs(_th6 + _v2_6 - _th6 - _v2_6) > 0 ? _th6 + _v7 : (_n6 && _v7 === 0) || I2 === 0 || prevI2 === 0 ? _th6 : +fmaSlow(I2, prevI2, _c5, _th6, _tl6, _pl6));
-    const _p7 = 0.8 * Re;
-    const _t11 = 134217729 * 0.8;
-    const _ah5 = _t11 - (_t11 - 0.8);
-    const _al5 = 0.8 - _ah5;
-    const _t12 = 134217729 * Re;
-    const _bh7 = _t12 - (_t12 - Re);
-    const _bl7 = Re - _bh7;
-    const _pl7 = _ah5 * _bh7 - _p7 + _ah5 * _bl7 + _al5 * _bh7 + _al5 * _bl7;
-    const _th7 = _c6 + _p7;
-    const _z7 = _th7 - _c6;
-    const _tl7 = _c6 - (_th7 - _z7) + (_p7 - _z7);
-    const _v8 = _tl7 + _pl7;
-    const _v2_7 = _v8 + _v8;
-    const _n7 = _p7 * _p7 > term;
-    const Re2 = _n7 && _pl7 === 0 ? _th7 : _n7 && Math.abs(_th7 + _v2_7 - _th7 - _v2_7) > 0 ? _th7 + _v8 : (_n7 && _v8 === 0) || false || Re === 0 ? _th7 : +fmaSlow(0.8, Re, _c6, _th7, _tl7, _pl7);
-    const _c7: number = 0.2 * (I2 * prevQ2 - Q2 * prevI2);
-    const _p8 = 0.8 * Im;
-    const _t13 = 134217729 * Im;
-    const _bh8 = _t13 - (_t13 - Im);
-    const _bl8 = Im - _bh8;
-    const _pl8 = _ah5 * _bh8 - _p8 + _ah5 * _bl8 + _al5 * _bh8 + _al5 * _bl8;
-    const _th8 = _c7 + _p8;
-    const _z8 = _th8 - _c7;
-    const _tl8 = _c7 - (_th8 - _z8) + (_p8 - _z8);
-    const _v9 = _tl8 + _pl8;
-    const _v2_8 = _v9 + _v9;
-    const _n8 = _p8 * _p8 > term;
-    const Im2 = _n8 && _pl8 === 0 ? _th8 : _n8 && Math.abs(_th8 + _v2_8 - _th8 - _v2_8) > 0 ? _th8 + _v9 : (_n8 && _v9 === 0) || false || Im === 0 ? _th8 : +fmaSlow(0.8, Im, _c7, _th8, _tl8, _pl8);
+    const Re = 0.2 * (I2 * prevI2 + Q2 * prevQ2) + 0.8 * sp.Re;
+    const Im = 0.2 * (I2 * prevQ2 - Q2 * prevI2) + 0.8 * sp.Im;
     let tempReal = period;
-    if (Im2 !== 0.0 && Re2 !== 0.0) {
-      period = 360.0 / (Math.atan(Im2 / Re2) * sp.rad2Deg);
+    if (Im !== 0.0 && Re !== 0.0) {
+      period = 360.0 / (Math.atan(Im / Re) * sp.rad2Deg);
     }
     const tempReal2 = 1.5 * tempReal;
     if (period > tempReal2) {
@@ -450,40 +331,9 @@ export class HtTrendmodeStream {
     } else if (period > 50) {
       period = 50;
     }
-    const _c8: number = 0.8 * tempReal;
-    const _p9 = 0.2 * period;
-    const _t14 = 134217729 * 0.2;
-    const _ah6 = _t14 - (_t14 - 0.2);
-    const _al6 = 0.2 - _ah6;
-    const _t15 = 134217729 * period;
-    const _bh9 = _t15 - (_t15 - period);
-    const _bl9 = period - _bh9;
-    const _pl9 = _ah6 * _bh9 - _p9 + _ah6 * _bl9 + _al6 * _bh9 + _al6 * _bl9;
-    const _th9 = _c8 + _p9;
-    const _z9 = _th9 - _c8;
-    const _tl9 = _c8 - (_th9 - _z9) + (_p9 - _z9);
-    const _v10 = _tl9 + _pl9;
-    const _v2_9 = _v10 + _v10;
-    const _n9 = _p9 * _p9 > term;
-    const period2 = _n9 && _pl9 === 0 ? _th9 : _n9 && Math.abs(_th9 + _v2_9 - _th9 - _v2_9) > 0 ? _th9 + _v10 : (_n9 && _v10 === 0) || false || period === 0 ? _th9 : +fmaSlow(0.2, period, _c8, _th9, _tl9, _pl9);
-    const _c9: number = 0.33 * period2;
-    const _p10 = 0.67 * smoothPeriod;
-    const _t16 = 134217729 * 0.67;
-    const _ah7 = _t16 - (_t16 - 0.67);
-    const _al7 = 0.67 - _ah7;
-    const _t17 = 134217729 * smoothPeriod;
-    const _bh10 = _t17 - (_t17 - smoothPeriod);
-    const _bl10 = smoothPeriod - _bh10;
-    const _pl10 = _ah7 * _bh10 - _p10 + _ah7 * _bl10 + _al7 * _bh10 + _al7 * _bl10;
-    const _th10 = _c9 + _p10;
-    const _z10 = _th10 - _c9;
-    const _tl10 = _c9 - (_th10 - _z10) + (_p10 - _z10);
-    const _v11 = _tl10 + _pl10;
-    const _v2_10 = _v11 + _v11;
-    const _n10 = _p10 * _p10 > term;
-    const smoothPeriod2 = _n10 && _pl10 === 0 ? _th10 : _n10 && Math.abs(_th10 + _v2_10 - _th10 - _v2_10) > 0 ? _th10 + _v11 : (_n10 && _v11 === 0) || false || smoothPeriod === 0 ? _th10 : +fmaSlow(0.67, smoothPeriod, _c9, _th10, _tl10, _pl10);
+    const smoothPeriod = 0.33 * (0.2 * period + 0.8 * tempReal) + 0.67 * sp.smoothPeriod;
     const prevDCPhase = DCPhase;
-    const DCPeriod = smoothPeriod2 + 0.5;
+    const DCPeriod = smoothPeriod + 0.5;
     let DCPeriodInt = 0;
     if (DCPeriod >= 0.0) {
       DCPeriodInt = DCPeriod | 0;
@@ -527,7 +377,7 @@ export class HtTrendmodeStream {
         DCPhase += 90.0;
       }
     }
-    let DCPhase2 = DCPhase + 90.0 + 360.0 / smoothPeriod2;
+    let DCPhase2 = DCPhase + 90.0 + 360.0 / smoothPeriod;
     if (imagPart < 0.0) {
       DCPhase2 += 180.0;
     }
@@ -545,8 +395,8 @@ export class HtTrendmodeStream {
     let tempReal4 = 0.0;
     let j = 0;
     for (j = 0; j < 50 && j < DCPeriodInt; j += 1) {
-      const term2 = pkSlot0 - j;
-      tempReal4 += term2 !== pkSlot0 ? sp.win_j_inReal[term2] : real;
+      const term = pkSlot0 - j;
+      tempReal4 += term !== pkSlot0 ? sp.win_j_inReal[term] : real;
     }
     if (DCPeriodInt > 0) {
       tempReal4 = tempReal4 / DCPeriodInt;
@@ -557,11 +407,11 @@ export class HtTrendmodeStream {
       daysInTrend = 0;
       trend = 0;
     }
-    if (daysInTrend + 1 < 0.5 * smoothPeriod2) {
+    if (daysInTrend + 1 < 0.5 * smoothPeriod) {
       trend = 0;
     }
     const tempReal5 = DCPhase2 - prevDCPhase;
-    if (smoothPeriod2 !== 0.0 && (tempReal5 > 0.67 * 360.0 / smoothPeriod2 && tempReal5 < 1.5 * 360.0 / smoothPeriod2)) {
+    if (smoothPeriod !== 0.0 && (tempReal5 > 0.67 * 360.0 / smoothPeriod && tempReal5 < 1.5 * 360.0 / smoothPeriod)) {
       trend = 0;
     }
     if (trendline !== 0.0 && abs((smoothedValue - trendline) / trendline) >= 0.015) {
@@ -671,23 +521,7 @@ function htTrendmodeStepImpl(sp: HtTrendmodeStream, inReal: number): void {
   const win_j_inReal = sp.win_j_inReal;
   const term = winPos_j + sp.winCap_j;
   win_j_inReal[term] = inReal;
-  const _b: number = sp.period;
-  const _p = 0.075 * _b;
-  const _t = 134217729 * 0.075;
-  const _ah = _t - (_t - 0.075);
-  const _al = 0.075 - _ah;
-  const _t2 = 134217729 * _b;
-  const _bh = _t2 - (_t2 - _b);
-  const _bl = _b - _bh;
-  const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
-  const _th = 0.54 + _p;
-  const _z = _th - 0.54;
-  const _tl = 0.54 - (_th - _z) + (_p - _z);
-  const _v = _tl + _pl;
-  const _v2 = _v + _v;
-  const term2 = 2 ** -1000;
-  const _n = _p * _p > term2;
-  const adjustedPrevPeriod = _n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || false || _b === 0 ? _th : +fmaSlow(0.075, _b, 0.54, _th, _tl, _pl);
+  const adjustedPrevPeriod = 0.075 * sp.period + 0.54;
   const periodWMASub_ = sp.periodWMASub + inReal - sp.trailingWMAValue;
   sp.periodWMASub = periodWMASub_;
   const periodWMASum = sp.periodWMASum + inReal * 4.0;
@@ -754,37 +588,8 @@ function htTrendmodeStepImpl(sp: HtTrendmodeStream, inReal: number): void {
     if (++sp.hilbertIdx === 3) {
       sp.hilbertIdx = 0;
     }
-    const _b2: number = Q1 + jI;
-    const _c: number = 0.8 * sp.prevQ2;
-    const _p2 = 0.2 * _b2;
-    const _t3 = 134217729 * 0.2;
-    const _ah2 = _t3 - (_t3 - 0.2);
-    const _al2 = 0.2 - _ah2;
-    const _t4 = 134217729 * _b2;
-    const _bh2 = _t4 - (_t4 - _b2);
-    const _bl2 = _b2 - _bh2;
-    const _pl2 = _ah2 * _bh2 - _p2 + _ah2 * _bl2 + _al2 * _bh2 + _al2 * _bl2;
-    const _th2 = _c + _p2;
-    const _z2 = _th2 - _c;
-    const _tl2 = _c - (_th2 - _z2) + (_p2 - _z2);
-    const _v3 = _tl2 + _pl2;
-    const _v2_2 = _v3 + _v3;
-    const _n2 = _p2 * _p2 > term2;
-    Q2 = _n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || false || _b2 === 0 ? _th2 : +fmaSlow(0.2, _b2, _c, _th2, _tl2, _pl2);
-    const _b3: number = I1ForEvenPrev3 - jQ;
-    const _c2: number = 0.8 * sp.prevI2;
-    const _p3 = 0.2 * _b3;
-    const _t5 = 134217729 * _b3;
-    const _bh3 = _t5 - (_t5 - _b3);
-    const _bl3 = _b3 - _bh3;
-    const _pl3 = _ah2 * _bh3 - _p3 + _ah2 * _bl3 + _al2 * _bh3 + _al2 * _bl3;
-    const _th3 = _c2 + _p3;
-    const _z3 = _th3 - _c2;
-    const _tl3 = _c2 - (_th3 - _z3) + (_p3 - _z3);
-    const _v4 = _tl3 + _pl3;
-    const _v2_3 = _v4 + _v4;
-    const _n3 = _p3 * _p3 > term2;
-    I2 = _n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || false || _b3 === 0 ? _th3 : +fmaSlow(0.2, _b3, _c2, _th3, _tl3, _pl3);
+    Q2 = 0.2 * (Q1 + jI) + 0.8 * sp.prevQ2;
+    I2 = 0.2 * (I1ForEvenPrev3 - jQ) + 0.8 * sp.prevI2;
     sp.I1ForOddPrev3 = sp.I1ForOddPrev2;
     sp.I1ForOddPrev2 = detrender;
   } else {
@@ -836,100 +641,26 @@ function htTrendmodeStepImpl(sp: HtTrendmodeStream, inReal: number): void {
     jQ += prev_jQ_Odd;
     sp.prev_jQ_input_Odd = Q1;
     jQ *= adjustedPrevPeriod;
-    const _b4: number = Q1 + jI;
-    const _c3: number = 0.8 * sp.prevQ2;
-    const _p4 = 0.2 * _b4;
-    const _t6 = 134217729 * 0.2;
-    const _ah3 = _t6 - (_t6 - 0.2);
-    const _al3 = 0.2 - _ah3;
-    const _t7 = 134217729 * _b4;
-    const _bh4 = _t7 - (_t7 - _b4);
-    const _bl4 = _b4 - _bh4;
-    const _pl4 = _ah3 * _bh4 - _p4 + _ah3 * _bl4 + _al3 * _bh4 + _al3 * _bl4;
-    const _th4 = _c3 + _p4;
-    const _z4 = _th4 - _c3;
-    const _tl4 = _c3 - (_th4 - _z4) + (_p4 - _z4);
-    const _v5 = _tl4 + _pl4;
-    const _v2_4 = _v5 + _v5;
-    const _n4 = _p4 * _p4 > term2;
-    Q2 = _n4 && _pl4 === 0 ? _th4 : _n4 && Math.abs(_th4 + _v2_4 - _th4 - _v2_4) > 0 ? _th4 + _v5 : (_n4 && _v5 === 0) || false || _b4 === 0 ? _th4 : +fmaSlow(0.2, _b4, _c3, _th4, _tl4, _pl4);
-    const _b5: number = I1ForOddPrev3 - jQ;
-    const _c4: number = 0.8 * sp.prevI2;
-    const _p5 = 0.2 * _b5;
-    const _t8 = 134217729 * _b5;
-    const _bh5 = _t8 - (_t8 - _b5);
-    const _bl5 = _b5 - _bh5;
-    const _pl5 = _ah3 * _bh5 - _p5 + _ah3 * _bl5 + _al3 * _bh5 + _al3 * _bl5;
-    const _th5 = _c4 + _p5;
-    const _z5 = _th5 - _c4;
-    const _tl5 = _c4 - (_th5 - _z5) + (_p5 - _z5);
-    const _v6 = _tl5 + _pl5;
-    const _v2_5 = _v6 + _v6;
-    const _n5 = _p5 * _p5 > term2;
-    I2 = _n5 && _pl5 === 0 ? _th5 : _n5 && Math.abs(_th5 + _v2_5 - _th5 - _v2_5) > 0 ? _th5 + _v6 : (_n5 && _v6 === 0) || false || _b5 === 0 ? _th5 : +fmaSlow(0.2, _b5, _c4, _th5, _tl5, _pl5);
+    Q2 = 0.2 * (Q1 + jI) + 0.8 * sp.prevQ2;
+    I2 = 0.2 * (I1ForOddPrev3 - jQ) + 0.8 * sp.prevI2;
     sp.I1ForEvenPrev3 = sp.I1ForEvenPrev2;
     sp.I1ForEvenPrev2 = detrender;
   }
-  const _b6: number = sp.prevI2;
-  const _c5: number = Q2 * sp.prevQ2;
-  const _p6 = I2 * _b6;
-  const _t9 = 134217729 * I2;
-  const _ah4 = _t9 - (_t9 - I2);
-  const _al4 = I2 - _ah4;
-  const _t10 = 134217729 * _b6;
-  const _bh6 = _t10 - (_t10 - _b6);
-  const _bl6 = _b6 - _bh6;
-  const _pl6 = _ah4 * _bh6 - _p6 + _ah4 * _bl6 + _al4 * _bh6 + _al4 * _bl6;
-  const _th6 = _c5 + _p6;
-  const _z6 = _th6 - _c5;
-  const _tl6 = _c5 - (_th6 - _z6) + (_p6 - _z6);
-  const _v7 = _tl6 + _pl6;
-  const _v2_6 = _v7 + _v7;
-  const _n6 = _p6 * _p6 > term2;
-  const _fma15 = _n6 && _pl6 === 0 ? _th6 : _n6 && Math.abs(_th6 + _v2_6 - _th6 - _v2_6) > 0 ? _th6 + _v7 : (_n6 && _v7 === 0) || I2 === 0 || _b6 === 0 ? _th6 : +fmaSlow(I2, _b6, _c5, _th6, _tl6, _pl6);
-  const _b7: number = sp.Re;
-  const _c6: number = 0.2 * _fma15;
-  const _p7 = 0.8 * _b7;
-  const _t11 = 134217729 * 0.8;
-  const _ah5 = _t11 - (_t11 - 0.8);
-  const _al5 = 0.8 - _ah5;
-  const _t12 = 134217729 * _b7;
-  const _bh7 = _t12 - (_t12 - _b7);
-  const _bl7 = _b7 - _bh7;
-  const _pl7 = _ah5 * _bh7 - _p7 + _ah5 * _bl7 + _al5 * _bh7 + _al5 * _bl7;
-  const _th7 = _c6 + _p7;
-  const _z7 = _th7 - _c6;
-  const _tl7 = _c6 - (_th7 - _z7) + (_p7 - _z7);
-  const _v8 = _tl7 + _pl7;
-  const _v2_7 = _v8 + _v8;
-  const _n7 = _p7 * _p7 > term2;
-  const Re = _n7 && _pl7 === 0 ? _th7 : _n7 && Math.abs(_th7 + _v2_7 - _th7 - _v2_7) > 0 ? _th7 + _v8 : (_n7 && _v8 === 0) || false || _b7 === 0 ? _th7 : +fmaSlow(0.8, _b7, _c6, _th7, _tl7, _pl7);
+  const Re = 0.2 * (I2 * sp.prevI2 + Q2 * sp.prevQ2) + 0.8 * sp.Re;
   sp.Re = Re;
-  const _b8: number = sp.Im;
-  const _c7: number = 0.2 * (I2 * sp.prevQ2 - Q2 * _b6);
-  const _p8 = 0.8 * _b8;
-  const _t13 = 134217729 * _b8;
-  const _bh8 = _t13 - (_t13 - _b8);
-  const _bl8 = _b8 - _bh8;
-  const _pl8 = _ah5 * _bh8 - _p8 + _ah5 * _bl8 + _al5 * _bh8 + _al5 * _bl8;
-  const _th8 = _c7 + _p8;
-  const _z8 = _th8 - _c7;
-  const _tl8 = _c7 - (_th8 - _z8) + (_p8 - _z8);
-  const _v9 = _tl8 + _pl8;
-  const _v2_8 = _v9 + _v9;
-  const _n8 = _p8 * _p8 > term2;
-  const Im = _n8 && _pl8 === 0 ? _th8 : _n8 && Math.abs(_th8 + _v2_8 - _th8 - _v2_8) > 0 ? _th8 + _v9 : (_n8 && _v9 === 0) || false || _b8 === 0 ? _th8 : +fmaSlow(0.8, _b8, _c7, _th8, _tl8, _pl8);
+  const Im = 0.2 * (I2 * sp.prevQ2 - Q2 * sp.prevI2) + 0.8 * sp.Im;
   sp.Im = Im;
   sp.prevQ2 = Q2;
   sp.prevI2 = I2;
+  let tempReal = sp.period;
   if (Im !== 0.0 && Re !== 0.0) {
     sp.period = 360.0 / (Math.atan(Im / Re) * sp.rad2Deg);
   }
-  const tempReal2 = 1.5 * _b;
+  const tempReal2 = 1.5 * tempReal;
   if (sp.period > tempReal2) {
     sp.period = tempReal2;
   }
-  let tempReal2_2 = 0.67 * _b;
+  let tempReal2_2 = 0.67 * tempReal;
   if (sp.period < tempReal2_2) {
     sp.period = tempReal2_2;
   }
@@ -938,41 +669,9 @@ function htTrendmodeStepImpl(sp: HtTrendmodeStream, inReal: number): void {
   } else if (sp.period > 50) {
     sp.period = 50;
   }
-  const _b9: number = sp.period;
-  const _c8: number = 0.8 * _b;
-  const _p9 = 0.2 * _b9;
-  const _t14 = 134217729 * 0.2;
-  const _ah6 = _t14 - (_t14 - 0.2);
-  const _al6 = 0.2 - _ah6;
-  const _t15 = 134217729 * _b9;
-  const _bh9 = _t15 - (_t15 - _b9);
-  const _bl9 = _b9 - _bh9;
-  const _pl9 = _ah6 * _bh9 - _p9 + _ah6 * _bl9 + _al6 * _bh9 + _al6 * _bl9;
-  const _th9 = _c8 + _p9;
-  const _z9 = _th9 - _c8;
-  const _tl9 = _c8 - (_th9 - _z9) + (_p9 - _z9);
-  const _v10 = _tl9 + _pl9;
-  const _v2_9 = _v10 + _v10;
-  const _n9 = _p9 * _p9 > term2;
-  const period_ = _n9 && _pl9 === 0 ? _th9 : _n9 && Math.abs(_th9 + _v2_9 - _th9 - _v2_9) > 0 ? _th9 + _v10 : (_n9 && _v10 === 0) || false || _b9 === 0 ? _th9 : +fmaSlow(0.2, _b9, _c8, _th9, _tl9, _pl9);
+  const period_ = 0.2 * sp.period + 0.8 * tempReal;
   sp.period = period_;
-  const _b10: number = sp.smoothPeriod;
-  const _c9: number = 0.33 * period_;
-  const _p10 = 0.67 * _b10;
-  const _t16 = 134217729 * 0.67;
-  const _ah7 = _t16 - (_t16 - 0.67);
-  const _al7 = 0.67 - _ah7;
-  const _t17 = 134217729 * _b10;
-  const _bh10 = _t17 - (_t17 - _b10);
-  const _bl10 = _b10 - _bh10;
-  const _pl10 = _ah7 * _bh10 - _p10 + _ah7 * _bl10 + _al7 * _bh10 + _al7 * _bl10;
-  const _th10 = _c9 + _p10;
-  const _z10 = _th10 - _c9;
-  const _tl10 = _c9 - (_th10 - _z10) + (_p10 - _z10);
-  const _v11 = _tl10 + _pl10;
-  const _v2_10 = _v11 + _v11;
-  const _n10 = _p10 * _p10 > term2;
-  const smoothPeriod = _n10 && _pl10 === 0 ? _th10 : _n10 && Math.abs(_th10 + _v2_10 - _th10 - _v2_10) > 0 ? _th10 + _v11 : (_n10 && _v11 === 0) || false || _b10 === 0 ? _th10 : +fmaSlow(0.67, _b10, _c9, _th10, _tl10, _pl10);
+  const smoothPeriod = 0.33 * period_ + 0.67 * sp.smoothPeriod;
   sp.smoothPeriod = smoothPeriod;
   const prevDCPhase = sp.DCPhase;
   const DCPeriod = smoothPeriod + 0.5;
@@ -997,7 +696,7 @@ function htTrendmodeStepImpl(sp: HtTrendmodeStream, inReal: number): void {
     }
   } else {
     for (i = 0; i < DCPeriodInt; i += 1) {
-      const tempReal = i * sp.constDeg2RadBy360 / DCPeriodInt;
+      tempReal = i * sp.constDeg2RadBy360 / DCPeriodInt;
       const sinAngle = Math.sin(tempReal);
       const cosAngle = Math.cos(tempReal);
       sp.rowSin[i] = sinAngle;
@@ -1356,21 +1055,7 @@ function htTrendmodeOpenImpl(
    */
   DCPhase = 0.0;
   while (today <= endIdx) {
-    {
-      const _a: number = 0.075, _b: number = period, _c: number = 0.54;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      adjustedPrevPeriod = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    adjustedPrevPeriod = 0.075 * period + 0.54;
     todayValue = inReal[today];
     periodWMASub += todayValue;
     periodWMASub -= trailingWMAValue;
@@ -1423,36 +1108,8 @@ function htTrendmodeOpenImpl(
       if (++hilbertIdx === 3) {
         hilbertIdx = 0;
       }
-      {
-        const _a: number = 0.2, _b: number = Q1 + jI, _c: number = 0.8 * prevQ2;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _n = _p * _p > 2 ** -1000;
-        Q2 = _n && _pl === 0 ? _th
-          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      {
-        const _a: number = 0.2, _b: number = I1ForEvenPrev3 - jQ, _c: number = 0.8 * prevI2;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _n = _p * _p > 2 ** -1000;
-        I2 = _n && _pl === 0 ? _th
-          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      Q2 = 0.2 * (Q1 + jI) + 0.8 * prevQ2;
+      I2 = 0.2 * (I1ForEvenPrev3 - jQ) + 0.8 * prevI2;
       /* The variable I1 is the detrender delayed for
        * 3 price bars.
        *
@@ -1499,36 +1156,8 @@ function htTrendmodeOpenImpl(
       jQ += prev_jQ_Odd;
       prev_jQ_input_Odd = Q1;
       jQ *= adjustedPrevPeriod;
-      {
-        const _a: number = 0.2, _b: number = Q1 + jI, _c: number = 0.8 * prevQ2;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _n = _p * _p > 2 ** -1000;
-        Q2 = _n && _pl === 0 ? _th
-          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      {
-        const _a: number = 0.2, _b: number = I1ForOddPrev3 - jQ, _c: number = 0.8 * prevI2;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _n = _p * _p > 2 ** -1000;
-        I2 = _n && _pl === 0 ? _th
-          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      Q2 = 0.2 * (Q1 + jI) + 0.8 * prevQ2;
+      I2 = 0.2 * (I1ForOddPrev3 - jQ) + 0.8 * prevI2;
       /* The varaiable I1 is the detrender delayed for
        * 3 price bars.
        *
@@ -1539,52 +1168,8 @@ function htTrendmodeOpenImpl(
       I1ForEvenPrev2 = detrender;
     }
     /* Adjust the period for next price bar */
-    let _fma25: number;
-    {
-      const _a: number = I2, _b: number = prevI2, _c: number = Q2 * prevQ2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      _fma25 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = 0.8, _b: number = Re, _c: number = 0.2 * _fma25;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      Re = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = 0.8, _b: number = Im, _c: number = 0.2 * (I2 * prevQ2 - Q2 * prevI2);
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      Im = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    Re = 0.2 * (I2 * prevI2 + Q2 * prevQ2) + 0.8 * Re;
+    Im = 0.2 * (I2 * prevQ2 - Q2 * prevI2) + 0.8 * Im;
     prevQ2 = Q2;
     prevI2 = I2;
     tempReal = period;
@@ -1604,36 +1189,8 @@ function htTrendmodeOpenImpl(
     } else if (period > 50) {
       period = 50;
     }
-    {
-      const _a: number = 0.2, _b: number = period, _c: number = 0.8 * tempReal;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      period = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = 0.67, _b: number = smoothPeriod, _c: number = 0.33 * period;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      smoothPeriod = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    period = 0.2 * period + 0.8 * tempReal;
+    smoothPeriod = 0.33 * period + 0.67 * smoothPeriod;
     /* Compute Dominant Cycle Phase */
     prevDCPhase = DCPhase;
     DCPeriod = smoothPeriod + 0.5;

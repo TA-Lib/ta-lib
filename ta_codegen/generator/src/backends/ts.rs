@@ -589,7 +589,6 @@ const RUNTIME_IMPORTS: &[(&str, &str)] = &[
     ("RetCode", "../runtime/errors.ts"),
     ("MInteger", "../runtime/mInteger.ts"),
     ("OutRange", "../runtime/outRange.ts"),
-    ("fma", "../runtime/fma.ts"),
     ("orderStepPick", "../runtime/bits.ts"),
     ("scratchF64", "../runtime/scratch.ts"),
     ("scratchI32", "../runtime/scratch.ts"),
@@ -597,7 +596,6 @@ const RUNTIME_IMPORTS: &[(&str, &str)] = &[
     ("inputSlot", "../runtime/scratch.ts"),
     ("INPUT_LOOP_BARS", "../runtime/scratch.ts"),
     ("returnInput", "../runtime/scratch.ts"),
-    ("fmaSlow", "../runtime/fma.ts"),
     ("candleRange", "../runtime/candle.ts"),
     ("clampedStart", "../runtime/checks.ts"),
     ("failure", "../runtime/checks.ts"),
@@ -799,13 +797,10 @@ pub(crate) struct TsCtx<'a> {
     shared_counter: Option<&'a Cell<usize>>,
     fma: Option<FmaVarSets>,
     fma_ref: Option<&'a FmaVarSets>,
-    fma_inline: Cell<FmaInline>,
     loop_depth: Cell<usize>,
     /// Set for a batch body: its outermost loops may run one counter
     /// ([`TsStmt::windowed`]).
     windows: Cell<bool>,
-    /// Set while a `for` header renders, where a block cannot go.
-    in_for_header: Cell<bool>,
     matype_map: HashMap<String, String>,
     /// The C return type of the function being rendered.
     pub(crate) ret: CType,
@@ -957,7 +952,6 @@ impl<'a> TsCtx<'a> {
         env.seed_decls(body);
         env.seed_candles(&detect_candle_settings(body));
         let fma = fuse.then(|| fma::build_fma_var_sets(body, outputs, &fma::INDEX_PARAM_SEEDS));
-        let fma_inline = fma.as_ref().map_or(FmaInline::Off, |fs| fma_inline_mode(body, fs, FmaInline::InLoops));
         TsCtx {
             svc,
             env,
@@ -968,10 +962,8 @@ impl<'a> TsCtx<'a> {
             shared_counter: None,
             fma,
             fma_ref: None,
-            fma_inline: Cell::new(fma_inline),
             loop_depth: Cell::new(0),
             windows: Cell::new(false),
-            in_for_header: Cell::new(false),
             matype_map: build_matype_map(svc.enums, Lang::Ts),
             ret: CType::Int32,
             pool: None,
@@ -1003,10 +995,8 @@ impl<'a> TsCtx<'a> {
             shared_counter: Some(counter),
             fma: None,
             fma_ref: Some(fma),
-            fma_inline: Cell::new(fma_inline_mode(body, fma, FmaInline::InLoops)),
             loop_depth: Cell::new(0),
             windows: Cell::new(false),
-            in_for_header: Cell::new(false),
             matype_map: build_matype_map(svc.enums, Lang::Ts),
             ret: CType::Int32,
             pool: None,
@@ -1029,88 +1019,11 @@ impl<'a> TsCtx<'a> {
         self
     }
 
-    /// For a frame that runs once per bar as a whole, `body` being all of it:
-    /// a stream step or peek.
-    pub(crate) fn inline_fma_per_bar(&self, body: &[Statement]) {
-        if let Some(fs) = self.fma_sets() {
-            self.fma_inline.set(fma_inline_mode(body, fs, FmaInline::Everywhere));
-        }
-    }
-
-    fn inlines_fma_here(&self) -> bool {
-        !self.in_for_header.get()
-            && match self.fma_inline.get() {
-                FmaInline::Off => false,
-                FmaInline::InLoops => self.loop_depth.get() > 0,
-                FmaInline::Everywhere => true,
-            }
-    }
-
     fn in_loop<T>(&self, f: impl FnOnce() -> T) -> T {
         self.loop_depth.set(self.loop_depth.get() + 1);
         let r = f();
         self.loop_depth.set(self.loop_depth.get() - 1);
         r
-    }
-
-    /// `value` with every fused site it evaluates unconditionally taken out,
-    /// innermost first; `None` when it has none, or when evaluating them ahead
-    /// of the rest of the statement could change what it reads.
-    fn take_fma_sites(&self, target: Option<&Expr>, value: &Expr) -> Option<(Expr, Vec<FmaSite>)> {
-        if !fma::EMIT_FMA || !self.inlines_fma_here() || !reorder_safe(target, value) {
-            return None;
-        }
-        let fs = self.fma_sets()?.view();
-        let mut sites = Vec::new();
-        let rest = self.take_sites(value, &fs, &mut sites);
-        (!sites.is_empty()).then_some((rest, sites))
-    }
-
-    fn take_sites(&self, e: &Expr, fs: &fma::FmaCtx, sites: &mut Vec<FmaSite>) -> Expr {
-        let take = |x: &Expr, sites: &mut Vec<FmaSite>| Box::new(self.take_sites(x, fs, sites));
-        match e {
-            Expr::BinOp(left, op, right) => {
-                if let Some(operands) = fma::fuse_inexact_operands(left, op, right, fs) {
-                    let a = *take(operands.0, sites);
-                    let b = *take(operands.1, sites);
-                    let c = *take(operands.2, sites);
-                    let id = self.counter().get();
-                    self.counter().set(id + 1);
-                    let temp = format!("_fma{id}");
-                    self.env.declare(&temp, CType::Real);
-                    sites.push(FmaSite { temp: temp.clone(), a, b, c });
-                    return Expr::Var(temp);
-                }
-                if matches!(op, BinOp::And | BinOp::Or) {
-                    return e.clone();
-                }
-                let left = take(left, sites);
-                Expr::BinOp(left, op.clone(), take(right, sites))
-            }
-            Expr::ArrayAccess(name, idx) => Expr::ArrayAccess(name.clone(), take(idx, sites)),
-            Expr::Cast(t, inner) => Expr::Cast(t.clone(), take(inner, sites)),
-            Expr::Not(inner) => Expr::Not(take(inner, sites)),
-            Expr::Neg(inner) => Expr::Neg(take(inner, sites)),
-            _ => e.clone(),
-        }
-    }
-
-    /// Each site as a block running `fma`'s fast path; the last stores straight
-    /// into `direct` when one is given.
-    fn fma_blocks(&self, sites: &[FmaSite], direct: Option<&str>, indent: usize) -> String {
-        let pad = " ".repeat(indent);
-        let mut out = String::new();
-        for (i, s) in sites.iter().enumerate() {
-            let dest = match direct {
-                Some(d) if i + 1 == sites.len() => d.to_string(),
-                _ => {
-                    let _ = writeln!(out, "{pad}let {}: number;", s.temp);
-                    s.temp.clone()
-                }
-            };
-            out.push_str(&fma_fast_path_block(&self.num(&s.a), &self.num(&s.b), &self.num(&s.c), &dest, &pad));
-        }
-        out
     }
 
     fn ty(&self, e: &Expr) -> CType {
@@ -1192,160 +1105,6 @@ impl<'a> TsCtx<'a> {
     pub(crate) fn stmt(&self, s: &Statement, indent: usize) -> String {
         TsStmt { c: self }.walk_stmt(s, indent)
     }
-}
-
-/// Where a context renders fused sites as `fma`'s fast path copied in rather
-/// than as calls.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum FmaInline {
-    Off,
-    InLoops,
-    Everywhere,
-}
-
-/// V8 stops inlining calls into one optimized function once their bytecode
-/// totals about 920 bytes: three calls of `fma`. A batch body with this many
-/// fused sites in its loops, or a stream step or peek with this many in all,
-/// gets the fast path copied in, so none is left a call that boxes its
-/// operands and result. Fewer stay calls: the copy makes a step too big for
-/// `update` to inline, a call per bar where V8 would have inlined them all.
-/// An exact product counts as a site though it renders plain: a frame that
-/// switches between copies and calls moves its step and its peek time in
-/// opposite directions.
-const FMA_INLINE_MIN_SITES: usize = 3;
-
-struct FmaSite {
-    temp: String,
-    a: Expr,
-    b: Expr,
-    c: Expr,
-}
-
-/// `mode` when `body` has [`FMA_INLINE_MIN_SITES`] fused sites in the code it
-/// covers: loop bodies for `InLoops`, all of it for `Everywhere`.
-fn fma_inline_mode(body: &[Statement], fs: &FmaVarSets, mode: FmaInline) -> FmaInline {
-    let n = count_fused_sites(body, &fs.view(), mode == FmaInline::Everywhere);
-    if n >= FMA_INLINE_MIN_SITES {
-        mode
-    } else {
-        FmaInline::Off
-    }
-}
-
-fn count_fused_sites(stmts: &[Statement], fs: &fma::FmaCtx, counted: bool) -> usize {
-    let mut n = 0;
-    let mut sites_in = |e: &Expr| {
-        crate::streaming::walk_expr(e, &mut |x| {
-            if let Expr::BinOp(l, op, r) = x {
-                if fma::fuse_operands(l, op, r, fs).is_some() {
-                    n += 1;
-                }
-            }
-        });
-    };
-    let mut nested = 0;
-    for s in stmts {
-        match s {
-            Statement::While { body, .. }
-            | Statement::DoWhile { body, .. }
-            | Statement::For { body, .. }
-            | Statement::ForC { body, .. } => nested += count_fused_sites(body, fs, true),
-            Statement::If { condition, then_body, else_body, .. } => {
-                if counted {
-                    sites_in(condition);
-                }
-                nested += count_fused_sites(then_body, fs, counted) + count_fused_sites(else_body, fs, counted);
-            }
-            Statement::Switch { cases, default, .. } => {
-                for body in cases.iter().map(|(_, b)| b).chain([default]) {
-                    nested += count_fused_sites(body, fs, counted);
-                }
-            }
-            Statement::Block { body } => nested += count_fused_sites(body, fs, counted),
-            _ if counted => crate::streaming::walk_stmt_exprs(s, &mut sites_in),
-            _ => {}
-        }
-    }
-    n + nested
-}
-
-/// Whether a statement's fused sites can run ahead of the rest of it: no call,
-/// and at most one increment or decrement, of a variable read nowhere else.
-fn reorder_safe(target: Option<&Expr>, value: &Expr) -> bool {
-    let mut call = false;
-    let mut stepped = Vec::new();
-    let mut reads: HashMap<String, usize> = HashMap::new();
-    for e in target.into_iter().chain([value]) {
-        crate::streaming::walk_expr(e, &mut |x| match x {
-            Expr::FuncCall(..) => call = true,
-            Expr::PostIncrement(i) | Expr::PostDecrement(i) | Expr::PreIncrement(i) | Expr::PreDecrement(i) => {
-                stepped.push(i.as_ref().clone());
-            }
-            Expr::Var(n) | Expr::ArrayAccess(n, _) | Expr::PointerDeref(n) => *reads.entry(n.clone()).or_default() += 1,
-            _ => {}
-        });
-    }
-    !call
-        && match stepped.as_slice() {
-            [] => true,
-            [Expr::Var(v)] => reads.get(v) == Some(&1),
-            _ => false,
-        }
-}
-
-/// The runtime's `fma`, whose body every inlined fused site runs: editing it
-/// and regenerating changes both.
-const FMA_TS: &str = include_str!("../../../output/ts/library/src/runtime/fma.ts");
-
-fn fma_fast_path() -> Vec<&'static str> {
-    let head = "export function fma(a: number, b: number, c: number): number {\n";
-    let start = FMA_TS.find(head).unwrap_or_else(|| panic!("runtime/fma.ts has no `{}`", head.trim_end())) + head.len();
-    FMA_TS[start..].lines().take_while(|l| *l != "}").collect()
-}
-
-/// `fma(a, b, c)` stored into `dest`, as a block running [`fma_fast_path`]
-/// with its parameters and locals under a `_`.
-fn fma_fast_path_block(a: &str, b: &str, c: &str, dest: &str, pad: &str) -> String {
-    let mut locals = BTreeSet::new();
-    let mut lines = Vec::new();
-    for line in fma_fast_path() {
-        let line = line.strip_prefix("  ").unwrap_or(line);
-        lines.push(match line.strip_prefix("return ") {
-            Some(rest) => format!("{dest} = {}", local_names_prefixed(rest, &mut locals)),
-            None => local_names_prefixed(line, &mut locals),
-        });
-    }
-    for text in [a, b, c, dest] {
-        let mut seen = BTreeSet::new();
-        local_names_prefixed(text, &mut seen);
-        let clash: Vec<&str> = seen.iter().filter_map(|n| n.strip_prefix('_')).filter(|n| locals.contains(*n)).collect();
-        assert!(clash.is_empty(), "an fma operand names {clash:?}, which the inlined fast path shadows");
-    }
-    let mut out = format!("{pad}{{\n{pad}  const _a: number = {a}, _b: number = {b}, _c: number = {c};\n");
-    for line in lines {
-        let _ = writeln!(out, "{pad}  {line}");
-    }
-    let _ = writeln!(out, "{pad}}}");
-    out
-}
-
-/// `text` with every name but `const`, `let`, `fmaSlow` and `Math.abs` given a
-/// leading `_`; the prefixed names go into `names`.
-fn local_names_prefixed(text: &str, names: &mut BTreeSet<String>) -> String {
-    let is_ident = |x: char| x.is_ascii_alphanumeric() || x == '_';
-    let mut out = String::with_capacity(text.len() + 32);
-    let mut rest = text;
-    while let Some(c) = rest.chars().next() {
-        let len = if is_ident(c) { rest.find(|x| !is_ident(x)).unwrap_or(rest.len()) } else { c.len_utf8() };
-        let tok = &rest[..len];
-        if (c.is_ascii_alphabetic() || c == '_') && !matches!(tok, "const" | "let" | "fmaSlow" | "Math" | "abs") {
-            names.insert(format!("_{tok}"));
-            out.push('_');
-        }
-        out.push_str(tok);
-        rest = &rest[len..];
-    }
-    out
 }
 
 fn ts_scalar_decl(t: CType) -> &'static str {
@@ -2521,13 +2280,6 @@ impl StatementEmitter for TsStmt<'_> {
         }
         let (init, hoisted) = self.c.hoist(init);
         let mut out = render_hoisted_blocks(&hoisted, indent, self.c);
-        let init = match self.c.take_fma_sites(None, &init) {
-            Some((rest, sites)) => {
-                out.push_str(&self.c.fma_blocks(&sites, None, indent));
-                rest
-            }
-            None => init,
-        };
         let t = CType::of_var_type(var_type);
         let ann = match var_type {
             VarType::RetCodeType => ": RetCode".to_string(),
@@ -2560,24 +2312,7 @@ impl StatementEmitter for TsStmt<'_> {
             }
         }
         let (new_value, hoisted) = c.hoist(value);
-        let new_value = if fma::EMIT_FMA { fma::canonicalize_accumulator_add(target, &new_value) } else { new_value };
         let mut out = render_hoisted_blocks(&hoisted, indent, c);
-        if !compound {
-            if let Some((rest, sites)) = c.take_fma_sites(Some(target), &new_value) {
-                let last = &sites[sites.len() - 1].temp;
-                if matches!(&rest, Expr::Var(v) if v == last) && self.store(target, &rest) == *last {
-                    let t = render_assign_target(target, c);
-                    out.push_str(&c.fma_blocks(&sites, Some(&t), indent));
-                    return out;
-                }
-                out.push_str(&c.fma_blocks(&sites, None, indent));
-                let t = render_assign_target(target, c);
-                let v = self.store(target, &rest);
-                let _ = writeln!(out, "{pad}{t} = {v};");
-                return out;
-            }
-        }
-
         if compound {
             if let (Expr::Var(tname), Expr::BinOp(left, op, right)) = (target, &new_value) {
                 if matches!(left.as_ref(), Expr::Var(l) if l == tname) {
@@ -2792,10 +2527,8 @@ impl StatementEmitter for TsStmt<'_> {
             return out;
         }
         let pad = " ".repeat(indent);
-        self.c.in_for_header.set(true);
         let init_str = render_forc_part(init, self.c);
         let update_str = render_forc_part(update, self.c);
-        self.c.in_for_header.set(false);
         let (cond, hoisted) = self.c.hoist(condition);
         let mut out = render_hoisted_blocks(&hoisted, indent, self.c);
         let _ = writeln!(out, "{pad}for ({}; {}; {}) {{", init_str.trim(), self.c.cond(&cond), update_str.trim());
@@ -2889,13 +2622,6 @@ impl ExprEmitter for TsExpr<'_> {
 
     fn binop(&self, left: &Expr, op: &BinOp, right: &Expr) -> String {
         let c = self.c;
-        if fma::EMIT_FMA {
-            if let Some(fs) = c.fma_sets() {
-                if let Some((a, b, cc)) = fma::fuse_inexact_operands(left, op, right, &fs.view()) {
-                    return format!("fma({}, {}, {})", c.num(a), c.num(b), c.num(cc));
-                }
-            }
-        }
         if matches!(op, BinOp::Eq | BinOp::NotEq) && c.ty(left).is_pointer() {
             let same = same_start(&c.expr(left), &c.expr(right));
             return if matches!(op, BinOp::Eq) { same } else { format!("!{same}") };
@@ -4067,23 +3793,7 @@ impl TsStmt<'_> {
             .map(|(v, d)| (v, *d))
             .collect();
         let kept: Vec<&Statement> = plan.body.iter().filter(|s| !moved.iter().any(|(v, _)| own_step(s, v))).collect();
-        // A fused site renders as fma's fast path with a call behind it, so
-        // its loop stays rolled, as a pass making a call does.
-        let fused = fma::EMIT_FMA
-            && c.fma_sets().is_some_and(|fs| {
-                let mut any = false;
-                for s in &kept {
-                    crate::streaming::walk_stmt_exprs(s, &mut |top| {
-                        crate::streaming::walk_expr(top, &mut |x| {
-                            if let Expr::BinOp(l, op, r) = x {
-                                any |= fma::fuse_inexact_operands(l, op, r, &fs.view()).is_some();
-                            }
-                        });
-                    });
-                }
-                any
-            });
-        let width = super::window::unroll_width(&kept, &steps).filter(|_| !fused);
+        let width = super::window::unroll_width(&kept, &steps);
         let copy = |e: i64| -> Vec<Statement> {
             let subs: HashMap<String, Expr> = lanes
                 .iter()

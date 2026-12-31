@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, requireReal, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, swakBpLookbackPositional, swakBpOptionsOf } from '../shared/swakBp.ts';
@@ -93,11 +92,10 @@ export class SwakBpStream {
     if (left <= 0 || !finite(real)) {
       return +swakBpUpdateEvent(this, real);
     }
-    const y1 = this.y1;
-    const y = fma(this.a1, y1, fma(this.a2, this.y2, this.c0 * (real - this.x2)));
+    const y = this.a1 * this.y1 + (this.a2 * this.y2 + this.c0 * (real - this.x2));
     this.x2 = this.x1;
     this.x1 = real;
-    this.y2 = y1;
+    this.y2 = this.y1;
     this.y1 = y;
     this.cur_outReal = y;
     this.left = (left - 1) | 0;
@@ -131,7 +129,7 @@ export class SwakBpStream {
      * bit moves with it.
      */
     x0 = inReal;
-    y = fma(sp.a1, y1, fma(sp.a2, y2, sp.c0 * (x0 - x2)));
+    y = sp.a1 * y1 + (sp.a2 * y2 + sp.c0 * (x0 - x2));
     cur_outReal = y;
     return cur_outReal;
   }
@@ -177,11 +175,16 @@ function swakBpUpdateEvent(sp: SwakBpStream, real: number): number {
 }
 
 function swakBpStepImpl(sp: SwakBpStream, inReal: number): void {
-  const y1 = sp.y1;
-  const y = fma(sp.a1, y1, fma(sp.a2, sp.y2, sp.c0 * (inReal - sp.x2)));
+  /* a1*y1 stays the outermost term. y1 is the newest output, so the bar
+   * rate is the latency of whatever y1 crosses to become y: outermost, that
+   * is one fused step. Nested inside, it is three, and every backend's last
+   * bit moves with it.
+   */
+  let x0 = inReal;
+  let y = sp.a1 * sp.y1 + (sp.a2 * sp.y2 + sp.c0 * (x0 - sp.x2));
   sp.x2 = sp.x1;
-  sp.x1 = inReal;
-  sp.y2 = y1;
+  sp.x1 = x0;
+  sp.y2 = sp.y1;
   sp.y1 = y;
   sp.cur_outReal = y;
 }
@@ -281,37 +284,7 @@ function swakBpOpenImpl(
   i = lookbackTotal;
   while (i !== 0) {
     x0 = inReal[today];
-    let _fma0: number;
-    {
-      const _a: number = a2, _b: number = y2, _c: number = c0 * (x0 - x2);
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      _fma0 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = a1, _b: number = y1, _c: number = _fma0;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      y = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    y = a1 * y1 + (a2 * y2 + c0 * (x0 - x2));
     x2 = x1;
     x1 = x0;
     y2 = y1;
@@ -327,37 +300,7 @@ function swakBpOpenImpl(
      * bit moves with it.
      */
     x0 = inReal[today];
-    let _fma2: number;
-    {
-      const _a: number = a2, _b: number = y2, _c: number = c0 * (x0 - x2);
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      _fma2 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = a1, _b: number = y1, _c: number = _fma2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      y = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    y = a1 * y1 + (a2 * y2 + c0 * (x0 - x2));
     x2 = x1;
     x1 = x0;
     y2 = y1;

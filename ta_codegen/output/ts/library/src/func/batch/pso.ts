@@ -22,7 +22,6 @@ import { EMAVariation } from '../../enums.ts';
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
@@ -207,41 +206,13 @@ export function psoImpl(
       if (today === optInFastK_Period - 1) {
         ema1 = nsk;
       } else {
-        {
-          const _a: number = emaBeta, _b: number = ema1, _c: number = emaK * nsk;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _n = _p * _p > 2 ** -1000;
-          ema1 = _n && _pl === 0 ? _th
-            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        ema1 = emaK * nsk + emaBeta * ema1;
       }
       if (today >= startIdx - lookbackEMA) {
         if (today === startIdx - lookbackEMA) {
           ema2 = ema1;
         } else {
-          {
-            const _a: number = emaBeta, _b: number = ema2, _c: number = emaK * ema1;
-            const _p = _a * _b;
-            let _t = 134217729 * _a;
-            const _ah = _t - (_t - _a), _al = _a - _ah;
-            _t = 134217729 * _b;
-            const _bh = _t - (_t - _b), _bl = _b - _bh;
-            const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-            const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-            const _v = _tl + _pl, _v2 = _v + _v;
-            const _n = _p * _p > 2 ** -1000;
-            ema2 = _n && _pl === 0 ? _th
-              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-          }
+          ema2 = emaK * ema1 + emaBeta * ema2;
         }
       }
       today = today + 1;
@@ -323,36 +294,8 @@ export function psoImpl(
       }
       nsk = 0.1 * (fastK - 50.0);
       if (nBar > warmBars) {
-        {
-          const _a: number = emaBeta, _b: number = ema1, _c: number = emaK * nsk;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _n = _p * _p > 2 ** -1000;
-          ema1 = _n && _pl === 0 ? _th
-            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
-        {
-          const _a: number = emaBeta, _b: number = ema2, _c: number = emaK * ema1;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _n = _p * _p > 2 ** -1000;
-          ema2 = _n && _pl === 0 ? _th
-            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        ema1 = emaK * nsk + emaBeta * ema1;
+        ema2 = emaK * ema1 + emaBeta * ema2;
         outReal[outIdx + nOut] = 0.5 * ema2;
         nOut = nOut + 1;
       } else {
@@ -363,21 +306,7 @@ export function psoImpl(
             ema1 = sum1 / optInEMAPeriod;
           }
         } else {
-          {
-            const _a: number = emaBeta, _b: number = ema1, _c: number = emaK * nsk;
-            const _p = _a * _b;
-            let _t = 134217729 * _a;
-            const _ah = _t - (_t - _a), _al = _a - _ah;
-            _t = 134217729 * _b;
-            const _bh = _t - (_t - _b), _bl = _b - _bh;
-            const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-            const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-            const _v = _tl + _pl, _v2 = _v + _v;
-            const _n = _p * _p > 2 ** -1000;
-            ema1 = _n && _pl === 0 ? _th
-              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-          }
+          ema1 = emaK * nsk + emaBeta * ema1;
         }
         if (nBar >= lookbackEMA) {
           n2 = nBar - lookbackEMA;
@@ -387,21 +316,7 @@ export function psoImpl(
               ema2 = sum2 / optInEMAPeriod;
             }
           } else {
-            {
-              const _a: number = emaBeta, _b: number = ema2, _c: number = emaK * ema1;
-              const _p = _a * _b;
-              let _t = 134217729 * _a;
-              const _ah = _t - (_t - _a), _al = _a - _ah;
-              _t = 134217729 * _b;
-              const _bh = _t - (_t - _b), _bl = _b - _bh;
-              const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-              const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-              const _v = _tl + _pl, _v2 = _v + _v;
-              const _n = _p * _p > 2 ** -1000;
-              ema2 = _n && _pl === 0 ? _th
-                : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-                : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-            }
+            ema2 = emaK * ema1 + emaBeta * ema2;
           }
         }
         if (nBar === warmBars) {

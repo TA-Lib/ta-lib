@@ -62,6 +62,9 @@ unsigned int codegen_range_grace(const char *funcName);
  * single definition --codegen, --xlang-hash and server_verify read. */
 double codegen_lang_transcendental_tol(const char *lang);
 
+/* Whether this build of ta_regtest holds the language to C's bits. */
+int codegen_lang_served(const char *lang);
+
 /* Whether a language's server has a single-precision surface (use_float). The
  * float leg is not sent to one without, and its floor holds only when a server
  * with one ran. */

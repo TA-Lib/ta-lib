@@ -27,3 +27,6 @@ path = "src/lib.rs"
 # ta-lib-dispatch -p ta-lib` — and cargo verifies ta-lib against a temporary
 # registry built from the sibling.
 ta-lib-dispatch = { path = "../dispatch", version = "=0.2.0" }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(ta_lib_npm)"] }

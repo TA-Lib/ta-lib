@@ -102,3 +102,81 @@ TA_RetCode rma(int startIdx, int endIdx,
 
    return TA_SUCCESS;
 }
+
+/* PRAGMA TA_ALT={ALL_API,TS} Without fma, stepping from two bars back halves the wait on the last average */
+/* PRAGMA TA_ALT={BATCH,WASM} */
+TA_RetCode rma_ALT1(int startIdx, int endIdx,
+   const double inReal[],
+   int optInTimePeriod,
+   int *outBegIdx, int *outNBElement,
+   double outReal[])
+{
+   int i, outIdx, today, lookbackTotal;
+   int nbRMA;
+   double prevRMA, periodTotal, wAlpha, wBeta;
+   double newAvg, back, held, wBeta2, wBack, tempReal;
+
+   *outBegIdx = 0;
+   *outNBElement = 0;
+
+   lookbackTotal = rma_lookback( optInTimePeriod );
+
+   if( startIdx < lookbackTotal )
+      startIdx = lookbackTotal;
+
+   if( startIdx > endIdx )
+      return TA_SUCCESS;
+
+   wBeta  = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
+   wBeta2 = wBeta * wBeta;
+   wBack  = 1.0 - wBeta2;
+   wAlpha = wBack / (1.0 + wBeta);
+   wBack  = wBack - wAlpha;
+
+   today = startIdx - lookbackTotal;
+
+   periodTotal = 0.0;
+   i = optInTimePeriod;
+   while( i-- > 0 )
+   {
+      periodTotal += inReal[today];
+      today++;
+   }
+   prevRMA = periodTotal / optInTimePeriod;
+   held = wBeta * prevRMA;
+   back = 0.0;
+
+   i = lookbackTotal - (optInTimePeriod - 1);
+   while( i != 0 )
+   {
+      tempReal = inReal[today];
+      newAvg = held + wAlpha * tempReal;
+      held = wBack * tempReal;
+      newAvg = wBeta2 * back + newAvg;
+      back = prevRMA;
+      prevRMA = newAvg;
+      today++;
+      i--;
+   }
+
+   outIdx = 1;
+   outReal[0] = prevRMA;
+
+   nbRMA = (endIdx - startIdx)+1;
+   while( --nbRMA != 0 )
+   {
+      tempReal = inReal[today];
+      newAvg = held + wAlpha * tempReal;
+      held = wBack * tempReal;
+      newAvg = wBeta2 * back + newAvg;
+      back = prevRMA;
+      prevRMA = newAvg;
+      outReal[outIdx++] = prevRMA;
+      today++;
+   }
+
+   *outBegIdx    = startIdx;
+   *outNBElement = outIdx;
+
+   return TA_SUCCESS;
+}

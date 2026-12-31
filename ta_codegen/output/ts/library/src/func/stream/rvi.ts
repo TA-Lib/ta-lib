@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, rviLookbackPositional, rviOptionsOf } from '../shared/rvi.ts';
@@ -191,10 +190,10 @@ export class RviStream {
     const sigma = Math.sqrt(variance);
     const term5 = (today - 1) & xMask;
     const delta = real - (term5 !== pkSlot0 ? sp.x_inReal[term5] : real);
-    const wAlpha = sp.wAlpha;
     const wBeta = sp.wBeta;
-    const prevUp = fma(wBeta, sp.prevUp, wAlpha * (delta > 0.0 ? sigma : 0.0));
-    const total = prevUp + fma(wBeta, sp.prevDn, wAlpha * (delta < 0.0 ? sigma : 0.0));
+    const wAlpha = sp.wAlpha;
+    const prevUp = wAlpha * (delta > 0.0 ? sigma : 0.0) + wBeta * sp.prevUp;
+    const total = prevUp + (wAlpha * (delta < 0.0 ? sigma : 0.0) + wBeta * sp.prevDn);
     return total === 0.0 ? 50.0 : 100.0 * (prevUp / total);
   }
 
@@ -271,8 +270,8 @@ function rviStepImpl(sp: RviStream, inReal: number): void {
   let delta = inReal - sp.x_inReal[(sp.today - 1) & sp.xMask];
   let upValue = (delta > 0.0) ? sigma : 0.0;
   let dnValue = (delta < 0.0) ? sigma : 0.0;
-  sp.prevUp = fma(sp.wBeta, sp.prevUp, sp.wAlpha * upValue);
-  sp.prevDn = fma(sp.wBeta, sp.prevDn, sp.wAlpha * dnValue);
+  sp.prevUp = sp.wAlpha * upValue + sp.wBeta * sp.prevUp;
+  sp.prevDn = sp.wAlpha * dnValue + sp.wBeta * sp.prevDn;
   let total = sp.prevUp + sp.prevDn;
   sp.cur_outReal = (total === 0.0) ? 50.0 : 100.0 * (sp.prevUp / total);
   sp.today += 1;
@@ -550,36 +549,8 @@ function rviOpenImpl(
     delta = inReal[today] - inReal[today - 1];
     upValue = (delta > 0.0) ? sigma : 0.0;
     dnValue = (delta < 0.0) ? sigma : 0.0;
-    {
-      const _a: number = wBeta, _b: number = prevUp, _c: number = wAlpha * upValue;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevUp = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = wBeta, _b: number = prevDn, _c: number = wAlpha * dnValue;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevDn = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevUp = wAlpha * upValue + wBeta * prevUp;
+    prevDn = wAlpha * dnValue + wBeta * prevDn;
     today += 1;
     i -= 1;
   }
@@ -649,36 +620,8 @@ function rviOpenImpl(
     delta = inReal[today] - inReal[today - 1];
     upValue = (delta > 0.0) ? sigma : 0.0;
     dnValue = (delta < 0.0) ? sigma : 0.0;
-    {
-      const _a: number = wBeta, _b: number = prevUp, _c: number = wAlpha * upValue;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevUp = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = wBeta, _b: number = prevDn, _c: number = wAlpha * dnValue;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevDn = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevUp = wAlpha * upValue + wBeta * prevUp;
+    prevDn = wAlpha * dnValue + wBeta * prevDn;
     total = prevUp + prevDn;
     outReal[((outIdx++ * outStride) | 0)] = (total === 0.0) ? 50.0 : 100.0 * (prevUp / total);
     today += 1;

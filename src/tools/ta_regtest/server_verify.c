@@ -245,6 +245,7 @@ static int              g_comparisons;
  * "did this group verify anything" has to read this one or a lookback-parity
  * call satisfies it (#427). */
 static int              g_valueComparisons;
+static int g_failures = 0;
 
 /* Lookback numbers compared with the in-process library, summed over pipes. */
 static int              g_lookbackValues;
@@ -334,6 +335,11 @@ int server_verify_comparisons(void)
 int server_verify_value_comparisons(void)
 {
     return g_valueComparisons;
+}
+
+int server_verify_failures(void)
+{
+    return g_failures;
 }
 
 int server_verify_lookback_values(void)
@@ -839,7 +845,7 @@ static ErrorNumber compare_output_tol(const char *funcName,
 
 /* ---- Main entry point ---- */
 
-ErrorNumber server_verify(
+static ErrorNumber verify_vector(
     const char       *funcName,
     TA_Integer        startIdx,
     TA_Integer        endIdx,
@@ -865,13 +871,9 @@ ErrorNumber server_verify(
     unsigned long long goldHash =
         sv_golden_hash(funcName, crefOutNbElement, outReal, outInteger);
 
-    /* Decide transcendental-ness once (per call — it depends on the MAType
-     * argument, not just the function name). */
     const TA_FuncHandle *handle = NULL;
-    int isTranscendental = 0;
-    if( TA_GetFuncHandle(funcName, &handle) == TA_SUCCESS )
-        isTranscendental = codegen_call_is_transcendental(handle,
-                                                          optParams, nbOptParams);
+    if( TA_GetFuncHandle(funcName, &handle) != TA_SUCCESS )
+        handle = NULL;
 
     /* Send to each active server and compare. Each pipe gets its own request:
      * want_hash where the compare is bitwise, the arrays where it is not. */
@@ -885,6 +887,7 @@ ErrorNumber server_verify(
         /* The servers take the float path only when returning arrays; an
          * out_hash is always of the double tier. */
         double transcTol = codegen_lang_transcendental_tol(lang);
+        int isTranscendental = handle && codegen_call_is_transcendental(handle, optParams, nbOptParams);
         int bitwise = !g_svFloat && !(transcTol > 0.0 && isTranscendental);
 
         if( g_svFloat && !codegen_lang_serves_float(lang) )
@@ -988,6 +991,26 @@ ErrorNumber server_verify(
     }
 
     return TA_TEST_PASS;
+}
+
+ErrorNumber server_verify(
+    const char       *funcName,
+    TA_Integer        startIdx,
+    TA_Integer        endIdx,
+    int               nbBars,
+    TA_RetCode        crefRetCode,
+    TA_Integer        crefOutBegIdx,
+    TA_Integer        crefOutNbElement,
+    const TA_Real    *inputs[],
+    const double      optParams[],
+    int               nbOptParams,
+    const TA_Real    *outReal[],
+    const TA_Integer *outInteger[])
+{
+    ErrorNumber errNb = verify_vector(funcName, startIdx, endIdx, nbBars, crefRetCode, crefOutBegIdx, crefOutNbElement, inputs, optParams, nbOptParams, outReal, outInteger);
+    if( errNb != TA_TEST_PASS )
+        g_failures++;
+    return errNb;
 }
 
 /* ---- Lookback-tier vs batch-tier agreement, per server (issue #256) ----

@@ -4,7 +4,7 @@ The official TypeScript port of [TA-Lib](https://ta-lib.org): 200+ indicators, f
 averages, RSI, MACD and Bollinger Bands to ATR, Stochastic, Hilbert Transform cycles and
 candlestick patterns.
 
-- **Same numbers as the C library.** Every function is generated from TA-Lib's own definitions
+- **The C library's numbers, to within last-digit rounding.** Every function is generated from TA-Lib's own definitions
   and checked against the C reference.
 - **Fast.** A WebAssembly engine runs most batch calls, with an automatic TypeScript fallback,
   or TypeScript only through [`ta-lib/js`](#typescript-only-no-webassembly).
@@ -202,7 +202,7 @@ Results are the same either way. Some setups do not load the engine and run Type
   Without it, use [`ta-lib/js`](#typescript-only-no-webassembly).
 - **Cloudflare Workers, edge and React Native builds** (the `workerd`, `edge-light` and
   `react-native` export conditions) get the TypeScript-only entry automatically.
-- **Older engines** without WebAssembly relaxed SIMD fall back on their own.
+- **Older engines** without WebAssembly SIMD fall back on their own.
 
 ## Going further
 
@@ -237,9 +237,9 @@ if (info) {
 Price inputs take objects: `setPriceInput(0, { high, low, close })` for the history, then
 `update([{ high: 102, low: 100, close: 101 }])`. The object may be your whole candle.
 
-**Exactness.** Results are bit-identical to the C library, except where a calculation calls a
-transcendental function such as `exp` or `log`: JavaScript's `Math` may round the last bit
-differently.
+**Exactness.** Batch calls, streams and the WebAssembly engine agree with each other. Results can
+differ from the C library in the last digits: JavaScript has no fused multiply-add, and its
+`Math` functions, such as `exp` or `log`, may round differently.
 
 ## Compatibility notes
 

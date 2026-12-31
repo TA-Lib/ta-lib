@@ -5,7 +5,6 @@ import { MAType, MATypes } from '../../enums.ts';
 import { badSink, coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, requireReal, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { MaStream, maOpenAndFillInternal, maStepTarget } from '../stream/ma.ts';
@@ -163,7 +162,7 @@ export class BbandsStream {
     } else {
       tempReal = cur_outRealUpperBand;
       tempReal2 = cur_outRealMiddleBand;
-      cur_outRealUpperBand = fma(tempReal, sp.optInNbDevUp, tempReal2);
+      cur_outRealUpperBand = tempReal2 + tempReal * sp.optInNbDevUp;
       cur_outRealLowerBand = tempReal2 - tempReal * sp.optInNbDevDn;
     }
     if (out === undefined) {
@@ -285,7 +284,7 @@ function bbandsStepImpl(sp: BbandsStream, inReal: number): void {
     cur_outRealLowerBand = tempReal2 - tempReal;
   } else {
     const tempReal = cur_outRealUpperBand;
-    cur_outRealUpperBand = fma(cur_outRealUpperBand, optInNbDevUp, tempReal2);
+    cur_outRealUpperBand = tempReal2 + cur_outRealUpperBand * optInNbDevUp;
     cur_outRealLowerBand = tempReal2 - tempReal * sp.optInNbDevDn;
   }
   sp.cur_outRealUpperBand = cur_outRealUpperBand;
@@ -384,7 +383,7 @@ function bbandsOpenImpl(
     for (i = 0; i < outNBElement.value; i += 1) {
       tempReal = sc_outRealUpperBand[i];
       tempReal2 = sc_outRealMiddleBand[i];
-      sc_outRealUpperBand[i] = fma(tempReal, optInNbDevUp, tempReal2);
+      sc_outRealUpperBand[i] = tempReal2 + tempReal * optInNbDevUp;
       sc_outRealLowerBand[i] = tempReal2 - tempReal * optInNbDevDn;
     }
   }

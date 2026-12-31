@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, usfLookbackPositional, usfOptionsOf } from '../shared/usf.ts';
@@ -96,11 +95,10 @@ export class UsfStream {
     if (left <= 0 || !finite(real)) {
       return +usfUpdateEvent(this, real);
     }
-    const hp1 = this.hp1;
-    const hp = fma(this.c2, hp1, fma(this.c3, this.hp2, this.c1 * (real - 2.0 * this.x1 + this.x2)));
+    const hp = this.c2 * this.hp1 + (this.c3 * this.hp2 + this.c1 * (real - 2.0 * this.x1 + this.x2));
     this.x2 = this.x1;
     this.x1 = real;
-    this.hp2 = hp1;
+    this.hp2 = this.hp1;
     this.hp1 = hp;
     const cur_outReal = real - hp;
     this.cur_outReal = cur_outReal;
@@ -110,20 +108,8 @@ export class UsfStream {
 
   /** @internal */
   step(real: number): number {
-    let answer = 0;
-    if (this.optInTimePeriod === 1) {
-      answer = real;
-    } else {
-      const hp1 = this.hp1;
-      const hp = fma(this.c2, hp1, fma(this.c3, this.hp2, this.c1 * (real - 2.0 * this.x1 + this.x2)));
-      this.x2 = this.x1;
-      this.x1 = real;
-      this.hp2 = hp1;
-      this.hp1 = hp;
-      answer = real - hp;
-    }
-    this.cur_outReal = answer;
-    return answer;
+    usfStepImpl(this, real);
+    return this.cur_outReal;
   }
 
   /**
@@ -157,7 +143,7 @@ export class UsfStream {
      * the newest value, so that keeps the bar rate at one fused step.
      */
     x0 = inReal;
-    hp = fma(sp.c2, hp1, fma(sp.c3, hp2, sp.c1 * (x0 - 2.0 * x1 + x2)));
+    hp = sp.c2 * hp1 + (sp.c3 * hp2 + sp.c1 * (x0 - 2.0 * x1 + x2));
     cur_outReal = x0 - hp;
     return cur_outReal;
   }
@@ -206,15 +192,19 @@ function usfUpdateEvent(sp: UsfStream, real: number): number {
 function usfStepImpl(sp: UsfStream, inReal: number): void {
   if (sp.optInTimePeriod === 1) {
     sp.cur_outReal = inReal;
-  } else {
-    const hp1 = sp.hp1;
-    const hp = fma(sp.c2, hp1, fma(sp.c3, sp.hp2, sp.c1 * (inReal - 2.0 * sp.x1 + sp.x2)));
-    sp.x2 = sp.x1;
-    sp.x1 = inReal;
-    sp.hp2 = hp1;
-    sp.hp1 = hp;
-    sp.cur_outReal = inReal - hp;
+    return;
   }
+  /* The input minus its high-pass, not the closed form on the output: a
+   * flat input comes back exactly. c2*hp1 stays the outermost term: hp1 is
+   * the newest value, so that keeps the bar rate at one fused step.
+   */
+  let x0 = inReal;
+  let hp = sp.c2 * sp.hp1 + (sp.c3 * sp.hp2 + sp.c1 * (x0 - 2.0 * sp.x1 + sp.x2));
+  sp.x2 = sp.x1;
+  sp.x1 = x0;
+  sp.hp2 = sp.hp1;
+  sp.hp1 = hp;
+  sp.cur_outReal = x0 - hp;
 }
 
 function usfOpenImpl(
@@ -322,37 +312,7 @@ function usfOpenImpl(
   i = lookbackTotal - 3;
   while (i !== 0) {
     x0 = inReal[today];
-    let _fma0: number;
-    {
-      const _a: number = c3, _b: number = hp2, _c: number = c1 * (x0 - 2.0 * x1 + x2);
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      _fma0 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = c2, _b: number = hp1, _c: number = _fma0;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      hp = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    hp = c2 * hp1 + (c3 * hp2 + c1 * (x0 - 2.0 * x1 + x2));
     x2 = x1;
     x1 = x0;
     hp2 = hp1;
@@ -367,37 +327,7 @@ function usfOpenImpl(
      * the newest value, so that keeps the bar rate at one fused step.
      */
     x0 = inReal[today];
-    let _fma2: number;
-    {
-      const _a: number = c3, _b: number = hp2, _c: number = c1 * (x0 - 2.0 * x1 + x2);
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      _fma2 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = c2, _b: number = hp1, _c: number = _fma2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      hp = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    hp = c2 * hp1 + (c3 * hp2 + c1 * (x0 - 2.0 * x1 + x2));
     x2 = x1;
     x1 = x0;
     hp2 = hp1;

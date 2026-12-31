@@ -5,7 +5,6 @@ import { EMAVariation } from '../../enums.ts';
 import { badSink, coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, eriLookbackPositional, eriOptionsOf } from '../shared/eri.ts';
@@ -143,7 +142,7 @@ export class EriStream {
       let tempHT = 0;
       let tempLT = 0;
       let prevMA = sp.prevMA;
-      prevMA = fma(sp.beta, prevMA, sp.k * inClose);
+      prevMA = sp.k * inClose + sp.beta * prevMA;
       tempHT = inHigh;
       tempLT = inLow;
       cur_outBullPower = tempHT - prevMA;
@@ -233,7 +232,7 @@ function eriUpdateEvent(sp: EriStream, high: number, low: number, close: number,
 }
 
 function eriFastStepImpl(sp: EriStream, inHigh: number, inLow: number, inClose: number): void {
-  const prevMA = fma(sp.beta, sp.prevMA, sp.k * inClose);
+  const prevMA = sp.k * inClose + sp.beta * sp.prevMA;
   sp.prevMA = prevMA;
   sp.cur_outBullPower = inHigh - prevMA;
   sp.cur_outBearPower = inLow - prevMA;
@@ -244,7 +243,7 @@ function eriStepImpl(sp: EriStream, inHigh: number, inLow: number, inClose: numb
     sp.cur_outBullPower = inHigh - inClose;
     sp.cur_outBearPower = inLow - inClose;
   } else {
-    const prevMA = fma(sp.beta, sp.prevMA, sp.k * inClose);
+    const prevMA = sp.k * inClose + sp.beta * sp.prevMA;
     sp.prevMA = prevMA;
     sp.cur_outBullPower = inHigh - prevMA;
     sp.cur_outBearPower = inLow - prevMA;
@@ -399,7 +398,7 @@ function eriOpenImpl(
     }
     /* The warm-up also consumes the EMA unstable period. */
     while (today <= startIdx) {
-      prevMA = fma(beta, prevMA, k * inClose[today++]);
+      prevMA = k * inClose[today++] + beta * prevMA;
     }
     /* prevMA is the EMA at bar startIdx; today == startIdx + 1. Load the
      * extremes into temps BEFORE writing either output: with two outputs
@@ -412,7 +411,7 @@ function eriOpenImpl(
     outBearPower[((0 * outStride) | 0)] = tempLT - prevMA;
     outIdx = 1;
     while (today <= endIdx) {
-      prevMA = fma(beta, prevMA, k * inClose[today]);
+      prevMA = k * inClose[today] + beta * prevMA;
       tempHT = inHigh[today];
       tempLT = inLow[today];
       outBullPower[((outIdx * outStride) | 0)] = tempHT - prevMA;

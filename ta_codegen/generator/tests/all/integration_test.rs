@@ -313,7 +313,7 @@ fn test_ema_from_c_has_logic_function() {
     let names: Vec<&str> = parsed.functions.iter().map(|f| f.name.as_str()).collect();
     assert_eq!(
         names,
-        ["ema", "ema_ALT1", "ema_ALT2"],
+        ["ema", "ema_ALT1"],
         "the base comes first"
     );
     assert!(

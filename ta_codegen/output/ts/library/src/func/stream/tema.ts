@@ -5,7 +5,6 @@ import { EMAVariation } from '../../enums.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
@@ -42,6 +41,20 @@ export class TemaStream {
   weight2: number = 0;
   /** @internal */
   weight3: number = 0;
+  /** @internal */
+  prevEMA1Held: number = 0;
+  /** @internal */
+  prevEMA1Back: number = 0;
+  /** @internal */
+  emaBeta2: number = 0;
+  /** @internal */
+  prevEMA2Held: number = 0;
+  /** @internal */
+  prevEMA2Back: number = 0;
+  /** @internal */
+  prevEMA3Held: number = 0;
+  /** @internal */
+  prevEMA3Back: number = 0;
   /** @internal */
   cur_outReal: number = 0;
   // The count `update` cannot take its fast path at, `left` bars from now: 0
@@ -97,15 +110,56 @@ export class TemaStream {
     if (left <= 0 || !finite(real)) {
       return +temaUpdateEvent(this, real);
     }
-    temaFastStepImpl(this, real);
+    const prevEMA1New = this.prevEMA1Held + real;
+    const emaBeta = this.emaBeta;
+    this.prevEMA1Held = emaBeta * real;
+    const emaBeta2 = this.emaBeta2;
+    const prevEMA1New2 = emaBeta2 * this.prevEMA1Back + prevEMA1New;
+    this.prevEMA1Back = this.prevEMA1;
+    this.prevEMA1 = prevEMA1New2;
+    const prevEMA2New = this.prevEMA2Held + prevEMA1New2;
+    this.prevEMA2Held = emaBeta * prevEMA1New2;
+    const prevEMA2New2 = emaBeta2 * this.prevEMA2Back + prevEMA2New;
+    this.prevEMA2Back = this.prevEMA2;
+    this.prevEMA2 = prevEMA2New2;
+    const prevEMA3New = this.prevEMA3Held + prevEMA2New2;
+    this.prevEMA3Held = emaBeta * prevEMA2New2;
+    const prevEMA3New2 = emaBeta2 * this.prevEMA3Back + prevEMA3New;
+    this.prevEMA3Back = this.prevEMA3;
+    this.prevEMA3 = prevEMA3New2;
+    const cur_outReal = this.weight3 * prevEMA3New2 + (this.weight1 * prevEMA1New2 - this.weight2 * prevEMA2New2);
+    this.cur_outReal = cur_outReal;
     this.left = (left - 1) | 0;
-    return this.cur_outReal;
+    return cur_outReal;
   }
 
   /** @internal */
   step(real: number): number {
-    temaStepImpl(this, real);
-    return this.cur_outReal;
+    let answer = 0;
+    if (this.optInTimePeriod === 1) {
+      answer = real;
+    } else {
+      const prevEMA1New = this.prevEMA1Held + real;
+      const emaBeta = this.emaBeta;
+      this.prevEMA1Held = emaBeta * real;
+      const emaBeta2 = this.emaBeta2;
+      const prevEMA1New2 = emaBeta2 * this.prevEMA1Back + prevEMA1New;
+      this.prevEMA1Back = this.prevEMA1;
+      this.prevEMA1 = prevEMA1New2;
+      const prevEMA2New = this.prevEMA2Held + prevEMA1New2;
+      this.prevEMA2Held = emaBeta * prevEMA1New2;
+      const prevEMA2New2 = emaBeta2 * this.prevEMA2Back + prevEMA2New;
+      this.prevEMA2Back = this.prevEMA2;
+      this.prevEMA2 = prevEMA2New2;
+      const prevEMA3New = this.prevEMA3Held + prevEMA2New2;
+      this.prevEMA3Held = emaBeta * prevEMA2New2;
+      const prevEMA3New2 = emaBeta2 * this.prevEMA3Back + prevEMA3New;
+      this.prevEMA3Back = this.prevEMA3;
+      this.prevEMA3 = prevEMA3New2;
+      answer = this.weight3 * prevEMA3New2 + (this.weight1 * prevEMA1New2 - this.weight2 * prevEMA2New2);
+    }
+    this.cur_outReal = answer;
+    return answer;
   }
 
   /**
@@ -121,53 +175,43 @@ export class TemaStream {
       throw nonFiniteBar('TEMA peek', 'real');
     }
     const sp = this;
-    const prevEMA1 = sp.prevEMA1;
-    const prevEMA2 = sp.prevEMA2;
-    const prevEMA3 = sp.prevEMA3;
+    const inReal = real;
+    let scaled1 = 0;
+    let scaled2 = 0;
+    let scaled3 = 0;
+    let prevEMA1New = 0;
+    let prevEMA1In = 0;
+    let prevEMA2New = 0;
+    let prevEMA3New = 0;
+    let cur_outReal = 0;
+    let prevEMA1 = 0;
+    let prevEMA1Back = sp.prevEMA1Back;
+    let prevEMA1Held = sp.prevEMA1Held;
+    let prevEMA2 = 0;
+    let prevEMA2Back = sp.prevEMA2Back;
+    let prevEMA2Held = sp.prevEMA2Held;
+    let prevEMA3 = 0;
+    let prevEMA3Back = sp.prevEMA3Back;
+    let prevEMA3Held = sp.prevEMA3Held;
     if (sp.optInTimePeriod === 1) {
-      return real;
+      cur_outReal = inReal;
+      return cur_outReal;
     }
-    const _a: number = sp.emaBeta;
-    const _p = _a * prevEMA1;
-    const _t = 134217729 * _a;
-    const _ah = _t - (_t - _a);
-    const _al = _a - _ah;
-    const _t2 = 134217729 * prevEMA1;
-    const _bh = _t2 - (_t2 - prevEMA1);
-    const _bl = prevEMA1 - _bh;
-    const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
-    const _th = real + _p;
-    const _z = _th - real;
-    const _tl = real - (_th - _z) + (_p - _z);
-    const _v = _tl + _pl;
-    const _v2 = _v + _v;
-    const term = 2 ** -1000;
-    const _n = _p * _p > term;
-    const prevEMA1_2 = _n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || _a === 0 || prevEMA1 === 0 ? _th : +fmaSlow(_a, prevEMA1, real, _th, _tl, _pl);
-    const _p2 = _a * prevEMA2;
-    const _t3 = 134217729 * prevEMA2;
-    const _bh2 = _t3 - (_t3 - prevEMA2);
-    const _bl2 = prevEMA2 - _bh2;
-    const _pl2 = _ah * _bh2 - _p2 + _ah * _bl2 + _al * _bh2 + _al * _bl2;
-    const _th2 = prevEMA1_2 + _p2;
-    const _z2 = _th2 - prevEMA1_2;
-    const _tl2 = prevEMA1_2 - (_th2 - _z2) + (_p2 - _z2);
-    const _v3 = _tl2 + _pl2;
-    const _v2_2 = _v3 + _v3;
-    const _n2 = _p2 * _p2 > term;
-    const prevEMA2_2 = _n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a === 0 || prevEMA2 === 0 ? _th2 : +fmaSlow(_a, prevEMA2, prevEMA1_2, _th2, _tl2, _pl2);
-    const _p3 = _a * prevEMA3;
-    const _t4 = 134217729 * prevEMA3;
-    const _bh3 = _t4 - (_t4 - prevEMA3);
-    const _bl3 = prevEMA3 - _bh3;
-    const _pl3 = _ah * _bh3 - _p3 + _ah * _bl3 + _al * _bh3 + _al * _bl3;
-    const _th3 = prevEMA2_2 + _p3;
-    const _z3 = _th3 - prevEMA2_2;
-    const _tl3 = prevEMA2_2 - (_th3 - _z3) + (_p3 - _z3);
-    const _v4 = _tl3 + _pl3;
-    const _v2_3 = _v4 + _v4;
-    const _n3 = _p3 * _p3 > term;
-    return sp.weight3 * (_n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || _a === 0 || prevEMA3 === 0 ? _th3 : +fmaSlow(_a, prevEMA3, prevEMA2_2, _th3, _tl3, _pl3)) + (sp.weight1 * prevEMA1_2 - sp.weight2 * prevEMA2_2);
+    prevEMA1In = inReal;
+    prevEMA1New = prevEMA1Held + prevEMA1In;
+    prevEMA1New = sp.emaBeta2 * prevEMA1Back + prevEMA1New;
+    prevEMA1 = prevEMA1New;
+    prevEMA2New = prevEMA2Held + prevEMA1;
+    prevEMA2New = sp.emaBeta2 * prevEMA2Back + prevEMA2New;
+    prevEMA2 = prevEMA2New;
+    prevEMA3New = prevEMA3Held + prevEMA2;
+    prevEMA3New = sp.emaBeta2 * prevEMA3Back + prevEMA3New;
+    prevEMA3 = prevEMA3New;
+    scaled1 = sp.weight1 * prevEMA1;
+    scaled2 = sp.weight2 * prevEMA2;
+    scaled3 = sp.weight3 * prevEMA3;
+    cur_outReal = scaled3 + (scaled1 - scaled2);
+    return cur_outReal;
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */
@@ -191,6 +235,13 @@ export class TemaStream {
     c.weight1 = this.weight1;
     c.weight2 = this.weight2;
     c.weight3 = this.weight3;
+    c.prevEMA1Held = this.prevEMA1Held;
+    c.prevEMA1Back = this.prevEMA1Back;
+    c.emaBeta2 = this.emaBeta2;
+    c.prevEMA2Held = this.prevEMA2Held;
+    c.prevEMA2Back = this.prevEMA2Back;
+    c.prevEMA3Held = this.prevEMA3Held;
+    c.prevEMA3Back = this.prevEMA3Back;
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -211,109 +262,28 @@ function temaUpdateEvent(sp: TemaStream, real: number): number {
   return sp.cur_outReal;
 }
 
-function temaFastStepImpl(sp: TemaStream, inReal: number): void {
-  const _a: number = sp.emaBeta;
-  const _b: number = sp.prevEMA1;
-  const _p = _a * _b;
-  const _t = 134217729 * _a;
-  const _ah = _t - (_t - _a);
-  const _al = _a - _ah;
-  const _t2 = 134217729 * _b;
-  const _bh = _t2 - (_t2 - _b);
-  const _bl = _b - _bh;
-  const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
-  const _th = inReal + _p;
-  const _z = _th - inReal;
-  const _tl = inReal - (_th - _z) + (_p - _z);
-  const _v = _tl + _pl;
-  const _v2 = _v + _v;
-  const term = 2 ** -1000;
-  const _n = _p * _p > term;
-  const prevEMA1 = _n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, inReal, _th, _tl, _pl);
-  sp.prevEMA1 = prevEMA1;
-  const _b2: number = sp.prevEMA2;
-  const _p2 = _a * _b2;
-  const _t3 = 134217729 * _b2;
-  const _bh2 = _t3 - (_t3 - _b2);
-  const _bl2 = _b2 - _bh2;
-  const _pl2 = _ah * _bh2 - _p2 + _ah * _bl2 + _al * _bh2 + _al * _bl2;
-  const _th2 = prevEMA1 + _p2;
-  const _z2 = _th2 - prevEMA1;
-  const _tl2 = prevEMA1 - (_th2 - _z2) + (_p2 - _z2);
-  const _v3 = _tl2 + _pl2;
-  const _v2_2 = _v3 + _v3;
-  const _n2 = _p2 * _p2 > term;
-  const prevEMA2 = _n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a === 0 || _b2 === 0 ? _th2 : +fmaSlow(_a, _b2, prevEMA1, _th2, _tl2, _pl2);
-  sp.prevEMA2 = prevEMA2;
-  const _b3: number = sp.prevEMA3;
-  const _p3 = _a * _b3;
-  const _t4 = 134217729 * _b3;
-  const _bh3 = _t4 - (_t4 - _b3);
-  const _bl3 = _b3 - _bh3;
-  const _pl3 = _ah * _bh3 - _p3 + _ah * _bl3 + _al * _bh3 + _al * _bl3;
-  const _th3 = prevEMA2 + _p3;
-  const _z3 = _th3 - prevEMA2;
-  const _tl3 = prevEMA2 - (_th3 - _z3) + (_p3 - _z3);
-  const _v4 = _tl3 + _pl3;
-  const _v2_3 = _v4 + _v4;
-  const _n3 = _p3 * _p3 > term;
-  const prevEMA3 = _n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || _a === 0 || _b3 === 0 ? _th3 : +fmaSlow(_a, _b3, prevEMA2, _th3, _tl3, _pl3);
-  sp.prevEMA3 = prevEMA3;
-  sp.cur_outReal = sp.weight3 * prevEMA3 + (sp.weight1 * prevEMA1 - sp.weight2 * prevEMA2);
-}
-
 function temaStepImpl(sp: TemaStream, inReal: number): void {
   if (sp.optInTimePeriod === 1) {
     sp.cur_outReal = inReal;
   } else {
-    const _a: number = sp.emaBeta;
-    const _b: number = sp.prevEMA1;
-    const _p = _a * _b;
-    const _t = 134217729 * _a;
-    const _ah = _t - (_t - _a);
-    const _al = _a - _ah;
-    const _t2 = 134217729 * _b;
-    const _bh = _t2 - (_t2 - _b);
-    const _bl = _b - _bh;
-    const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
-    const _th = inReal + _p;
-    const _z = _th - inReal;
-    const _tl = inReal - (_th - _z) + (_p - _z);
-    const _v = _tl + _pl;
-    const _v2 = _v + _v;
-    const term = 2 ** -1000;
-    const _n = _p * _p > term;
-    const prevEMA1 = _n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, inReal, _th, _tl, _pl);
-    sp.prevEMA1 = prevEMA1;
-    const _b2: number = sp.prevEMA2;
-    const _p2 = _a * _b2;
-    const _t3 = 134217729 * _b2;
-    const _bh2 = _t3 - (_t3 - _b2);
-    const _bl2 = _b2 - _bh2;
-    const _pl2 = _ah * _bh2 - _p2 + _ah * _bl2 + _al * _bh2 + _al * _bl2;
-    const _th2 = prevEMA1 + _p2;
-    const _z2 = _th2 - prevEMA1;
-    const _tl2 = prevEMA1 - (_th2 - _z2) + (_p2 - _z2);
-    const _v3 = _tl2 + _pl2;
-    const _v2_2 = _v3 + _v3;
-    const _n2 = _p2 * _p2 > term;
-    const prevEMA2 = _n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a === 0 || _b2 === 0 ? _th2 : +fmaSlow(_a, _b2, prevEMA1, _th2, _tl2, _pl2);
-    sp.prevEMA2 = prevEMA2;
-    const _b3: number = sp.prevEMA3;
-    const _p3 = _a * _b3;
-    const _t4 = 134217729 * _b3;
-    const _bh3 = _t4 - (_t4 - _b3);
-    const _bl3 = _b3 - _bh3;
-    const _pl3 = _ah * _bh3 - _p3 + _ah * _bl3 + _al * _bh3 + _al * _bl3;
-    const _th3 = prevEMA2 + _p3;
-    const _z3 = _th3 - prevEMA2;
-    const _tl3 = prevEMA2 - (_th3 - _z3) + (_p3 - _z3);
-    const _v4 = _tl3 + _pl3;
-    const _v2_3 = _v4 + _v4;
-    const _n3 = _p3 * _p3 > term;
-    const prevEMA3 = _n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || _a === 0 || _b3 === 0 ? _th3 : +fmaSlow(_a, _b3, prevEMA2, _th3, _tl3, _pl3);
-    sp.prevEMA3 = prevEMA3;
-    sp.cur_outReal = sp.weight3 * prevEMA3 + (sp.weight1 * prevEMA1 - sp.weight2 * prevEMA2);
+    const prevEMA1New = sp.prevEMA1Held + inReal;
+    const emaBeta = sp.emaBeta;
+    sp.prevEMA1Held = emaBeta * inReal;
+    const emaBeta2 = sp.emaBeta2;
+    const prevEMA1New2 = emaBeta2 * sp.prevEMA1Back + prevEMA1New;
+    sp.prevEMA1Back = sp.prevEMA1;
+    sp.prevEMA1 = prevEMA1New2;
+    const prevEMA2New = sp.prevEMA2Held + prevEMA1New2;
+    sp.prevEMA2Held = emaBeta * prevEMA1New2;
+    const prevEMA2New2 = emaBeta2 * sp.prevEMA2Back + prevEMA2New;
+    sp.prevEMA2Back = sp.prevEMA2;
+    sp.prevEMA2 = prevEMA2New2;
+    const prevEMA3New = sp.prevEMA3Held + prevEMA2New2;
+    sp.prevEMA3Held = emaBeta * prevEMA2New2;
+    const prevEMA3New2 = emaBeta2 * sp.prevEMA3Back + prevEMA3New;
+    sp.prevEMA3Back = sp.prevEMA3;
+    sp.prevEMA3 = prevEMA3New2;
+    sp.cur_outReal = sp.weight3 * prevEMA3New2 + (sp.weight1 * prevEMA1New2 - sp.weight2 * prevEMA2New2);
   }
 }
 
@@ -345,6 +315,17 @@ function temaOpenImpl(
   let outIdx = 0;
   let lookbackEMA = 0;
   let lookbackTotal = 0;
+  let prevEMA1New = 0;
+  let prevEMA1Held = 0;
+  let prevEMA1Back = 0;
+  let prevEMA1In = 0;
+  let emaBeta2 = 0;
+  let prevEMA2New = 0;
+  let prevEMA2Held = 0;
+  let prevEMA2Back = 0;
+  let prevEMA3New = 0;
+  let prevEMA3Held = 0;
+  let prevEMA3Back = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -376,6 +357,13 @@ function temaOpenImpl(
     sp.weight1 = 0;
     sp.weight2 = 0;
     sp.weight3 = 0;
+    sp.prevEMA1Held = 0;
+    sp.prevEMA1Back = 0;
+    sp.emaBeta2 = 0;
+    sp.prevEMA2Held = 0;
+    sp.prevEMA2Back = 0;
+    sp.prevEMA3Held = 0;
+    sp.prevEMA3Back = 0;
     outBegIdx.value = fillLb;
     outNBElement.value = historyLen - fillLb;
     if (outStride === 0) {
@@ -442,6 +430,7 @@ function temaOpenImpl(
    * is written only after inReal[startIdx+outIdx] was read.
    */
   emaBeta = (optInTimePeriod - 1) / (optInTimePeriod + 1);
+  emaBeta2 = emaBeta * emaBeta;
   optInK_1 = 1.0 - emaBeta;
   weight1 = 3.0 * optInK_1;
   weight2 = weight1 * optInK_1;
@@ -451,25 +440,20 @@ function temaOpenImpl(
    */
   if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
     prevEMA1 = inReal[0] / optInK_1;
+    prevEMA1Held = emaBeta * prevEMA1;
+    prevEMA1Back = 0.0;
     today = 1;
     while (today <= startIdx - ((lookbackEMA * 2) | 0)) {
-      {
-        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = inReal[today++];
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _n = _p * _p > 2 ** -1000;
-        prevEMA1 = _n && _pl === 0 ? _th
-          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      prevEMA1In = inReal[today++];
+      prevEMA1New = prevEMA1Held + prevEMA1In;
+      prevEMA1Held = emaBeta * prevEMA1In;
+      prevEMA1New = emaBeta2 * prevEMA1Back + prevEMA1New;
+      prevEMA1Back = prevEMA1;
+      prevEMA1 = prevEMA1New;
     }
     prevEMA2 = prevEMA1 / optInK_1;
+    prevEMA2Held = emaBeta * prevEMA2;
+    prevEMA2Back = 0.0;
   } else {
     /* Seed EMA1 with a simple average of the first
      * 'period' price bars.
@@ -481,25 +465,18 @@ function temaOpenImpl(
       tempReal += inReal[today++];
     }
     prevEMA1 = tempReal / optInTimePeriod / optInK_1;
+    prevEMA1Held = emaBeta * prevEMA1;
+    prevEMA1Back = 0.0;
     /* Advance EMA1 alone through its unstable period, up to
      * the bar where EMA2 seeding begins.
      */
     while (today <= startIdx - ((lookbackEMA * 2) | 0)) {
-      {
-        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = inReal[today++];
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _n = _p * _p > 2 ** -1000;
-        prevEMA1 = _n && _pl === 0 ? _th
-          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      prevEMA1In = inReal[today++];
+      prevEMA1New = prevEMA1Held + prevEMA1In;
+      prevEMA1Held = emaBeta * prevEMA1In;
+      prevEMA1New = emaBeta2 * prevEMA1Back + prevEMA1New;
+      prevEMA1Back = prevEMA1;
+      prevEMA1 = prevEMA1New;
     }
     /* Seed EMA2 with a simple average of the first 'period'
      * EMA1 values, accumulated as EMA1 produces them.
@@ -508,62 +485,38 @@ function temaOpenImpl(
     tempReal += prevEMA1;
     i = optInTimePeriod - 1;
     while (i-- > 0) {
-      {
-        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = inReal[today++];
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _n = _p * _p > 2 ** -1000;
-        prevEMA1 = _n && _pl === 0 ? _th
-          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      prevEMA1In = inReal[today++];
+      prevEMA1New = prevEMA1Held + prevEMA1In;
+      prevEMA1Held = emaBeta * prevEMA1In;
+      prevEMA1New = emaBeta2 * prevEMA1Back + prevEMA1New;
+      prevEMA1Back = prevEMA1;
+      prevEMA1 = prevEMA1New;
       tempReal += prevEMA1;
     }
     prevEMA2 = tempReal / optInTimePeriod / optInK_1;
+    prevEMA2Held = emaBeta * prevEMA2;
+    prevEMA2Back = 0.0;
   }
   /* Advance EMA1 and EMA2 in lockstep through the unstable
    * period of EMA2, up to the bar where EMA3 seeding begins.
    */
   while (today <= startIdx - lookbackEMA) {
-    {
-      const _a: number = emaBeta, _b: number = prevEMA1, _c: number = inReal[today++];
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevEMA1 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = emaBeta, _b: number = prevEMA2, _c: number = prevEMA1;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevEMA2 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevEMA1In = inReal[today++];
+    prevEMA1New = prevEMA1Held + prevEMA1In;
+    prevEMA1Held = emaBeta * prevEMA1In;
+    prevEMA1New = emaBeta2 * prevEMA1Back + prevEMA1New;
+    prevEMA1Back = prevEMA1;
+    prevEMA1 = prevEMA1New;
+    prevEMA2New = prevEMA2Held + prevEMA1;
+    prevEMA2Held = emaBeta * prevEMA1;
+    prevEMA2New = emaBeta2 * prevEMA2Back + prevEMA2New;
+    prevEMA2Back = prevEMA2;
+    prevEMA2 = prevEMA2New;
   }
   if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
     prevEMA3 = prevEMA2 / optInK_1;
+    prevEMA3Held = emaBeta * prevEMA3;
+    prevEMA3Back = 0.0;
   } else {
     /* Seed EMA3 with a simple average of the first 'period'
      * EMA2 values, accumulated as EMA2 produces them.
@@ -572,89 +525,43 @@ function temaOpenImpl(
     tempReal += prevEMA2;
     i = optInTimePeriod - 1;
     while (i-- > 0) {
-      {
-        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = inReal[today++];
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _n = _p * _p > 2 ** -1000;
-        prevEMA1 = _n && _pl === 0 ? _th
-          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      {
-        const _a: number = emaBeta, _b: number = prevEMA2, _c: number = prevEMA1;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _n = _p * _p > 2 ** -1000;
-        prevEMA2 = _n && _pl === 0 ? _th
-          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      prevEMA1In = inReal[today++];
+      prevEMA1New = prevEMA1Held + prevEMA1In;
+      prevEMA1Held = emaBeta * prevEMA1In;
+      prevEMA1New = emaBeta2 * prevEMA1Back + prevEMA1New;
+      prevEMA1Back = prevEMA1;
+      prevEMA1 = prevEMA1New;
+      prevEMA2New = prevEMA2Held + prevEMA1;
+      prevEMA2Held = emaBeta * prevEMA1;
+      prevEMA2New = emaBeta2 * prevEMA2Back + prevEMA2New;
+      prevEMA2Back = prevEMA2;
+      prevEMA2 = prevEMA2New;
       tempReal += prevEMA2;
     }
     prevEMA3 = tempReal / optInTimePeriod / optInK_1;
+    prevEMA3Held = emaBeta * prevEMA3;
+    prevEMA3Back = 0.0;
   }
   /* Advance all three EMA in lockstep through the unstable
    * period of EMA3, up to the first output bar.
    */
   while (today <= startIdx) {
-    {
-      const _a: number = emaBeta, _b: number = prevEMA1, _c: number = inReal[today++];
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevEMA1 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = emaBeta, _b: number = prevEMA2, _c: number = prevEMA1;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevEMA2 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = emaBeta, _b: number = prevEMA3, _c: number = prevEMA2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevEMA3 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevEMA1In = inReal[today++];
+    prevEMA1New = prevEMA1Held + prevEMA1In;
+    prevEMA1Held = emaBeta * prevEMA1In;
+    prevEMA1New = emaBeta2 * prevEMA1Back + prevEMA1New;
+    prevEMA1Back = prevEMA1;
+    prevEMA1 = prevEMA1New;
+    prevEMA2New = prevEMA2Held + prevEMA1;
+    prevEMA2Held = emaBeta * prevEMA1;
+    prevEMA2New = emaBeta2 * prevEMA2Back + prevEMA2New;
+    prevEMA2Back = prevEMA2;
+    prevEMA2 = prevEMA2New;
+    prevEMA3New = prevEMA3Held + prevEMA2;
+    prevEMA3Held = emaBeta * prevEMA2;
+    prevEMA3New = emaBeta2 * prevEMA3Back + prevEMA3New;
+    prevEMA3Back = prevEMA3;
+    prevEMA3 = prevEMA3New;
   }
   /* Stable zone: keep advancing the three EMA in lockstep and
    * write the TEMA into the output.
@@ -665,51 +572,22 @@ function temaOpenImpl(
   outReal[((0 * outStride) | 0)] = scaled3 + (scaled1 - scaled2);
   outIdx = 1;
   while (today <= endIdx) {
-    {
-      const _a: number = emaBeta, _b: number = prevEMA1, _c: number = inReal[today++];
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevEMA1 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = emaBeta, _b: number = prevEMA2, _c: number = prevEMA1;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevEMA2 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = emaBeta, _b: number = prevEMA3, _c: number = prevEMA2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevEMA3 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevEMA1In = inReal[today++];
+    prevEMA1New = prevEMA1Held + prevEMA1In;
+    prevEMA1Held = emaBeta * prevEMA1In;
+    prevEMA1New = emaBeta2 * prevEMA1Back + prevEMA1New;
+    prevEMA1Back = prevEMA1;
+    prevEMA1 = prevEMA1New;
+    prevEMA2New = prevEMA2Held + prevEMA1;
+    prevEMA2Held = emaBeta * prevEMA1;
+    prevEMA2New = emaBeta2 * prevEMA2Back + prevEMA2New;
+    prevEMA2Back = prevEMA2;
+    prevEMA2 = prevEMA2New;
+    prevEMA3New = prevEMA3Held + prevEMA2;
+    prevEMA3Held = emaBeta * prevEMA2;
+    prevEMA3New = emaBeta2 * prevEMA3Back + prevEMA3New;
+    prevEMA3Back = prevEMA3;
+    prevEMA3 = prevEMA3New;
     scaled1 = weight1 * prevEMA1;
     scaled2 = weight2 * prevEMA2;
     scaled3 = weight3 * prevEMA3;
@@ -728,6 +606,13 @@ function temaOpenImpl(
   sp.weight1 = weight1;
   sp.weight2 = weight2;
   sp.weight3 = weight3;
+  sp.prevEMA1Held = prevEMA1Held;
+  sp.prevEMA1Back = prevEMA1Back;
+  sp.emaBeta2 = emaBeta2;
+  sp.prevEMA2Held = prevEMA2Held;
+  sp.prevEMA2Back = prevEMA2Back;
+  sp.prevEMA3Held = prevEMA3Held;
+  sp.prevEMA3Back = prevEMA3Back;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;
 }

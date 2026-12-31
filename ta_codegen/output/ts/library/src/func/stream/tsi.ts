@@ -5,7 +5,6 @@ import { EMAVariation } from '../../enums.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
@@ -40,6 +39,26 @@ export class TsiStream {
   emaSecondDen: number = 0;
   /** @internal */
   prevClose: number = 0;
+  /** @internal */
+  emaFirstNumHeld: number = 0;
+  /** @internal */
+  emaFirstNumBack: number = 0;
+  /** @internal */
+  betaFirst2: number = 0;
+  /** @internal */
+  emaFirstDenHeld: number = 0;
+  /** @internal */
+  emaFirstDenBack: number = 0;
+  /** @internal */
+  emaSecondNumHeld: number = 0;
+  /** @internal */
+  emaSecondNumBack: number = 0;
+  /** @internal */
+  betaSecond2: number = 0;
+  /** @internal */
+  emaSecondDenHeld: number = 0;
+  /** @internal */
+  emaSecondDenBack: number = 0;
   /** @internal */
   cur_outReal: number = 0;
   // The first count past the ceiling, `left` bars from now.
@@ -114,74 +133,50 @@ export class TsiStream {
       throw nonFiniteBar('TSI peek', 'real');
     }
     const sp = this;
-    const emaFirstDen = sp.emaFirstDen;
-    const emaFirstNum = sp.emaFirstNum;
-    const emaSecondDen = sp.emaSecondDen;
-    const emaSecondNum = sp.emaSecondNum;
-    const mom = real - sp.prevClose;
-    const abs = Math.abs;
-    const absMom = abs(mom);
-    const _a: number = sp.betaFirst;
-    const _p = _a * emaFirstDen;
-    const _t = 134217729 * _a;
-    const _ah = _t - (_t - _a);
-    const _al = _a - _ah;
-    const _t2 = 134217729 * emaFirstDen;
-    const _bh = _t2 - (_t2 - emaFirstDen);
-    const _bl = emaFirstDen - _bh;
-    const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
-    const _th = absMom + _p;
-    const _z = _th - absMom;
-    const _tl = absMom - (_th - _z) + (_p - _z);
-    const _v = _tl + _pl;
-    const _v2 = _v + _v;
-    const term = 2 ** -1000;
-    const _n = _p * _p > term;
-    const emaFirstDen2 = _n && _pl === 0 ? _th : _n && abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || _a === 0 || emaFirstDen === 0 ? _th : +fmaSlow(_a, emaFirstDen, absMom, _th, _tl, _pl);
-    const _p2 = _a * emaFirstNum;
-    const _t3 = 134217729 * emaFirstNum;
-    const _bh2 = _t3 - (_t3 - emaFirstNum);
-    const _bl2 = emaFirstNum - _bh2;
-    const _pl2 = _ah * _bh2 - _p2 + _ah * _bl2 + _al * _bh2 + _al * _bl2;
-    const _th2 = mom + _p2;
-    const _z2 = _th2 - mom;
-    const _tl2 = mom - (_th2 - _z2) + (_p2 - _z2);
-    const _v3 = _tl2 + _pl2;
-    const _v2_2 = _v3 + _v3;
-    const _n2 = _p2 * _p2 > term;
-    const emaFirstNum2 = _n2 && _pl2 === 0 ? _th2 : _n2 && abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a === 0 || emaFirstNum === 0 ? _th2 : +fmaSlow(_a, emaFirstNum, mom, _th2, _tl2, _pl2);
-    const _a2: number = sp.betaSecond;
-    const _p3 = _a2 * emaSecondNum;
-    const _t4 = 134217729 * _a2;
-    const _ah2 = _t4 - (_t4 - _a2);
-    const _al2 = _a2 - _ah2;
-    const _t5 = 134217729 * emaSecondNum;
-    const _bh3 = _t5 - (_t5 - emaSecondNum);
-    const _bl3 = emaSecondNum - _bh3;
-    const _pl3 = _ah2 * _bh3 - _p3 + _ah2 * _bl3 + _al2 * _bh3 + _al2 * _bl3;
-    const _th3 = emaFirstNum2 + _p3;
-    const _z3 = _th3 - emaFirstNum2;
-    const _tl3 = emaFirstNum2 - (_th3 - _z3) + (_p3 - _z3);
-    const _v4 = _tl3 + _pl3;
-    const _v2_3 = _v4 + _v4;
-    const _n3 = _p3 * _p3 > term;
-    const _p4 = _a2 * emaSecondDen;
-    const _t6 = 134217729 * emaSecondDen;
-    const _bh4 = _t6 - (_t6 - emaSecondDen);
-    const _bl4 = emaSecondDen - _bh4;
-    const _pl4 = _ah2 * _bh4 - _p4 + _ah2 * _bl4 + _al2 * _bh4 + _al2 * _bl4;
-    const _th4 = emaFirstDen2 + _p4;
-    const _z4 = _th4 - emaFirstDen2;
-    const _tl4 = emaFirstDen2 - (_th4 - _z4) + (_p4 - _z4);
-    const _v5 = _tl4 + _pl4;
-    const _v2_4 = _v5 + _v5;
-    const _n4 = _p4 * _p4 > term;
-    const emaSecondDen2 = _n4 && _pl4 === 0 ? _th4 : _n4 && abs(_th4 + _v2_4 - _th4 - _v2_4) > 0 ? _th4 + _v5 : (_n4 && _v5 === 0) || _a2 === 0 || emaSecondDen === 0 ? _th4 : +fmaSlow(_a2, emaSecondDen, emaFirstDen2, _th4, _tl4, _pl4);
+    const inReal = real;
+    let mom = 0;
+    let absMom = 0;
     let tsiValue = 0;
-    if (emaSecondDen2 >= 2.2250738585072014e-308) {
-      tsiValue = 100.0 * ((_n3 && _pl3 === 0 ? _th3 : _n3 && abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || _a2 === 0 || emaSecondNum === 0 ? _th3 : +fmaSlow(_a2, emaSecondNum, emaFirstNum2, _th3, _tl3, _pl3)) / emaSecondDen2);
+    let emaFirstNumNew = 0;
+    let emaFirstDenNew = 0;
+    let emaSecondNumNew = 0;
+    let emaSecondDenNew = 0;
+    let cur_outReal = 0;
+    let emaFirstDen = 0;
+    let emaFirstDenBack = sp.emaFirstDenBack;
+    let emaFirstDenHeld = sp.emaFirstDenHeld;
+    let emaFirstNum = 0;
+    let emaFirstNumBack = sp.emaFirstNumBack;
+    let emaFirstNumHeld = sp.emaFirstNumHeld;
+    let emaSecondDen = 0;
+    let emaSecondDenBack = sp.emaSecondDenBack;
+    let emaSecondDenHeld = sp.emaSecondDenHeld;
+    let emaSecondNum = 0;
+    let emaSecondNumBack = sp.emaSecondNumBack;
+    let emaSecondNumHeld = sp.emaSecondNumHeld;
+    let prevClose = sp.prevClose;
+    mom = inReal - prevClose;
+    absMom = Math.abs(mom);
+    /* In any other order Go 1.27 reloads one of these sums every bar. */
+    emaFirstDenNew = emaFirstDenHeld + absMom;
+    emaFirstDenNew = sp.betaFirst2 * emaFirstDenBack + emaFirstDenNew;
+    emaFirstDen = emaFirstDenNew;
+    emaFirstNumNew = emaFirstNumHeld + mom;
+    emaFirstNumNew = sp.betaFirst2 * emaFirstNumBack + emaFirstNumNew;
+    emaFirstNum = emaFirstNumNew;
+    emaSecondNumNew = emaSecondNumHeld + emaFirstNum;
+    emaSecondNumNew = sp.betaSecond2 * emaSecondNumBack + emaSecondNumNew;
+    emaSecondNum = emaSecondNumNew;
+    emaSecondDenNew = emaSecondDenHeld + emaFirstDen;
+    emaSecondDenNew = sp.betaSecond2 * emaSecondDenBack + emaSecondDenNew;
+    emaSecondDen = emaSecondDenNew;
+    if (emaSecondDen >= 2.2250738585072014e-308) {
+      tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
+    } else {
+      tsiValue = 0.0;
     }
-    return tsiValue;
+    cur_outReal = tsiValue;
+    return cur_outReal;
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */
@@ -204,6 +199,16 @@ export class TsiStream {
     c.emaSecondNum = this.emaSecondNum;
     c.emaSecondDen = this.emaSecondDen;
     c.prevClose = this.prevClose;
+    c.emaFirstNumHeld = this.emaFirstNumHeld;
+    c.emaFirstNumBack = this.emaFirstNumBack;
+    c.betaFirst2 = this.betaFirst2;
+    c.emaFirstDenHeld = this.emaFirstDenHeld;
+    c.emaFirstDenBack = this.emaFirstDenBack;
+    c.emaSecondNumHeld = this.emaSecondNumHeld;
+    c.emaSecondNumBack = this.emaSecondNumBack;
+    c.betaSecond2 = this.betaSecond2;
+    c.emaSecondDenHeld = this.emaSecondDenHeld;
+    c.emaSecondDenBack = this.emaSecondDenBack;
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -227,76 +232,34 @@ function tsiUpdateEvent(sp: TsiStream, real: number): number {
 function tsiStepImpl(sp: TsiStream, inReal: number): void {
   const mom = inReal - sp.prevClose;
   sp.prevClose = inReal;
-  const abs = Math.abs;
-  const absMom = abs(mom);
-  const _a: number = sp.betaFirst;
-  const _b: number = sp.emaFirstDen;
-  const _p = _a * _b;
-  const _t = 134217729 * _a;
-  const _ah = _t - (_t - _a);
-  const _al = _a - _ah;
-  const _t2 = 134217729 * _b;
-  const _bh = _t2 - (_t2 - _b);
-  const _bl = _b - _bh;
-  const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
-  const _th = absMom + _p;
-  const _z = _th - absMom;
-  const _tl = absMom - (_th - _z) + (_p - _z);
-  const _v = _tl + _pl;
-  const _v2 = _v + _v;
-  const term = 2 ** -1000;
-  const _n = _p * _p > term;
-  const emaFirstDen = _n && _pl === 0 ? _th : _n && abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, absMom, _th, _tl, _pl);
-  sp.emaFirstDen = emaFirstDen;
-  const _b2: number = sp.emaFirstNum;
-  const _p2 = _a * _b2;
-  const _t3 = 134217729 * _b2;
-  const _bh2 = _t3 - (_t3 - _b2);
-  const _bl2 = _b2 - _bh2;
-  const _pl2 = _ah * _bh2 - _p2 + _ah * _bl2 + _al * _bh2 + _al * _bl2;
-  const _th2 = mom + _p2;
-  const _z2 = _th2 - mom;
-  const _tl2 = mom - (_th2 - _z2) + (_p2 - _z2);
-  const _v3 = _tl2 + _pl2;
-  const _v2_2 = _v3 + _v3;
-  const _n2 = _p2 * _p2 > term;
-  const emaFirstNum = _n2 && _pl2 === 0 ? _th2 : _n2 && abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a === 0 || _b2 === 0 ? _th2 : +fmaSlow(_a, _b2, mom, _th2, _tl2, _pl2);
-  sp.emaFirstNum = emaFirstNum;
-  const _a2: number = sp.betaSecond;
-  const _b3: number = sp.emaSecondNum;
-  const _p3 = _a2 * _b3;
-  const _t4 = 134217729 * _a2;
-  const _ah2 = _t4 - (_t4 - _a2);
-  const _al2 = _a2 - _ah2;
-  const _t5 = 134217729 * _b3;
-  const _bh3 = _t5 - (_t5 - _b3);
-  const _bl3 = _b3 - _bh3;
-  const _pl3 = _ah2 * _bh3 - _p3 + _ah2 * _bl3 + _al2 * _bh3 + _al2 * _bl3;
-  const _th3 = emaFirstNum + _p3;
-  const _z3 = _th3 - emaFirstNum;
-  const _tl3 = emaFirstNum - (_th3 - _z3) + (_p3 - _z3);
-  const _v4 = _tl3 + _pl3;
-  const _v2_3 = _v4 + _v4;
-  const _n3 = _p3 * _p3 > term;
-  const emaSecondNum = _n3 && _pl3 === 0 ? _th3 : _n3 && abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || _a2 === 0 || _b3 === 0 ? _th3 : +fmaSlow(_a2, _b3, emaFirstNum, _th3, _tl3, _pl3);
-  sp.emaSecondNum = emaSecondNum;
-  const _b4: number = sp.emaSecondDen;
-  const _p4 = _a2 * _b4;
-  const _t6 = 134217729 * _b4;
-  const _bh4 = _t6 - (_t6 - _b4);
-  const _bl4 = _b4 - _bh4;
-  const _pl4 = _ah2 * _bh4 - _p4 + _ah2 * _bl4 + _al2 * _bh4 + _al2 * _bl4;
-  const _th4 = emaFirstDen + _p4;
-  const _z4 = _th4 - emaFirstDen;
-  const _tl4 = emaFirstDen - (_th4 - _z4) + (_p4 - _z4);
-  const _v5 = _tl4 + _pl4;
-  const _v2_4 = _v5 + _v5;
-  const _n4 = _p4 * _p4 > term;
-  const emaSecondDen = _n4 && _pl4 === 0 ? _th4 : _n4 && abs(_th4 + _v2_4 - _th4 - _v2_4) > 0 ? _th4 + _v5 : (_n4 && _v5 === 0) || _a2 === 0 || _b4 === 0 ? _th4 : +fmaSlow(_a2, _b4, emaFirstDen, _th4, _tl4, _pl4);
-  sp.emaSecondDen = emaSecondDen;
+  const absMom = Math.abs(mom);
+  const emaFirstDenNew = sp.emaFirstDenHeld + absMom;
+  const betaFirst = sp.betaFirst;
+  sp.emaFirstDenHeld = betaFirst * absMom;
+  const betaFirst2 = sp.betaFirst2;
+  const emaFirstDenNew2 = betaFirst2 * sp.emaFirstDenBack + emaFirstDenNew;
+  sp.emaFirstDenBack = sp.emaFirstDen;
+  sp.emaFirstDen = emaFirstDenNew2;
+  const emaFirstNumNew = sp.emaFirstNumHeld + mom;
+  sp.emaFirstNumHeld = betaFirst * mom;
+  const emaFirstNumNew2 = betaFirst2 * sp.emaFirstNumBack + emaFirstNumNew;
+  sp.emaFirstNumBack = sp.emaFirstNum;
+  sp.emaFirstNum = emaFirstNumNew2;
+  const emaSecondNumNew = sp.emaSecondNumHeld + emaFirstNumNew2;
+  const betaSecond = sp.betaSecond;
+  sp.emaSecondNumHeld = betaSecond * emaFirstNumNew2;
+  const betaSecond2 = sp.betaSecond2;
+  const emaSecondNumNew2 = betaSecond2 * sp.emaSecondNumBack + emaSecondNumNew;
+  sp.emaSecondNumBack = sp.emaSecondNum;
+  sp.emaSecondNum = emaSecondNumNew2;
+  const emaSecondDenNew = sp.emaSecondDenHeld + emaFirstDenNew2;
+  sp.emaSecondDenHeld = betaSecond * emaFirstDenNew2;
+  const emaSecondDenNew2 = betaSecond2 * sp.emaSecondDenBack + emaSecondDenNew;
+  sp.emaSecondDenBack = sp.emaSecondDen;
+  sp.emaSecondDen = emaSecondDenNew2;
   let tsiValue = 0;
-  if (emaSecondDen >= 2.2250738585072014e-308) {
-    tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
+  if (emaSecondDenNew2 >= 2.2250738585072014e-308) {
+    tsiValue = 100.0 * (emaSecondNumNew2 / emaSecondDenNew2);
   }
   sp.cur_outReal = tsiValue;
 }
@@ -335,6 +298,20 @@ function tsiOpenImpl(
   let outIdx = 0;
   let nBar = 0;
   let nSecond = 0;
+  let emaFirstNumNew = 0;
+  let emaFirstNumHeld = 0;
+  let emaFirstNumBack = 0;
+  let betaFirst2 = 0;
+  let emaFirstDenNew = 0;
+  let emaFirstDenHeld = 0;
+  let emaFirstDenBack = 0;
+  let emaSecondNumNew = 0;
+  let emaSecondNumHeld = 0;
+  let emaSecondNumBack = 0;
+  let betaSecond2 = 0;
+  let emaSecondDenNew = 0;
+  let emaSecondDenHeld = 0;
+  let emaSecondDenBack = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -383,14 +360,24 @@ function tsiOpenImpl(
    * hold an output written a bar earlier.
    */
   betaFirst = (optInFirstPeriod - 1) / (optInFirstPeriod + 1);
+  betaFirst2 = betaFirst * betaFirst;
   kFirst = 1.0 - betaFirst;
   betaSecond = (optInSecondPeriod - 1) / (optInSecondPeriod + 1);
+  betaSecond2 = betaSecond * betaSecond;
   kSecond = 1.0 - betaSecond;
   lookbackFirst = emaLookbackPositional(optInFirstPeriod, core);
   emaFirstNum = 0.0;
+  emaFirstNumHeld = betaFirst * emaFirstNum;
+  emaFirstNumBack = 0.0;
   emaFirstDen = 0.0;
+  emaFirstDenHeld = betaFirst * emaFirstDen;
+  emaFirstDenBack = 0.0;
   emaSecondNum = 0.0;
+  emaSecondNumHeld = betaSecond * emaSecondNum;
+  emaSecondNumBack = 0.0;
   emaSecondDen = 0.0;
+  emaSecondDenHeld = betaSecond * emaSecondDen;
+  emaSecondDenBack = 0.0;
   sumFirstNum = 0.0;
   sumFirstDen = 0.0;
   sumSecondNum = 0.0;
@@ -408,74 +395,42 @@ function tsiOpenImpl(
       absMom = Math.abs(mom);
       if (nBar === 0) {
         emaFirstNum = mom / kFirst;
+        emaFirstNumHeld = betaFirst * emaFirstNum;
+        emaFirstNumBack = 0.0;
         emaFirstDen = absMom / kFirst;
+        emaFirstDenHeld = betaFirst * emaFirstDen;
+        emaFirstDenBack = 0.0;
       } else {
-        {
-          const _a: number = betaFirst, _b: number = emaFirstNum, _c: number = mom;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _n = _p * _p > 2 ** -1000;
-          emaFirstNum = _n && _pl === 0 ? _th
-            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
-        {
-          const _a: number = betaFirst, _b: number = emaFirstDen, _c: number = absMom;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _n = _p * _p > 2 ** -1000;
-          emaFirstDen = _n && _pl === 0 ? _th
-            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        emaFirstNumNew = emaFirstNumHeld + mom;
+        emaFirstNumHeld = betaFirst * mom;
+        emaFirstNumNew = betaFirst2 * emaFirstNumBack + emaFirstNumNew;
+        emaFirstNumBack = emaFirstNum;
+        emaFirstNum = emaFirstNumNew;
+        emaFirstDenNew = emaFirstDenHeld + absMom;
+        emaFirstDenHeld = betaFirst * absMom;
+        emaFirstDenNew = betaFirst2 * emaFirstDenBack + emaFirstDenNew;
+        emaFirstDenBack = emaFirstDen;
+        emaFirstDen = emaFirstDenNew;
       }
       if (nBar >= startIdx - lookbackTotal + lookbackFirst) {
         if (nBar === startIdx - lookbackTotal + lookbackFirst) {
           emaSecondNum = emaFirstNum / kSecond;
+          emaSecondNumHeld = betaSecond * emaSecondNum;
+          emaSecondNumBack = 0.0;
           emaSecondDen = emaFirstDen / kSecond;
+          emaSecondDenHeld = betaSecond * emaSecondDen;
+          emaSecondDenBack = 0.0;
         } else {
-          {
-            const _a: number = betaSecond, _b: number = emaSecondNum, _c: number = emaFirstNum;
-            const _p = _a * _b;
-            let _t = 134217729 * _a;
-            const _ah = _t - (_t - _a), _al = _a - _ah;
-            _t = 134217729 * _b;
-            const _bh = _t - (_t - _b), _bl = _b - _bh;
-            const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-            const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-            const _v = _tl + _pl, _v2 = _v + _v;
-            const _n = _p * _p > 2 ** -1000;
-            emaSecondNum = _n && _pl === 0 ? _th
-              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-          }
-          {
-            const _a: number = betaSecond, _b: number = emaSecondDen, _c: number = emaFirstDen;
-            const _p = _a * _b;
-            let _t = 134217729 * _a;
-            const _ah = _t - (_t - _a), _al = _a - _ah;
-            _t = 134217729 * _b;
-            const _bh = _t - (_t - _b), _bl = _b - _bh;
-            const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-            const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-            const _v = _tl + _pl, _v2 = _v + _v;
-            const _n = _p * _p > 2 ** -1000;
-            emaSecondDen = _n && _pl === 0 ? _th
-              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-          }
+          emaSecondNumNew = emaSecondNumHeld + emaFirstNum;
+          emaSecondNumHeld = betaSecond * emaFirstNum;
+          emaSecondNumNew = betaSecond2 * emaSecondNumBack + emaSecondNumNew;
+          emaSecondNumBack = emaSecondNum;
+          emaSecondNum = emaSecondNumNew;
+          emaSecondDenNew = emaSecondDenHeld + emaFirstDen;
+          emaSecondDenHeld = betaSecond * emaFirstDen;
+          emaSecondDenNew = betaSecond2 * emaSecondDenBack + emaSecondDenNew;
+          emaSecondDenBack = emaSecondDen;
+          emaSecondDen = emaSecondDenNew;
         }
       }
       nBar = nBar + 1;
@@ -499,39 +454,23 @@ function tsiOpenImpl(
         sumFirstDen = sumFirstDen + absMom;
         if (nBar === optInFirstPeriod - 1) {
           emaFirstNum = sumFirstNum / optInFirstPeriod / kFirst;
+          emaFirstNumHeld = betaFirst * emaFirstNum;
+          emaFirstNumBack = 0.0;
           emaFirstDen = sumFirstDen / optInFirstPeriod / kFirst;
+          emaFirstDenHeld = betaFirst * emaFirstDen;
+          emaFirstDenBack = 0.0;
         }
       } else {
-        {
-          const _a: number = betaFirst, _b: number = emaFirstNum, _c: number = mom;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _n = _p * _p > 2 ** -1000;
-          emaFirstNum = _n && _pl === 0 ? _th
-            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
-        {
-          const _a: number = betaFirst, _b: number = emaFirstDen, _c: number = absMom;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _n = _p * _p > 2 ** -1000;
-          emaFirstDen = _n && _pl === 0 ? _th
-            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        emaFirstNumNew = emaFirstNumHeld + mom;
+        emaFirstNumHeld = betaFirst * mom;
+        emaFirstNumNew = betaFirst2 * emaFirstNumBack + emaFirstNumNew;
+        emaFirstNumBack = emaFirstNum;
+        emaFirstNum = emaFirstNumNew;
+        emaFirstDenNew = emaFirstDenHeld + absMom;
+        emaFirstDenHeld = betaFirst * absMom;
+        emaFirstDenNew = betaFirst2 * emaFirstDenBack + emaFirstDenNew;
+        emaFirstDenBack = emaFirstDen;
+        emaFirstDen = emaFirstDenNew;
       }
       /* Stage 2: the second EMA, over what stage 1 publishes.
        *
@@ -552,39 +491,23 @@ function tsiOpenImpl(
           sumSecondDen = sumSecondDen + emaFirstDen;
           if (nSecond === optInSecondPeriod - 1) {
             emaSecondNum = sumSecondNum / optInSecondPeriod / kSecond;
+            emaSecondNumHeld = betaSecond * emaSecondNum;
+            emaSecondNumBack = 0.0;
             emaSecondDen = sumSecondDen / optInSecondPeriod / kSecond;
+            emaSecondDenHeld = betaSecond * emaSecondDen;
+            emaSecondDenBack = 0.0;
           }
         } else {
-          {
-            const _a: number = betaSecond, _b: number = emaSecondNum, _c: number = emaFirstNum;
-            const _p = _a * _b;
-            let _t = 134217729 * _a;
-            const _ah = _t - (_t - _a), _al = _a - _ah;
-            _t = 134217729 * _b;
-            const _bh = _t - (_t - _b), _bl = _b - _bh;
-            const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-            const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-            const _v = _tl + _pl, _v2 = _v + _v;
-            const _n = _p * _p > 2 ** -1000;
-            emaSecondNum = _n && _pl === 0 ? _th
-              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-          }
-          {
-            const _a: number = betaSecond, _b: number = emaSecondDen, _c: number = emaFirstDen;
-            const _p = _a * _b;
-            let _t = 134217729 * _a;
-            const _ah = _t - (_t - _a), _al = _a - _ah;
-            _t = 134217729 * _b;
-            const _bh = _t - (_t - _b), _bl = _b - _bh;
-            const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-            const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-            const _v = _tl + _pl, _v2 = _v + _v;
-            const _n = _p * _p > 2 ** -1000;
-            emaSecondDen = _n && _pl === 0 ? _th
-              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-          }
+          emaSecondNumNew = emaSecondNumHeld + emaFirstNum;
+          emaSecondNumHeld = betaSecond * emaFirstNum;
+          emaSecondNumNew = betaSecond2 * emaSecondNumBack + emaSecondNumNew;
+          emaSecondNumBack = emaSecondNum;
+          emaSecondNum = emaSecondNumNew;
+          emaSecondDenNew = emaSecondDenHeld + emaFirstDen;
+          emaSecondDenHeld = betaSecond * emaFirstDen;
+          emaSecondDenNew = betaSecond2 * emaSecondDenBack + emaSecondDenNew;
+          emaSecondDenBack = emaSecondDen;
+          emaSecondDen = emaSecondDenNew;
         }
       }
       nBar = nBar + 1;
@@ -612,66 +535,26 @@ function tsiOpenImpl(
     prevClose = inReal[today];
     absMom = Math.abs(mom);
     /* In any other order Go 1.27 reloads one of these sums every bar. */
-    {
-      const _a: number = betaFirst, _b: number = emaFirstDen, _c: number = absMom;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      emaFirstDen = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = betaFirst, _b: number = emaFirstNum, _c: number = mom;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      emaFirstNum = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = betaSecond, _b: number = emaSecondNum, _c: number = emaFirstNum;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      emaSecondNum = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = betaSecond, _b: number = emaSecondDen, _c: number = emaFirstDen;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      emaSecondDen = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    emaFirstDenNew = emaFirstDenHeld + absMom;
+    emaFirstDenHeld = betaFirst * absMom;
+    emaFirstDenNew = betaFirst2 * emaFirstDenBack + emaFirstDenNew;
+    emaFirstDenBack = emaFirstDen;
+    emaFirstDen = emaFirstDenNew;
+    emaFirstNumNew = emaFirstNumHeld + mom;
+    emaFirstNumHeld = betaFirst * mom;
+    emaFirstNumNew = betaFirst2 * emaFirstNumBack + emaFirstNumNew;
+    emaFirstNumBack = emaFirstNum;
+    emaFirstNum = emaFirstNumNew;
+    emaSecondNumNew = emaSecondNumHeld + emaFirstNum;
+    emaSecondNumHeld = betaSecond * emaFirstNum;
+    emaSecondNumNew = betaSecond2 * emaSecondNumBack + emaSecondNumNew;
+    emaSecondNumBack = emaSecondNum;
+    emaSecondNum = emaSecondNumNew;
+    emaSecondDenNew = emaSecondDenHeld + emaFirstDen;
+    emaSecondDenHeld = betaSecond * emaFirstDen;
+    emaSecondDenNew = betaSecond2 * emaSecondDenBack + emaSecondDenNew;
+    emaSecondDenBack = emaSecondDen;
+    emaSecondDen = emaSecondDenNew;
     if (emaSecondDen >= 2.2250738585072014e-308) {
       tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
     } else {
@@ -689,6 +572,16 @@ function tsiOpenImpl(
   sp.emaSecondNum = emaSecondNum;
   sp.emaSecondDen = emaSecondDen;
   sp.prevClose = prevClose;
+  sp.emaFirstNumHeld = emaFirstNumHeld;
+  sp.emaFirstNumBack = emaFirstNumBack;
+  sp.betaFirst2 = betaFirst2;
+  sp.emaFirstDenHeld = emaFirstDenHeld;
+  sp.emaFirstDenBack = emaFirstDenBack;
+  sp.emaSecondNumHeld = emaSecondNumHeld;
+  sp.emaSecondNumBack = emaSecondNumBack;
+  sp.betaSecond2 = betaSecond2;
+  sp.emaSecondDenHeld = emaSecondDenHeld;
+  sp.emaSecondDenBack = emaSecondDenBack;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;
 }

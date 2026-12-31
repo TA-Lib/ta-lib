@@ -1237,7 +1237,7 @@ fn is_global_function(e: &E) -> bool {
     matches!(e, E::Member(o, _) if matches!(&**o, E::Name(n) if n == "Math" || n == "Number"))
 }
 
-const PURE: [&str; 3] = ["fma", "fmaSlow", "candleRange"];
+const PURE: [&str; 1] = ["candleRange"];
 
 fn is_pure_callee(f: &E) -> bool {
     is_global_function(f) || matches!(f, E::Name(n) if PURE.contains(&n.as_str()) || SHARED.iter().any(|(_, s)| s == n))

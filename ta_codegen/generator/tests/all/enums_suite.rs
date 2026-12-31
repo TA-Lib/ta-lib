@@ -700,35 +700,24 @@ fn ts_resolve_call_agrees_with_the_emitted_function_names() {
     }
 }
 
-/// TS fuses through the runtime `fma`, called or with its body copied in (whose
-/// one call is `fmaSlow`), at the sites `fma.rs` picks for every backend but an
-/// exact product: the modules that do either are exactly the inventory but
-/// WCLPRICE and SWMA, whose only sites are exact, and SMA, whose sites sit
-/// in a batch alternate TS does not claim, its fma being software.
+/// WAVETREND alone divides by how far a price stands from its average, so it alone
+/// holds the average there, and only where nothing fuses.
 #[test]
-fn ts_fma_calls_fire_for_exactly_the_fusing_functions() {
+fn ts_never_fuses_and_only_wavetrend_holds_its_average() {
     let registry = make_registry();
     let helpers = make_helpers();
-    let mut fused: Vec<String> = Vec::new();
+    let mut held = Vec::new();
     for name in discover_indicators() {
         let (func, enums) = load_indicator(&name);
         let src = backends::ts::generate(&func, &enums, registry, helpers);
-        let calls = ["fma(", "fmaSlow("].iter().any(|needle| {
-            src.match_indices(needle)
-                .any(|(i, _)| !src[..i].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.'))
-        });
-        if calls {
-            fused.push(name);
+        assert!(!src.contains("fma(") && !src.contains("/fma"), "{name}: TS fuses");
+        if src.contains("if (ap !== esa) {") {
+            held.push(name);
         }
     }
-    fused.sort();
-    let mut want: Vec<String> = backends::fma::FUSING_INVENTORY
-        .iter()
-        .filter(|s| common::swept(s) && !matches!(**s, "wclprice" | "swma" | "sma"))
-        .map(|s| (*s).to_string())
-        .collect();
-    want.sort();
-    assert_eq!(fused, want);
+    assert_eq!(held, ["wavetrend"]);
+    let (func, enums) = load_indicator("wavetrend");
+    assert!(!backends::c::generate(&func, &enums, registry, helpers).contains("ap != esa"));
 }
 
 /// Issue #156: the runtime FMA dispatch trio (public dispatcher +
@@ -746,7 +735,9 @@ fn rust_fma_dispatch_fires_for_exactly_the_fusing_functions() {
     let mut dispatched: Vec<String> = Vec::new();
     let mut checked = 0usize;
     for name in discover_indicators() {
-        let (func, enums) = load_indicator(&name);
+        let (mut func, enums) = load_indicator(&name);
+        // The engine's own body repeats the trio behind its `cfg`.
+        func.alternates.retain(|a| !a.claims_wasm());
         let out = backends::rust_lang::generate(&func, &enums, registry, helpers);
         checked += 1;
         if out.contains("ta_lib_dispatch::dispatch_fma!") {

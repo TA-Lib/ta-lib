@@ -18,21 +18,19 @@
  *  081026 MF,CC Fold the internal variant into EMA (issue #183).
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *  122226 MF,CC Fix #690. Faster: each output from the one two bars back.
- *  123026 MF,CC Faster in TypeScript: the same doubles without an emulated fma.
  */
 
 import { EMAVariation } from '../../enums.ts';
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, emaLookbackPositional, emaOptionsOf } from '../shared/ema.ts';
 import type { EmaOptions, EmaResult, emaLookback } from '../shared/ema.ts';
 
-/* Using ema_ALT2 for TA_ALT={BATCH,TS} */
+/* Using ema_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 /** @internal */
 export function emaImpl(
@@ -54,34 +52,10 @@ export function emaImpl(
   let emaBeta = 0;
   let tempReal = 0;
   let tempK = 0;
-  let newMA = 0;
-  let betaHigh = 0;
-  let betaLow = 0;
-  let limit = 0;
-  let margin = 0;
-  let gridAvg = 0;
-  let gridIn = 0;
-  let bar0 = 0;
-  let bar1 = 0;
-  let avg0 = 0;
-  let avg1 = 0;
-  let high0 = 0;
-  let high1 = 0;
-  let low0 = 0;
-  let low1 = 0;
-  let in0 = 0;
-  let in1 = 0;
-  let inHigh = 0;
-  let part = 0;
-  let avgHigh0 = 0;
-  let avgHigh1 = 0;
-  let avgLow0 = 0;
-  let avgLow1 = 0;
   let i = 0;
   let today = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
-  let shortBeta = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -145,148 +119,39 @@ export function emaImpl(
   }
   held = emaBeta * prevMA;
   backMA = emaBeta * 0.0;
-  while (today <= startIdx) {
-    tempReal = inReal[today++];
-    tempK = emaK * tempReal;
-    newMA = held + tempK;
-    held = emaBackK * tempReal;
-    {
-      const _a: number = emaBeta2, _b: number = backMA, _c: number = newMA;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      newMA = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    backMA = prevMA;
-    prevMA = newMA;
-  }
-  outReal[0] = prevMA;
-  outIdx = 1;
-  /* The inner loop below finds fma's double without an fma. Everything sits on
-   * a grid set by `limit`, a power of two about 16 times the average: beta2 and
-   * the average split into a high part, whose product and sum high0 are exact,
-   * and a rest low0, whose own rounding stays under half of `margin`: split the
-   * rounded average, because a low0 passed on unrounded grows every pair. When
-   * low0 - margin and low0 + margin round high0 to one double, that is fma's.
-   * Otherwise nothing of the pair is kept, and the fma loop takes it and sets
-   * the grid again.
-   * Keep each product there in a statement of its own: one written inside a
-   * sum is turned back into an fma.
-   */
-  betaHigh = emaBeta2 + 201326592.0 - 201326592.0;
-  betaLow = emaBeta2 - betaHigh;
-  /* Here beta2 has so few bits that results often land halfway between two
-   * doubles, which only fma settles.
-   */
-  shortBeta = +(optInTimePeriod === 3 || optInTimePeriod === 7 || optInTimePeriod === 15);
-  while (today < endIdx) {
+  while (today < startIdx) {
     tempReal = inReal[today];
     tempK = emaK * tempReal;
-    {
-      const _a: number = emaBeta2, _b: number = backMA, _c: number = held + tempK;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      backMA = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    backMA = emaBeta2 * backMA + (held + tempK);
     held = emaBackK * tempReal;
     tempReal = inReal[today + 1];
     tempK = emaK * tempReal;
-    {
-      const _a: number = emaBeta2, _b: number = prevMA, _c: number = held + tempK;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevMA = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevMA = emaBeta2 * prevMA + (held + tempK);
+    held = emaBackK * tempReal;
+    today += 2;
+  }
+  /* An even count ends at startIdx: the loop below takes that bar. */
+  outIdx = 0;
+  if (today > startIdx) {
+    outReal[outIdx++] = prevMA;
+  }
+  while (today < endIdx) {
+    tempReal = inReal[today];
+    tempK = emaK * tempReal;
+    backMA = emaBeta2 * backMA + (held + tempK);
+    held = emaBackK * tempReal;
+    tempReal = inReal[today + 1];
+    tempK = emaK * tempReal;
+    prevMA = emaBeta2 * prevMA + (held + tempK);
     held = emaBackK * tempReal;
     outReal[outIdx] = backMA;
     outReal[outIdx + 1] = prevMA;
     outIdx += 2;
     today += 2;
-    /* 16 times the power of two at or below prevMA (Rump). */
-    limit = 4503599627370497.0 * Math.abs(prevMA);
-    part = limit * 0.9999999999999999;
-    limit = 16.0 * (limit - part);
-    if (shortBeta !== 0 || !(limit > 1e-270 && Math.abs(backMA) < limit)) {
-      continue;
-    }
-    gridAvg = limit * 201326592.0;
-    gridIn = limit * 6.0;
-    margin = limit * 2.6469779601696886e-23;
-    avgHigh0 = backMA + gridAvg - gridAvg;
-    avgLow0 = backMA - avgHigh0;
-    avgHigh1 = prevMA + gridAvg - gridAvg;
-    avgLow1 = prevMA - avgHigh1;
-    while (today < endIdx) {
-      bar0 = inReal[today];
-      bar1 = inReal[today + 1];
-      in0 = emaK * bar0;
-      in0 = held + in0;
-      inHigh = in0 + gridIn - gridIn;
-      high0 = betaHigh * avgHigh0;
-      high0 = high0 + inHigh;
-      low0 = betaLow * avgHigh0;
-      low0 = low0 + (in0 - inHigh);
-      part = emaBeta2 * avgLow0;
-      low0 = low0 + part;
-      in1 = emaK * bar1;
-      tempK = emaBackK * bar0;
-      in1 = tempK + in1;
-      inHigh = in1 + gridIn - gridIn;
-      high1 = betaHigh * avgHigh1;
-      high1 = high1 + inHigh;
-      low1 = betaLow * avgHigh1;
-      low1 = low1 + (in1 - inHigh);
-      part = emaBeta2 * avgLow1;
-      low1 = low1 + part;
-      avg0 = high0 + (low0 - margin);
-      avg1 = high1 + (low1 - margin);
-      if (!(high0 < limit && high0 > -limit && high1 < limit && high1 > -limit) || high0 + (low0 + margin) !== avg0 || high1 + (low1 + margin) !== avg1) {
-        break;
-      }
-      held = emaBackK * bar1;
-      part = high0 + low0;
-      avgHigh0 = part + gridAvg - gridAvg;
-      avgLow0 = avg0 - avgHigh0;
-      part = high1 + low1;
-      avgHigh1 = part + gridAvg - gridAvg;
-      avgLow1 = avg1 - avgHigh1;
-      backMA = avg0;
-      prevMA = avg1;
-      outReal[outIdx] = avg0;
-      outReal[outIdx + 1] = avg1;
-      outIdx += 2;
-      today += 2;
-    }
   }
   if (today <= endIdx) {
     tempK = emaK * inReal[today];
-    outReal[outIdx++] = fma(emaBeta2, backMA, held + tempK);
+    outReal[outIdx++] = emaBeta2 * backMA + (held + tempK);
   }
   outNBElement.value = outIdx;
   return RetCode.SUCCESS;

@@ -87,6 +87,7 @@ impl Core {
     /// C-shaped body behind [`Core::sma`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
     /// callers are that wrapper and the phantom-I/O sweep.
+    #[cfg(not(ta_lib_npm))]
     pub(crate) fn sma_impl(
         &self,
         startIdx: usize,
@@ -102,6 +103,184 @@ impl Core {
         #[cfg(not(target_arch = "x86_64"))]
         self.sma_impl_scalar(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal)
     }
+    #[cfg(ta_lib_npm)]
+    pub(crate) fn sma_impl(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 30;
+        } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.sma_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inReal.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut periodTotal: f64 = 0.0_f64;
+        let mut trailingValue: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut t0: f64 = 0.0_f64;
+        let mut t1: f64 = 0.0_f64;
+        let mut t2: f64 = 0.0_f64;
+        let mut t3: f64 = 0.0_f64;
+        let mut i: usize = 0_usize;
+        let mut j: usize = 0_usize;
+        let mut runEndIdx: usize = 0_usize;
+        let mut resumInterval: usize = 0_usize;
+        let mut blockEndIdx: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut trailingIdx: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        // Identify the minimum number of price bar needed
+        // to calculate at least one output.
+        lookbackTotal = (optInTimePeriod - 1) as usize;
+        // Move up the start index if there is not
+        // enough initial data.
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        // Make sure there is still something to evaluate.
+        if startIdx > endIdx {
+            *outBegIdx = 0;
+            *outNBElement = 0;
+            return RetCode::Success;
+        }
+        let inReal = &inReal[..=endIdx];
+        // The running total below is not a bit copy of the input at period 1.
+        if optInTimePeriod == 1 {
+            *outBegIdx = startIdx;
+            *outNBElement = endIdx - startIdx + 1;
+            i = startIdx;
+            outIdx = 0;
+            if outIdx < *outNBElement {
+                let _wn: usize = *outNBElement - outIdx;
+                let _w0 = &inReal[i..][.._wn];
+                let _w1 = &mut outReal[outIdx..][.._wn];
+                for _wk in 0.._wn {
+                    _w1[_wk] = _w0[_wk] as f64;
+                }
+            }
+            return RetCode::Success;
+        }
+        resumInterval = 4096;
+        while resumInterval < 32 * (optInTimePeriod as usize) {
+            resumInterval <<= 1;
+        }
+        periodTotal = 0.0;
+        trailingIdx = startIdx - lookbackTotal;
+        i = trailingIdx;
+        while i <= startIdx {
+            periodTotal += inReal[i] as f64;
+            i += 1;
+        }
+        // Read each leaving value before the store: at outReal == inReal it can
+        // be the same slot.
+        trailingValue = inReal[trailingIdx];
+        trailingIdx += 1;
+        outIdx = 0;
+        outReal[outIdx] = periodTotal / (optInTimePeriod as f64);
+        outIdx += 1;
+        runEndIdx = startIdx + resumInterval - 1;
+        while i <= endIdx {
+            if runEndIdx > endIdx {
+                runEndIdx = endIdx;
+            }
+            trailingIdx = i - lookbackTotal;
+            while i <= runEndIdx {
+                // The divides in a loop of their own run as vectors.
+                blockEndIdx = i + 255;
+                if blockEndIdx > runEndIdx {
+                    blockEndIdx = runEndIdx;
+                }
+                j = outIdx;
+                if i <= blockEndIdx {
+                    let _wn: usize = blockEndIdx - i + 1;
+                    let _w0 = &inReal[i..][.._wn];
+                    let _w1 = &inReal[trailingIdx..][.._wn];
+                    let _w2 = &mut outReal[outIdx..][.._wn];
+                    for _wk in 0.._wn {
+                        periodTotal += (_w0[_wk] as f64) - trailingValue;
+                        i += 1;
+                        trailingValue = _w1[_wk];
+                        trailingIdx += 1;
+                        _w2[_wk] = periodTotal;
+                        outIdx += 1;
+                    }
+                }
+                if j < outIdx {
+                    let _wn: usize = outIdx - j;
+                    let _w0 = &mut outReal[j..][.._wn];
+                    for _wk in 0.._wn {
+                        _w0[_wk] = (_w0[_wk] / (optInTimePeriod as f64)) as f64;
+                        j += 1;
+                    }
+                }
+            }
+            // Every resumInterval outputs, re-sum the previous window and step
+            // from it: the running total keeps the rounding of values long gone,
+            // which grows the relative error when prices fall. The stream re-sums
+            // on the same bars in the same order, so both give the same bits: keep
+            // every body's re-sum identical. The oldest bar comes from
+            // trailingValue, since at outReal == inReal its slot is overwritten.
+            if i <= endIdx {
+                t0 = trailingValue;
+                t1 = 0.0;
+                t2 = 0.0;
+                t3 = 0.0;
+                j = i - lookbackTotal;
+                if j + 3 < i {
+                    let _rn = (i - j) / 4 * 4;
+                    for _rq in inReal[j..j + _rn].chunks_exact(4) {
+                        t1 += _rq[0] as f64;
+                        t2 += _rq[1] as f64;
+                        t3 += _rq[2] as f64;
+                        t0 += _rq[3] as f64;
+                    }
+                    j += _rn;
+                }
+                if j < i {
+                    t1 += inReal[j] as f64;
+                }
+                if j + 1 < i {
+                    t2 += inReal[j + 1] as f64;
+                }
+                if j + 2 < i {
+                    t3 += inReal[j + 2] as f64;
+                }
+                // for( j = (optInTimePeriod & 3) as usize; j > 0; j -= 1 )
+                j = (optInTimePeriod & 3) as usize;
+                while j > 0 {
+                    tempReal = t0;
+                    t0 = t1;
+                    t1 = t2;
+                    t2 = t3;
+                    t3 = tempReal;
+                    j -= 1;
+                }
+                periodTotal = t0 + t1 + (t2 + t3);
+                runEndIdx = i + resumInterval - 1;
+            }
+        }
+        // All done. Indicate the output limits and return.
+        *outNBElement = outIdx;
+        *outBegIdx = startIdx;
+        return RetCode::Success;
+    }
+    #[cfg(not(ta_lib_npm))]
     #[cfg(target_arch = "x86_64")]
     #[target_feature(enable = "fma")]
     fn sma_impl_fma(
@@ -116,6 +295,7 @@ impl Core {
     ) -> RetCode {
         self.sma_impl_scalar(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal)
     }
+    #[cfg(not(ta_lib_npm))]
     #[inline(always)]
     fn sma_impl_scalar(
         &self,
@@ -392,7 +572,6 @@ impl Core {
             e => Err(e),
         }
     }
-
 }
 /**** Streaming API *****/
 

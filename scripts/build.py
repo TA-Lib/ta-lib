@@ -167,8 +167,8 @@ def show_help():
                         (scripts/go_toolchain.py 1.22) and with the Go on PATH.
     wasm                Build bin/ta_lib.wasm from the committed ta_codegen/output/wasm
                         crate for wasm32-unknown-unknown, then fail unless it
-                        imports nothing and its only relaxed-SIMD instruction
-                        is f64x2.relaxed_madd. Generates nothing; needs the
+                        imports nothing and holds no relaxed-SIMD
+                        instruction. Generates nothing; needs the
                         pinned toolchain's wasm32-unknown-unknown target.
     format              Re-indent the ta_codegen/input/ C source of truth
     format-check        Verify inputs are formatted (fails if not); writes nothing
@@ -411,7 +411,8 @@ def build_libraries(root_dir: str, lang_filter=None, node=None) -> int:
 
 WASM_TARGET = 'wasm32-unknown-unknown'
 # SLP stays off for speed: with it ADX, DX and ADXR lose about 15% at 1,000 bars.
-WASM_RUSTFLAGS = ['-C', 'target-feature=+simd128,+relaxed-simd',
+WASM_RUSTFLAGS = ['--cfg', 'ta_lib_npm',
+                  '-C', 'target-feature=+simd128',
                   '-C', 'no-vectorize-slp',
                   '-C', 'link-arg=--compress-relocations']
 
@@ -456,11 +457,7 @@ def build_wasm(root_dir: str) -> int:
     built = os.path.join(crate, 'target', WASM_TARGET, 'release', 'ta_lib_wasm.wasm')
     staged = out + '.tmp'
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    from check_wasm_module import exact_min_max, splat_lane_copies
-    with open(built, 'rb') as f:
-        module, _ = exact_min_max(f.read())
-    with open(staged, 'wb') as f:
-        f.write(splat_lane_copies(module))
+    shutil.copyfile(built, staged)
     os.replace(staged, out)
     rc = subprocess.run([sys.executable, os.path.join(root_dir, 'scripts', 'check_wasm_module.py'),
                          out]).returncode
@@ -548,6 +545,15 @@ def build_refdata(root_dir: str, build_dir: str, jobs: int, build_type: str,
             return 1
     return 0
 
+def build_unfused(root_dir: str, build_dir: str, jobs: int):
+    """bin/ta_regtest_unfused, which holds the TypeScript servers to C's bits."""
+    run_codegen(root_dir, 'run', '--release', '--', 'generate-unfused-c',
+                os.path.join(build_dir, 'unfused'))
+    cmake_build(build_dir, target='ta_regtest_unfused', jobs=jobs)
+
+def serves_ts(lang_filter) -> bool:
+    return 'ts' in (backends_for_languages(lang_filter) or 'ts').split(',')
+
 def build_xlanghash(root_dir: str, build_dir: str, jobs: int, lang_filter=None) -> int:
     """Cross-language BITWISE parity gate (issue #113). Diffs each generated
     language server against the shipped in-process C library, comparing
@@ -609,7 +615,15 @@ def build_xlanghash(root_dir: str, build_dir: str, jobs: int, lang_filter=None) 
     cmd = [os.path.join(root_dir, "bin", "ta_regtest"), "--xlang-hash"]
     if lang_filter:
         cmd.append(f"--language={servers}")
-    return subprocess.run(cmd, cwd=os.path.join(root_dir, "bin")).returncode
+    ret = subprocess.run(cmd, cwd=os.path.join(root_dir, "bin")).returncode
+    if ret != 0 or 'ts' not in rows:
+        return ret
+    build_unfused(root_dir, build_dir, jobs)
+    print("=== Running ta_regtest_unfused --xlang-hash ===", flush=True)
+    ts = [t for t in servers.split(',') if t in ('ts', 'tswasm')] or ['ts', 'tswasm']
+    return subprocess.run([os.path.join(root_dir, "bin", "ta_regtest_unfused"), "--xlang-hash",
+                           f"--language={','.join(ts)}"],
+                          cwd=os.path.join(root_dir, "bin")).returncode
 
 # The two cargo workspaces with a committed Cargo.lock. Both manifests are
 # themselves generated (the generator writes ta_codegen/output/rust/**), so a
@@ -1185,6 +1199,8 @@ def main():
                        else 'ensure_ta_regtest_in_bin')
         build_servers(root_dir, args.language, alongside=lambda: cmake_build(
             build_dir, target=regtest_bin, jobs=args.jobs))
+        if serves_ts(args.language) and not args.sanitize and os.name != 'nt':
+            build_unfused(root_dir, build_dir, args.jobs)
 
     if args.target == 'all':
         cmake_build(build_dir, jobs=args.jobs)

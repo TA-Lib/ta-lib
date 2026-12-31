@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireOutput, requireReal, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, lrsiLookbackPositional, lrsiOptionsOf } from '../shared/lrsi.ts';
@@ -91,9 +90,27 @@ export class LrsiStream {
     if (left <= 0 || !finite(real)) {
       return +lrsiUpdateEvent(this, real);
     }
-    lrsiStepImpl(this, real);
+    const pole = this.pole;
+    const prevL0 = this.prevL0;
+    const l0 = pole * (prevL0 - real) + real;
+    const prevL1 = this.prevL1;
+    const l1 = pole * (prevL1 - l0) + prevL0;
+    const prevL2 = this.prevL2;
+    const l2 = pole * (prevL2 - l1) + prevL1;
+    const l3 = pole * (this.prevL3 - l2) + prevL2;
+    this.prevL0 = l0;
+    this.prevL1 = l1;
+    this.prevL2 = l2;
+    this.prevL3 = l3;
+    const d0 = l0 - l1;
+    const d1 = l1 - l2;
+    const d2 = l2 - l3;
+    const abs = Math.abs;
+    const total = abs(d0) + abs(d1) + abs(d2);
+    const answer: number = !(abs(total * this.oneMinusPole) <= 0.00000000000001 * (abs(l0) + abs(l3))) ? 0.5 * ((d0 + d1 + d2) / total + 1.0) : 0.5;
+    this.cur_outReal = answer;
     this.left = (left - 1) | 0;
-    return this.cur_outReal;
+    return answer;
   }
 
   /**
@@ -110,72 +127,49 @@ export class LrsiStream {
       throw nonFiniteBar('LRSI peek', 'real');
     }
     const sp = this;
-    const prevL0 = sp.prevL0;
-    const prevL1 = sp.prevL1;
-    const prevL2 = sp.prevL2;
-    const _a: number = sp.pole;
-    const _b: number = prevL0 - real;
-    const _p = _a * _b;
-    const _t = 134217729 * _a;
-    const _ah = _t - (_t - _a);
-    const _al = _a - _ah;
-    const _t2 = 134217729 * _b;
-    const _bh = _t2 - (_t2 - _b);
-    const _bl = _b - _bh;
-    const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
-    const _th = real + _p;
-    const _z = _th - real;
-    const _tl = real - (_th - _z) + (_p - _z);
-    const _v = _tl + _pl;
-    const _v2 = _v + _v;
-    const term = 2 ** -1000;
-    const _n = _p * _p > term;
-    const l0 = _n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, real, _th, _tl, _pl);
-    const _b2: number = prevL1 - l0;
-    const _p2 = _a * _b2;
-    const _t3 = 134217729 * _b2;
-    const _bh2 = _t3 - (_t3 - _b2);
-    const _bl2 = _b2 - _bh2;
-    const _pl2 = _ah * _bh2 - _p2 + _ah * _bl2 + _al * _bh2 + _al * _bl2;
-    const _th2 = prevL0 + _p2;
-    const _z2 = _th2 - prevL0;
-    const _tl2 = prevL0 - (_th2 - _z2) + (_p2 - _z2);
-    const _v3 = _tl2 + _pl2;
-    const _v2_2 = _v3 + _v3;
-    const _n2 = _p2 * _p2 > term;
-    const l1 = _n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a === 0 || _b2 === 0 ? _th2 : +fmaSlow(_a, _b2, prevL0, _th2, _tl2, _pl2);
-    const _b3: number = prevL2 - l1;
-    const _p3 = _a * _b3;
-    const _t4 = 134217729 * _b3;
-    const _bh3 = _t4 - (_t4 - _b3);
-    const _bl3 = _b3 - _bh3;
-    const _pl3 = _ah * _bh3 - _p3 + _ah * _bl3 + _al * _bh3 + _al * _bl3;
-    const _th3 = prevL1 + _p3;
-    const _z3 = _th3 - prevL1;
-    const _tl3 = prevL1 - (_th3 - _z3) + (_p3 - _z3);
-    const _v4 = _tl3 + _pl3;
-    const _v2_3 = _v4 + _v4;
-    const _n3 = _p3 * _p3 > term;
-    const l2 = _n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || _a === 0 || _b3 === 0 ? _th3 : +fmaSlow(_a, _b3, prevL1, _th3, _tl3, _pl3);
-    const _b4: number = sp.prevL3 - l2;
-    const _p4 = _a * _b4;
-    const _t5 = 134217729 * _b4;
-    const _bh4 = _t5 - (_t5 - _b4);
-    const _bl4 = _b4 - _bh4;
-    const _pl4 = _ah * _bh4 - _p4 + _ah * _bl4 + _al * _bh4 + _al * _bl4;
-    const _th4 = prevL2 + _p4;
-    const _z4 = _th4 - prevL2;
-    const _tl4 = prevL2 - (_th4 - _z4) + (_p4 - _z4);
-    const _v5 = _tl4 + _pl4;
-    const _v2_4 = _v5 + _v5;
-    const _n4 = _p4 * _p4 > term;
-    const l3 = _n4 && _pl4 === 0 ? _th4 : _n4 && Math.abs(_th4 + _v2_4 - _th4 - _v2_4) > 0 ? _th4 + _v5 : (_n4 && _v5 === 0) || _a === 0 || _b4 === 0 ? _th4 : +fmaSlow(_a, _b4, prevL2, _th4, _tl4, _pl4);
-    const d0 = l0 - l1;
-    const d1 = l1 - l2;
-    const d2 = l2 - l3;
-    const abs = Math.abs;
-    const total = abs(d0) + abs(d1) + abs(d2);
-    return !(abs(total * sp.oneMinusPole) <= 0.00000000000001 * (abs(l0) + abs(l3))) ? 0.5 * ((d0 + d1 + d2) / total + 1.0) : 0.5;
+    const inReal = real;
+    let x0 = 0;
+    let l0 = 0;
+    let l1 = 0;
+    let l2 = 0;
+    let l3 = 0;
+    let d0 = 0;
+    let d1 = 0;
+    let d2 = 0;
+    let net = 0;
+    let total = 0;
+    let cur_outReal = 0;
+    let prevL0 = sp.prevL0;
+    let prevL1 = sp.prevL1;
+    let prevL2 = sp.prevL2;
+    let prevL3 = sp.prevL3;
+    /* Each tap in two operations: g*(own previous - l) + previous of the tap
+     * before is the formula's three terms, and exact on a constant input.
+     */
+    x0 = inReal;
+    l0 = sp.pole * (prevL0 - x0) + x0;
+    l1 = sp.pole * (prevL1 - l0) + prevL0;
+    l2 = sp.pole * (prevL2 - l1) + prevL1;
+    l3 = sp.pole * (prevL3 - l2) + prevL2;
+    /* CU/(CU + CD) without a branch: total = CU + CD and net = CU - CD.
+     * Keep both sums in the same order: |net| <= total then holds after
+     * rounding too, so the output stays in [0, 1] and is exactly 0 or 1 when
+     * the three differences share a sign.
+     */
+    d0 = l0 - l1;
+    d1 = l1 - l2;
+    d2 = l2 - l3;
+    net = d0 + d1 + d2;
+    total = Math.abs(d0) + Math.abs(d1) + Math.abs(d2);
+    /* On a flat input the taps come to rest up to about 1/(1 - gamma) rounding
+     * errors apart, so the band has to widen by that factor.
+     */
+    if (!(Math.abs(total * sp.oneMinusPole) <= 0.00000000000001 * (Math.abs(l0) + Math.abs(l3)))) {
+      cur_outReal = 0.5 * (net / total + 1.0);
+    } else {
+      cur_outReal = 0.5;
+    }
+    return cur_outReal;
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */
@@ -218,66 +212,14 @@ function lrsiUpdateEvent(sp: LrsiStream, real: number): number {
 }
 
 function lrsiStepImpl(sp: LrsiStream, inReal: number): void {
-  const _a: number = sp.pole;
+  const pole = sp.pole;
   const prevL0 = sp.prevL0;
-  const _b: number = prevL0 - inReal;
-  const _p = _a * _b;
-  const _t = 134217729 * _a;
-  const _ah = _t - (_t - _a);
-  const _al = _a - _ah;
-  const _t2 = 134217729 * _b;
-  const _bh = _t2 - (_t2 - _b);
-  const _bl = _b - _bh;
-  const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
-  const _th = inReal + _p;
-  const _z = _th - inReal;
-  const _tl = inReal - (_th - _z) + (_p - _z);
-  const _v = _tl + _pl;
-  const _v2 = _v + _v;
-  const term = 2 ** -1000;
-  const _n = _p * _p > term;
-  const l0 = _n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, inReal, _th, _tl, _pl);
+  const l0 = pole * (prevL0 - inReal) + inReal;
   const prevL1 = sp.prevL1;
-  const _b2: number = prevL1 - l0;
-  const _p2 = _a * _b2;
-  const _t3 = 134217729 * _b2;
-  const _bh2 = _t3 - (_t3 - _b2);
-  const _bl2 = _b2 - _bh2;
-  const _pl2 = _ah * _bh2 - _p2 + _ah * _bl2 + _al * _bh2 + _al * _bl2;
-  const _th2 = prevL0 + _p2;
-  const _z2 = _th2 - prevL0;
-  const _tl2 = prevL0 - (_th2 - _z2) + (_p2 - _z2);
-  const _v3 = _tl2 + _pl2;
-  const _v2_2 = _v3 + _v3;
-  const _n2 = _p2 * _p2 > term;
-  const l1 = _n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a === 0 || _b2 === 0 ? _th2 : +fmaSlow(_a, _b2, prevL0, _th2, _tl2, _pl2);
+  const l1 = pole * (prevL1 - l0) + prevL0;
   const prevL2 = sp.prevL2;
-  const _b3: number = prevL2 - l1;
-  const _p3 = _a * _b3;
-  const _t4 = 134217729 * _b3;
-  const _bh3 = _t4 - (_t4 - _b3);
-  const _bl3 = _b3 - _bh3;
-  const _pl3 = _ah * _bh3 - _p3 + _ah * _bl3 + _al * _bh3 + _al * _bl3;
-  const _th3 = prevL1 + _p3;
-  const _z3 = _th3 - prevL1;
-  const _tl3 = prevL1 - (_th3 - _z3) + (_p3 - _z3);
-  const _v4 = _tl3 + _pl3;
-  const _v2_3 = _v4 + _v4;
-  const _n3 = _p3 * _p3 > term;
-  const l2 = _n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || _a === 0 || _b3 === 0 ? _th3 : +fmaSlow(_a, _b3, prevL1, _th3, _tl3, _pl3);
-  const _b4: number = sp.prevL3 - l2;
-  const _p4 = _a * _b4;
-  const _t5 = 134217729 * _b4;
-  const _bh4 = _t5 - (_t5 - _b4);
-  const _bl4 = _b4 - _bh4;
-  const _pl4 = _ah * _bh4 - _p4 + _ah * _bl4 + _al * _bh4 + _al * _bl4;
-  const _th4 = prevL2 + _p4;
-  const _z4 = _th4 - prevL2;
-  const _tl4 = prevL2 - (_th4 - _z4) + (_p4 - _z4);
-  const _v5 = _tl4 + _pl4;
-  const _v2_4 = _v5 + _v5;
-  const _n4 = _p4 * _p4 > term;
-  const l3 = _n4 && _pl4 === 0 ? _th4 : _n4 && Math.abs(_th4 + _v2_4 - _th4 - _v2_4) > 0 ? _th4 + _v5 : (_n4 && _v5 === 0) || _a === 0 || _b4 === 0 ? _th4 : +fmaSlow(_a, _b4, prevL2, _th4, _tl4, _pl4);
+  const l2 = pole * (prevL2 - l1) + prevL1;
+  const l3 = pole * (sp.prevL3 - l2) + prevL2;
   sp.prevL0 = l0;
   sp.prevL1 = l1;
   sp.prevL2 = l2;
@@ -366,66 +308,10 @@ function lrsiOpenImpl(
   i = lookbackTotal - 1;
   while (i !== 0) {
     x0 = inReal[today];
-    {
-      const _a: number = pole, _b: number = prevL0 - x0, _c: number = x0;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      l0 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = pole, _b: number = prevL1 - l0, _c: number = prevL0;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      l1 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = pole, _b: number = prevL2 - l1, _c: number = prevL1;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      l2 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = pole, _b: number = prevL3 - l2, _c: number = prevL2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      l3 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    l0 = pole * (prevL0 - x0) + x0;
+    l1 = pole * (prevL1 - l0) + prevL0;
+    l2 = pole * (prevL2 - l1) + prevL1;
+    l3 = pole * (prevL3 - l2) + prevL2;
     prevL0 = l0;
     prevL1 = l1;
     prevL2 = l2;
@@ -439,66 +325,10 @@ function lrsiOpenImpl(
      * before is the formula's three terms, and exact on a constant input.
      */
     x0 = inReal[today];
-    {
-      const _a: number = pole, _b: number = prevL0 - x0, _c: number = x0;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      l0 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = pole, _b: number = prevL1 - l0, _c: number = prevL0;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      l1 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = pole, _b: number = prevL2 - l1, _c: number = prevL1;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      l2 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = pole, _b: number = prevL3 - l2, _c: number = prevL2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      l3 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    l0 = pole * (prevL0 - x0) + x0;
+    l1 = pole * (prevL1 - l0) + prevL0;
+    l2 = pole * (prevL2 - l1) + prevL1;
+    l3 = pole * (prevL3 - l2) + prevL2;
     prevL0 = l0;
     prevL1 = l1;
     prevL2 = l2;

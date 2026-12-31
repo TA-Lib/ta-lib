@@ -21,7 +21,6 @@
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
@@ -399,23 +398,7 @@ export function kstImpl(
       if (ring4_Idx > maxIdx_ring4) {
         ring4_Idx = 0;
       }
-      let _fma0: number;
-      {
-        const _a: number = 3.0, _b: number = rcma3, _c: number = rcma1 + 2.0 * rcma2;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _n = _p * _p > 2 ** -1000;
-        _fma0 = _n && _pl === 0 ? _th
-          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      kst = _fma0 + 4.0 * rcma4;
+      kst = rcma1 + 2.0 * rcma2 + 3.0 * rcma3 + 4.0 * rcma4;
       sigTotal += kst;
       sigRing[sigRing_Idx] = kst;
       sigRing_Idx++;
@@ -710,23 +693,7 @@ export function kstImpl(
         if (ring4_Idx > maxIdx_ring4) {
           ring4_Idx = 0;
         }
-        let _fma1: number;
-        {
-          const _a: number = 3.0, _b: number = rcma3, _c: number = rcma1 + 2.0 * rcma2;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _n = _p * _p > 2 ** -1000;
-          _fma1 = _n && _pl === 0 ? _th
-            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
-        kst = _fma1 + 4.0 * rcma4;
+        kst = rcma1 + 2.0 * rcma2 + 3.0 * rcma3 + 4.0 * rcma4;
         sigTotal += kst - sigRing[sigRing_Idx];
         sig = (optInSignalPeriod === 1) ? kst : sigTotal / optInSignalPeriod;
         sigRing[sigRing_Idx] = kst;
@@ -1079,23 +1046,7 @@ export function kstImpl(
         if (ring4_Idx > maxIdx_ring4) {
           ring4_Idx = 0;
         }
-        let _fma2: number;
-        {
-          const _a: number = 3.0, _b: number = rcma3, _c: number = rcma1 + 2.0 * rcma2;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _n = _p * _p > 2 ** -1000;
-          _fma2 = _n && _pl === 0 ? _th
-            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
-        kst = _fma2 + 4.0 * rcma4;
+        kst = rcma1 + 2.0 * rcma2 + 3.0 * rcma3 + 4.0 * rcma4;
         sigTotal += kst - sigRing[sigRing_Idx];
         sig = sigTotal / optInSignalPeriod;
         sigRing[sigRing_Idx] = kst;

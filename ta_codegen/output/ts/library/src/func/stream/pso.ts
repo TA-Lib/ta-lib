@@ -5,7 +5,6 @@ import { EMAVariation } from '../../enums.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
@@ -182,10 +181,10 @@ export class PsoStream {
       highest = high;
     }
     const abs = Math.abs;
-    const emaK = sp.emaK;
     const emaBeta = sp.emaBeta;
+    const emaK = sp.emaK;
     const term3 = highest - lowest;
-    return Math.tanh(0.5 * fma(emaBeta, sp.ema2, emaK * fma(emaBeta, sp.ema1, emaK * (0.1 * ((!(abs(term3) <= 0.00000000000001 * (abs(highest) + abs(lowest))) ? (close - lowest) / term3 * 100.0 : 50.0) - 50.0)))));
+    return Math.tanh(0.5 * (emaK * (emaK * (0.1 * ((!(abs(term3) <= 0.00000000000001 * (abs(highest) + abs(lowest))) ? (close - lowest) / term3 * 100.0 : 50.0) - 50.0)) + emaBeta * sp.ema1) + emaBeta * sp.ema2));
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */
@@ -283,11 +282,11 @@ function psoStepImpl(sp: PsoStream, inHigh: number, inLow: number, inClose: numb
   const lowest2 = sp.lowest;
   const term2 = highest2 - lowest2;
   const fastK: number = !(abs(term2) <= 0.00000000000001 * (abs(highest2) + abs(lowest2))) ? (inClose - lowest2) / term2 * 100.0 : 50.0;
-  const emaK = sp.emaK;
   const emaBeta = sp.emaBeta;
-  const ema1 = fma(emaBeta, sp.ema1, emaK * (0.1 * (fastK - 50.0)));
+  const emaK = sp.emaK;
+  const ema1 = emaK * (0.1 * (fastK - 50.0)) + emaBeta * sp.ema1;
   sp.ema1 = ema1;
-  const ema2 = fma(emaBeta, sp.ema2, emaK * ema1);
+  const ema2 = emaK * ema1 + emaBeta * sp.ema2;
   sp.ema2 = ema2;
   sp.cur_outReal = Math.tanh(0.5 * ema2);
   sp.trailingIdx = trailingIdx + 1;
@@ -451,41 +450,13 @@ function psoOpenImpl(
       if (nBar === 0) {
         ema1 = nsk;
       } else {
-        {
-          const _a: number = emaBeta, _b: number = ema1, _c: number = emaK * nsk;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _n = _p * _p > 2 ** -1000;
-          ema1 = _n && _pl === 0 ? _th
-            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        ema1 = emaK * nsk + emaBeta * ema1;
       }
       if (nBar >= startIdx - lookbackTotal + lookbackEMA) {
         if (nBar === startIdx - lookbackTotal + lookbackEMA) {
           ema2 = ema1;
         } else {
-          {
-            const _a: number = emaBeta, _b: number = ema2, _c: number = emaK * ema1;
-            const _p = _a * _b;
-            let _t = 134217729 * _a;
-            const _ah = _t - (_t - _a), _al = _a - _ah;
-            _t = 134217729 * _b;
-            const _bh = _t - (_t - _b), _bl = _b - _bh;
-            const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-            const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-            const _v = _tl + _pl, _v2 = _v + _v;
-            const _n = _p * _p > 2 ** -1000;
-            ema2 = _n && _pl === 0 ? _th
-              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-          }
+          ema2 = emaK * ema1 + emaBeta * ema2;
         }
       }
       nBar = nBar + 1;
@@ -553,21 +524,7 @@ function psoOpenImpl(
           ema1 = sum1 / optInEMAPeriod;
         }
       } else {
-        {
-          const _a: number = emaBeta, _b: number = ema1, _c: number = emaK * nsk;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _n = _p * _p > 2 ** -1000;
-          ema1 = _n && _pl === 0 ? _th
-            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        ema1 = emaK * nsk + emaBeta * ema1;
       }
       /* Pass 2, over what pass 1 publishes. Keep the comparison ahead of
        * the subtraction: the counters are unsigned in Rust.
@@ -580,21 +537,7 @@ function psoOpenImpl(
             ema2 = sum2 / optInEMAPeriod;
           }
         } else {
-          {
-            const _a: number = emaBeta, _b: number = ema2, _c: number = emaK * ema1;
-            const _p = _a * _b;
-            let _t = 134217729 * _a;
-            const _ah = _t - (_t - _a), _al = _a - _ah;
-            _t = 134217729 * _b;
-            const _bh = _t - (_t - _b), _bl = _b - _bh;
-            const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-            const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-            const _v = _tl + _pl, _v2 = _v + _v;
-            const _n = _p * _p > 2 ** -1000;
-            ema2 = _n && _pl === 0 ? _th
-              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-          }
+          ema2 = emaK * ema1 + emaBeta * ema2;
         }
       }
       nBar = nBar + 1;
@@ -653,36 +596,8 @@ function psoOpenImpl(
       fastK = 50.0;
     }
     nsk = 0.1 * (fastK - 50.0);
-    {
-      const _a: number = emaBeta, _b: number = ema1, _c: number = emaK * nsk;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      ema1 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = emaBeta, _b: number = ema2, _c: number = emaK * ema1;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      ema2 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    ema1 = emaK * nsk + emaBeta * ema1;
+    ema2 = emaK * ema1 + emaBeta * ema2;
     outReal[((outIdx * outStride) | 0)] = Math.tanh(0.5 * ema2);
     outIdx = outIdx + 1;
     trailingIdx = trailingIdx + 1;

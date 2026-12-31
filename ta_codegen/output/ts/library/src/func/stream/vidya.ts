@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, vidyaLookbackPositional, vidyaOptionsOf } from '../shared/vidya.ts';
@@ -156,7 +155,7 @@ export class VidyaStream {
     } else if (upSum + downSum > 0.0) {
       k = sp.alpha * (Math.abs(upSum - downSum) / (Math.abs(upSum) + Math.abs(downSum)));
     }
-    prevVIDYA = fma(prevValue - prevVIDYA, k, prevVIDYA);
+    prevVIDYA = (prevValue - prevVIDYA) * k + prevVIDYA;
     cur_outReal = prevVIDYA;
     return cur_outReal;
   }
@@ -226,10 +225,9 @@ function vidyaFastStepImpl(sp: VidyaStream, inReal: number): void {
   } else if (upSum + downSum > 0.0) {
     k = sp.alpha * (abs(upSum - downSum) / (abs(upSum) + abs(downSum)));
   }
-  const prevVIDYA = sp.prevVIDYA;
-  const prevVIDYA2 = fma(inReal - prevVIDYA, k, prevVIDYA);
-  sp.prevVIDYA = prevVIDYA2;
-  sp.cur_outReal = prevVIDYA2;
+  const prevVIDYA = (inReal - sp.prevVIDYA) * k + sp.prevVIDYA;
+  sp.prevVIDYA = prevVIDYA;
+  sp.cur_outReal = prevVIDYA;
   const ring_trailingIdx_inReal = sp.ring_trailingIdx_inReal;
   const tempReal = ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
   const diff2 = tempReal - sp.trailingValue;
@@ -266,10 +264,9 @@ function vidyaStepImpl(sp: VidyaStream, inReal: number): void {
     } else if (upSum + downSum > 0.0) {
       k = sp.alpha * (abs(upSum - downSum) / (abs(upSum) + abs(downSum)));
     }
-    const prevVIDYA = sp.prevVIDYA;
-    const prevVIDYA2 = fma(inReal - prevVIDYA, k, prevVIDYA);
-    sp.prevVIDYA = prevVIDYA2;
-    sp.cur_outReal = prevVIDYA2;
+    const prevVIDYA = (inReal - sp.prevVIDYA) * k + sp.prevVIDYA;
+    sp.prevVIDYA = prevVIDYA;
+    sp.cur_outReal = prevVIDYA;
     const ring_trailingIdx_inReal = sp.ring_trailingIdx_inReal;
     const tempReal = ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
     const diff2 = tempReal - sp.trailingValue;
@@ -409,21 +406,7 @@ function vidyaOpenImpl(
     } else {
       k = 0.0;
     }
-    {
-      const _a: number = prevValue - prevVIDYA, _b: number = k, _c: number = prevVIDYA;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevVIDYA = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevVIDYA = (prevValue - prevVIDYA) * k + prevVIDYA;
   }
   /* Each bar below drops the change that leaves the window after its own
    * update, ready for the next bar, as in TA_CMOU.
@@ -454,21 +437,7 @@ function vidyaOpenImpl(
     } else if (upSum + downSum > 0.0) {
       k = alpha * (Math.abs(upSum - downSum) / (Math.abs(upSum) + Math.abs(downSum)));
     }
-    {
-      const _a: number = prevValue - prevVIDYA, _b: number = k, _c: number = prevVIDYA;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevVIDYA = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevVIDYA = (prevValue - prevVIDYA) * k + prevVIDYA;
     tempReal = inReal[trailingIdx];
     diff = tempReal - trailingValue;
     trailingValue = tempReal;
@@ -497,21 +466,7 @@ function vidyaOpenImpl(
     } else if (upSum + downSum > 0.0) {
       k = alpha * (Math.abs(upSum - downSum) / (Math.abs(upSum) + Math.abs(downSum)));
     }
-    {
-      const _a: number = prevValue - prevVIDYA, _b: number = k, _c: number = prevVIDYA;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevVIDYA = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevVIDYA = (prevValue - prevVIDYA) * k + prevVIDYA;
     outReal[((outIdx++ * outStride) | 0)] = prevVIDYA;
     tempReal = inReal[trailingIdx];
     diff = tempReal - trailingValue;
@@ -740,7 +695,7 @@ export function vidyaStepTape(sp: VidyaStream, tape: Float64Array, tapeBase: num
   } else if (sp.upSum + sp.downSum > 0.0) {
     k = sp.alpha * (Math.abs(sp.upSum - sp.downSum) / (Math.abs(sp.upSum) + Math.abs(sp.downSum)));
   }
-  sp.prevVIDYA = fma(sp.prevValue - sp.prevVIDYA, k, sp.prevVIDYA);
+  sp.prevVIDYA = (sp.prevValue - sp.prevVIDYA) * k + sp.prevVIDYA;
   sp.cur_outReal = sp.prevVIDYA;
   tempReal = tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
   diff = tempReal - sp.trailingValue;
@@ -778,7 +733,7 @@ export function vidyaPeekTape(sp: VidyaStream, _tape: Float64Array, _tapeBase: n
   } else if (upSum + downSum > 0.0) {
     k = sp.alpha * (Math.abs(upSum - downSum) / (Math.abs(upSum) + Math.abs(downSum)));
   }
-  prevVIDYA = fma(prevValue - prevVIDYA, k, prevVIDYA);
+  prevVIDYA = (prevValue - prevVIDYA) * k + prevVIDYA;
   cur_outReal = prevVIDYA;
   return cur_outReal;
 }

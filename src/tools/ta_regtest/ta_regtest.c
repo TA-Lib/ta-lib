@@ -81,7 +81,7 @@ static int svLanguageEnabled( const char *filter, const char *name )
 {
    char filterCopy[1024];
    char *token;
-   if( filter == NULL ) return 1;
+   if( filter == NULL ) return codegen_lang_served(name);
    strncpy(filterCopy, filter, sizeof(filterCopy) - 1);
    filterCopy[sizeof(filterCopy) - 1] = '\0';
    token = strtok(filterCopy, ",");
@@ -317,6 +317,27 @@ static ErrorNumber regtest_main( int argc, char **argv )
       printf( "Error: --language requires --codegen or --xlang-hash.\n" );
       return TA_REGTEST_BAD_USER_PARAM;
    }
+
+#ifdef TA_REGTEST_UNFUSED
+   if( !doCodegenTest && !doXlangHash )
+   {
+      printf( "Error: ta_regtest_unfused holds the TypeScript servers to C and nothing else: "
+              "give it --codegen or --xlang-hash.\n" );
+      return TA_REGTEST_BAD_USER_PARAM;
+   }
+   if( codegenLanguageFilter == NULL )
+      codegenLanguageFilter = "ts,tswasm";
+#else
+   if( doCodegenTest && codegenLanguageFilter != NULL &&
+       ( svLanguageEnabled( codegenLanguageFilter, "ts" ) ||
+         svLanguageEnabled( codegenLanguageFilter, "tswasm" ) ) )
+   {
+      printf( "Error: TypeScript never fuses a product and a sum, so its bits are not this "
+              "program's. Run bin/ta_regtest_unfused --codegen (scripts/build.py servers "
+              "builds it).\n" );
+      return TA_REGTEST_BAD_USER_PARAM;
+   }
+#endif
 
    /* Some tests are using randomness: the range sweeps pick their startIdx and
     * sizes with rand(), so each run covers a different subset. Printed so a
@@ -988,26 +1009,35 @@ static ErrorNumber testTAFunction_ALL( void )
     * function), or only the corpus and parameters the sweep already sends,
     * where a routed call duplicates a comparison instead of adding one. The
     * reason belongs on a SERVER_VERIFY: line in that group's file header. */
+   #ifdef TA_REGTEST_UNFUSED
+      #define DO_TEST_RUNS(wantSv) (wantSv)
+      /* A bound on C's own accuracy counts on fma: here only a server can fail. */
+      #define DO_TEST_FAILED(ret) ((ret) != TA_TEST_PASS && \
+         (server_verify_failures() > 0 || ((ret) >= TA_SV_RETCODE_MISMATCH && (ret) <= TA_SV_LOOKBACK_VALUE_MISMATCH)))
+   #else
+      #define DO_TEST_RUNS(wantSv) 1
+      #define DO_TEST_FAILED(ret) ((ret) != TA_TEST_PASS)
+   #endif
    #define DO_TEST(func,str) DO_TEST_FULL(func,str,NULL,1)
    #define DO_TEST_LBL(func,str,label) DO_TEST_FULL(func,str,label,1)
    #define DO_TEST_NOSV(func,str) DO_TEST_FULL(func,str,NULL,0)
    #define DO_TEST_LBL_NOSV(func,str,label) DO_TEST_FULL(func,str,label,0)
    #define DO_TEST_FULL(func,str,label,wantSv) \
       { \
-      if( filterMatches(functionFilter, str, tagEntryMatches) ) \
+      if( DO_TEST_RUNS(wantSv) && filterMatches(functionFilter, str, tagEntryMatches) ) \
       { \
          int svBefore = server_verify_value_comparisons(); \
          printf( "%*s: Testing....", TAG_W, displayTag(str,label) ); \
          fflush(stdout); \
          showFeedback(); \
          retValue = func( &history ); \
-         if( retValue != TA_TEST_PASS ) \
+         if( DO_TEST_FAILED(retValue) ) \
          { \
             printf( "\nFailed group [%s] with code=%d\n", str, retValue ); \
             return retValue; \
          } \
          hideFeedback(); \
-         if( (wantSv) && server_verify_active() && \
+         if( (wantSv) && retValue == TA_TEST_PASS && server_verify_active() && \
              server_verify_value_comparisons() == svBefore ) \
          { \
             printf( "\nSERVER_VERIFY MISSING [%s]: the group ran under --codegen " \

@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, swakHpLookbackPositional, swakHpOptionsOf } from '../shared/swakHp.ts';
@@ -87,7 +86,7 @@ export class SwakHpStream {
     if (left <= 0 || !finite(real)) {
       return +swakHpUpdateEvent(this, real);
     }
-    const y = fma(this.a1, this.y1, this.c0 * (real - this.x1));
+    const y = this.a1 * this.y1 + this.c0 * (real - this.x1);
     this.x1 = real;
     this.y1 = y;
     this.cur_outReal = y;
@@ -121,7 +120,7 @@ export class SwakHpStream {
      * bit moves with it.
      */
     x0 = inReal;
-    y = fma(sp.a1, y1, sp.c0 * (x0 - x1));
+    y = sp.a1 * y1 + sp.c0 * (x0 - x1);
     cur_outReal = y;
     return cur_outReal;
   }
@@ -170,7 +169,7 @@ function swakHpStepImpl(sp: SwakHpStream, inReal: number): void {
    * bit moves with it.
    */
   let x0 = inReal;
-  let y = fma(sp.a1, sp.y1, sp.c0 * (x0 - sp.x1));
+  let y = sp.a1 * sp.y1 + sp.c0 * (x0 - sp.x1);
   sp.x1 = x0;
   sp.y1 = y;
   sp.cur_outReal = y;
@@ -261,7 +260,7 @@ function swakHpOpenImpl(
   i = lookbackTotal;
   while (i !== 0) {
     x0 = inReal[today];
-    y = fma(a1, y1, c0 * (x0 - x1));
+    y = a1 * y1 + c0 * (x0 - x1);
     x1 = x0;
     y1 = y;
     today += 1;
@@ -275,7 +274,7 @@ function swakHpOpenImpl(
      * bit moves with it.
      */
     x0 = inReal[today];
-    y = fma(a1, y1, c0 * (x0 - x1));
+    y = a1 * y1 + c0 * (x0 - x1);
     x1 = x0;
     y1 = y;
     outReal[((outIdx * outStride) | 0)] = y;

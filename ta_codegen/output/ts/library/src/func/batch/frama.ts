@@ -21,7 +21,6 @@
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
@@ -258,7 +257,7 @@ export function framaImpl(
      */
     if (r1 > 0.0 && r2 > 0.0 && r1 + r2 > r) {
       alpha = Math.exp(expScale * Math.log((r1 + r2) / r));
-      prevFRAMA = fma(1.0 - alpha, prevFRAMA, alpha * price);
+      prevFRAMA = alpha * price + (1.0 - alpha) * prevFRAMA;
     } else {
       prevFRAMA = price;
     }

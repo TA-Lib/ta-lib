@@ -4,7 +4,6 @@
 import { badSink, coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, requireReal, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, ceLookbackPositional, ceOptionsOf } from '../shared/ce.ts';
@@ -154,7 +153,7 @@ export class CeStream {
     if (val3 > greatest) {
       greatest = val3;
     }
-    const prevATR = fma(sp.wBeta, sp.prevATR, sp.wAlpha * greatest);
+    const prevATR = sp.wAlpha * greatest + sp.wBeta * sp.prevATR;
     let highest = hhPre;
     let lowest = llPre;
     if (high > hhPre) {
@@ -289,7 +288,7 @@ function ceStepImpl(sp: CeStream, inHigh: number, inLow: number, inClose: number
   if (val3 > greatest) {
     greatest = val3;
   }
-  const prevATR = fma(sp.wBeta, sp.prevATR, sp.wAlpha * greatest);
+  const prevATR = sp.wAlpha * greatest + sp.wBeta * sp.prevATR;
   sp.prevATR = prevATR;
   let highest = sp.hhPre;
   let lowest = sp.llPre;
@@ -504,7 +503,7 @@ function ceOpenImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    prevATR = fma(wBeta, prevATR, wAlpha * greatest);
+    prevATR = wAlpha * greatest + wBeta * prevATR;
     today += 1;
     i -= 1;
   }
@@ -554,7 +553,7 @@ function ceOpenImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    prevATR = fma(wBeta, prevATR, wAlpha * greatest);
+    prevATR = wAlpha * greatest + wBeta * prevATR;
     /* Keep this shape: the prefix extreme selected in a local, the
      * block-start override after it, one store. A store made only when the
      * bar sets a new extreme, or the override ahead of the select, compiles

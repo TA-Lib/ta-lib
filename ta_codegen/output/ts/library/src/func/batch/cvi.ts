@@ -22,7 +22,6 @@ import { EMAVariation } from '../../enums.ts';
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
@@ -137,7 +136,7 @@ export function cviImpl(
   }
   while (today < startIdx) {
     tempReal = inHigh[today] - inLow[today];
-    prevEMA = fma(emaBeta, prevEMA, optInK_1 * tempReal);
+    prevEMA = optInK_1 * tempReal + emaBeta * prevEMA;
     today += 1;
     emaRing[emaRing_Idx] = prevEMA;
     emaRing_Idx++;
@@ -151,7 +150,7 @@ export function cviImpl(
   outIdx = 0;
   while (today <= endIdx) {
     tempReal = inHigh[today] - inLow[today];
-    prevEMA = fma(emaBeta, prevEMA, optInK_1 * tempReal);
+    prevEMA = optInK_1 * tempReal + emaBeta * prevEMA;
     today += 1;
     laggedEMA = emaRing[emaRing_Idx];
     emaRing[emaRing_Idx] = prevEMA;

@@ -5,7 +5,6 @@ import { EMAVariation } from '../../enums.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
@@ -172,8 +171,8 @@ export class DoscStream {
     } else {
       rsiValue = 50.0;
     }
-    ema1 = fma(sp.beta1, ema1, sp.k1 * rsiValue);
-    ema2 = fma(sp.beta2, ema2, sp.k2 * ema1);
+    ema1 = sp.k1 * rsiValue + sp.beta1 * ema1;
+    ema2 = sp.k2 * ema1 + sp.beta2 * ema2;
     signalSum = sumSignal + (ema2 - sp.trailingDS);
     cur_outReal = ema2 - signalSum / sp.optInSignalPeriod;
     return cur_outReal;
@@ -317,9 +316,9 @@ function doscStepImpl(sp: DoscStream, inReal: number): void {
   sp.prevLoss = prevLoss;
   const tempValue1 = prevGain + prevLoss;
   const rsiValue: number = tempValue1 >= 2.2250738585072014e-308 ? 100.0 * (prevGain / tempValue1) : 50.0;
-  const ema1 = fma(sp.beta1, sp.ema1, sp.k1 * rsiValue);
+  const ema1 = sp.k1 * rsiValue + sp.beta1 * sp.ema1;
   sp.ema1 = ema1;
-  const ema2 = fma(sp.beta2, sp.ema2, sp.k2 * ema1);
+  const ema2 = sp.k2 * ema1 + sp.beta2 * sp.ema2;
   sp.ema2 = ema2;
   const dsBuffer_Idx = sp.dsBuffer_Idx;
   const cb_dsBuffer = sp.cb_dsBuffer;
@@ -487,42 +486,14 @@ function doscOpenImpl(
         if (n1 === 0) {
           ema1 = rsiValue;
         } else {
-          {
-            const _a: number = beta1, _b: number = ema1, _c: number = k1 * rsiValue;
-            const _p = _a * _b;
-            let _t = 134217729 * _a;
-            const _ah = _t - (_t - _a), _al = _a - _ah;
-            _t = 134217729 * _b;
-            const _bh = _t - (_t - _b), _bl = _b - _bh;
-            const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-            const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-            const _v = _tl + _pl, _v2 = _v + _v;
-            const _n = _p * _p > 2 ** -1000;
-            ema1 = _n && _pl === 0 ? _th
-              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-          }
+          ema1 = k1 * rsiValue + beta1 * ema1;
         }
         if (n1 >= lookbackEMA1) {
           n2 = n1 - lookbackEMA1;
           if (n2 === 0) {
             ema2 = ema1;
           } else {
-            {
-              const _a: number = beta2, _b: number = ema2, _c: number = k2 * ema1;
-              const _p = _a * _b;
-              let _t = 134217729 * _a;
-              const _ah = _t - (_t - _a), _al = _a - _ah;
-              _t = 134217729 * _b;
-              const _bh = _t - (_t - _b), _bl = _b - _bh;
-              const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-              const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-              const _v = _tl + _pl, _v2 = _v + _v;
-              const _n = _p * _p > 2 ** -1000;
-              ema2 = _n && _pl === 0 ? _th
-                : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-                : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-            }
+            ema2 = k2 * ema1 + beta2 * ema2;
           }
           if (n2 >= lookbackEMA2) {
             dsBuffer[dsBuffer_Idx] = ema2;
@@ -562,21 +533,7 @@ function doscOpenImpl(
             ema1 = sum1 / optInFirstPeriod;
           }
         } else {
-          {
-            const _a: number = beta1, _b: number = ema1, _c: number = k1 * rsiValue;
-            const _p = _a * _b;
-            let _t = 134217729 * _a;
-            const _ah = _t - (_t - _a), _al = _a - _ah;
-            _t = 134217729 * _b;
-            const _bh = _t - (_t - _b), _bl = _b - _bh;
-            const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-            const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-            const _v = _tl + _pl, _v2 = _v + _v;
-            const _n = _p * _p > 2 ** -1000;
-            ema1 = _n && _pl === 0 ? _th
-              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-          }
+          ema1 = k1 * rsiValue + beta1 * ema1;
         }
         if (n1 >= lookbackEMA1) {
           n2 = n1 - lookbackEMA1;
@@ -586,21 +543,7 @@ function doscOpenImpl(
               ema2 = sum2 / optInSecondPeriod;
             }
           } else {
-            {
-              const _a: number = beta2, _b: number = ema2, _c: number = k2 * ema1;
-              const _p = _a * _b;
-              let _t = 134217729 * _a;
-              const _ah = _t - (_t - _a), _al = _a - _ah;
-              _t = 134217729 * _b;
-              const _bh = _t - (_t - _b), _bl = _b - _bh;
-              const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-              const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-              const _v = _tl + _pl, _v2 = _v + _v;
-              const _n = _p * _p > 2 ** -1000;
-              ema2 = _n && _pl === 0 ? _th
-                : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-                : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-            }
+            ema2 = k2 * ema1 + beta2 * ema2;
           }
           if (n2 >= lookbackEMA2) {
             dsBuffer[dsBuffer_Idx] = ema2;
@@ -631,8 +574,8 @@ function doscOpenImpl(
       rsiBar = rsiBar + 1;
     }
   }
-  ema1 = fma(beta1, ema1, k1 * rsiValue);
-  ema2 = fma(beta2, ema2, k2 * ema1);
+  ema1 = k1 * rsiValue + beta1 * ema1;
+  ema2 = k2 * ema1 + beta2 * ema2;
   dsBuffer[dsBuffer_Idx] = ema2;
   sumSignal = sumSignal + ema2;
   outReal[((0 * outStride) | 0)] = ema2 - sumSignal / optInSignalPeriod;
@@ -720,36 +663,8 @@ function doscOpenImpl(
     } else {
       rsiValue = 50.0;
     }
-    {
-      const _a: number = beta1, _b: number = ema1, _c: number = k1 * rsiValue;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      ema1 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = beta2, _b: number = ema2, _c: number = k2 * ema1;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      ema2 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    ema1 = k1 * rsiValue + beta1 * ema1;
+    ema2 = k2 * ema1 + beta2 * ema2;
     dsBuffer[dsBuffer_Idx] = ema2;
     signalSum = sumSignal + (ema2 - trailingDS);
     sumSignal = signalSum;

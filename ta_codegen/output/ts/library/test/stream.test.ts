@@ -240,6 +240,18 @@ function assertBadParam(fn: () => unknown): void {
   assert.throws(fn, (e: unknown) => e instanceof TALibError && e.code === 'TA_BAD_PARAM');
 }
 
+test('WAVETREND reads no trend out of a flat price', () => {
+  // An average that steps off its own level by one bit would read as one.
+  for (let i = 1; i < 400; i++) {
+    const flat = new Float64Array(60).fill(Math.round(i * 101) / 100);
+    const bars = { high: flat, low: flat, close: flat };
+    for (const channelPeriod of [2, 5, 10]) {
+      const { outWt1 } = lib.wavetrend(bars, { channelPeriod, averagePeriod: 5, signalPeriod: 4 });
+      assert.ok(outWt1.length > 0 && outWt1.every((v) => v === 0), `level ${flat[0]}, channel ${channelPeriod}`);
+    }
+  }
+});
+
 test('OpenAndFill refuses an output sharing memory with an input or another output', () => {
   const data = series(4);
   const buf = new ArrayBuffer(8 * 3 * N);

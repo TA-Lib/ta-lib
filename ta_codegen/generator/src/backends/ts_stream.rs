@@ -431,7 +431,6 @@ impl<'a> Em<'a> {
         tape: bool,
     ) -> TsCtx<'a> {
         let ctx = self.ctx(body);
-        ctx.inline_fma_per_bar(body);
         for f in fields {
             ctx.env.declare(&format!("sp.{}", f.name), f.ty);
             ctx.env.declare(&f.name, f.ty);
@@ -3542,7 +3541,6 @@ fn emit_composed_step(
                 }
                 let stmts = streaming::lower_map_step(cp, si, &lag_names);
                 let ctx = em.frame_ctx(&stmts, fields, cp.producer.as_ref(), step_settings, false);
-                ctx.inline_fma_per_bar(cp.tail);
                 declare_composed(&ctx);
                 o.push_str(&em.render(&ctx, &stmts, indent));
             }

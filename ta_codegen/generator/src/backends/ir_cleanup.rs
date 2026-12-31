@@ -487,6 +487,70 @@ pub(crate) fn join_pre_checks(body: &[Statement]) -> Vec<Statement> {
         .collect()
 }
 
+/// `body` with an average left alone at a price equal to it, where the body asks
+/// whether both have come to rest (`x == prevX && avg == prevAvg`). `k*x + b*avg`
+/// gives `x` back with a fused multiply-add and can miss it by a bit without, which
+/// such a body would divide by: a trend read out of a flat series. `None` when no
+/// average is held.
+#[must_use]
+pub(crate) fn hold_rested_averages(body: &[Statement]) -> Option<Vec<Statement>> {
+    let mut equal: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut copied: BTreeSet<(String, String)> = BTreeSet::new();
+    crate::streaming::for_each_stmt(body, &mut |s| {
+        if let Statement::If { condition, .. } = s {
+            crate::streaming::walk_expr(condition, &mut |e| {
+                if let Expr::BinOp(l, BinOp::Eq, r) = e {
+                    if let (Some(l), Some(r)) = (var_name(l), var_name(r)) {
+                        equal.insert((l.to_string(), r.to_string()));
+                    }
+                }
+            });
+        }
+        if let Statement::Assign { target, value, .. } = s {
+            if let (Some(t), Some(v)) = (var_name(target), var_name(value)) {
+                copied.insert((v.to_string(), t.to_string()));
+            }
+        }
+    });
+    let rests: BTreeSet<&str> = equal.intersection(&copied).map(|(now, _)| now.as_str()).collect();
+    let hit = std::cell::Cell::new(false);
+    let out = hold(body, &rests, &hit);
+    hit.get().then_some(out)
+}
+
+fn var_name(e: &Expr) -> Option<&str> {
+    match e {
+        Expr::Var(n) => Some(n),
+        _ => None,
+    }
+}
+
+fn hold(body: &[Statement], rests: &BTreeSet<&str>, hit: &std::cell::Cell<bool>) -> Vec<Statement> {
+    body.iter()
+        .map(|s| {
+            let Some(price) = stepped_by(s, rests) else {
+                return recurse(s, &|b| hold(b, rests, hit));
+            };
+            let Statement::Assign { target, .. } = s else { unreachable!() };
+            hit.set(true);
+            Statement::If {
+                condition: Expr::BinOp(Box::new(price), BinOp::NotEq, Box::new(target.clone())),
+                then_body: vec![s.clone()],
+                else_body: Vec::new(),
+                cond_comments: Vec::new(),
+            }
+        })
+        .collect()
+}
+
+/// The price an average that `rests` steps to: `x` of `avg = k*x + b*avg`.
+fn stepped_by(s: &Statement, rests: &BTreeSet<&str>) -> Option<Expr> {
+    let Statement::Assign { target, value: Expr::BinOp(new, BinOp::Add, held), .. } = s else { return None };
+    let avg = var_name(target).filter(|t| rests.contains(t))?;
+    let (Expr::BinOp(_, BinOp::Mul, x), Expr::BinOp(_, BinOp::Mul, back)) = (&**new, &**held) else { return None };
+    (var_name(back) == Some(avg) && rests.contains(var_name(x)?)).then(|| (**x).clone())
+}
+
 /// Apply `pass` to every nested body, leaving this statement's own shape alone.
 pub(crate) fn recurse(s: &Statement, pass: &dyn Fn(&[Statement]) -> Vec<Statement>) -> Statement {
     match s {

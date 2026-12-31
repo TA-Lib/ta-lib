@@ -55,7 +55,7 @@ function moduleStub(refusePreflight: boolean): Api['Module'] {
       if (isPreflight(bytes)) {
         preflightRuns.compiles++;
         if (refusePreflight) {
-          throw new wasm.CompileError('WebAssembly.Module(): relaxed SIMD is not supported');
+          throw new wasm.CompileError('WebAssembly.Module(): SIMD is not supported');
         }
       } else {
         preflightRuns.engineCompiles++;
@@ -63,17 +63,6 @@ function moduleStub(refusePreflight: boolean): Api['Module'] {
       super(bytes);
     }
   };
-}
-
-/** A `WebAssembly.Instance` whose memory-less modules answer the plain, unfused `a * b + c`. */
-class Unfused extends real.Instance {
-  constructor(module: object, imports: object) {
-    super(module, imports);
-    if (!('memory' in this.exports)) {
-      const plain = (a: number, b: number, c: number): number => a * b + c;
-      return { exports: Object.fromEntries(Object.keys(this.exports).map((name) => [name, plain])) };
-    }
-  }
 }
 
 /** A `WebAssembly.Instance` that refuses the memory-less preflight module as a runtime that forbids instantiation does. */
@@ -86,10 +75,9 @@ class Uninstantiable extends real.Instance {
   }
 }
 
-const FAILING: readonly (readonly ['compile' | 'instantiate' | 'fma', Partial<Api>])[] = [
+const FAILING: readonly (readonly ['compile' | 'instantiate', Partial<Api>])[] = [
   ['compile', { Module: moduleStub(true) }],
   ['instantiate', { Module: moduleStub(false), Instance: Uninstantiable }],
-  ['fma', { Module: moduleStub(false), Instance: Unfused }],
 ];
 
 /** `wasm.engine` and `wasm.reason`, which must agree with the engine's own status. */
@@ -271,17 +259,12 @@ test('a call made while ready() compiles falls through without compiling, and re
   }
 });
 
-test('the preflight module is one relaxed multiply-add and answers as the engine\'s own probe', () => {
+test('the preflight module runs where the engine does', () => {
   const tiny = unbase64(hooks.PREFLIGHT);
   assert.ok(wasm.validate(tiny));
   const exported = Object.values(new real.Instance(new real.Module(tiny), {}).exports);
   assert.equal(exported.length, 1);
-  const madd = exported[0] as (a: number, b: number, c: number) => number;
-  const probe = new real.Instance(new real.Module(unbase64(WASM_BASE64)), {}).exports.fma_probe as typeof madd;
-  const a = 1 + 2 ** -30;
-  for (const [x, y, z] of [[a, a, -1], [0.1, 0.1, -0.01], [Math.PI, Math.E, -8.539734222673566]]) {
-    assert.ok(Object.is(madd(x, y, z), probe(x, y, z)), `${x} * ${y} + ${z}: ${madd(x, y, z)} against ${probe(x, y, z)}`);
-  }
+  assert.equal((exported[0] as (a: number) => number)(0.1), 0.1);
 });
 
 test('a failing preflight settles ready() without importing the bytes', async () => {

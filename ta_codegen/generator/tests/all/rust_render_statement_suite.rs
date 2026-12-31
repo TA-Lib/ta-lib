@@ -2438,7 +2438,8 @@ fn rust_lookback_body_types_locals_by_declaration_not_name() {
 
 #[test]
 fn rust_batch_body_reslices_its_inputs_past_the_empty_range_exit() {
-    let (func, enums) = load_indicator("sma");
+    let (mut func, enums) = load_indicator("sma");
+    func.alternates.retain(|a| !a.claims_wasm());
     let rust_out = backends::rust_lang::generate(&func, &enums, make_registry(), make_helpers());
     let body = rust_out.split("fn sma_impl(").nth(1).expect("sma_impl");
     let exit = body.find("if startIdx > endIdx {").expect("the empty-range exit");

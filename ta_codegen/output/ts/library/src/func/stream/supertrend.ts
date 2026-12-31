@@ -4,7 +4,6 @@
 import { badSink, coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, requireReal, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, supertrendLookbackPositional, supertrendOptionsOf } from '../shared/supertrend.ts';
@@ -149,7 +148,7 @@ export class SupertrendStream {
       greatest = val3;
     }
     const medianPrice = (high + low) / 2.0;
-    const band = sp.optInMultiplier * fma(sp.wBeta, sp.prevATR, sp.wAlpha * greatest);
+    const band = sp.optInMultiplier * (sp.wAlpha * greatest + sp.wBeta * sp.prevATR);
     const basicUpper = medianPrice + band;
     const basicLower = medianPrice - band;
     if (basicUpper < finalUpper || sp.prevClose > finalUpper) {
@@ -277,7 +276,7 @@ function supertrendStepImpl(sp: SupertrendStream, inHigh: number, inLow: number,
   if (val3 > greatest) {
     greatest = val3;
   }
-  const prevATR = fma(sp.wBeta, sp.prevATR, sp.wAlpha * greatest);
+  const prevATR = sp.wAlpha * greatest + sp.wBeta * sp.prevATR;
   sp.prevATR = prevATR;
   const medianPrice = (inHigh + inLow) / 2.0;
   const band = sp.optInMultiplier * prevATR;
@@ -429,7 +428,7 @@ function supertrendOpenImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    prevATR = fma(wBeta, prevATR, wAlpha * greatest);
+    prevATR = wAlpha * greatest + wBeta * prevATR;
     today += 1;
     i -= 1;
   }
@@ -464,7 +463,7 @@ function supertrendOpenImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    prevATR = fma(wBeta, prevATR, wAlpha * greatest);
+    prevATR = wAlpha * greatest + wBeta * prevATR;
     medianPrice = (tempHT + tempLT) / 2.0;
     band = optInMultiplier * prevATR;
     basicUpper = medianPrice + band;

@@ -5,7 +5,6 @@ import { MAType, MATypes } from '../../enums.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, requireReal, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { MaStream, maOpenAndFillInternal, maStepTarget } from '../stream/ma.ts';
@@ -145,7 +144,7 @@ export class PercentbStream {
     } else {
       middle = cur_tempMA;
       deviation = Math.sqrt(cur_outReal);
-      upper = fma(deviation, sp.optInNbDevUp, middle);
+      upper = middle + deviation * sp.optInNbDevUp;
       lower = middle - deviation * sp.optInNbDevDn;
       den = upper - lower;
       cur_outReal = (cur_tempX - lower) / den;
@@ -221,7 +220,7 @@ function percentbStepImpl(sp: PercentbStream, inReal: number): void {
   } else {
     const deviation = Math.sqrt(cur_outReal);
     const lower = cur_tempMA - deviation * sp.optInNbDevDn;
-    const den = fma(deviation, optInNbDevUp, cur_tempMA) - lower;
+    const den = cur_tempMA + deviation * optInNbDevUp - lower;
     cur_outReal = (inReal - lower) / den;
     if (den === 0.0) {
       cur_outReal = 0.5;
@@ -348,7 +347,7 @@ function percentbOpenImpl(
     for (i = 0; i < outNBElement.value; i += 1) {
       middle = tempMA[i + offset];
       deviation = Math.sqrt(sc_outReal[i]);
-      upper = fma(deviation, optInNbDevUp, middle);
+      upper = middle + deviation * optInNbDevUp;
       lower = middle - deviation * optInNbDevDn;
       den = upper - lower;
       sc_outReal[i] = (tempX[i] - lower) / den;

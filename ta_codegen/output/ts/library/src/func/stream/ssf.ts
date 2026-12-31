@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, ssfLookbackPositional, ssfOptionsOf } from '../shared/ssf.ts';
@@ -94,10 +93,9 @@ export class SsfStream {
     if (left <= 0 || !finite(real)) {
       return +ssfUpdateEvent(this, real);
     }
-    const y1 = this.y1;
-    const y = fma(this.c2, y1, fma(this.c3, this.y2, this.c1h * (real + this.x1)));
+    const y = this.c2 * this.y1 + (this.c3 * this.y2 + this.c1h * (real + this.x1));
     this.x1 = real;
-    this.y2 = y1;
+    this.y2 = this.y1;
     this.y1 = y;
     this.cur_outReal = y;
     this.left = (left - 1) | 0;
@@ -106,19 +104,8 @@ export class SsfStream {
 
   /** @internal */
   step(real: number): number {
-    let answer = 0;
-    if (this.optInTimePeriod === 1) {
-      answer = real;
-    } else {
-      const y1 = this.y1;
-      const y = fma(this.c2, y1, fma(this.c3, this.y2, this.c1h * (real + this.x1)));
-      this.x1 = real;
-      this.y2 = y1;
-      this.y1 = y;
-      answer = y;
-    }
-    this.cur_outReal = answer;
-    return answer;
+    ssfStepImpl(this, real);
+    return this.cur_outReal;
   }
 
   /**
@@ -150,7 +137,7 @@ export class SsfStream {
      * the bar rate at one fused step.
      */
     x0 = inReal;
-    y = fma(sp.c2, y1, fma(sp.c3, y2, sp.c1h * (x0 + x1)));
+    y = sp.c2 * y1 + (sp.c3 * y2 + sp.c1h * (x0 + x1));
     cur_outReal = y;
     return cur_outReal;
   }
@@ -198,14 +185,17 @@ function ssfUpdateEvent(sp: SsfStream, real: number): number {
 function ssfStepImpl(sp: SsfStream, inReal: number): void {
   if (sp.optInTimePeriod === 1) {
     sp.cur_outReal = inReal;
-  } else {
-    const y1 = sp.y1;
-    const y = fma(sp.c2, y1, fma(sp.c3, sp.y2, sp.c1h * (inReal + sp.x1)));
-    sp.x1 = inReal;
-    sp.y2 = y1;
-    sp.y1 = y;
-    sp.cur_outReal = y;
+    return;
   }
+  /* c2*y1 stays the outermost term: y1 is the newest output, so that keeps
+   * the bar rate at one fused step.
+   */
+  let x0 = inReal;
+  let y = sp.c2 * sp.y1 + (sp.c3 * sp.y2 + sp.c1h * (x0 + sp.x1));
+  sp.x1 = x0;
+  sp.y2 = sp.y1;
+  sp.y1 = y;
+  sp.cur_outReal = y;
 }
 
 function ssfOpenImpl(
@@ -312,37 +302,7 @@ function ssfOpenImpl(
   i = lookbackTotal - 3;
   while (i !== 0) {
     x0 = inReal[today];
-    let _fma0: number;
-    {
-      const _a: number = c3, _b: number = y2, _c: number = c1h * (x0 + x1);
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      _fma0 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = c2, _b: number = y1, _c: number = _fma0;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      y = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    y = c2 * y1 + (c3 * y2 + c1h * (x0 + x1));
     x1 = x0;
     y2 = y1;
     y1 = y;
@@ -355,37 +315,7 @@ function ssfOpenImpl(
      * the bar rate at one fused step.
      */
     x0 = inReal[today];
-    let _fma2: number;
-    {
-      const _a: number = c3, _b: number = y2, _c: number = c1h * (x0 + x1);
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      _fma2 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = c2, _b: number = y1, _c: number = _fma2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      y = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    y = c2 * y1 + (c3 * y2 + c1h * (x0 + x1));
     x1 = x0;
     y2 = y1;
     y1 = y;

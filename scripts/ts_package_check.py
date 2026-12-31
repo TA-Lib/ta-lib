@@ -462,9 +462,13 @@ def snapshot_failures(entries):
         return ["API snapshot: %s is missing; restore it from git" % snapshot]
     _pin, shipped, _accepted, stray = read_snapshot()
     current = shipped_api(entries)
+    # A function no subpath exports is not API: only the package's own modules reach it.
+    importable = {word for name, lines in shipped.items() if name.startswith("names ") for line in lines for word in line.split()}
     failures = []
     for name, lines in shipped.items():
         if name not in current:
+            if name.startswith("decl function ") and name.split()[-1] not in importable:
+                continue
             failures.append("%s shipped in the last publish and is no longer packed" % name)
             continue
         remaining = list(current[name])

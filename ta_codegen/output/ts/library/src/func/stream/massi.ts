@@ -5,7 +5,6 @@ import { EMAVariation } from '../../enums.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
@@ -97,11 +96,11 @@ export class MassiStream {
     if (left <= 0 || !finite(high) || !finite(low)) {
       return +massiUpdateEvent(this, high, low);
     }
-    const optInK_1 = this.optInK_1;
     const emaBeta = this.emaBeta;
-    const ema1 = fma(emaBeta, this.ema1, optInK_1 * (high - low));
+    const optInK_1 = this.optInK_1;
+    const ema1 = optInK_1 * (high - low) + emaBeta * this.ema1;
     this.ema1 = ema1;
-    const ema2 = fma(emaBeta, this.ema2, optInK_1 * ema1);
+    const ema2 = optInK_1 * ema1 + emaBeta * this.ema2;
     this.ema2 = ema2;
     const ratio: number = Math.abs(ema2) < 2.2250738585072014e-308 ? 1.0 : ema1 / ema2;
     const ratioRing_Idx = this.ratioRing_Idx;
@@ -144,8 +143,8 @@ export class MassiStream {
     let ema2 = sp.ema2;
     let total = sp.total;
     hl = inHigh - inLow;
-    ema1 = fma(sp.emaBeta, ema1, sp.optInK_1 * hl);
-    ema2 = fma(sp.emaBeta, ema2, sp.optInK_1 * ema1);
+    ema1 = sp.optInK_1 * hl + sp.emaBeta * ema1;
+    ema2 = sp.optInK_1 * ema1 + sp.emaBeta * ema2;
     if (Math.abs(ema2) < 2.2250738585072014e-308) {
       ratio = 1.0;
     } else {
@@ -199,11 +198,11 @@ function massiUpdateEvent(sp: MassiStream, high: number, low: number): number {
 }
 
 function massiStepImpl(sp: MassiStream, inHigh: number, inLow: number): void {
-  const optInK_1 = sp.optInK_1;
   const emaBeta = sp.emaBeta;
-  const ema1 = fma(emaBeta, sp.ema1, optInK_1 * (inHigh - inLow));
+  const optInK_1 = sp.optInK_1;
+  const ema1 = optInK_1 * (inHigh - inLow) + emaBeta * sp.ema1;
   sp.ema1 = ema1;
-  const ema2 = fma(emaBeta, sp.ema2, optInK_1 * ema1);
+  const ema2 = optInK_1 * ema1 + emaBeta * sp.ema2;
   sp.ema2 = ema2;
   const ratio: number = Math.abs(ema2) < 2.2250738585072014e-308 ? 1.0 : ema1 / ema2;
   const ratioRing_Idx = sp.ratioRing_Idx;
@@ -326,41 +325,13 @@ function massiOpenImpl(
       if (today === 0) {
         ema1 = hl;
       } else {
-        {
-          const _a: number = emaBeta, _b: number = ema1, _c: number = optInK_1 * hl;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _n = _p * _p > 2 ** -1000;
-          ema1 = _n && _pl === 0 ? _th
-            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        ema1 = optInK_1 * hl + emaBeta * ema1;
       }
       if (today >= startIdx - lookbackTotal + lookbackEma) {
         if (today === startIdx - lookbackTotal + lookbackEma) {
           ema2 = ema1;
         } else {
-          {
-            const _a: number = emaBeta, _b: number = ema2, _c: number = optInK_1 * ema1;
-            const _p = _a * _b;
-            let _t = 134217729 * _a;
-            const _ah = _t - (_t - _a), _al = _a - _ah;
-            _t = 134217729 * _b;
-            const _bh = _t - (_t - _b), _bl = _b - _bh;
-            const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-            const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-            const _v = _tl + _pl, _v2 = _v + _v;
-            const _n = _p * _p > 2 ** -1000;
-            ema2 = _n && _pl === 0 ? _th
-              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-          }
+          ema2 = optInK_1 * ema1 + emaBeta * ema2;
         }
       }
       if (today >= startIdx - lookbackTotal + lookbackEma2) {
@@ -396,21 +367,7 @@ function massiOpenImpl(
           ema1 = sum1 / optInFastPeriod;
         }
       } else {
-        {
-          const _a: number = emaBeta, _b: number = ema1, _c: number = optInK_1 * hl;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _n = _p * _p > 2 ** -1000;
-          ema1 = _n && _pl === 0 ? _th
-            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        ema1 = optInK_1 * hl + emaBeta * ema1;
       }
       /* The stage counter is compared BEFORE it is subtracted, never after.
        * `n2 = nBar - lookbackEma; if( n2 >= 0 )` is correct in C and broken
@@ -425,21 +382,7 @@ function massiOpenImpl(
             ema2 = sum2 / optInFastPeriod;
           }
         } else {
-          {
-            const _a: number = emaBeta, _b: number = ema2, _c: number = optInK_1 * ema1;
-            const _p = _a * _b;
-            let _t = 134217729 * _a;
-            const _ah = _t - (_t - _a), _al = _a - _ah;
-            _t = 134217729 * _b;
-            const _bh = _t - (_t - _b), _bl = _b - _bh;
-            const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-            const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-            const _v = _tl + _pl, _v2 = _v + _v;
-            const _n = _p * _p > 2 ** -1000;
-            ema2 = _n && _pl === 0 ? _th
-              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-          }
+          ema2 = optInK_1 * ema1 + emaBeta * ema2;
         }
       }
       if (nBar >= lookbackEma2) {
@@ -483,36 +426,8 @@ function massiOpenImpl(
   outIdx = 1;
   while (today <= endIdx) {
     hl = inHigh[today] - inLow[today];
-    {
-      const _a: number = emaBeta, _b: number = ema1, _c: number = optInK_1 * hl;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      ema1 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = emaBeta, _b: number = ema2, _c: number = optInK_1 * ema1;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      ema2 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    ema1 = optInK_1 * hl + emaBeta * ema1;
+    ema2 = optInK_1 * ema1 + emaBeta * ema2;
     if (Math.abs(ema2) < 2.2250738585072014e-308) {
       ratio = 1.0;
     } else {

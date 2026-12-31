@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, swakGaussLookbackPositional, swakGaussOptionsOf } from '../shared/swakGauss.ts';
@@ -89,9 +88,8 @@ export class SwakGaussStream {
     if (left <= 0 || !finite(real)) {
       return +swakGaussUpdateEvent(this, real);
     }
-    const y1 = this.y1;
-    const y = fma(this.a1, y1, fma(this.a2, this.y2, this.c0 * real));
-    this.y2 = y1;
+    const y = this.a1 * this.y1 + (this.a2 * this.y2 + this.c0 * real);
+    this.y2 = this.y1;
     this.y1 = y;
     this.cur_outReal = y;
     this.left = (left - 1) | 0;
@@ -122,7 +120,7 @@ export class SwakGaussStream {
      * is one fused step. Nested inside, it is three, and every backend's last
      * bit moves with it.
      */
-    y = fma(sp.a1, y1, fma(sp.a2, y2, sp.c0 * inReal));
+    y = sp.a1 * y1 + (sp.a2 * y2 + sp.c0 * inReal);
     cur_outReal = y;
     return cur_outReal;
   }
@@ -166,9 +164,13 @@ function swakGaussUpdateEvent(sp: SwakGaussStream, real: number): number {
 }
 
 function swakGaussStepImpl(sp: SwakGaussStream, inReal: number): void {
-  const y1 = sp.y1;
-  const y = fma(sp.a1, y1, fma(sp.a2, sp.y2, sp.c0 * inReal));
-  sp.y2 = y1;
+  /* a1*y1 stays the outermost term. y1 is the newest output, so the bar
+   * rate is the latency of whatever y1 crosses to become y: outermost, that
+   * is one fused step. Nested inside, it is three, and every backend's last
+   * bit moves with it.
+   */
+  let y = sp.a1 * sp.y1 + (sp.a2 * sp.y2 + sp.c0 * inReal);
+  sp.y2 = sp.y1;
   sp.y1 = y;
   sp.cur_outReal = y;
 }
@@ -230,7 +232,7 @@ function swakGaussOpenImpl(
    */
   s = Math.sin(3.141592653589793 / optInTimePeriod);
   b2p = 2.415 * (2.0 * s * s);
-  a2p = -b2p + Math.sqrt(fma(b2p, b2p, 2.0 * b2p));
+  a2p = -b2p + Math.sqrt(b2p * b2p + 2.0 * b2p);
   /* The Gaussian row of Figure 5: numerator a2p^2 on the bar alone, no
    * x[i-1] or x[i-2] term. Its DC gain is 1, so the line sits on price.
    */
@@ -249,37 +251,7 @@ function swakGaussOpenImpl(
   /* Skip the unstable period: run the recurrence but publish nothing. */
   i = lookbackTotal;
   while (i !== 0) {
-    let _fma0: number;
-    {
-      const _a: number = a2, _b: number = y2, _c: number = c0 * inReal[today];
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      _fma0 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = a1, _b: number = y1, _c: number = _fma0;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      y = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    y = a1 * y1 + (a2 * y2 + c0 * inReal[today]);
     y2 = y1;
     y1 = y;
     today += 1;
@@ -292,37 +264,7 @@ function swakGaussOpenImpl(
      * is one fused step. Nested inside, it is three, and every backend's last
      * bit moves with it.
      */
-    let _fma2: number;
-    {
-      const _a: number = a2, _b: number = y2, _c: number = c0 * inReal[today];
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      _fma2 = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = a1, _b: number = y1, _c: number = _fma2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      y = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    y = a1 * y1 + (a2 * y2 + c0 * inReal[today]);
     y2 = y1;
     y1 = y;
     outReal[((outIdx * outStride) | 0)] = y;

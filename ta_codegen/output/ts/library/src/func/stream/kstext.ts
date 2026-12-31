@@ -5,7 +5,6 @@ import { EMAVariation, MAType, MATypes } from '../../enums.ts';
 import { badSink, coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
@@ -148,21 +147,7 @@ export class KstextStream {
     cur_kstBuffer = cur_kstBuffer + 2.0 * cur_tempBuffer;
     cur_tempBuffer = sp.sub4.peek(inReal);
     cur_tempBuffer = sp.sub5.peek(cur_tempBuffer);
-    {
-      const _a: number = 3.0, _b: number = cur_tempBuffer, _c: number = cur_kstBuffer;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      cur_kstBuffer = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    cur_kstBuffer = cur_kstBuffer + 3.0 * cur_tempBuffer;
     cur_tempBuffer = sp.sub6.peek(inReal);
     cur_tempBuffer = sp.sub7.peek(cur_tempBuffer);
     cur_kstBuffer = cur_kstBuffer + 4.0 * cur_tempBuffer;
@@ -261,29 +246,13 @@ function kstextStepImpl(sp: KstextStream, inReal: number): void {
   const cur_kstBuffer2 = sp.sub1.update(cur_kstBuffer);
   const cur_tempBuffer = sp.sub2.step(inReal);
   const cur_tempBuffer2 = sp.sub3.update(cur_tempBuffer);
-  const cur_kstBuffer3 = cur_kstBuffer2 + 2.0 * cur_tempBuffer2;
   const cur_tempBuffer3 = sp.sub4.step(inReal);
   const cur_tempBuffer4 = sp.sub5.update(cur_tempBuffer3);
-  const _p = 3.0 * cur_tempBuffer4;
-  const _t = 134217729 * 3.0;
-  const _ah = _t - (_t - 3.0);
-  const _al = 3.0 - _ah;
-  const _t2 = 134217729 * cur_tempBuffer4;
-  const _bh = _t2 - (_t2 - cur_tempBuffer4);
-  const _bl = cur_tempBuffer4 - _bh;
-  const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
-  const _th = cur_kstBuffer3 + _p;
-  const _z = _th - cur_kstBuffer3;
-  const _tl = cur_kstBuffer3 - (_th - _z) + (_p - _z);
-  const _v = _tl + _pl;
-  const _v2 = _v + _v;
-  const _n = _p * _p > 2 ** -1000;
-  const cur_kstBuffer4 = _n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || false || cur_tempBuffer4 === 0 ? _th : +fmaSlow(3.0, cur_tempBuffer4, cur_kstBuffer3, _th, _tl, _pl);
   const cur_tempBuffer5 = sp.sub6.step(inReal);
   const cur_tempBuffer6 = sp.sub7.update(cur_tempBuffer5);
-  const cur_kstBuffer5 = cur_kstBuffer4 + 4.0 * cur_tempBuffer6;
-  const cur_outKSTSignal = sp.sub8.update(cur_kstBuffer5);
-  sp.cur_outKST = cur_kstBuffer5;
+  const cur_kstBuffer3 = cur_kstBuffer2 + 2.0 * cur_tempBuffer2 + 3.0 * cur_tempBuffer4 + 4.0 * cur_tempBuffer6;
+  const cur_outKSTSignal = sp.sub8.update(cur_kstBuffer3);
+  sp.cur_outKST = cur_kstBuffer3;
   sp.cur_outKSTSignal = cur_outKSTSignal;
 }
 
@@ -471,14 +440,14 @@ function kstextOpenImpl(
   tempBuffer = new Float64Array(tempInteger);
   const sub0 = rocOpenAndFillInternal(core, inReal, rocStart1, optInROC1Period, tempBegIdx, rocNb, kstBuffer);
   const sub1 = maOpenInternal(core, kstBuffer.slice(0, (rocNb.value - 1) + 1), sigStart - rocStart1, optInMA1Period, (optInROCMAType as MAType));
-  const _xr2 = maPositional(sigStart - rocStart1, rocNb.value - 1, kstBuffer, optInMA1Period, (optInROCMAType as MAType), kstBuffer, core);
-  tempBegIdx.value = _xr2.begIdx;
-  kstNb.value = _xr2.count;
+  const _xr0 = maPositional(sigStart - rocStart1, rocNb.value - 1, kstBuffer, optInMA1Period, (optInROCMAType as MAType), kstBuffer, core);
+  tempBegIdx.value = _xr0.begIdx;
+  kstNb.value = _xr0.count;
   const sub2 = rocOpenAndFillInternal(core, inReal, rocStart2, optInROC2Period, tempBegIdx, rocNb, tempBuffer);
   const sub3 = maOpenInternal(core, tempBuffer.slice(0, (rocNb.value - 1) + 1), sigStart - rocStart2, optInMA2Period, (optInROCMAType as MAType));
-  const _xr3 = maPositional(sigStart - rocStart2, rocNb.value - 1, tempBuffer, optInMA2Period, (optInROCMAType as MAType), tempBuffer, core);
-  tempBegIdx.value = _xr3.begIdx;
-  legNb.value = _xr3.count;
+  const _xr1 = maPositional(sigStart - rocStart2, rocNb.value - 1, tempBuffer, optInMA2Period, (optInROCMAType as MAType), tempBuffer, core);
+  tempBegIdx.value = _xr1.begIdx;
+  legNb.value = _xr1.count;
   lagNb0 = legNb.value;
   if (kstNb.value < 1) {
     return RetCode.INSUFFICIENT_HISTORY;
@@ -491,9 +460,9 @@ function kstextOpenImpl(
   }
   const sub4 = rocOpenAndFillInternal(core, inReal, rocStart3, optInROC3Period, tempBegIdx, rocNb, tempBuffer);
   const sub5 = maOpenInternal(core, tempBuffer.slice(0, (rocNb.value - 1) + 1), sigStart - rocStart3, optInMA3Period, (optInROCMAType as MAType));
-  const _xr4 = maPositional(sigStart - rocStart3, rocNb.value - 1, tempBuffer, optInMA3Period, (optInROCMAType as MAType), tempBuffer, core);
-  tempBegIdx.value = _xr4.begIdx;
-  legNb.value = _xr4.count;
+  const _xr2 = maPositional(sigStart - rocStart3, rocNb.value - 1, tempBuffer, optInMA3Period, (optInROCMAType as MAType), tempBuffer, core);
+  tempBegIdx.value = _xr2.begIdx;
+  legNb.value = _xr2.count;
   lagNb1 = legNb.value;
   if (kstNb.value < 1) {
     return RetCode.INSUFFICIENT_HISTORY;
@@ -502,27 +471,13 @@ function kstextOpenImpl(
     return RetCode.INTERNAL_ERROR;
   }
   for (i = 0; i < kstNb.value; i += 1) {
-    {
-      const _a: number = 3.0, _b: number = tempBuffer[i], _c: number = kstBuffer[i];
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      kstBuffer[i] = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    kstBuffer[i] = kstBuffer[i] + 3.0 * tempBuffer[i];
   }
   const sub6 = rocOpenAndFillInternal(core, inReal, rocStart4, optInROC4Period, tempBegIdx, rocNb, tempBuffer);
   const sub7 = maOpenInternal(core, tempBuffer.slice(0, (rocNb.value - 1) + 1), sigStart - rocStart4, optInMA4Period, (optInROCMAType as MAType));
-  const _xr6 = maPositional(sigStart - rocStart4, rocNb.value - 1, tempBuffer, optInMA4Period, (optInROCMAType as MAType), tempBuffer, core);
-  tempBegIdx.value = _xr6.begIdx;
-  legNb.value = _xr6.count;
+  const _xr3 = maPositional(sigStart - rocStart4, rocNb.value - 1, tempBuffer, optInMA4Period, (optInROCMAType as MAType), tempBuffer, core);
+  tempBegIdx.value = _xr3.begIdx;
+  legNb.value = _xr3.count;
   lagNb2 = legNb.value;
   lagNb3 = kstNb.value;
   if (kstNb.value < 1) {

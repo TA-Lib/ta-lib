@@ -916,6 +916,30 @@ if(_TA_BUILD_TOOLS)
 		RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"
 	)
 
+	# The language server's arithmetic held bit for bit where it never fuses a
+	# product and a sum: ta_regtest over the library with TypeScript's bodies and
+	# a plain product and sum for every fma(). `ta_codegen generate-unfused-c`
+	# writes those bodies; scripts/build.py runs it ahead of this target.
+	if(NOT MSVC)
+		set(TA_UNFUSED_DIR "${CMAKE_CURRENT_BINARY_DIR}/unfused")
+		set(TA_UNFUSED_SOURCES ${LIB_SOURCES})
+		list(TRANSFORM TA_UNFUSED_SOURCES REPLACE
+			"^.*/src/ta_func/(ta_[A-Z0-9_]+\\.c)$" "${TA_UNFUSED_DIR}/\\1")
+		set(TA_UNFUSED_GENERATED ${TA_UNFUSED_SOURCES})
+		list(FILTER TA_UNFUSED_GENERATED INCLUDE REGEX "/unfused/")
+		set_source_files_properties(${TA_UNFUSED_GENERATED} PROPERTIES GENERATED TRUE)
+		add_executable(ta_regtest_unfused EXCLUDE_FROM_ALL ${TA_REGTEST_SOURCES} ${TA_UNFUSED_SOURCES})
+		get_target_property(TA_REGTEST_INCLUDES ta_regtest INCLUDE_DIRECTORIES)
+		target_include_directories(ta_regtest_unfused PRIVATE ${TA_REGTEST_INCLUDES}
+			"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_abstract" "${CMAKE_CURRENT_SOURCE_DIR}/src/ta_abstract/frames")
+		target_compile_definitions(ta_regtest_unfused PRIVATE TA_REGTEST_UNFUSED)
+		target_compile_options(ta_regtest_unfused PRIVATE
+			-include "${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ta_regtest/ta_unfused.h")
+		target_link_libraries(ta_regtest_unfused PRIVATE m)
+		set_target_properties(ta_regtest_unfused PROPERTIES
+			RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin")
+	endif()
+
 	##############
 	# ta_refdata #
 	##############

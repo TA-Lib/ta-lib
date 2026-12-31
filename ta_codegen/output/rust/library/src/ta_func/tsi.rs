@@ -126,6 +126,7 @@ impl Core {
     ) -> RetCode {
         self.tsi_impl_scalar(startIdx, endIdx, inReal, optInFirstPeriod, optInSecondPeriod, outBegIdx, outNBElement, outReal)
     }
+    #[cfg(not(ta_lib_npm))]
     #[inline(always)]
     fn tsi_impl_scalar(
         &self,
@@ -358,6 +359,307 @@ impl Core {
         *outNBElement = outIdx;
         return RetCode::Success;
     }
+    #[cfg(ta_lib_npm)]
+    #[inline(always)]
+    fn tsi_impl_scalar(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInFirstPeriod: i32,
+        mut optInSecondPeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInFirstPeriod == i32::MIN {
+            optInFirstPeriod = 25;
+        } else if optInFirstPeriod < 2 || optInFirstPeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        if optInSecondPeriod == i32::MIN {
+            optInSecondPeriod = 13;
+        } else if optInSecondPeriod < 2 || optInSecondPeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.tsi_lookback(optInFirstPeriod, optInSecondPeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inReal.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut kFirst: f64 = 0.0_f64;
+        let mut kSecond: f64 = 0.0_f64;
+        let mut betaFirst: f64 = 0.0_f64;
+        let mut betaSecond: f64 = 0.0_f64;
+        let mut emaFirstNum: f64 = 0.0_f64;
+        let mut emaFirstDen: f64 = 0.0_f64;
+        let mut emaSecondNum: f64 = 0.0_f64;
+        let mut emaSecondDen: f64 = 0.0_f64;
+        let mut sumFirstNum: f64 = 0.0_f64;
+        let mut sumFirstDen: f64 = 0.0_f64;
+        let mut sumSecondNum: f64 = 0.0_f64;
+        let mut sumSecondDen: f64 = 0.0_f64;
+        let mut prevClose: f64 = 0.0_f64;
+        let mut mom: f64 = 0.0_f64;
+        let mut absMom: f64 = 0.0_f64;
+        let mut tsiValue: f64 = 0.0_f64;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut lookbackFirst: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut nBar: usize = 0_usize;
+        let mut nSecond: usize = 0_usize;
+        let mut emaFirstNumNew: f64 = 0.0_f64;
+        let mut emaFirstNumHeld: f64 = 0.0_f64;
+        let mut emaFirstNumBack: f64 = 0.0_f64;
+        let mut betaFirst2: f64 = 0.0_f64;
+        let mut emaFirstDenNew: f64 = 0.0_f64;
+        let mut emaFirstDenHeld: f64 = 0.0_f64;
+        let mut emaFirstDenBack: f64 = 0.0_f64;
+        let mut emaSecondNumNew: f64 = 0.0_f64;
+        let mut emaSecondNumHeld: f64 = 0.0_f64;
+        let mut emaSecondNumBack: f64 = 0.0_f64;
+        let mut betaSecond2: f64 = 0.0_f64;
+        let mut emaSecondDenNew: f64 = 0.0_f64;
+        let mut emaSecondDenHeld: f64 = 0.0_f64;
+        let mut emaSecondDenBack: f64 = 0.0_f64;
+        lookbackTotal = self.tsi_lookback(optInFirstPeriod, optInSecondPeriod).unwrap_or(usize::MAX);
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        if startIdx > endIdx {
+            *outBegIdx = 0;
+            *outNBElement = 0;
+            return RetCode::Success;
+        }
+        let inReal = &inReal[..=endIdx];
+        *outBegIdx = startIdx;
+        // Blau's double smoothing in one pass: the signed momentum and its
+        // magnitude are carried through the same two EMA stages, then divided.
+        //
+        // Each stage seeds the way ema.c does -- by default a simple average of that
+        // stage's first 'period' inputs -- so the result agrees, to rounding, with
+        // TA_MOM(1) then two TA_EMA calls on each chain. The stage boundary below is
+        // the callee LOOKBACK, not (period-1), so that a warm
+        // TA_SetUnstablePeriod(TA_FUNC_UNST_EMA) folds in: the second stage then
+        // seeds from the values the first would have published. The seed sums
+        // accumulate from 0.0 in production order; do not reorder them (0.0+x is not
+        // x for x=-0.0). The recurrence is beta*sum + x, a sum 1/k times the EMA:
+        // the scale cancels in the quotient.
+        //
+        // prevClose is carried in a scalar rather than re-read from inReal[t-1]
+        // because outReal may alias inReal: the slot holding close[t-1] may already
+        // hold an output written a bar earlier.
+        betaFirst = settled!(((optInFirstPeriod - 1) as f64) / ((optInFirstPeriod + 1) as f64));
+        betaFirst2 = betaFirst * betaFirst;
+        kFirst = 1.0 - betaFirst;
+        betaSecond = settled!(((optInSecondPeriod - 1) as f64) / ((optInSecondPeriod + 1) as f64));
+        betaSecond2 = betaSecond * betaSecond;
+        kSecond = 1.0 - betaSecond;
+        lookbackFirst = self.ema_lookback(optInFirstPeriod).unwrap_or(usize::MAX);
+        emaFirstNum = 0.0;
+        emaFirstNumHeld = betaFirst * emaFirstNum;
+        emaFirstNumBack = 0.0;
+        emaFirstDen = 0.0;
+        emaFirstDenHeld = betaFirst * emaFirstDen;
+        emaFirstDenBack = 0.0;
+        emaSecondNum = 0.0;
+        emaSecondNumHeld = betaSecond * emaSecondNum;
+        emaSecondNumBack = 0.0;
+        emaSecondDen = 0.0;
+        emaSecondDenHeld = betaSecond * emaSecondDen;
+        emaSecondDenBack = 0.0;
+        sumFirstNum = 0.0;
+        sumFirstDen = 0.0;
+        sumSecondNum = 0.0;
+        sumSecondDen = 0.0;
+        // The first-bar seed does not move with startIdx: stage 1 starts on the
+        // first change, stage 2 on stage 1's value where the default seeds it.
+        if self.ema_variation == EMAVariation::FirstBarSeed {
+            prevClose = inReal[0];
+            today = 1;
+            nBar = 0;
+            while today <= startIdx {
+                mom = inReal[today] - prevClose;
+                prevClose = inReal[today];
+                absMom = mom.abs();
+                if nBar == 0 {
+                    emaFirstNum = mom / kFirst;
+                    emaFirstNumHeld = betaFirst * emaFirstNum;
+                    emaFirstNumBack = 0.0;
+                    emaFirstDen = absMom / kFirst;
+                    emaFirstDenHeld = betaFirst * emaFirstDen;
+                    emaFirstDenBack = 0.0;
+                } else {
+                    emaFirstNumNew = emaFirstNumHeld + mom;
+                    emaFirstNumHeld = betaFirst * mom;
+                    emaFirstNumNew = fmadd!(betaFirst2, emaFirstNumBack, emaFirstNumNew);
+                    emaFirstNumBack = emaFirstNum;
+                    emaFirstNum = emaFirstNumNew;
+                    emaFirstDenNew = emaFirstDenHeld + absMom;
+                    emaFirstDenHeld = betaFirst * absMom;
+                    emaFirstDenNew = fmadd!(betaFirst2, emaFirstDenBack, emaFirstDenNew);
+                    emaFirstDenBack = emaFirstDen;
+                    emaFirstDen = emaFirstDenNew;
+                }
+                if nBar >= startIdx - lookbackTotal + lookbackFirst {
+                    if nBar == startIdx - lookbackTotal + lookbackFirst {
+                        emaSecondNum = emaFirstNum / kSecond;
+                        emaSecondNumHeld = betaSecond * emaSecondNum;
+                        emaSecondNumBack = 0.0;
+                        emaSecondDen = emaFirstDen / kSecond;
+                        emaSecondDenHeld = betaSecond * emaSecondDen;
+                        emaSecondDenBack = 0.0;
+                    } else {
+                        emaSecondNumNew = emaSecondNumHeld + emaFirstNum;
+                        emaSecondNumHeld = betaSecond * emaFirstNum;
+                        emaSecondNumNew = fmadd!(betaSecond2, emaSecondNumBack, emaSecondNumNew);
+                        emaSecondNumBack = emaSecondNum;
+                        emaSecondNum = emaSecondNumNew;
+                        emaSecondDenNew = emaSecondDenHeld + emaFirstDen;
+                        emaSecondDenHeld = betaSecond * emaFirstDen;
+                        emaSecondDenNew = fmadd!(betaSecond2, emaSecondDenBack, emaSecondDenNew);
+                        emaSecondDenBack = emaSecondDen;
+                        emaSecondDen = emaSecondDenNew;
+                    }
+                }
+                nBar = nBar + 1;
+                today = today + 1;
+            }
+        } else {
+            // The first bar carrying a close-to-close change.
+            today = startIdx - lookbackTotal + 1;
+            prevClose = inReal[today - 1];
+            nBar = 0;
+            // Warm-up. Runs through startIdx inclusive: the last pass here completes
+            // the second stage's seed, so it produces the first output.
+            while today <= startIdx {
+                mom = inReal[today] - prevClose;
+                prevClose = inReal[today];
+                absMom = mom.abs();
+                // Stage 1: the first EMA, over the raw momentum and its magnitude.
+                if nBar < (optInFirstPeriod as usize) {
+                    sumFirstNum = sumFirstNum + mom;
+                    sumFirstDen = sumFirstDen + absMom;
+                    if nBar == ((optInFirstPeriod - 1) as usize) {
+                        emaFirstNum = sumFirstNum / (optInFirstPeriod as f64) / kFirst;
+                        emaFirstNumHeld = betaFirst * emaFirstNum;
+                        emaFirstNumBack = 0.0;
+                        emaFirstDen = sumFirstDen / (optInFirstPeriod as f64) / kFirst;
+                        emaFirstDenHeld = betaFirst * emaFirstDen;
+                        emaFirstDenBack = 0.0;
+                    }
+                } else {
+                    emaFirstNumNew = emaFirstNumHeld + mom;
+                    emaFirstNumHeld = betaFirst * mom;
+                    emaFirstNumNew = fmadd!(betaFirst2, emaFirstNumBack, emaFirstNumNew);
+                    emaFirstNumBack = emaFirstNum;
+                    emaFirstNum = emaFirstNumNew;
+                    emaFirstDenNew = emaFirstDenHeld + absMom;
+                    emaFirstDenHeld = betaFirst * absMom;
+                    emaFirstDenNew = fmadd!(betaFirst2, emaFirstDenBack, emaFirstDenNew);
+                    emaFirstDenBack = emaFirstDen;
+                    emaFirstDen = emaFirstDenNew;
+                }
+                // Stage 2: the second EMA, over what stage 1 publishes.
+                //
+                // The stage counter is compared BEFORE it is subtracted, never after.
+                // Writing this as `nSecond = nBar - lookbackFirst; if( nSecond >= 0 )`
+                // is correct in C, where the counters are signed, and broken everywhere
+                // else: the Rust backend renders them as usize, so the subtraction
+                // underflows for the first lookbackFirst bars -- a panic in a debug
+                // build and a wrap in release. It would also be invisible to the
+                // cross-language gate, which runs release servers at unstable period 0,
+                // where the branch the wrap wrongly takes happens to be a no-op because
+                // both accumulators are still 0.0. smi.c states the same rule.
+                if nBar >= lookbackFirst {
+                    nSecond = nBar - lookbackFirst;
+                    if nSecond < (optInSecondPeriod as usize) {
+                        sumSecondNum = sumSecondNum + emaFirstNum;
+                        sumSecondDen = sumSecondDen + emaFirstDen;
+                        if nSecond == ((optInSecondPeriod - 1) as usize) {
+                            emaSecondNum = sumSecondNum / (optInSecondPeriod as f64) / kSecond;
+                            emaSecondNumHeld = betaSecond * emaSecondNum;
+                            emaSecondNumBack = 0.0;
+                            emaSecondDen = sumSecondDen / (optInSecondPeriod as f64) / kSecond;
+                            emaSecondDenHeld = betaSecond * emaSecondDen;
+                            emaSecondDenBack = 0.0;
+                        }
+                    } else {
+                        emaSecondNumNew = emaSecondNumHeld + emaFirstNum;
+                        emaSecondNumHeld = betaSecond * emaFirstNum;
+                        emaSecondNumNew = fmadd!(betaSecond2, emaSecondNumBack, emaSecondNumNew);
+                        emaSecondNumBack = emaSecondNum;
+                        emaSecondNum = emaSecondNumNew;
+                        emaSecondDenNew = emaSecondDenHeld + emaFirstDen;
+                        emaSecondDenHeld = betaSecond * emaFirstDen;
+                        emaSecondDenNew = fmadd!(betaSecond2, emaSecondDenBack, emaSecondDenNew);
+                        emaSecondDenBack = emaSecondDen;
+                        emaSecondDen = emaSecondDenNew;
+                    }
+                }
+                nBar = nBar + 1;
+                today = today + 1;
+            }
+        }
+        // A denominator of zero means every change that reached it was zero, and
+        // so is the numerator: 0/0, reported as the neutral 0.0 by the CCI (#7) and
+        // IMI (#112) convention. The test is against the smallest normal double,
+        // not a band: a price change carries the quote unit, and TA_IS_ZERO zeroes
+        // the oscillator for any instrument quoted below it (issue #253). Not
+        // against 0 either: in a flat run both EMAs only decay, and on their
+        // subnormal floor the quotient is rounding noise.
+        if emaSecondDen >= 2.2250738585072014e-308 {
+            tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
+        } else {
+            tsiValue = 0.0;
+        }
+        outReal[0] = tsiValue;
+        outIdx = 1;
+        // Stable zone. Both stages are a pure recursion from here on.
+        while today <= endIdx {
+            mom = inReal[today] - prevClose;
+            prevClose = inReal[today];
+            absMom = mom.abs();
+            // In any other order Go 1.27 reloads one of these sums every bar.
+            emaFirstDenNew = emaFirstDenHeld + absMom;
+            emaFirstDenHeld = betaFirst * absMom;
+            emaFirstDenNew = fmadd!(betaFirst2, emaFirstDenBack, emaFirstDenNew);
+            emaFirstDenBack = emaFirstDen;
+            emaFirstDen = emaFirstDenNew;
+            emaFirstNumNew = emaFirstNumHeld + mom;
+            emaFirstNumHeld = betaFirst * mom;
+            emaFirstNumNew = fmadd!(betaFirst2, emaFirstNumBack, emaFirstNumNew);
+            emaFirstNumBack = emaFirstNum;
+            emaFirstNum = emaFirstNumNew;
+            emaSecondNumNew = emaSecondNumHeld + emaFirstNum;
+            emaSecondNumHeld = betaSecond * emaFirstNum;
+            emaSecondNumNew = fmadd!(betaSecond2, emaSecondNumBack, emaSecondNumNew);
+            emaSecondNumBack = emaSecondNum;
+            emaSecondNum = emaSecondNumNew;
+            emaSecondDenNew = emaSecondDenHeld + emaFirstDen;
+            emaSecondDenHeld = betaSecond * emaFirstDen;
+            emaSecondDenNew = fmadd!(betaSecond2, emaSecondDenBack, emaSecondDenNew);
+            emaSecondDenBack = emaSecondDen;
+            emaSecondDen = emaSecondDenNew;
+            if emaSecondDen >= 2.2250738585072014e-308 {
+                tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
+            } else {
+                tsiValue = 0.0;
+            }
+            outReal[outIdx] = tsiValue;
+            outIdx = outIdx + 1;
+            today = today + 1;
+        }
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
     /// True Strength Index: William Blau's double-smoothed momentum oscillator. The one-bar price
     /// change is smoothed twice with exponential averages, and the same pair of averages is applied
     /// to the magnitude of that change; the ratio of the two is scaled by 100. Dividing the
@@ -479,7 +781,6 @@ impl Core {
             e => Err(e),
         }
     }
-
 }
 /**** Streaming API *****/
 

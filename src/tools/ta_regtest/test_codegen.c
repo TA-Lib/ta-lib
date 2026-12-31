@@ -155,6 +155,23 @@ double codegen_lang_transcendental_tol(const char *lang)
     return 0.0;
 }
 
+/* TypeScript and its WASM engine never fuse a product and a sum, so the C with
+ * their bits is ta_regtest_unfused's, which serves them and nothing else. Here
+ * they are held only to the distance the spec states (docs: rD2), on prices. */
+#ifdef TA_REGTEST_UNFUSED
+#define FUSES_APART(lang) 0
+int codegen_lang_served(const char *lang)
+{
+    return strcmp(lang, "ts") == 0 || strcmp(lang, "tswasm") == 0;
+}
+#else
+#define FUSES_APART(lang) (strcmp((lang), "ts") == 0 || strcmp((lang), "tswasm") == 0)
+int codegen_lang_served(const char *lang)
+{
+    return !FUSES_APART(lang);
+}
+#endif
+
 /* Rust and Go are concrete f64. */
 int codegen_lang_serves_float(const char *lang)
 {
@@ -6183,7 +6200,7 @@ static int language_matches_filter(const char *filter, const char *name)
 {
     char filterCopy[1024];
     char *token;
-    if( filter == NULL ) return 1;
+    if( filter == NULL ) return codegen_lang_served(name);
     strncpy(filterCopy, filter, sizeof(filterCopy) - 1);
     filterCopy[sizeof(filterCopy) - 1] = '\0';
     token = strtok(filterCopy, ",");
@@ -9268,6 +9285,8 @@ static void xlang_tier_gold_check(XlangCtx *ctx, const TA_FuncInfo *funcInfo,
                                   const double *optVals, XlangServer *sv,
                                   const XlangTierResults *g, const XlangTierResults *r)
 {
+    if( FUSES_APART(sv->name) )
+        return;
     double tol = ( sv->tolTranscendental > 0.0 &&
                    codegen_call_is_transcendental(funcInfo->handle, optVals,
                                                   (int)funcInfo->nbOptInput) )
@@ -10343,10 +10362,13 @@ static void xlang_one_function(const TA_FuncInfo *funcInfo, void *opaqueData)
                      * whereas the tolerance path serialises the outputs, and
                      * sending a rejected vector down that path killed the Java
                      * server. */
+                    int apart = FUSES_APART(sv->name);
                     int tolPath = sv->tolTranscendental > 0.0 &&
                                   kind[k] != FUZZ_VEC_REJECT &&
-                                  codegen_call_is_transcendental(funcInfo->handle, vec[k],
-                                                                 (int)funcInfo->nbOptInput);
+                                  (apart || codegen_call_is_transcendental(funcInfo->handle, vec[k],
+                                                                           (int)funcInfo->nbOptInput));
+                    if( apart && shape != FUZZ_RANDWALK )
+                        continue;
                     /* Chaotic phase of a null signal — not comparable across
                      * libms. Gated on tolPath, so exactly the servers that
                      * cannot be held bitwise on transcendentals skip it
@@ -10380,7 +10402,8 @@ static void xlang_one_function(const TA_FuncInfo *funcInfo, void *opaqueData)
                     {
                         CTolDetail d;
                         XlangTolRow *row = xlang_tol_row(sv->name, funcInfo->name, shape);
-                        double callTol = row ? row->tol : sv->tolTranscendental;
+                        double callTol = row ? row->tol
+                                       : apart ? CODEGEN_UNFUSED_TOL : sv->tolTranscendental;
                         CTolVerdict cv = codegen_compare_tol(ctx->respBuf, funcInfo->nbOutput,
                                                              p.outputIsInteger, goldBufs,
                                                              curRc, curBeg, curNb, callTol, &d);
@@ -10394,7 +10417,7 @@ static void xlang_one_function(const TA_FuncInfo *funcInfo, void *opaqueData)
                                 row->held++;
                                 if( !(d.maxDev <= row->maxDev) ) row->maxDev = d.maxDev;
                             }
-                            else
+                            else if( !apart )
                                 codegen_transcendental_note(sv->name, funcInfo->name, d.maxDev);
                         }
                         if( cv != CTOL_MATCH )
@@ -10767,7 +10790,7 @@ ErrorNumber xlang_hash(const char *functionFilter, const char *languageFilter)
      * nothing else. */
     for( int s = 0; s < nsv; s++ )
     {
-        if( functionFilter || servers[s].tolTranscendental <= 0.0 || servers[s].laneEligible == 0 )
+        if( functionFilter || FUSES_APART(servers[s].name) || servers[s].tolTranscendental <= 0.0 || servers[s].laneEligible == 0 )
             continue;
         if( servers[s].tolCases == 0 || servers[s].tolCases >= servers[s].laneEligible )
         {
@@ -10830,7 +10853,11 @@ ErrorNumber xlang_hash(const char *functionFilter, const char *languageFilter)
     /* The cross-language Golden Check (#256's L3) needs its own floor for the
      * same reason: it rides the same per-vector loop, and nothing above
      * checks it separately. */
-    if( !functionFilter && ctx.comparisons > 0 &&
+    int goldChecked = 0;
+    for( int s = 0; s < nsv; s++ )
+        if( !FUSES_APART(servers[s].name) && servers[s].cases > 0 )
+            goldChecked = 1;
+    if( !functionFilter && goldChecked && ctx.comparisons > 0 &&
         (ctx.l3BatchCases == 0 || ctx.l3OpenCases == 0 || ctx.l3OAFCases == 0 ||
          ctx.l3DataCases == 0) )
     {

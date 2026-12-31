@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, framaLookbackPositional, framaOptionsOf } from '../shared/frama.ts';
@@ -159,7 +158,7 @@ export class FramaStream {
     const r = (hi1 > hi2 ? hi1 : hi2) - (lo1 < lo2 ? lo1 : lo2);
     if (r1 > 0.0 && r2 > 0.0 && r1 + r2 > r) {
       const alpha = Math.exp(sp.expScale * Math.log((r1 + r2) / r));
-      prevFRAMA = fma(1.0 - alpha, prevFRAMA, alpha * price);
+      prevFRAMA = alpha * price + (1.0 - alpha) * prevFRAMA;
     } else {
       prevFRAMA = price;
     }
@@ -251,7 +250,7 @@ function framaStepImpl(sp: FramaStream, inHigh: number, inLow: number): void {
   const r = (hi1 > hi2 ? hi1 : hi2) - (lo1 < lo2 ? lo1 : lo2);
   if (r1 > 0.0 && r2 > 0.0 && r1 + r2 > r) {
     const alpha = Math.exp(sp.expScale * Math.log((r1 + r2) / r));
-    sp.prevFRAMA = fma(1.0 - alpha, sp.prevFRAMA, alpha * price);
+    sp.prevFRAMA = alpha * price + (1.0 - alpha) * sp.prevFRAMA;
   } else {
     sp.prevFRAMA = price;
   }
@@ -483,7 +482,7 @@ function framaOpenImpl(
      */
     if (r1 > 0.0 && r2 > 0.0 && r1 + r2 > r) {
       alpha = Math.exp(expScale * Math.log((r1 + r2) / r));
-      prevFRAMA = fma(1.0 - alpha, prevFRAMA, alpha * price);
+      prevFRAMA = alpha * price + (1.0 - alpha) * prevFRAMA;
     } else {
       prevFRAMA = price;
     }

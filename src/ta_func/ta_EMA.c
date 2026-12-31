@@ -30,7 +30,6 @@
  *  081026 MF,CC Fold the internal variant into EMA (issue #183).
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *  122226 MF,CC Fix #690. Faster: each output from the one two bars back.
- *  123026 MF,CC Faster in TypeScript: the same doubles without an emulated fma.
  */
 
 /* Using ema_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */

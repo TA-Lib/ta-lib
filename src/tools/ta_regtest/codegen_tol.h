@@ -24,4 +24,7 @@
 #define CODEGEN_TRANSCENDENTAL_TOL_TS 1e-11
 #define CODEGEN_TRANSCENDENTAL_TOL_GO 1e-9
 
+/* What the spec states of TypeScript against the C library (rD2). */
+#define CODEGEN_UNFUSED_TOL           1e-10
+
 #endif

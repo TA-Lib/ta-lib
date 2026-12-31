@@ -706,13 +706,6 @@ jobs:
             exit 1
           fi
 
-      - name: Software fma, bit for bit against libm, on a seed that changes daily
-        shell: bash
-        run: |
-          seed=$(date -u +%Y%m%d)
-          echo "Reproduce with: python3 scripts/ts_fma_check.py --random=100000000 --seed=$seed"
-          python3 scripts/ts_fma_check.py --random=100000000 --seed="$seed"
-
       - name: The npm lookup ignores the previous holder's versions
         if: matrix.node == 22
         shell: bash

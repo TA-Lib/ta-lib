@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, foscLookbackPositional, foscOptionsOf } from '../shared/fosc.ts';
@@ -155,7 +154,7 @@ export class FoscStream {
     }
     let cur_outReal = 0;
     if (real !== 0.0) {
-      cur_outReal = 100.0 * (real - fma(sp.slopeScale, optInTimePeriod * SumXY - sp.SumX * SumY2, SumY2 / optInTimePeriod)) / real;
+      cur_outReal = 100.0 * (real - (SumY2 / optInTimePeriod + sp.slopeScale * (optInTimePeriod * SumXY - sp.SumX * SumY2))) / real;
     }
     return cur_outReal;
   }
@@ -232,9 +231,9 @@ function foscStepImpl(sp: FoscStream, inReal: number): void {
   sp.trailingValue = trailingValue2;
   sp.trailingIdx = trailingIdx + 1;
   if (inReal !== 0.0) {
-    const SumY3 = sp.SumY;
     const optInTimePeriod = sp.optInTimePeriod;
-    sp.cur_outReal = 100.0 * (inReal - fma(sp.slopeScale, optInTimePeriod * sp.SumXY - sp.SumX * SumY3, SumY3 / optInTimePeriod)) / inReal;
+    const SumY3 = sp.SumY;
+    sp.cur_outReal = 100.0 * (inReal - (SumY3 / optInTimePeriod + sp.slopeScale * (optInTimePeriod * sp.SumXY - sp.SumX * SumY3))) / inReal;
   } else {
     sp.cur_outReal = 0.0;
   }
@@ -346,7 +345,7 @@ function foscOpenImpl(
     SumXY += i * tempValue1;
     sumAbs += Math.abs(tempValue1);
   }
-  fit = fma(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / optInTimePeriod);
+  fit = SumY / optInTimePeriod + slopeScale * (optInTimePeriod * SumXY - SumX * SumY);
   barsSinceReseed = ((32 * optInTimePeriod) | 0);
   trailingValue = inReal[trailingIdx];
   trailingIdx += 1;
@@ -378,21 +377,7 @@ function foscOpenImpl(
         tempValue2 -= 1.0;
       }
     }
-    {
-      const _a: number = slopeScale, _b: number = optInTimePeriod * SumXY - SumX * SumY, _c: number = SumY / optInTimePeriod;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      fit = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    fit = SumY / optInTimePeriod + slopeScale * (optInTimePeriod * SumXY - SumX * SumY);
     trailingValue = inReal[trailingIdx];
     trailingIdx += 1;
     closeValue = inReal[today];

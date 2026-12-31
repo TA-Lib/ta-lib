@@ -405,3 +405,150 @@ TA_RetCode sma_ALT2(int startIdx, int endIdx,
 
    return TA_SUCCESS;
 }
+
+/* PRAGMA TA_ALT={BATCH,WASM} Without fma the reciprocal cannot be corrected to the divided quotient */
+TA_RetCode sma_ALT3(int startIdx, int endIdx,
+   const double *inReal,
+   int optInTimePeriod,
+   int *outBegIdx, int *outNBElement,
+   double *outReal)
+{
+   double periodTotal;
+   double trailingValue;
+   double tempReal;
+   double t0, t1, t2, t3;
+   size_t i, j;
+   size_t runEndIdx;
+   size_t resumInterval;
+   size_t blockEndIdx;
+   size_t outIdx;
+   size_t trailingIdx;
+   size_t lookbackTotal;
+
+   /* Identify the minimum number of price bar needed
+    * to calculate at least one output.
+    */
+   lookbackTotal = (size_t)(optInTimePeriod-1);
+
+   /* Move up the start index if there is not
+    * enough initial data.
+    */
+   if( startIdx < lookbackTotal ) {
+      startIdx = lookbackTotal;
+   }
+
+   /* Make sure there is still something to evaluate. */
+   if( startIdx > endIdx )
+   {
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return TA_SUCCESS;
+   }
+
+   /* The running total below is not a bit copy of the input at period 1. */
+   if( optInTimePeriod == 1 )
+   {
+      *outBegIdx    = startIdx;
+      *outNBElement = endIdx-startIdx+1;
+      i = startIdx;
+      for( outIdx = 0; outIdx < *outNBElement; outIdx++ )
+         outReal[outIdx] = inReal[i++];
+      return TA_SUCCESS;
+   }
+
+   resumInterval = 4096;
+   while( resumInterval < 32 * (size_t)optInTimePeriod )
+      resumInterval <<= 1;
+   periodTotal = 0.0;
+   trailingIdx = startIdx - lookbackTotal;
+   i = trailingIdx;
+   while( i <= startIdx ) {
+      periodTotal += (double)(inReal[i]);
+      i++;
+   }
+
+   /* Read each leaving value before the store: at outReal == inReal it can
+    * be the same slot.
+    */
+   trailingValue = inReal[trailingIdx];
+   trailingIdx++;
+   outIdx = 0;
+   outReal[outIdx] = periodTotal / (double)optInTimePeriod;
+   outIdx++;
+   runEndIdx = startIdx + resumInterval - 1;
+
+   while( i <= endIdx )
+   {
+      if( runEndIdx > endIdx )
+         runEndIdx = endIdx;
+      trailingIdx = i - lookbackTotal;
+      while( i <= runEndIdx )
+      {
+         /* The divides in a loop of their own run as vectors. */
+         blockEndIdx = i + 255;
+         if( blockEndIdx > runEndIdx )
+            blockEndIdx = runEndIdx;
+         j = outIdx;
+         while( i <= blockEndIdx )
+         {
+            periodTotal += ((double)(inReal[i]) - trailingValue);
+            i++;
+            trailingValue = inReal[trailingIdx];
+            trailingIdx++;
+            outReal[outIdx] = periodTotal;
+            outIdx++;
+         }
+         while( j < outIdx )
+         {
+            outReal[j] = outReal[j] / (double)optInTimePeriod;
+            j++;
+         }
+      }
+
+      /* Every resumInterval outputs, re-sum the previous window and step
+       * from it: the running total keeps the rounding of values long gone,
+       * which grows the relative error when prices fall. The stream re-sums
+       * on the same bars in the same order, so both give the same bits: keep
+       * every body's re-sum identical. The oldest bar comes from
+       * trailingValue, since at outReal == inReal its slot is overwritten.
+       */
+      if( i <= endIdx )
+      {
+         t0 = trailingValue;
+         t1 = 0.0;
+         t2 = 0.0;
+         t3 = 0.0;
+         j = i - lookbackTotal;
+         while( j + 3 < i )
+         {
+            t1 += (double)(inReal[j]);
+            t2 += (double)(inReal[j + 1]);
+            t3 += (double)(inReal[j + 2]);
+            t0 += (double)(inReal[j + 3]);
+            j += 4;
+         }
+         if( j < i )
+            t1 += (double)(inReal[j]);
+         if( j + 1 < i )
+            t2 += (double)(inReal[j + 1]);
+         if( j + 2 < i )
+            t3 += (double)(inReal[j + 2]);
+         for( j = (size_t)(optInTimePeriod & 3); j > 0; j-- )
+         {
+            tempReal = t0;
+            t0 = t1;
+            t1 = t2;
+            t2 = t3;
+            t3 = tempReal;
+         }
+         periodTotal = (t0+t1)+(t2+t3);
+         runEndIdx = i + resumInterval - 1;
+      }
+   }
+
+   /* All done. Indicate the output limits and return. */
+   *outNBElement = outIdx;
+   *outBegIdx    = startIdx;
+
+   return TA_SUCCESS;
+}

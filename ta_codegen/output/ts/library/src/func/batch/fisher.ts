@@ -21,7 +21,6 @@
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
@@ -232,14 +231,14 @@ export function fisherImpl(
       } else {
         ratio = 0.5;
       }
-      smoothed = fma(0.67, smoothed, 0.33 * 2.0 * (ratio - 0.5));
+      smoothed = 0.33 * 2.0 * (ratio - 0.5) + 0.67 * smoothed;
       if (smoothed > 0.99) {
         smoothed = 0.999;
       }
       if (smoothed < -0.99) {
         smoothed = -0.999;
       }
-      fish = fma(0.5, Math.log((1.0 + smoothed) / (1.0 - smoothed)), 0.5 * prevFish);
+      fish = 0.5 * Math.log((1.0 + smoothed) / (1.0 - smoothed)) + 0.5 * prevFish;
       if (today + m >= startIdx) {
         outFisher[outIdx] = fish;
         outTrigger[outIdx] = prevFish;

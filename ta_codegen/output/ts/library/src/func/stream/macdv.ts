@@ -5,7 +5,6 @@ import { EMAVariation } from '../../enums.ts';
 import { badSink, coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { atrLookbackPositional } from '../shared/atr.ts';
@@ -150,10 +149,6 @@ export class MacdvStream {
       throw nonFiniteBar('MACDV peek', !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const prevATR = sp.prevATR;
-    const prevFast = sp.prevFast;
-    const prevSignal = sp.prevSignal;
-    const prevSlow = sp.prevSlow;
     const tempCY = sp.lag1_inClose;
     let greatest = high - low;
     const abs = Math.abs;
@@ -165,92 +160,27 @@ export class MacdvStream {
     if (val3 > greatest) {
       greatest = val3;
     }
-    const _a: number = sp.wBeta;
-    const _c: number = sp.wAlpha * greatest;
-    const _p = _a * prevATR;
-    const _t = 134217729 * _a;
-    const _ah = _t - (_t - _a);
-    const _al = _a - _ah;
-    const _t2 = 134217729 * prevATR;
-    const _bh = _t2 - (_t2 - prevATR);
-    const _bl = prevATR - _bh;
-    const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
-    const _th = _c + _p;
-    const _z = _th - _c;
-    const _tl = _c - (_th - _z) + (_p - _z);
-    const _v = _tl + _pl;
-    const _v2 = _v + _v;
-    const term = 2 ** -1000;
-    const _n = _p * _p > term;
-    const prevATR2 = _n && _pl === 0 ? _th : _n && abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || _a === 0 || prevATR === 0 ? _th : +fmaSlow(_a, prevATR, _c, _th, _tl, _pl);
-    const _a2: number = sp.fastBeta;
-    const _c2: number = sp.fastK * close;
-    const _p2 = _a2 * prevFast;
-    const _t3 = 134217729 * _a2;
-    const _ah2 = _t3 - (_t3 - _a2);
-    const _al2 = _a2 - _ah2;
-    const _t4 = 134217729 * prevFast;
-    const _bh2 = _t4 - (_t4 - prevFast);
-    const _bl2 = prevFast - _bh2;
-    const _pl2 = _ah2 * _bh2 - _p2 + _ah2 * _bl2 + _al2 * _bh2 + _al2 * _bl2;
-    const _th2 = _c2 + _p2;
-    const _z2 = _th2 - _c2;
-    const _tl2 = _c2 - (_th2 - _z2) + (_p2 - _z2);
-    const _v3 = _tl2 + _pl2;
-    const _v2_2 = _v3 + _v3;
-    const _n2 = _p2 * _p2 > term;
-    const prevFast2 = _n2 && _pl2 === 0 ? _th2 : _n2 && abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a2 === 0 || prevFast === 0 ? _th2 : +fmaSlow(_a2, prevFast, _c2, _th2, _tl2, _pl2);
-    const _a3: number = sp.slowBeta;
-    const _c3: number = sp.slowK * close;
-    const _p3 = _a3 * prevSlow;
-    const _t5 = 134217729 * _a3;
-    const _ah3 = _t5 - (_t5 - _a3);
-    const _al3 = _a3 - _ah3;
-    const _t6 = 134217729 * prevSlow;
-    const _bh3 = _t6 - (_t6 - prevSlow);
-    const _bl3 = prevSlow - _bh3;
-    const _pl3 = _ah3 * _bh3 - _p3 + _ah3 * _bl3 + _al3 * _bh3 + _al3 * _bl3;
-    const _th3 = _c3 + _p3;
-    const _z3 = _th3 - _c3;
-    const _tl3 = _c3 - (_th3 - _z3) + (_p3 - _z3);
-    const _v4 = _tl3 + _pl3;
-    const _v2_3 = _v4 + _v4;
-    const _n3 = _p3 * _p3 > term;
-    const prevSlow2 = _n3 && _pl3 === 0 ? _th3 : _n3 && abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || _a3 === 0 || prevSlow === 0 ? _th3 : +fmaSlow(_a3, prevSlow, _c3, _th3, _tl3, _pl3);
-    const spread = prevFast2 - prevSlow2;
-    let bandScale = abs(prevFast2);
-    const term2 = abs(prevSlow2);
-    if (term2 > bandScale) {
-      bandScale = term2;
+    const prevATR = sp.wAlpha * greatest + sp.wBeta * sp.prevATR;
+    const prevFast = sp.fastK * close + sp.fastBeta * sp.prevFast;
+    const prevSlow = sp.slowK * close + sp.slowBeta * sp.prevSlow;
+    const spread = prevFast - prevSlow;
+    let bandScale = abs(prevFast);
+    const term = abs(prevSlow);
+    if (term > bandScale) {
+      bandScale = term;
     }
-    const term3 = 0.00000000000001 * (bandScale * sp.periodScale);
+    const term2 = 0.00000000000001 * (bandScale * sp.periodScale);
     let lineValue = 0.0;
-    if (!(abs(spread) <= term3) && !(abs(prevATR2) <= term3) && prevATR2 >= 2.2250738585072014e-308) {
-      lineValue = spread / prevATR2 * 100.0;
+    if (!(abs(spread) <= term2) && !(abs(prevATR) <= term2) && prevATR >= 2.2250738585072014e-308) {
+      lineValue = spread / prevATR * 100.0;
     }
-    const _a4: number = sp.signalBeta;
-    const _c4: number = sp.signalK * lineValue;
-    const _p4 = _a4 * prevSignal;
-    const _t7 = 134217729 * _a4;
-    const _ah4 = _t7 - (_t7 - _a4);
-    const _al4 = _a4 - _ah4;
-    const _t8 = 134217729 * prevSignal;
-    const _bh4 = _t8 - (_t8 - prevSignal);
-    const _bl4 = prevSignal - _bh4;
-    const _pl4 = _ah4 * _bh4 - _p4 + _ah4 * _bl4 + _al4 * _bh4 + _al4 * _bl4;
-    const _th4 = _c4 + _p4;
-    const _z4 = _th4 - _c4;
-    const _tl4 = _c4 - (_th4 - _z4) + (_p4 - _z4);
-    const _v5 = _tl4 + _pl4;
-    const _v2_4 = _v5 + _v5;
-    const _n4 = _p4 * _p4 > term;
-    const prevSignal2 = _n4 && _pl4 === 0 ? _th4 : _n4 && abs(_th4 + _v2_4 - _th4 - _v2_4) > 0 ? _th4 + _v5 : (_n4 && _v5 === 0) || _a4 === 0 || prevSignal === 0 ? _th4 : +fmaSlow(_a4, prevSignal, _c4, _th4, _tl4, _pl4);
-    const cur_outMACDVHist = lineValue - prevSignal2;
+    const prevSignal = sp.signalK * lineValue + sp.signalBeta * sp.prevSignal;
+    const cur_outMACDVHist = lineValue - prevSignal;
     if (out === undefined) {
       out = new MacdvOut();
     }
     out.outMacdv = lineValue;
-    out.outMacdvSignal = prevSignal2;
+    out.outMacdvSignal = prevSignal;
     out.outMacdvHist = cur_outMACDVHist;
     return out;
   }
@@ -357,93 +287,24 @@ function macdvStepImpl(sp: MacdvStream, inHigh: number, inLow: number, inClose: 
   if (val3 > greatest) {
     greatest = val3;
   }
-  const _a: number = sp.wBeta;
-  const _b: number = sp.prevATR;
-  const _c: number = sp.wAlpha * greatest;
-  const _p = _a * _b;
-  const _t = 134217729 * _a;
-  const _ah = _t - (_t - _a);
-  const _al = _a - _ah;
-  const _t2 = 134217729 * _b;
-  const _bh = _t2 - (_t2 - _b);
-  const _bl = _b - _bh;
-  const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
-  const _th = _c + _p;
-  const _z = _th - _c;
-  const _tl = _c - (_th - _z) + (_p - _z);
-  const _v = _tl + _pl;
-  const _v2 = _v + _v;
-  const term = 2 ** -1000;
-  const _n = _p * _p > term;
-  const prevATR = _n && _pl === 0 ? _th : _n && abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
+  const prevATR = sp.wAlpha * greatest + sp.wBeta * sp.prevATR;
   sp.prevATR = prevATR;
-  const _a2: number = sp.fastBeta;
-  const _b2: number = sp.prevFast;
-  const _c2: number = sp.fastK * inClose;
-  const _p2 = _a2 * _b2;
-  const _t3 = 134217729 * _a2;
-  const _ah2 = _t3 - (_t3 - _a2);
-  const _al2 = _a2 - _ah2;
-  const _t4 = 134217729 * _b2;
-  const _bh2 = _t4 - (_t4 - _b2);
-  const _bl2 = _b2 - _bh2;
-  const _pl2 = _ah2 * _bh2 - _p2 + _ah2 * _bl2 + _al2 * _bh2 + _al2 * _bl2;
-  const _th2 = _c2 + _p2;
-  const _z2 = _th2 - _c2;
-  const _tl2 = _c2 - (_th2 - _z2) + (_p2 - _z2);
-  const _v3 = _tl2 + _pl2;
-  const _v2_2 = _v3 + _v3;
-  const _n2 = _p2 * _p2 > term;
-  const prevFast = _n2 && _pl2 === 0 ? _th2 : _n2 && abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a2 === 0 || _b2 === 0 ? _th2 : +fmaSlow(_a2, _b2, _c2, _th2, _tl2, _pl2);
+  const prevFast = sp.fastK * inClose + sp.fastBeta * sp.prevFast;
   sp.prevFast = prevFast;
-  const _a3: number = sp.slowBeta;
-  const _b3: number = sp.prevSlow;
-  const _c3: number = sp.slowK * inClose;
-  const _p3 = _a3 * _b3;
-  const _t5 = 134217729 * _a3;
-  const _ah3 = _t5 - (_t5 - _a3);
-  const _al3 = _a3 - _ah3;
-  const _t6 = 134217729 * _b3;
-  const _bh3 = _t6 - (_t6 - _b3);
-  const _bl3 = _b3 - _bh3;
-  const _pl3 = _ah3 * _bh3 - _p3 + _ah3 * _bl3 + _al3 * _bh3 + _al3 * _bl3;
-  const _th3 = _c3 + _p3;
-  const _z3 = _th3 - _c3;
-  const _tl3 = _c3 - (_th3 - _z3) + (_p3 - _z3);
-  const _v4 = _tl3 + _pl3;
-  const _v2_3 = _v4 + _v4;
-  const _n3 = _p3 * _p3 > term;
-  const prevSlow = _n3 && _pl3 === 0 ? _th3 : _n3 && abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || _a3 === 0 || _b3 === 0 ? _th3 : +fmaSlow(_a3, _b3, _c3, _th3, _tl3, _pl3);
+  const prevSlow = sp.slowK * inClose + sp.slowBeta * sp.prevSlow;
   sp.prevSlow = prevSlow;
   const spread = prevFast - prevSlow;
   let bandScale = abs(prevFast);
-  const term2 = abs(prevSlow);
-  if (term2 > bandScale) {
-    bandScale = term2;
+  const term = abs(prevSlow);
+  if (term > bandScale) {
+    bandScale = term;
   }
-  const term3 = 0.00000000000001 * (bandScale * sp.periodScale);
+  const term2 = 0.00000000000001 * (bandScale * sp.periodScale);
   let lineValue = 0.0;
-  if (!(abs(spread) <= term3) && !(abs(prevATR) <= term3) && prevATR >= 2.2250738585072014e-308) {
+  if (!(abs(spread) <= term2) && !(abs(prevATR) <= term2) && prevATR >= 2.2250738585072014e-308) {
     lineValue = spread / prevATR * 100.0;
   }
-  const _a4: number = sp.signalBeta;
-  const _b4: number = sp.prevSignal;
-  const _c4: number = sp.signalK * lineValue;
-  const _p4 = _a4 * _b4;
-  const _t7 = 134217729 * _a4;
-  const _ah4 = _t7 - (_t7 - _a4);
-  const _al4 = _a4 - _ah4;
-  const _t8 = 134217729 * _b4;
-  const _bh4 = _t8 - (_t8 - _b4);
-  const _bl4 = _b4 - _bh4;
-  const _pl4 = _ah4 * _bh4 - _p4 + _ah4 * _bl4 + _al4 * _bh4 + _al4 * _bl4;
-  const _th4 = _c4 + _p4;
-  const _z4 = _th4 - _c4;
-  const _tl4 = _c4 - (_th4 - _z4) + (_p4 - _z4);
-  const _v5 = _tl4 + _pl4;
-  const _v2_4 = _v5 + _v5;
-  const _n4 = _p4 * _p4 > term;
-  const prevSignal = _n4 && _pl4 === 0 ? _th4 : _n4 && abs(_th4 + _v2_4 - _th4 - _v2_4) > 0 ? _th4 + _v5 : (_n4 && _v5 === 0) || _a4 === 0 || _b4 === 0 ? _th4 : +fmaSlow(_a4, _b4, _c4, _th4, _tl4, _pl4);
+  const prevSignal = sp.signalK * lineValue + sp.signalBeta * sp.prevSignal;
   sp.prevSignal = prevSignal;
   sp.cur_outMACDV = lineValue;
   sp.cur_outMACDVSignal = prevSignal;
@@ -626,36 +487,8 @@ function macdvOpenImpl(
     today = 1;
     while (today <= lineIdx) {
       tempReal = inClose[today++];
-      {
-        const _a: number = fastBeta, _b: number = prevFast, _c: number = fastK * tempReal;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _n = _p * _p > 2 ** -1000;
-        prevFast = _n && _pl === 0 ? _th
-          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      {
-        const _a: number = slowBeta, _b: number = prevSlow, _c: number = slowK * tempReal;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _n = _p * _p > 2 ** -1000;
-        prevSlow = _n && _pl === 0 ? _th
-          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      prevFast = fastK * tempReal + fastBeta * prevFast;
+      prevSlow = slowK * tempReal + slowBeta * prevSlow;
     }
   } else {
     /* Slow EMA. */
@@ -668,21 +501,7 @@ function macdvOpenImpl(
     prevSlow = tempReal / optInSlowPeriod;
     while (today <= lineIdx) {
       tempReal = inClose[today++];
-      {
-        const _a: number = slowBeta, _b: number = prevSlow, _c: number = slowK * tempReal;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _n = _p * _p > 2 ** -1000;
-        prevSlow = _n && _pl === 0 ? _th
-          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      prevSlow = slowK * tempReal + slowBeta * prevSlow;
     }
     /* Fast EMA. */
     today = lineIdx - lookbackFast;
@@ -694,21 +513,7 @@ function macdvOpenImpl(
     prevFast = tempReal / optInFastPeriod;
     while (today <= lineIdx) {
       tempReal = inClose[today++];
-      {
-        const _a: number = fastBeta, _b: number = prevFast, _c: number = fastK * tempReal;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _n = _p * _p > 2 ** -1000;
-        prevFast = _n && _pl === 0 ? _th
-          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      prevFast = fastK * tempReal + fastBeta * prevFast;
     }
   }
   /* Average True Range: the first True Range consumes a previous close. */
@@ -747,21 +552,7 @@ function macdvOpenImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    {
-      const _a: number = wBeta, _b: number = prevATR, _c: number = wAlpha * greatest;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevATR = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevATR = wAlpha * greatest + wBeta * prevATR;
     today += 1;
   }
   /* Without price movement the line answers its neutral point, 0.0 (#570).
@@ -806,51 +597,9 @@ function macdvOpenImpl(
       if (val3 > greatest) {
         greatest = val3;
       }
-      {
-        const _a: number = wBeta, _b: number = prevATR, _c: number = wAlpha * greatest;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _n = _p * _p > 2 ** -1000;
-        prevATR = _n && _pl === 0 ? _th
-          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      {
-        const _a: number = fastBeta, _b: number = prevFast, _c: number = fastK * tempReal;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _n = _p * _p > 2 ** -1000;
-        prevFast = _n && _pl === 0 ? _th
-          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      {
-        const _a: number = slowBeta, _b: number = prevSlow, _c: number = slowK * tempReal;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _n = _p * _p > 2 ** -1000;
-        prevSlow = _n && _pl === 0 ? _th
-          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      prevATR = wAlpha * greatest + wBeta * prevATR;
+      prevFast = fastK * tempReal + fastBeta * prevFast;
+      prevSlow = slowK * tempReal + slowBeta * prevSlow;
       spread = prevFast - prevSlow;
       bandScale = Math.abs(prevFast);
       if (Math.abs(prevSlow) > bandScale) {
@@ -884,51 +633,9 @@ function macdvOpenImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    {
-      const _a: number = wBeta, _b: number = prevATR, _c: number = wAlpha * greatest;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevATR = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = fastBeta, _b: number = prevFast, _c: number = fastK * tempReal;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevFast = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = slowBeta, _b: number = prevSlow, _c: number = slowK * tempReal;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevSlow = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevATR = wAlpha * greatest + wBeta * prevATR;
+    prevFast = fastK * tempReal + fastBeta * prevFast;
+    prevSlow = slowK * tempReal + slowBeta * prevSlow;
     spread = prevFast - prevSlow;
     bandScale = Math.abs(prevFast);
     if (Math.abs(prevSlow) > bandScale) {
@@ -939,21 +646,7 @@ function macdvOpenImpl(
     if (!(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308) {
       lineValue = spread / prevATR * 100.0;
     }
-    {
-      const _a: number = signalBeta, _b: number = prevSignal, _c: number = signalK * lineValue;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevSignal = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevSignal = signalK * lineValue + signalBeta * prevSignal;
     today += 1;
   }
   /* Stable zone: keep advancing in lockstep and write the three outputs. */
@@ -976,51 +669,9 @@ function macdvOpenImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    {
-      const _a: number = wBeta, _b: number = prevATR, _c: number = wAlpha * greatest;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevATR = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = fastBeta, _b: number = prevFast, _c: number = fastK * tempReal;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevFast = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = slowBeta, _b: number = prevSlow, _c: number = slowK * tempReal;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevSlow = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevATR = wAlpha * greatest + wBeta * prevATR;
+    prevFast = fastK * tempReal + fastBeta * prevFast;
+    prevSlow = slowK * tempReal + slowBeta * prevSlow;
     spread = prevFast - prevSlow;
     bandScale = Math.abs(prevFast);
     if (Math.abs(prevSlow) > bandScale) {
@@ -1031,21 +682,7 @@ function macdvOpenImpl(
     if (!(Math.abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308) {
       lineValue = spread / prevATR * 100.0;
     }
-    {
-      const _a: number = signalBeta, _b: number = prevSignal, _c: number = signalK * lineValue;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _n = _p * _p > 2 ** -1000;
-      prevSignal = _n && _pl === 0 ? _th
-        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
-        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevSignal = signalK * lineValue + signalBeta * prevSignal;
     outMACDV[((outIdx * outStride) | 0)] = lineValue;
     outMACDVSignal[((outIdx * outStride) | 0)] = prevSignal;
     outMACDVHist[((outIdx * outStride) | 0)] = lineValue - prevSignal;
