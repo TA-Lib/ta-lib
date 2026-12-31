@@ -92,7 +92,7 @@ export class MedianStream {
       return +medianUpdateEvent(this, real);
     }
     medianStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

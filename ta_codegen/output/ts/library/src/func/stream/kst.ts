@@ -186,7 +186,7 @@ export class KstStream {
       return kstUpdateEvent(this, real, out);
     }
     kstStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     if (out === undefined) {
       out = new KstOut();
     }

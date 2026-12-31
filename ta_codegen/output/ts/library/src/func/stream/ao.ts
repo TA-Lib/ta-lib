@@ -108,8 +108,9 @@ export class AoStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(high) || !finite(low)) {
+    if (left <= 0 || !isNumber(high) || !isNumber(low)) {
       return +aoUpdateEvent(this, high, low);
     }
     const medianPrice = (high + low) / 2.0;
@@ -129,7 +130,7 @@ export class AoStream {
     ring_trailingSlowIdx_derived[ringPosL_trailingSlowIdx] = medianPrice;
     const ringPosL_trailingSlowIdx2 = ringPosL_trailingSlowIdx + 1;
     this.ringPos_trailingSlowIdx = ringPosL_trailingSlowIdx2 & ((ringPosL_trailingSlowIdx2 - this.ringCap_trailingSlowIdx) >> 31);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return cur_outReal;
   }
 

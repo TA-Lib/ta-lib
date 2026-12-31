@@ -109,7 +109,7 @@ export class LrsiStream {
     const total = abs(d0) + abs(d1) + abs(d2);
     const answer: number = !(abs(total * this.oneMinusPole) <= 0.00000000000001 * (abs(l0) + abs(l3))) ? 0.5 * ((d0 + d1 + d2) / total + 1.0) : 0.5;
     this.cur_outReal = answer;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return answer;
   }
 

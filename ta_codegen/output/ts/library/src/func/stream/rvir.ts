@@ -79,15 +79,16 @@ export class RvirStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(high) || !finite(low)) {
+    if (left <= 0 || !isNumber(high) || !isNumber(low)) {
       return +rvirUpdateEvent(this, high, low);
     }
     const cur_tempHigh = this.sub0.step(high);
     const cur_outReal = this.sub1.step(low);
     const cur_outReal_ = 0.5 * (cur_tempHigh + cur_outReal);
     this.cur_outReal = cur_outReal_;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return cur_outReal_;
   }
 

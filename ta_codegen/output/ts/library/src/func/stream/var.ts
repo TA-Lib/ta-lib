@@ -127,7 +127,7 @@ export class VarStream {
     }
     this.cur_outReal = variance;
     this.i = this.i + 1;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return variance;
   }
 

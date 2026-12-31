@@ -92,8 +92,9 @@ export class MassiStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(high) || !finite(low)) {
+    if (left <= 0 || !isNumber(high) || !isNumber(low)) {
       return +massiUpdateEvent(this, high, low);
     }
     const emaBeta = this.emaBeta;
@@ -115,7 +116,7 @@ export class MassiStream {
     const total_ = total - cb_ratioRing[this.ratioRing_Idx];
     this.total = total_;
     this.cur_outReal = total;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return total;
   }
 

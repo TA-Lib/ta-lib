@@ -94,7 +94,7 @@ export class MaenvStream {
       return maenvUpdateEvent(this, real, out);
     }
     maenvStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     if (out === undefined) {
       out = new MaenvOut();
     }

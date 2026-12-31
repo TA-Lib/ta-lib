@@ -124,13 +124,42 @@ export class AcStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(high) || !finite(low)) {
+    if (left <= 0 || !isNumber(high) || !isNumber(low)) {
       return +acUpdateEvent(this, high, low);
     }
-    acStepImpl(this, high, low);
-    this.left = (left - 1) | 0;
-    return this.cur_outReal;
+    const medianPrice = (high + low) / 2.0;
+    const ring_trailingFastIdx_derived = this.ring_trailingFastIdx_derived;
+    const fast = this.sumFast + (medianPrice - ring_trailingFastIdx_derived[this.ringPos_trailingFastIdx]);
+    const ring_trailingSlowIdx_derived = this.ring_trailingSlowIdx_derived;
+    const slow = this.sumSlow + (medianPrice - ring_trailingSlowIdx_derived[this.ringPos_trailingSlowIdx]);
+    this.sumFast = fast;
+    this.sumSlow = slow;
+    const osc = fast / this.optInFastPeriod - slow / this.optInSlowPeriod;
+    const oscBuffer_Idx = this.oscBuffer_Idx;
+    const cb_oscBuffer = this.cb_oscBuffer;
+    const trailingOsc = cb_oscBuffer[oscBuffer_Idx];
+    cb_oscBuffer[oscBuffer_Idx] = osc;
+    const signalSum = this.sumSignal + (osc - trailingOsc);
+    this.sumSignal = signalSum;
+    const cur_outReal = osc - signalSum / this.optInSignalPeriod;
+    this.cur_outReal = cur_outReal;
+    const oscBuffer_Idx2 = oscBuffer_Idx + 1;
+    this.oscBuffer_Idx = oscBuffer_Idx2;
+    if (oscBuffer_Idx2 > this.maxIdx_oscBuffer) {
+      this.oscBuffer_Idx = 0;
+    }
+    const ringPosL_trailingFastIdx = this.ringPos_trailingFastIdx;
+    ring_trailingFastIdx_derived[ringPosL_trailingFastIdx] = medianPrice;
+    const ringPosL_trailingFastIdx2 = ringPosL_trailingFastIdx + 1;
+    this.ringPos_trailingFastIdx = ringPosL_trailingFastIdx2 & ((ringPosL_trailingFastIdx2 - this.ringCap_trailingFastIdx) >> 31);
+    const ringPosL_trailingSlowIdx = this.ringPos_trailingSlowIdx;
+    ring_trailingSlowIdx_derived[ringPosL_trailingSlowIdx] = medianPrice;
+    const ringPosL_trailingSlowIdx2 = ringPosL_trailingSlowIdx + 1;
+    this.ringPos_trailingSlowIdx = ringPosL_trailingSlowIdx2 & ((ringPosL_trailingSlowIdx2 - this.ringCap_trailingSlowIdx) >> 31);
+    this.left = left - 1;
+    return cur_outReal;
   }
 
   /**

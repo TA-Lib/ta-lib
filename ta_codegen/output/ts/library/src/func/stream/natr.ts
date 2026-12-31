@@ -15,6 +15,8 @@ import type { natr } from '../batch/natr.ts';
 /* Using natr_ALT1 for TA_ALT={ALL_API,TS} */
 
 const finite = Number.isFinite;
+const larger = Math.max;
+const smaller = Math.min;
 
 /**
  * A live NATR stream: one value per closed bar, bit-identical to {@link natr} over
@@ -91,21 +93,13 @@ export class NatrStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(high) || !finite(low) || !finite(close)) {
+    if (left <= 0 || !isNumber(high) || !isNumber(low) || !isNumber(close) || high < low) {
       return +natrUpdateEvent(this, high, low, close);
     }
     const tempCY = this.lag1_inClose;
-    let greatest = high - low;
-    const abs = Math.abs;
-    const val2 = abs(tempCY - high);
-    if (val2 > greatest) {
-      greatest = val2;
-    }
-    const val3 = abs(tempCY - low);
-    if (val3 > greatest) {
-      greatest = val3;
-    }
+    const greatest = larger(high, tempCY) - smaller(low, tempCY);
     const newAvg = this.held + this.wAlpha * greatest;
     this.held = this.wBack * greatest;
     const newAvg2 = this.wBeta2 * this.back + newAvg;
@@ -114,7 +108,7 @@ export class NatrStream {
     const answer: number = close !== 0.0 ? newAvg2 / close * 100.0 : 0.0;
     this.lag1_inClose = close;
     this.cur_outReal = answer;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return answer;
   }
 

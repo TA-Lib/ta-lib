@@ -171,7 +171,7 @@ export class HtPhasorStream {
       return htPhasorUpdateEvent(this, real, out);
     }
     htPhasorStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     if (out === undefined) {
       out = new HtPhasorOut();
     }

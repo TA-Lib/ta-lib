@@ -75,13 +75,14 @@ export class TyppriceStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(high) || !finite(low) || !finite(close)) {
+    if (left <= 0 || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return +typpriceUpdateEvent(this, high, low, close);
     }
     const cur_outReal = (high + low + close) / 3.0;
     this.cur_outReal = cur_outReal;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return cur_outReal;
   }
 

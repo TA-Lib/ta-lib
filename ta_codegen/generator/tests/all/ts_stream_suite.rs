@@ -725,7 +725,7 @@ fn a_composed_stream_holds_the_average_ma_selects() {
 fn the_directional_steps_read_each_field_once() {
     for (name, step) in [("adx", "\nfunction adxStepImpl("), ("plus_di", "\n  update("), ("minus_di", "\n  update(")] {
         let body = body_of(&section(name), step).replace("this.", "sp.");
-        assert!(body.contains("sp.prevTR = "), "{name}: no step in it:\n{body}");
+        assert!(body.contains("sp.prevHigh = "), "{name}: no step in it:\n{body}");
         for field in ["prevHigh", "prevLow", "prevTR", "prevPlusDM", "prevMinusDM"] {
             let reads = body.matches(&format!("sp.{field}")).count() - body.matches(&format!("sp.{field} = ")).count();
             assert_eq!(reads, usize::from(body.contains(&format!("sp.{field}"))), "{name}: sp.{field}:\n{body}");

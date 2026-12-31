@@ -112,7 +112,7 @@ export class UnioscStream {
     const peak2 = this.peak;
     const answer: number = peak2 >= 2.2250738585072014e-308 ? y / peak2 : 0.0;
     this.cur_outReal = answer;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return answer;
   }
 

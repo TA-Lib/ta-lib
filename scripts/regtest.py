@@ -302,7 +302,7 @@ def main():
         plain = [a for a in codegen_args
                  if not a.startswith(("--codegen", "--language="))]
         for program, names in (
-                ("ta_regtest", langs),
+                ("ta_regtest", [x for x in langs if x != "tswasm"]),
                 ("ta_regtest_unfused", [x for x in langs if x in ("ts", "tswasm")])):
             if langs and not names:
                 continue

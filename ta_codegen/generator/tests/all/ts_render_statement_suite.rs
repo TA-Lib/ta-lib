@@ -133,15 +133,26 @@ fn a_reserved_function_name_is_mangled() {
 fn no_generated_module_spells_a_js_only_numeric_form() {
     let (registry, helpers) = (make_registry(), make_helpers());
     let mut modules = 0;
+    // The one place they agree: every price tested finite, the high not below the low,
+    // and the range only summed, which loses the sign of a zero.
+    let range = regex::Regex::new(r"larger\(high, (\w+)\) - smaller\(low, (\w+)\)").expect("a pattern");
     for name in discover_indicators() {
         let (func, enums) = load_indicator(&name);
-        let text = ts::generate(&func, &enums, registry, helpers);
+        let mut text = ts::generate(&func, &enums, registry, helpers);
+        if let Some(c) = range.captures(&text) {
+            assert_eq!(c[1], c[2], "{name}: two closes in one true range");
+            assert!(text.contains(" || !isNumber(high) || !isNumber(low) || !isNumber(close) || high < low) {"), "{name}: a true range taken short on any bar");
+            assert!(text.contains("\nconst larger = Math.max;\nconst smaller = Math.min;\n"), "{name}: names another function `larger`");
+            text = range.replacen(&text, 1, "").into_owned();
+        } else {
+            assert_ne!(name, "atr", "VACUOUS: no true range taken short");
+        }
         for bad in ["Math.max(", "Math.min(", "Math.round(", ">>>"] {
             assert!(!text.contains(bad), "{name}: emits `{bad}`");
         }
         modules += 1;
     }
-    assert!(modules > 0, "VACUOUS: no module generated");
+    assert!(modules > 0, "VACUOUS: no indicator discovered");
 }
 
 /// A pooled ring or scratch arrives dirty and can be longer than the body asked

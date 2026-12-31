@@ -95,7 +95,7 @@ export class PercentbStream {
       return +percentbUpdateEvent(this, real);
     }
     percentbStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

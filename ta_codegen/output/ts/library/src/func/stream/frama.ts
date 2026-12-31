@@ -96,12 +96,13 @@ export class FramaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(high) || !finite(low)) {
+    if (left <= 0 || !isNumber(high) || !isNumber(low)) {
       return +framaUpdateEvent(this, high, low);
     }
     framaStepImpl(this, high, low);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

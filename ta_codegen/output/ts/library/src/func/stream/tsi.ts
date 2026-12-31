@@ -111,7 +111,7 @@ export class TsiStream {
       tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
     }
     this.cur_outReal = tsiValue;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return tsiValue;
   }
 

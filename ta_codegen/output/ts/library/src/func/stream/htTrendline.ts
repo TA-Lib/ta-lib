@@ -180,7 +180,7 @@ export class HtTrendlineStream {
       return +htTrendlineUpdateEvent(this, real);
     }
     htTrendlineStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

@@ -36,8 +36,6 @@ export class MidpointStream {
   /** @internal */
   highestIdx: number = 0;
   /** @internal */
-  i: number = 0;
-  /** @internal */
   today: number = 0;
   /** @internal */
   xMask: number = 0;
@@ -98,7 +96,7 @@ export class MidpointStream {
       return +midpointUpdateEvent(this, real);
     }
     midpointStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -192,7 +190,6 @@ export class MidpointStream {
     c.trailingIdx = this.trailingIdx;
     c.lowestIdx = this.lowestIdx;
     c.highestIdx = this.highestIdx;
-    c.i = this.i;
     c.today = this.today;
     c.xMask = this.xMask;
     c.x_inReal = this.x_inReal.slice();
@@ -223,35 +220,37 @@ function midpointStepImpl(sp: MidpointStream, inReal: number): void {
   x_inReal[today & xMask] = inReal;
   const trailingIdx = sp.trailingIdx;
   if (sp.highestIdx < trailingIdx) {
-    sp.highestIdx = trailingIdx;
-    const highest = x_inReal[trailingIdx & xMask];
-    sp.highest = highest;
-    sp.i = trailingIdx;
-    while (++sp.i <= today) {
-      const i = sp.i;
+    const highest_ = x_inReal[trailingIdx & xMask];
+    let highest = highest_;
+    let highestIdx = trailingIdx;
+    let i = trailingIdx;
+    while (++i <= today) {
       const tmpHigh = x_inReal[i & xMask];
-      if (tmpHigh > sp.highest) {
-        sp.highestIdx = i;
-        sp.highest = tmpHigh;
+      if (tmpHigh > highest) {
+        highestIdx = i;
+        highest = tmpHigh;
       }
     }
+    sp.highest = highest;
+    sp.highestIdx = highestIdx;
   } else if (inReal >= sp.highest) {
     sp.highestIdx = today;
     sp.highest = inReal;
   }
   if (sp.lowestIdx < trailingIdx) {
-    sp.lowestIdx = trailingIdx;
-    const lowest = x_inReal[trailingIdx & xMask];
-    sp.lowest = lowest;
-    sp.i = trailingIdx;
-    while (++sp.i <= today) {
-      const i2 = sp.i;
-      const tmpLow = x_inReal[i2 & xMask];
-      if (tmpLow < sp.lowest) {
-        sp.lowestIdx = i2;
-        sp.lowest = tmpLow;
+    const lowest_ = x_inReal[trailingIdx & xMask];
+    let i_ = trailingIdx;
+    let lowest = lowest_;
+    let lowestIdx = trailingIdx;
+    while (++i_ <= today) {
+      const tmpLow = x_inReal[i_ & xMask];
+      if (tmpLow < lowest) {
+        lowestIdx = i_;
+        lowest = tmpLow;
       }
     }
+    sp.lowest = lowest;
+    sp.lowestIdx = lowestIdx;
   } else if (inReal <= sp.lowest) {
     sp.lowestIdx = today;
     sp.lowest = inReal;
@@ -408,7 +407,6 @@ function midpointOpenImpl(
   sp.trailingIdx = trailingIdx;
   sp.lowestIdx = lowestIdx;
   sp.highestIdx = highestIdx;
-  sp.i = i;
   sp.today = today;
   sp.xMask = physX - 1;
   sp.x_inReal = capX_inReal;

@@ -522,7 +522,7 @@ pub fn ts(text: &str, name: &str) -> String {
     let at = o.find("\n  update(").expect("an update");
     let end = at + o[at..].find("\n  }\n").expect("update's end");
     let mut update = count(&o[at..end], r"\n    if \(this\.outRangeCount >= this\.nextEvent", "\n    const left = this.left;\n    if (left <= 0", 1);
-    update = count(&update, r"this\.outRangeCount\+\+;", "this.left = (left - 1) | 0;", 1);
+    update = count(&update, r"this\.outRangeCount\+\+;", "this.left = left - 1;", 1);
     o.replace_range(at..end, &update);
     o = count(&o, r"\b(this|sp)\.outRangeCount\+\+;", "${1}.left--;", 1);
     o = count(&o, r"(?m)^( +)sp\.outRangeCount = ([\w.]+);\n +(sp\.nextEvent = [^\n]+;)$", "${1}${3}\n${1}sp.left = sp.nextEvent - ${2};", 0);

@@ -112,7 +112,7 @@ export class RoofingStream {
     this.y2 = this.y1;
     this.y1 = y;
     this.cur_outReal = y;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return y;
   }
 

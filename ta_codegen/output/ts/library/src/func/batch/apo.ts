@@ -363,11 +363,11 @@ export function apoImpl(
      */
     if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
       _eFast = inReal[0];
-      _eFastHeld = _eFastBeta * _eFast;
-      _eFastBack = 0.0;
+      _eFastHeld = _eFastBetaBackK * _eFast;
+      _eFastBack = _eFast;
       _eSlow = inReal[0];
-      _eSlowHeld = _eSlowBeta * _eSlow;
-      _eSlowBack = 0.0;
+      _eSlowHeld = _eSlowBetaBackK * _eSlow;
+      _eSlowBack = _eSlow;
       _eToday = 1;
       while (_eToday <= _eSlowStart) {
         _eX = inReal[_eToday++];
@@ -388,8 +388,8 @@ export function apoImpl(
         _eFast += inReal[_eFastToday++];
       }
       _eFast = _eFast / optInFastPeriod;
-      _eFastHeld = _eFastBeta * _eFast;
-      _eFastBack = 0.0;
+      _eFastHeld = _eFastBetaBackK * _eFast;
+      _eFastBack = _eFast;
       while (_eFastToday <= _eSlowStart) {
         _eFastIn = inReal[_eFastToday++];
         _eFastNew = _eFastHeld + _eFastBetaNowK * _eFastIn;
@@ -403,8 +403,8 @@ export function apoImpl(
         _eSlow += inReal[_eSlowToday++];
       }
       _eSlow = _eSlow / optInSlowPeriod;
-      _eSlowHeld = _eSlowBeta * _eSlow;
-      _eSlowBack = 0.0;
+      _eSlowHeld = _eSlowBetaBackK * _eSlow;
+      _eSlowBack = _eSlow;
       while (_eSlowToday <= _eSlowStart) {
         _eSlowIn = inReal[_eSlowToday++];
         _eSlowNew = _eSlowHeld + _eSlowBetaNowK * _eSlowIn;

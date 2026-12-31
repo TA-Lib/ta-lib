@@ -994,11 +994,11 @@ impl Core {
             // the general path.
             if self.ema_variation == EMAVariation::FirstBarSeed {
                 _eFast = inVolume[0];
-                _eFastHeld = _eFastBeta * _eFast;
-                _eFastBack = 0.0;
+                _eFastHeld = _eFastBetaBackK * _eFast;
+                _eFastBack = _eFast;
                 _eSlow = inVolume[0];
-                _eSlowHeld = _eSlowBeta * _eSlow;
-                _eSlowBack = 0.0;
+                _eSlowHeld = _eSlowBetaBackK * _eSlow;
+                _eSlowBack = _eSlow;
                 _eToday = 1;
                 if _eToday <= _eSlowStart {
                     let _wn: usize = _eSlowStart - _eToday + 1;
@@ -1026,8 +1026,8 @@ impl Core {
                     _eN += 1;
                 }
                 _eFast = _eFast / (optInFastPeriod as f64);
-                _eFastHeld = _eFastBeta * _eFast;
-                _eFastBack = 0.0;
+                _eFastHeld = _eFastBetaBackK * _eFast;
+                _eFastBack = _eFast;
                 if _eFastToday <= _eSlowStart {
                     let _wn: usize = _eSlowStart - _eFastToday + 1;
                     let _w0 = &inVolume[_eFastToday..][.._wn];
@@ -1048,8 +1048,8 @@ impl Core {
                     _eN += 1;
                 }
                 _eSlow = _eSlow / (optInSlowPeriod as f64);
-                _eSlowHeld = _eSlowBeta * _eSlow;
-                _eSlowBack = 0.0;
+                _eSlowHeld = _eSlowBetaBackK * _eSlow;
+                _eSlowBack = _eSlow;
                 if _eSlowToday <= _eSlowStart {
                     let _wn: usize = _eSlowStart - _eSlowToday + 1;
                     let _w0 = &inVolume[_eSlowToday..][.._wn];

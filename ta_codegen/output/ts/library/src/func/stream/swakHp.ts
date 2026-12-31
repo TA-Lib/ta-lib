@@ -90,7 +90,7 @@ export class SwakHpStream {
     this.x1 = real;
     this.y1 = y;
     this.cur_outReal = y;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return y;
   }
 

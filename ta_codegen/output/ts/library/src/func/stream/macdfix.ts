@@ -108,7 +108,7 @@ export class MacdfixStream {
       return macdfixUpdateEvent(this, real, out);
     }
     macdfixFastStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     if (out === undefined) {
       out = new MacdfixOut();
     }

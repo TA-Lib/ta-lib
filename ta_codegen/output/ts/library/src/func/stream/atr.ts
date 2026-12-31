@@ -15,6 +15,8 @@ import type { atr } from '../batch/atr.ts';
 /* Using atr_ALT1 for TA_ALT={ALL_API,TS} */
 
 const finite = Number.isFinite;
+const larger = Math.max;
+const smaller = Math.min;
 
 /**
  * A live ATR stream: one value per closed bar, bit-identical to {@link atr} over
@@ -89,28 +91,20 @@ export class AtrStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(high) || !finite(low) || !finite(close)) {
+    if (left <= 0 || !isNumber(high) || !isNumber(low) || !isNumber(close) || high < low) {
       return +atrUpdateEvent(this, high, low, close);
     }
     const tempCY = this.lag1_inClose;
-    let greatest = high - low;
-    const abs = Math.abs;
-    const val2 = abs(tempCY - high);
-    if (val2 > greatest) {
-      greatest = val2;
-    }
-    const val3 = abs(tempCY - low);
-    if (val3 > greatest) {
-      greatest = val3;
-    }
+    const greatest = larger(high, tempCY) - smaller(low, tempCY);
     const newAvg = this.held + this.wAlpha * greatest;
     this.held = this.wBack * greatest;
     const newAvg2 = this.wBeta2 * this.back + newAvg;
     this.back = this.cur_outReal;
     this.cur_outReal = newAvg2;
     this.lag1_inClose = close;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return newAvg2;
   }
 

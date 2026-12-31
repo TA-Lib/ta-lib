@@ -90,8 +90,9 @@ export class AdoscStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number, volume: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(high) || !finite(low) || !finite(close) || !finite(volume)) {
+    if (left <= 0 || !isNumber(high) || !isNumber(low) || !isNumber(close) || !isNumber(volume)) {
       return +adoscUpdateEvent(this, high, low, close, volume);
     }
     const tmp = high - low;
@@ -104,7 +105,7 @@ export class AdoscStream {
     this.slowEMA = slowEMA;
     const cur_outReal = fastEMA - slowEMA;
     this.cur_outReal = cur_outReal;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return cur_outReal;
   }
 

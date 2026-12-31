@@ -363,8 +363,8 @@ impl Core {
         emaBetaBackK = emaBetaBackK - emaBetaNowK;
         if self.ema_variation == EMAVariation::FirstBarSeed {
             prevEMA = inHigh[0] - inLow[0];
-            prevEMAHeld = emaBeta * prevEMA;
-            prevEMABack = 0.0;
+            prevEMAHeld = emaBetaBackK * prevEMA;
+            prevEMABack = prevEMA;
             today = 1;
         } else {
             today = startIdx - lookbackTotal;
@@ -380,8 +380,8 @@ impl Core {
                 }
             }
             prevEMA = tempReal / (optInTimePeriod as f64);
-            prevEMAHeld = emaBeta * prevEMA;
-            prevEMABack = 0.0;
+            prevEMAHeld = emaBetaBackK * prevEMA;
+            prevEMABack = prevEMA;
         }
         // The ring keeps only the newest optInROCPeriod values, so pushing every EMA
         // value from the seed bar on leaves exactly the lagged terms the output

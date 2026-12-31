@@ -97,12 +97,13 @@ export class KcStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number, out?: KcOut): KcOut {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(high) || !finite(low) || !finite(close)) {
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return kcUpdateEvent(this, high, low, close, out);
     }
     kcStepImpl(this, high, low, close);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     if (out === undefined) {
       out = new KcOut();
     }

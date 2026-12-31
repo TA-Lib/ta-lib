@@ -95,7 +95,7 @@ export class RsiStream {
     const tempValue1 = prevGain + prevLoss;
     const answer: number = tempValue1 >= 2.2250738585072014e-308 ? 100.0 * (prevGain / tempValue1) : 50.0;
     this.cur_outReal = answer;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return answer;
   }
 

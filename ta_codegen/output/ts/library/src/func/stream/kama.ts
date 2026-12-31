@@ -101,7 +101,7 @@ export class KamaStream {
       return +kamaUpdateEvent(this, real);
     }
     kamaFastStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

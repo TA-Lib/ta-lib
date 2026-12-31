@@ -116,7 +116,7 @@ export class KurtosisStream {
       return +kurtosisUpdateEvent(this, real);
     }
     kurtosisStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -262,105 +262,107 @@ function kurtosisUpdateEvent(sp: KurtosisStream, real: number): number {
 }
 
 function kurtosisStepImpl(sp: KurtosisStream, inReal: number): void {
-  let tempReal = 0;
-  let windowStart = 0;
-  sp.x_inReal[sp.i & sp.xMask] = inReal;
+  const x_inReal = sp.x_inReal;
+  const i = sp.i;
+  const xMask = sp.xMask;
+  x_inReal[i & xMask] = inReal;
   let dev = inReal - sp.shift;
   let dev2 = dev * dev;
-  sp.total1 += dev;
-  sp.total2 += dev2;
-  sp.total3 += dev2 * dev;
-  sp.total4 += dev2 * dev2;
-  if (sp.total2 > sp.peak2) {
-    sp.peak2 = sp.total2;
+  const total1__ = sp.total1 + dev;
+  sp.total1 = total1__;
+  const total2__ = sp.total2 + dev2;
+  sp.total2 = total2__;
+  const total3__ = sp.total3 + dev2 * dev;
+  sp.total3 = total3__;
+  const total4__ = sp.total4 + dev2 * dev2;
+  sp.total4 = total4__;
+  if (total2__ > sp.peak2) {
+    sp.peak2 = total2__;
   }
-  if (sp.total4 > sp.peak4) {
-    sp.peak4 = sp.total4;
+  if (total4__ > sp.peak4) {
+    sp.peak4 = total4__;
   }
-  let residue = sp.total1 * sp.invPeriod;
+  const invPeriod = sp.invPeriod;
+  let residue = total1__ * invPeriod;
   let residueSq = residue * residue;
-  let moment2 = sp.total2 - sp.dPeriod * residueSq;
-  let moment4 = sp.total4 - 4.0 * residue * sp.total3 + 6.0 * residueSq * sp.total2 - 3.0 * sp.dPeriod * residueSq * residueSq;
-  /* Rebuild once either central moment falls below 1% of the largest
-   * shifted sum of its power held since the last rebuild. That catches a
-   * shift several sigma stale, where the expansion above cancels as
-   * (u/sigma)^4, and a series decaying back onto the shift or an outlier
-   * leaving the window, which leave current sums made mostly of rounding
-   * that scales with the peaks.
-   */
-  sp.barsSinceReseed -= 1;
-  if (moment2 < 0.01 * sp.peak2 || moment4 < 0.01 * sp.peak4 || sp.barsSinceReseed <= 0) {
+  const dPeriod = sp.dPeriod;
+  let moment2 = total2__ - dPeriod * residueSq;
+  const term = 3.0 * dPeriod;
+  let moment4 = total4__ - 4.0 * residue * total3__ + 6.0 * residueSq * total2__ - term * residueSq * residueSq;
+  const barsSinceReseed = sp.barsSinceReseed - 1;
+  sp.barsSinceReseed = barsSinceReseed;
+  if (moment2 < 0.01 * sp.peak2 || moment4 < 0.01 * sp.peak4 || barsSinceReseed <= 0) {
     sp.barsSinceReseed = sp.reseedPeriod;
-    windowStart = sp.i - sp.nbInitialElementNeeded;
-    tempReal = 0.0;
-    for (sp.j = windowStart; sp.j <= sp.i; sp.j += 1) {
-      tempReal += sp.x_inReal[sp.j & sp.xMask];
+    const windowStart = i - sp.nbInitialElementNeeded;
+    let j = sp.j;
+    let tempReal = 0;
+    for (j = windowStart; j <= i; j += 1) {
+      tempReal += x_inReal[j & xMask];
     }
-    sp.shift = tempReal * sp.invPeriod;
-    sp.total1 = 0.0;
-    sp.total2 = 0.0;
-    sp.total3 = 0.0;
-    sp.total4 = 0.0;
-    for (sp.j = windowStart; sp.j <= sp.i; sp.j += 1) {
-      dev = sp.x_inReal[sp.j & sp.xMask] - sp.shift;
+    const shift = tempReal * invPeriod;
+    sp.shift = shift;
+    let j_ = j;
+    let total1 = 0.0;
+    let total2 = 0.0;
+    let total3 = 0.0;
+    let total4 = 0.0;
+    for (j_ = windowStart; j_ <= i; j_ += 1) {
+      dev = x_inReal[j_ & xMask] - shift;
       dev2 = dev * dev;
-      sp.total1 += dev;
-      sp.total2 += dev2;
-      sp.total3 += dev2 * dev;
-      sp.total4 += dev2 * dev2;
+      total1 += dev;
+      total2 += dev2;
+      total3 += dev2 * dev;
+      total4 += dev2 * dev2;
     }
-    residue = sp.total1 * sp.invPeriod;
+    sp.j = j_;
+    sp.total1 = total1;
+    sp.total2 = total2;
+    sp.total3 = total3;
+    sp.total4 = total4;
+    residue = total1 * invPeriod;
     residueSq = residue * residue;
-    moment2 = sp.total2 - sp.dPeriod * residueSq;
-    moment4 = sp.total4 - 4.0 * residue * sp.total3 + 6.0 * residueSq * sp.total2 - 3.0 * sp.dPeriod * residueSq * residueSq;
-    /* The left-to-right sum misses the mean by many ulps at a long
-     * period, and a window whose spread is under that miss would fire a
-     * trigger again on every bar. The residue just measured is the
-     * miss: adding it back lands within about an ulp of the mean, where
-     * a flat window's deviations are exactly 0.
-     */
-    if (moment2 < 0.01 * sp.total2 || moment4 < 0.01 * sp.total4) {
-      sp.shift += residue;
-      sp.total1 = 0.0;
-      sp.total2 = 0.0;
-      sp.total3 = 0.0;
-      sp.total4 = 0.0;
-      for (sp.j = windowStart; sp.j <= sp.i; sp.j += 1) {
-        dev = sp.x_inReal[sp.j & sp.xMask] - sp.shift;
+    moment2 = total2 - dPeriod * residueSq;
+    moment4 = total4 - 4.0 * residue * total3 + 6.0 * residueSq * total2 - term * residueSq * residueSq;
+    if (moment2 < 0.01 * total2 || moment4 < 0.01 * total4) {
+      const shift_ = shift + residue;
+      sp.shift = shift_;
+      let j__ = j_;
+      let total1_ = 0.0;
+      let total2_ = 0.0;
+      let total3_ = 0.0;
+      let total4_ = 0.0;
+      for (j__ = windowStart; j__ <= i; j__ += 1) {
+        dev = x_inReal[j__ & xMask] - shift_;
         dev2 = dev * dev;
-        sp.total1 += dev;
-        sp.total2 += dev2;
-        sp.total3 += dev2 * dev;
-        sp.total4 += dev2 * dev2;
+        total1_ += dev;
+        total2_ += dev2;
+        total3_ += dev2 * dev;
+        total4_ += dev2 * dev2;
       }
-      residue = sp.total1 * sp.invPeriod;
+      sp.j = j__;
+      sp.total1 = total1_;
+      sp.total2 = total2_;
+      sp.total3 = total3_;
+      sp.total4 = total4_;
+      residue = total1_ * invPeriod;
       residueSq = residue * residue;
-      moment2 = sp.total2 - sp.dPeriod * residueSq;
-      moment4 = sp.total4 - 4.0 * residue * sp.total3 + 6.0 * residueSq * sp.total2 - 3.0 * sp.dPeriod * residueSq * residueSq;
+      moment2 = total2_ - dPeriod * residueSq;
+      moment4 = total4_ - 4.0 * residue * total3_ + 6.0 * residueSq * total2_ - term * residueSq * residueSq;
     }
     sp.peak2 = sp.total2;
     sp.peak4 = sp.total4;
   }
-  /* No spread, no kurtosis: 0 would assert normality and -1.2 uniformity.
-   * A flat window reaches here with every deviation exactly 0, so this is
-   * 0/0 and IEEE answers NaN without a branch. A guard with an absolute
-   * epsilon would be a cliff at a price level, not a noise floor (#243).
-   */
-  let sampleVar = moment2 / (sp.dPeriod - 1.0);
-  let varSquared = sampleVar * sampleVar;
-  let kurt = sp.coefA * (moment4 / varSquared) - sp.coefB;
-  /* inReal and outReal may be the same buffer: read the trailing value
-   * before the output write.
-   */
-  dev = sp.x_inReal[sp.trailingIdx & sp.xMask] - sp.shift;
-  dev2 = dev * dev;
-  sp.total1 -= dev;
-  sp.total2 -= dev2;
-  sp.total3 -= dev2 * dev;
-  sp.total4 -= dev2 * dev2;
-  sp.trailingIdx += 1;
-  sp.cur_outReal = kurt;
-  sp.i += 1;
+  const sampleVar = moment2 / (dPeriod - 1.0);
+  const trailingIdx = sp.trailingIdx;
+  const dev3 = x_inReal[trailingIdx & xMask] - sp.shift;
+  const dev2_2 = dev3 * dev3;
+  sp.total1 = sp.total1 - dev3;
+  sp.total2 = sp.total2 - dev2_2;
+  sp.total3 = sp.total3 - dev2_2 * dev3;
+  sp.total4 = sp.total4 - dev2_2 * dev2_2;
+  sp.trailingIdx = trailingIdx + 1;
+  sp.cur_outReal = sp.coefA * (moment4 / (sampleVar * sampleVar)) - sp.coefB;
+  sp.i = i + 1;
 }
 
 function kurtosisOpenImpl(

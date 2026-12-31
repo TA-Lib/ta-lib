@@ -95,7 +95,7 @@ export class SinwmaStream {
       return +sinwmaUpdateEvent(this, real);
     }
     sinwmaFastStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

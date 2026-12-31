@@ -86,7 +86,7 @@ export class MaxddStream {
       return +maxddUpdateEvent(this, real);
     }
     maxddStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

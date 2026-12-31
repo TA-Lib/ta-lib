@@ -168,7 +168,7 @@ export class HtDcperiodStream {
       return +htDcperiodUpdateEvent(this, real);
     }
     htDcperiodStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

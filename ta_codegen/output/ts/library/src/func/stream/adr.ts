@@ -100,8 +100,9 @@ export class AdrStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(high) || !finite(low)) {
+    if (left <= 0 || !isNumber(high) || !isNumber(low)) {
       return +adrUpdateEvent(this, high, low);
     }
     const range = high - low;
@@ -114,7 +115,7 @@ export class AdrStream {
     ring_trailingIdx_derived[ringPosL_trailingIdx] = range;
     const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
     this.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - this.ringCap_trailingIdx) >> 31);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return cur_outReal;
   }
 

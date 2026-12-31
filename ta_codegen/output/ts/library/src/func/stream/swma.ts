@@ -90,7 +90,7 @@ export class SwmaStream {
     this.lag3_inReal = lag2_inReal;
     this.lag2_inReal = anchor;
     this.lag1_inReal = real;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return cur_outReal;
   }
 

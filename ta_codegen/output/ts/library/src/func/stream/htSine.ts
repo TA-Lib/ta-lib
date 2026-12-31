@@ -191,7 +191,7 @@ export class HtSineStream {
       return htSineUpdateEvent(this, real, out);
     }
     htSineStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     if (out === undefined) {
       out = new HtSineOut();
     }

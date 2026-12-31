@@ -91,8 +91,9 @@ export class EmvStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, volume: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(high) || !finite(low) || !finite(volume)) {
+    if (left <= 0 || !isNumber(high) || !isNumber(low) || !isNumber(volume)) {
       return +emvUpdateEvent(this, high, low, volume);
     }
     const mid = (high + low) / 2.0;
@@ -124,7 +125,7 @@ export class EmvStream {
     const virtualTerm2 = tempReal2 - tempReal;
     this.periodError = periodError + (tempReal - (tempReal2 - virtualTerm2) - (trailingRaw + virtualTerm2));
     this.periodTotal = tempReal2;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return cur_outReal;
   }
 

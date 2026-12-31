@@ -116,12 +116,13 @@ export class GatorStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, out?: GatorOut): GatorOut {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(high) || !finite(low)) {
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
       return gatorUpdateEvent(this, high, low, out);
     }
     gatorStepImpl(this, high, low);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     if (out === undefined) {
       out = new GatorOut();
     }

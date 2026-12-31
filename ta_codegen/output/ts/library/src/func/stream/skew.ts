@@ -110,7 +110,7 @@ export class SkewStream {
       return +skewUpdateEvent(this, real);
     }
     skewStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -248,96 +248,98 @@ function skewUpdateEvent(sp: SkewStream, real: number): number {
 }
 
 function skewStepImpl(sp: SkewStream, inReal: number): void {
-  let tempReal = 0;
-  let skewness = 0;
-  let windowStart = 0;
-  sp.x_inReal[sp.i & sp.xMask] = inReal;
+  const x_inReal = sp.x_inReal;
+  const i = sp.i;
+  const xMask = sp.xMask;
+  x_inReal[i & xMask] = inReal;
   let dev = inReal - sp.shift;
   let dev2 = dev * dev;
-  sp.total1 += dev;
-  sp.total2 += dev2;
-  sp.total3 += dev2 * dev;
-  if (sp.total2 > sp.peak2) {
-    sp.peak2 = sp.total2;
+  const total1__ = sp.total1 + dev;
+  sp.total1 = total1__;
+  const total2__ = sp.total2 + dev2;
+  sp.total2 = total2__;
+  const total3__ = sp.total3 + dev2 * dev;
+  sp.total3 = total3__;
+  if (total2__ > sp.peak2) {
+    sp.peak2 = total2__;
   }
-  let residue = sp.total1 * sp.invPeriod;
+  const invPeriod = sp.invPeriod;
+  let residue = total1__ * invPeriod;
   let residueSq = residue * residue;
-  let moment2 = sp.total2 - sp.dPeriod * residueSq;
-  let moment3 = sp.total3 - 3.0 * residue * sp.total2 + 2.0 * sp.dPeriod * residueSq * residue;
-  /* Each bar rounds the cubic sum by at most eps times the peak second
-   * sum to the power 3/2, so G1's error grows as (peak/M2)^(3/2), at most
-   * 1000x before the rebuild at 1% of the peak.
-   */
-  sp.barsSinceReseed -= 1;
-  if (moment2 < 0.01 * sp.peak2 || sp.barsSinceReseed <= 0) {
+  const dPeriod = sp.dPeriod;
+  let moment2 = total2__ - dPeriod * residueSq;
+  const term = 2.0 * dPeriod;
+  let moment3 = total3__ - 3.0 * residue * total2__ + term * residueSq * residue;
+  const barsSinceReseed = sp.barsSinceReseed - 1;
+  sp.barsSinceReseed = barsSinceReseed;
+  if (moment2 < 0.01 * sp.peak2 || barsSinceReseed <= 0) {
     sp.barsSinceReseed = sp.reseedPeriod;
-    windowStart = sp.i - sp.nbInitialElementNeeded;
-    tempReal = 0.0;
-    for (sp.j = windowStart; sp.j <= sp.i; sp.j += 1) {
-      tempReal += sp.x_inReal[sp.j & sp.xMask];
+    const windowStart = i - sp.nbInitialElementNeeded;
+    let j = sp.j;
+    let tempReal = 0;
+    for (j = windowStart; j <= i; j += 1) {
+      tempReal += x_inReal[j & xMask];
     }
-    sp.shift = tempReal * sp.invPeriod;
-    sp.total1 = 0.0;
-    sp.total2 = 0.0;
-    sp.total3 = 0.0;
-    for (sp.j = windowStart; sp.j <= sp.i; sp.j += 1) {
-      dev = sp.x_inReal[sp.j & sp.xMask] - sp.shift;
+    const shift = tempReal * invPeriod;
+    sp.shift = shift;
+    let j_ = j;
+    let total1 = 0.0;
+    let total2 = 0.0;
+    let total3 = 0.0;
+    for (j_ = windowStart; j_ <= i; j_ += 1) {
+      dev = x_inReal[j_ & xMask] - shift;
       dev2 = dev * dev;
-      sp.total1 += dev;
-      sp.total2 += dev2;
-      sp.total3 += dev2 * dev;
+      total1 += dev;
+      total2 += dev2;
+      total3 += dev2 * dev;
     }
-    residue = sp.total1 * sp.invPeriod;
+    sp.j = j_;
+    sp.total1 = total1;
+    sp.total2 = total2;
+    sp.total3 = total3;
+    residue = total1 * invPeriod;
     residueSq = residue * residue;
-    moment2 = sp.total2 - sp.dPeriod * residueSq;
-    moment3 = sp.total3 - 3.0 * residue * sp.total2 + 2.0 * sp.dPeriod * residueSq * residue;
-    /* The left-to-right sum can miss the mean by more than the window's
-     * spread, and the trigger would then fire again on every bar. Adding
-     * the measured miss back lands within about an ulp of the mean, where
-     * a flat window's deviations are exactly 0. Keep this threshold the
-     * trigger's.
-     */
-    if (moment2 < 0.01 * sp.total2) {
-      sp.shift += residue;
-      sp.total1 = 0.0;
-      sp.total2 = 0.0;
-      sp.total3 = 0.0;
-      for (sp.j = windowStart; sp.j <= sp.i; sp.j += 1) {
-        dev = sp.x_inReal[sp.j & sp.xMask] - sp.shift;
+    moment2 = total2 - dPeriod * residueSq;
+    moment3 = total3 - 3.0 * residue * total2 + term * residueSq * residue;
+    if (moment2 < 0.01 * total2) {
+      const shift_ = shift + residue;
+      sp.shift = shift_;
+      let j__ = j_;
+      let total1_ = 0.0;
+      let total2_ = 0.0;
+      let total3_ = 0.0;
+      for (j__ = windowStart; j__ <= i; j__ += 1) {
+        dev = x_inReal[j__ & xMask] - shift_;
         dev2 = dev * dev;
-        sp.total1 += dev;
-        sp.total2 += dev2;
-        sp.total3 += dev2 * dev;
+        total1_ += dev;
+        total2_ += dev2;
+        total3_ += dev2 * dev;
       }
-      residue = sp.total1 * sp.invPeriod;
+      sp.j = j__;
+      sp.total1 = total1_;
+      sp.total2 = total2_;
+      sp.total3 = total3_;
+      residue = total1_ * invPeriod;
       residueSq = residue * residue;
-      moment2 = sp.total2 - sp.dPeriod * residueSq;
-      moment3 = sp.total3 - 3.0 * residue * sp.total2 + 2.0 * sp.dPeriod * residueSq * residue;
+      moment2 = total2_ - dPeriod * residueSq;
+      moment3 = total3_ - 3.0 * residue * total2_ + term * residueSq * residue;
     }
     sp.peak2 = sp.total2;
   }
-  /* A window of equal values is symmetric, and reaches here with every
-   * deviation exactly 0. The bound is the smallest normal double, not a
-   * scale: a denominator under it comes with cubed deviations that have
-   * lost their precision in the subnormals.
-   */
-  let denominator = moment2 * Math.sqrt(moment2);
-  if (denominator < 2.2250738585072014e-308) {
-    skewness = 0.0;
-  } else {
+  const denominator = moment2 * Math.sqrt(moment2);
+  let skewness = 0;
+  if (!(denominator < 2.2250738585072014e-308)) {
     skewness = sp.coef * moment3 / denominator;
   }
-  /* inReal and outReal may be the same buffer: read the trailing value
-   * before the output write.
-   */
-  dev = sp.x_inReal[sp.trailingIdx & sp.xMask] - sp.shift;
-  dev2 = dev * dev;
-  sp.total1 -= dev;
-  sp.total2 -= dev2;
-  sp.total3 -= dev2 * dev;
-  sp.trailingIdx += 1;
+  const trailingIdx = sp.trailingIdx;
+  const dev3 = x_inReal[trailingIdx & xMask] - sp.shift;
+  const dev2_2 = dev3 * dev3;
+  sp.total1 = sp.total1 - dev3;
+  sp.total2 = sp.total2 - dev2_2;
+  sp.total3 = sp.total3 - dev2_2 * dev3;
+  sp.trailingIdx = trailingIdx + 1;
   sp.cur_outReal = skewness;
-  sp.i += 1;
+  sp.i = i + 1;
 }
 
 function skewOpenImpl(

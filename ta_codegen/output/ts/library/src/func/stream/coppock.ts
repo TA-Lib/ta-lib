@@ -113,7 +113,7 @@ export class CoppockStream {
       return +coppockUpdateEvent(this, real);
     }
     coppockStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

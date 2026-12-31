@@ -111,7 +111,7 @@ export class CrsiStream {
     const cur_outReal = this.sub3.update(cur_tempStreak);
     const cur_outReal_ = (cur_tempRSI + cur_tempStreakRSI + cur_outReal) / 3.0;
     this.cur_outReal = cur_outReal_;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return cur_outReal_;
   }
 

@@ -102,12 +102,13 @@ export class VwmaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number, volume: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(real) || !finite(volume)) {
+    if (left <= 0 || !isNumber(real) || !isNumber(volume)) {
       return +vwmaUpdateEvent(this, real, volume);
     }
     vwmaStepImpl(this, real, volume);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

@@ -84,8 +84,9 @@ export class Cdl3outsideStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, high: number, low: number, close: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+    if (left <= 0 || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return +cdl3outsideUpdateEvent(this, open, high, low, close);
     }
     const lag1_inClose = this.lag1_inClose;
@@ -97,7 +98,7 @@ export class Cdl3outsideStream {
     this.lag2_inClose = lag1_inClose;
     this.lag1_inClose = close;
     this.cur_outInteger = answer;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return answer;
   }
 

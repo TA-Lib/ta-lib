@@ -124,8 +124,8 @@ export function cviImpl(
   emaBetaBackK = emaBetaBackK - emaBetaNowK;
   if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
     prevEMA = inHigh[0] - inLow[0];
-    prevEMAHeld = emaBeta * prevEMA;
-    prevEMABack = 0.0;
+    prevEMAHeld = emaBetaBackK * prevEMA;
+    prevEMABack = prevEMA;
     today = 1;
   } else {
     today = startIdx - lookbackTotal;
@@ -136,8 +136,8 @@ export function cviImpl(
       today += 1;
     }
     prevEMA = tempReal / optInTimePeriod;
-    prevEMAHeld = emaBeta * prevEMA;
-    prevEMABack = 0.0;
+    prevEMAHeld = emaBetaBackK * prevEMA;
+    prevEMABack = prevEMA;
   }
   /* The ring keeps only the newest optInROCPeriod values, so pushing every EMA
    * value from the seed bar on leaves exactly the lagged terms the output

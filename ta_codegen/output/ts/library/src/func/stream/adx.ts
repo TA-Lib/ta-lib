@@ -89,18 +89,17 @@ export class AdxStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(high) || !finite(low) || !finite(close)) {
+    if (left <= 0 || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return +adxUpdateEvent(this, high, low, close);
     }
     const diffP = high - this.prevHigh;
     this.prevHigh = high;
     const diffM = this.prevLow - low;
     this.prevLow = low;
-    const minusSel: number = diffM - diffP > 0.0 ? diffM : 0.0;
-    const plusSel: number = diffP - diffM > 0.0 ? diffP : 0.0;
-    const minusDM1: number = diffM > 0.0 ? minusSel : 0.0;
-    const plusDM1: number = diffP > 0.0 ? plusSel : 0.0;
+    const minusDM1: number = diffM > diffP && diffM > 0.0 ? diffM : 0.0;
+    const plusDM1: number = diffP > diffM && diffP > 0.0 ? diffP : 0.0;
     const prevMinusDM = this.prevMinusDM * this.kept + minusDM1;
     this.prevMinusDM = prevMinusDM;
     const prevPlusDM = this.prevPlusDM * this.kept + plusDM1;
@@ -113,7 +112,7 @@ export class AdxStream {
     }
     const cur_outReal = this.prevADX;
     this.cur_outReal = cur_outReal;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return cur_outReal;
   }
 
@@ -123,10 +122,8 @@ export class AdxStream {
     this.prevHigh = high;
     const diffM = this.prevLow - low;
     this.prevLow = low;
-    const minusSel: number = diffM - diffP > 0.0 ? diffM : 0.0;
-    const plusSel: number = diffP - diffM > 0.0 ? diffP : 0.0;
-    const minusDM1: number = diffM > 0.0 ? minusSel : 0.0;
-    const plusDM1: number = diffP > 0.0 ? plusSel : 0.0;
+    const minusDM1: number = diffM > diffP && diffM > 0.0 ? diffM : 0.0;
+    const plusDM1: number = diffP > diffM && diffP > 0.0 ? diffP : 0.0;
     const prevMinusDM = this.prevMinusDM * this.kept + minusDM1;
     this.prevMinusDM = prevMinusDM;
     const prevPlusDM = this.prevPlusDM * this.kept + plusDM1;
@@ -246,10 +243,8 @@ function adxStepImpl(sp: AdxStream, inHigh: number, inLow: number, _inClose: num
   sp.prevHigh = inHigh;
   const diffM = sp.prevLow - inLow;
   sp.prevLow = inLow;
-  const minusSel: number = diffM - diffP > 0.0 ? diffM : 0.0;
-  const plusSel: number = diffP - diffM > 0.0 ? diffP : 0.0;
-  const minusDM1: number = diffM > 0.0 ? minusSel : 0.0;
-  const plusDM1: number = diffP > 0.0 ? plusSel : 0.0;
+  const minusDM1: number = diffM > diffP && diffM > 0.0 ? diffM : 0.0;
+  const plusDM1: number = diffP > diffM && diffP > 0.0 ? diffP : 0.0;
   const prevMinusDM = sp.prevMinusDM * sp.kept + minusDM1;
   sp.prevMinusDM = prevMinusDM;
   const prevPlusDM = sp.prevPlusDM * sp.kept + plusDM1;

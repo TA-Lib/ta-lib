@@ -11389,14 +11389,20 @@ ErrorNumber test_codegen(const TA_History *history,
 
     if( langsTested == 0 && !codegen_lang_served("ts") && language_matches_filter(languageFilter, "ts") )
     {
+        if( server_verify_comparisons() == 0 )
+        {
+            printf("\nFAIL: nothing here compared TypeScript with C\n");
+            return TA_REGTEST_BAD_USER_PARAM;
+        }
         printf("\nThe hand-written cases held TypeScript to C. ta_regtest_unfused --codegen "
                "sweeps it, bit for bit.\n");
         return TA_TEST_PASS;
     }
     if( langsTested == 0 )
     {
-        printf("\nNo languages matched filter '%s'\n",
-               languageFilter ? languageFilter : "(none)");
+        printf("\nNo languages matched filter '%s'%s\n",
+               languageFilter ? languageFilter : "(none)",
+               codegen_lang_served("tswasm") ? "" : " (tswasm: ta_regtest_unfused --codegen, or --xlang-hash)");
         return TA_REGTEST_BAD_USER_PARAM;
     }
 

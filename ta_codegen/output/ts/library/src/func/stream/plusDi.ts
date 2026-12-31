@@ -15,6 +15,8 @@ import type { plusDi } from '../batch/plusDi.ts';
 /* Using plus_di_ALT1 for TA_ALT={ALL_API,TS} */
 
 const finite = Number.isFinite;
+const larger = Math.max;
+const smaller = Math.min;
 
 /**
  * A live PLUS_DI stream: one value per closed bar, bit-identical to {@link plusDi}
@@ -92,35 +94,26 @@ export class PlusDiStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(high) || !finite(low) || !finite(close)) {
+    if (left <= 0 || !isNumber(high) || !isNumber(low) || !isNumber(close) || high < low) {
       return +plusDiUpdateEvent(this, high, low, close);
     }
     const diffP = high - this.prevHigh;
     this.prevHigh = high;
     const diffM = this.prevLow - low;
     this.prevLow = low;
-    const plusDM1: number = diffP - diffM > 0.0 ? diffP : 0.0;
-    const tempReal = this.prevPlusDM * this.kept;
-    const prevPlusDM = tempReal + plusDM1;
-    const prevPlusDM_ = tempReal > prevPlusDM ? tempReal : prevPlusDM;
+    const plusDM1: number = diffP > diffM && diffP > 0.0 ? diffP : 0.0;
+    const prevPlusDM_ = this.prevPlusDM * this.kept + plusDM1;
     this.prevPlusDM = prevPlusDM_;
-    let range_2 = high - low;
-    const abs = Math.abs;
-    const tmp_2 = abs(high - this.prevClose);
-    if (tmp_2 > range_2) {
-      range_2 = tmp_2;
-    }
-    const tmp_2_2 = abs(low - this.prevClose);
-    if (tmp_2_2 > range_2) {
-      range_2 = tmp_2_2;
-    }
+    const prevClose = this.prevClose;
+    const range_2 = larger(high, prevClose) - smaller(low, prevClose);
     const prevTR = this.prevTR * this.kept + range_2;
     this.prevTR = prevTR;
     this.prevClose = close;
     const answer: number = prevTR >= 2.2250738585072014e-308 ? 100.0 * (prevPlusDM_ / prevTR) : 0.0;
     this.cur_outReal = answer;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return answer;
   }
 
@@ -253,7 +246,7 @@ function plusDiStepImpl(sp: PlusDiStream, inHigh: number, inLow: number, inClose
     sp.prevHigh = inHigh;
     const diffM2 = sp.prevLow - inLow;
     sp.prevLow = inLow;
-    const plusDM1: number = diffP2 - diffM2 > 0.0 ? diffP2 : 0.0;
+    const plusDM1: number = diffP2 > diffM2 ? diffP2 : 0.0;
     const tempReal = sp.prevPlusDM * sp.kept;
     const prevPlusDM = tempReal + plusDM1;
     const prevPlusDM_ = tempReal > prevPlusDM ? tempReal : prevPlusDM;

@@ -128,7 +128,7 @@ export class PercentileStream {
       return +percentileUpdateEvent(this, real);
     }
     percentileStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

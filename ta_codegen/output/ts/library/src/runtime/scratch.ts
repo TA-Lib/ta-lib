@@ -72,7 +72,7 @@ export function inputSlot(k: number, array: ArrayLike<number>, bars: number): Fl
     return null;
   }
   const whole = bars > INPUT_LOOP_BARS;
-  const need = whole ? array.length : bars;
+  const need = whole ? Math.max(array.length, bars) : bars;
   if (need > INPUT_SLOT_MAX) {
     return null;
   }

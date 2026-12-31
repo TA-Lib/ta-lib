@@ -112,12 +112,13 @@ export class BetaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real0: number, real1: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(real0) || !finite(real1)) {
+    if (left <= 0 || !isNumber(real0) || !isNumber(real1)) {
       return +betaUpdateEvent(this, real0, real1);
     }
     betaStepImpl(this, real0, real1);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

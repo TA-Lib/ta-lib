@@ -90,7 +90,7 @@ export class StddevStream {
       cur_outReal = Math.sqrt(cur_outReal);
     }
     this.cur_outReal = cur_outReal;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return cur_outReal;
   }
 

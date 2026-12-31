@@ -87,7 +87,7 @@ export class VhfStream {
       return +vhfUpdateEvent(this, real);
     }
     vhfStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

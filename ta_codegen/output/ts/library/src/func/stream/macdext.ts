@@ -107,7 +107,7 @@ export class MacdextStream {
       this.cur_outMACDSignal = armOut.outMacdSignal;
       this.cur_outMACDHist = armOut.outMacdHist;
     }
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     if (out === undefined) {
       out = new MacdextOut();
     }

@@ -79,8 +79,9 @@ export class ObvStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number, volume: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(real) || !finite(volume)) {
+    if (left <= 0 || !isNumber(real) || !isNumber(volume)) {
       return +obvUpdateEvent(this, real, volume);
     }
     orderStepPick[0] = -0.0;
@@ -91,7 +92,7 @@ export class ObvStream {
     this.prevOBV = prevOBV;
     this.cur_outReal = prevOBV;
     this.prevReal = real;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return prevOBV;
   }
 

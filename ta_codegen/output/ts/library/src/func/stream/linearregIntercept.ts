@@ -107,7 +107,7 @@ export class LinearregInterceptStream {
       return +linearregInterceptUpdateEvent(this, real);
     }
     linearregInterceptStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -285,31 +285,36 @@ function linearregInterceptStepImpl(sp: LinearregInterceptStream, inReal: number
   sp.SumXY = sp.SumXY + SumY - weightedTrailing;
   sp.SumY = SumY - trailingValue + inReal;
   const abs = Math.abs;
-  const sumAbs = sp.sumAbs - abs(trailingValue) + abs(inReal);
-  sp.sumAbs = sumAbs;
+  const sumAbs_ = sp.sumAbs - abs(trailingValue) + abs(inReal);
+  sp.sumAbs = sumAbs_;
   const barsSinceReseed = sp.barsSinceReseed - 1;
   sp.barsSinceReseed = barsSinceReseed;
-  if (barsSinceReseed <= 0 || abs(weightedTrailing) > 100.0 * sumAbs) {
+  if (barsSinceReseed <= 0 || abs(weightedTrailing) > 100.0 * sumAbs_) {
     sp.barsSinceReseed = (32 * optInTimePeriod) | 0;
     const windowStart = today - sp.lookbackTotal;
-    sp.SumY = 0;
-    sp.SumXY = 0;
-    sp.sumAbs = 0;
     let tempValue2 = sp.lookbackTotal;
-    for (sp.j = windowStart; sp.j <= today; sp.j += 1) {
-      const tempValue1 = x_inReal[sp.j & xMask];
-      sp.SumY = sp.SumY + tempValue1;
-      sp.SumXY = sp.SumXY + tempValue2 * tempValue1;
-      sp.sumAbs = sp.sumAbs + abs(tempValue1);
+    let j = sp.j;
+    let sumAbs = 0;
+    let SumXY = 0;
+    let SumY2 = 0;
+    for (j = windowStart; j <= today; j += 1) {
+      const tempValue1 = x_inReal[j & xMask];
+      SumY2 += tempValue1;
+      SumXY += tempValue2 * tempValue1;
+      sumAbs += abs(tempValue1);
       tempValue2 -= 1.0;
     }
+    sp.SumXY = SumXY;
+    sp.SumY = SumY2;
+    sp.j = j;
+    sp.sumAbs = sumAbs;
   }
   const trailingIdx = sp.trailingIdx;
   const trailingValue2 = x_inReal[trailingIdx & xMask];
   sp.trailingValue = trailingValue2;
   sp.trailingIdx = trailingIdx + 1;
-  const SumY2 = sp.SumY;
-  sp.cur_outReal = SumY2 / optInTimePeriod - sp.slopeScale * (optInTimePeriod * sp.SumXY - sp.SumX * SumY2);
+  const SumY3 = sp.SumY;
+  sp.cur_outReal = SumY3 / optInTimePeriod - sp.slopeScale * (optInTimePeriod * sp.SumXY - sp.SumX * SumY3);
   sp.today = today + 1;
 }
 

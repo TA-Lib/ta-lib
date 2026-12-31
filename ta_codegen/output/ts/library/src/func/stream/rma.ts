@@ -94,7 +94,7 @@ export class RmaStream {
     const newAvg2 = this.wBeta2 * this.back + newAvg;
     this.back = this.cur_outReal;
     this.cur_outReal = newAvg2;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return newAvg2;
   }
 

@@ -30,8 +30,6 @@ export class MaxindexStream {
   /** @internal */
   highestIdx: number = 0;
   /** @internal */
-  i: number = 0;
-  /** @internal */
   today: number = 0;
   /** @internal */
   xMask: number = 0;
@@ -92,7 +90,7 @@ export class MaxindexStream {
       return +maxindexUpdateEvent(this, real);
     }
     maxindexStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outInteger;
   }
 
@@ -160,7 +158,6 @@ export class MaxindexStream {
     c.highest = this.highest;
     c.trailingIdx = this.trailingIdx;
     c.highestIdx = this.highestIdx;
-    c.i = this.i;
     c.today = this.today;
     c.xMask = this.xMask;
     c.x_inReal = this.x_inReal.slice();
@@ -185,26 +182,32 @@ function maxindexUpdateEvent(sp: MaxindexStream, real: number): number {
 }
 
 function maxindexStepImpl(sp: MaxindexStream, inReal: number): void {
-  sp.x_inReal[sp.today & sp.xMask] = inReal;
-  let tmp = inReal;
-  if (sp.highestIdx < sp.trailingIdx) {
-    sp.highestIdx = sp.trailingIdx;
-    sp.highest = sp.x_inReal[sp.highestIdx & sp.xMask];
-    sp.i = sp.highestIdx;
-    while (++sp.i <= sp.today) {
-      tmp = sp.x_inReal[sp.i & sp.xMask];
-      if (tmp >= sp.highest) {
-        sp.highestIdx = sp.i;
-        sp.highest = tmp;
+  const x_inReal = sp.x_inReal;
+  const today = sp.today;
+  const xMask = sp.xMask;
+  x_inReal[today & xMask] = inReal;
+  const trailingIdx = sp.trailingIdx;
+  if (sp.highestIdx < trailingIdx) {
+    const highest_ = x_inReal[trailingIdx & xMask];
+    let highest = highest_;
+    let highestIdx = trailingIdx;
+    let i = trailingIdx;
+    while (++i <= today) {
+      const tmp = x_inReal[i & xMask];
+      if (tmp >= highest) {
+        highestIdx = i;
+        highest = tmp;
       }
     }
-  } else if (tmp >= sp.highest) {
-    sp.highestIdx = sp.today;
-    sp.highest = tmp;
+    sp.highest = highest;
+    sp.highestIdx = highestIdx;
+  } else if (inReal >= sp.highest) {
+    sp.highestIdx = today;
+    sp.highest = inReal;
   }
   sp.cur_outInteger = sp.highestIdx;
-  sp.trailingIdx += 1;
-  sp.today += 1;
+  sp.trailingIdx = trailingIdx + 1;
+  sp.today = today + 1;
 }
 
 function maxindexOpenImpl(
@@ -307,7 +310,6 @@ function maxindexOpenImpl(
   sp.highest = highest;
   sp.trailingIdx = trailingIdx;
   sp.highestIdx = highestIdx;
-  sp.i = i;
   sp.today = today;
   sp.xMask = physX - 1;
   sp.x_inReal = capX_inReal;

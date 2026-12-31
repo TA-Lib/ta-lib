@@ -78,8 +78,9 @@ export class PvtStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(close: number, volume: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(close) || !finite(volume)) {
+    if (left <= 0 || !isNumber(close) || !isNumber(volume)) {
       return +pvtUpdateEvent(this, close, volume);
     }
     const prevClose = this.prevClose;
@@ -89,7 +90,7 @@ export class PvtStream {
     const cur_outReal = this.prevPVT;
     this.cur_outReal = cur_outReal;
     this.prevClose = close;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return cur_outReal;
   }
 

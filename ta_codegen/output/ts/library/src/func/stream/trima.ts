@@ -102,7 +102,7 @@ export class TrimaStream {
       return +trimaUpdateEvent(this, real);
     }
     trimaStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

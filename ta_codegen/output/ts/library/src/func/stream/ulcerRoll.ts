@@ -96,7 +96,7 @@ export class UlcerRollStream {
       return +ulcerRollUpdateEvent(this, real);
     }
     ulcerRollStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -217,28 +217,30 @@ function ulcerRollStepImpl(sp: UlcerRollStream, inReal: number): void {
   win_i_inReal[winPos_i] = inReal;
   const optInTimePeriod = sp.optInTimePeriod;
   if (sp.highestAge >= optInTimePeriod - 1) {
-    sp.highest = inReal;
-    sp.highestAge = 0;
+    let highest = inReal;
+    let highestAge = 0;
     let i = 0;
     for (i = 0; i < optInTimePeriod; i += 1) {
       const winCap_i = sp.winCap_i;
       const term = winPos_i + winCap_i - i;
       const tmp = win_i_inReal[term >= winCap_i ? term - winCap_i : term];
-      if (tmp > sp.highest) {
-        sp.highest = tmp;
-        sp.highestAge = i;
+      if (tmp > highest) {
+        highest = tmp;
+        highestAge = i;
       }
     }
+    sp.highest = highest;
+    sp.highestAge = highestAge;
   } else if (inReal >= sp.highest) {
     sp.highest = inReal;
     sp.highestAge = 0;
   } else {
     sp.highestAge = sp.highestAge + 1;
   }
-  const highest = sp.highest;
+  const highest2 = sp.highest;
   let square = 0.0;
-  if (highest !== 0.0) {
-    const drawdown = 100.0 * (inReal - highest) / highest;
+  if (highest2 !== 0.0) {
+    const drawdown = 100.0 * (inReal - highest2) / highest2;
     square = drawdown * drawdown;
   }
   const sqDrawdown_Idx = sp.sqDrawdown_Idx;

@@ -80,8 +80,9 @@ export class NviStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(close: number, volume: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(close) || !finite(volume)) {
+    if (left <= 0 || !isNumber(close) || !isNumber(volume)) {
       return +nviUpdateEvent(this, close, volume);
     }
     if (volume < this.prevVolume && this.prevClose !== 0.0) {
@@ -95,7 +96,7 @@ export class NviStream {
     this.cur_outReal = cur_outReal;
     this.prevClose = close;
     this.prevVolume = volume;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return cur_outReal;
   }
 

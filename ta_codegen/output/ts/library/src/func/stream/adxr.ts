@@ -84,8 +84,9 @@ export class AdxrStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(high) || !finite(low) || !finite(close)) {
+    if (left <= 0 || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return +adxrUpdateEvent(this, high, low, close);
     }
     const cur_adx = this.sub0.step(high, low, close);
@@ -97,7 +98,7 @@ export class AdxrStream {
     this.lagPos0 = lagPosL0_2 & ((lagPosL0_2 - this.lagCap0) >> 31);
     const cur_outReal = (cur_adx + lagTap0_0) / 2.0;
     this.cur_outReal = cur_outReal;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return cur_outReal;
   }
 

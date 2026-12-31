@@ -149,7 +149,7 @@ export class HmaStream {
       return +hmaUpdateEvent(this, real);
     }
     hmaStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -343,22 +343,24 @@ function hmaStepImpl(sp: HmaStream, inReal: number): void {
     sp.barsUntilAnchorFull = barsUntilAnchorFull;
     if (barsUntilAnchorFull <= 0) {
       sp.barsUntilAnchorFull = (6 * optInTimePeriod) | 0;
-      sp.periodSubFull = 0.0;
-      sp.periodSumFull = 0.0;
       let rw = 1.0;
+      let periodSubFull = 0.0;
+      let periodSumFull = 0.0;
       let jFull = 0;
       for (jFull = sp.lookbackFull; jFull >= 0; jFull -= 1) {
         const winCap_jFull = sp.winCap_jFull;
         const term = winPos_jFull + winCap_jFull - jFull;
         const tempReal2 = win_jFull_inReal[term >= winCap_jFull ? term - winCap_jFull : term];
-        sp.periodSubFull = sp.periodSubFull + tempReal2;
-        sp.periodSumFull = sp.periodSumFull + tempReal2 * rw;
+        periodSubFull += tempReal2;
+        periodSumFull += tempReal2 * rw;
         rw += 1;
       }
+      sp.periodSubFull = periodSubFull;
+      sp.periodSumFull = periodSumFull;
     } else {
-      const periodSubFull = sp.periodSubFull;
-      sp.periodSumFull = sp.periodSumFull - (periodSubFull - inReal * optInTimePeriod);
-      sp.periodSubFull = periodSubFull + (inReal - sp.trailingFull);
+      const periodSubFull2 = sp.periodSubFull;
+      sp.periodSumFull = sp.periodSumFull - (periodSubFull2 - inReal * optInTimePeriod);
+      sp.periodSubFull = periodSubFull2 + (inReal - sp.trailingFull);
     }
     const ring_trailingIdxFull_inReal = sp.ring_trailingIdxFull_inReal;
     const trailingFull = ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull];
@@ -401,11 +403,11 @@ function hmaStepImpl(sp: HmaStream, inReal: number): void {
       sp.periodSubFull = windowSub;
       sp.periodSumFull = windowSum;
     } else {
-      const periodSubFull2 = sp.periodSubFull;
-      const periodSumFull__ = sp.periodSumFull - (periodSubFull2 - inReal * optInTimePeriod);
+      const periodSubFull3 = sp.periodSubFull;
+      const periodSumFull__ = sp.periodSumFull - (periodSubFull3 - inReal * optInTimePeriod);
       sp.periodSumFull = periodSumFull__;
       windowSum = periodSumFull__;
-      sp.periodSubFull = periodSubFull2 + (inReal - tempReal2_2);
+      sp.periodSubFull = periodSubFull3 + (inReal - tempReal2_2);
     }
     const fullOut = windowSum / sp.dividerFull;
     const ring_trailingIdxHalf_inReal = sp.ring_trailingIdxHalf_inReal;

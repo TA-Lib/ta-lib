@@ -110,12 +110,13 @@ export class SqzmomStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number, out?: SqzmomOut): SqzmomOut {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(high) || !finite(low) || !finite(close)) {
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return sqzmomUpdateEvent(this, high, low, close, out);
     }
     sqzmomStepImpl(this, high, low, close);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     if (out === undefined) {
       out = new SqzmomOut();
     }
@@ -281,7 +282,7 @@ function sqzmomStepImpl(sp: SqzmomStream, inHigh: number, inLow: number, inClose
   const win = sub5.sub0;
   const tap = sp.sub4;
   const cur_tempMid = smaStepTape(tap, win.x_inReal, win.i, win.xMask, inClose);
-  const cur_tempSD = sub5.step(inClose);
+  const cur_tempSD = Math.sqrt(sub5.sub0.step(inClose));
   if (tap.left < 0) {
     sqzmomWindowEvent(tap, win);
   }

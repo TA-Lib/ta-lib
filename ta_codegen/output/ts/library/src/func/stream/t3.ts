@@ -120,7 +120,7 @@ export class T3Stream {
     this.e6 = e6;
     const cur_outReal = this.c1 * e6 + this.c2 * e5 + this.c3 * e4 + this.c4 * e3;
     this.cur_outReal = cur_outReal;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return cur_outReal;
   }
 

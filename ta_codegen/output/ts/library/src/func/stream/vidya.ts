@@ -103,7 +103,7 @@ export class VidyaStream {
       return +vidyaUpdateEvent(this, real);
     }
     vidyaFastStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

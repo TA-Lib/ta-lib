@@ -242,7 +242,7 @@ fn periodic_event(name: &str, lang: &str, upper: &str, src: &str, hot: &str) -> 
         .trim_start_matches(['{', '\n'])
         .lines()
         .map(str::trim)
-        .find(|l| !l.is_empty() && *l != "if( !stream ) return TA_BAD_PARAM;")?;
+        .find(|l| !l.is_empty() && !matches!(*l, "if( !stream ) return TA_BAD_PARAM;" | "const isNumber = finite;"))?;
     if !first.contains("nextEvent") && !first.contains("next_event") {
         assert!(!hot.contains("nextEvent") && !hot.contains("next_event"), "{name}/{lang}: the event count is not tested first:\n{hot}");
         return None;
@@ -555,7 +555,9 @@ fn only_an_accepted_bar_advances_the_range() {
             let upd = event.clone().unwrap_or_else(|| hot.clone());
             let scalar = finite_test(lang, &bars, &s);
             // TypeScript's one test sends a refused bar to the event too.
-            let short = scalar.replace("Number.isFinite(", "finite(");
+            let held = lang == "ts" && hot.contains("    const isNumber = finite;\n");
+            let short = scalar.replace("Number.isFinite(", if held { "isNumber(" } else { "finite(" });
+            let hot = if held { hot.replacen("    const isNumber = finite;\n", "", 1) } else { hot };
             let leaves = lang == "ts" && event.is_some() && hot.lines().nth(1).is_some_and(|l| l.contains(&short));
             if leaves {
                 assert!(s.contains("\nconst finite = Number.isFinite;\n"), "{name}: ts names another test `finite`");

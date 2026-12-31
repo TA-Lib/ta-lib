@@ -80,8 +80,9 @@ export class WadStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(high) || !finite(low) || !finite(close)) {
+    if (left <= 0 || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return +wadUpdateEvent(this, high, low, close);
     }
     let trueLow = low;
@@ -100,7 +101,7 @@ export class WadStream {
     this.sum = sum;
     this.cur_outReal = sum;
     this.prevClose = close;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return sum;
   }
 

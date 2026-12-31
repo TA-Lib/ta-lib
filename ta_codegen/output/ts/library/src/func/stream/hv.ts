@@ -106,7 +106,7 @@ export class HvStream {
       return +hvUpdateEvent(this, real);
     }
     hvStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

@@ -95,8 +95,9 @@ export class CviStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(high) || !finite(low)) {
+    if (left <= 0 || !isNumber(high) || !isNumber(low)) {
       return +cviUpdateEvent(this, high, low);
     }
     const tempReal = high - low;
@@ -116,7 +117,7 @@ export class CviStream {
     }
     const answer: number = !(Math.abs(laggedEMA) < 2.2250738585072014e-308) ? 100.0 * ((prevEMANew2 - laggedEMA) / laggedEMA) : 0.0;
     this.cur_outReal = answer;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return answer;
   }
 
@@ -317,8 +318,8 @@ function cviOpenImpl(
   emaBetaBackK = emaBetaBackK - emaBetaNowK;
   if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
     prevEMA = inHigh[0] - inLow[0];
-    prevEMAHeld = emaBeta * prevEMA;
-    prevEMABack = 0.0;
+    prevEMAHeld = emaBetaBackK * prevEMA;
+    prevEMABack = prevEMA;
     today = 1;
   } else {
     today = startIdx - lookbackTotal;
@@ -329,8 +330,8 @@ function cviOpenImpl(
       today += 1;
     }
     prevEMA = tempReal / optInTimePeriod;
-    prevEMAHeld = emaBeta * prevEMA;
-    prevEMABack = 0.0;
+    prevEMAHeld = emaBetaBackK * prevEMA;
+    prevEMABack = prevEMA;
   }
   /* The ring keeps only the newest optInROCPeriod values, so pushing every EMA
    * value from the seed bar on leaves exactly the lagged terms the output

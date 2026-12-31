@@ -30,6 +30,10 @@ fn rewrite_body(func: &FuncDef, body: &[Statement], tier: Tier) -> Option<Vec<St
             }
         }
     });
+    for_each_stmt(body, &mut |s| {
+        let seeded = matches!(s, Statement::VarDecl { name: v, init: Some(_), .. } if avgs.iter().any(|a| a.var == *v));
+        assert!(!seeded, "{name}: an average seeded where it is declared");
+    });
     // A body is resolved more than once, and a rewritten loop reads as a step again.
     let done = body.iter().any(|s| matches!(s, Statement::VarDecl { name, .. } if name.ends_with("Held")));
     if done || avgs.is_empty() {
@@ -96,6 +100,16 @@ impl Average {
     }
     fn back_k(&self) -> String {
         format!("{}BackK", self.beta)
+    }
+
+    /// What the first step after a seed finds held, and two bars back.
+    fn at_seed(&self) -> [Expr; 2] {
+        let times = |k: String| bin(var(k), BinOp::Mul, var(&self.var));
+        if self.k.is_some() {
+            [times(self.back_k()), var(&self.var)]
+        } else {
+            [times(self.beta.clone()), Expr::Literal(0.0)]
+        }
     }
 
     /// `into = beta^2 * back + (held + k*x)`, and what the next bar holds.
@@ -170,6 +184,12 @@ fn has_step(s: &Statement, a: &Average) -> bool {
     hit
 }
 
+fn reads(body: &[Statement], name: &str) -> bool {
+    let mut hit = false;
+    for_each_stmt(body, &mut |s| walk_stmt_exprs(s, &mut |e| walk_expr(e, &mut |e| hit |= name_of(e) == Some(name))));
+    hit
+}
+
 /// Whether `s` gives the average a value no step does.
 fn seeds(s: &Statement, a: &Average) -> bool {
     let mut hit = false;
@@ -180,8 +200,11 @@ fn seeds(s: &Statement, a: &Average) -> bool {
     hit
 }
 
-/// The first step after a seed is the one-bar form: `held` is what a step from one bar
-/// back adds, and nothing stands two bars back. Of seeds in a row only the last counts.
+/// A seed of a scaled average stands for one at rest: two bars back is the seed too, and
+/// so is the last input. Over a flat input the odd and the even bars then settle on one
+/// value; started apart they can settle one digit apart, and what reads both never
+/// settles. A sum left unscaled has no such input: its first step is the one-bar form.
+/// Of seeds in a row only the last counts.
 fn reseed(body: &[Statement], a: &Average) -> Vec<Statement> {
     let mut out = Vec::with_capacity(body.len());
     for (i, s) in body.iter().enumerate() {
@@ -200,8 +223,8 @@ fn reseed(body: &[Statement], a: &Average) -> Vec<Statement> {
             seeds(t, a) && !has_step(t, a) && !matches!(t, Statement::If { .. } | Statement::Switch { .. } | Statement::Block { .. })
         });
         if !again {
-            out.push(set(a.held(), bin(var(&a.beta), BinOp::Mul, var(&a.var))));
-            out.push(set(a.back(), Expr::Literal(0.0)));
+            let [held, back] = a.at_seed();
+            out.extend([set(a.held(), held), set(a.back(), back)]);
         }
     }
     out
@@ -216,6 +239,20 @@ fn stepped(s: &Statement, a: &Average) -> Vec<Statement> {
     out
 }
 
+/// How often one pass of `bar` moves the counter `at` by one, where nothing else moves it.
+fn bars_taken(bar: &[Statement], at: &Expr) -> Option<usize> {
+    let next = bin(at.clone(), BinOp::Add, Expr::IntLiteral(1));
+    let (mut taken, mut other) = (0, false);
+    for_each_stmt(bar, &mut |s| {
+        if let Statement::Assign { target, value, .. } = s {
+            taken += usize::from(target == at && *value == next);
+            other |= target == at && *value != next;
+        }
+        walk_stmt_exprs(s, &mut |e| walk_expr(e, &mut |e| taken += usize::from(matches!(e, Expr::PostIncrement(v) if **v == *at))));
+    });
+    (!other).then_some(taken)
+}
+
 /// The loops of `body` that write an output, each behind one that takes two bars a pass
 /// with the last two averages trading places. A copy in the carried path costs as much
 /// as the wait it saves.
@@ -226,6 +263,15 @@ fn paired(body: &[Statement], avgs: &[Average], outputs: &[String]) -> Vec<State
             let mut writes = false;
             for_each_stmt(bar, &mut |s| writes |= matches!(s, Statement::Assign { target: Expr::ArrayAccess(n, _), .. } if outputs.contains(n)));
             if writes && bar.iter().any(|s| step(s).is_some()) {
+                assert_eq!(bars_taken(bar, at), Some(1), "a paired loop takes one bar a pass");
+                for s in bar.iter().filter(|s| step(s).is_none()) {
+                    assert!(avgs.iter().all(|a| !seeds(s, a) && !has_step(s, a)), "a paired loop steps an average unconditionally");
+                }
+                for a in avgs {
+                    let steps = bar.iter().filter(|s| step(s).is_some_and(|(b, _)| b == *a)).count();
+                    assert!(steps == 1 || steps == 0 && !reads(bar, &a.var), "a paired loop steps each average it reads, once");
+                }
+                for_each_stmt(bar, &mut |s| assert!(!matches!(s, Statement::Break | Statement::Continue), "a paired loop leaves no bar half taken"));
                 let mut two = Vec::new();
                 for first in [true, false] {
                     let mut names: HashMap<String, Expr> = HashMap::new();
@@ -267,7 +313,7 @@ fn weights(body: &[Statement], a: &Average, placed: &mut bool) -> Vec<Statement>
     let steps = |s: &Statement| {
         let mut hit = false;
         for_each_stmt(std::slice::from_ref(s), &mut |s| {
-            walk_stmt_exprs(s, &mut |e| walk_expr(e, &mut |e| hit |= name_of(e).is_some_and(|n| n == a.beta2())));
+            walk_stmt_exprs(s, &mut |e| walk_expr(e, &mut |e| hit |= name_of(e).is_some_and(|n| n == a.beta2() || n == a.back_k())));
         });
         hit
     };

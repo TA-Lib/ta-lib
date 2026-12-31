@@ -94,7 +94,7 @@ export class SumStream {
     ring_trailingIdx_inReal[ringPosL_trailingIdx] = real;
     const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
     this.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - this.ringCap_trailingIdx) >> 31);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return periodTotal;
   }
 

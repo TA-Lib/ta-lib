@@ -106,7 +106,7 @@ export class TsfStream {
       return +tsfUpdateEvent(this, real);
     }
     tsfStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

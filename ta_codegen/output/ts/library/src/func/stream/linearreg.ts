@@ -106,7 +106,7 @@ export class LinearregStream {
       return +linearregUpdateEvent(this, real);
     }
     linearregStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

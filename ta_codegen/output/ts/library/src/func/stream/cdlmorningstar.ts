@@ -127,12 +127,13 @@ export class CdlmorningstarStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, high: number, low: number, close: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+    if (left <= 0 || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return +cdlmorningstarUpdateEvent(this, open, high, low, close);
     }
     cdlmorningstarStepImpl(this, open, high, low, close);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outInteger;
   }
 

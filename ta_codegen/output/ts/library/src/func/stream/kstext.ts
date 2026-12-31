@@ -107,7 +107,7 @@ export class KstextStream {
       return kstextUpdateEvent(this, real, out);
     }
     kstextStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     if (out === undefined) {
       out = new KstextOut();
     }

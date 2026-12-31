@@ -43,8 +43,8 @@ is another.
 
 Correctness is verified against three baselines: the in-process C library, which
 `ta_regtest --codegen` and `--xlang-hash` diff every language server against
-(`ta_regtest_unfused` for TypeScript, over C that never fuses a multiply and an
-add, as TypeScript does not); the frozen releases in `ta_ref/`
+(TypeScript within 1e-10, as it never fuses a multiply and an add, and bit for bit
+by `ta_regtest_unfused`, over C that does not either); the frozen releases in `ta_ref/`
 (`scripts/build.py ref`); and the hardcoded `ta_regtest` expected values. `scripts/synth_gate.py` (nightly, and runnable locally)
 covers generator constructs no shipped indicator uses.
 

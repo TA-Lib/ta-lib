@@ -94,7 +94,7 @@ export class EmaStream {
     const newMA2 = emaBeta2 * this.backMA + newMA;
     this.backMA = this.cur_outReal;
     this.cur_outReal = newMA2;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return newMA2;
   }
 

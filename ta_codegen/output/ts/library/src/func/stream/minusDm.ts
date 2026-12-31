@@ -87,21 +87,20 @@ export class MinusDmStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(high) || !finite(low)) {
+    if (left <= 0 || !isNumber(high) || !isNumber(low)) {
       return +minusDmUpdateEvent(this, high, low);
     }
     const diffP = high - this.prevHigh;
     this.prevHigh = high;
     const diffM = this.prevLow - low;
     this.prevLow = low;
-    const minusDM1: number = diffM - diffP > 0.0 ? diffM : 0.0;
-    const tempReal = this.prevMinusDM * this.kept;
-    const prevMinusDM = tempReal + minusDM1;
-    const prevMinusDM_ = tempReal > prevMinusDM ? tempReal : prevMinusDM;
+    const minusDM1: number = diffM > diffP && diffM > 0.0 ? diffM : 0.0;
+    const prevMinusDM_ = this.prevMinusDM * this.kept + minusDM1;
     this.prevMinusDM = prevMinusDM_;
     this.cur_outReal = prevMinusDM_;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return prevMinusDM_;
   }
 
@@ -215,7 +214,7 @@ function minusDmStepImpl(sp: MinusDmStream, inHigh: number, inLow: number): void
     sp.prevHigh = inHigh;
     const diffM2 = sp.prevLow - inLow;
     sp.prevLow = inLow;
-    const minusDM1_3: number = diffM2 - diffP2 > 0.0 ? diffM2 : 0.0;
+    const minusDM1_3: number = diffM2 > diffP2 ? diffM2 : 0.0;
     const tempReal = sp.prevMinusDM * sp.kept;
     const prevMinusDM = tempReal + minusDM1_3;
     const prevMinusDM_ = tempReal > prevMinusDM ? tempReal : prevMinusDM;

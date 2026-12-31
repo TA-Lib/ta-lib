@@ -75,13 +75,14 @@ export class MarketfiStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, volume: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(high) || !finite(low) || !finite(volume)) {
+    if (left <= 0 || !isNumber(high) || !isNumber(low) || !isNumber(volume)) {
       return +marketfiUpdateEvent(this, high, low, volume);
     }
     const answer: number = volume !== 0.0 ? (high - low) / volume : 0.0;
     this.cur_outReal = answer;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return answer;
   }
 

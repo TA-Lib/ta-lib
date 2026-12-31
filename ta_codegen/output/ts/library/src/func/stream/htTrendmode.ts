@@ -204,7 +204,7 @@ export class HtTrendmodeStream {
       return +htTrendmodeUpdateEvent(this, real);
     }
     htTrendmodeStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outInteger;
   }
 

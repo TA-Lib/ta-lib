@@ -36,8 +36,6 @@ export class MinmaxStream {
   /** @internal */
   lowestIdx: number = 0;
   /** @internal */
-  i: number = 0;
-  /** @internal */
   today: number = 0;
   /** @internal */
   xMask: number = 0;
@@ -103,7 +101,7 @@ export class MinmaxStream {
       return minmaxUpdateEvent(this, real, out);
     }
     minmaxStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     if (out === undefined) {
       out = new MinmaxOut();
     }
@@ -230,7 +228,6 @@ export class MinmaxStream {
     c.trailingIdx = this.trailingIdx;
     c.highestIdx = this.highestIdx;
     c.lowestIdx = this.lowestIdx;
-    c.i = this.i;
     c.today = this.today;
     c.xMask = this.xMask;
     c.x_inReal = this.x_inReal.slice();
@@ -277,43 +274,51 @@ function minmaxUpdateEvent(sp: MinmaxStream, real: number, out?: MinmaxOut): Min
 }
 
 function minmaxStepImpl(sp: MinmaxStream, inReal: number): void {
-  sp.x_inReal[sp.today & sp.xMask] = inReal;
-  let tmpHigh = inReal;
-  let tmpLow = tmpHigh;
-  if (sp.highestIdx < sp.trailingIdx) {
-    sp.highestIdx = sp.trailingIdx;
-    sp.highest = sp.x_inReal[sp.highestIdx & sp.xMask];
-    sp.i = sp.highestIdx;
-    while (++sp.i <= sp.today) {
-      tmpHigh = sp.x_inReal[sp.i & sp.xMask];
-      if (tmpHigh > sp.highest) {
-        sp.highestIdx = sp.i;
-        sp.highest = tmpHigh;
+  const x_inReal = sp.x_inReal;
+  const today = sp.today;
+  const xMask = sp.xMask;
+  x_inReal[today & xMask] = inReal;
+  const trailingIdx = sp.trailingIdx;
+  if (sp.highestIdx < trailingIdx) {
+    const highest_ = x_inReal[trailingIdx & xMask];
+    let highest = highest_;
+    let highestIdx = trailingIdx;
+    let i = trailingIdx;
+    while (++i <= today) {
+      const tmpHigh = x_inReal[i & xMask];
+      if (tmpHigh > highest) {
+        highestIdx = i;
+        highest = tmpHigh;
       }
     }
-  } else if (tmpHigh >= sp.highest) {
-    sp.highestIdx = sp.today;
-    sp.highest = tmpHigh;
+    sp.highest = highest;
+    sp.highestIdx = highestIdx;
+  } else if (inReal >= sp.highest) {
+    sp.highestIdx = today;
+    sp.highest = inReal;
   }
-  if (sp.lowestIdx < sp.trailingIdx) {
-    sp.lowestIdx = sp.trailingIdx;
-    sp.lowest = sp.x_inReal[sp.lowestIdx & sp.xMask];
-    sp.i = sp.lowestIdx;
-    while (++sp.i <= sp.today) {
-      tmpLow = sp.x_inReal[sp.i & sp.xMask];
-      if (tmpLow < sp.lowest) {
-        sp.lowestIdx = sp.i;
-        sp.lowest = tmpLow;
+  if (sp.lowestIdx < trailingIdx) {
+    const lowest_ = x_inReal[trailingIdx & xMask];
+    let i_ = trailingIdx;
+    let lowest = lowest_;
+    let lowestIdx = trailingIdx;
+    while (++i_ <= today) {
+      const tmpLow = x_inReal[i_ & xMask];
+      if (tmpLow < lowest) {
+        lowestIdx = i_;
+        lowest = tmpLow;
       }
     }
-  } else if (tmpLow <= sp.lowest) {
-    sp.lowestIdx = sp.today;
-    sp.lowest = tmpLow;
+    sp.lowest = lowest;
+    sp.lowestIdx = lowestIdx;
+  } else if (inReal <= sp.lowest) {
+    sp.lowestIdx = today;
+    sp.lowest = inReal;
   }
   sp.cur_outMax = sp.highest;
   sp.cur_outMin = sp.lowest;
-  sp.trailingIdx += 1;
-  sp.today += 1;
+  sp.trailingIdx = trailingIdx + 1;
+  sp.today = today + 1;
 }
 
 function minmaxOpenImpl(
@@ -459,7 +464,6 @@ function minmaxOpenImpl(
   sp.trailingIdx = trailingIdx;
   sp.highestIdx = highestIdx;
   sp.lowestIdx = lowestIdx;
-  sp.i = i;
   sp.today = today;
   sp.xMask = physX - 1;
   sp.x_inReal = capX_inReal;

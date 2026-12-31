@@ -629,17 +629,22 @@ const FAST: &str = "Fast";
 /// Fewer bytes of bytecode in each `update` than the global's property.
 const FINITE: &str = "\nconst finite = Number.isFinite;\n";
 
-/// What sends `update` to `UpdateEvent`: the count, a sink that is no object, a
-/// bar that is not finite. `UpdateEvent` repeats each test, in order, to throw.
+/// `if (what sends update to UpdateEvent) {`: the count, a sink that is no object, a
+/// bar that is not finite. `UpdateEvent` repeats each test, in order, to throw. One test
+/// of the bars' sum would let `null` through: it adds as 0.
 fn leaving_test(em: &Em) -> String {
     let mut t = String::from("this.outRangeCount >= this.nextEvent");
     if has_out_class(em.func) {
         t.push_str(" || (out !== undefined && (typeof out !== 'object' || out === null))");
     }
-    for b in public_bar_names(em.func) {
-        let _ = write!(t, " || !finite({b})");
+    let bars = public_bar_names(em.func);
+    // Held where it is called again: 9 bytes fewer in an update of three prices, which is
+    // what V8 has left for the second of two in one caller.
+    let (held, test) = if bars.len() > 1 { ("    const isNumber = finite;\n", "isNumber") } else { ("", "finite") };
+    for b in bars {
+        let _ = write!(t, " || !{test}({b})");
     }
-    t
+    format!("{held}    if ({t}) {{\n")
 }
 
 /// The class of a function without a periodic event: `update` makes one test
@@ -678,7 +683,7 @@ fn emit_leaving_class(o: &mut String, em: &Em, fields: &[Field], tier: &Members,
     assert!(class[at..].starts_with(&checks), "{}: update opens with the checks it hands to the event", func.name);
     class.replace_range(
         at..at + checks.len(),
-        &format!("    if ({}) {{\n      return {plus}{base}UpdateEvent(this, {fwd_bars}{fwd_sink});\n    }}\n", leaving_test(em)),
+        &format!("{}      return {plus}{base}UpdateEvent(this, {fwd_bars}{fwd_sink});\n    }}\n", leaving_test(em)),
     );
     o.push_str(FINITE);
     o.push_str(&class);
@@ -773,7 +778,7 @@ fn ts_event_methods(
     let at = class.find(&head).expect("the handle's update");
     let end = class[at..].find("\n  }\n").expect("update's end") + at + "\n  }\n".len();
     let mut update = head.clone();
-    let _ = writeln!(update, "    if ({}) {{\n      return {plus}{base}UpdateEvent(this{sep}{fwd_bars}{fwd_sink});\n    }}", leaving_test(em));
+    let _ = writeln!(update, "{}      return {plus}{base}UpdateEvent(this{sep}{fwd_bars}{fwd_sink});\n    }}", leaving_test(em));
     let _ = writeln!(update, "    {base}StepImpl(this{sep}{fwd_bars});\n    this.outRangeCount++;");
     update.push_str(&tail("this", "    "));
     let _ = writeln!(update, "  }}");
@@ -1064,7 +1069,7 @@ fn emit_fed_step(o: &mut String, em: &Em, members: &Members) {
     } else if members.scheduled {
         // The cold way out first: after the step, V8 inlines the rebuild into the caller's loop.
         let _ = writeln!(o, "    const left = this.left;\n    if (left <= 0) {{\n      return +{base}UpdateEvent(this, {fwd_bars});\n    }}");
-        let _ = writeln!(o, "    {base}StepImpl(this, {fwd_bars});\n    this.left = (left - 1) | 0;");
+        let _ = writeln!(o, "    {base}StepImpl(this, {fwd_bars});\n    this.left = left - 1;");
     } else if let Some(arm) = &members.arm_step {
         o.push_str(arm);
     } else {
@@ -3392,10 +3397,21 @@ impl SharedWindow {
     }
 }
 
+/// STDDEV times 1, which is the root of the variance it steps: through its own step,
+/// BBANDS' `update` is a few bytes too long for V8 to inline, and allocates its result.
+fn is_plain_deviation(sub: &streaming::SubCallStep) -> bool {
+    sub.callee.eq_ignore_ascii_case("stddev") && matches!(sub.opt_args.last(), Some(Expr::Literal(v)) if v.to_bits() == 1.0_f64.to_bits())
+}
+
 /// A sub-stream's one value at the bar, by `call`'s method and arguments.
-fn emit_sub_value(o: &mut String, em: &Em, sub: usize, dst: &str, call: (&str, &str), pad: &str, shared: Option<&SharedWindow>) {
-    let (verb, args) = call;
-    let own = format!("sp.sub{sub}.{verb}({args})");
+fn emit_sub_value(o: &mut String, em: &Em, sub: (usize, &streaming::SubCallStep), call: (&str, &str), pad: &str, shared: Option<&SharedWindow>) {
+    let ((sub, call_step), (verb, args)) = (sub, call);
+    let dst = &call_step.dsts[0];
+    let own = if verb == "step" && is_plain_deviation(call_step) {
+        format!("Math.sqrt(sp.sub{sub}.sub0.step({args}))")
+    } else {
+        format!("sp.sub{sub}.{verb}({args})")
+    };
     let frame = verb == "peek";
     match shared {
         Some(w) if w.average == sub => w.emit_value(o, em, pad, &format!("cur_{dst}"), args, &own, frame),
@@ -3518,7 +3534,7 @@ fn emit_composed_step(
                 let arg_str = args.join(", ");
                 let verb = if frame { "peek" } else { step_verb(em, &callee_key, cp.sub_takes_bars(*sub_idx)) };
                 if sub.dsts.len() == 1 {
-                    emit_sub_value(o, em, *sub_idx, &sub.dsts[0], (verb, &arg_str), &pad, shared);
+                    emit_sub_value(o, em, (*sub_idx, sub), (verb, &arg_str), &pad, shared);
                 } else {
                     let sink_expr = callee_scratch(em, &callee_key, scratch);
                     let _ = writeln!(o, "{pad}{{");

@@ -91,7 +91,7 @@ export class Rocr100Stream {
     const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
     this.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - this.ringCap_trailingIdx) >> 31);
     this.cur_outReal = answer;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return answer;
   }
 

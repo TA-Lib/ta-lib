@@ -390,11 +390,11 @@ export function pvoImpl(
      */
     if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
       _eFast = inVolume[0];
-      _eFastHeld = _eFastBeta * _eFast;
-      _eFastBack = 0.0;
+      _eFastHeld = _eFastBetaBackK * _eFast;
+      _eFastBack = _eFast;
       _eSlow = inVolume[0];
-      _eSlowHeld = _eSlowBeta * _eSlow;
-      _eSlowBack = 0.0;
+      _eSlowHeld = _eSlowBetaBackK * _eSlow;
+      _eSlowBack = _eSlow;
       _eToday = 1;
       while (_eToday <= _eSlowStart) {
         _eX = inVolume[_eToday++];
@@ -415,8 +415,8 @@ export function pvoImpl(
         _eFast += inVolume[_eFastToday++];
       }
       _eFast = _eFast / optInFastPeriod;
-      _eFastHeld = _eFastBeta * _eFast;
-      _eFastBack = 0.0;
+      _eFastHeld = _eFastBetaBackK * _eFast;
+      _eFastBack = _eFast;
       while (_eFastToday <= _eSlowStart) {
         _eFastIn = inVolume[_eFastToday++];
         _eFastNew = _eFastHeld + _eFastBetaNowK * _eFastIn;
@@ -430,8 +430,8 @@ export function pvoImpl(
         _eSlow += inVolume[_eSlowToday++];
       }
       _eSlow = _eSlow / optInSlowPeriod;
-      _eSlowHeld = _eSlowBeta * _eSlow;
-      _eSlowBack = 0.0;
+      _eSlowHeld = _eSlowBetaBackK * _eSlow;
+      _eSlowBack = _eSlow;
       while (_eSlowToday <= _eSlowStart) {
         _eSlowIn = inVolume[_eSlowToday++];
         _eSlowNew = _eSlowHeld + _eSlowBetaNowK * _eSlowIn;

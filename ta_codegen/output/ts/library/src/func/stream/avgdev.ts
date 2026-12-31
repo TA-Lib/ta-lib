@@ -86,7 +86,7 @@ export class AvgdevStream {
       return +avgdevUpdateEvent(this, real);
     }
     avgdevStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

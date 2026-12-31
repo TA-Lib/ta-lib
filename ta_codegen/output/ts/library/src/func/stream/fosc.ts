@@ -106,7 +106,7 @@ export class FoscStream {
       return +foscUpdateEvent(this, real);
     }
     foscStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

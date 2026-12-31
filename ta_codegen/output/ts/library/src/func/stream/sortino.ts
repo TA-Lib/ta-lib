@@ -115,7 +115,7 @@ export class SortinoStream {
       return +sortinoUpdateEvent(this, real);
     }
     sortinoStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -300,9 +300,10 @@ function sortinoStepImpl(sp: SortinoStream, inReal: number): void {
     let windowPrevPrice = x_inReal[term];
     windowTotal = 0.0;
     windowDown = 0.0;
+    let j = sp.j;
     let windowAbs = 0.0;
-    for (sp.j = windowStart; sp.j <= i; sp.j += 1) {
-      price = x_inReal[sp.j & xMask];
+    for (j = windowStart; j <= i; j += 1) {
+      price = x_inReal[j & xMask];
       ret2 = 0.0;
       if (windowPrevPrice !== 0.0) {
         ret2 = (price - windowPrevPrice) / windowPrevPrice;
@@ -315,6 +316,7 @@ function sortinoStepImpl(sp: SortinoStream, inReal: number): void {
         windowDown += dev2 * dev2;
       }
     }
+    sp.j = j;
     sp.peakDown = windowDown;
     sp.peakAbs = windowAbs;
     price = x_inReal[windowStart & xMask];

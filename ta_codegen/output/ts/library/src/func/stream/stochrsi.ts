@@ -93,7 +93,7 @@ export class StochrsiStream {
       return stochrsiUpdateEvent(this, real, out);
     }
     stochrsiStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     if (out === undefined) {
       out = new StochrsiOut();
     }

@@ -86,8 +86,9 @@ export class EfiStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(close: number, volume: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(close) || !finite(volume)) {
+    if (left <= 0 || !isNumber(close) || !isNumber(volume)) {
       return +efiUpdateEvent(this, close, volume);
     }
     const tempReal = (close - this.prevClose) * volume;
@@ -99,7 +100,7 @@ export class EfiStream {
     const newMA2 = emaBeta2 * this.backMA + newMA;
     this.backMA = this.cur_outReal;
     this.cur_outReal = newMA2;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return newMA2;
   }
 

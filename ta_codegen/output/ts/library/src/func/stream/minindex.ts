@@ -30,8 +30,6 @@ export class MinindexStream {
   /** @internal */
   lowestIdx: number = 0;
   /** @internal */
-  i: number = 0;
-  /** @internal */
   today: number = 0;
   /** @internal */
   xMask: number = 0;
@@ -92,7 +90,7 @@ export class MinindexStream {
       return +minindexUpdateEvent(this, real);
     }
     minindexStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outInteger;
   }
 
@@ -160,7 +158,6 @@ export class MinindexStream {
     c.lowest = this.lowest;
     c.trailingIdx = this.trailingIdx;
     c.lowestIdx = this.lowestIdx;
-    c.i = this.i;
     c.today = this.today;
     c.xMask = this.xMask;
     c.x_inReal = this.x_inReal.slice();
@@ -185,26 +182,32 @@ function minindexUpdateEvent(sp: MinindexStream, real: number): number {
 }
 
 function minindexStepImpl(sp: MinindexStream, inReal: number): void {
-  sp.x_inReal[sp.today & sp.xMask] = inReal;
-  let tmp = inReal;
-  if (sp.lowestIdx < sp.trailingIdx) {
-    sp.lowestIdx = sp.trailingIdx;
-    sp.lowest = sp.x_inReal[sp.lowestIdx & sp.xMask];
-    sp.i = sp.lowestIdx;
-    while (++sp.i <= sp.today) {
-      tmp = sp.x_inReal[sp.i & sp.xMask];
-      if (tmp <= sp.lowest) {
-        sp.lowestIdx = sp.i;
-        sp.lowest = tmp;
+  const x_inReal = sp.x_inReal;
+  const today = sp.today;
+  const xMask = sp.xMask;
+  x_inReal[today & xMask] = inReal;
+  const trailingIdx = sp.trailingIdx;
+  if (sp.lowestIdx < trailingIdx) {
+    const lowest_ = x_inReal[trailingIdx & xMask];
+    let i = trailingIdx;
+    let lowest = lowest_;
+    let lowestIdx = trailingIdx;
+    while (++i <= today) {
+      const tmp = x_inReal[i & xMask];
+      if (tmp <= lowest) {
+        lowestIdx = i;
+        lowest = tmp;
       }
     }
-  } else if (tmp <= sp.lowest) {
-    sp.lowestIdx = sp.today;
-    sp.lowest = tmp;
+    sp.lowest = lowest;
+    sp.lowestIdx = lowestIdx;
+  } else if (inReal <= sp.lowest) {
+    sp.lowestIdx = today;
+    sp.lowest = inReal;
   }
   sp.cur_outInteger = sp.lowestIdx;
-  sp.trailingIdx += 1;
-  sp.today += 1;
+  sp.trailingIdx = trailingIdx + 1;
+  sp.today = today + 1;
 }
 
 function minindexOpenImpl(
@@ -307,7 +310,6 @@ function minindexOpenImpl(
   sp.lowest = lowest;
   sp.trailingIdx = trailingIdx;
   sp.lowestIdx = lowestIdx;
-  sp.i = i;
   sp.today = today;
   sp.xMask = physX - 1;
   sp.x_inReal = capX_inReal;

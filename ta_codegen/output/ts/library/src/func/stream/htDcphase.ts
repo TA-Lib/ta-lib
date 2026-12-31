@@ -184,7 +184,7 @@ export class HtDcphaseStream {
       return +htDcphaseUpdateEvent(this, real);
     }
     htDcphaseStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

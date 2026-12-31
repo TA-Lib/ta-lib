@@ -181,7 +181,7 @@ export class MamaStream {
       return mamaUpdateEvent(this, real, out);
     }
     mamaStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     if (out === undefined) {
       out = new MamaOut();
     }

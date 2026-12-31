@@ -102,7 +102,7 @@ export class UsfStream {
     this.hp1 = hp;
     const cur_outReal = real - hp;
     this.cur_outReal = cur_outReal;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return cur_outReal;
   }
 

@@ -40,8 +40,6 @@ export class StochStream {
   /** @internal */
   trailingIdx: number = 0;
   /** @internal */
-  i: number = 0;
-  /** @internal */
   today: number = 0;
   /** @internal */
   xMask: number = 0;
@@ -110,12 +108,13 @@ export class StochStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number, out?: StochOut): StochOut {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(high) || !finite(low) || !finite(close)) {
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return stochUpdateEvent(this, high, low, close, out);
     }
     stochStepImpl(this, high, low, close);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     if (out === undefined) {
       out = new StochOut();
     }
@@ -239,7 +238,6 @@ export class StochStream {
     c.lowestIdx = this.lowestIdx;
     c.highestIdx = this.highestIdx;
     c.trailingIdx = this.trailingIdx;
-    c.i = this.i;
     c.today = this.today;
     c.xMask = this.xMask;
     c.x_inHigh = this.x_inHigh.slice();
@@ -298,35 +296,37 @@ function stochStepImpl(sp: StochStream, inHigh: number, inLow: number, inClose: 
   x_inLow[term] = inLow;
   const trailingIdx = sp.trailingIdx;
   if (sp.lowestIdx < trailingIdx) {
-    sp.lowestIdx = trailingIdx;
-    const lowest = x_inLow[trailingIdx & xMask];
-    sp.lowest = lowest;
-    sp.i = trailingIdx;
-    while (++sp.i <= today) {
-      const i = sp.i;
+    const lowest_ = x_inLow[trailingIdx & xMask];
+    let i = trailingIdx;
+    let lowest = lowest_;
+    let lowestIdx = trailingIdx;
+    while (++i <= today) {
       const tmp = x_inLow[i & xMask];
-      if (tmp < sp.lowest) {
-        sp.lowestIdx = i;
-        sp.lowest = tmp;
+      if (tmp < lowest) {
+        lowestIdx = i;
+        lowest = tmp;
       }
     }
+    sp.lowest = lowest;
+    sp.lowestIdx = lowestIdx;
   } else if (inLow <= sp.lowest) {
     sp.lowestIdx = today;
     sp.lowest = inLow;
   }
   if (sp.highestIdx < trailingIdx) {
-    sp.highestIdx = trailingIdx;
-    const highest = x_inHigh[trailingIdx & xMask];
-    sp.highest = highest;
-    sp.i = trailingIdx;
-    while (++sp.i <= today) {
-      const i2 = sp.i;
-      const tmp2 = x_inHigh[i2 & xMask];
-      if (tmp2 > sp.highest) {
-        sp.highestIdx = i2;
-        sp.highest = tmp2;
+    const highest_ = x_inHigh[trailingIdx & xMask];
+    let highest = highest_;
+    let highestIdx = trailingIdx;
+    let i_ = trailingIdx;
+    while (++i_ <= today) {
+      const tmp2 = x_inHigh[i_ & xMask];
+      if (tmp2 > highest) {
+        highestIdx = i_;
+        highest = tmp2;
       }
     }
+    sp.highest = highest;
+    sp.highestIdx = highestIdx;
   } else if (inHigh >= sp.highest) {
     sp.highestIdx = today;
     sp.highest = inHigh;
@@ -597,7 +597,6 @@ function stochOpenImpl(
   sp.lowestIdx = lowestIdx;
   sp.highestIdx = highestIdx;
   sp.trailingIdx = trailingIdx;
-  sp.i = i;
   sp.today = today;
   sp.xMask = physX - 1;
   sp.x_inHigh = capX_inHigh;

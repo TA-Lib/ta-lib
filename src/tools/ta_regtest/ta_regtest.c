@@ -725,7 +725,7 @@ static ErrorNumber regtest_main( int argc, char **argv )
       int nbSvPipes = 0;
 #ifdef TA_REGTEST_UNFUSED
       /* The hand-written cases bound C's own accuracy, which counts on fma:
-       * ta_regtest runs them, with these servers. */
+       * ta_regtest runs them, with the TypeScript server. */
       const int groups = 0;
 #else
       const int groups = 1;

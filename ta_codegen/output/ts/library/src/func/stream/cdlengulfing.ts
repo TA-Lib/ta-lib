@@ -80,8 +80,9 @@ export class CdlengulfingStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, high: number, low: number, close: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+    if (left <= 0 || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return +cdlengulfingUpdateEvent(this, open, high, low, close);
     }
     const term: number = close >= open ? 1 : -1;
@@ -96,7 +97,7 @@ export class CdlengulfingStream {
     this.lag1_inOpen = open;
     this.lag1_inClose = close;
     this.cur_outInteger = answer;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return answer;
   }
 

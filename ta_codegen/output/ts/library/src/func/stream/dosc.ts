@@ -125,7 +125,7 @@ export class DoscStream {
       return +doscUpdateEvent(this, real);
     }
     doscStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

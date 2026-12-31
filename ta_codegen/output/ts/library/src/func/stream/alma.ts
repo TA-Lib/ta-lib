@@ -91,7 +91,7 @@ export class AlmaStream {
       return +almaUpdateEvent(this, real);
     }
     almaFastStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

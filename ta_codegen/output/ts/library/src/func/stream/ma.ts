@@ -101,35 +101,35 @@ export class MaStream {
     switch (this.arm) {
       case 0:
         this.cur_outReal = (this.sub as SmaStream).step(real);
-        this.left = (left - 1) | 0;
+        this.left = left - 1;
         break;
       case 2:
         this.cur_outReal = (this.sub as WmaStream).step(real);
-        this.left = (left - 1) | 0;
+        this.left = left - 1;
         break;
       case 4:
         this.cur_outReal = (this.sub as TemaStream).step(real);
-        this.left = (left - 1) | 0;
+        this.left = left - 1;
         break;
       case 5:
         this.cur_outReal = (this.sub as TrimaStream).step(real);
-        this.left = (left - 1) | 0;
+        this.left = left - 1;
         break;
       case 8:
         this.cur_outReal = (this.sub as T3Stream).step(real);
-        this.left = (left - 1) | 0;
+        this.left = left - 1;
         break;
       case 9:
         this.cur_outReal = (this.sub as HmaStream).step(real);
-        this.left = (left - 1) | 0;
+        this.left = left - 1;
         break;
       case 11:
         this.cur_outReal = (this.sub as RmaStream).step(real);
-        this.left = (left - 1) | 0;
+        this.left = left - 1;
         break;
       case 13:
         this.cur_outReal = (this.sub as AlmaStream).step(real);
-        this.left = (left - 1) | 0;
+        this.left = left - 1;
         break;
       default:
         this.cur_outReal = real;

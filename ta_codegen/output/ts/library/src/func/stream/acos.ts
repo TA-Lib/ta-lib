@@ -79,7 +79,7 @@ export class AcosStream {
     }
     const cur_outReal = Math.acos(real);
     this.cur_outReal = cur_outReal;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return cur_outReal;
   }
 

@@ -82,8 +82,9 @@ export class SiStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, high: number, low: number, close: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(open) || !finite(high) || !finite(low) || !finite(close)) {
+    if (left <= 0 || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return +siUpdateEvent(this, open, high, low, close);
     }
     const body = close - open;
@@ -106,7 +107,7 @@ export class SiStream {
     this.cur_outReal = swing;
     this.prevClose = close;
     this.prevBody = body;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return swing;
   }
 

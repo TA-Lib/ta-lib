@@ -95,12 +95,13 @@ export class ZigzagStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, out?: ZigzagOut): ZigzagOut {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(high) || !finite(low)) {
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
       return zigzagUpdateEvent(this, high, low, out);
     }
     zigzagStepImpl(this, high, low);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     if (out === undefined) {
       out = new ZigzagOut();
     }

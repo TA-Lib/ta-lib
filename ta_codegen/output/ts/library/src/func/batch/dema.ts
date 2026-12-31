@@ -170,8 +170,8 @@ export function demaImpl(
    */
   if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
     prevEMA1 = inReal[0];
-    prevEMA1Held = emaBeta * prevEMA1;
-    prevEMA1Back = 0.0;
+    prevEMA1Held = emaBetaBackK * prevEMA1;
+    prevEMA1Back = prevEMA1;
     today = 1;
     while (today <= startIdx - lookbackEMA) {
       prevEMA1In = inReal[today++];
@@ -182,8 +182,8 @@ export function demaImpl(
       prevEMA1 = prevEMA1New;
     }
     prevEMA2 = prevEMA1;
-    prevEMA2Held = emaBeta * prevEMA2;
-    prevEMA2Back = 0.0;
+    prevEMA2Held = emaBetaBackK * prevEMA2;
+    prevEMA2Back = prevEMA2;
   } else {
     /* Seed EMA1 with a simple average of the first
      * 'period' price bars.
@@ -195,8 +195,8 @@ export function demaImpl(
       tempReal += inReal[today++];
     }
     prevEMA1 = tempReal / optInTimePeriod;
-    prevEMA1Held = emaBeta * prevEMA1;
-    prevEMA1Back = 0.0;
+    prevEMA1Held = emaBetaBackK * prevEMA1;
+    prevEMA1Back = prevEMA1;
     /* Advance EMA1 alone through its unstable period, up to
      * the bar where EMA2 seeding begins.
      */
@@ -224,8 +224,8 @@ export function demaImpl(
       tempReal += prevEMA1;
     }
     prevEMA2 = tempReal / optInTimePeriod;
-    prevEMA2Held = emaBeta * prevEMA2;
-    prevEMA2Back = 0.0;
+    prevEMA2Held = emaBetaBackK * prevEMA2;
+    prevEMA2Back = prevEMA2;
   }
   /* Advance both EMA in lockstep through the unstable period
    * of EMA2, up to the first output bar.

@@ -83,7 +83,7 @@ export class CumsumStream {
     const total = this.total + real;
     this.total = total;
     this.cur_outReal = total;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return total;
   }
 

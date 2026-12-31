@@ -130,7 +130,7 @@ export class StcStream {
       return +stcUpdateEvent(this, real);
     }
     stcStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

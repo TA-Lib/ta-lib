@@ -105,7 +105,7 @@ export class BbandsStream {
       return bbandsUpdateEvent(this, real, out);
     }
     bbandsStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     if (out === undefined) {
       out = new BbandsOut();
     }
@@ -268,7 +268,7 @@ function bbandsStepImpl(sp: BbandsStream, inReal: number): void {
   const win = sub1.sub0;
   const tap = sp.tap;
   const cur_tempMA = tap !== null ? smaStepTape(tap, win.x_inReal, win.i, win.xMask, inReal) : sp.sub0.step(inReal);
-  let cur_outRealUpperBand = sub1.step(inReal);
+  let cur_outRealUpperBand = Math.sqrt(sub1.sub0.step(inReal));
   if (tap !== null && tap.left < 0) {
     bbandsWindowEvent(tap, win);
   }

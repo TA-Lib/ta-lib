@@ -122,7 +122,7 @@ export class RvolStream {
     ring_trailingIdx_inVolume[ringPosL_trailingIdx] = volume;
     const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
     this.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - this.ringCap_trailingIdx) >> 31);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return cur_outReal;
   }
 

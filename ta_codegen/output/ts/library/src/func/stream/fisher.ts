@@ -40,8 +40,6 @@ export class FisherStream {
   /** @internal */
   lowestIdx: number = 0;
   /** @internal */
-  i: number = 0;
-  /** @internal */
   today: number = 0;
   /** @internal */
   xMask: number = 0;
@@ -105,12 +103,13 @@ export class FisherStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, out?: FisherOut): FisherOut {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(high) || !finite(low)) {
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
       return fisherUpdateEvent(this, high, low, out);
     }
     fisherStepImpl(this, high, low);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     if (out === undefined) {
       out = new FisherOut();
     }
@@ -251,7 +250,6 @@ export class FisherStream {
     c.trailingIdx = this.trailingIdx;
     c.highestIdx = this.highestIdx;
     c.lowestIdx = this.lowestIdx;
-    c.i = this.i;
     c.today = this.today;
     c.xMask = this.xMask;
     c.x_inHigh = this.x_inHigh.slice();
@@ -310,50 +308,52 @@ function fisherStepImpl(sp: FisherStream, inHigh: number, inLow: number): void {
   const trailingIdx = sp.trailingIdx;
   let tempReal = 0;
   if (sp.highestIdx < trailingIdx) {
-    sp.highestIdx = trailingIdx;
     let tempHigh = x_inHigh[trailingIdx & xMask];
     let tempLow = x_inLow[trailingIdx & xMask];
-    sp.highest = (tempHigh + tempLow) / 2.0;
-    sp.i = trailingIdx;
-    while (++sp.i <= today) {
-      const i = sp.i;
+    let highest = (tempHigh + tempLow) / 2.0;
+    let highestIdx = trailingIdx;
+    let i = trailingIdx;
+    while (++i <= today) {
       tempHigh = x_inHigh[i & xMask];
       tempLow = x_inLow[i & xMask];
       tempReal = (tempHigh + tempLow) / 2.0;
-      if (tempReal > sp.highest) {
-        sp.highestIdx = i;
-        sp.highest = tempReal;
+      if (tempReal > highest) {
+        highestIdx = i;
+        highest = tempReal;
       }
     }
+    sp.highest = highest;
+    sp.highestIdx = highestIdx;
   } else if (price >= sp.highest) {
     sp.highestIdx = today;
     sp.highest = price;
   }
   if (sp.lowestIdx < trailingIdx) {
-    sp.lowestIdx = trailingIdx;
     let tempHigh = x_inHigh[trailingIdx & xMask];
     let tempLow = x_inLow[trailingIdx & xMask];
-    sp.lowest = (tempHigh + tempLow) / 2.0;
-    sp.i = trailingIdx;
-    while (++sp.i <= today) {
-      const i2 = sp.i;
-      tempHigh = x_inHigh[i2 & xMask];
-      tempLow = x_inLow[i2 & xMask];
+    let i_ = trailingIdx;
+    let lowest = (tempHigh + tempLow) / 2.0;
+    let lowestIdx = trailingIdx;
+    while (++i_ <= today) {
+      tempHigh = x_inHigh[i_ & xMask];
+      tempLow = x_inLow[i_ & xMask];
       tempReal = (tempHigh + tempLow) / 2.0;
-      if (tempReal < sp.lowest) {
-        sp.lowestIdx = i2;
-        sp.lowest = tempReal;
+      if (tempReal < lowest) {
+        lowestIdx = i_;
+        lowest = tempReal;
       }
     }
+    sp.lowest = lowest;
+    sp.lowestIdx = lowestIdx;
   } else if (price <= sp.lowest) {
     sp.lowestIdx = today;
     sp.lowest = price;
   }
-  const highest = sp.highest;
-  const lowest = sp.lowest;
-  const tempReal2 = highest - lowest;
+  const highest2 = sp.highest;
+  const lowest2 = sp.lowest;
+  const tempReal2 = highest2 - lowest2;
   const abs = Math.abs;
-  const ratio: number = !(abs(tempReal2) <= 0.00000000000001 * (abs(highest) + abs(lowest))) ? (price - lowest) / tempReal2 : 0.5;
+  const ratio: number = !(abs(tempReal2) <= 0.00000000000001 * (abs(highest2) + abs(lowest2))) ? (price - lowest2) / tempReal2 : 0.5;
   const smoothed = 0.33 * 2.0 * (ratio - 0.5) + 0.67 * sp.smoothed;
   sp.smoothed = smoothed;
   if (smoothed > 0.99) {
@@ -565,7 +565,6 @@ function fisherOpenImpl(
   sp.trailingIdx = trailingIdx;
   sp.highestIdx = highestIdx;
   sp.lowestIdx = lowestIdx;
-  sp.i = i;
   sp.today = today;
   sp.xMask = physX - 1;
   sp.x_inHigh = capX_inHigh;

@@ -86,7 +86,7 @@ export class UlcerStream {
       return +ulcerUpdateEvent(this, real);
     }
     ulcerStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

@@ -100,8 +100,9 @@ export class QstickStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, close: number): number {
+    const isNumber = finite;
     const left = this.left;
-    if (left <= 0 || !finite(open) || !finite(close)) {
+    if (left <= 0 || !isNumber(open) || !isNumber(close)) {
       return +qstickUpdateEvent(this, open, close);
     }
     const body = close - open;
@@ -114,7 +115,7 @@ export class QstickStream {
     ring_trailingIdx_derived[ringPosL_trailingIdx] = body;
     const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
     this.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - this.ringCap_trailingIdx) >> 31);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return cur_outReal;
   }
 

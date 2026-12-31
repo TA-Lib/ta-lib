@@ -96,7 +96,7 @@ export class CmouStream {
       return +cmouUpdateEvent(this, real);
     }
     cmouStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 

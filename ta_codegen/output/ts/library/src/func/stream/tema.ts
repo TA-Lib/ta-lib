@@ -129,7 +129,7 @@ export class TemaStream {
     this.prevEMA3 = prevEMA3New2;
     const cur_outReal = this.weight3 * prevEMA3New2 + (this.weight1 * prevEMA1New2 - this.weight2 * prevEMA2New2);
     this.cur_outReal = cur_outReal;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return cur_outReal;
   }
 

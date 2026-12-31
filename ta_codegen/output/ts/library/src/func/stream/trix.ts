@@ -122,7 +122,7 @@ export class TrixStream {
     this.prevEMA3 = prevEMA3New2;
     const answer: number = tempReal !== 0.0 ? (prevEMA3New2 / tempReal - 1.0) * 100.0 : 0.0;
     this.cur_outReal = answer;
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return answer;
   }
 

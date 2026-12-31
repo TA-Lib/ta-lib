@@ -44,8 +44,6 @@ export class ZscoreStream {
   /** @internal */
   j: number = 0;
   /** @internal */
-  windowStart: number = 0;
-  /** @internal */
   i: number = 0;
   /** @internal */
   xMask: number = 0;
@@ -106,7 +104,7 @@ export class ZscoreStream {
       return +zscoreUpdateEvent(this, real);
     }
     zscoreStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -200,7 +198,6 @@ export class ZscoreStream {
     c.nbInitialElementNeeded = this.nbInitialElementNeeded;
     c.barsSinceReseed = this.barsSinceReseed;
     c.j = this.j;
-    c.windowStart = this.windowStart;
     c.i = this.i;
     c.xMask = this.xMask;
     c.x_inReal = this.x_inReal.slice();
@@ -225,99 +222,83 @@ function zscoreUpdateEvent(sp: ZscoreStream, real: number): number {
 }
 
 function zscoreStepImpl(sp: ZscoreStream, inReal: number): void {
-  sp.x_inReal[sp.i & sp.xMask] = inReal;
-  /* Add the incoming value, measured against the shift. */
-  let x = inReal;
-  let tempReal = x - sp.shift;
-  sp.periodTotal1 += tempReal;
-  tempReal *= tempReal;
-  sp.periodTotal2 += tempReal;
-  sp.peakTotal2 = (sp.periodTotal2 > sp.peakTotal2) ? sp.periodTotal2 : sp.peakTotal2;
-  let meanValue1 = sp.periodTotal1 * sp.invPeriod;
-  let variance = sp.periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
-  /* Form the numerator from the shifted value, as the sums are: x minus
-   * a rounded mean loses the digits a low-spread series has, and dividing
-   * by a small deviation turns that loss into the result's relative error.
-   */
-  let numer = x - sp.shift - meanValue1;
-  /* Remove the trailing value (prepares the next window). */
-  tempReal = sp.x_inReal[sp.trailingIdx & sp.xMask] - sp.shift;
-  sp.periodTotal1 -= tempReal;
-  tempReal *= tempReal;
-  sp.periodTotal2 -= tempReal;
-  sp.trailingIdx += 1;
-  /* Rebuild with a fresh two-pass when the variance has shrunk below 1e-6
-   * of the LARGEST mean squared deviation held since the last rebuild, or at
-   * least every 32 windows. Measure against that peak, not the current sum:
-   * the rounding the running sums carry scales with the peak, so once a
-   * series settles back near the shift, or an outlier leaves the window,
-   * the current sum holds nothing but that rounding. The collapse is seen
-   * on the first bar whose sums carry it, and the rebuild recomputes that
-   * bar.
-   */
-  sp.barsSinceReseed -= 1;
-  if (variance < 1e-6 * (sp.peakTotal2 * sp.invPeriod) || sp.barsSinceReseed <= 0) {
-    sp.barsSinceReseed = ((32 * sp.optInTimePeriod) | 0);
-    sp.windowStart = sp.i - sp.nbInitialElementNeeded;
-    tempReal = 0.0;
-    for (sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1) {
-      tempReal += sp.x_inReal[sp.j & sp.xMask];
+  const x_inReal = sp.x_inReal;
+  const i = sp.i;
+  const xMask = sp.xMask;
+  x_inReal[i & xMask] = inReal;
+  const tempReal = inReal - sp.shift;
+  const periodTotal1__ = sp.periodTotal1 + tempReal;
+  const periodTotal2__ = sp.periodTotal2 + tempReal * tempReal;
+  const peakTotal2 = periodTotal2__ > sp.peakTotal2 ? periodTotal2__ : sp.peakTotal2;
+  sp.peakTotal2 = peakTotal2;
+  const invPeriod = sp.invPeriod;
+  let meanValue1 = periodTotal1__ * invPeriod;
+  let variance = periodTotal2__ * invPeriod - meanValue1 * meanValue1;
+  let numer = tempReal - meanValue1;
+  const trailingIdx = sp.trailingIdx;
+  const tempReal2 = x_inReal[trailingIdx & xMask] - sp.shift;
+  sp.periodTotal1 = periodTotal1__ - tempReal2;
+  let tempReal3 = tempReal2 * tempReal2;
+  sp.periodTotal2 = periodTotal2__ - tempReal3;
+  sp.trailingIdx = trailingIdx + 1;
+  const barsSinceReseed = sp.barsSinceReseed - 1;
+  sp.barsSinceReseed = barsSinceReseed;
+  if (variance < 1e-6 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0) {
+    sp.barsSinceReseed = (32 * sp.optInTimePeriod) | 0;
+    const windowStart = i - sp.nbInitialElementNeeded;
+    tempReal3 = 0.0;
+    let j = sp.j;
+    for (j = windowStart; j <= i; j += 1) {
+      tempReal3 += x_inReal[j & xMask];
     }
-    sp.shift = tempReal * sp.invPeriod;
-    sp.periodTotal1 = 0.0;
-    sp.periodTotal2 = 0.0;
-    for (sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1) {
-      tempReal = sp.x_inReal[sp.j & sp.xMask] - sp.shift;
-      sp.periodTotal1 += tempReal;
-      tempReal *= tempReal;
-      sp.periodTotal2 += tempReal;
+    const shift = tempReal3 * invPeriod;
+    sp.shift = shift;
+    let j_ = j;
+    let periodTotal1 = 0.0;
+    let periodTotal2 = 0.0;
+    for (j_ = windowStart; j_ <= i; j_ += 1) {
+      tempReal3 = x_inReal[j_ & xMask] - shift;
+      periodTotal1 += tempReal3;
+      tempReal3 *= tempReal3;
+      periodTotal2 += tempReal3;
     }
-    meanValue1 = sp.periodTotal1 * sp.invPeriod;
-    variance = sp.periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
-    /* A window flat to within the rounding of its own mean leaves the
-     * variance at that rounding, which would fire the trigger again on
-     * every bar. Anchored on one of its own values it cannot: the variance
-     * is then at least 1/(2n) of the mean square it is extracted from.
-     */
-    if (variance < 1e-6 * (sp.periodTotal2 * sp.invPeriod)) {
+    sp.j = j_;
+    sp.periodTotal1 = periodTotal1;
+    sp.periodTotal2 = periodTotal2;
+    meanValue1 = periodTotal1 * invPeriod;
+    const term = periodTotal2 * invPeriod;
+    variance = term - meanValue1 * meanValue1;
+    if (variance < 1e-6 * term) {
       sp.shift = inReal;
-      sp.periodTotal1 = 0.0;
-      sp.periodTotal2 = 0.0;
-      for (sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1) {
-        tempReal = sp.x_inReal[sp.j & sp.xMask] - sp.shift;
-        sp.periodTotal1 += tempReal;
-        tempReal *= tempReal;
-        sp.periodTotal2 += tempReal;
+      let j__ = j_;
+      let periodTotal1_ = 0.0;
+      let periodTotal2_ = 0.0;
+      for (j__ = windowStart; j__ <= i; j__ += 1) {
+        tempReal3 = x_inReal[j__ & xMask] - inReal;
+        periodTotal1_ += tempReal3;
+        tempReal3 *= tempReal3;
+        periodTotal2_ += tempReal3;
       }
-      meanValue1 = sp.periodTotal1 * sp.invPeriod;
-      variance = sp.periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+      sp.j = j__;
+      sp.periodTotal1 = periodTotal1_;
+      sp.periodTotal2 = periodTotal2_;
+      meanValue1 = periodTotal1_ * invPeriod;
+      variance = periodTotal2_ * invPeriod - meanValue1 * meanValue1;
     }
-    /* Before the re-remove below: the peak must hold the whole window. */
-    sp.peakTotal2 = sp.periodTotal2;
-    /* After the re-anchor a window with any spread sits orders above this
-     * floor, so it catches only a variance that rounding left at or below
-     * 0. That keeps the variance non-negative, so the square root below
-     * needs no guard (#243). A negative variance always gets here: the
-     * peak is never negative, so the trigger fires on it.
-     */
-    if (variance < 1e-12 * (sp.periodTotal2 * sp.invPeriod)) {
+    const periodTotal2_2 = sp.periodTotal2;
+    sp.peakTotal2 = periodTotal2_2;
+    if (variance < 1e-12 * (periodTotal2_2 * invPeriod)) {
       variance = 0.0;
     }
-    numer = x - sp.shift - meanValue1;
-    /* Re-remove the trailing value under the new shift so the carried state
-     * matches the non-reseed path.
-     */
-    tempReal = sp.x_inReal[sp.windowStart & sp.xMask] - sp.shift;
-    sp.periodTotal1 -= tempReal;
-    tempReal *= tempReal;
-    sp.periodTotal2 -= tempReal;
+    numer = inReal - sp.shift - meanValue1;
+    tempReal3 = x_inReal[windowStart & xMask] - sp.shift;
+    sp.periodTotal1 = sp.periodTotal1 - tempReal3;
+    tempReal3 *= tempReal3;
+    sp.periodTotal2 = periodTotal2_2 - tempReal3;
   }
-  /* Test the computed variance exactly, never against an epsilon band: an
-   * absolute band zeroes the windows of a low-priced or low-spread series
-   * that fall below it.
-   */
-  sp.cur_outReal = (variance === 0.0) ? 0.0 : numer / Math.sqrt(variance);
-  sp.i += 1;
+  const cur_outReal: number = variance === 0.0 ? 0.0 : numer / Math.sqrt(variance);
+  sp.cur_outReal = cur_outReal;
+  sp.i = i + 1;
 }
 
 function zscoreOpenImpl(
@@ -518,7 +499,6 @@ function zscoreOpenImpl(
   sp.nbInitialElementNeeded = nbInitialElementNeeded;
   sp.barsSinceReseed = barsSinceReseed;
   sp.j = j;
-  sp.windowStart = windowStart;
   sp.i = i;
   sp.xMask = physX - 1;
   sp.x_inReal = capX_inReal;
@@ -812,7 +792,6 @@ function zscoreOpenSinkFrame(
   sp.nbInitialElementNeeded = nbInitialElementNeeded;
   sp.barsSinceReseed = barsSinceReseed;
   sp.j = j;
-  sp.windowStart = windowStart;
   sp.i = i;
   sp.xMask = physX - 1;
   sp.x_inReal = capX_inReal;

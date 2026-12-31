@@ -111,7 +111,7 @@ export class SharpeStream {
       return +sharpeUpdateEvent(this, real);
     }
     sharpeStepImpl(this, real);
-    this.left = (left - 1) | 0;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -275,13 +275,13 @@ function sharpeStepImpl(sp: SharpeStream, inReal: number): void {
   }
   sp.prevPrice = inReal;
   const dev = ret - sp.shift;
-  const periodTotal1 = sp.periodTotal1 + dev;
-  const periodTotal2 = sp.periodTotal2 + dev * dev;
-  const peakTotal2 = periodTotal2 > sp.peakTotal2 ? periodTotal2 : sp.peakTotal2;
+  const periodTotal1__ = sp.periodTotal1 + dev;
+  const periodTotal2__ = sp.periodTotal2 + dev * dev;
+  const peakTotal2 = periodTotal2__ > sp.peakTotal2 ? periodTotal2__ : sp.peakTotal2;
   sp.peakTotal2 = peakTotal2;
   const invPeriod = sp.invPeriod;
-  let meanDev = periodTotal1 * invPeriod;
-  let moment2 = periodTotal2 - meanDev * periodTotal1;
+  let meanDev = periodTotal1__ * invPeriod;
+  let moment2 = periodTotal2__ - meanDev * periodTotal1__;
   const trailingIdx = sp.trailingIdx;
   const trailingPrevPrice = x_inReal[trailingIdx & xMask];
   const trailingIdx2 = trailingIdx + 1;
@@ -292,8 +292,8 @@ function sharpeStepImpl(sp: SharpeStream, inReal: number): void {
     ret2 = (price - trailingPrevPrice) / trailingPrevPrice;
   }
   let dev2 = ret2 - sp.shift;
-  sp.periodTotal1 = periodTotal1 - dev2;
-  sp.periodTotal2 = periodTotal2 - dev2 * dev2;
+  sp.periodTotal1 = periodTotal1__ - dev2;
+  sp.periodTotal2 = periodTotal2__ - dev2 * dev2;
   const barsSinceReseed = sp.barsSinceReseed - 1;
   sp.barsSinceReseed = barsSinceReseed;
   if (moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0) {
@@ -302,8 +302,9 @@ function sharpeStepImpl(sp: SharpeStream, inReal: number): void {
     const term = (windowStart - 1) & xMask;
     let windowPrevPrice = x_inReal[term];
     dev2 = 0.0;
-    for (sp.j = windowStart; sp.j <= i; sp.j += 1) {
-      price = x_inReal[sp.j & xMask];
+    let j = sp.j;
+    for (j = windowStart; j <= i; j += 1) {
+      price = x_inReal[j & xMask];
       ret2 = 0.0;
       if (windowPrevPrice !== 0.0) {
         ret2 = (price - windowPrevPrice) / windowPrevPrice;
@@ -314,45 +315,50 @@ function sharpeStepImpl(sp: SharpeStream, inReal: number): void {
     const shift = dev2 * invPeriod;
     sp.shift = shift;
     windowPrevPrice = x_inReal[term];
-    sp.periodTotal1 = 0.0;
-    sp.periodTotal2 = 0.0;
-    for (sp.j = windowStart; sp.j <= i; sp.j += 1) {
-      price = x_inReal[sp.j & xMask];
+    let j_ = j;
+    let periodTotal1 = 0.0;
+    let periodTotal2 = 0.0;
+    for (j_ = windowStart; j_ <= i; j_ += 1) {
+      price = x_inReal[j_ & xMask];
       ret2 = 0.0;
       if (windowPrevPrice !== 0.0) {
         ret2 = (price - windowPrevPrice) / windowPrevPrice;
       }
       windowPrevPrice = price;
       dev2 = ret2 - shift;
-      sp.periodTotal1 = sp.periodTotal1 + dev2;
-      sp.periodTotal2 = sp.periodTotal2 + dev2 * dev2;
+      periodTotal1 += dev2;
+      periodTotal2 += dev2 * dev2;
     }
-    const periodTotal1_2 = sp.periodTotal1;
-    meanDev = periodTotal1_2 * invPeriod;
-    const periodTotal2_2 = sp.periodTotal2;
-    moment2 = periodTotal2_2 - meanDev * periodTotal1_2;
-    if (moment2 < 1e-6 * periodTotal2_2) {
+    sp.j = j_;
+    sp.periodTotal1 = periodTotal1;
+    sp.periodTotal2 = periodTotal2;
+    meanDev = periodTotal1 * invPeriod;
+    moment2 = periodTotal2 - meanDev * periodTotal1;
+    if (moment2 < 1e-6 * periodTotal2) {
       sp.shift = ret2;
       windowPrevPrice = x_inReal[term];
-      sp.periodTotal1 = 0.0;
-      sp.periodTotal2 = 0.0;
-      for (sp.j = windowStart; sp.j <= i; sp.j += 1) {
-        price = x_inReal[sp.j & xMask];
+      let j__ = j_;
+      let periodTotal1_ = 0.0;
+      let periodTotal2_ = 0.0;
+      for (j__ = windowStart; j__ <= i; j__ += 1) {
+        price = x_inReal[j__ & xMask];
         ret2 = 0.0;
         if (windowPrevPrice !== 0.0) {
           ret2 = (price - windowPrevPrice) / windowPrevPrice;
         }
         windowPrevPrice = price;
         dev2 = ret2 - sp.shift;
-        sp.periodTotal1 = sp.periodTotal1 + dev2;
-        sp.periodTotal2 = sp.periodTotal2 + dev2 * dev2;
+        periodTotal1_ += dev2;
+        periodTotal2_ += dev2 * dev2;
       }
-      const periodTotal1_3 = sp.periodTotal1;
-      meanDev = periodTotal1_3 * invPeriod;
-      moment2 = sp.periodTotal2 - meanDev * periodTotal1_3;
+      sp.j = j__;
+      sp.periodTotal1 = periodTotal1_;
+      sp.periodTotal2 = periodTotal2_;
+      meanDev = periodTotal1_ * invPeriod;
+      moment2 = periodTotal2_ - meanDev * periodTotal1_;
     }
-    const periodTotal2_3 = sp.periodTotal2;
-    sp.peakTotal2 = periodTotal2_3;
+    const periodTotal2_2 = sp.periodTotal2;
+    sp.peakTotal2 = periodTotal2_2;
     price = x_inReal[windowStart & xMask];
     ret2 = 0.0;
     if (x_inReal[term] !== 0.0) {
@@ -360,7 +366,7 @@ function sharpeStepImpl(sp: SharpeStream, inReal: number): void {
     }
     dev2 = ret2 - sp.shift;
     sp.periodTotal1 = sp.periodTotal1 - dev2;
-    sp.periodTotal2 = periodTotal2_3 - dev2 * dev2;
+    sp.periodTotal2 = periodTotal2_2 - dev2 * dev2;
   }
   sp.cur_outReal = sp.sqrtAnnual * ((sp.shift + meanDev - sp.optInRiskFreeRate) / Math.sqrt(moment2 / (sp.dPeriod - 1.0)));
   sp.i = i + 1;
