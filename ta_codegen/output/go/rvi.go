@@ -260,13 +260,8 @@ func (c *Core) rviImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 			}
 			sigma = math.Sqrt(variance)
 			delta = _r11[_k10] - _r13[_k10]
-			upValue = 0.0
-			dnValue = 0.0
-			if delta > 0.0 {
-				upValue = sigma
-			} else if delta < 0.0 {
-				dnValue = sigma
-			}
+			upValue = selF(delta > 0.0, sigma, 0.0)
+			dnValue = selF(delta < 0.0, sigma, 0.0)
 			prevUp = math.FMA(wBeta, prevUp, float64(wAlpha*upValue))
 			prevDn = math.FMA(wBeta, prevDn, float64(wAlpha*dnValue))
 		}
@@ -342,13 +337,8 @@ func (c *Core) rviImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 			}
 			sigma = math.Sqrt(variance)
 			delta = _r18[_k17] - _r20[_k17]
-			upValue = 0.0
-			dnValue = 0.0
-			if delta > 0.0 {
-				upValue = sigma
-			} else if delta < 0.0 {
-				dnValue = sigma
-			}
+			upValue = selF(delta > 0.0, sigma, 0.0)
+			dnValue = selF(delta < 0.0, sigma, 0.0)
 			prevUp = math.FMA(wBeta, prevUp, float64(wAlpha*upValue))
 			prevDn = math.FMA(wBeta, prevDn, float64(wAlpha*dnValue))
 			total = prevUp + prevDn
@@ -637,13 +627,8 @@ func (sp *RVIStream) Update(inReal float64) (float64, error) {
 	}
 	sigma = math.Sqrt(variance)
 	delta = sp.x_inReal[sp.today&sp.xMask] - sp.x_inReal[(sp.today-1)&sp.xMask]
-	upValue = 0.0
-	dnValue = 0.0
-	if delta > 0.0 {
-		upValue = sigma
-	} else if delta < 0.0 {
-		dnValue = sigma
-	}
+	upValue = selF(delta > 0.0, sigma, 0.0)
+	dnValue = selF(delta < 0.0, sigma, 0.0)
 	sp.prevUp = math.FMA(sp.wBeta, sp.prevUp, float64(sp.wAlpha*upValue))
 	sp.prevDn = math.FMA(sp.wBeta, sp.prevDn, float64(sp.wAlpha*dnValue))
 	total = sp.prevUp + sp.prevDn
@@ -788,13 +773,8 @@ func (sp *RVIStream) Peek(inReal float64) (float64, error) {
 		_T5 = pkVal0
 	}
 	delta = pkVal0 - _T5
-	upValue = 0.0
-	dnValue = 0.0
-	if delta > 0.0 {
-		upValue = sigma
-	} else if delta < 0.0 {
-		dnValue = sigma
-	}
+	upValue = selF(delta > 0.0, sigma, 0.0)
+	dnValue = selF(delta < 0.0, sigma, 0.0)
 	prevUp = math.FMA(sp.wBeta, prevUp, float64(sp.wAlpha*upValue))
 	prevDn = math.FMA(sp.wBeta, prevDn, float64(sp.wAlpha*dnValue))
 	total = prevUp + prevDn
@@ -1034,13 +1014,8 @@ func (c *Core) rviOpenImpl(sp *RVIStream, inReal []float64, startIdx, optInTimeP
 		}
 		sigma = math.Sqrt(variance)
 		delta = inReal[today] - inReal[today-1]
-		upValue = 0.0
-		dnValue = 0.0
-		if delta > 0.0 {
-			upValue = sigma
-		} else if delta < 0.0 {
-			dnValue = sigma
-		}
+		upValue = selF(delta > 0.0, sigma, 0.0)
+		dnValue = selF(delta < 0.0, sigma, 0.0)
 		prevUp = math.FMA(wBeta, prevUp, float64(wAlpha*upValue))
 		prevDn = math.FMA(wBeta, prevDn, float64(wAlpha*dnValue))
 		today += 1
@@ -1111,13 +1086,8 @@ func (c *Core) rviOpenImpl(sp *RVIStream, inReal []float64, startIdx, optInTimeP
 		}
 		sigma = math.Sqrt(variance)
 		delta = inReal[today] - inReal[today-1]
-		upValue = 0.0
-		dnValue = 0.0
-		if delta > 0.0 {
-			upValue = sigma
-		} else if delta < 0.0 {
-			dnValue = sigma
-		}
+		upValue = selF(delta > 0.0, sigma, 0.0)
+		dnValue = selF(delta < 0.0, sigma, 0.0)
 		prevUp = math.FMA(wBeta, prevUp, float64(wAlpha*upValue))
 		prevDn = math.FMA(wBeta, prevDn, float64(wAlpha*dnValue))
 		total = prevUp + prevDn

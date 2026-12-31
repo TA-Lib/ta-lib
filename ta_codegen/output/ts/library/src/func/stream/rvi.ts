@@ -182,17 +182,10 @@ export class RviStream {
     const sigma = Math.sqrt(variance);
     const term5 = (today - 1) & xMask;
     const delta = real - (term5 !== pkSlot0 ? sp.x_inReal[term5] : real);
-    let upValue = 0.0;
-    let dnValue = 0.0;
-    if (delta > 0.0) {
-      upValue = sigma;
-    } else if (delta < 0.0) {
-      dnValue = sigma;
-    }
     const wAlpha = sp.wAlpha;
     const wBeta = sp.wBeta;
-    const prevUp = fma(wBeta, sp.prevUp, wAlpha * upValue);
-    const total = prevUp + fma(wBeta, sp.prevDn, wAlpha * dnValue);
+    const prevUp = fma(wBeta, sp.prevUp, wAlpha * (delta > 0.0 ? sigma : 0.0));
+    const total = prevUp + fma(wBeta, sp.prevDn, wAlpha * (delta < 0.0 ? sigma : 0.0));
     return total === 0.0 ? 50.0 : 100.0 * (prevUp / total);
   }
 
@@ -299,13 +292,8 @@ function rviStepImpl(sp: RviStream, inReal: number): void {
   }
   sigma = Math.sqrt(variance);
   delta = sp.x_inReal[sp.today & sp.xMask] - sp.x_inReal[(sp.today - 1) & sp.xMask];
-  upValue = 0.0;
-  dnValue = 0.0;
-  if (delta > 0.0) {
-    upValue = sigma;
-  } else if (delta < 0.0) {
-    dnValue = sigma;
-  }
+  upValue = (delta > 0.0) ? sigma : 0.0;
+  dnValue = (delta < 0.0) ? sigma : 0.0;
   sp.prevUp = fma(sp.wBeta, sp.prevUp, sp.wAlpha * upValue);
   sp.prevDn = fma(sp.wBeta, sp.prevDn, sp.wAlpha * dnValue);
   total = sp.prevUp + sp.prevDn;
@@ -541,13 +529,8 @@ function rviOpenImpl(
     }
     sigma = Math.sqrt(variance);
     delta = inReal[today] - inReal[today - 1];
-    upValue = 0.0;
-    dnValue = 0.0;
-    if (delta > 0.0) {
-      upValue = sigma;
-    } else if (delta < 0.0) {
-      dnValue = sigma;
-    }
+    upValue = (delta > 0.0) ? sigma : 0.0;
+    dnValue = (delta < 0.0) ? sigma : 0.0;
     {
       const _a: number = wBeta, _b: number = prevUp, _c: number = wAlpha * upValue;
       const _p = _a * _b;
@@ -645,13 +628,8 @@ function rviOpenImpl(
     }
     sigma = Math.sqrt(variance);
     delta = inReal[today] - inReal[today - 1];
-    upValue = 0.0;
-    dnValue = 0.0;
-    if (delta > 0.0) {
-      upValue = sigma;
-    } else if (delta < 0.0) {
-      dnValue = sigma;
-    }
+    upValue = (delta > 0.0) ? sigma : 0.0;
+    dnValue = (delta < 0.0) ? sigma : 0.0;
     {
       const _a: number = wBeta, _b: number = prevUp, _c: number = wAlpha * upValue;
       const _p = _a * _b;

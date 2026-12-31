@@ -14,6 +14,7 @@
  *  -------------------------------------------------------------------
  *  090526 MF,CC  First version (issue #366).
  *  092226 MF,CC  #434 the three variance steps follow var.c.
+ *  123126 MF,CC  No branch on the direction of the change.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -250,13 +251,8 @@ export function rviImpl(
     }
     sigma = Math.sqrt(variance);
     delta = inReal[today] - inReal[today - 1];
-    upValue = 0.0;
-    dnValue = 0.0;
-    if (delta > 0.0) {
-      upValue = sigma;
-    } else if (delta < 0.0) {
-      dnValue = sigma;
-    }
+    upValue = (delta > 0.0) ? sigma : 0.0;
+    dnValue = (delta < 0.0) ? sigma : 0.0;
     {
       const _a: number = wBeta, _b: number = prevUp, _c: number = wAlpha * upValue;
       const _p = _a * _b;
@@ -354,13 +350,8 @@ export function rviImpl(
     }
     sigma = Math.sqrt(variance);
     delta = inReal[today] - inReal[today - 1];
-    upValue = 0.0;
-    dnValue = 0.0;
-    if (delta > 0.0) {
-      upValue = sigma;
-    } else if (delta < 0.0) {
-      dnValue = sigma;
-    }
+    upValue = (delta > 0.0) ? sigma : 0.0;
+    dnValue = (delta < 0.0) ? sigma : 0.0;
     {
       const _a: number = wBeta, _b: number = prevUp, _c: number = wAlpha * upValue;
       const _p = _a * _b;

@@ -217467,6 +217467,7 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  090526 MF,CC  First version (issue #366).
  *  092226 MF,CC  #434 the three variance steps follow var.c.
+ *  123126 MF,CC  No branch on the direction of the change.
  */
 
    /**
@@ -217749,13 +217750,8 @@ public final class Core {
          }
          sigma = Math.sqrt(variance);
          delta = inReal[today] - inReal[today - 1];
-         upValue = 0.0;
-         dnValue = 0.0;
-         if( delta > 0.0 ) {
-            upValue = sigma;
-         } else if( delta < 0.0 ) {
-            dnValue = sigma;
-         }
+         upValue = (delta > 0.0) ? sigma : 0.0;
+         dnValue = (delta < 0.0) ? sigma : 0.0;
          prevUp = Math.fma(wBeta, prevUp, wAlpha * upValue);
          prevDn = Math.fma(wBeta, prevDn, wAlpha * dnValue);
          today += 1;
@@ -217825,13 +217821,8 @@ public final class Core {
          }
          sigma = Math.sqrt(variance);
          delta = inReal[today] - inReal[today - 1];
-         upValue = 0.0;
-         dnValue = 0.0;
-         if( delta > 0.0 ) {
-            upValue = sigma;
-         } else if( delta < 0.0 ) {
-            dnValue = sigma;
-         }
+         upValue = (delta > 0.0) ? sigma : 0.0;
+         dnValue = (delta < 0.0) ? sigma : 0.0;
          prevUp = Math.fma(wBeta, prevUp, wAlpha * upValue);
          prevDn = Math.fma(wBeta, prevDn, wAlpha * dnValue);
          total = prevUp + prevDn;
@@ -218047,13 +218038,8 @@ public final class Core {
          }
          sigma = Math.sqrt(variance);
          delta = (double)inReal[today] - (double)inReal[today - 1];
-         upValue = 0.0;
-         dnValue = 0.0;
-         if( delta > 0.0 ) {
-            upValue = sigma;
-         } else if( delta < 0.0 ) {
-            dnValue = sigma;
-         }
+         upValue = (delta > 0.0) ? sigma : 0.0;
+         dnValue = (delta < 0.0) ? sigma : 0.0;
          prevUp = Math.fma(wBeta, prevUp, wAlpha * upValue);
          prevDn = Math.fma(wBeta, prevDn, wAlpha * dnValue);
          today += 1;
@@ -218118,13 +218104,8 @@ public final class Core {
          }
          sigma = Math.sqrt(variance);
          delta = (double)inReal[today] - (double)inReal[today - 1];
-         upValue = 0.0;
-         dnValue = 0.0;
-         if( delta > 0.0 ) {
-            upValue = sigma;
-         } else if( delta < 0.0 ) {
-            dnValue = sigma;
-         }
+         upValue = (delta > 0.0) ? sigma : 0.0;
+         dnValue = (delta < 0.0) ? sigma : 0.0;
          prevUp = Math.fma(wBeta, prevUp, wAlpha * upValue);
          prevDn = Math.fma(wBeta, prevDn, wAlpha * dnValue);
          total = prevUp + prevDn;
@@ -218503,13 +218484,8 @@ public final class Core {
          }
          sigma = Math.sqrt(variance);
          delta = pkVal0 - ((((sp.today - 1) & sp.xMask) != pkSlot0) ? sp.x_inReal[(sp.today - 1) & sp.xMask] : pkVal0);
-         upValue = 0.0;
-         dnValue = 0.0;
-         if( delta > 0.0 ) {
-            upValue = sigma;
-         } else if( delta < 0.0 ) {
-            dnValue = sigma;
-         }
+         upValue = (delta > 0.0) ? sigma : 0.0;
+         dnValue = (delta < 0.0) ? sigma : 0.0;
          prevUp = Math.fma(sp.wBeta, prevUp, sp.wAlpha * upValue);
          prevDn = Math.fma(sp.wBeta, prevDn, sp.wAlpha * dnValue);
          total = prevUp + prevDn;
@@ -218607,13 +218583,8 @@ public final class Core {
       }
       sigma = Math.sqrt(variance);
       delta = sp.x_inReal[sp.today & sp.xMask] - sp.x_inReal[(sp.today - 1) & sp.xMask];
-      upValue = 0.0;
-      dnValue = 0.0;
-      if( delta > 0.0 ) {
-         upValue = sigma;
-      } else if( delta < 0.0 ) {
-         dnValue = sigma;
-      }
+      upValue = (delta > 0.0) ? sigma : 0.0;
+      dnValue = (delta < 0.0) ? sigma : 0.0;
       sp.prevUp = Math.fma(sp.wBeta, sp.prevUp, sp.wAlpha * upValue);
       sp.prevDn = Math.fma(sp.wBeta, sp.prevDn, sp.wAlpha * dnValue);
       total = sp.prevUp + sp.prevDn;
@@ -218838,13 +218809,8 @@ public final class Core {
          }
          sigma = Math.sqrt(variance);
          delta = inReal[today] - inReal[today - 1];
-         upValue = 0.0;
-         dnValue = 0.0;
-         if( delta > 0.0 ) {
-            upValue = sigma;
-         } else if( delta < 0.0 ) {
-            dnValue = sigma;
-         }
+         upValue = (delta > 0.0) ? sigma : 0.0;
+         dnValue = (delta < 0.0) ? sigma : 0.0;
          prevUp = Math.fma(wBeta, prevUp, wAlpha * upValue);
          prevDn = Math.fma(wBeta, prevDn, wAlpha * dnValue);
          today += 1;
@@ -218914,13 +218880,8 @@ public final class Core {
          }
          sigma = Math.sqrt(variance);
          delta = inReal[today] - inReal[today - 1];
-         upValue = 0.0;
-         dnValue = 0.0;
-         if( delta > 0.0 ) {
-            upValue = sigma;
-         } else if( delta < 0.0 ) {
-            dnValue = sigma;
-         }
+         upValue = (delta > 0.0) ? sigma : 0.0;
+         dnValue = (delta < 0.0) ? sigma : 0.0;
          prevUp = Math.fma(wBeta, prevUp, wAlpha * upValue);
          prevDn = Math.fma(wBeta, prevDn, wAlpha * dnValue);
          total = prevUp + prevDn;

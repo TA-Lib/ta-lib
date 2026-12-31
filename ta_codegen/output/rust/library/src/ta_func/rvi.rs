@@ -24,6 +24,7 @@
  *  -------------------------------------------------------------------
  *  090526 MF,CC  First version (issue #366).
  *  092226 MF,CC  #434 the three variance steps follow var.c.
+ *  123126 MF,CC  No branch on the direction of the change.
  */
 
 // Import types from parent module
@@ -298,40 +299,33 @@ impl Core {
         i = lookbackTotal - ((optInStdDevPeriod - 1 + (optInTimePeriod - 1)) as usize);
         carry!(let prevUp_c = prevUp);
         carry!(let prevDn_c = prevDn);
-        while i != 0 {
-            tempReal = inReal[today] - shift;
-            periodTotal1 += tempReal;
-            tempReal *= tempReal;
-            periodTotal2 += tempReal;
-            peakTotal2 = if periodTotal2 > peakTotal2 { periodTotal2 } else { peakTotal2 };
-            meanValue1 = periodTotal1 * invPeriod;
-            variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
-            tempReal = inReal[trailingIdx] - shift;
-            periodTotal1 -= tempReal;
-            tempReal *= tempReal;
-            periodTotal2 -= tempReal;
-            trailingIdx += 1;
-            barsSinceReseed -= 1;
-            if variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 {
-                barsSinceReseed = (32 * optInStdDevPeriod) as usize;
-                windowStart = today - nbInitialElementNeeded;
-                tempReal = 0.0;
-                for j in windowStart..today + 1 {
-                    tempReal += inReal[j];
-                }
-                shift = tempReal * invPeriod;
-                periodTotal1 = 0.0;
-                periodTotal2 = 0.0;
-                for j in windowStart..today + 1 {
-                    tempReal = inReal[j] - shift;
-                    periodTotal1 += tempReal;
-                    tempReal *= tempReal;
-                    periodTotal2 += tempReal;
-                }
+        if i != 0 {
+            let _wn: usize = i;
+            let _w0 = &inReal[today - 1..][.._wn + 1];
+            let _w1 = &inReal[trailingIdx..][.._wn];
+            for _wk in 0.._wn {
+                tempReal = _w0[_wk + 1] - shift;
+                periodTotal1 += tempReal;
+                tempReal *= tempReal;
+                periodTotal2 += tempReal;
+                peakTotal2 = if periodTotal2 > peakTotal2 { periodTotal2 } else { peakTotal2 };
                 meanValue1 = periodTotal1 * invPeriod;
                 variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
-                if variance < 0.000001 * (periodTotal2 * invPeriod) {
-                    shift = inReal[today];
+                tempReal = _w1[_wk] - shift;
+                periodTotal1 -= tempReal;
+                tempReal *= tempReal;
+                periodTotal2 -= tempReal;
+                trailingIdx += 1;
+                barsSinceReseed -= 1;
+                if variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 {
+                    today = core::hint::black_box(today);
+                    barsSinceReseed = (32 * optInStdDevPeriod) as usize;
+                    windowStart = today - nbInitialElementNeeded;
+                    tempReal = 0.0;
+                    for j in windowStart..today + 1 {
+                        tempReal += inReal[j];
+                    }
+                    shift = tempReal * invPeriod;
                     periodTotal1 = 0.0;
                     periodTotal2 = 0.0;
                     for j in windowStart..today + 1 {
@@ -342,29 +336,36 @@ impl Core {
                     }
                     meanValue1 = periodTotal1 * invPeriod;
                     variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                    if variance < 0.000001 * (periodTotal2 * invPeriod) {
+                        shift = inReal[today];
+                        periodTotal1 = 0.0;
+                        periodTotal2 = 0.0;
+                        for j in windowStart..today + 1 {
+                            tempReal = inReal[j] - shift;
+                            periodTotal1 += tempReal;
+                            tempReal *= tempReal;
+                            periodTotal2 += tempReal;
+                        }
+                        meanValue1 = periodTotal1 * invPeriod;
+                        variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                    }
+                    peakTotal2 = periodTotal2;
+                    if variance < 0.000000000001 * (periodTotal2 * invPeriod) {
+                        variance = 0.0;
+                    }
+                    tempReal = inReal[windowStart] - shift;
+                    periodTotal1 -= tempReal;
+                    tempReal *= tempReal;
+                    periodTotal2 -= tempReal;
                 }
-                peakTotal2 = periodTotal2;
-                if variance < 0.000000000001 * (periodTotal2 * invPeriod) {
-                    variance = 0.0;
-                }
-                tempReal = inReal[windowStart] - shift;
-                periodTotal1 -= tempReal;
-                tempReal *= tempReal;
-                periodTotal2 -= tempReal;
+                sigma = variance.sqrt();
+                delta = _w0[_wk + 1] - _w0[_wk];
+                upValue = if delta > 0.0 { sigma } else { 0.0 };
+                dnValue = if delta < 0.0 { sigma } else { 0.0 };
+                prevUp = fmadd!(wBeta, prevUp @ prevUp_c, wAlpha * upValue);
+                prevDn = fmadd!(wBeta, prevDn @ prevDn_c, wAlpha * dnValue);
+                today += 1;
             }
-            sigma = variance.sqrt();
-            delta = inReal[today] - inReal[today - 1];
-            upValue = 0.0;
-            dnValue = 0.0;
-            if delta > 0.0 {
-                upValue = sigma;
-            } else if delta < 0.0 {
-                dnValue = sigma;
-            }
-            prevUp = fmadd!(wBeta, prevUp @ prevUp_c, wAlpha * upValue);
-            prevDn = fmadd!(wBeta, prevDn @ prevDn_c, wAlpha * dnValue);
-            today += 1;
-            i -= 1;
         }
         // A tie feeds neither leg, so both can be exactly zero at the same bar --
         // reachable on real data whenever the smoothing has no memory. Test the
@@ -375,40 +376,33 @@ impl Core {
         outIdx = 1;
         carry!(let prevUp_c = prevUp);
         carry!(let prevDn_c = prevDn);
-        while today <= endIdx {
-            tempReal = inReal[today] - shift;
-            periodTotal1 += tempReal;
-            tempReal *= tempReal;
-            periodTotal2 += tempReal;
-            peakTotal2 = if periodTotal2 > peakTotal2 { periodTotal2 } else { peakTotal2 };
-            meanValue1 = periodTotal1 * invPeriod;
-            variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
-            tempReal = inReal[trailingIdx] - shift;
-            periodTotal1 -= tempReal;
-            tempReal *= tempReal;
-            periodTotal2 -= tempReal;
-            trailingIdx += 1;
-            barsSinceReseed -= 1;
-            if variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 {
-                barsSinceReseed = (32 * optInStdDevPeriod) as usize;
-                windowStart = today - nbInitialElementNeeded;
-                tempReal = 0.0;
-                for j in windowStart..today + 1 {
-                    tempReal += inReal[j];
-                }
-                shift = tempReal * invPeriod;
-                periodTotal1 = 0.0;
-                periodTotal2 = 0.0;
-                for j in windowStart..today + 1 {
-                    tempReal = inReal[j] - shift;
-                    periodTotal1 += tempReal;
-                    tempReal *= tempReal;
-                    periodTotal2 += tempReal;
-                }
+        if today <= endIdx {
+            let _wn: usize = endIdx - today + 1;
+            let _w0 = &inReal[today - 1..][.._wn + 1];
+            let _w1 = &inReal[trailingIdx..][.._wn];
+            let _w2 = &mut outReal[outIdx..][.._wn];
+            for _wk in 0.._wn {
+                tempReal = _w0[_wk + 1] - shift;
+                periodTotal1 += tempReal;
+                tempReal *= tempReal;
+                periodTotal2 += tempReal;
+                peakTotal2 = if periodTotal2 > peakTotal2 { periodTotal2 } else { peakTotal2 };
                 meanValue1 = periodTotal1 * invPeriod;
                 variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
-                if variance < 0.000001 * (periodTotal2 * invPeriod) {
-                    shift = inReal[today];
+                tempReal = _w1[_wk] - shift;
+                periodTotal1 -= tempReal;
+                tempReal *= tempReal;
+                periodTotal2 -= tempReal;
+                barsSinceReseed -= 1;
+                if variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 {
+                    today = core::hint::black_box(today);
+                    barsSinceReseed = (32 * optInStdDevPeriod) as usize;
+                    windowStart = today - nbInitialElementNeeded;
+                    tempReal = 0.0;
+                    for j in windowStart..today + 1 {
+                        tempReal += inReal[j];
+                    }
+                    shift = tempReal * invPeriod;
                     periodTotal1 = 0.0;
                     periodTotal2 = 0.0;
                     for j in windowStart..today + 1 {
@@ -419,31 +413,39 @@ impl Core {
                     }
                     meanValue1 = periodTotal1 * invPeriod;
                     variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                    if variance < 0.000001 * (periodTotal2 * invPeriod) {
+                        shift = inReal[today];
+                        periodTotal1 = 0.0;
+                        periodTotal2 = 0.0;
+                        for j in windowStart..today + 1 {
+                            tempReal = inReal[j] - shift;
+                            periodTotal1 += tempReal;
+                            tempReal *= tempReal;
+                            periodTotal2 += tempReal;
+                        }
+                        meanValue1 = periodTotal1 * invPeriod;
+                        variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                    }
+                    peakTotal2 = periodTotal2;
+                    if variance < 0.000000000001 * (periodTotal2 * invPeriod) {
+                        variance = 0.0;
+                    }
+                    tempReal = inReal[windowStart] - shift;
+                    periodTotal1 -= tempReal;
+                    tempReal *= tempReal;
+                    periodTotal2 -= tempReal;
                 }
-                peakTotal2 = periodTotal2;
-                if variance < 0.000000000001 * (periodTotal2 * invPeriod) {
-                    variance = 0.0;
-                }
-                tempReal = inReal[windowStart] - shift;
-                periodTotal1 -= tempReal;
-                tempReal *= tempReal;
-                periodTotal2 -= tempReal;
+                sigma = variance.sqrt();
+                delta = _w0[_wk + 1] - _w0[_wk];
+                upValue = if delta > 0.0 { sigma } else { 0.0 };
+                dnValue = if delta < 0.0 { sigma } else { 0.0 };
+                prevUp = fmadd!(wBeta, prevUp @ prevUp_c, wAlpha * upValue);
+                prevDn = fmadd!(wBeta, prevDn @ prevDn_c, wAlpha * dnValue);
+                total = prevUp + prevDn;
+                _w2[_wk] = if total == 0.0 { 50.0 } else { 100.0 * (prevUp / total) };
+                outIdx += 1;
+                today += 1;
             }
-            sigma = variance.sqrt();
-            delta = inReal[today] - inReal[today - 1];
-            upValue = 0.0;
-            dnValue = 0.0;
-            if delta > 0.0 {
-                upValue = sigma;
-            } else if delta < 0.0 {
-                dnValue = sigma;
-            }
-            prevUp = fmadd!(wBeta, prevUp @ prevUp_c, wAlpha * upValue);
-            prevDn = fmadd!(wBeta, prevDn @ prevDn_c, wAlpha * dnValue);
-            total = prevUp + prevDn;
-            outReal[outIdx] = if total == 0.0 { 50.0 } else { 100.0 * (prevUp / total) };
-            outIdx += 1;
-            today += 1;
         }
         *outBegIdx = startIdx;
         *outNBElement = outIdx;
@@ -713,13 +715,8 @@ impl Core {
         }
         sigma = variance.sqrt();
         delta = sp.x_inReal[(sp.today & sp.xMask) as usize] - sp.x_inReal[(sp.today - 1 & sp.xMask) as usize];
-        upValue = 0.0;
-        dnValue = 0.0;
-        if delta > 0.0 {
-            upValue = sigma;
-        } else if delta < 0.0 {
-            dnValue = sigma;
-        }
+        upValue = if delta > 0.0 { sigma } else { 0.0 };
+        dnValue = if delta < 0.0 { sigma } else { 0.0 };
         sp.prevUp = fmadd!(sp.wBeta, sp.prevUp, sp.wAlpha * upValue);
         sp.prevDn = fmadd!(sp.wBeta, sp.prevDn, sp.wAlpha * dnValue);
         total = sp.prevUp + sp.prevDn;
@@ -978,13 +975,8 @@ impl Core {
             }
             sigma = variance.sqrt();
             delta = inReal[today] - inReal[today - 1];
-            upValue = 0.0;
-            dnValue = 0.0;
-            if delta > 0.0 {
-                upValue = sigma;
-            } else if delta < 0.0 {
-                dnValue = sigma;
-            }
+            upValue = if delta > 0.0 { sigma } else { 0.0 };
+            dnValue = if delta < 0.0 { sigma } else { 0.0 };
             prevUp = fmadd!(wBeta, prevUp @ prevUp_c, wAlpha * upValue);
             prevDn = fmadd!(wBeta, prevDn @ prevDn_c, wAlpha * dnValue);
             today += 1;
@@ -1057,13 +1049,8 @@ impl Core {
             }
             sigma = variance.sqrt();
             delta = inReal[today] - inReal[today - 1];
-            upValue = 0.0;
-            dnValue = 0.0;
-            if delta > 0.0 {
-                upValue = sigma;
-            } else if delta < 0.0 {
-                dnValue = sigma;
-            }
+            upValue = if delta > 0.0 { sigma } else { 0.0 };
+            dnValue = if delta < 0.0 { sigma } else { 0.0 };
             prevUp = fmadd!(wBeta, prevUp @ prevUp_c, wAlpha * upValue);
             prevDn = fmadd!(wBeta, prevDn @ prevDn_c, wAlpha * dnValue);
             total = prevUp + prevDn;
@@ -1351,13 +1338,8 @@ impl RviStream {
             }
             sigma = variance.sqrt();
             delta = pkVal0 - (if ((sp.today - 1 & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(sp.today - 1 & sp.xMask) as usize] } else { pkVal0 });
-            upValue = 0.0;
-            dnValue = 0.0;
-            if delta > 0.0 {
-                upValue = sigma;
-            } else if delta < 0.0 {
-                dnValue = sigma;
-            }
+            upValue = if delta > 0.0 { sigma } else { 0.0 };
+            dnValue = if delta < 0.0 { sigma } else { 0.0 };
             prevUp = fmadd!(sp.wBeta, prevUp, sp.wAlpha * upValue);
             prevDn = fmadd!(sp.wBeta, prevDn, sp.wAlpha * dnValue);
             total = prevUp + prevDn;

@@ -11,6 +11,7 @@
  *  -------------------------------------------------------------------
  *  090526 MF,CC  First version (issue #366).
  *  092226 MF,CC  #434 the three variance steps follow var.c.
+ *  123126 MF,CC  No branch on the direction of the change.
  */
 
 int rvi_lookback(int optInTimePeriod, int optInStdDevPeriod)
@@ -236,12 +237,8 @@ TA_RetCode rvi(int startIdx, int endIdx,
       sigma = sqrt( variance );
 
       delta = inReal[today] - inReal[today-1];
-      upValue = 0.0;
-      dnValue = 0.0;
-      if( delta > 0.0 )
-         upValue = sigma;
-      else if( delta < 0.0 )
-         dnValue = sigma;
+      upValue = delta > 0.0 ? sigma : 0.0;
+      dnValue = delta < 0.0 ? sigma : 0.0;
 
       prevUp = wAlpha * upValue + wBeta * prevUp;
       prevDn = wAlpha * dnValue + wBeta * prevDn;
@@ -329,12 +326,8 @@ TA_RetCode rvi(int startIdx, int endIdx,
       sigma = sqrt( variance );
 
       delta = inReal[today] - inReal[today-1];
-      upValue = 0.0;
-      dnValue = 0.0;
-      if( delta > 0.0 )
-         upValue = sigma;
-      else if( delta < 0.0 )
-         dnValue = sigma;
+      upValue = delta > 0.0 ? sigma : 0.0;
+      dnValue = delta < 0.0 ? sigma : 0.0;
 
       prevUp = wAlpha * upValue + wBeta * prevUp;
       prevDn = wAlpha * dnValue + wBeta * prevDn;

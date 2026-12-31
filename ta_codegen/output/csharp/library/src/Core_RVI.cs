@@ -24,6 +24,7 @@ public partial class Core
     *  -------------------------------------------------------------------
     *  090526 MF,CC  First version (issue #366).
     *  092226 MF,CC  #434 the three variance steps follow var.c.
+    *  123126 MF,CC  No branch on the direction of the change.
     */
    /// <summary>
    /// Number of leading input bars <c>Rvi</c> consumes before it can produce its
@@ -304,13 +305,8 @@ public partial class Core
          }
          sigma = Math.Sqrt(variance);
          delta = inReal[today] - inReal[today - 1];
-         upValue = 0.0;
-         dnValue = 0.0;
-         if( delta > 0.0 ) {
-            upValue = sigma;
-         } else if( delta < 0.0 ) {
-            dnValue = sigma;
-         }
+         upValue = KeepIfGt(delta, 0.0, sigma);
+         dnValue = KeepIfLt(delta, 0.0, sigma);
          prevUp = Math.FusedMultiplyAdd(wBeta, prevUp, wAlpha * upValue);
          prevDn = Math.FusedMultiplyAdd(wBeta, prevDn, wAlpha * dnValue);
          today += 1;
@@ -378,13 +374,8 @@ public partial class Core
          }
          sigma = Math.Sqrt(variance);
          delta = inReal[today] - inReal[today - 1];
-         upValue = 0.0;
-         dnValue = 0.0;
-         if( delta > 0.0 ) {
-            upValue = sigma;
-         } else if( delta < 0.0 ) {
-            dnValue = sigma;
-         }
+         upValue = KeepIfGt(delta, 0.0, sigma);
+         dnValue = KeepIfLt(delta, 0.0, sigma);
          prevUp = Math.FusedMultiplyAdd(wBeta, prevUp, wAlpha * upValue);
          prevDn = Math.FusedMultiplyAdd(wBeta, prevDn, wAlpha * dnValue);
          total = prevUp + prevDn;
@@ -601,13 +592,8 @@ public partial class Core
          }
          sigma = Math.Sqrt(variance);
          delta = (double)inReal[today] - (double)inReal[today - 1];
-         upValue = 0.0;
-         dnValue = 0.0;
-         if( delta > 0.0 ) {
-            upValue = sigma;
-         } else if( delta < 0.0 ) {
-            dnValue = sigma;
-         }
+         upValue = KeepIfGt(delta, 0.0, sigma);
+         dnValue = KeepIfLt(delta, 0.0, sigma);
          prevUp = Math.FusedMultiplyAdd(wBeta, prevUp, wAlpha * upValue);
          prevDn = Math.FusedMultiplyAdd(wBeta, prevDn, wAlpha * dnValue);
          today += 1;
@@ -670,13 +656,8 @@ public partial class Core
          }
          sigma = Math.Sqrt(variance);
          delta = (double)inReal[today] - (double)inReal[today - 1];
-         upValue = 0.0;
-         dnValue = 0.0;
-         if( delta > 0.0 ) {
-            upValue = sigma;
-         } else if( delta < 0.0 ) {
-            dnValue = sigma;
-         }
+         upValue = KeepIfGt(delta, 0.0, sigma);
+         dnValue = KeepIfLt(delta, 0.0, sigma);
          prevUp = Math.FusedMultiplyAdd(wBeta, prevUp, wAlpha * upValue);
          prevDn = Math.FusedMultiplyAdd(wBeta, prevDn, wAlpha * dnValue);
          total = prevUp + prevDn;
@@ -1094,13 +1075,8 @@ public partial class Core
          }
          sigma = Math.Sqrt(variance);
          delta = pkVal0 - ((((sp.today - 1) & sp.xMask) != pkSlot0) ? sp.x_inReal[(sp.today - 1) & sp.xMask] : pkVal0);
-         upValue = 0.0;
-         dnValue = 0.0;
-         if( delta > 0.0 ) {
-            upValue = sigma;
-         } else if( delta < 0.0 ) {
-            dnValue = sigma;
-         }
+         upValue = KeepIfGt(delta, 0.0, sigma);
+         dnValue = KeepIfLt(delta, 0.0, sigma);
          prevUp = Math.FusedMultiplyAdd(sp.wBeta, prevUp, sp.wAlpha * upValue);
          prevDn = Math.FusedMultiplyAdd(sp.wBeta, prevDn, sp.wAlpha * dnValue);
          total = prevUp + prevDn;
@@ -1189,13 +1165,8 @@ public partial class Core
       }
       sigma = Math.Sqrt(variance);
       delta = sp.x_inReal[sp.today & sp.xMask] - sp.x_inReal[(sp.today - 1) & sp.xMask];
-      upValue = 0.0;
-      dnValue = 0.0;
-      if( delta > 0.0 ) {
-         upValue = sigma;
-      } else if( delta < 0.0 ) {
-         dnValue = sigma;
-      }
+      upValue = KeepIfGt(delta, 0.0, sigma);
+      dnValue = KeepIfLt(delta, 0.0, sigma);
       sp.prevUp = Math.FusedMultiplyAdd(sp.wBeta, sp.prevUp, sp.wAlpha * upValue);
       sp.prevDn = Math.FusedMultiplyAdd(sp.wBeta, sp.prevDn, sp.wAlpha * dnValue);
       total = sp.prevUp + sp.prevDn;
@@ -1419,13 +1390,8 @@ public partial class Core
          }
          sigma = Math.Sqrt(variance);
          delta = inReal[today] - inReal[today - 1];
-         upValue = 0.0;
-         dnValue = 0.0;
-         if( delta > 0.0 ) {
-            upValue = sigma;
-         } else if( delta < 0.0 ) {
-            dnValue = sigma;
-         }
+         upValue = KeepIfGt(delta, 0.0, sigma);
+         dnValue = KeepIfLt(delta, 0.0, sigma);
          prevUp = Math.FusedMultiplyAdd(wBeta, prevUp, wAlpha * upValue);
          prevDn = Math.FusedMultiplyAdd(wBeta, prevDn, wAlpha * dnValue);
          today += 1;
@@ -1493,13 +1459,8 @@ public partial class Core
          }
          sigma = Math.Sqrt(variance);
          delta = inReal[today] - inReal[today - 1];
-         upValue = 0.0;
-         dnValue = 0.0;
-         if( delta > 0.0 ) {
-            upValue = sigma;
-         } else if( delta < 0.0 ) {
-            dnValue = sigma;
-         }
+         upValue = KeepIfGt(delta, 0.0, sigma);
+         dnValue = KeepIfLt(delta, 0.0, sigma);
          prevUp = Math.FusedMultiplyAdd(wBeta, prevUp, wAlpha * upValue);
          prevDn = Math.FusedMultiplyAdd(wBeta, prevDn, wAlpha * dnValue);
          total = prevUp + prevDn;
