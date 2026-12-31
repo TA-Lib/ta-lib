@@ -6,6 +6,8 @@
 
 package talib
 
+import "math"
+
 func (c *Core) wadLookback() int32 {
 	return 0
 }
@@ -14,7 +16,10 @@ func (c *Core) wadImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 	var sum float64
 	var prevClose float64
 	var close_ float64
-	var trueExtreme float64
+	var trueLow float64
+	var trueHigh float64
+	var rise float64
+	var fall float64
 	var i int32
 	var outIdx int32
 	if startIdx < 0 || startIdx > IndexMax {
@@ -34,19 +39,17 @@ func (c *Core) wadImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 		_r5 := outReal[outIdx:][:_n0]
 		for _k1 := range _r2 {
 			close_ = _r2[_k1]
-			if close_ > prevClose {
-				trueExtreme = _r3[_k1]
-				if prevClose < trueExtreme {
-					trueExtreme = prevClose
-				}
-				sum += close_ - trueExtreme
-			} else if close_ < prevClose {
-				trueExtreme = _r4[_k1]
-				if prevClose > trueExtreme {
-					trueExtreme = prevClose
-				}
-				sum += close_ - trueExtreme
+			trueLow = _r3[_k1]
+			if prevClose < trueLow {
+				trueLow = prevClose
 			}
+			trueHigh = _r4[_k1]
+			if prevClose > trueHigh {
+				trueHigh = prevClose
+			}
+			rise = close_ - trueLow
+			fall = trueHigh - close_
+			sum = sum + selF2(close_ > prevClose, rise, close_ < prevClose, -fall, math.Float64frombits(1<<63))
 			_r5[_k1] = sum
 			prevClose = close_
 		}
@@ -193,17 +196,18 @@ func (sp *WADStream) Update(inHigh, inLow, inClose float64) (float64, error) {
 	}
 	sp.outRangeCount++
 	var close_ float64
-	var trueExtreme float64
+	var trueLow float64
+	var trueHigh float64
+	var rise float64
+	var fall float64
 	close_ = inClose
-	if close_ > sp.prevClose {
-		trueExtreme = inLow
-		trueExtreme = selF(sp.prevClose < trueExtreme, sp.prevClose, trueExtreme)
-		sp.sum += close_ - trueExtreme
-	} else if close_ < sp.prevClose {
-		trueExtreme = inHigh
-		trueExtreme = selF(sp.prevClose > trueExtreme, sp.prevClose, trueExtreme)
-		sp.sum += close_ - trueExtreme
-	}
+	trueLow = inLow
+	trueLow = selF(sp.prevClose < trueLow, sp.prevClose, trueLow)
+	trueHigh = inHigh
+	trueHigh = selF(sp.prevClose > trueHigh, sp.prevClose, trueHigh)
+	rise = close_ - trueLow
+	fall = trueHigh - close_
+	sp.sum = sp.sum + selF2(close_ > sp.prevClose, rise, close_ < sp.prevClose, -fall, math.Float64frombits(1<<63))
 	sp.cur_outReal = sp.sum
 	sp.prevClose = close_
 	return sp.cur_outReal, nil
@@ -217,19 +221,20 @@ func (sp *WADStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 		return 0, BadParam
 	}
 	var close_ float64
-	var trueExtreme float64
+	var trueLow float64
+	var trueHigh float64
+	var rise float64
+	var fall float64
 	var cur_outReal float64
 	sum := sp.sum
 	close_ = inClose
-	if close_ > sp.prevClose {
-		trueExtreme = inLow
-		trueExtreme = selF(sp.prevClose < trueExtreme, sp.prevClose, trueExtreme)
-		sum += close_ - trueExtreme
-	} else if close_ < sp.prevClose {
-		trueExtreme = inHigh
-		trueExtreme = selF(sp.prevClose > trueExtreme, sp.prevClose, trueExtreme)
-		sum += close_ - trueExtreme
-	}
+	trueLow = inLow
+	trueLow = selF(sp.prevClose < trueLow, sp.prevClose, trueLow)
+	trueHigh = inHigh
+	trueHigh = selF(sp.prevClose > trueHigh, sp.prevClose, trueHigh)
+	rise = close_ - trueLow
+	fall = trueHigh - close_
+	sum = sum + selF2(close_ > sp.prevClose, rise, close_ < sp.prevClose, -fall, math.Float64frombits(1<<63))
 	cur_outReal = sum
 	return cur_outReal, nil
 }
@@ -250,7 +255,10 @@ func (c *Core) wadOpenImpl(sp *WADStream, inHigh, inLow, inClose []float64, star
 	var sum float64
 	var prevClose float64
 	var close_ float64
-	var trueExtreme float64
+	var trueLow float64
+	var trueHigh float64
+	var rise float64
+	var fall float64
 	var i int32
 	var outIdx int32
 	if len(inHigh) > IndexMax+1 {
@@ -271,19 +279,17 @@ func (c *Core) wadOpenImpl(sp *WADStream, inHigh, inLow, inClose []float64, star
 	prevClose = inClose[startIdx]
 	for i = startIdx; i <= endIdx; i += 1 {
 		close_ = inClose[i]
-		if close_ > prevClose {
-			trueExtreme = inLow[i]
-			if prevClose < trueExtreme {
-				trueExtreme = prevClose
-			}
-			sum += close_ - trueExtreme
-		} else if close_ < prevClose {
-			trueExtreme = inHigh[i]
-			if prevClose > trueExtreme {
-				trueExtreme = prevClose
-			}
-			sum += close_ - trueExtreme
+		trueLow = inLow[i]
+		if prevClose < trueLow {
+			trueLow = prevClose
 		}
+		trueHigh = inHigh[i]
+		if prevClose > trueHigh {
+			trueHigh = prevClose
+		}
+		rise = close_ - trueLow
+		fall = trueHigh - close_
+		sum = sum + selF2(close_ > prevClose, rise, close_ < prevClose, -fall, math.Float64frombits(1<<63))
 		outReal[outIdx*outStride] = sum
 		outIdx = outIdx + 1
 		prevClose = close_

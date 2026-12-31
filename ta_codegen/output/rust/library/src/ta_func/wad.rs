@@ -22,6 +22,7 @@
  *  MMDDYY BY   Description
  *  -------------------------------------------------------------------
  *  081226 KL   Initial version (#200).
+ *  123126 MF,CC No branch on the direction of the close.
  */
 
 // Import types from parent module
@@ -88,7 +89,11 @@ impl Core {
         let mut sum: f64 = 0.0_f64;
         let mut prevClose: f64 = 0.0_f64;
         let mut close: f64 = 0.0_f64;
-        let mut trueExtreme: f64 = 0.0_f64;
+        let mut trueLow: f64 = 0.0_f64;
+        let mut trueHigh: f64 = 0.0_f64;
+        let mut rise: f64 = 0.0_f64;
+        let mut fall: f64 = 0.0_f64;
+        let mut i: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let inHigh = &inHigh[..=endIdx];
         let inLow = &inLow[..=endIdx];
@@ -132,20 +137,26 @@ impl Core {
         // contributes exactly 0.0. The accumulator therefore restarts wherever the
         // caller starts, which is why this function is flagged path_dependent.
         prevClose = inClose[startIdx];
-        for i in startIdx..endIdx + 1 {
-            close = inClose[i];
-            if close > prevClose {
-                trueExtreme = inLow[i];
-                trueExtreme = c_min(prevClose, trueExtreme);
-                sum += close - trueExtreme;
-            } else if close < prevClose {
-                trueExtreme = inHigh[i];
-                trueExtreme = c_max(prevClose, trueExtreme);
-                sum += close - trueExtreme;
+        i = startIdx;
+        if i <= endIdx {
+            let _wn: usize = endIdx - i + 1;
+            let _w0 = &inClose[i..][.._wn];
+            let _w1 = &inHigh[i..][.._wn];
+            let _w2 = &inLow[i..][.._wn];
+            let _w3 = &mut outReal[outIdx..][.._wn];
+            for _wk in 0.._wn {
+                close = _w0[_wk];
+                trueLow = _w2[_wk];
+                trueLow = c_min(prevClose, trueLow);
+                trueHigh = _w1[_wk];
+                trueHigh = c_max(prevClose, trueHigh);
+                rise = close - trueLow;
+                fall = trueHigh - close;
+                sum = sum + std::hint::select_unpredictable(prevClose < close, rise, std::hint::select_unpredictable(close < prevClose, -fall, -0.0));
+                _w3[_wk] = sum;
+                outIdx = outIdx + 1;
+                prevClose = close;
             }
-            outReal[outIdx] = sum;
-            outIdx = outIdx + 1;
-            prevClose = close;
         }
         *outBegIdx = startIdx;
         *outNBElement = outIdx;
@@ -330,17 +341,18 @@ impl Core {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
         let mut close: f64 = 0.0_f64;
-        let mut trueExtreme: f64 = 0.0_f64;
+        let mut trueLow: f64 = 0.0_f64;
+        let mut trueHigh: f64 = 0.0_f64;
+        let mut rise: f64 = 0.0_f64;
+        let mut fall: f64 = 0.0_f64;
         close = inClose;
-        if close > sp.prevClose {
-            trueExtreme = inLow;
-            trueExtreme = c_min(sp.prevClose, trueExtreme);
-            sp.sum += close - trueExtreme;
-        } else if close < sp.prevClose {
-            trueExtreme = inHigh;
-            trueExtreme = c_max(sp.prevClose, trueExtreme);
-            sp.sum += close - trueExtreme;
-        }
+        trueLow = inLow;
+        trueLow = c_min(sp.prevClose, trueLow);
+        trueHigh = inHigh;
+        trueHigh = c_max(sp.prevClose, trueHigh);
+        rise = close - trueLow;
+        fall = trueHigh - close;
+        sp.sum = sp.sum + std::hint::select_unpredictable(sp.prevClose < close, rise, std::hint::select_unpredictable(close < sp.prevClose, -fall, -0.0));
         *outReal = sp.sum;
         sp.prevClose = close;
         sp.cur_outReal = *outReal;
@@ -368,7 +380,10 @@ impl Core {
         let mut sum: f64 = 0.0_f64;
         let mut prevClose: f64 = 0.0_f64;
         let mut close: f64 = 0.0_f64;
-        let mut trueExtreme: f64 = 0.0_f64;
+        let mut trueLow: f64 = 0.0_f64;
+        let mut trueHigh: f64 = 0.0_f64;
+        let mut rise: f64 = 0.0_f64;
+        let mut fall: f64 = 0.0_f64;
         let mut outIdx: usize = 0_usize;
         // Williams' Accumulation/Distribution, in the form Steven Achelis
         // published (Technical Analysis from A to Z, 2nd ed., p.368) and the form
@@ -411,15 +426,13 @@ impl Core {
         prevClose = inClose[startIdx];
         for i in startIdx..endIdx + 1 {
             close = inClose[i];
-            if close > prevClose {
-                trueExtreme = inLow[i];
-                trueExtreme = c_min(prevClose, trueExtreme);
-                sum += close - trueExtreme;
-            } else if close < prevClose {
-                trueExtreme = inHigh[i];
-                trueExtreme = c_max(prevClose, trueExtreme);
-                sum += close - trueExtreme;
-            }
+            trueLow = inLow[i];
+            trueLow = c_min(prevClose, trueLow);
+            trueHigh = inHigh[i];
+            trueHigh = c_max(prevClose, trueHigh);
+            rise = close - trueLow;
+            fall = trueHigh - close;
+            sum = sum + std::hint::select_unpredictable(prevClose < close, rise, std::hint::select_unpredictable(close < prevClose, -fall, -0.0));
             outReal[outIdx * outStride] = sum;
             outIdx = outIdx + 1;
             prevClose = close;
@@ -613,18 +626,19 @@ impl WadStream {
             let sp = &self.state;
             let outReal = &mut outReal;
             let mut close: f64 = 0.0_f64;
-            let mut trueExtreme: f64 = 0.0_f64;
+            let mut trueLow: f64 = 0.0_f64;
+            let mut trueHigh: f64 = 0.0_f64;
+            let mut rise: f64 = 0.0_f64;
+            let mut fall: f64 = 0.0_f64;
             let mut sum = sp.sum;
             close = inClose;
-            if close > sp.prevClose {
-                trueExtreme = inLow;
-                trueExtreme = c_min(sp.prevClose, trueExtreme);
-                sum += close - trueExtreme;
-            } else if close < sp.prevClose {
-                trueExtreme = inHigh;
-                trueExtreme = c_max(sp.prevClose, trueExtreme);
-                sum += close - trueExtreme;
-            }
+            trueLow = inLow;
+            trueLow = c_min(sp.prevClose, trueLow);
+            trueHigh = inHigh;
+            trueHigh = c_max(sp.prevClose, trueHigh);
+            rise = close - trueLow;
+            fall = trueHigh - close;
+            sum = sum + std::hint::select_unpredictable(sp.prevClose < close, rise, std::hint::select_unpredictable(close < sp.prevClose, -fall, -0.0));
             *outReal = sum;
         }
         Ok(outReal)

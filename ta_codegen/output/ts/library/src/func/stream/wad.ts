@@ -1,6 +1,7 @@
 // TA-LIB Copyright (c) 1999-2027, Mario Fortier
 // SPDX-License-Identifier: BSD-3-Clause
 
+import { orderStepPick } from '../../runtime/bits.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, overlaps, requireArgument, requireHistory, requireHistoryLength, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
@@ -105,22 +106,27 @@ export class WadStream {
     const inClose = close;
     {
       let close = 0;
-      let trueExtreme = 0;
+      let trueLow = 0;
+      let trueHigh = 0;
+      let rise = 0;
+      let fall = 0;
       let cur_outReal = 0;
       let sum = sp.sum;
       close = inClose;
+      trueLow = inLow;
+      if (sp.prevClose < trueLow) {
+        trueLow = sp.prevClose;
+      }
+      trueHigh = inHigh;
+      if (sp.prevClose > trueHigh) {
+        trueHigh = sp.prevClose;
+      }
+      rise = close - trueLow;
+      fall = trueHigh - close;
       if (close > sp.prevClose) {
-        trueExtreme = inLow;
-        if (sp.prevClose < trueExtreme) {
-          trueExtreme = sp.prevClose;
-        }
-        sum += close - trueExtreme;
+        sum += rise;
       } else if (close < sp.prevClose) {
-        trueExtreme = inHigh;
-        if (sp.prevClose > trueExtreme) {
-          trueExtreme = sp.prevClose;
-        }
-        sum += close - trueExtreme;
+        sum -= fall;
       }
       cur_outReal = sum;
       return cur_outReal;
@@ -151,21 +157,25 @@ export class WadStream {
 
 function wadStepImpl(sp: WadStream, inHigh: number, inLow: number, inClose: number): void {
   let close = 0;
-  let trueExtreme = 0;
+  let trueLow = 0;
+  let trueHigh = 0;
+  let rise = 0;
+  let fall = 0;
   close = inClose;
-  if (close > sp.prevClose) {
-    trueExtreme = inLow;
-    if (sp.prevClose < trueExtreme) {
-      trueExtreme = sp.prevClose;
-    }
-    sp.sum += close - trueExtreme;
-  } else if (close < sp.prevClose) {
-    trueExtreme = inHigh;
-    if (sp.prevClose > trueExtreme) {
-      trueExtreme = sp.prevClose;
-    }
-    sp.sum += close - trueExtreme;
+  trueLow = inLow;
+  if (sp.prevClose < trueLow) {
+    trueLow = sp.prevClose;
   }
+  trueHigh = inHigh;
+  if (sp.prevClose > trueHigh) {
+    trueHigh = sp.prevClose;
+  }
+  rise = close - trueLow;
+  fall = trueHigh - close;
+  orderStepPick[0] = -0.0;
+  orderStepPick[1] = rise;
+  orderStepPick[2] = -fall;
+  sp.sum = sp.sum + orderStepPick[+(sp.prevClose < close) | (+(close < sp.prevClose) << 1)];
   sp.cur_outReal = sp.sum;
   sp.prevClose = close;
 }
@@ -184,7 +194,10 @@ function wadOpenImpl(
   let sum = 0;
   let prevClose = 0;
   let close = 0;
-  let trueExtreme = 0;
+  let trueLow = 0;
+  let trueHigh = 0;
+  let rise = 0;
+  let fall = 0;
   let i = 0;
   let outIdx = 0;
   const historyLen = inHigh.length;
@@ -243,19 +256,20 @@ function wadOpenImpl(
   prevClose = inClose[startIdx];
   for (i = startIdx; i <= endIdx; i += 1) {
     close = inClose[i];
-    if (close > prevClose) {
-      trueExtreme = inLow[i];
-      if (prevClose < trueExtreme) {
-        trueExtreme = prevClose;
-      }
-      sum += close - trueExtreme;
-    } else if (close < prevClose) {
-      trueExtreme = inHigh[i];
-      if (prevClose > trueExtreme) {
-        trueExtreme = prevClose;
-      }
-      sum += close - trueExtreme;
+    trueLow = inLow[i];
+    if (prevClose < trueLow) {
+      trueLow = prevClose;
     }
+    trueHigh = inHigh[i];
+    if (prevClose > trueHigh) {
+      trueHigh = prevClose;
+    }
+    rise = close - trueLow;
+    fall = trueHigh - close;
+    orderStepPick[0] = -0.0;
+    orderStepPick[1] = rise;
+    orderStepPick[2] = -fall;
+    sum = sum + orderStepPick[+(prevClose < close) | (+(close < prevClose) << 1)];
     outReal[((outIdx * outStride) | 0)] = sum;
     outIdx = outIdx + 1;
     prevClose = close;

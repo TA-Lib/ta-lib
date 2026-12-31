@@ -22,6 +22,7 @@ public partial class Core
     *  MMDDYY BY   Description
     *  -------------------------------------------------------------------
     *  081226 KL   Initial version (#200).
+    *  123126 MF,CC No branch on the direction of the close.
     */
    /// <summary>
    /// Number of leading input bars <c>Wad</c> consumes before it can produce its
@@ -75,7 +76,10 @@ public partial class Core
       double sum;
       double prevClose;
       double close;
-      double trueExtreme;
+      double trueLow;
+      double trueHigh;
+      double rise;
+      double fall;
       int i;
       int outIdx;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
@@ -130,15 +134,13 @@ public partial class Core
       prevClose = inClose[startIdx];
       for( i = startIdx; i <= endIdx; i += 1 ) {
          close = inClose[i];
-         if( close > prevClose ) {
-            trueExtreme = inLow[i];
-            trueExtreme = MinLt(prevClose, trueExtreme);
-            sum += close - trueExtreme;
-         } else if( close < prevClose ) {
-            trueExtreme = inHigh[i];
-            trueExtreme = MaxGt(prevClose, trueExtreme);
-            sum += close - trueExtreme;
-         }
+         trueLow = inLow[i];
+         trueLow = MinLt(prevClose, trueLow);
+         trueHigh = inHigh[i];
+         trueHigh = MaxGt(prevClose, trueHigh);
+         rise = close - trueLow;
+         fall = trueHigh - close;
+         sum = sum + Pick(MaskLt(prevClose, close), rise, Pick(MaskLt(close, prevClose), -fall, -0.0));
          outReal[outIdx] = sum;
          outIdx = outIdx + 1;
          prevClose = close;
@@ -161,7 +163,10 @@ public partial class Core
       double sum;
       double prevClose;
       double close;
-      double trueExtreme;
+      double trueLow;
+      double trueHigh;
+      double rise;
+      double fall;
       int i;
       int outIdx;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
@@ -178,15 +183,13 @@ public partial class Core
       prevClose = (double)inClose[startIdx];
       for( i = startIdx; i <= endIdx; i += 1 ) {
          close = (double)inClose[i];
-         if( close > prevClose ) {
-            trueExtreme = (double)inLow[i];
-            trueExtreme = MinLt(prevClose, trueExtreme);
-            sum += close - trueExtreme;
-         } else if( close < prevClose ) {
-            trueExtreme = (double)inHigh[i];
-            trueExtreme = MaxGt(prevClose, trueExtreme);
-            sum += close - trueExtreme;
-         }
+         trueLow = (double)inLow[i];
+         trueLow = MinLt(prevClose, trueLow);
+         trueHigh = (double)inHigh[i];
+         trueHigh = MaxGt(prevClose, trueHigh);
+         rise = close - trueLow;
+         fall = trueHigh - close;
+         sum = sum + Pick(MaskLt(prevClose, close), rise, Pick(MaskLt(close, prevClose), -fall, -0.0));
          outReal[outIdx] = sum;
          outIdx = outIdx + 1;
          prevClose = close;
@@ -504,18 +507,23 @@ public partial class Core
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("WAD", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          WadStream sp = this;
          double close;
-         double trueExtreme;
+         double trueLow;
+         double trueHigh;
+         double rise;
+         double fall;
          double cur_outReal;
          double sum = sp.sum;
          close = inClose;
+         trueLow = inLow;
+         trueLow = MinLt(sp.prevClose, trueLow);
+         trueHigh = inHigh;
+         trueHigh = MaxGt(sp.prevClose, trueHigh);
+         rise = close - trueLow;
+         fall = trueHigh - close;
          if( close > sp.prevClose ) {
-            trueExtreme = inLow;
-            trueExtreme = MinLt(sp.prevClose, trueExtreme);
-            sum += close - trueExtreme;
+            sum += rise;
          } else if( close < sp.prevClose ) {
-            trueExtreme = inHigh;
-            trueExtreme = MaxGt(sp.prevClose, trueExtreme);
-            sum += close - trueExtreme;
+            sum -= fall;
          }
          cur_outReal = sum;
          return cur_outReal;
@@ -541,17 +549,18 @@ public partial class Core
    private static void WadStepImpl( WadStream sp, double inHigh, double inLow, double inClose )
    {
       double close;
-      double trueExtreme;
+      double trueLow;
+      double trueHigh;
+      double rise;
+      double fall;
       close = inClose;
-      if( close > sp.prevClose ) {
-         trueExtreme = inLow;
-         trueExtreme = MinLt(sp.prevClose, trueExtreme);
-         sp.sum += close - trueExtreme;
-      } else if( close < sp.prevClose ) {
-         trueExtreme = inHigh;
-         trueExtreme = MaxGt(sp.prevClose, trueExtreme);
-         sp.sum += close - trueExtreme;
-      }
+      trueLow = inLow;
+      trueLow = MinLt(sp.prevClose, trueLow);
+      trueHigh = inHigh;
+      trueHigh = MaxGt(sp.prevClose, trueHigh);
+      rise = close - trueLow;
+      fall = trueHigh - close;
+      sp.sum = sp.sum + Pick(MaskLt(sp.prevClose, close), rise, -0.0) - Pick(MaskLt(close, sp.prevClose), fall, 0.0);
       sp.cur_outReal = sp.sum;
       sp.prevClose = close;
    }
@@ -563,7 +572,10 @@ public partial class Core
       double sum;
       double prevClose;
       double close = 0;
-      double trueExtreme = 0;
+      double trueLow = 0;
+      double trueHigh = 0;
+      double rise = 0;
+      double fall = 0;
       int i;
       int outIdx;
       int historyLen = inHigh.Length;
@@ -622,15 +634,13 @@ public partial class Core
       prevClose = inClose[startIdx];
       for( i = startIdx; i <= endIdx; i += 1 ) {
          close = inClose[i];
-         if( close > prevClose ) {
-            trueExtreme = inLow[i];
-            trueExtreme = MinLt(prevClose, trueExtreme);
-            sum += close - trueExtreme;
-         } else if( close < prevClose ) {
-            trueExtreme = inHigh[i];
-            trueExtreme = MaxGt(prevClose, trueExtreme);
-            sum += close - trueExtreme;
-         }
+         trueLow = inLow[i];
+         trueLow = MinLt(prevClose, trueLow);
+         trueHigh = inHigh[i];
+         trueHigh = MaxGt(prevClose, trueHigh);
+         rise = close - trueLow;
+         fall = trueHigh - close;
+         sum = sum + Pick(MaskLt(prevClose, close), rise, Pick(MaskLt(close, prevClose), -fall, -0.0));
          outReal[outIdx * outStride] = sum;
          outIdx = outIdx + 1;
          prevClose = close;

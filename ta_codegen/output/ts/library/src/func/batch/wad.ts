@@ -12,8 +12,10 @@
  *  MMDDYY BY   Description
  *  -------------------------------------------------------------------
  *  081226 KL   Initial version (#200).
+ *  123126 MF,CC No branch on the direction of the close.
  */
 
+import { orderStepPick } from '../../runtime/bits.ts';
 import { clampedStart, coreOf, failure, float64, orDefault, overlaps, overlapsPartly, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
@@ -38,7 +40,10 @@ export function wadImpl(
   let sum = 0;
   let prevClose = 0;
   let close = 0;
-  let trueExtreme = 0;
+  let trueLow = 0;
+  let trueHigh = 0;
+  let rise = 0;
+  let fall = 0;
   let i = 0;
   let outIdx = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
@@ -90,19 +95,20 @@ export function wadImpl(
   prevClose = inClose[startIdx];
   for (i = startIdx; i <= endIdx; i += 1) {
     close = inClose[i];
-    if (close > prevClose) {
-      trueExtreme = inLow[i];
-      if (prevClose < trueExtreme) {
-        trueExtreme = prevClose;
-      }
-      sum += close - trueExtreme;
-    } else if (close < prevClose) {
-      trueExtreme = inHigh[i];
-      if (prevClose > trueExtreme) {
-        trueExtreme = prevClose;
-      }
-      sum += close - trueExtreme;
+    trueLow = inLow[i];
+    if (prevClose < trueLow) {
+      trueLow = prevClose;
     }
+    trueHigh = inHigh[i];
+    if (prevClose > trueHigh) {
+      trueHigh = prevClose;
+    }
+    rise = close - trueLow;
+    fall = trueHigh - close;
+    orderStepPick[0] = -0.0;
+    orderStepPick[1] = rise;
+    orderStepPick[2] = -fall;
+    sum = sum + orderStepPick[+(prevClose < close) | (+(close < prevClose) << 1)];
     outReal[outIdx] = sum;
     outIdx = outIdx + 1;
     prevClose = close;

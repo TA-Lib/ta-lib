@@ -1211,7 +1211,7 @@ TA_RetCode max( int    startIdx,
     }
 }
 
-/// OBV adds or subtracts the volume on whether the close rose, a coin flip: C
+/// OBV and WAD add or subtract a step on whether the close rose, a coin flip. OBV: C
 /// and Rust select the step in batch (C's two precisions), open, step and peek,
 /// C's step and peek in the form for a step no loop carries;
 /// Java and C# in both precisions, open and step, TypeScript in batch, open and
@@ -1229,7 +1229,7 @@ fn an_ordered_step_is_picked_without_a_branch() {
             fired.push(format!("{name}: {targets:?}"));
         }
     }
-    assert_eq!(fired, ["obv: {\"prevOBV\"}"]);
+    assert_eq!(fired, ["obv: {\"prevOBV\"}", "wad: {\"sum\"}"]);
     let (mut func, enums) = load_indicator("obv");
     func.streaming = true;
     let c = backends::c::generate(&func, &enums, registry, helpers);

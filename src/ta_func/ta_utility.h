@@ -459,8 +459,23 @@ static inline unsigned long long taBitsOf( double v )
    #define TA_KEEP_IF_LT(a, b, x) (((a) < (b)) ? (x) : 0.0)
    #define TA_ZERO_IF_GT(a, b, x) (((a) > (b)) ? 0.0 : (x))
    #define TA_ZERO_IF_LT(a, b, x) (((a) < (b)) ? 0.0 : (x))
-   #define TA_ORDER_STEP(a, b, acc, up, dn) ((acc) + (((a) < (b)) ? (up) : (((b) < (a)) ? -(dn) : -0.0)))
-   #define TA_ORDER_STEP_ONCE(a, b, acc, up, dn) (((a) < (b)) ? (acc) + (up) : (((b) < (a)) ? (acc) - (dn) : (acc)))
+   /* A function, so that `up` and `dn` are read before the picks: clang keeps
+    * a branch around a load that only one arm of a ternary makes.
+    */
+   static __inline double ta_order_step( double a, double b, double acc, double up, double dn )
+   {
+      double step = (b < a) ? -dn : -0.0;
+      step = (a < b) ? up : step;
+      return acc + step;
+   }
+   #define TA_ORDER_STEP(a, b, acc, up, dn) ta_order_step( (a), (b), (acc), (up), (dn) )
+   static __inline double ta_order_step_once( double a, double b, double acc, double up, double dn )
+   {
+      double above = acc + up, below = acc - dn;
+      double next = (b < a) ? below : acc;
+      return (a < b) ? above : next;
+   }
+   #define TA_ORDER_STEP_ONCE(a, b, acc, up, dn) ta_order_step_once( (a), (b), (acc), (up), (dn) )
 #endif
 
 /* TA_MAX_GT_UNPREDICTABLE(a, b) is `a > b ? a : b`, MIN the same with `<`, for

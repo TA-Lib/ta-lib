@@ -9,6 +9,7 @@
  *  MMDDYY BY   Description
  *  -------------------------------------------------------------------
  *  081226 KL   Initial version (#200).
+ *  123126 MF,CC No branch on the direction of the close.
  *
  */
 
@@ -30,7 +31,7 @@ TA_RetCode wad(int startIdx, int endIdx,
    int *outBegIdx, int *outNBElement,
    double outReal[])
 {
-   double sum, prevClose, close, trueExtreme;
+   double sum, prevClose, close, trueLow, trueHigh, rise, fall;
    int i, outIdx;
 
    /* Williams' Accumulation/Distribution, in the form Steven Achelis
@@ -81,20 +82,62 @@ TA_RetCode wad(int startIdx, int endIdx,
    {
       close = inClose[i];
 
+      trueLow = inLow[i];
+      if( prevClose < trueLow )
+         trueLow = prevClose;
+      trueHigh = inHigh[i];
+      if( prevClose > trueHigh )
+         trueHigh = prevClose;
+      rise = close - trueLow;
+      fall = trueHigh - close;
       if( close > prevClose )
-      {
-         trueExtreme = inLow[i];
-         if( prevClose < trueExtreme )
-            trueExtreme = prevClose;
-         sum += close - trueExtreme;
-      }
+         sum += rise;
       else if( close < prevClose )
-      {
-         trueExtreme = inHigh[i];
-         if( prevClose > trueExtreme )
-            trueExtreme = prevClose;
-         sum += close - trueExtreme;
-      }
+         sum -= fall;
+
+      outReal[outIdx] = sum;
+      outIdx = outIdx + 1;
+      prevClose = close;
+   }
+
+   *outBegIdx    = startIdx;
+   *outNBElement = outIdx;
+
+   return TA_SUCCESS;
+}
+
+/* PRAGMA TA_ALT={BATCH,JAVA} */
+/* HotSpot on x86 keeps a branch on a double picked by an `if`, but not on
+ * Math.min and Math.max. On a tie of zeros those may pick the other zero, which
+ * no sum shows.
+ */
+TA_RetCode wad_ALT1(int startIdx, int endIdx,
+   const double inHigh[],
+   const double inLow[],
+   const double inClose[],
+   int *outBegIdx, int *outNBElement,
+   double outReal[])
+{
+   double sum, prevClose, close, trueLow, trueHigh, rise, fall;
+   int i, outIdx;
+
+   sum = 0.0;
+   outIdx = 0;
+
+   prevClose = inClose[startIdx];
+
+   for( i=startIdx; i <= endIdx; i++ )
+   {
+      close = inClose[i];
+
+      trueLow = min( prevClose, inLow[i] );
+      trueHigh = max( prevClose, inHigh[i] );
+      rise = close - trueLow;
+      fall = trueHigh - close;
+      if( close > prevClose )
+         sum += rise;
+      else if( close < prevClose )
+         sum -= fall;
 
       outReal[outIdx] = sum;
       outIdx = outIdx + 1;

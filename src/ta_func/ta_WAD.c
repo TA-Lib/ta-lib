@@ -24,6 +24,7 @@
  *  MMDDYY BY   Description
  *  -------------------------------------------------------------------
  *  081226 KL   Initial version (#200).
+ *  123126 MF,CC No branch on the direction of the close.
  */
 
 TA_LIB_API int TA_WAD_Lookback( void )
@@ -56,7 +57,10 @@ TA_LIB_API TA_RetCode TA_WAD( int    startIdx,
    double sum;
    double prevClose;
    double close;
-   double trueExtreme;
+   double trueLow;
+   double trueHigh;
+   double rise;
+   double fall;
    int i;
    int outIdx;
 
@@ -120,23 +124,19 @@ TA_LIB_API TA_RetCode TA_WAD( int    startIdx,
    for( i = startIdx; i <= endIdx; i += 1 )
    {
       close = inClose[i];
-      if( close > prevClose )
+      trueLow = inLow[i];
+      if( prevClose < trueLow )
       {
-         trueExtreme = inLow[i];
-         if( prevClose < trueExtreme )
-         {
-            trueExtreme = prevClose;
-         }
-         sum += close - trueExtreme;
-      } else if( close < prevClose )
-      {
-         trueExtreme = inHigh[i];
-         if( prevClose > trueExtreme )
-         {
-            trueExtreme = prevClose;
-         }
-         sum += close - trueExtreme;
+         trueLow = prevClose;
       }
+      trueHigh = inHigh[i];
+      if( prevClose > trueHigh )
+      {
+         trueHigh = prevClose;
+      }
+      rise = close - trueLow;
+      fall = trueHigh - close;
+      sum = TA_ORDER_STEP(prevClose, close, sum, rise, fall);
       outReal[outIdx] = sum;
       outIdx = outIdx + 1;
       prevClose = close;
@@ -158,7 +158,10 @@ TA_RetCode TA_S_WAD( int    startIdx,
    double sum;
    double prevClose;
    double close;
-   double trueExtreme;
+   double trueLow;
+   double trueHigh;
+   double rise;
+   double fall;
    int i;
    int outIdx;
 
@@ -184,23 +187,19 @@ TA_RetCode TA_S_WAD( int    startIdx,
    for( i = startIdx; i <= endIdx; i += 1 )
    {
       close = (double)inClose[i];
-      if( close > prevClose )
+      trueLow = (double)inLow[i];
+      if( prevClose < trueLow )
       {
-         trueExtreme = (double)inLow[i];
-         if( prevClose < trueExtreme )
-         {
-            trueExtreme = prevClose;
-         }
-         sum += close - trueExtreme;
-      } else if( close < prevClose )
-      {
-         trueExtreme = (double)inHigh[i];
-         if( prevClose > trueExtreme )
-         {
-            trueExtreme = prevClose;
-         }
-         sum += close - trueExtreme;
+         trueLow = prevClose;
       }
+      trueHigh = (double)inHigh[i];
+      if( prevClose > trueHigh )
+      {
+         trueHigh = prevClose;
+      }
+      rise = close - trueLow;
+      fall = trueHigh - close;
+      sum = TA_ORDER_STEP(prevClose, close, sum, rise, fall);
       outReal[outIdx] = sum;
       outIdx = outIdx + 1;
       prevClose = close;
@@ -226,26 +225,25 @@ struct TA_WAD_Stream {
 static void TA_WAD_StepImpl( struct TA_WAD_Stream *sp, double inHigh, double inLow, double inClose, double *outReal )
 {
    double close;
-   double trueExtreme;
+   double trueLow;
+   double trueHigh;
+   double rise;
+   double fall;
 
    close = inClose;
-   if( close > sp->prevClose )
+   trueLow = inLow;
+   if( sp->prevClose < trueLow )
    {
-      trueExtreme = inLow;
-      if( sp->prevClose < trueExtreme )
-      {
-         trueExtreme = sp->prevClose;
-      }
-      sp->sum += close - trueExtreme;
-   } else if( close < sp->prevClose )
-   {
-      trueExtreme = inHigh;
-      if( sp->prevClose > trueExtreme )
-      {
-         trueExtreme = sp->prevClose;
-      }
-      sp->sum += close - trueExtreme;
+      trueLow = sp->prevClose;
    }
+   trueHigh = inHigh;
+   if( sp->prevClose > trueHigh )
+   {
+      trueHigh = sp->prevClose;
+   }
+   rise = close - trueLow;
+   fall = trueHigh - close;
+   sp->sum = TA_ORDER_STEP_ONCE(sp->prevClose, close, sp->sum, rise, fall);
    *outReal= sp->sum;
    sp->prevClose = close;
    sp->cur_outReal = *outReal;
@@ -262,7 +260,10 @@ static TA_OPEN_INLINE TA_RetCode TA_WAD_OpenBody( struct TA_WAD_Stream **stream,
       double sum = 0.0;
       double prevClose = 0.0;
       double close;
-      double trueExtreme;
+      double trueLow;
+      double trueHigh;
+      double rise;
+      double fall;
       int i;
       int outIdx;
       /* Williams' Accumulation/Distribution, in the form Steven Achelis
@@ -309,23 +310,19 @@ static TA_OPEN_INLINE TA_RetCode TA_WAD_OpenBody( struct TA_WAD_Stream **stream,
       for( i = startIdx; i <= endIdx; i += 1 )
       {
          close = inClose[i];
-         if( close > prevClose )
+         trueLow = inLow[i];
+         if( prevClose < trueLow )
          {
-            trueExtreme = inLow[i];
-            if( prevClose < trueExtreme )
-            {
-               trueExtreme = prevClose;
-            }
-            sum += close - trueExtreme;
-         } else if( close < prevClose )
-         {
-            trueExtreme = inHigh[i];
-            if( prevClose > trueExtreme )
-            {
-               trueExtreme = prevClose;
-            }
-            sum += close - trueExtreme;
+            trueLow = prevClose;
          }
+         trueHigh = inHigh[i];
+         if( prevClose > trueHigh )
+         {
+            trueHigh = prevClose;
+         }
+         rise = close - trueLow;
+         fall = trueHigh - close;
+         sum = TA_ORDER_STEP(prevClose, close, sum, rise, fall);
          outReal[outIdx * outStride] = sum;
          outIdx = outIdx + 1;
          prevClose = close;
@@ -435,30 +432,29 @@ TA_LIB_API TA_RetCode TA_WAD_Peek( const TA_WAD_Stream *stream, double inHigh, d
 {
    const struct TA_WAD_Stream *sp = stream;
    double close;
-   double trueExtreme;
+   double trueLow;
+   double trueHigh;
+   double rise;
+   double fall;
    double sum;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inHigh ) || !TA_IS_FINITE( inLow ) || !TA_IS_FINITE( inClose ) ) return TA_BAD_PARAM;
    sum = sp->sum;
    close = inClose;
-   if( close > sp->prevClose )
+   trueLow = inLow;
+   if( sp->prevClose < trueLow )
    {
-      trueExtreme = inLow;
-      if( sp->prevClose < trueExtreme )
-      {
-         trueExtreme = sp->prevClose;
-      }
-      sum += close - trueExtreme;
-   } else if( close < sp->prevClose )
-   {
-      trueExtreme = inHigh;
-      if( sp->prevClose > trueExtreme )
-      {
-         trueExtreme = sp->prevClose;
-      }
-      sum += close - trueExtreme;
+      trueLow = sp->prevClose;
    }
+   trueHigh = inHigh;
+   if( sp->prevClose > trueHigh )
+   {
+      trueHigh = sp->prevClose;
+   }
+   rise = close - trueLow;
+   fall = trueHigh - close;
+   sum = TA_ORDER_STEP_ONCE(sp->prevClose, close, sum, rise, fall);
    *outReal= sum;
    return TA_SUCCESS;
 }
