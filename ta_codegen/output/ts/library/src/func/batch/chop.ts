@@ -13,6 +13,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092926 MF,CC  Initial version (#469).
+ *  123126 MF,CC  Batch takes each true range once for four bars.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -23,6 +24,8 @@ import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, chopLookbackPositional, chopOptionsOf } from '../shared/chop.ts';
 import type { ChopOptions, ChopResult, chopLookback } from '../shared/chop.ts';
+
+/* Using chop_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 /** @internal */
 export function chopImpl(
@@ -41,6 +44,7 @@ export function chopImpl(
   let outIdx = 0;
   let lookbackTotal = 0;
   let i = 0;
+  let b = 0;
   let highest = 0;
   let lowest = 0;
   let sumTR = 0;
@@ -50,6 +54,25 @@ export function chopImpl(
   let prevClose = 0;
   let trueHigh = 0;
   let trueLow = 0;
+  let tr0 = 0;
+  let tr1 = 0;
+  let tr2 = 0;
+  let hi0 = 0;
+  let hi1 = 0;
+  let hi2 = 0;
+  let lo0 = 0;
+  let lo1 = 0;
+  let lo2 = 0;
+  let sum0 = 0;
+  let sum1 = 0;
+  let sum2 = 0;
+  let sum3 = 0;
+  let high0 = 0;
+  let high1 = 0;
+  let high2 = 0;
+  let low0 = 0;
+  let low1 = 0;
+  let low2 = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -74,6 +97,197 @@ export function chopImpl(
   logPeriod = Math.log10(optInTimePeriod);
   outIdx = 0;
   today = startIdx;
+  /* 4 bars a pass. Each bar their windows share gives one true range, added to
+   * all 4 sums oldest first, as the base adds it: the same bits. From period 4
+   * on, today is always a shared bar. A pass reads its windows before it writes
+   * their outputs, and the next pass reads past them, so outReal may alias an
+   * input.
+   */
+  if (optInTimePeriod >= 4) {
+    while (today + 3 <= endIdx) {
+      b = today - optInTimePeriod + 1;
+      prevClose = inClose[b - 1];
+      tempHT = inHigh[b];
+      tempLT = inLow[b];
+      trueHigh = tempHT;
+      if (prevClose > trueHigh) {
+        trueHigh = prevClose;
+      }
+      trueLow = tempLT;
+      if (prevClose < trueLow) {
+        trueLow = prevClose;
+      }
+      prevClose = inClose[b];
+      tr0 = trueHigh - trueLow;
+      hi0 = tempHT;
+      lo0 = tempLT;
+      tempHT = inHigh[b + 1];
+      tempLT = inLow[b + 1];
+      trueHigh = tempHT;
+      if (prevClose > trueHigh) {
+        trueHigh = prevClose;
+      }
+      trueLow = tempLT;
+      if (prevClose < trueLow) {
+        trueLow = prevClose;
+      }
+      prevClose = inClose[b + 1];
+      tr1 = trueHigh - trueLow;
+      hi1 = tempHT;
+      lo1 = tempLT;
+      tempHT = inHigh[b + 2];
+      tempLT = inLow[b + 2];
+      trueHigh = tempHT;
+      if (prevClose > trueHigh) {
+        trueHigh = prevClose;
+      }
+      trueLow = tempLT;
+      if (prevClose < trueLow) {
+        trueLow = prevClose;
+      }
+      prevClose = inClose[b + 2];
+      tr2 = trueHigh - trueLow;
+      hi2 = tempHT;
+      lo2 = tempLT;
+      sum0 = tr0 + tr1 + tr2;
+      sum1 = tr1 + tr2;
+      sum2 = tr2;
+      sum3 = 0.0;
+      highest = inHigh[today];
+      lowest = inLow[today];
+      for (i = b + 3; i <= today; i += 1) {
+        tempHT = inHigh[i];
+        tempLT = inLow[i];
+        trueHigh = tempHT;
+        if (prevClose > trueHigh) {
+          trueHigh = prevClose;
+        }
+        trueLow = tempLT;
+        if (prevClose < trueLow) {
+          trueLow = prevClose;
+        }
+        prevClose = inClose[i];
+        tr0 = trueHigh - trueLow;
+        sum0 += tr0;
+        sum1 += tr0;
+        sum2 += tr0;
+        sum3 += tr0;
+        if (tempHT > highest) {
+          highest = tempHT;
+        }
+        if (tempLT < lowest) {
+          lowest = tempLT;
+        }
+      }
+      /* Window k drops the k oldest bars and gains the k newest. */
+      high2 = (hi2 > highest) ? hi2 : highest;
+      low2 = (lo2 < lowest) ? lo2 : lowest;
+      high1 = (hi1 > high2) ? hi1 : high2;
+      low1 = (lo1 < low2) ? lo1 : low2;
+      high0 = (hi0 > high1) ? hi0 : high1;
+      low0 = (lo0 < low1) ? lo0 : low1;
+      tempHT = inHigh[today + 1];
+      tempLT = inLow[today + 1];
+      trueHigh = tempHT;
+      if (prevClose > trueHigh) {
+        trueHigh = prevClose;
+      }
+      trueLow = tempLT;
+      if (prevClose < trueLow) {
+        trueLow = prevClose;
+      }
+      prevClose = inClose[today + 1];
+      tr0 = trueHigh - trueLow;
+      sum1 += tr0;
+      sum2 += tr0;
+      sum3 += tr0;
+      if (tempHT > high1) {
+        high1 = tempHT;
+      }
+      if (tempLT < low1) {
+        low1 = tempLT;
+      }
+      if (tempHT > high2) {
+        high2 = tempHT;
+      }
+      if (tempLT < low2) {
+        low2 = tempLT;
+      }
+      if (tempHT > highest) {
+        highest = tempHT;
+      }
+      if (tempLT < lowest) {
+        lowest = tempLT;
+      }
+      tempHT = inHigh[today + 2];
+      tempLT = inLow[today + 2];
+      trueHigh = tempHT;
+      if (prevClose > trueHigh) {
+        trueHigh = prevClose;
+      }
+      trueLow = tempLT;
+      if (prevClose < trueLow) {
+        trueLow = prevClose;
+      }
+      prevClose = inClose[today + 2];
+      tr0 = trueHigh - trueLow;
+      sum2 += tr0;
+      sum3 += tr0;
+      if (tempHT > high2) {
+        high2 = tempHT;
+      }
+      if (tempLT < low2) {
+        low2 = tempLT;
+      }
+      if (tempHT > highest) {
+        highest = tempHT;
+      }
+      if (tempLT < lowest) {
+        lowest = tempLT;
+      }
+      tempHT = inHigh[today + 3];
+      tempLT = inLow[today + 3];
+      trueHigh = tempHT;
+      if (prevClose > trueHigh) {
+        trueHigh = prevClose;
+      }
+      trueLow = tempLT;
+      if (prevClose < trueLow) {
+        trueLow = prevClose;
+      }
+      prevClose = inClose[today + 3];
+      tr0 = trueHigh - trueLow;
+      sum3 += tr0;
+      if (tempHT > highest) {
+        highest = tempHT;
+      }
+      if (tempLT < lowest) {
+        lowest = tempLT;
+      }
+      if (high0 - low0 <= 0.0 || sum0 <= 0.0) {
+        outReal[outIdx] = 100.0;
+      } else {
+        outReal[outIdx] = 100.0 * (Math.log10(sum0 / (high0 - low0)) / logPeriod);
+      }
+      if (high1 - low1 <= 0.0 || sum1 <= 0.0) {
+        outReal[outIdx + 1] = 100.0;
+      } else {
+        outReal[outIdx + 1] = 100.0 * (Math.log10(sum1 / (high1 - low1)) / logPeriod);
+      }
+      if (high2 - low2 <= 0.0 || sum2 <= 0.0) {
+        outReal[outIdx + 2] = 100.0;
+      } else {
+        outReal[outIdx + 2] = 100.0 * (Math.log10(sum2 / (high2 - low2)) / logPeriod);
+      }
+      if (highest - lowest <= 0.0 || sum3 <= 0.0) {
+        outReal[outIdx + 3] = 100.0;
+      } else {
+        outReal[outIdx + 3] = 100.0 * (Math.log10(sum3 / (highest - lowest)) / logPeriod);
+      }
+      outIdx += 4;
+      today += 4;
+    }
+  }
   while (today <= endIdx) {
     /* Re-summed oldest to newest every bar, never a running total: a
      * running total leaves a residue on a window of zero true ranges, which

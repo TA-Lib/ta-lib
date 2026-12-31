@@ -8,6 +8,8 @@ package talib
 
 import "math"
 
+// Using chop_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES}
+
 // float64(x*y) and float64(<literal>) round where C rounds: without the
 // conversion Go may fuse a product into a multiply-add, or fold a constant
 // expression exactly, and the last bit then differs from C's.
@@ -26,6 +28,7 @@ func (c *Core) chopImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64
 	var outIdx int32
 	var lookbackTotal int32
 	var i int32
+	var b int32
 	var highest float64
 	var lowest float64
 	var sumTR float64
@@ -35,6 +38,25 @@ func (c *Core) chopImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64
 	var prevClose float64
 	var trueHigh float64
 	var trueLow float64
+	var tr0 float64
+	var tr1 float64
+	var tr2 float64
+	var hi0 float64
+	var hi1 float64
+	var hi2 float64
+	var lo0 float64
+	var lo1 float64
+	var lo2 float64
+	var sum0 float64
+	var sum1 float64
+	var sum2 float64
+	var sum3 float64
+	var high0 float64
+	var high1 float64
+	var high2 float64
+	var low0 float64
+	var low1 float64
+	var low2 float64
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -58,21 +80,163 @@ func (c *Core) chopImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64
 	logPeriod = math.Log10(float64(optInTimePeriod))
 	outIdx = 0
 	today = startIdx
-	if _n0 := int(endIdx) - int(today) + 1; _n0 > 0 {
+	if optInTimePeriod >= 4 {
+		for today+3 <= endIdx {
+			b = today - optInTimePeriod + 1
+			prevClose = inClose[b-1]
+			tempHT = inHigh[b]
+			tempLT = inLow[b]
+			trueHigh = tempHT
+			trueHigh = selF(prevClose > trueHigh, prevClose, trueHigh)
+			trueLow = tempLT
+			trueLow = selF(prevClose < trueLow, prevClose, trueLow)
+			prevClose = inClose[b]
+			tr0 = trueHigh - trueLow
+			hi0 = tempHT
+			lo0 = tempLT
+			tempHT = inHigh[b+1]
+			tempLT = inLow[b+1]
+			trueHigh = tempHT
+			trueHigh = selF(prevClose > trueHigh, prevClose, trueHigh)
+			trueLow = tempLT
+			trueLow = selF(prevClose < trueLow, prevClose, trueLow)
+			prevClose = inClose[b+1]
+			tr1 = trueHigh - trueLow
+			hi1 = tempHT
+			lo1 = tempLT
+			tempHT = inHigh[b+2]
+			tempLT = inLow[b+2]
+			trueHigh = tempHT
+			trueHigh = selF(prevClose > trueHigh, prevClose, trueHigh)
+			trueLow = tempLT
+			trueLow = selF(prevClose < trueLow, prevClose, trueLow)
+			prevClose = inClose[b+2]
+			tr2 = trueHigh - trueLow
+			hi2 = tempHT
+			lo2 = tempLT
+			sum0 = tr0 + tr1 + tr2
+			sum1 = tr1 + tr2
+			sum2 = tr2
+			sum3 = 0.0
+			highest = inHigh[today]
+			lowest = inLow[today]
+			i = b + 3
+			if _n0 := int(today) - int(i) + 1; _n0 > 0 {
+				_r2 := inHigh[i:][:_n0]
+				_r3 := inLow[i:][:_n0]
+				_r4 := inClose[i:][:_n0]
+				for _k1 := range _r2 {
+					tempHT = _r2[_k1]
+					tempLT = _r3[_k1]
+					trueHigh = tempHT
+					if prevClose > trueHigh {
+						trueHigh = prevClose
+					}
+					trueLow = tempLT
+					if prevClose < trueLow {
+						trueLow = prevClose
+					}
+					prevClose = _r4[_k1]
+					tr0 = trueHigh - trueLow
+					sum0 += tr0
+					sum1 += tr0
+					sum2 += tr0
+					sum3 += tr0
+					if tempHT > highest {
+						highest = tempHT
+					}
+					if tempLT < lowest {
+						lowest = tempLT
+					}
+				}
+			}
+			high2 = selF(hi2 > highest, hi2, highest)
+			low2 = selF(lo2 < lowest, lo2, lowest)
+			high1 = selF(hi1 > high2, hi1, high2)
+			low1 = selF(lo1 < low2, lo1, low2)
+			high0 = selF(hi0 > high1, hi0, high1)
+			low0 = selF(lo0 < low1, lo0, low1)
+			tempHT = inHigh[today+1]
+			tempLT = inLow[today+1]
+			trueHigh = tempHT
+			trueHigh = selF(prevClose > trueHigh, prevClose, trueHigh)
+			trueLow = tempLT
+			trueLow = selF(prevClose < trueLow, prevClose, trueLow)
+			prevClose = inClose[today+1]
+			tr0 = trueHigh - trueLow
+			sum1 += tr0
+			sum2 += tr0
+			sum3 += tr0
+			high1 = selF(tempHT > high1, tempHT, high1)
+			low1 = selF(tempLT < low1, tempLT, low1)
+			high2 = selF(tempHT > high2, tempHT, high2)
+			low2 = selF(tempLT < low2, tempLT, low2)
+			highest = selF(tempHT > highest, tempHT, highest)
+			lowest = selF(tempLT < lowest, tempLT, lowest)
+			tempHT = inHigh[today+2]
+			tempLT = inLow[today+2]
+			trueHigh = tempHT
+			trueHigh = selF(prevClose > trueHigh, prevClose, trueHigh)
+			trueLow = tempLT
+			trueLow = selF(prevClose < trueLow, prevClose, trueLow)
+			prevClose = inClose[today+2]
+			tr0 = trueHigh - trueLow
+			sum2 += tr0
+			sum3 += tr0
+			high2 = selF(tempHT > high2, tempHT, high2)
+			low2 = selF(tempLT < low2, tempLT, low2)
+			highest = selF(tempHT > highest, tempHT, highest)
+			lowest = selF(tempLT < lowest, tempLT, lowest)
+			tempHT = inHigh[today+3]
+			tempLT = inLow[today+3]
+			trueHigh = tempHT
+			trueHigh = selF(prevClose > trueHigh, prevClose, trueHigh)
+			trueLow = tempLT
+			trueLow = selF(prevClose < trueLow, prevClose, trueLow)
+			prevClose = inClose[today+3]
+			tr0 = trueHigh - trueLow
+			sum3 += tr0
+			highest = selF(tempHT > highest, tempHT, highest)
+			lowest = selF(tempLT < lowest, tempLT, lowest)
+			if high0-low0 <= 0.0 || sum0 <= 0.0 {
+				outReal[outIdx] = 100.0
+			} else {
+				outReal[outIdx] = float64(100.0 * (math.Log10(sum0/(high0-low0)) / logPeriod))
+			}
+			if high1-low1 <= 0.0 || sum1 <= 0.0 {
+				outReal[outIdx+1] = 100.0
+			} else {
+				outReal[outIdx+1] = float64(100.0 * (math.Log10(sum1/(high1-low1)) / logPeriod))
+			}
+			if high2-low2 <= 0.0 || sum2 <= 0.0 {
+				outReal[outIdx+2] = 100.0
+			} else {
+				outReal[outIdx+2] = float64(100.0 * (math.Log10(sum2/(high2-low2)) / logPeriod))
+			}
+			if highest-lowest <= 0.0 || sum3 <= 0.0 {
+				outReal[outIdx+3] = 100.0
+			} else {
+				outReal[outIdx+3] = float64(100.0 * (math.Log10(sum3/(highest-lowest)) / logPeriod))
+			}
+			outIdx += 4
+			today += 4
+		}
+	}
+	if _n5 := int(endIdx) - int(today) + 1; _n5 > 0 {
 		*outBegIdx = startIdx
-		*outNBElement = outIdx + int32(_n0)
-		_r2 := inHigh[today:][:_n0]
-		_r3 := inLow[today:][:_n0]
-		_r4 := outReal[outIdx:][:_n0]
-		for _k1 := range _r2 {
-			highest = _r2[_k1]
-			lowest = _r3[_k1]
+		*outNBElement = outIdx + int32(_n5)
+		_r7 := inHigh[today:][:_n5]
+		_r8 := inLow[today:][:_n5]
+		_r9 := outReal[outIdx:][:_n5]
+		for _k6 := range _r7 {
+			highest = _r7[_k6]
+			lowest = _r8[_k6]
 			sumTR = 0.0
 			prevClose = 0.0
 			for i = optInTimePeriod; i >= 0; i -= 1 {
 				if i < optInTimePeriod {
-					tempHT = inHigh[today+int32(_k1)-i]
-					tempLT = inLow[today+int32(_k1)-i]
+					tempHT = inHigh[today+int32(_k6)-i]
+					tempLT = inLow[today+int32(_k6)-i]
 					trueHigh = tempHT
 					if prevClose > trueHigh {
 						trueHigh = prevClose
@@ -89,12 +253,12 @@ func (c *Core) chopImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64
 						lowest = tempLT
 					}
 				}
-				prevClose = inClose[today+int32(_k1)-i]
+				prevClose = inClose[today+int32(_k6)-i]
 			}
 			if highest-lowest <= 0.0 || sumTR <= 0.0 {
-				_r4[_k1] = 100.0
+				_r9[_k6] = 100.0
 			} else {
-				_r4[_k1] = float64(100.0 * (math.Log10(sumTR/(highest-lowest)) / logPeriod))
+				_r9[_k6] = float64(100.0 * (math.Log10(sumTR/(highest-lowest)) / logPeriod))
 			}
 		}
 		return Success
