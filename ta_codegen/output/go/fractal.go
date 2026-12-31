@@ -6,6 +6,8 @@
 
 package talib
 
+// Using fractal_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES}
+
 func (c *Core) fractalLookback(optInLeftBars, optInRightBars int32) int32 {
 	if optInLeftBars == IntegerDefault {
 		optInLeftBars = 2
@@ -62,40 +64,46 @@ func (c *Core) fractalImpl(startIdx, endIdx int32, inHigh, inLow []float64, optI
 	outIdx = 0
 	today = startIdx
 	if _n0 := int(endIdx) - int(today) + 1; _n0 > 0 {
-		_r2 := outSwingHigh[outIdx:][:_n0]
-		_r3 := outSwingLow[outIdx:][:_n0]
+		_r2 := inHigh[today-lookbackTotal:][:_n0]
+		_r3 := inLow[today-lookbackTotal:][:_n0]
+		_r4 := inHigh[today-optInRightBars:][:_n0]
+		_r5 := inLow[today-optInRightBars:][:_n0]
+		_r6 := outSwingHigh[outIdx:][:_n0]
+		_r7 := outSwingLow[outIdx:][:_n0]
 		for _k1 := range _r2 {
-			pivotHigh = 0.0
-			pivotLow = 0.0
-			otherHigh = 0.0
-			otherLow = 0.0
-			for i = optInLeftBars + optInRightBars; i >= 0; i -= 1 {
+			otherHigh = _r2[_k1]
+			otherLow = _r3[_k1]
+			for i = lookbackTotal - 1; i > optInRightBars; i -= 1 {
 				tempHigh = inHigh[today+int32(_k1)-i]
 				tempLow = inLow[today+int32(_k1)-i]
-				if i == optInRightBars {
-					pivotHigh = tempHigh
-					pivotLow = tempLow
-				} else if i == optInLeftBars+optInRightBars {
+				if tempHigh > otherHigh {
 					otherHigh = tempHigh
+				}
+				if tempLow < otherLow {
 					otherLow = tempLow
-				} else {
-					if tempHigh > otherHigh {
-						otherHigh = tempHigh
-					}
-					if tempLow < otherLow {
-						otherLow = tempLow
-					}
 				}
 			}
+			for i = optInRightBars - 1; i >= 0; i -= 1 {
+				tempHigh = inHigh[today+int32(_k1)-i]
+				tempLow = inLow[today+int32(_k1)-i]
+				if tempHigh > otherHigh {
+					otherHigh = tempHigh
+				}
+				if tempLow < otherLow {
+					otherLow = tempLow
+				}
+			}
+			pivotHigh = _r4[_k1]
+			pivotLow = _r5[_k1]
 			if pivotHigh > otherHigh {
-				_r2[_k1] = 100
+				_r6[_k1] = 100
 			} else {
-				_r2[_k1] = 0
+				_r6[_k1] = 0
 			}
 			if pivotLow < otherLow {
-				_r3[_k1] = 100
+				_r7[_k1] = 100
 			} else {
-				_r3[_k1] = 0
+				_r7[_k1] = 0
 			}
 		}
 		outIdx += int32(_n0)

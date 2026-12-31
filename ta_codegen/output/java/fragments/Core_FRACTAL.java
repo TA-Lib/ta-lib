@@ -11,7 +11,10 @@
  *  -------------------------------------------------------------------
  *  090526 MF,CC  Initial version (#371).
  *  100426 MF,CC  Display shift (#500).
+ *  123126 MF,CC  Batch splits the window at the pivot bar.
  */
+
+/* Using fractal_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
    /**
     * Number of leading input bars {@link Core#fractal} consumes before it can
@@ -135,31 +138,33 @@
       outIdx = 0;
       today = startIdx;
       while( today <= endIdx ) {
-         pivotHigh = 0.0;
-         pivotLow = 0.0;
-         otherHigh = 0.0;
-         otherLow = 0.0;
-         for( i = optInLeftBars + optInRightBars; i >= 0; i -= 1 ) {
+         /* optInLeftBars is at least 1, so the oldest bar of the window is never
+          * the pivot.
+          */
+         otherHigh = inHigh[today - lookbackTotal];
+         otherLow = inLow[today - lookbackTotal];
+         for( i = lookbackTotal - 1; i > optInRightBars; i -= 1 ) {
             tempHigh = inHigh[today - i];
             tempLow = inLow[today - i];
-            if( i == optInRightBars ) {
-               pivotHigh = tempHigh;
-               pivotLow = tempLow;
-            } else if( i == optInLeftBars + optInRightBars ) {
-               /* optInLeftBars is at least 1, so the oldest bar of the window is
-                * never the pivot and always seeds the rest-of-window extrema.
-                */
+            if( tempHigh > otherHigh ) {
                otherHigh = tempHigh;
+            }
+            if( tempLow < otherLow ) {
                otherLow = tempLow;
-            } else {
-               if( tempHigh > otherHigh ) {
-                  otherHigh = tempHigh;
-               }
-               if( tempLow < otherLow ) {
-                  otherLow = tempLow;
-               }
             }
          }
+         for( i = optInRightBars - 1; i >= 0; i -= 1 ) {
+            tempHigh = inHigh[today - i];
+            tempLow = inLow[today - i];
+            if( tempHigh > otherHigh ) {
+               otherHigh = tempHigh;
+            }
+            if( tempLow < otherLow ) {
+               otherLow = tempLow;
+            }
+         }
+         pivotHigh = inHigh[today - optInRightBars];
+         pivotLow = inLow[today - optInRightBars];
          if( pivotHigh > otherHigh ) {
             outSwingHigh[outIdx] = 100;
          } else {
@@ -229,28 +234,30 @@
       outIdx = 0;
       today = startIdx;
       while( today <= endIdx ) {
-         pivotHigh = 0.0;
-         pivotLow = 0.0;
-         otherHigh = 0.0;
-         otherLow = 0.0;
-         for( i = optInLeftBars + optInRightBars; i >= 0; i -= 1 ) {
+         otherHigh = (double)inHigh[today - lookbackTotal];
+         otherLow = (double)inLow[today - lookbackTotal];
+         for( i = lookbackTotal - 1; i > optInRightBars; i -= 1 ) {
             tempHigh = (double)inHigh[today - i];
             tempLow = (double)inLow[today - i];
-            if( i == optInRightBars ) {
-               pivotHigh = tempHigh;
-               pivotLow = tempLow;
-            } else if( i == optInLeftBars + optInRightBars ) {
+            if( tempHigh > otherHigh ) {
                otherHigh = tempHigh;
+            }
+            if( tempLow < otherLow ) {
                otherLow = tempLow;
-            } else {
-               if( tempHigh > otherHigh ) {
-                  otherHigh = tempHigh;
-               }
-               if( tempLow < otherLow ) {
-                  otherLow = tempLow;
-               }
             }
          }
+         for( i = optInRightBars - 1; i >= 0; i -= 1 ) {
+            tempHigh = (double)inHigh[today - i];
+            tempLow = (double)inLow[today - i];
+            if( tempHigh > otherHigh ) {
+               otherHigh = tempHigh;
+            }
+            if( tempLow < otherLow ) {
+               otherLow = tempLow;
+            }
+         }
+         pivotHigh = (double)inHigh[today - optInRightBars];
+         pivotLow = (double)inLow[today - optInRightBars];
          if( pivotHigh > otherHigh ) {
             outSwingHigh[outIdx] = 100;
          } else {

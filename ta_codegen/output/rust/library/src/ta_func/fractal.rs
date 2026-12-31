@@ -24,10 +24,13 @@
  *  -------------------------------------------------------------------
  *  090526 MF,CC  Initial version (#371).
  *  100426 MF,CC  Display shift (#500).
+ *  123126 MF,CC  Batch splits the window at the pivot bar.
  */
 
 // Import types from parent module
 use super::*;
+
+/* Using fractal_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 impl Core {
     /// Lookback period for [`Core::fractal`]: the number of leading input values consumed before
@@ -160,30 +163,37 @@ impl Core {
         outIdx = 0;
         today = startIdx;
         while today <= endIdx {
-            pivotHigh = 0.0;
-            pivotLow = 0.0;
-            otherHigh = 0.0;
-            otherLow = 0.0;
-            // for( i = optInLeftBars + optInRightBars; i >= 0; i -= 1 )
-            i = (optInLeftBars + optInRightBars) as usize;
-            loop {
-                tempHigh = inHigh[today - i];
-                tempLow = inLow[today - i];
-                if i == (optInRightBars as usize) {
-                    pivotHigh = tempHigh;
-                    pivotLow = tempLow;
-                } else if i == ((optInLeftBars + optInRightBars) as usize) {
-                    // optInLeftBars is at least 1, so the oldest bar of the window is
-                    // never the pivot and always seeds the rest-of-window extrema.
-                    otherHigh = tempHigh;
-                    otherLow = tempLow;
-                } else {
+            // optInLeftBars is at least 1, so the oldest bar of the window is never
+            // the pivot.
+            otherHigh = inHigh[today - lookbackTotal];
+            otherLow = inLow[today - lookbackTotal];
+            i = lookbackTotal - 1;
+            if i > (optInRightBars as usize) {
+                let _wn: usize = i - (optInRightBars as usize);
+                let _w0 = &inHigh[today - i..][.._wn];
+                let _w1 = &inLow[today - i..][.._wn];
+                for _wk in 0.._wn {
+                    tempHigh = _w0[_wk];
+                    tempLow = _w1[_wk];
                     otherHigh = c_max(tempHigh, otherHigh);
                     otherLow = c_min(tempLow, otherLow);
                 }
-                if i == 0 { break; }
-                i -= 1;
             }
+            i = (optInRightBars - 1) as usize;
+            {
+                let _wn: usize = i + 1;
+                let _w0 = &inHigh[today - i..][.._wn];
+                let _w1 = &inLow[today - i..][.._wn];
+                for _wk in 0.._wn {
+                    tempHigh = _w0[_wk];
+                    tempLow = _w1[_wk];
+                    otherHigh = c_max(tempHigh, otherHigh);
+                    otherLow = c_min(tempLow, otherLow);
+                }
+                i = 0;
+            }
+            pivotHigh = inHigh[(today - (optInRightBars as usize)) as usize];
+            pivotLow = inLow[(today - (optInRightBars as usize)) as usize];
             outSwingHigh[outIdx] = if pivotHigh > otherHigh { 100 } else { 0 };
             outSwingLow[outIdx] = if pivotLow < otherLow { 100 } else { 0 };
             outIdx += 1;

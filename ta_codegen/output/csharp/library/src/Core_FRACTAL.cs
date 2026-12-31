@@ -7,6 +7,8 @@
 
 using System;
 
+/* Using fractal_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
+
 namespace TALib;
 
 public partial class Core
@@ -24,6 +26,7 @@ public partial class Core
     *  -------------------------------------------------------------------
     *  090526 MF,CC  Initial version (#371).
     *  100426 MF,CC  Display shift (#500).
+    *  123126 MF,CC  Batch splits the window at the pivot bar.
     */
    /// <summary>
    /// Number of leading input bars <c>Fractal</c> consumes before it can produce
@@ -152,27 +155,25 @@ public partial class Core
       outIdx = 0;
       today = startIdx;
       while( today <= endIdx ) {
-         pivotHigh = 0.0;
-         pivotLow = 0.0;
-         otherHigh = 0.0;
-         otherLow = 0.0;
-         for( i = optInLeftBars + optInRightBars; i >= 0; i -= 1 ) {
+         /* optInLeftBars is at least 1, so the oldest bar of the window is never
+          * the pivot.
+          */
+         otherHigh = inHigh[today - lookbackTotal];
+         otherLow = inLow[today - lookbackTotal];
+         for( i = lookbackTotal - 1; i > optInRightBars; i -= 1 ) {
             tempHigh = inHigh[today - i];
             tempLow = inLow[today - i];
-            if( i == optInRightBars ) {
-               pivotHigh = tempHigh;
-               pivotLow = tempLow;
-            } else if( i == optInLeftBars + optInRightBars ) {
-               /* optInLeftBars is at least 1, so the oldest bar of the window is
-                * never the pivot and always seeds the rest-of-window extrema.
-                */
-               otherHigh = tempHigh;
-               otherLow = tempLow;
-            } else {
-               otherHigh = MaxGt(tempHigh, otherHigh);
-               otherLow = MinLt(tempLow, otherLow);
-            }
+            otherHigh = MaxGt(tempHigh, otherHigh);
+            otherLow = MinLt(tempLow, otherLow);
          }
+         for( i = optInRightBars - 1; i >= 0; i -= 1 ) {
+            tempHigh = inHigh[today - i];
+            tempLow = inLow[today - i];
+            otherHigh = MaxGt(tempHigh, otherHigh);
+            otherLow = MinLt(tempLow, otherLow);
+         }
+         pivotHigh = inHigh[today - optInRightBars];
+         pivotLow = inLow[today - optInRightBars];
          if( pivotHigh > otherHigh ) {
             outSwingHigh[outIdx] = 100;
          } else {
@@ -247,24 +248,22 @@ public partial class Core
       outIdx = 0;
       today = startIdx;
       while( today <= endIdx ) {
-         pivotHigh = 0.0;
-         pivotLow = 0.0;
-         otherHigh = 0.0;
-         otherLow = 0.0;
-         for( i = optInLeftBars + optInRightBars; i >= 0; i -= 1 ) {
+         otherHigh = (double)inHigh[today - lookbackTotal];
+         otherLow = (double)inLow[today - lookbackTotal];
+         for( i = lookbackTotal - 1; i > optInRightBars; i -= 1 ) {
             tempHigh = (double)inHigh[today - i];
             tempLow = (double)inLow[today - i];
-            if( i == optInRightBars ) {
-               pivotHigh = tempHigh;
-               pivotLow = tempLow;
-            } else if( i == optInLeftBars + optInRightBars ) {
-               otherHigh = tempHigh;
-               otherLow = tempLow;
-            } else {
-               otherHigh = MaxGt(tempHigh, otherHigh);
-               otherLow = MinLt(tempLow, otherLow);
-            }
+            otherHigh = MaxGt(tempHigh, otherHigh);
+            otherLow = MinLt(tempLow, otherLow);
          }
+         for( i = optInRightBars - 1; i >= 0; i -= 1 ) {
+            tempHigh = (double)inHigh[today - i];
+            tempLow = (double)inLow[today - i];
+            otherHigh = MaxGt(tempHigh, otherHigh);
+            otherLow = MinLt(tempLow, otherLow);
+         }
+         pivotHigh = (double)inHigh[today - optInRightBars];
+         pivotLow = (double)inLow[today - optInRightBars];
          if( pivotHigh > otherHigh ) {
             outSwingHigh[outIdx] = 100;
          } else {
