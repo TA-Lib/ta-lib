@@ -4155,7 +4155,7 @@ Where the TypeScript API departs from a rule. Each amended rule links here.
 
 | Rule | Statement |
 |---|---|
-| <a id="rj1"></a>**rJ1** | Amends [names](/spec/#names). An option key is C's parameter name without `optIn`, split into words at `_` and where C's case changes, an acronym being one word and an `MA` that ends one before `Type` a word of its own, then joined with the first word lower case and each later one capitalized: `timePeriod`, `maType`, `fastDMaType`, `rocMaType`. An output keeps `out`, drops C's type word and is joined the same way: `outMACDSignal` is `outMacdSignal`, `outRealUpperBand` is `outUpperBand`. A function with one output returns it as `values`, its buffer key being `outReal` or `outInteger`. Inputs are positional, and a positional input's parameter name drops `in` (`real`, `real0`, `periods`; a price input is `prices`) in the batch call and the openers; a stream's `update` and `peek` take one number per component, named by the price object's keys (`update(high, low, close)`); the components of a price input are one object keyed `open`, `high`, `low`, `close`, `volume`, `openInterest`. |
+| <a id="rj1"></a>**rJ1** | Amends [names](/spec/#names). An option key is C's parameter name without `optIn`, in camel case with an acronym written as one word: `optInTimePeriod` is `timePeriod`, `optInMAType` is `maType`, `optInFastD_MAType` is `fastDMaType`, `optInROCMAType` is `rocMaType`, `optInROC1Period` is `roc1Period`. An output keeps `out`, drops C's type word and follows the same rule: `outMACDSignal` is `outMacdSignal`, `outRealUpperBand` is `outUpperBand`. A function with one output returns it as `values`, its buffer key being `outReal` or `outInteger`. Inputs are positional, and a positional input's parameter name drops `in` (`real`, `real0`, `periods`; a price input is `prices`) in the batch call and the openers; a stream's `update` and `peek` take one number per component, named by the price object's keys (`update(high, low, close)`); the components of a price input are one object keyed `open`, `high`, `low`, `close`, `volume`, `openInterest`. |
 | <a id="rj2"></a>**rJ2** | Amends [rP5](/spec/inputs-outputs/#rp5). A batch call takes its inputs in the order of the Inputs list, then one optional object holding the optional parameters, `startIdx`, `endIdx` ([rP1](/spec/inputs-outputs/#rp1)), `core` and output buffers. The call returns `begIdx` and every output, each exactly as long as the count; an output passed as a buffer is returned as a view of it. In every call that takes the object, an own enumerable key that is not one of the function's option keys is `TA_BAD_PARAM`. |
 | <a id="rj3"></a>**rJ3** | Amends [rB4](/spec/errors/#rb4) and [size every output](/spec/inputs-outputs/#output-size). An output buffer omitted or `undefined` is allocated, not rejected; `null` or an empty array is still absent, and a buffer passed is sized as in any other language. |
 | <a id="rj4"></a>**rJ4** | Amends [lookback calls](/spec/lookback/#calls), [rL2](/spec/lookback/#rl2) and [rL11](/spec/lookback/#rl11). The lookback and display-shift calls take the batch call's options object; the batch call's keys they do not use are ignored. Options that are not a plain object or hold a key the function does not have, or a `core` that is not a `Core`, throw `TALibError` `'TA_BAD_PARAM'`; a rejected parameter still returns the call's invalid constant. |
@@ -4274,7 +4274,7 @@ The lookback call tells a program, before any series exists, whether a call acce
 
 ## Definition {#definition}
 
-<a id="rl1"></a>**rL1** The lookback is the number of input bars a function consumes before its first output (SMA at period 10 has lookback 9). A batch call reads no bar before `max(startIdx, lookback) - lookback`: changing an earlier bar changes nothing the call writes. Exception: a stage the [EMA variation](/spec/settings-threads/#ema-variation) seeds on the first bar ([rT16](/spec/settings-threads/#rt16)). Where a batch call's output starts, and how many values it writes: [rW1](/spec/inputs-outputs/#rw1), [rW2](/spec/inputs-outputs/#rw2). How much history a stream needs: [rS7](/spec/streaming/#rs7).
+<a id="rl1"></a>**rL1** The lookback is the number of input bars a function consumes before its first output (SMA at period 10 has lookback 9). A batch call reads no bar before `max(startIdx, lookback) - lookback`. Exception: a stage the [EMA variation](/spec/settings-threads/#ema-variation) seeds on the first bar ([rT16](/spec/settings-threads/#rt16)). Where a batch call's output starts, and how many values it writes: [rW1](/spec/inputs-outputs/#rw1), [rW2](/spec/inputs-outputs/#rw2). How much history a stream needs: [rS7](/spec/streaming/#rs7).
 
 ## Lookback calls {#calls}
 
@@ -4299,7 +4299,7 @@ Every function has a lookback call. It takes exactly the batch call's optional p
 
 Accepted values: [rT3](/spec/settings-threads/#rt3). The functions that own an id, and how to set one: [Unstable Period](/api/unstable-period/). An inheriting function names its source in the Numerical Stability line of its [function page](/functions/).
 
-<a id="rl7"></a>**rL7** A candle setting's `avgPeriod`, bounded by [rT6](/spec/settings-threads/#rt6), enters the lookback of the CDL functions that [read that setting](/spec/abstract/#flags-candle), and of no function without the [metadata flag](/spec/abstract/#flags) `TA_FUNC_FLG_CANDLESTICK`. The model and the defaults: [Candlestick Settings](/api/candle-settings/).
+<a id="rl7"></a>**rL7** A candle setting's `avgPeriod`, bounded by [rT6](/spec/settings-threads/#rt6), enters the lookback of the CDL functions that [read that setting](/spec/abstract/#flags-candle). The model and the defaults: [Candlestick Settings](/api/candle-settings/).
 
 <a id="rl8"></a>**rL8** A function whose [metadata flags](/spec/abstract/#flags) include `TA_FUNC_FLG_PERIOD1_IDENTITY`, called with `optInTimePeriod` at 1, writes every output value as a bit-for-bit copy of `inReal` at the same bar (VWMA ignores its volume there). Its lookback at period 1 is 0 when every unstable period that reaches it is 0 or an Auto level. Which functions carry the flag: the "Identity at Period 1" row of each [function page](/functions/).
 
@@ -4415,7 +4415,7 @@ Outside the cases below, a level is expected to meet its [target](/spec/auto-sta
 * MCGD in a steady rise, once the product [above](/spec/auto-stabilization/#fixed-count) passes about 0.10: in the same example, a year that gains 29%. The line stays 20% under the price, where its rate is zero, and past that it amplifies its start: two starts agree only after the price comes back to the line.
 * VIDYA while its CMO rests at 0, as on a balanced range or a flat market. Its coefficient is 0 and it keeps its seed.
 * CRSI, while closes keep moving in one direction. Two starts carry different streaks until the first reversal after the later start, so a run longer than the count leaves their difference past it.
-* A path-dependent function, which stays path-dependent: no level changes AD, OBV or SAR ([metadata](/spec/lookback/#metadata)). SUPERTREND computes an ATR, so a level lengthens its lookback and promises nothing about its line.
+* A path-dependent function: no level changes AD, OBV or SAR ([metadata](/spec/lookback/#metadata)). SUPERTREND computes an ATR, so a level lengthens its lookback and promises nothing about its line.
 
 ---
 
@@ -4459,7 +4459,7 @@ For `Open` and `OpenAndFill`, the history is the bars the stream opens on, and `
 | <a id="rs3"></a>**rS3** | As [rB3](/spec/errors/#rb3) or [rB9](/spec/errors/#rb9) | `TA_BAD_PARAM` | |
 | <a id="rs4"></a>**rS4** | A required argument is absent ([rB4](/spec/errors/#rb4)), including the C handle out-parameter. An empty history is [rS7](/spec/streaming/#rs7) | `TA_BAD_PARAM` | |
 | <a id="rs5"></a>**rS5** | An input's length differs from `historyLen`, or an `OpenAndFill` output holds fewer than `historyLen - lookback` values | `TA_BAD_PARAM` | C: cannot check ([rB5](/spec/errors/#rb5)) |
-| <a id="rs6"></a>**rS6** | `OpenAndFill`: an output is the buffer of an input or of another output; in C#, a span that starts where the other does; in TypeScript, an array sharing any memory with the other; in Go, a slice that starts where the other does, or overlaps it with neither capacity cut by a three-index expression | `TA_BAD_PARAM` | Rust: cannot alias |
+| <a id="rs6"></a>**rS6** | `OpenAndFill`: an output is the buffer of an input or of another output; in C#, a span that starts where the other does; in TypeScript, an array sharing any memory with the other; in Go, a slice that starts where the other does or overlaps it (an overlap can go undetected when `s[a:b:c]` cut the capacity of either slice) | `TA_BAD_PARAM` | Rust: cannot alias |
 | <a id="rs7"></a>**rS7** | The history holds fewer than [lookback](/spec/lookback/#rl1) `+ 1` bars, an empty history included | `TA_INSUFFICIENT_HISTORY` | |
 
 <a id="rh3"></a>**rH3** `OpenAndFill` writes what `batch(0, historyLen - 1)` writes ([rW1](/spec/inputs-outputs/#rw1)), compared as in [rH1](/spec/streaming/#rh1), and reports the same range. The handle it returns then updates as the one `Open` returns on the same history.
@@ -4482,7 +4482,7 @@ A bar is counted when it enters the range, by an accepted `Update` or by `Advanc
 
 <a id="rh5"></a>**rH5** A rejected `Update` or `Peek` changes nothing: no state, no value, no range, no output variable written. An allocation failure ([rB7](/spec/errors/#rb7)) or an internal error ([rB8](/spec/errors/#rb8)) is outside this rule.
 
-<a id="rh6"></a>**rH6** `Advance` counts one bar the handle was not fed, and that bar's output is the previous one, held. Later Updates compute over the bars fed, as if the counted bar did not exist; only the range includes it. An index output ([rW4](/spec/inputs-outputs/#rw4)) is a position among the bars fed: a bar fed after k `Advance` calls has an index k less than its place in `OutRange`.
+<a id="rh6"></a>**rH6** `Advance` counts one bar the handle was not fed, and that bar's output is the previous one, held. Later Updates compute over the bars fed, as if the counted bar did not exist; only the range includes it. An index output ([rW4](/spec/inputs-outputs/#rw4)) is a position among the bars fed: to get that bar's place in `OutRange`, add the number of `Advance` calls made before it was fed.
 
 ## Accessors
 
@@ -4638,7 +4638,7 @@ What a function or an output supports.
 
 ### Candle settings {#flags-candle}
 
-The [candle settings](/api/candle-settings/) a function reads: setting any other changes neither its lookback nor its output ([rL7](/spec/lookback/#rl7)). The word is 0 for a function that reads none, as some `CDL*` functions do. The bit of a setting is `1 <<` its `TA_CandleSettingType` value.
+The [candle settings](/api/candle-settings/) a function reads. The word is 0 for a function that reads none, as some `CDL*` functions do. The bit of a setting is `1 <<` its `TA_CandleSettingType` value.
 
 | Flag | Meaning |
 |---|---|
@@ -4695,7 +4695,7 @@ What a function assumes of its input, and what can be said of the values it writ
 
 On a real output, the sign flags say which signs can occur for some valid parameter values over well-formed bars (low <= open, close <= high, volume >= 0) and inputs the function documents as valid. Rounding in a running sum can leave a value a few units in the last place past zero, which the flags do not count.
 
-<a id="input-signs"></a>An input's sign flags share its flags word with a price input's series: every input carries at least one, so test single bits, and mask with the `TA_IN_PRICE_` bits before reading a price input's series as a set. Every port carries the whole word as the input's flags. An input admits a sign where a bar of that sign gives the formula's true value, not a guarded placeholder. An input that admits every sign carries all three. On a price input they speak for the open, high, low and close; volume is never negative. A bar outside them: [input signs](/spec/inputs-outputs/#input-signs). `TA_IN_POSITIVE`, `TA_IN_NEGATIVE` and `TA_IN_ZERO` have the bit values of `TA_OUT_POSITIVE`, `TA_OUT_NEGATIVE` and `TA_OUT_ZERO`.
+<a id="input-signs"></a>An input's sign flags share its flags word with a price input's series: every input carries at least one, so test single bits, and mask with the `TA_IN_PRICE_` bits before reading a price input's series as a set. Every port carries the whole word as the input's flags. An input admits a sign when the formula is defined for bars of that sign: a logarithm admits only positive values. For any other sign, the function may write a substitute value. An input that admits every sign carries all three. On a price input they speak for the open, high, low and close; volume is never negative. A bar outside them: [input signs](/spec/inputs-outputs/#input-signs). `TA_IN_POSITIVE`, `TA_IN_NEGATIVE` and `TA_IN_ZERO` have the bit values of `TA_OUT_POSITIVE`, `TA_OUT_NEGATIVE` and `TA_OUT_ZERO`.
 
 ### Display hint {#flags-display}
 
