@@ -204,6 +204,38 @@ for (const seed of [1, 2, 3]) {
   });
 }
 
+// 4,096 bars or more apart, so no other test here reaches one.
+test('across its re-sums a stream answers as the batch, its count and its clones with it', () => {
+  const parts = Array.from({ length: 40 }, (_, k) => series(100 + k));
+  const n = parts.length * N;
+  const data = Object.fromEntries(Object.keys(parts[0]).map((key) => [key, Float64Array.from({ length: n }, (_, i) => parts[Math.floor(i / N)][key][i % N])]));
+  const resummed = SPECS.filter((s) => 'advancedCount' in (s.open(...s.params.filter((p) => p.kind === 'input').map((p) => data[p.name].subarray(0, N)), ...variants(s)[0]) as object));
+  assert.ok(resummed.length >= 12, `only ${resummed.length} streams keep a schedule`);
+  const holders = SPECS.filter((s) => ['bbands', 'bbw', 'maenv', 'percentb', 'sqzmom', 'stddev', 'stoch'].includes(s.name));
+  assert.equal(holders.length, 7);
+  for (const spec of [...resummed, ...holders]) {
+    const opts = variants(spec)[0];
+    const ins = spec.params.filter((p) => p.kind === 'input').map((p) => data[p.name]);
+    const outs = spec.params.filter((p) => p.kind === 'output').map((p) => (p.int32 ? new Int32Array(n) : new Float64Array(n)));
+    const range = spec.batch(0, n - 1, ...ins, ...opts, ...outs) as Range;
+    const c: Case = { spec, opts, ins, outs, range };
+    let s = spec.open(...ins.map((a) => a.slice(0, N)), ...opts) as Stream;
+    let skipped = 0;
+    for (let t = N; t < n; t++) {
+      if (t % 1000 === 0) {
+        s.advance();
+        skipped++;
+        const kept = s;
+        s = s.clone();
+        kept.update(...ins.map((a) => a[t] + 1));
+      }
+      if (t % 7 === 0) expectBatch(c, read(c, s, 'peek', t), t, 'peek');
+      expectBatch(c, read(c, s, 'update', t), t, 'update');
+      sameRange(s.outRange(), range.begIdx, t - range.begIdx + 1 + skipped, `${spec.name} update`);
+    }
+  }
+});
+
 function assertBadParam(fn: () => unknown): void {
   assert.throws(fn, (e: unknown) => e instanceof TALibError && e.code === 'TA_BAD_PARAM');
 }

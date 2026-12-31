@@ -235,7 +235,7 @@ fn fma_sites_as_calls(body: &str) -> Vec<String> {
         while depth > 0 {
             let l = lines.next().expect("an inlined site's block closes");
             depth += l.matches('{').count().cast_signed() - l.matches('}').count().cast_signed();
-            target = target.or_else(|| l.split_once("=_w&&").map(|(t, _)| t.to_string()));
+            target = target.or_else(|| l.split_once("=_n&&_pl===0?_th").map(|(t, _)| t.to_string()));
         }
         let target = target.expect("an inlined site assigns its result");
         match out.last().and_then(|l| temp.captures(l)).map(|t| t[1].to_string()) {
@@ -391,7 +391,10 @@ fn clone_deep_copies_every_buffer_and_sub_stream() {
                 arrays += 1;
             } else if rest.contains("Stream") && rest.ends_with(';') {
                 assert!(
-                    clone.contains(&format!("this.{field}.clone()")) || clone.contains(&format!("this.{field}[bankIdx].clone()")),
+                    clone.contains(&format!("this.{field}.clone()"))
+                        || clone.contains(&format!("this.{field}[bankIdx].clone()"))
+                        // A second name for a sub-stream, which the clone's own then has.
+                        || clone.contains(&format!("c.{field} = this.{field} === null ? null : c.sub")),
                     "{name}: clone shares sub-stream `{field}`:\n{clone}"
                 );
                 subs += 1;
@@ -811,12 +814,53 @@ fn a_lag_pairs_peek_stores_each_local_once() {
     assert!(body_of(&section("zlema"), "  peek(").contains("(sp.ringCap_trailingIdx !== 0) ? sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] : inReal"));
 }
 
-/// Neither is inlined either way: MACD's `peek` is barely shorter rewritten, VAR's by a third.
+/// Neither is inlined either way: LINEARREG's `peek` is barely shorter rewritten, VAR's by a third.
 #[test]
 fn a_peek_rewritten_for_little_stays_as_rendered() {
-    for (name, rewritten) in [("macd", false), ("var", true)] {
+    for (name, rewritten) in [("linearreg", false), ("var", true)] {
         let peek = |s: &str| body_of(s, "  peek(").to_string();
         let as_rendered = backends::ts_peek::as_rendered(|| section(name));
         assert_eq!(peek(&section(name)) != peek(&as_rendered), rewritten, "{name}");
+    }
+}
+
+/// MA's `update` is too long for V8 to inline between a composed stream and the
+/// average it selects, so the composed stream holds that average. MA stays in
+/// between where it is not one: a period of 1, and MAMA, which has two outputs.
+#[test]
+fn a_composed_stream_holds_the_average_ma_selects() {
+    let ma = section("ma");
+    let target = body_of(&ma, "\nexport function maStepTarget(");
+    assert!(target.contains("return handle.arm === -1 || handle.arm === 7 ? handle : handle.sub as unknown as MaStream;"), "{target}");
+    let step = body_of(&ma, "\nfunction maStepImpl(");
+    let mama = step.split("    case 7: {").nth(1).and_then(|s| s.split("    case ").next()).expect("the MAMA arm");
+    assert!(mama.contains("subOut"), "arm 7 is not MAMA:\n{step}");
+    assert_eq!(step.matches("subOut = ").count(), 1, "another arm has two outputs:\n{step}");
+
+    let mut holders = 0;
+    for name in streaming_funcs() {
+        let s = section(&name);
+        let subs = s.lines().filter(|l| l.starts_with("  sub") && l.ends_with("!: MaStream;")).count();
+        if subs == 0 {
+            continue;
+        }
+        let stores = |t: &str| s.lines().filter(|l| l.trim_start().starts_with("sp.sub") && l.contains(t)).count();
+        assert!(stores(" = maStepTarget(sub") >= subs, "{name}: holds MA itself");
+        holders += 1;
+    }
+    assert!(common::sweep_filtered() || holders >= 12, "only {holders} streams hold an MA");
+}
+
+/// ADX, +DI and -DI are often stepped together, and V8 inlines about 920 bytes of
+/// bytecode into one function: a field a step reads twice counts twice.
+#[test]
+fn the_directional_steps_read_each_field_once() {
+    for (name, step) in [("adx", "\nfunction adxStepImpl("), ("plus_di", "\n  update("), ("minus_di", "\n  update(")] {
+        let body = body_of(&section(name), step).replace("this.", "sp.");
+        assert!(body.contains("sp.prevTR = "), "{name}: no step in it:\n{body}");
+        for field in ["prevHigh", "prevLow", "prevTR", "prevPlusDM", "prevMinusDM"] {
+            let reads = body.matches(&format!("sp.{field}")).count() - body.matches(&format!("sp.{field} = ")).count();
+            assert_eq!(reads, usize::from(body.contains(&format!("sp.{field}"))), "{name}: sp.{field}:\n{body}");
+        }
     }
 }

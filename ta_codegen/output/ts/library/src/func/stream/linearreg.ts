@@ -13,6 +13,8 @@ import type { linearreg } from '../batch/linearreg.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live LINEARREG stream: one value per closed bar, bit-identical to
  * {@link linearreg} over the same series. Open it with {@link linearregOpen} or
@@ -52,10 +54,13 @@ export class LinearregStream {
   x_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -70,7 +75,7 @@ export class LinearregStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -81,10 +86,10 @@ export class LinearregStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('LINEARREG advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -97,14 +102,12 @@ export class LinearregStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('LINEARREG update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('LINEARREG update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +linearregUpdateEvent(this, real);
     }
     linearregStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
     return this.cur_outReal;
   }
 
@@ -248,102 +251,64 @@ export class LinearregStream {
     c.xMask = this.xMask;
     c.x_inReal = this.x_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
-function linearregStepImpl(sp: LinearregStream, inReal: number): void {
-  let fit = 0;
-  let windowStart = 0;
-  let tempValue1 = 0;
-  let tempValue2 = 0;
-  let weightedTrailing = 0;
-  sp.x_inReal[sp.today & sp.xMask] = inReal;
-  weightedTrailing = sp.optInTimePeriod * sp.trailingValue;
-  sp.SumXY = sp.SumXY + sp.SumY - weightedTrailing;
-  sp.SumY = sp.SumY - sp.trailingValue + inReal;
-  sp.sumAbs = sp.sumAbs - Math.abs(sp.trailingValue) + Math.abs(inReal);
-  /* Re-anchor: rebuild both sums from the window itself. #103 left them as
-   * running totals that are never rebuilt, so each bar's rounding joins a
-   * residue no later bar can subtract -- unbounded in the length of the
-   * call, and scaled by the largest value the sums have EVER held rather
-   * than by what the window holds now. Two triggers, and they cover
-   * different failures (issue #254):
-   *
-   *   - every 32*period bars, so a slow drift stays bounded however long
-   *     the series runs. Same interval as TA_VAR / TA_CORREL / TA_BETA.
-   *
-   *   - when the value the window just dropped carries more weight than
-   *     everything left in it. That is the one the interval cannot cover:
-   *     one large print inflates the residue for up to 32*period bars
-   *     after it is gone (measured 31x at period 5), and this rebuilds on
-   *     the bar it leaves instead.
-   *
-   * The threshold compares two DEGREE-1 quantities, so it is 100 rather
-   * than the 1e6 a degree-2 ratio would take. On ordinary prices it is ~1 and this
-   * never fires; it is a compare, not work. The constant is 100 rather than
-   * 10 because at 10 a zero-mean oscillator rebuilds on 8.8% of bars for no
-   * measured accuracy gain.
-   *
-   * THE DENOMINATOR IS sumAbs, NOT SumY, AND THAT IS THE WHOLE POINT.
-   * SumY is a CANCELLING sum: on a zero-mean window it collapses toward 0
-   * while the departing value does not, so |weightedTrailing|/|SumY| is
-   * unbounded and the rebuild fires on EVERY bar -- an alternating +/-1
-   * series measured 10.9x slower at period 30, which is precisely the
-   * O(n*period) cost #103 removed. Same shape of error as #242's absolute
-   * guard on a quartic quantity: a ratio test is ill-posed when its
-   * denominator can cancel. sumAbs is a sum of magnitudes, so it is 0 only
-   * when every value in the window is 0 -- and then the numerator is 0 too
-   * and the test is false. There is no window it can misjudge.
-   *
-   * It is also the RIGHT quantity on the merits, not just the safe one: a
-   * fresh rebuild's own error is ~eps*sum|y|, so comparing the departing
-   * term against sum|y| asks exactly "would rebuilding beat what we are
-   * carrying?".
-   *
-   * Carrying it is free in practice. Measured on the shipped libta-lib.a it
-   * costs nothing against the |SumY| form on a price series (1.541 vs 1.605
-   * ns/bar at period 14) because the update is INDEPENDENT of the serial
-   * SumXY -> SumY dependency chain and fills slots that were idle. The
-   * rejected alternative -- keeping |SumY| and rate-limiting the trigger to
-   * once per `period` bars -- bounded the cliff at 1.2x rather than removing
-   * it, and silently dropped any print departing within `period` bars of a
-   * rebuild (~3% of them).
-   *
-   * The scan walks the window oldest-first with the weight counting DOWN,
-   * which is the priming scan's order and weighting -- so a reseeded bar is
-   * bit-identical to the same bar computed by a call that started there.
-   * That identity is the whole point: it is what the range-stability
-   * contract measures.
-   *
-   * Reading the window is safe when outReal aliases inReal (#130): the
-   * outputs written so far occupy [0, outIdx-1], and windowStart is
-   * today-lookbackTotal, which is >= outIdx because startIdx was clamped
-   * to at least lookbackTotal.
-   */
-  sp.barsSinceReseed -= 1;
-  if (sp.barsSinceReseed <= 0 || Math.abs(weightedTrailing) > 100.0 * sp.sumAbs) {
-    sp.barsSinceReseed = ((32 * sp.optInTimePeriod) | 0);
-    windowStart = sp.today - sp.lookbackTotal;
-    sp.SumY = 0;
-    sp.SumXY = 0;
-    sp.sumAbs = 0;
-    tempValue2 = sp.lookbackTotal;
-    for (sp.j = windowStart; sp.j <= sp.today; sp.j += 1) {
-      tempValue1 = sp.x_inReal[sp.j & sp.xMask];
-      sp.SumY += tempValue1;
-      sp.SumXY += tempValue2 * tempValue1;
-      sp.sumAbs += Math.abs(tempValue1);
-      tempValue2 -= 1.0;
-    }
+function linearregUpdateEvent(sp: LinearregStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('LINEARREG update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
-  fit = fma(sp.slopeScale, sp.optInTimePeriod * sp.SumXY - sp.SumX * sp.SumY, sp.SumY / sp.optInTimePeriod);
-  sp.trailingValue = sp.x_inReal[sp.trailingIdx & sp.xMask];
-  sp.trailingIdx += 1;
-  sp.cur_outReal = fit;
-  sp.today += 1;
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('LINEARREG update', 'real');
+  }
+  linearregStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
+function linearregStepImpl(sp: LinearregStream, inReal: number): void {
+  sp.x_inReal[sp.today & sp.xMask] = inReal;
+  const trailingValue = sp.trailingValue;
+  const weightedTrailing = sp.optInTimePeriod * trailingValue;
+  const SumY = sp.SumY;
+  sp.SumXY = sp.SumXY + SumY - weightedTrailing;
+  sp.SumY = SumY - trailingValue + inReal;
+  const abs = Math.abs;
+  const sumAbs = sp.sumAbs - abs(trailingValue) + abs(inReal);
+  sp.sumAbs = sumAbs;
+  const barsSinceReseed = sp.barsSinceReseed - 1;
+  sp.barsSinceReseed = barsSinceReseed;
+  if (barsSinceReseed <= 0 || abs(weightedTrailing) > 100.0 * sumAbs) {
+    linearregCold0(sp, 0);
+  }
+  const trailingIdx = sp.trailingIdx;
+  const trailingValue2 = sp.x_inReal[trailingIdx & sp.xMask];
+  sp.trailingValue = trailingValue2;
+  sp.trailingIdx = trailingIdx + 1;
+  const SumY2 = sp.SumY;
+  const optInTimePeriod = sp.optInTimePeriod;
+  sp.cur_outReal = fma(sp.slopeScale, optInTimePeriod * sp.SumXY - sp.SumX * SumY2, SumY2 / optInTimePeriod);
+  sp.today = sp.today + 1;
+}
+
+function linearregCold0(sp: LinearregStream, tempValue1: number): void {
+  sp.barsSinceReseed = ((32 * sp.optInTimePeriod) | 0);
+  let windowStart = sp.today - sp.lookbackTotal;
+  sp.SumY = 0;
+  sp.SumXY = 0;
+  sp.sumAbs = 0;
+  let tempValue2 = sp.lookbackTotal;
+  for (sp.j = windowStart; sp.j <= sp.today; sp.j += 1) {
+    tempValue1 = sp.x_inReal[sp.j & sp.xMask];
+    sp.SumY += tempValue1;
+    sp.SumXY += tempValue2 * tempValue1;
+    sp.sumAbs += Math.abs(tempValue1);
+    tempValue2 -= 1.0;
+  }
 }
 
 function linearregOpenImpl(
@@ -546,10 +511,10 @@ function linearregOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      fit = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      fit = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     trailingValue = inReal[trailingIdx];
     trailingIdx += 1;
@@ -601,7 +566,8 @@ export function linearregOpenAndFillInternal(
   const sp = LinearregStream.of();
   const retCode = linearregOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -627,7 +593,8 @@ export function linearregOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = linearregOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

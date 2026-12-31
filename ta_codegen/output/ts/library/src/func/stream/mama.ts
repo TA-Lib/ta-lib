@@ -13,6 +13,8 @@ import type { mama } from '../batch/mama.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live MAMA stream: one value per closed bar, bit-identical to {@link mama} over
  * the same series. Open it with {@link mamaOpen} or {@link mamaOpenAndFill}; there
@@ -124,10 +126,13 @@ export class MamaStream {
   cur_outMAMA: number = 0;
   /** @internal */
   cur_outFAMA: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -142,7 +147,7 @@ export class MamaStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -153,10 +158,10 @@ export class MamaStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('MAMA advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -172,17 +177,12 @@ export class MamaStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(real: number, out?: MamaOut): MamaOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('MAMA update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('MAMA update', 'MamaOut');
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('MAMA update', 'real');
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
+      return mamaUpdateEvent(this, real, out);
     }
     mamaStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
     if (out === undefined) {
       out = new MamaOut();
     }
@@ -232,9 +232,9 @@ export class MamaStream {
     const _tl = 0.54 - (_th - _z) + (_p - _z);
     const _v = _tl + _pl;
     const _v2 = _v + _v;
-    const term = 2 ** 1000;
-    const _w = 0.075 * 0.075 + _b * _b + 0.54 * 0.54 < term && _p * _p > 2 ** -1000;
-    const adjustedPrevPeriod = _w && (_pl === 0 || _v === 0) ? _th : _w && _v2 !== _th + _v2 - _th ? _th + _v : _b === 0 ? _p + 0.54 : fmaSlow(0.075, _b, 0.54, _th, _tl, _pl);
+    const term = 2 ** -1000;
+    const _n = _p * _p > term;
+    const adjustedPrevPeriod = _n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || false || _b === 0 ? _th : +fmaSlow(0.075, _b, 0.54, _th, _tl, _pl);
     const smoothedValue = (sp.periodWMASum + real * 4.0) * 0.1;
     let tempReal2 = 0;
     if (sp.streamParity === 0) {
@@ -305,8 +305,8 @@ export class MamaStream {
     const _tl2 = _c - (_th2 - _z2) + (_p2 - _z2);
     const _v3 = _tl2 + _pl2;
     const _v2_2 = _v3 + _v3;
-    const _w2 = _a * _a + mama * mama + _c * _c < term && _p2 * _p2 > 2 ** -1000;
-    const mama2 = _w2 && (_pl2 === 0 || _v3 === 0) ? _th2 : _w2 && _v2_2 !== _th2 + _v2_2 - _th2 ? _th2 + _v3 : _a === 0 || mama === 0 ? _p2 + _c : fmaSlow(_a, mama, _c, _th2, _tl2, _pl2);
+    const _n2 = _p2 * _p2 > term;
+    const mama2 = _n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a === 0 || mama === 0 ? _th2 : +fmaSlow(_a, mama, _c, _th2, _tl2, _pl2);
     const tempReal3 = tempReal * 0.5;
     const _a2: number = 1 - tempReal3;
     const _c2: number = tempReal3 * mama2;
@@ -323,8 +323,8 @@ export class MamaStream {
     const _tl3 = _c2 - (_th3 - _z3) + (_p3 - _z3);
     const _v4 = _tl3 + _pl3;
     const _v2_3 = _v4 + _v4;
-    const _w3 = _a2 * _a2 + fama * fama + _c2 * _c2 < term && _p3 * _p3 > 2 ** -1000;
-    const fama2 = _w3 && (_pl3 === 0 || _v4 === 0) ? _th3 : _w3 && _v2_3 !== _th3 + _v2_3 - _th3 ? _th3 + _v4 : _a2 === 0 || fama === 0 ? _p3 + _c2 : fmaSlow(_a2, fama, _c2, _th3, _tl3, _pl3);
+    const _n3 = _p3 * _p3 > term;
+    const fama2 = _n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || _a2 === 0 || fama === 0 ? _th3 : +fmaSlow(_a2, fama, _c2, _th3, _tl3, _pl3);
     if (out === undefined) {
       out = new MamaOut();
     }
@@ -413,8 +413,9 @@ export class MamaStream {
     c.ring_trailingWMAIdx_inReal = this.ring_trailingWMAIdx_inReal.slice();
     c.cur_outMAMA = this.cur_outMAMA;
     c.cur_outFAMA = this.cur_outFAMA;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -432,218 +433,235 @@ export class MamaOut {
   outFama: number = NaN;
 }
 
+function mamaUpdateEvent(sp: MamaStream, real: number, out?: MamaOut): MamaOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('MAMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('MAMA update', 'MamaOut');
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('MAMA update', 'real');
+  }
+  mamaStepImpl(sp, real);
+  sp.left--;
+  if (out === undefined) {
+    out = new MamaOut();
+  }
+  out.outMama = sp.cur_outMAMA;
+  out.outFama = sp.cur_outFAMA;
+  return out;
+}
+
 function mamaStepImpl(sp: MamaStream, inReal: number): void {
-  let tempReal = 0;
+  const _b: number = sp.period;
+  const _p = 0.075 * _b;
+  const _t = 134217729 * 0.075;
+  const _ah = _t - (_t - 0.075);
+  const _al = 0.075 - _ah;
+  const _t2 = 134217729 * _b;
+  const _bh = _t2 - (_t2 - _b);
+  const _bl = _b - _bh;
+  const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
+  const _th = 0.54 + _p;
+  const _z = _th - 0.54;
+  const _tl = 0.54 - (_th - _z) + (_p - _z);
+  const _v = _tl + _pl;
+  const _v2 = _v + _v;
+  const term = 2 ** -1000;
+  const _n = _p * _p > term;
+  const adjustedPrevPeriod = _n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || false || _b === 0 ? _th : +fmaSlow(0.075, _b, 0.54, _th, _tl, _pl);
+  const periodWMASub_ = sp.periodWMASub + inReal - sp.trailingWMAValue;
+  sp.periodWMASub = periodWMASub_;
+  const periodWMASum = sp.periodWMASum + inReal * 4.0;
+  const ring_trailingWMAIdx_inReal = sp.ring_trailingWMAIdx_inReal;
+  const trailingWMAValue = ring_trailingWMAIdx_inReal[sp.ringPos_trailingWMAIdx];
+  sp.trailingWMAValue = trailingWMAValue;
+  const smoothedValue = periodWMASum * 0.1;
+  sp.periodWMASum = periodWMASum - periodWMASub_;
+  const streamParity = sp.streamParity;
   let tempReal2 = 0;
-  let adjustedPrevPeriod = 0;
-  let smoothedValue = 0;
-  let hilbertTempReal = 0;
-  let detrender = 0;
-  let Q1 = 0;
-  let jI = 0;
-  let jQ = 0;
   let Q2 = 0;
   let I2 = 0;
-  let todayValue = 0;
-  let ringPosL_trailingWMAIdx = 0;
-  let ringCapL_trailingWMAIdx = 0;
-  {
-    const _a: number = 0.075, _b: number = sp.period, _c: number = 0.54;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    adjustedPrevPeriod = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  todayValue = inReal;
-  sp.periodWMASub += todayValue;
-  sp.periodWMASub -= sp.trailingWMAValue;
-  sp.periodWMASum += todayValue * 4.0;
-  sp.trailingWMAValue = sp.ring_trailingWMAIdx_inReal[sp.ringPos_trailingWMAIdx];
-  smoothedValue = sp.periodWMASum * 0.1;
-  sp.periodWMASum -= sp.periodWMASub;
-  if (sp.streamParity === 0) {
-    /* Do the Hilbert Transforms for even price bar */
-    hilbertTempReal = sp.a * smoothedValue;
-    detrender = -sp.detrender_Even[sp.hilbertIdx];
-    sp.detrender_Even[sp.hilbertIdx] = hilbertTempReal;
+  if (streamParity === 0) {
+    const a = sp.a;
+    let hilbertTempReal = a * smoothedValue;
+    const hilbertIdx = sp.hilbertIdx;
+    const detrender_Even = sp.detrender_Even;
+    let detrender = -detrender_Even[hilbertIdx];
+    detrender_Even[hilbertIdx] = hilbertTempReal;
     detrender += hilbertTempReal;
     detrender -= sp.prev_detrender_Even;
-    sp.prev_detrender_Even = sp.b * sp.prev_detrender_input_Even;
-    detrender += sp.prev_detrender_Even;
+    const b = sp.b;
+    const prev_detrender_Even = b * sp.prev_detrender_input_Even;
+    sp.prev_detrender_Even = prev_detrender_Even;
+    detrender += prev_detrender_Even;
     sp.prev_detrender_input_Even = smoothedValue;
     detrender *= adjustedPrevPeriod;
-    hilbertTempReal = sp.a * detrender;
-    Q1 = -sp.Q1_Even[sp.hilbertIdx];
-    sp.Q1_Even[sp.hilbertIdx] = hilbertTempReal;
+    hilbertTempReal = a * detrender;
+    const Q1_Even = sp.Q1_Even;
+    let Q1 = -Q1_Even[hilbertIdx];
+    Q1_Even[hilbertIdx] = hilbertTempReal;
     Q1 += hilbertTempReal;
     Q1 -= sp.prev_Q1_Even;
-    sp.prev_Q1_Even = sp.b * sp.prev_Q1_input_Even;
-    Q1 += sp.prev_Q1_Even;
+    const prev_Q1_Even = b * sp.prev_Q1_input_Even;
+    sp.prev_Q1_Even = prev_Q1_Even;
+    Q1 += prev_Q1_Even;
     sp.prev_Q1_input_Even = detrender;
     Q1 *= adjustedPrevPeriod;
-    hilbertTempReal = sp.a * sp.I1ForEvenPrev3;
-    jI = -sp.jI_Even[sp.hilbertIdx];
-    sp.jI_Even[sp.hilbertIdx] = hilbertTempReal;
+    const I1ForEvenPrev3 = sp.I1ForEvenPrev3;
+    hilbertTempReal = a * I1ForEvenPrev3;
+    const jI_Even = sp.jI_Even;
+    let jI = -jI_Even[hilbertIdx];
+    jI_Even[hilbertIdx] = hilbertTempReal;
     jI += hilbertTempReal;
     jI -= sp.prev_jI_Even;
-    sp.prev_jI_Even = sp.b * sp.prev_jI_input_Even;
-    jI += sp.prev_jI_Even;
-    sp.prev_jI_input_Even = sp.I1ForEvenPrev3;
+    const prev_jI_Even = b * sp.prev_jI_input_Even;
+    sp.prev_jI_Even = prev_jI_Even;
+    jI += prev_jI_Even;
+    sp.prev_jI_input_Even = I1ForEvenPrev3;
     jI *= adjustedPrevPeriod;
-    hilbertTempReal = sp.a * Q1;
-    jQ = -sp.jQ_Even[sp.hilbertIdx];
-    sp.jQ_Even[sp.hilbertIdx] = hilbertTempReal;
+    hilbertTempReal = a * Q1;
+    const jQ_Even = sp.jQ_Even;
+    let jQ = -jQ_Even[hilbertIdx];
+    jQ_Even[hilbertIdx] = hilbertTempReal;
     jQ += hilbertTempReal;
     jQ -= sp.prev_jQ_Even;
-    sp.prev_jQ_Even = sp.b * sp.prev_jQ_input_Even;
-    jQ += sp.prev_jQ_Even;
+    const prev_jQ_Even = b * sp.prev_jQ_input_Even;
+    sp.prev_jQ_Even = prev_jQ_Even;
+    jQ += prev_jQ_Even;
     sp.prev_jQ_input_Even = Q1;
     jQ *= adjustedPrevPeriod;
     if (++sp.hilbertIdx === 3) {
       sp.hilbertIdx = 0;
     }
-    {
-      const _a: number = 0.2, _b: number = Q1 + jI, _c: number = 0.8 * sp.prevQ2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      Q2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = 0.2, _b: number = sp.I1ForEvenPrev3 - jQ, _c: number = 0.8 * sp.prevI2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      I2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    /* The variable I1 is the detrender delayed for
-     * 3 price bars.
-     *
-     * Save the current detrender value for being
-     * used by the "odd" logic later.
-     */
+    const _b2: number = Q1 + jI;
+    const _c: number = 0.8 * sp.prevQ2;
+    const _p2 = 0.2 * _b2;
+    const _t3 = 134217729 * 0.2;
+    const _ah2 = _t3 - (_t3 - 0.2);
+    const _al2 = 0.2 - _ah2;
+    const _t4 = 134217729 * _b2;
+    const _bh2 = _t4 - (_t4 - _b2);
+    const _bl2 = _b2 - _bh2;
+    const _pl2 = _ah2 * _bh2 - _p2 + _ah2 * _bl2 + _al2 * _bh2 + _al2 * _bl2;
+    const _th2 = _c + _p2;
+    const _z2 = _th2 - _c;
+    const _tl2 = _c - (_th2 - _z2) + (_p2 - _z2);
+    const _v3 = _tl2 + _pl2;
+    const _v2_2 = _v3 + _v3;
+    const _n2 = _p2 * _p2 > term;
+    Q2 = _n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || false || _b2 === 0 ? _th2 : +fmaSlow(0.2, _b2, _c, _th2, _tl2, _pl2);
+    const _b3: number = I1ForEvenPrev3 - jQ;
+    const _c2: number = 0.8 * sp.prevI2;
+    const _p3 = 0.2 * _b3;
+    const _t5 = 134217729 * _b3;
+    const _bh3 = _t5 - (_t5 - _b3);
+    const _bl3 = _b3 - _bh3;
+    const _pl3 = _ah2 * _bh3 - _p3 + _ah2 * _bl3 + _al2 * _bh3 + _al2 * _bl3;
+    const _th3 = _c2 + _p3;
+    const _z3 = _th3 - _c2;
+    const _tl3 = _c2 - (_th3 - _z3) + (_p3 - _z3);
+    const _v4 = _tl3 + _pl3;
+    const _v2_3 = _v4 + _v4;
+    const _n3 = _p3 * _p3 > term;
+    I2 = _n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || false || _b3 === 0 ? _th3 : +fmaSlow(0.2, _b3, _c2, _th3, _tl3, _pl3);
     sp.I1ForOddPrev3 = sp.I1ForOddPrev2;
     sp.I1ForOddPrev2 = detrender;
-    /* Put Alpha in tempReal2 */
-    if (sp.I1ForEvenPrev3 !== 0.0) {
-      tempReal2 = Math.atan(Q1 / sp.I1ForEvenPrev3) * sp.rad2Deg;
-    } else {
-      tempReal2 = 0.0;
+    if (I1ForEvenPrev3 !== 0.0) {
+      tempReal2 = Math.atan(Q1 / I1ForEvenPrev3) * sp.rad2Deg;
     }
   } else {
-    /* Do the Hilbert Transforms for odd price bar */
-    hilbertTempReal = sp.a * smoothedValue;
-    detrender = -sp.detrender_Odd[sp.hilbertIdx];
-    sp.detrender_Odd[sp.hilbertIdx] = hilbertTempReal;
+    const a2 = sp.a;
+    let hilbertTempReal = a2 * smoothedValue;
+    const hilbertIdx2 = sp.hilbertIdx;
+    const detrender_Odd = sp.detrender_Odd;
+    let detrender = -detrender_Odd[hilbertIdx2];
+    detrender_Odd[hilbertIdx2] = hilbertTempReal;
     detrender += hilbertTempReal;
     detrender -= sp.prev_detrender_Odd;
-    sp.prev_detrender_Odd = sp.b * sp.prev_detrender_input_Odd;
-    detrender += sp.prev_detrender_Odd;
+    const b2 = sp.b;
+    const prev_detrender_Odd = b2 * sp.prev_detrender_input_Odd;
+    sp.prev_detrender_Odd = prev_detrender_Odd;
+    detrender += prev_detrender_Odd;
     sp.prev_detrender_input_Odd = smoothedValue;
     detrender *= adjustedPrevPeriod;
-    hilbertTempReal = sp.a * detrender;
-    Q1 = -sp.Q1_Odd[sp.hilbertIdx];
-    sp.Q1_Odd[sp.hilbertIdx] = hilbertTempReal;
+    hilbertTempReal = a2 * detrender;
+    const Q1_Odd = sp.Q1_Odd;
+    let Q1 = -Q1_Odd[hilbertIdx2];
+    Q1_Odd[hilbertIdx2] = hilbertTempReal;
     Q1 += hilbertTempReal;
     Q1 -= sp.prev_Q1_Odd;
-    sp.prev_Q1_Odd = sp.b * sp.prev_Q1_input_Odd;
-    Q1 += sp.prev_Q1_Odd;
+    const prev_Q1_Odd = b2 * sp.prev_Q1_input_Odd;
+    sp.prev_Q1_Odd = prev_Q1_Odd;
+    Q1 += prev_Q1_Odd;
     sp.prev_Q1_input_Odd = detrender;
     Q1 *= adjustedPrevPeriod;
-    hilbertTempReal = sp.a * sp.I1ForOddPrev3;
-    jI = -sp.jI_Odd[sp.hilbertIdx];
-    sp.jI_Odd[sp.hilbertIdx] = hilbertTempReal;
+    const I1ForOddPrev3 = sp.I1ForOddPrev3;
+    hilbertTempReal = a2 * I1ForOddPrev3;
+    const jI_Odd = sp.jI_Odd;
+    let jI = -jI_Odd[hilbertIdx2];
+    jI_Odd[hilbertIdx2] = hilbertTempReal;
     jI += hilbertTempReal;
     jI -= sp.prev_jI_Odd;
-    sp.prev_jI_Odd = sp.b * sp.prev_jI_input_Odd;
-    jI += sp.prev_jI_Odd;
-    sp.prev_jI_input_Odd = sp.I1ForOddPrev3;
+    const prev_jI_Odd = b2 * sp.prev_jI_input_Odd;
+    sp.prev_jI_Odd = prev_jI_Odd;
+    jI += prev_jI_Odd;
+    sp.prev_jI_input_Odd = I1ForOddPrev3;
     jI *= adjustedPrevPeriod;
-    hilbertTempReal = sp.a * Q1;
-    jQ = -sp.jQ_Odd[sp.hilbertIdx];
-    sp.jQ_Odd[sp.hilbertIdx] = hilbertTempReal;
+    hilbertTempReal = a2 * Q1;
+    const jQ_Odd = sp.jQ_Odd;
+    let jQ = -jQ_Odd[hilbertIdx2];
+    jQ_Odd[hilbertIdx2] = hilbertTempReal;
     jQ += hilbertTempReal;
     jQ -= sp.prev_jQ_Odd;
-    sp.prev_jQ_Odd = sp.b * sp.prev_jQ_input_Odd;
-    jQ += sp.prev_jQ_Odd;
+    const prev_jQ_Odd = b2 * sp.prev_jQ_input_Odd;
+    sp.prev_jQ_Odd = prev_jQ_Odd;
+    jQ += prev_jQ_Odd;
     sp.prev_jQ_input_Odd = Q1;
     jQ *= adjustedPrevPeriod;
-    {
-      const _a: number = 0.2, _b: number = Q1 + jI, _c: number = 0.8 * sp.prevQ2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      Q2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = 0.2, _b: number = sp.I1ForOddPrev3 - jQ, _c: number = 0.8 * sp.prevI2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      I2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    /* The varaiable I1 is the detrender delayed for
-     * 3 price bars.
-     *
-     * Save the current detrender value for being
-     * used by the "odd" logic later.
-     */
+    const _b4: number = Q1 + jI;
+    const _c3: number = 0.8 * sp.prevQ2;
+    const _p4 = 0.2 * _b4;
+    const _t6 = 134217729 * 0.2;
+    const _ah3 = _t6 - (_t6 - 0.2);
+    const _al3 = 0.2 - _ah3;
+    const _t7 = 134217729 * _b4;
+    const _bh4 = _t7 - (_t7 - _b4);
+    const _bl4 = _b4 - _bh4;
+    const _pl4 = _ah3 * _bh4 - _p4 + _ah3 * _bl4 + _al3 * _bh4 + _al3 * _bl4;
+    const _th4 = _c3 + _p4;
+    const _z4 = _th4 - _c3;
+    const _tl4 = _c3 - (_th4 - _z4) + (_p4 - _z4);
+    const _v5 = _tl4 + _pl4;
+    const _v2_4 = _v5 + _v5;
+    const _n4 = _p4 * _p4 > term;
+    Q2 = _n4 && _pl4 === 0 ? _th4 : _n4 && Math.abs(_th4 + _v2_4 - _th4 - _v2_4) > 0 ? _th4 + _v5 : (_n4 && _v5 === 0) || false || _b4 === 0 ? _th4 : +fmaSlow(0.2, _b4, _c3, _th4, _tl4, _pl4);
+    const _b5: number = I1ForOddPrev3 - jQ;
+    const _c4: number = 0.8 * sp.prevI2;
+    const _p5 = 0.2 * _b5;
+    const _t8 = 134217729 * _b5;
+    const _bh5 = _t8 - (_t8 - _b5);
+    const _bl5 = _b5 - _bh5;
+    const _pl5 = _ah3 * _bh5 - _p5 + _ah3 * _bl5 + _al3 * _bh5 + _al3 * _bl5;
+    const _th5 = _c4 + _p5;
+    const _z5 = _th5 - _c4;
+    const _tl5 = _c4 - (_th5 - _z5) + (_p5 - _z5);
+    const _v6 = _tl5 + _pl5;
+    const _v2_5 = _v6 + _v6;
+    const _n5 = _p5 * _p5 > term;
+    I2 = _n5 && _pl5 === 0 ? _th5 : _n5 && Math.abs(_th5 + _v2_5 - _th5 - _v2_5) > 0 ? _th5 + _v6 : (_n5 && _v6 === 0) || false || _b5 === 0 ? _th5 : +fmaSlow(0.2, _b5, _c4, _th5, _tl5, _pl5);
     sp.I1ForEvenPrev3 = sp.I1ForEvenPrev2;
     sp.I1ForEvenPrev2 = detrender;
-    /* Put Alpha in tempReal2 */
-    if (sp.I1ForOddPrev3 !== 0.0) {
-      tempReal2 = Math.atan(Q1 / sp.I1ForOddPrev3) * sp.rad2Deg;
-    } else {
-      tempReal2 = 0.0;
+    if (I1ForOddPrev3 !== 0.0) {
+      tempReal2 = Math.atan(Q1 / I1ForOddPrev3) * sp.rad2Deg;
     }
   }
-  /* Put Delta Phase into tempReal */
-  tempReal = sp.prevPhase - tempReal2;
+  let tempReal = sp.prevPhase - tempReal2;
   sp.prevPhase = tempReal2;
   if (tempReal < 1.0) {
     tempReal = 1.0;
   }
-  /* Put Alpha into tempReal */
   if (tempReal > 1.0) {
     tempReal = sp.optInFastLimit / tempReal;
     if (tempReal < sp.optInSlowLimit) {
@@ -652,129 +670,138 @@ function mamaStepImpl(sp: MamaStream, inReal: number): void {
   } else {
     tempReal = sp.optInFastLimit;
   }
-  /* Calculate MAMA, FAMA */
-  {
-    const _a: number = 1 - tempReal, _b: number = sp.mama, _c: number = tempReal * todayValue;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.mama = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  tempReal *= 0.5;
-  {
-    const _a: number = 1 - tempReal, _b: number = sp.fama, _c: number = tempReal * sp.mama;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.fama = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  sp.cur_outFAMA = sp.fama;
-  sp.cur_outMAMA = sp.mama;
-  /* Adjust the period for next price bar */
-  let _fma10: number;
-  {
-    const _a: number = I2, _b: number = sp.prevI2, _c: number = Q2 * sp.prevQ2;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    _fma10 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = 0.8, _b: number = sp.Re, _c: number = 0.2 * _fma10;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.Re = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = 0.8, _b: number = sp.Im, _c: number = 0.2 * (I2 * sp.prevQ2 - Q2 * sp.prevI2);
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.Im = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
+  const _a: number = 1 - tempReal;
+  const _b6: number = sp.mama;
+  const _c5: number = tempReal * inReal;
+  const _p6 = _a * _b6;
+  const _t9 = 134217729 * _a;
+  const _ah4 = _t9 - (_t9 - _a);
+  const _al4 = _a - _ah4;
+  const _t10 = 134217729 * _b6;
+  const _bh6 = _t10 - (_t10 - _b6);
+  const _bl6 = _b6 - _bh6;
+  const _pl6 = _ah4 * _bh6 - _p6 + _ah4 * _bl6 + _al4 * _bh6 + _al4 * _bl6;
+  const _th6 = _c5 + _p6;
+  const _z6 = _th6 - _c5;
+  const _tl6 = _c5 - (_th6 - _z6) + (_p6 - _z6);
+  const _v7 = _tl6 + _pl6;
+  const _v2_6 = _v7 + _v7;
+  const _n6 = _p6 * _p6 > term;
+  const mama = _n6 && _pl6 === 0 ? _th6 : _n6 && Math.abs(_th6 + _v2_6 - _th6 - _v2_6) > 0 ? _th6 + _v7 : (_n6 && _v7 === 0) || _a === 0 || _b6 === 0 ? _th6 : +fmaSlow(_a, _b6, _c5, _th6, _tl6, _pl6);
+  sp.mama = mama;
+  const tempReal3 = tempReal * 0.5;
+  const _a2: number = 1 - tempReal3;
+  const _b7: number = sp.fama;
+  const _c6: number = tempReal3 * mama;
+  const _p7 = _a2 * _b7;
+  const _t11 = 134217729 * _a2;
+  const _ah5 = _t11 - (_t11 - _a2);
+  const _al5 = _a2 - _ah5;
+  const _t12 = 134217729 * _b7;
+  const _bh7 = _t12 - (_t12 - _b7);
+  const _bl7 = _b7 - _bh7;
+  const _pl7 = _ah5 * _bh7 - _p7 + _ah5 * _bl7 + _al5 * _bh7 + _al5 * _bl7;
+  const _th7 = _c6 + _p7;
+  const _z7 = _th7 - _c6;
+  const _tl7 = _c6 - (_th7 - _z7) + (_p7 - _z7);
+  const _v8 = _tl7 + _pl7;
+  const _v2_7 = _v8 + _v8;
+  const _n7 = _p7 * _p7 > term;
+  const fama = _n7 && _pl7 === 0 ? _th7 : _n7 && Math.abs(_th7 + _v2_7 - _th7 - _v2_7) > 0 ? _th7 + _v8 : (_n7 && _v8 === 0) || _a2 === 0 || _b7 === 0 ? _th7 : +fmaSlow(_a2, _b7, _c6, _th7, _tl7, _pl7);
+  sp.fama = fama;
+  sp.cur_outFAMA = fama;
+  sp.cur_outMAMA = mama;
+  const _b8: number = sp.prevI2;
+  const _c7: number = Q2 * sp.prevQ2;
+  const _p8 = I2 * _b8;
+  const _t13 = 134217729 * I2;
+  const _ah6 = _t13 - (_t13 - I2);
+  const _al6 = I2 - _ah6;
+  const _t14 = 134217729 * _b8;
+  const _bh8 = _t14 - (_t14 - _b8);
+  const _bl8 = _b8 - _bh8;
+  const _pl8 = _ah6 * _bh8 - _p8 + _ah6 * _bl8 + _al6 * _bh8 + _al6 * _bl8;
+  const _th8 = _c7 + _p8;
+  const _z8 = _th8 - _c7;
+  const _tl8 = _c7 - (_th8 - _z8) + (_p8 - _z8);
+  const _v9 = _tl8 + _pl8;
+  const _v2_8 = _v9 + _v9;
+  const _n8 = _p8 * _p8 > term;
+  const _fma10 = _n8 && _pl8 === 0 ? _th8 : _n8 && Math.abs(_th8 + _v2_8 - _th8 - _v2_8) > 0 ? _th8 + _v9 : (_n8 && _v9 === 0) || I2 === 0 || _b8 === 0 ? _th8 : +fmaSlow(I2, _b8, _c7, _th8, _tl8, _pl8);
+  const _b9: number = sp.Re;
+  const _c8: number = 0.2 * _fma10;
+  const _p9 = 0.8 * _b9;
+  const _t15 = 134217729 * 0.8;
+  const _ah7 = _t15 - (_t15 - 0.8);
+  const _al7 = 0.8 - _ah7;
+  const _t16 = 134217729 * _b9;
+  const _bh9 = _t16 - (_t16 - _b9);
+  const _bl9 = _b9 - _bh9;
+  const _pl9 = _ah7 * _bh9 - _p9 + _ah7 * _bl9 + _al7 * _bh9 + _al7 * _bl9;
+  const _th9 = _c8 + _p9;
+  const _z9 = _th9 - _c8;
+  const _tl9 = _c8 - (_th9 - _z9) + (_p9 - _z9);
+  const _v10 = _tl9 + _pl9;
+  const _v2_9 = _v10 + _v10;
+  const _n9 = _p9 * _p9 > term;
+  const Re = _n9 && _pl9 === 0 ? _th9 : _n9 && Math.abs(_th9 + _v2_9 - _th9 - _v2_9) > 0 ? _th9 + _v10 : (_n9 && _v10 === 0) || false || _b9 === 0 ? _th9 : +fmaSlow(0.8, _b9, _c8, _th9, _tl9, _pl9);
+  sp.Re = Re;
+  const _b10: number = sp.Im;
+  const _c9: number = 0.2 * (I2 * sp.prevQ2 - Q2 * _b8);
+  const _p10 = 0.8 * _b10;
+  const _t17 = 134217729 * _b10;
+  const _bh10 = _t17 - (_t17 - _b10);
+  const _bl10 = _b10 - _bh10;
+  const _pl10 = _ah7 * _bh10 - _p10 + _ah7 * _bl10 + _al7 * _bh10 + _al7 * _bl10;
+  const _th10 = _c9 + _p10;
+  const _z10 = _th10 - _c9;
+  const _tl10 = _c9 - (_th10 - _z10) + (_p10 - _z10);
+  const _v11 = _tl10 + _pl10;
+  const _v2_10 = _v11 + _v11;
+  const _n10 = _p10 * _p10 > term;
+  const Im = _n10 && _pl10 === 0 ? _th10 : _n10 && Math.abs(_th10 + _v2_10 - _th10 - _v2_10) > 0 ? _th10 + _v11 : (_n10 && _v11 === 0) || false || _b10 === 0 ? _th10 : +fmaSlow(0.8, _b10, _c9, _th10, _tl10, _pl10);
+  sp.Im = Im;
   sp.prevQ2 = Q2;
   sp.prevI2 = I2;
-  tempReal = sp.period;
-  if (sp.Im !== 0.0 && sp.Re !== 0.0) {
-    sp.period = 360.0 / (Math.atan(sp.Im / sp.Re) * sp.rad2Deg);
+  if (Im !== 0.0 && Re !== 0.0) {
+    sp.period = 360.0 / (Math.atan(Im / Re) * sp.rad2Deg);
   }
-  tempReal2 = 1.5 * tempReal;
-  if (sp.period > tempReal2) {
-    sp.period = tempReal2;
+  const tempReal2_2 = 1.5 * _b;
+  if (sp.period > tempReal2_2) {
+    sp.period = tempReal2_2;
   }
-  tempReal2 = 0.67 * tempReal;
-  if (sp.period < tempReal2) {
-    sp.period = tempReal2;
+  const tempReal2_3 = 0.67 * _b;
+  if (sp.period < tempReal2_3) {
+    sp.period = tempReal2_3;
   }
   if (sp.period < 6) {
     sp.period = 6;
   } else if (sp.period > 50) {
     sp.period = 50;
   }
-  {
-    const _a: number = 0.2, _b: number = sp.period, _c: number = 0.8 * tempReal;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.period = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  /* Ooof... let's do the next price bar now! */
-  ringCapL_trailingWMAIdx = sp.ringCap_trailingWMAIdx;
-  ringPosL_trailingWMAIdx = sp.ringPos_trailingWMAIdx;
-  sp.ring_trailingWMAIdx_inReal[ringPosL_trailingWMAIdx] = inReal;
-  ringPosL_trailingWMAIdx = ringPosL_trailingWMAIdx + 1;
-  ringPosL_trailingWMAIdx = ringPosL_trailingWMAIdx & (ringPosL_trailingWMAIdx - ringCapL_trailingWMAIdx >> 31);
-  sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx;
-  sp.streamParity = 1 - sp.streamParity;
+  const _b11: number = sp.period;
+  const _c10: number = 0.8 * _b;
+  const _p11 = 0.2 * _b11;
+  const _t18 = 134217729 * 0.2;
+  const _ah8 = _t18 - (_t18 - 0.2);
+  const _al8 = 0.2 - _ah8;
+  const _t19 = 134217729 * _b11;
+  const _bh11 = _t19 - (_t19 - _b11);
+  const _bl11 = _b11 - _bh11;
+  const _pl11 = _ah8 * _bh11 - _p11 + _ah8 * _bl11 + _al8 * _bh11 + _al8 * _bl11;
+  const _th11 = _c10 + _p11;
+  const _z11 = _th11 - _c10;
+  const _tl11 = _c10 - (_th11 - _z11) + (_p11 - _z11);
+  const _v12 = _tl11 + _pl11;
+  const _v2_11 = _v12 + _v12;
+  const _n11 = _p11 * _p11 > term;
+  const period_ = _n11 && _pl11 === 0 ? _th11 : _n11 && Math.abs(_th11 + _v2_11 - _th11 - _v2_11) > 0 ? _th11 + _v12 : (_n11 && _v12 === 0) || false || _b11 === 0 ? _th11 : +fmaSlow(0.2, _b11, _c10, _th11, _tl11, _pl11);
+  sp.period = period_;
+  const ringPosL_trailingWMAIdx = sp.ringPos_trailingWMAIdx;
+  ring_trailingWMAIdx_inReal[ringPosL_trailingWMAIdx] = inReal;
+  const ringPosL_trailingWMAIdx2 = ringPosL_trailingWMAIdx + 1;
+  sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx2 & ((ringPosL_trailingWMAIdx2 - sp.ringCap_trailingWMAIdx) >> 31);
+  sp.streamParity = 1 - streamParity;
 }
 
 function mamaOpenImpl(
@@ -1010,10 +1037,10 @@ function mamaOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      adjustedPrevPeriod = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      adjustedPrevPeriod = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     todayValue = inReal[today];
     periodWMASub += todayValue;
@@ -1073,10 +1100,10 @@ function mamaOpenImpl(
         const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
         const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
         const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        Q2 = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        const _n = _p * _p > 2 ** -1000;
+        Q2 = _n && _pl === 0 ? _th
+          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
       {
         const _a: number = 0.2, _b: number = I1ForEvenPrev3 - jQ, _c: number = 0.8 * prevI2;
@@ -1088,10 +1115,10 @@ function mamaOpenImpl(
         const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
         const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
         const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        I2 = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        const _n = _p * _p > 2 ** -1000;
+        I2 = _n && _pl === 0 ? _th
+          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
       /* The variable I1 is the detrender delayed for
        * 3 price bars.
@@ -1155,10 +1182,10 @@ function mamaOpenImpl(
         const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
         const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
         const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        Q2 = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        const _n = _p * _p > 2 ** -1000;
+        Q2 = _n && _pl === 0 ? _th
+          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
       {
         const _a: number = 0.2, _b: number = I1ForOddPrev3 - jQ, _c: number = 0.8 * prevI2;
@@ -1170,10 +1197,10 @@ function mamaOpenImpl(
         const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
         const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
         const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        I2 = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        const _n = _p * _p > 2 ** -1000;
+        I2 = _n && _pl === 0 ? _th
+          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
       /* The varaiable I1 is the detrender delayed for
        * 3 price bars.
@@ -1216,10 +1243,10 @@ function mamaOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      mama = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      mama = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     tempReal *= 0.5;
     {
@@ -1232,10 +1259,10 @@ function mamaOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      fama = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      fama = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     if (today >= startIdx) {
       outFAMA[((outIdx * outStride) | 0)] = fama;
@@ -1253,10 +1280,10 @@ function mamaOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma21 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      _fma21 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = 0.8, _b: number = Re, _c: number = 0.2 * _fma21;
@@ -1268,10 +1295,10 @@ function mamaOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      Re = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      Re = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = 0.8, _b: number = Im, _c: number = 0.2 * (I2 * prevQ2 - Q2 * prevI2);
@@ -1283,10 +1310,10 @@ function mamaOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      Im = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      Im = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     prevQ2 = Q2;
     prevI2 = I2;
@@ -1317,10 +1344,10 @@ function mamaOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      period = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      period = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     /* Ooof... let's do the next price bar now! */
     today += 1;
@@ -1403,7 +1430,8 @@ export function mamaOpenAndFillInternal(
   const sp = MamaStream.of();
   const retCode = mamaOpenImpl(sp, core, inReal, startIdx, optInFastLimit, optInSlowLimit, outBegIdx, outNBElement, outMAMA, outFAMA, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -1431,7 +1459,8 @@ export function mamaOpenInternal(
   const sink_outFAMA = new Float64Array(1);
   const retCode = mamaOpenImpl(sp, core, inReal, startIdx, optInFastLimit, optInSlowLimit, outBegIdx, outNBElement, sink_outMAMA, sink_outFAMA, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -1580,10 +1609,8 @@ export function mamaOpenAndFill(real: ArrayLike<number>, options?: MamaOptions):
 
 /** @internal */
 export function mamaStepTape(sp: MamaStream, tape: Float64Array, tapeBase: number, tapeMask: number, inReal: number): void {
-  let tempReal = 0;
   let tempReal2 = 0;
   let adjustedPrevPeriod = 0;
-  let smoothedValue = 0;
   let hilbertTempReal = 0;
   let detrender = 0;
   let Q1 = 0;
@@ -1591,7 +1618,6 @@ export function mamaStepTape(sp: MamaStream, tape: Float64Array, tapeBase: numbe
   let jQ = 0;
   let Q2 = 0;
   let I2 = 0;
-  let todayValue = 0;
   {
     const _a: number = 0.075, _b: number = sp.period, _c: number = 0.54;
     const _p = _a * _b;
@@ -1602,17 +1628,17 @@ export function mamaStepTape(sp: MamaStream, tape: Float64Array, tapeBase: numbe
     const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
     const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
     const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    adjustedPrevPeriod = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    const _n = _p * _p > 2 ** -1000;
+    adjustedPrevPeriod = _n && _pl === 0 ? _th
+      : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+      : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
   }
-  todayValue = inReal;
+  let todayValue = inReal;
   sp.periodWMASub += todayValue;
   sp.periodWMASub -= sp.trailingWMAValue;
   sp.periodWMASum += todayValue * 4.0;
   sp.trailingWMAValue = tape[(tapeBase - sp.ringCap_trailingWMAIdx) & tapeMask];
-  smoothedValue = sp.periodWMASum * 0.1;
+  let smoothedValue = sp.periodWMASum * 0.1;
   sp.periodWMASum -= sp.periodWMASub;
   if (sp.streamParity === 0) {
     /* Do the Hilbert Transforms for even price bar */
@@ -1665,10 +1691,10 @@ export function mamaStepTape(sp: MamaStream, tape: Float64Array, tapeBase: numbe
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      Q2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      Q2 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = 0.2, _b: number = sp.I1ForEvenPrev3 - jQ, _c: number = 0.8 * sp.prevI2;
@@ -1680,10 +1706,10 @@ export function mamaStepTape(sp: MamaStream, tape: Float64Array, tapeBase: numbe
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      I2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      I2 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     /* The variable I1 is the detrender delayed for
      * 3 price bars.
@@ -1747,10 +1773,10 @@ export function mamaStepTape(sp: MamaStream, tape: Float64Array, tapeBase: numbe
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      Q2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      Q2 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = 0.2, _b: number = sp.I1ForOddPrev3 - jQ, _c: number = 0.8 * sp.prevI2;
@@ -1762,10 +1788,10 @@ export function mamaStepTape(sp: MamaStream, tape: Float64Array, tapeBase: numbe
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      I2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      I2 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     /* The varaiable I1 is the detrender delayed for
      * 3 price bars.
@@ -1783,7 +1809,7 @@ export function mamaStepTape(sp: MamaStream, tape: Float64Array, tapeBase: numbe
     }
   }
   /* Put Delta Phase into tempReal */
-  tempReal = sp.prevPhase - tempReal2;
+  let tempReal = sp.prevPhase - tempReal2;
   sp.prevPhase = tempReal2;
   if (tempReal < 1.0) {
     tempReal = 1.0;
@@ -1808,10 +1834,10 @@ export function mamaStepTape(sp: MamaStream, tape: Float64Array, tapeBase: numbe
     const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
     const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
     const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.mama = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    const _n = _p * _p > 2 ** -1000;
+    sp.mama = _n && _pl === 0 ? _th
+      : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+      : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
   }
   tempReal *= 0.5;
   {
@@ -1824,10 +1850,10 @@ export function mamaStepTape(sp: MamaStream, tape: Float64Array, tapeBase: numbe
     const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
     const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
     const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.fama = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    const _n = _p * _p > 2 ** -1000;
+    sp.fama = _n && _pl === 0 ? _th
+      : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+      : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
   }
   sp.cur_outFAMA = sp.fama;
   sp.cur_outMAMA = sp.mama;
@@ -1843,10 +1869,10 @@ export function mamaStepTape(sp: MamaStream, tape: Float64Array, tapeBase: numbe
     const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
     const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
     const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    _fma32 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    const _n = _p * _p > 2 ** -1000;
+    _fma32 = _n && _pl === 0 ? _th
+      : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+      : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
   }
   {
     const _a: number = 0.8, _b: number = sp.Re, _c: number = 0.2 * _fma32;
@@ -1858,10 +1884,10 @@ export function mamaStepTape(sp: MamaStream, tape: Float64Array, tapeBase: numbe
     const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
     const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
     const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.Re = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    const _n = _p * _p > 2 ** -1000;
+    sp.Re = _n && _pl === 0 ? _th
+      : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+      : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
   }
   {
     const _a: number = 0.8, _b: number = sp.Im, _c: number = 0.2 * (I2 * sp.prevQ2 - Q2 * sp.prevI2);
@@ -1873,10 +1899,10 @@ export function mamaStepTape(sp: MamaStream, tape: Float64Array, tapeBase: numbe
     const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
     const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
     const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.Im = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    const _n = _p * _p > 2 ** -1000;
+    sp.Im = _n && _pl === 0 ? _th
+      : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+      : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
   }
   sp.prevQ2 = Q2;
   sp.prevI2 = I2;
@@ -1907,14 +1933,14 @@ export function mamaStepTape(sp: MamaStream, tape: Float64Array, tapeBase: numbe
     const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
     const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
     const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.period = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    const _n = _p * _p > 2 ** -1000;
+    sp.period = _n && _pl === 0 ? _th
+      : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+      : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
   }
   /* Ooof... let's do the next price bar now! */
   sp.streamParity = 1 - sp.streamParity;
-  sp.outRangeCount++;
+  sp.left--;
 }
 
 /** @internal */
@@ -1956,10 +1982,10 @@ export function mamaPeekTape(sp: MamaStream, _tape: Float64Array, _tapeBase: num
     const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
     const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
     const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    adjustedPrevPeriod = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    const _n = _p * _p > 2 ** -1000;
+    adjustedPrevPeriod = _n && _pl === 0 ? _th
+      : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+      : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
   }
   todayValue = inReal;
   periodWMASub += todayValue;
@@ -2049,10 +2075,10 @@ export function mamaPeekTape(sp: MamaStream, _tape: Float64Array, _tapeBase: num
     const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
     const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
     const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    mama = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    const _n = _p * _p > 2 ** -1000;
+    mama = _n && _pl === 0 ? _th
+      : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+      : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
   }
   tempReal *= 0.5;
   {
@@ -2065,10 +2091,10 @@ export function mamaPeekTape(sp: MamaStream, _tape: Float64Array, _tapeBase: num
     const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
     const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
     const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    fama = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    const _n = _p * _p > 2 ** -1000;
+    fama = _n && _pl === 0 ? _th
+      : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+      : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
   }
   cur_outFAMA = fama;
   cur_outMAMA = mama;

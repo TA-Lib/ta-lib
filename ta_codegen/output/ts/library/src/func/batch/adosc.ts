@@ -163,10 +163,10 @@ export function adoscImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      fastEMA = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      fastEMA = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_slowk, _b: number = slowEMA, _c: number = slowk * ad;
@@ -178,10 +178,10 @@ export function adoscImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      slowEMA = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      slowEMA = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
   }
   /* Perform the calculation for the requested range */
@@ -205,10 +205,10 @@ export function adoscImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      fastEMA = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      fastEMA = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_slowk, _b: number = slowEMA, _c: number = slowk * ad;
@@ -220,10 +220,10 @@ export function adoscImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      slowEMA = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      slowEMA = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     outReal[outIdx++] = fastEMA - slowEMA;
   }

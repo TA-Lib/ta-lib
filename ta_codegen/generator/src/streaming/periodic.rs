@@ -702,7 +702,13 @@ fn period_one_test(m: &super::StreamModel, transition: &[Statement], names: &dyn
 /// The rare arm of a two-mode plan: its first mode, where that is a period of 1.
 #[must_use]
 pub fn rare_mode(d: &super::DualModePlan, names: &dyn super::NameMap) -> Option<RareArm> {
-    let Expr::BinOp(p, BinOp::Eq, one) = &d.predicate else { return None };
+    matches!(d.predicate, Expr::BinOp(_, BinOp::Eq, _)).then(|| rare_mode_up_to_one(d, names))?
+}
+
+/// [`rare_mode`], a mode written `<period> <= 1` included.
+#[must_use]
+pub fn rare_mode_up_to_one(d: &super::DualModePlan, names: &dyn super::NameMap) -> Option<RareArm> {
+    let Expr::BinOp(p, BinOp::Eq | BinOp::LessEq, one) = &d.predicate else { return None };
     let period_one = matches!((p.as_ref(), one.as_ref()), (Expr::Var(_), Expr::IntLiteral(1)));
     if !period_one || d.mode_a.identity.is_some() || !d.mode_a.periodic.is_empty() || !d.mode_b.periodic.is_empty() {
         return None;

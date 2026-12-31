@@ -503,9 +503,10 @@ pub(crate) fn generate_visiting(func: &FuncDef, svc: &Services, visit: Option<Vi
         StreamPlan::Composed(cp) => emit_composed(&mut o, &em, cp),
     }
     let paired = countdown::lag_pair_of(&plan).is_some();
+    let o = countdown::ts(&o, &func.name);
     let o = if paired { countdown::ts_peek(&countdown::ts_fields(&o, &func.name)) } else { o };
     // Trimmed last: a field that only a line dropped here read is unread too.
-    handle_trim::ts(&super::ts_prune::prune(&super::ts_peek::shorten(&o)))
+    handle_trim::ts(&super::ts_prune::prune(&super::ts_peek::fold_step(&super::ts_peek::shorten_steps(&super::ts_peek::shorten(&o)))))
 }
 
 /// From the body the stream's frames render, or the stream fuses other sites
@@ -584,19 +585,22 @@ fn emit_loop_shape(o: &mut String, em: &Em, model: &StreamModel, body: &[Stateme
         .map(PeekFrame::falls_through);
     let members = match &event {
         Some(_) => Members {
-            decls: "  // The first outRangeCount `update` cannot take its fast path at: the step\n  // to it lands on a re-sum, or it is the ceiling.\n  /** @internal */\n  nextEvent: number = 0;\n".to_string(),
+            decls: "  // The count `update` cannot take its fast path at, `left` bars from now: the\n  // step to it lands on a re-sum, or it is the ceiling.\n  /** @internal */\n  nextEvent: number = 0;\n".to_string(),
             copy: "    c.nextEvent = this.nextEvent;\n".to_string(),
+            scheduled: true,
             ..Members::default()
         },
         None => Members::default(),
     };
     let rare = if event.is_none() { periodic::rare_exit(model, &TsStreamNames) } else { None };
     let class_at = o.len();
-    if rare.is_some() {
-        emit_leaving_class(o, em, &fields, frame.as_ref());
-        emit_step_named(o, em, FAST, model, &fields, &step_settings, EventFrame::Hot);
-    } else {
+    if event.is_some() {
         emit_handle_class(o, em, &fields, &members, frame.as_ref());
+    } else {
+        emit_leaving_class(o, em, &fields, &Members::default(), frame.as_ref(), rare.is_some());
+        if rare.is_some() {
+            emit_step_named(o, em, FAST, model, &fields, &step_settings, EventFrame::Hot);
+        }
     }
     if let Some(ev) = &event {
         let class = o.split_off(class_at);
@@ -611,8 +615,8 @@ fn emit_loop_shape(o: &mut String, em: &Em, model: &StreamModel, body: &[Stateme
         let opened = o.split_off(open_at);
         o.push_str(&periodic::after_open_count(&opened, &|pad| format!("{pad}{base}RunEvents(sp);\n")));
     }
-    if let Some(rare) = &rare {
-        open_next_event(o, open_at, em, &fields, rare);
+    if event.is_none() {
+        open_next_event(o, open_at, em, &fields, rare.as_ref());
     }
     if em.svc.registry.in_tape_set(&em.func.name.to_lowercase()) {
         let tier = TapeTier { models: &[model], dual: None, fields: &fields, step_settings: &step_settings };
@@ -623,22 +627,47 @@ fn emit_loop_shape(o: &mut String, em: &Em, model: &StreamModel, body: &[Stateme
 /// Before `StepImpl` in the name of the step `update` runs below `nextEvent`.
 const FAST: &str = "Fast";
 
-/// The class of a function whose only event is its [`periodic::RareArm`]:
-/// `update` tests one count and takes the fast step, and leaves the bars past
-/// it, a period of 1's and the ceiling, to a function that checks and steps in
-/// full. V8 inlines 920 bytes of bytecode into one caller, so what `update`
-/// holds beside its step can cost a caller the step's own inlining.
-fn emit_leaving_class(o: &mut String, em: &Em, fields: &[Field], frame: Option<&PeekFrame>) {
+/// Fewer bytes of bytecode in each `update` than the global's property.
+const FINITE: &str = "\nconst finite = Number.isFinite;\n";
+
+/// What sends `update` to `UpdateEvent`: the count, a sink that is no object, a
+/// bar that is not finite. `UpdateEvent` repeats each test, in order, to throw.
+fn leaving_test(em: &Em) -> String {
+    let mut t = String::from("this.outRangeCount >= this.nextEvent");
+    if has_out_class(em.func) {
+        t.push_str(" || (out !== undefined && (typeof out !== 'object' || out === null))");
+    }
+    for b in public_bar_names(em.func) {
+        let _ = write!(t, " || !finite({b})");
+    }
+    t
+}
+
+/// The class of a function without a periodic event: `update` makes one test
+/// and steps, and leaves a period of 1 ([`periodic::RareArm`]), the ceiling and
+/// a rejected call to a function that checks and steps in full. V8 inlines no
+/// function over 460 bytes of bytecode, so `update` and its step stay two:
+/// each has the limit to itself.
+fn emit_leaving_class(o: &mut String, em: &Em, fields: &[Field], tier: &Members, frame: Option<&PeekFrame>, rare: bool) {
     let func = em.func;
     let (base, cls) = (em.base(), em.class());
     let (sig_bars, fwd_bars) = public_bar_params(func);
     let multi = has_out_class(func);
     let (sink, vt) = (sink_param(em), value_type(em));
     let (plus, fwd_sink) = if multi { ("", ", out") } else { ("+", "") };
+    let next_event = if rare {
+        "  // The count `update` cannot take its fast path at, `left` bars from now: 0\n  // where a period of 1 leaves the step, else the ceiling.\n  /** @internal */\n  nextEvent: number = 0;\n"
+    } else {
+        "  // The first count past the ceiling, `left` bars from now.\n  /** @internal */\n  nextEvent: number = 0;\n"
+    };
+    let step = format!("    {base}StepImpl(this, {fwd_bars});\n    this.outRangeCount++;\n");
+    let whole = tier.commit.clone().unwrap_or(step);
     let members = Members {
-        decls: "  // The first outRangeCount `update` cannot take its fast path at: 0 where a\n  // period of 1 leaves the step, else the ceiling.\n  /** @internal */\n  nextEvent: number = 0;\n".to_string(),
-        copy: "    c.nextEvent = this.nextEvent;\n".to_string(),
-        commit: Some(format!("    {base}{FAST}StepImpl(this, {fwd_bars});\n    this.outRangeCount++;\n")),
+        decls: format!("{}{next_event}", tier.decls),
+        copy: format!("{}    c.nextEvent = this.nextEvent;\n", tier.copy),
+        commit: Some(if rare { whole.replacen("StepImpl(", &format!("{FAST}StepImpl("), 1) } else { whole.clone() }),
+        arm_step: tier.arm_step.clone(),
+        scheduled: false,
     };
     let mut class = String::new();
     emit_handle_class(&mut class, em, fields, &members, frame);
@@ -646,16 +675,21 @@ fn emit_leaving_class(o: &mut String, em: &Em, fields: &[Field], frame: Option<&
     let at = class.find(&head).expect("the handle's update") + head.len();
     let ceiling = out_range_ceiling_guard(func, "    ", "update");
     assert!(class[at..].starts_with(&ceiling), "{}: update opens with the ceiling it hands to the event", func.name);
+    let checks = format!("{ceiling}{}{}", sink_check(em, "    ", "update"), finite_bar_check(func, "    ", "update"));
+    assert!(class[at..].starts_with(&checks), "{}: update opens with the checks it hands to the event", func.name);
     class.replace_range(
-        at..at + ceiling.len(),
-        &format!("    if (this.outRangeCount >= this.nextEvent) {{\n      return {plus}{base}UpdateEvent(this, {fwd_bars}{fwd_sink});\n    }}\n"),
+        at..at + checks.len(),
+        &format!("    if ({}) {{\n      return {plus}{base}UpdateEvent(this, {fwd_bars}{fwd_sink});\n    }}\n", leaving_test(em)),
     );
+    o.push_str(FINITE);
     o.push_str(&class);
     let _ = writeln!(o, "\nfunction {base}UpdateEvent(sp: {cls}, {sig_bars}{sink}): {vt} {{");
     o.push_str(&ceiling.replace("this.", "sp.").replace("\n  ", "\n")[2..]);
     o.push_str(&sink_check(em, "  ", "update"));
     o.push_str(&finite_bar_check(func, "  ", "update"));
-    let _ = writeln!(o, "  {base}StepImpl(sp, {fwd_bars});\n  sp.outRangeCount++;");
+    for line in whole.replace("this.", "sp.").replace("(this,", "(sp,").replace("(this)", "(sp)").lines() {
+        let _ = writeln!(o, "{}", &line[2..]);
+    }
     if multi {
         o.push_str(&fill_sink(em, "sp", "  "));
     } else {
@@ -665,11 +699,11 @@ fn emit_leaving_class(o: &mut String, em: &Em, fields: &[Field], frame: Option<&
 }
 
 /// Has the opens emitted from `at` set `nextEvent` wherever they set the count.
-fn open_next_event(o: &mut String, at: usize, em: &Em, fields: &[Field], rare: &periodic::RareArm) {
+fn open_next_event(o: &mut String, at: usize, em: &Em, fields: &[Field], rare: Option<&periodic::RareArm>) {
     let ctx = em.frame_ctx(&[], fields, None, &BTreeSet::new(), false);
-    let guard = ctx.cond(&params_on_state(em.func, &rare.guard));
+    let guard = rare.map_or(String::new(), |r| format!("{} ? 0 : ", ctx.cond(&params_on_state(em.func, &r.guard))));
     let opened = periodic::after_lines(&o.split_off(at), "sp.outRangeCount = ", &|pad| {
-        format!("{pad}sp.nextEvent = {guard} ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;\n")
+        format!("{pad}sp.nextEvent = {guard}Core.INDEX_MAX + 1 - sp.outRangeBegIdx;\n")
     });
     o.push_str(&opened);
 }
@@ -740,14 +774,12 @@ fn ts_event_methods(
     let at = class.find(&head).expect("the handle's update");
     let end = class[at..].find("\n  }\n").expect("update's end") + at + "\n  }\n".len();
     let mut update = head.clone();
-    let _ = writeln!(update, "    if (this.outRangeCount >= this.nextEvent) {{\n      return {plus}{base}UpdateEvent(this{sep}{fwd_bars}{fwd_sink});\n    }}");
-    update.push_str(&sink_check(em, "    ", "update"));
-    update.push_str(&finite_bar_check(func, "    ", "update"));
+    let _ = writeln!(update, "    if ({}) {{\n      return {plus}{base}UpdateEvent(this{sep}{fwd_bars}{fwd_sink});\n    }}", leaving_test(em));
     let _ = writeln!(update, "    {base}StepImpl(this{sep}{fwd_bars});\n    this.outRangeCount++;");
     update.push_str(&tail("this", "    "));
     let _ = writeln!(update, "  }}");
 
-    let mut o = String::new();
+    let mut o = FINITE.to_string();
     o.push_str(&class[..at]);
     o.push_str(&update);
     o.push_str(&class[end..]);
@@ -762,11 +794,11 @@ fn ts_event_methods(
         ),
     );
     let _ = writeln!(o, "\nfunction {base}RunEvents(sp: {cls}): void {{");
-    let _ = writeln!(o, "  let nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;");
+    let _ = writeln!(o, "  const count = sp.nextEvent - sp.left;\n  let nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;");
     let mut body = String::new();
     for (i, ((due, targets), p)) in ev.calls(model, &TsStreamNames).into_iter().zip(&model.periodic).enumerate() {
         let due = crate::backends::builtins::strip_unlikely(&due).0.clone();
-        let _ = writeln!(body, "if ({}) {{", ctx.expr(&due));
+        let _ = writeln!(body, "if ({}) {{", ctx.expr(&due).replace("sp.outRangeCount", "count"));
         for (t, k) in &targets {
             let _ = writeln!(body, "  {} = {base}Refresh{}(sp);", ctx.expr(t), periodic::refresh_suffix(*k));
         }
@@ -775,7 +807,7 @@ fn ts_event_methods(
         let mask = format!("sp.{}", p.mask);
         let residue = p.residue.as_ref().map(|r| format!("sp.{r}"));
         let at = periodic::due_residue_text(&format!("sp.{}", periodic::ADVANCED), residue.as_deref());
-        let next = periodic::next_event_text("sp.outRangeCount", &mask, &at);
+        let next = periodic::next_event_text("count", &mask, &at);
         let _ = writeln!(body, "{decl}next = {next};\nif (next < nextEvent) {{\n  nextEvent = next;\n}}");
     }
     let indent = |pad: &str| {
@@ -790,7 +822,7 @@ fn ts_event_methods(
         }
         None => o.push_str(&indent("  ")),
     }
-    let _ = writeln!(o, "  sp.nextEvent = nextEvent;\n}}");
+    let _ = writeln!(o, "  sp.nextEvent = nextEvent;\n  sp.left = nextEvent - count;\n}}");
     let _ = writeln!(o, "\nfunction {base}UpdateEvent(sp: {cls}{sep}{sig_bars}{sink}): {vt} {{");
     o.push_str(&out_range_ceiling_guard(func, "  ", "update").replace("this.", "sp."));
     o.push_str(&sink_check(em, "  ", "update"));
@@ -817,6 +849,10 @@ struct Members {
     /// `update`'s commit of the bar, its count included, where it is not the plain
     /// `StepImpl` call.
     commit: Option<String>,
+    /// The step of a composed stream that may hold an arm in place of its subs.
+    arm_step: Option<String>,
+    /// Whether the handle has `RunEvents`.
+    scheduled: bool,
 }
 
 struct PeekFrame {
@@ -851,6 +887,9 @@ fn emit_handle_class(o: &mut String, em: &Em, fields: &[Field], members: &Member
         out_range_ceiling_guard(em.func, "    ", "advance")
     );
     emit_update_method(o, em, members.commit.as_deref());
+    if em.svc.registry.is_bar_fed(&em.func.name.to_lowercase()) {
+        emit_fed_step(o, em, members);
+    }
     emit_peek_method(o, em, frame);
     emit_value_method(o, em);
     let _ = write!(o, "\n{}", ts_doc::stream_method_docs(em.func, StreamMethod::Clone));
@@ -1011,6 +1050,38 @@ fn emit_update_method(o: &mut String, em: &Em, commit: Option<&str>) {
         let _ = writeln!(o, "    return this.cur_{};", func.outputs[0].name);
     }
     let _ = writeln!(o, "  }}");
+}
+
+/// `update` for a parent that has checked the bar and counts it. Nothing reads this
+/// stream's own count but the schedule of a re-sum, which stays.
+fn emit_fed_step(o: &mut String, em: &Em, members: &Members) {
+    let (func, base) = (em.func, em.base());
+    assert_single_output(func, "a step on the parent's bar");
+    let (sig_bars, fwd_bars) = public_bar_params(func);
+    let out = &func.outputs[0].name;
+    let _ = writeln!(o, "\n  /** @internal */\n  step({sig_bars}): number {{");
+    if em.svc.registry.is_dispatcher(&func.name.to_lowercase(), Lang::Ts) {
+        let _ = writeln!(o, "    this.cur_{out} = {fwd_bars};\n    {base}StepImpl(this);");
+    } else if members.scheduled {
+        // The cold way out first: after the step, V8 inlines the rebuild into the caller's loop.
+        let _ = writeln!(o, "    const left = this.left;\n    if (left <= 0) {{\n      return +{base}UpdateEvent(this, {fwd_bars});\n    }}");
+        let _ = writeln!(o, "    {base}StepImpl(this, {fwd_bars});\n    this.left = (left - 1) | 0;");
+    } else if let Some(arm) = &members.arm_step {
+        o.push_str(arm);
+    } else {
+        let _ = writeln!(o, "    {base}StepImpl(this, {fwd_bars});");
+    }
+    let _ = writeln!(o, "    return this.cur_{out};\n  }}");
+}
+
+/// The method that steps a sub-stream on `callee`: `bars` where its arguments are the
+/// caller's own bar.
+fn step_verb(em: &Em, callee: &str, bars: bool) -> &'static str {
+    if bars && em.svc.registry.is_bar_fed(&callee.to_lowercase()) {
+        "step"
+    } else {
+        "update"
+    }
 }
 
 fn emit_peek_method(o: &mut String, em: &Em, frame: Option<&PeekFrame>) {
@@ -1223,8 +1294,66 @@ fn emit_step(o: &mut String, em: &Em, model: &StreamModel, fields: &[Field], ste
 
 fn emit_step_named(o: &mut String, em: &Em, kind: &str, model: &StreamModel, fields: &[Field], step_settings: &BTreeSet<String>, ev: EventFrame) {
     emit_step_sig(o, em, kind);
-    emit_step_body(o, em, model, fields, step_settings, 2, None, ev);
+    let mut cold = String::new();
+    emit_step_body_split(o, em, model, fields, step_settings, 2, None, ev, Some((kind, &mut cold)));
     let _ = writeln!(o, "}}");
+    o.push_str(&cold);
+}
+
+/// A step's own `if` that loops, as [`emit_step_body`] moves it out.
+struct ColdBlock {
+    /// The locals the block reads before it stores them, then the bars it reads.
+    args: Vec<String>,
+    /// The one local the step reads past the block.
+    back: Option<String>,
+}
+
+/// Whether a statement of a step is a guarded block to move out: it loops, and
+/// hands the step at most one local back.
+fn cold_block(func: &FuncDef, temps: &[(String, VarType)], stmt: &Statement, after: &[Statement]) -> Option<ColdBlock> {
+    let Statement::If { then_body, else_body, .. } = stmt else { return None };
+    let (mut loops, mut leaves) = (false, false);
+    streaming::for_each_stmt(then_body, &mut |s| {
+        loops |= matches!(s, Statement::For { .. } | Statement::ForC { .. } | Statement::While { .. } | Statement::DoWhile { .. });
+        leaves |= matches!(s, Statement::Return { .. });
+    });
+    if !loops || leaves || !else_body.is_empty() {
+        return None;
+    }
+    let mut read_after = BTreeSet::new();
+    streaming::names_read(after, &mut read_after);
+    let stored = streaming::assigned_in(then_body);
+    let back: Vec<&String> = temps.iter().map(|(n, _)| n).filter(|n| stored.contains(*n) && read_after.contains(*n)).collect();
+    if back.len() > 1 || back.iter().any(|b| temps.iter().any(|(n, t)| n == *b && !matches!(t, VarType::Real))) {
+        return None;
+    }
+    let back = back.first().map(|b| (*b).clone());
+    let stored_first = |name: &str| {
+        for s in then_body {
+            let mut read = BTreeSet::new();
+            streaming::names_read(std::slice::from_ref(s), &mut read);
+            if read.contains(name) {
+                return false;
+            }
+            if matches!(s, Statement::Assign { target: Expr::Var(t), compound: false, .. } if t == name) {
+                return true;
+            }
+            if streaming::assigned_in(std::slice::from_ref(s)).contains(name) {
+                return false;
+            }
+        }
+        true
+    };
+    let mut reads = BTreeSet::new();
+    streaming::names_read(then_body, &mut reads);
+    let mut args: Vec<String> = temps
+        .iter()
+        .map(|(n, _)| n)
+        .filter(|n| (reads.contains(*n) || back.as_ref() == Some(*n)) && !stored_first(n))
+        .cloned()
+        .collect();
+    args.extend(streaming::input_array_names(func).into_iter().filter(|b| reads.contains(b)));
+    Some(ColdBlock { args, back })
 }
 
 fn emit_step_sig(o: &mut String, em: &Em, kind: &str) {
@@ -1243,6 +1372,24 @@ fn emit_step_body(
     tape: Option<&streaming::TapeNames>,
     ev: EventFrame,
 ) {
+    emit_step_body_split(o, em, model, fields, step_settings, indent, tape, ev, None);
+}
+
+/// [`emit_step_body`]; with `cold`, each guarded block that loops goes to a
+/// function of its own, collected there: on the bars that never run it, the
+/// loop's bytecode puts the step over V8's inlining limit.
+#[allow(clippy::too_many_arguments)]
+fn emit_step_body_split(
+    o: &mut String,
+    em: &Em,
+    model: &StreamModel,
+    fields: &[Field],
+    step_settings: &BTreeSet<String>,
+    indent: usize,
+    tape: Option<&streaming::TapeNames>,
+    ev: EventFrame,
+    mut cold: Option<(&str, &mut String)>,
+) {
     let pad = " ".repeat(indent);
     let tape_names = tape.map(|t| TsTapeNames(t.clone()));
     let names: &dyn streaming::NameMap = match &tape_names {
@@ -1256,17 +1403,108 @@ fn emit_step_body(
     if ev == EventFrame::Hot {
         temps = streaming::temps_used(&temps, &transition);
     }
-    for (name, ty) in &temps {
-        let _ = writeln!(o, "{pad}{}", local_decl(name, ty));
-    }
-    o.push_str(&settings_snapshot(step_settings, &pad));
     assert!(
         tape.is_none() || !has_return(&transition),
         "{}: a tape step cannot render an early exit",
         model.func.name
     );
     let ctx = em.frame_ctx(&transition, fields, Some(model), step_settings, tape.is_some());
-    o.push_str(&em.render(&ctx, &transition, indent));
+    let mut body = String::new();
+    let mut splits = 0;
+    for (at, stmt) in transition.iter().enumerate() {
+        let block = cold.as_ref().filter(|_| step_settings.is_empty()).and_then(|_| cold_block(em.func, &temps, stmt, &transition[at + 1..]));
+        let (Some(block), Some((kind, out)), Statement::If { condition, then_body, .. }) = (block, cold.as_mut(), stmt) else {
+            body.push_str(&em.render(&ctx, std::slice::from_ref(stmt), indent));
+            continue;
+        };
+        let name = format!("{}{kind}Cold{splits}", em.base());
+        splits += 1;
+        let args: Vec<&str> = std::iter::once("sp").chain(block.args.iter().map(String::as_str)).collect();
+        let back = block.back.as_ref().map_or(String::new(), |b| format!("{b} = +"));
+        let _ = writeln!(body, "{pad}if ({}) {{\n{pad}  {back}{name}({});\n{pad}}}", ctx.cond(condition), args.join(", "));
+        let sig: Vec<String> = std::iter::once(format!("sp: {}", em.class())).chain(block.args.iter().map(|a| format!("{a}: number"))).collect();
+        let _ = writeln!(out, "\nfunction {name}({}): {} {{", sig.join(", "), if block.back.is_some() { "number" } else { "void" });
+        let mut text = em.render(&ctx, then_body, 2);
+        for (local, ty) in &streaming::temps_used(&temps, then_body) {
+            if !block.args.contains(local) && !declare_at_first_store(&mut text, local, ty, "  ") {
+                let _ = writeln!(out, "  {}", local_decl(local, ty));
+            }
+        }
+        out.push_str(&text);
+        if let Some(b) = &block.back {
+            let _ = writeln!(out, "  return {b};");
+        }
+        out.push_str("}\n");
+    }
+    if splits > 0 {
+        temps.retain(|(n, _)| mentions(&code_only(&body), n));
+    }
+    for (name, ty) in &temps {
+        if !declare_at_first_store(&mut body, name, ty, &pad) {
+            let _ = writeln!(o, "{pad}{}", local_decl(name, ty));
+        }
+    }
+    o.push_str(&settings_snapshot(step_settings, &pad));
+    o.push_str(&body);
+}
+
+/// Declares the scalar `name` at its first mention in `body`, where that is a
+/// statement at `pad` storing it; `false` leaves the declaration to the caller.
+/// The zero a declaration of its own stores is bytecode, and a step over V8's
+/// 460-byte inlining limit costs every caller a call.
+fn declare_at_first_store(body: &mut String, name: &str, ty: &VarType, pad: &str) -> bool {
+    if local_decl(name, ty) != format!("let {name} = 0;") {
+        return false;
+    }
+    let store = format!("{pad}{name} = ");
+    let mut at = 0;
+    let mut in_comment = false;
+    for line in body.split_inclusive('\n') {
+        let code = code_of(line, &mut in_comment);
+        if mentions(&code, name) {
+            let Some(value) = code.strip_prefix(&store) else { return false };
+            if mentions(value, name) || !value.trim_end().ends_with(';') {
+                return false;
+            }
+            body.insert_str(at + pad.len(), "let ");
+            return true;
+        }
+        at += line.len();
+    }
+    false
+}
+
+/// `line` without its comments, `in_comment` carrying an open one across lines.
+fn code_of(line: &str, in_comment: &mut bool) -> String {
+    let mut out = String::new();
+    let mut rest = line;
+    loop {
+        if *in_comment {
+            let Some(end) = rest.find("*/") else { return out };
+            *in_comment = false;
+            rest = &rest[end + 2..];
+        }
+        let Some(start) = rest.find("/*") else {
+            out.push_str(rest);
+            return out;
+        };
+        out.push_str(&rest[..start]);
+        *in_comment = true;
+        rest = &rest[start + 2..];
+    }
+}
+
+fn code_only(text: &str) -> String {
+    let mut inside = false;
+    text.split_inclusive('\n').map(|l| code_of(l, &mut inside)).collect()
+}
+
+/// Whether `code` reads or writes the local `name`, not a field of that name.
+fn mentions(code: &str, name: &str) -> bool {
+    let word = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
+    code.match_indices(name).any(|(i, _)| {
+        !code[..i].chars().next_back().is_some_and(|c| word(c) || c == '.') && !code[i + name.len()..].chars().next().is_some_and(word)
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -2220,12 +2458,10 @@ fn emit_dual_mode(o: &mut String, em: &Em, dmp: &streaming::DualModePlan) {
             let _ = writeln!(f, "    }}");
             PeekFrame::falls_through(f)
         });
-    let rare = periodic::rare_mode(dmp, &TsStreamNames);
+    let rare = periodic::rare_mode_up_to_one(dmp, &TsStreamNames);
+    emit_leaving_class(o, em, &fields, &Members::default(), dual_frame.as_ref(), rare.is_some());
     if rare.is_some() {
-        emit_leaving_class(o, em, &fields, dual_frame.as_ref());
         emit_step_named(o, em, FAST, mb, &fields, &step_settings, EventFrame::Whole);
-    } else {
-        emit_handle_class(o, em, &fields, &Members::default(), dual_frame.as_ref());
     }
 
     emit_step_sig(o, em, "");
@@ -2294,9 +2530,7 @@ fn emit_dual_mode(o: &mut String, em: &Em, dmp: &streaming::DualModePlan) {
     let _ = writeln!(o, "}}");
     emit_open_and_fill_internal_wrapper(o, em, true);
     emit_open_wrappers(o, em, true, false, false);
-    if let Some(rare) = &rare {
-        open_next_event(o, open_at, em, &fields, rare);
-    }
+    open_next_event(o, open_at, em, &fields, rare.as_ref());
     if em.svc.registry.in_tape_set(&func.name.to_lowercase()) {
         let tier = TapeTier { models: &[ma, mb], dual: Some(dmp), fields: &fields, step_settings: &step_settings };
         emit_tape_entries(o, em, &tier);
@@ -2376,12 +2610,15 @@ fn emit_dispatch(o: &mut String, em: &Em, dp: &streaming::DispatchPlan) {
         ),
         copy: "    c.sub = this.sub === null ? null : this.sub.clone();\n    c.arm = this.arm;\n".to_string(),
         commit: Some(dispatch_commit(em, dp, &arms, &classes)),
+        ..Members::default()
     };
 
     let frame = dispatch_peek_frame(em, dp, &arms, &classes, &mut scratch);
-    emit_handle_class(o, em, &fields, &members, Some(&frame));
+    emit_leaving_class(o, em, &fields, &members, Some(&frame), false);
 
     emit_dispatch_step(o, em, dp, &arms, &classes, &mut scratch);
+    emit_step_target(o, em, dp, &arms);
+    let open_at = o.len();
 
     for mode in [OutMode::Scalar, OutMode::Fill, OutMode::FillInternal] {
         emit_dispatch_open(o, em, dp, mode, &ctx);
@@ -2389,6 +2626,7 @@ fn emit_dispatch(o: &mut String, em: &Em, dp: &streaming::DispatchPlan) {
 
     emit_open_wrappers(o, em, false, false, false);
     emit_open_and_fill_internal_wrapper(o, em, false);
+    open_next_event(o, open_at, em, &fields, None);
     if em.svc.registry.in_tape_set(&func.name.to_lowercase()) {
         emit_dispatch_tape(o, em, dp, &mut scratch);
     }
@@ -2470,6 +2708,23 @@ fn dispatch_peek_frame(
 /// 40%. `update` stays under that limit itself, or no loop over streams inlines it.
 const DIRECT_ARMS: [&str; 8] = ["sma", "tema", "trima", "hma", "wma", "rma", "alma", "t3"];
 
+fn step_target(base: &str) -> String {
+    format!("{base}StepTarget")
+}
+
+/// What a composed stream holds and steps in place of a dispatcher: its
+/// `update` is too long to be inlined between the two.
+fn emit_step_target(o: &mut String, em: &Em, dp: &streaming::DispatchPlan, arms: &[&streaming::DispatchArm]) {
+    let cls = em.class();
+    let kept: Vec<String> = std::iter::once(IDENTITY_TAG.to_string())
+        .chain(arms.iter().filter(|a| a.out_map.len() != 1).map(|a| arm_tag(dp, a).to_string()))
+        .map(|tag| format!("handle.arm === {tag}"))
+        .collect();
+    let _ = writeln!(o, "\n/** @internal The stream whose `update` and `peek` answer for `handle`'s, typed as the handle. */");
+    let _ = writeln!(o, "export function {}(handle: {cls}): {cls} {{", step_target(&em.base()));
+    let _ = writeln!(o, "  return {} ? handle : handle.sub as unknown as {cls};\n}}", kept.join(" || "));
+}
+
 /// A dispatcher's commit: those arms here, the others in `StepImpl`.
 fn dispatch_commit(em: &Em, dp: &streaming::DispatchPlan, arms: &[&streaming::DispatchArm], classes: &[String]) -> String {
     let (bar, out) = (public_bar_params(em.func).1, &em.func.outputs[0].name);
@@ -2480,7 +2735,7 @@ fn dispatch_commit(em: &Em, dp: &streaming::DispatchPlan, arms: &[&streaming::Di
     let mut s = "    switch (this.arm) {\n".to_string();
     for (arm, class) in arms.iter().zip(classes).filter(|(a, _)| DIRECT_ARMS.contains(&a.callee.as_str())) {
         assert!(arm.out_map.len() == 1, "{}: a direct arm takes no sink", em.func.name);
-        let _ = writeln!(s, "      case {}:\n        this.cur_{out} = (this.sub as {class}).update({bar});", arm_tag(dp, arm));
+        let _ = writeln!(s, "      case {}:\n        this.cur_{out} = (this.sub as {class}).{}({bar});", arm_tag(dp, arm), step_verb(em, &arm.callee, true));
         s.push_str("        this.outRangeCount++;\n        break;\n");
     }
     let _ = writeln!(s, "      default:\n        this.cur_{out} = {bar};\n        {}StepImpl(this);\n    }}", em.base());
@@ -2512,7 +2767,7 @@ fn emit_dispatch_step(
     for (arm, cls) in arms.iter().zip(classes) {
         let _ = writeln!(o, "    case {}: {{", arm_tag(dp, arm));
         if arm.out_map.len() == 1 {
-            let _ = writeln!(o, "      sp.cur_{out} = (sub as {cls}).update({bar_args});");
+            let _ = writeln!(o, "      sp.cur_{out} = (sub as {cls}).{}({bar_args});", step_verb(em, &arm.callee, true));
         } else {
             let sink = callee_scratch(em, &arm.callee, scratch);
             let _ = writeln!(o, "      const subOut = {sink};\n      (sub as {cls}).update({bar_args}, subOut);");
@@ -2852,7 +3107,8 @@ fn emit_period_bank(o: &mut String, em: &Em, plan: &streaming::PeriodBankPlan) {
         bank_frame,
         "    const cur_{out} = {window_peek}{peek_tape}(sp.bank[slot], sp.tape, ((sp.tapePos + 1) & sp.tapeMask) + sp.tapeMask + 1, sp.tapeMask, {price});"
     );
-    emit_handle_class(o, em, &fields, &members, Some(&PeekFrame::falls_through(bank_frame)));
+    emit_leaving_class(o, em, &fields, &members, Some(&PeekFrame::falls_through(bank_frame)), false);
+    let class_end = o.len();
 
     emit_step_sig(o, em, "");
     if windowed {
@@ -2997,11 +3253,161 @@ fn emit_period_bank(o: &mut String, em: &Em, plan: &streaming::PeriodBankPlan) {
     let _ = writeln!(o, "}}");
 
     emit_open_wrappers(o, em, false, false, false);
+    open_next_event(o, class_end, em, &fields, None);
 }
 
 // ---------------------------------------------------------------------------
 // Composed tier: a producer transition and a pipeline of owned sub-streams.
 // ---------------------------------------------------------------------------
+
+/// An average a composed stream takes over the very bars another of its subs already
+/// keeps: it steps through its tape frame on that sub's window and holds none.
+struct SharedWindow {
+    /// The sub that averages, and the one whose window it reads, stepped after it.
+    average: usize,
+    holder: usize,
+    /// The average's own stream, which a dispatcher held as the sub picks for one arm.
+    callee: String,
+    dispatched: bool,
+    window: Window,
+}
+
+struct Window {
+    /// From the sub to the handle that keeps the window: `` or `.sub0`.
+    path: String,
+    callee: String,
+    /// The tape arguments: the window, where its next bar goes, and its mask.
+    tape: [String; 3],
+}
+
+/// The window `key`'s stream keeps of its one input over its first parameter's bars.
+fn window_of(em: &Em, key: &str) -> Option<Window> {
+    let func = em.svc.registry.resolved(key, Lang::Ts)?;
+    let inputs = streaming::input_array_names(&func);
+    match streaming::validate_streamable(&func, em.svc.registry).ok()? {
+        StreamPlan::Loop(m) if inputs.len() == 1 && m.extrema()?.arrays == inputs => {
+            let of = |field: String| field.trim_start_matches("sp.").to_string();
+            let n = &TsStreamNames;
+            Some(Window {
+                path: String::new(),
+                callee: key.to_string(),
+                tape: [
+                    of(streaming::NameMap::extrema_buf(n, &inputs[0])),
+                    of(streaming::NameMap::state(n, &m.cursor)),
+                    of(streaming::NameMap::extrema_mask(n)),
+                ],
+            })
+        }
+        StreamPlan::Composed(cp) => {
+            let [sub] = &cp.subs[..] else { return None };
+            let period = &func.optional_inputs.first()?.name;
+            let same = cp.arm.is_none() && cp.sub_takes_bars(0) && matches!(sub.opt_args.first(), Some(Expr::Var(p)) if p == period);
+            let inner = if same { window_of(em, &sub.callee.to_lowercase()) } else { None }?;
+            Some(Window { path: format!(".sub0{}", inner.path), ..inner })
+        }
+        _ => None,
+    }
+}
+
+fn shared_window(em: &Em, cp: &streaming::ComposedPlan) -> Option<SharedWindow> {
+    let registry = em.svc.registry;
+    if cp.arm.is_some() {
+        return None;
+    }
+    let steps: Vec<usize> = cp.steps.iter().filter_map(|s| if let streaming::UpdateStep::Sub { sub_idx } = s { Some(*sub_idx) } else { None }).collect();
+    let fed: Vec<usize> = steps.into_iter().filter(|&i| cp.sub_takes_bars(i)).collect();
+    for (at, &average) in fed.iter().enumerate() {
+        let sub = &cp.subs[average];
+        let key = sub.callee.to_lowercase();
+        let dispatched = registry.is_dispatcher(&key, Lang::Ts);
+        let callee = if dispatched {
+            let func = registry.resolved(&key, Lang::Ts)?;
+            let Ok(StreamPlan::Dispatch(dp)) = streaming::validate_streamable(&func, registry) else { continue };
+            let taped: Vec<String> = dp.arms.iter().filter(|a| a.supported && registry.tape_event(&a.callee)).map(|a| a.callee.clone()).collect();
+            let [one] = &taped[..] else { continue };
+            one.clone()
+        } else {
+            key
+        };
+        let Some(Expr::Var(period)) = sub.opt_args.first() else { continue };
+        // A period of 1 leaves the step the tape frame spells; a dispatcher's own arm takes it.
+        let from_two = cp.func.optional_inputs.iter().any(|p| p.name == *period && p.range.as_ref().is_some_and(|r| r.0 >= 2.0));
+        if !registry.tape_event(&callee) || !(dispatched || from_two) {
+            continue;
+        }
+        let holder = fed[at + 1..].iter().copied().find_map(|i| {
+            let other = &cp.subs[i];
+            let same = other.srcs == sub.srcs && other.opt_args.first() == sub.opt_args.first();
+            if same { window_of(em, &other.callee.to_lowercase()).map(|w| (i, w)) } else { None }
+        });
+        if let Some((holder, window)) = holder {
+            return Some(SharedWindow { average, holder, callee, dispatched, window });
+        }
+    }
+    None
+}
+
+impl SharedWindow {
+    /// The average's value at the bar `bar`, by `<n>StepTape` or `<n>PeekTape`.
+    fn emit_value(&self, o: &mut String, em: &Em, pad: &str, dst: &str, bar: &str, own: &str, frame: bool) {
+        let entry = format!("{}{}Tape", common::camel_words(&em.svc.registry.name_of(&self.callee)), if frame { "Peek" } else { "Step" });
+        em.svc.import(&self.callee, &entry);
+        let tape = self.window.tape.iter().map(|f| format!("win.{f}")).collect::<Vec<_>>().join(", ");
+        let _ = writeln!(o, "{pad}const win = sp.sub{}{};", self.holder, self.window.path);
+        if self.dispatched {
+            let _ = writeln!(o, "{pad}const tap = sp.tap;\n{pad}if (tap !== null) {{\n{pad}  {dst} = {entry}(tap, {tape}, {bar});");
+            let _ = writeln!(o, "{pad}}} else {{\n{pad}  {dst} = {own};\n{pad}}}");
+        } else {
+            let _ = writeln!(o, "{pad}const tap = sp.sub{};\n{pad}{dst} = {entry}(tap, {tape}, {bar});", self.average);
+        }
+    }
+
+    /// After the holder's step: the average's re-sum reads this bar in the window.
+    fn emit_event(&self, o: &mut String, em: &Em, pad: &str) {
+        let live = if self.dispatched { "tap !== null && " } else { "" };
+        let _ = writeln!(o, "{pad}if ({live}tap.left < 0) {{\n{pad}  {}WindowEvent(tap, win);\n{pad}}}", em.base());
+    }
+
+    fn emit_event_function(&self, o: &mut String, em: &Em) {
+        let event = format!("{}TapeEvent", common::camel_words(&em.svc.registry.name_of(&self.callee)));
+        em.svc.import(&self.callee, &event);
+        let [buf, base, mask] = &self.window.tape;
+        let _ = writeln!(o, "\nfunction {}WindowEvent(tap: {}, win: {}): void {{", em.base(), callee_class(em, &self.callee), callee_class(em, &self.window.callee));
+        let _ = writeln!(o, "  const count = tap.nextEvent - tap.left;\n  const left = {event}(tap, win.{buf}, win.{base}, win.{mask});");
+        let _ = writeln!(o, "  tap.nextEvent = count + left;\n  tap.left = left;\n}}");
+    }
+
+    /// Has the average drop its own window at open, once the subs are stored.
+    /// It reads its oldest bar before the holder's step, which may store over it.
+    fn emit_open(&self, o: &mut String, em: &Em) {
+        let detach = format!("{}TapeDetach", common::camel_words(&em.svc.registry.name_of(&self.callee)));
+        em.svc.import(&self.callee, &detach);
+        let mask = format!("sp.sub{}{}.{}", self.holder, self.window.path, self.window.tape[2]);
+        let _ = writeln!(o, "  const average: object = sp.sub{};", self.average);
+        let _ = writeln!(o, "  if (average instanceof {}) {{", callee_class(em, &self.callee));
+        let _ = writeln!(o, "    if ({detach}(average) > {mask} + 1) {{\n      return RetCode.INTERNAL_ERROR;\n    }}");
+        if self.dispatched {
+            let _ = writeln!(o, "    sp.tap = average;");
+        }
+        let _ = writeln!(o, "  }}");
+    }
+}
+
+/// A sub-stream's one value at the bar, by `call`'s method and arguments.
+fn emit_sub_value(o: &mut String, em: &Em, sub: usize, dst: &str, call: (&str, &str), pad: &str, shared: Option<&SharedWindow>) {
+    let (verb, args) = call;
+    let own = format!("sp.sub{sub}.{verb}({args})");
+    let frame = verb == "peek";
+    match shared {
+        Some(w) if w.average == sub => w.emit_value(o, em, pad, &format!("cur_{dst}"), args, &own, frame),
+        _ => {
+            let _ = writeln!(o, "{pad}cur_{dst} = {own};");
+        }
+    }
+    if let Some(w) = shared.filter(|w| !frame && w.holder == sub) {
+        w.emit_event(o, em, pad);
+    }
+}
 
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 fn emit_composed_step(
@@ -3013,6 +3419,7 @@ fn emit_composed_step(
     fields: &[Field],
     frame: bool,
     scratch: &mut BTreeSet<String>,
+    shared: Option<&SharedWindow>,
 ) -> Option<String> {
     let func = em.func;
     let indent = if frame { 4 } else { 2 };
@@ -3094,7 +3501,6 @@ fn emit_composed_step(
         }
     }
 
-    let verb = if frame { "peek" } else { "update" };
     let lag_names = TsComposedNames { series: cp.series.clone().unwrap_or_default() };
     let render_all = |o: &mut String, stmts: &[Statement]| {
         let ctx = em.frame_ctx(stmts, fields, cp.producer.as_ref(), step_settings, false);
@@ -3111,9 +3517,9 @@ fn emit_composed_step(
                 let (loads, args) = streaming::lower_sub_sources(cp, *sub_idx, &lag_names);
                 render_all(o, &loads);
                 let arg_str = args.join(", ");
+                let verb = if frame { "peek" } else { step_verb(em, &callee_key, cp.sub_takes_bars(*sub_idx)) };
                 if sub.dsts.len() == 1 {
-                    let d = &sub.dsts[0];
-                    let _ = writeln!(o, "{pad}cur_{d} = sp.sub{sub_idx}.{verb}({arg_str});");
+                    emit_sub_value(o, em, *sub_idx, &sub.dsts[0], (verb, &arg_str), &pad, shared);
                 } else {
                     let sink_expr = callee_scratch(em, &callee_key, scratch);
                     let _ = writeln!(o, "{pad}{{");
@@ -3174,6 +3580,7 @@ fn emit_composed_open(
     step_settings: &BTreeSet<String>,
     outputs: &[String],
     arm_sink_frame: bool,
+    shared: Option<&SharedWindow>,
 ) {
     let func = em.func;
     emit_open_body_sig(o, em, OutMode::Core);
@@ -3281,8 +3688,18 @@ fn emit_composed_open(
         }
     }
     let mut extra = String::new();
-    for (si, _) in cp.subs.iter().enumerate() {
-        let _ = writeln!(extra, "  sp.sub{si} = sub{si};");
+    for (si, sub) in cp.subs.iter().enumerate() {
+        let callee = sub.callee.to_lowercase();
+        if em.svc.registry.is_dispatcher(&callee, Lang::Ts) {
+            let target = step_target(&common::camel_words(&callee));
+            em.svc.import(&callee, &target);
+            let _ = writeln!(extra, "  sp.sub{si} = {target}(sub{si});");
+        } else {
+            let _ = writeln!(extra, "  sp.sub{si} = sub{si};");
+        }
+    }
+    if let Some(w) = shared {
+        w.emit_open(&mut extra, em);
     }
     for name in streaming::lag_handle_fields(cp) {
         let _ = writeln!(extra, "  sp.{name} = {name};");
@@ -3439,26 +3856,39 @@ fn emit_composed(o: &mut String, em: &Em, cp: &streaming::ComposedPlan) {
         let _ = writeln!(members.decls, "  /** @internal */\n  sub{si}!: {cls};");
         let _ = writeln!(members.copy, "    c.sub{si} = this.sub{si}.clone();");
     }
+    let shared = shared_window(em, cp);
+    if let Some(w) = shared.as_ref().filter(|w| w.dispatched) {
+        let cls = callee_class(em, &w.callee);
+        let _ = writeln!(members.decls, "  // `sub{}` where it averages over a window another sub keeps.\n  /** @internal */\n  tap: {cls} | null = null;", w.average);
+        let _ = writeln!(members.copy, "    c.tap = this.tap === null ? null : c.sub{} as unknown as {cls};", w.average);
+    }
     let mut scratch = BTreeSet::new();
     if let Some(arm) = &cp.arm {
-        members.commit = Some(format!("{}    this.outRangeCount++;\n", arm_update_step(em, arm, &mut scratch)));
+        let step = arm_update_step(em, arm, &mut scratch);
+        members.commit = Some(format!("{step}    this.outRangeCount++;\n"));
+        members.arm_step = Some(step);
         let _ = writeln!(members.decls, "  // Non-null where the fast path applies: the `sub` handles are then unset.\n  /** @internal */\n  arm: {} | null = null;", arm_class(em, arm));
         members.copy = format!(
             "    if (this.arm === null) {{\n{}    }} else {{\n      c.arm = this.arm.clone();\n    }}\n",
             indent_block(&members.copy, 2)
         );
     }
-    let frame = emit_composed_step(&mut String::new(), em, cp, &step_settings, &outputs, &fields, true, &mut scratch)
+    let frame = emit_composed_step(&mut String::new(), em, cp, &step_settings, &outputs, &fields, true, &mut scratch, shared.as_ref())
         .map(PeekFrame::falls_through);
-    emit_handle_class(o, em, &fields, &members, frame.as_ref());
-    emit_composed_step(o, em, cp, &step_settings, &outputs, &fields, false, &mut scratch);
+    emit_leaving_class(o, em, &fields, &members, frame.as_ref(), false);
+    if let Some(w) = &shared {
+        w.emit_event_function(o, em);
+    }
+    emit_composed_step(o, em, cp, &step_settings, &outputs, &fields, false, &mut scratch, shared.as_ref());
+    let open_at = o.len();
     let (own_arm, arm_sink_frame) = match cp.arm.as_ref().map(|a| &a.body) {
         Some(streaming::ArmBody::Own(own)) => own_arm_text(em, own),
         _ => (String::new(), false),
     };
-    emit_composed_open(o, em, cp, &step_settings, &outputs, arm_sink_frame);
+    emit_composed_open(o, em, cp, &step_settings, &outputs, arm_sink_frame, shared.as_ref());
     emit_open_and_fill_internal_wrapper(o, em, true);
     emit_open_wrappers(o, em, true, false, false);
+    open_next_event(o, open_at, em, &fields, None);
     o.push_str(&own_arm);
     emit_scratch_decls(o, &scratch);
 }

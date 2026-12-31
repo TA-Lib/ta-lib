@@ -14,6 +14,8 @@ import type { donchian } from '../batch/donchian.ts';
 
 /* Using donchian_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
+const finite = Number.isFinite;
+
 /**
  * A live DONCHIAN stream: one value per closed bar, bit-identical to
  * {@link donchian} over the same series. Open it with {@link donchianOpen} or
@@ -49,10 +51,13 @@ export class DonchianStream {
   cur_outRealMiddleBand: number = 0;
   /** @internal */
   cur_outRealLowerBand: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -67,7 +72,7 @@ export class DonchianStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -78,10 +83,10 @@ export class DonchianStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('DONCHIAN advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -98,17 +103,12 @@ export class DonchianStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, out?: DonchianOut): DonchianOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('DONCHIAN update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('DONCHIAN update', 'DonchianOut');
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('DONCHIAN update', !Number.isFinite(high) ? 'high' : 'low');
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(high) || !finite(low)) {
+      return donchianUpdateEvent(this, high, low, out);
     }
     donchianStepImpl(this, high, low);
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
     if (out === undefined) {
       out = new DonchianOut();
     }
@@ -239,8 +239,9 @@ export class DonchianStream {
     c.cur_outRealUpperBand = this.cur_outRealUpperBand;
     c.cur_outRealMiddleBand = this.cur_outRealMiddleBand;
     c.cur_outRealLowerBand = this.cur_outRealLowerBand;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -260,48 +261,76 @@ export class DonchianOut {
   outLowerBand: number = NaN;
 }
 
+function donchianUpdateEvent(sp: DonchianStream, high: number, low: number, out?: DonchianOut): DonchianOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('DONCHIAN update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('DONCHIAN update', 'DonchianOut');
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low)) {
+    throw nonFiniteBar('DONCHIAN update', !Number.isFinite(high) ? 'high' : 'low');
+  }
+  donchianStepImpl(sp, high, low);
+  sp.left--;
+  if (out === undefined) {
+    out = new DonchianOut();
+  }
+  out.outUpperBand = sp.cur_outRealUpperBand;
+  out.outMiddleBand = sp.cur_outRealMiddleBand;
+  out.outLowerBand = sp.cur_outRealLowerBand;
+  return out;
+}
+
 function donchianStepImpl(sp: DonchianStream, inHigh: number, inLow: number): void {
-  let tmpLow = 0;
-  let tmpHigh = 0;
-  sp.x_inHigh[sp.today & sp.xMask] = inHigh;
-  sp.x_inLow[sp.today & sp.xMask] = inLow;
-  tmpHigh = inHigh;
-  tmpLow = inLow;
-  if (sp.highestIdx < sp.trailingIdx) {
-    sp.highestIdx = sp.trailingIdx;
-    sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
-    sp.i = sp.highestIdx;
-    while (++sp.i <= sp.today) {
-      tmpHigh = sp.x_inHigh[sp.i & sp.xMask];
+  const today = sp.today;
+  const x_inHigh = sp.x_inHigh;
+  const xMask = sp.xMask;
+  const term = today & xMask;
+  x_inHigh[term] = inHigh;
+  const x_inLow = sp.x_inLow;
+  x_inLow[term] = inLow;
+  const trailingIdx = sp.trailingIdx;
+  if (sp.highestIdx < trailingIdx) {
+    sp.highestIdx = trailingIdx;
+    const highest = x_inHigh[trailingIdx & xMask];
+    sp.highest = highest;
+    sp.i = trailingIdx;
+    while (++sp.i <= today) {
+      const i = sp.i;
+      const tmpHigh = x_inHigh[i & xMask];
       if (tmpHigh > sp.highest) {
-        sp.highestIdx = sp.i;
+        sp.highestIdx = i;
         sp.highest = tmpHigh;
       }
     }
-  } else if (tmpHigh >= sp.highest) {
-    sp.highestIdx = sp.today;
-    sp.highest = tmpHigh;
+  } else if (inHigh >= sp.highest) {
+    sp.highestIdx = today;
+    sp.highest = inHigh;
   }
-  if (sp.lowestIdx < sp.trailingIdx) {
-    sp.lowestIdx = sp.trailingIdx;
-    sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
-    sp.i = sp.lowestIdx;
-    while (++sp.i <= sp.today) {
-      tmpLow = sp.x_inLow[sp.i & sp.xMask];
+  if (sp.lowestIdx < trailingIdx) {
+    sp.lowestIdx = trailingIdx;
+    const lowest = x_inLow[trailingIdx & xMask];
+    sp.lowest = lowest;
+    sp.i = trailingIdx;
+    while (++sp.i <= today) {
+      const i2 = sp.i;
+      const tmpLow = x_inLow[i2 & xMask];
       if (tmpLow < sp.lowest) {
-        sp.lowestIdx = sp.i;
+        sp.lowestIdx = i2;
         sp.lowest = tmpLow;
       }
     }
-  } else if (tmpLow <= sp.lowest) {
-    sp.lowestIdx = sp.today;
-    sp.lowest = tmpLow;
+  } else if (inLow <= sp.lowest) {
+    sp.lowestIdx = today;
+    sp.lowest = inLow;
   }
-  sp.cur_outRealUpperBand = sp.highest;
+  const highest2 = sp.highest;
+  sp.cur_outRealUpperBand = highest2;
   sp.cur_outRealLowerBand = sp.lowest;
-  sp.cur_outRealMiddleBand = (sp.highest + sp.lowest) / 2.0;
-  sp.trailingIdx += 1;
-  sp.today += 1;
+  sp.cur_outRealMiddleBand = (highest2 + sp.lowest) / 2.0;
+  sp.trailingIdx = trailingIdx + 1;
+  sp.today = today + 1;
 }
 
 function donchianOpenImpl(
@@ -450,7 +479,8 @@ export function donchianOpenAndFillInternal(
   const sp = DonchianStream.of();
   const retCode = donchianOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -479,7 +509,8 @@ export function donchianOpenInternal(
   const sink_outRealLowerBand = new Float64Array(1);
   const retCode = donchianOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outRealUpperBand, sink_outRealMiddleBand, sink_outRealLowerBand, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

@@ -13,6 +13,8 @@ import type { roofing } from '../batch/roofing.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live ROOFING stream: one value per closed bar, bit-identical to
  * {@link roofing} over the same series. Open it with {@link roofingOpen} or
@@ -48,10 +50,13 @@ export class RoofingStream {
   c1h: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -66,7 +71,7 @@ export class RoofingStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -77,10 +82,10 @@ export class RoofingStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('ROOFING advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -94,14 +99,12 @@ export class RoofingStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('ROOFING update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('ROOFING update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +roofingUpdateEvent(this, real);
     }
     roofingStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
     return this.cur_outReal;
   }
 
@@ -145,10 +148,10 @@ export class RoofingStream {
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma0 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      _fma0 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = sp.a1, _b: number = hp1, _c: number = _fma0;
@@ -160,10 +163,10 @@ export class RoofingStream {
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      hp = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      hp = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     let _fma2: number;
     {
@@ -176,10 +179,10 @@ export class RoofingStream {
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      _fma2 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = sp.c2, _b: number = y1, _c: number = _fma2;
@@ -191,10 +194,10 @@ export class RoofingStream {
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      y = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      y = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     cur_outReal = y;
     return cur_outReal;
@@ -226,87 +229,102 @@ export class RoofingStream {
     c.c3 = this.c3;
     c.c1h = this.c1h;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function roofingUpdateEvent(sp: RoofingStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('ROOFING update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('ROOFING update', 'real');
+  }
+  roofingStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function roofingStepImpl(sp: RoofingStream, inReal: number): void {
-  let x0 = 0;
-  let hp = 0;
-  let y = 0;
-  /* a1*hp1 and c2*y1 stay the outermost terms: each is the newest value of
-   * its stage, so that keeps the bar rate at one fused step.
-   */
-  x0 = inReal;
-  let _fma4: number;
-  {
-    const _a: number = sp.a2, _b: number = sp.hp2, _c: number = sp.c0 * (x0 - 2.0 * sp.x1 + sp.x2);
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    _fma4 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.a1, _b: number = sp.hp1, _c: number = _fma4;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    hp = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  let _fma6: number;
-  {
-    const _a: number = sp.c3, _b: number = sp.y2, _c: number = sp.c1h * (hp + sp.hp1);
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    _fma6 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.c2, _b: number = sp.y1, _c: number = _fma6;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    y = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
+  const _a: number = sp.a2;
+  const _b: number = sp.hp2;
+  const _c: number = sp.c0 * (inReal - 2.0 * sp.x1 + sp.x2);
+  const _p = _a * _b;
+  const _t = 134217729 * _a;
+  const _ah = _t - (_t - _a);
+  const _al = _a - _ah;
+  const _t2 = 134217729 * _b;
+  const _bh = _t2 - (_t2 - _b);
+  const _bl = _b - _bh;
+  const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
+  const _th = _c + _p;
+  const _z = _th - _c;
+  const _tl = _c - (_th - _z) + (_p - _z);
+  const _v = _tl + _pl;
+  const _v2 = _v + _v;
+  const term = 2 ** -1000;
+  const _n = _p * _p > term;
+  const _fma4 = _n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
+  const _a2: number = sp.a1;
+  const _b2: number = sp.hp1;
+  const _p2 = _a2 * _b2;
+  const _t3 = 134217729 * _a2;
+  const _ah2 = _t3 - (_t3 - _a2);
+  const _al2 = _a2 - _ah2;
+  const _t4 = 134217729 * _b2;
+  const _bh2 = _t4 - (_t4 - _b2);
+  const _bl2 = _b2 - _bh2;
+  const _pl2 = _ah2 * _bh2 - _p2 + _ah2 * _bl2 + _al2 * _bh2 + _al2 * _bl2;
+  const _th2 = _fma4 + _p2;
+  const _z2 = _th2 - _fma4;
+  const _tl2 = _fma4 - (_th2 - _z2) + (_p2 - _z2);
+  const _v3 = _tl2 + _pl2;
+  const _v2_2 = _v3 + _v3;
+  const _n2 = _p2 * _p2 > term;
+  const hp = _n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a2 === 0 || _b2 === 0 ? _th2 : +fmaSlow(_a2, _b2, _fma4, _th2, _tl2, _pl2);
+  const _a3: number = sp.c3;
+  const _b3: number = sp.y2;
+  const _c2: number = sp.c1h * (hp + _b2);
+  const _p3 = _a3 * _b3;
+  const _t5 = 134217729 * _a3;
+  const _ah3 = _t5 - (_t5 - _a3);
+  const _al3 = _a3 - _ah3;
+  const _t6 = 134217729 * _b3;
+  const _bh3 = _t6 - (_t6 - _b3);
+  const _bl3 = _b3 - _bh3;
+  const _pl3 = _ah3 * _bh3 - _p3 + _ah3 * _bl3 + _al3 * _bh3 + _al3 * _bl3;
+  const _th3 = _c2 + _p3;
+  const _z3 = _th3 - _c2;
+  const _tl3 = _c2 - (_th3 - _z3) + (_p3 - _z3);
+  const _v4 = _tl3 + _pl3;
+  const _v2_3 = _v4 + _v4;
+  const _n3 = _p3 * _p3 > term;
+  const _fma6 = _n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || _a3 === 0 || _b3 === 0 ? _th3 : +fmaSlow(_a3, _b3, _c2, _th3, _tl3, _pl3);
+  const _a4: number = sp.c2;
+  const _b4: number = sp.y1;
+  const _p4 = _a4 * _b4;
+  const _t7 = 134217729 * _a4;
+  const _ah4 = _t7 - (_t7 - _a4);
+  const _al4 = _a4 - _ah4;
+  const _t8 = 134217729 * _b4;
+  const _bh4 = _t8 - (_t8 - _b4);
+  const _bl4 = _b4 - _bh4;
+  const _pl4 = _ah4 * _bh4 - _p4 + _ah4 * _bl4 + _al4 * _bh4 + _al4 * _bl4;
+  const _th4 = _fma6 + _p4;
+  const _z4 = _th4 - _fma6;
+  const _tl4 = _fma6 - (_th4 - _z4) + (_p4 - _z4);
+  const _v5 = _tl4 + _pl4;
+  const _v2_4 = _v5 + _v5;
+  const _n4 = _p4 * _p4 > term;
+  const y = _n4 && _pl4 === 0 ? _th4 : _n4 && Math.abs(_th4 + _v2_4 - _th4 - _v2_4) > 0 ? _th4 + _v5 : (_n4 && _v5 === 0) || _a4 === 0 || _b4 === 0 ? _th4 : +fmaSlow(_a4, _b4, _fma6, _th4, _tl4, _pl4);
   sp.x2 = sp.x1;
-  sp.x1 = x0;
-  sp.hp2 = sp.hp1;
+  sp.x1 = inReal;
+  sp.hp2 = _b2;
   sp.hp1 = hp;
-  sp.y2 = sp.y1;
+  sp.y2 = _b4;
   sp.y1 = y;
   sp.cur_outReal = y;
 }
@@ -431,10 +449,10 @@ function roofingOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma8 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      _fma8 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = a1, _b: number = hp1, _c: number = _fma8;
@@ -446,10 +464,10 @@ function roofingOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      hp = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      hp = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     let _fma10: number;
     {
@@ -462,10 +480,10 @@ function roofingOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma10 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      _fma10 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = c2, _b: number = y1, _c: number = _fma10;
@@ -477,10 +495,10 @@ function roofingOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      y = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      y = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     x2 = x1;
     x1 = x0;
@@ -508,10 +526,10 @@ function roofingOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma12 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      _fma12 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = a1, _b: number = hp1, _c: number = _fma12;
@@ -523,10 +541,10 @@ function roofingOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      hp = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      hp = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     let _fma14: number;
     {
@@ -539,10 +557,10 @@ function roofingOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma14 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      _fma14 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = c2, _b: number = y1, _c: number = _fma14;
@@ -554,10 +572,10 @@ function roofingOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      y = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      y = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     x2 = x1;
     x1 = x0;
@@ -601,7 +619,8 @@ export function roofingOpenAndFillInternal(
   const sp = RoofingStream.of();
   const retCode = roofingOpenImpl(sp, core, inReal, startIdx, optInLPPeriod, optInHPPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -628,7 +647,8 @@ export function roofingOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = roofingOpenImpl(sp, core, inReal, startIdx, optInLPPeriod, optInHPPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

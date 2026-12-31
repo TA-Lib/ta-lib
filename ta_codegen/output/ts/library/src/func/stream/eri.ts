@@ -14,6 +14,8 @@ import type { eri } from '../batch/eri.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live ERI stream: one value per closed bar, bit-identical to {@link eri} over
  * the same series. Open it with {@link eriOpen} or {@link eriOpenAndFill}; there
@@ -35,14 +37,14 @@ export class EriStream {
   cur_outBullPower: number = 0;
   /** @internal */
   cur_outBearPower: number = 0;
-  // The first outRangeCount `update` cannot take its fast path at: 0 where a
-  // period of 1 leaves the step, else the ceiling.
+  // The count `update` cannot take its fast path at, `left` bars from now: 0
+  // where a period of 1 leaves the step, else the ceiling.
   /** @internal */
   nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -57,7 +59,7 @@ export class EriStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -68,10 +70,10 @@ export class EriStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('ERI advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -89,17 +91,12 @@ export class EriStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number, out?: EriOut): EriOut {
-    if (this.outRangeCount >= this.nextEvent) {
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(high) || !finite(low) || !finite(close)) {
       return eriUpdateEvent(this, high, low, close, out);
     }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('ERI update', 'EriOut');
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('ERI update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
-    }
     eriFastStepImpl(this, high, low, close);
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
     if (out === undefined) {
       out = new EriOut();
     }
@@ -197,7 +194,7 @@ export class EriStream {
     c.cur_outBearPower = this.cur_outBearPower;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -216,7 +213,7 @@ export class EriOut {
 }
 
 function eriUpdateEvent(sp: EriStream, high: number, low: number, close: number, out?: EriOut): EriOut {
-  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
     throw streamFailure('ERI update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
   if (out !== undefined && (typeof out !== 'object' || out === null)) {
@@ -226,7 +223,7 @@ function eriUpdateEvent(sp: EriStream, high: number, low: number, close: number,
     throw nonFiniteBar('ERI update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
   }
   eriStepImpl(sp, high, low, close);
-  sp.outRangeCount++;
+  sp.left--;
   if (out === undefined) {
     out = new EriOut();
   }
@@ -236,33 +233,21 @@ function eriUpdateEvent(sp: EriStream, high: number, low: number, close: number,
 }
 
 function eriFastStepImpl(sp: EriStream, inHigh: number, inLow: number, inClose: number): void {
-  let tempHT = 0;
-  let tempLT = 0;
-  sp.prevMA = fma(sp.beta, sp.prevMA, sp.k * inClose);
-  tempHT = inHigh;
-  tempLT = inLow;
-  sp.cur_outBullPower = tempHT - sp.prevMA;
-  sp.cur_outBearPower = tempLT - sp.prevMA;
+  const prevMA = fma(sp.beta, sp.prevMA, sp.k * inClose);
+  sp.prevMA = prevMA;
+  sp.cur_outBullPower = inHigh - prevMA;
+  sp.cur_outBearPower = inLow - prevMA;
 }
 
 function eriStepImpl(sp: EriStream, inHigh: number, inLow: number, inClose: number): void {
   if (sp.optInTimePeriod === 1) {
-    let tempReal = 0;
-    let tempHT = 0;
-    let tempLT = 0;
-    tempHT = inHigh;
-    tempLT = inLow;
-    tempReal = inClose;
-    sp.cur_outBullPower = tempHT - tempReal;
-    sp.cur_outBearPower = tempLT - tempReal;
+    sp.cur_outBullPower = inHigh - inClose;
+    sp.cur_outBearPower = inLow - inClose;
   } else {
-    let tempHT = 0;
-    let tempLT = 0;
-    sp.prevMA = fma(sp.beta, sp.prevMA, sp.k * inClose);
-    tempHT = inHigh;
-    tempLT = inLow;
-    sp.cur_outBullPower = tempHT - sp.prevMA;
-    sp.cur_outBearPower = tempLT - sp.prevMA;
+    const prevMA = fma(sp.beta, sp.prevMA, sp.k * inClose);
+    sp.prevMA = prevMA;
+    sp.cur_outBullPower = inHigh - prevMA;
+    sp.cur_outBearPower = inLow - prevMA;
   }
 }
 
@@ -463,8 +448,8 @@ export function eriOpenAndFillInternal(
   const sp = EriStream.of();
   const retCode = eriOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outBullPower, outBearPower, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -493,8 +478,8 @@ export function eriOpenInternal(
   const sink_outBearPower = new Float64Array(1);
   const retCode = eriOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outBullPower, sink_outBearPower, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

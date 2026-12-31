@@ -12,6 +12,8 @@ import type { fractal } from '../batch/fractal.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live FRACTAL stream: one value per closed bar, bit-identical to
  * {@link fractal} over the same series. Open it with {@link fractalOpen} or
@@ -37,10 +39,13 @@ export class FractalStream {
   cur_outSwingHigh: number = 0;
   /** @internal */
   cur_outSwingLow: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -55,7 +60,7 @@ export class FractalStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -66,10 +71,10 @@ export class FractalStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('FRACTAL advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -86,17 +91,12 @@ export class FractalStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, out?: FractalOut): FractalOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('FRACTAL update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('FRACTAL update', 'FractalOut');
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('FRACTAL update', !Number.isFinite(high) ? 'high' : 'low');
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(high) || !finite(low)) {
+      return fractalUpdateEvent(this, high, low, out);
     }
     fractalStepImpl(this, high, low);
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
     if (out === undefined) {
       out = new FractalOut();
     }
@@ -221,8 +221,9 @@ export class FractalStream {
     c.win_i_inLow = this.win_i_inLow.slice();
     c.cur_outSwingHigh = this.cur_outSwingHigh;
     c.cur_outSwingLow = this.cur_outSwingLow;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -240,30 +241,46 @@ export class FractalOut {
   outSwingLow: number = NaN;
 }
 
+function fractalUpdateEvent(sp: FractalStream, high: number, low: number, out?: FractalOut): FractalOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('FRACTAL update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('FRACTAL update', 'FractalOut');
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low)) {
+    throw nonFiniteBar('FRACTAL update', !Number.isFinite(high) ? 'high' : 'low');
+  }
+  fractalStepImpl(sp, high, low);
+  sp.left--;
+  if (out === undefined) {
+    out = new FractalOut();
+  }
+  out.outSwingHigh = sp.cur_outSwingHigh;
+  out.outSwingLow = sp.cur_outSwingLow;
+  return out;
+}
+
 function fractalStepImpl(sp: FractalStream, inHigh: number, inLow: number): void {
+  const winPos_i = sp.winPos_i;
+  const term = winPos_i + sp.winCap_i;
+  const win_i_inHigh = sp.win_i_inHigh;
+  win_i_inHigh[term] = inHigh;
+  const win_i_inLow = sp.win_i_inLow;
+  win_i_inLow[term] = inLow;
+  const term2 = sp.optInLeftBars + sp.optInRightBars;
+  let pivotHigh = 0.0;
+  let pivotLow = 0.0;
+  let otherHigh = 0.0;
+  let otherLow = 0.0;
   let i = 0;
-  let pivotHigh = 0;
-  let pivotLow = 0;
-  let otherHigh = 0;
-  let otherLow = 0;
-  let tempHigh = 0;
-  let tempLow = 0;
-  sp.win_i_inHigh[sp.winPos_i + sp.winCap_i] = inHigh;
-  sp.win_i_inLow[sp.winPos_i + sp.winCap_i] = inLow;
-  pivotHigh = 0.0;
-  pivotLow = 0.0;
-  otherHigh = 0.0;
-  otherLow = 0.0;
-  for (i = sp.optInLeftBars + sp.optInRightBars; i >= 0; i -= 1) {
-    tempHigh = sp.win_i_inHigh[sp.winPos_i + sp.winCap_i - i];
-    tempLow = sp.win_i_inLow[sp.winPos_i + sp.winCap_i - i];
+  for (i = term2; i >= 0; i -= 1) {
+    const tempHigh = win_i_inHigh[term - i];
+    const tempLow = win_i_inLow[term - i];
     if (i === sp.optInRightBars) {
       pivotHigh = tempHigh;
       pivotLow = tempLow;
-    } else if (i === sp.optInLeftBars + sp.optInRightBars) {
-      /* optInLeftBars is at least 1, so the oldest bar of the window is
-       * never the pivot and always seeds the rest-of-window extrema.
-       */
+    } else if (i === term2) {
       otherHigh = tempHigh;
       otherLow = tempLow;
     } else {
@@ -285,10 +302,11 @@ function fractalStepImpl(sp: FractalStream, inHigh: number, inLow: number): void
   } else {
     sp.cur_outSwingLow = 0;
   }
-  sp.win_i_inHigh[sp.winPos_i] = inHigh;
-  sp.win_i_inLow[sp.winPos_i] = inLow;
-  sp.winPos_i = sp.winPos_i + 1;
-  if (sp.winPos_i >= sp.winCap_i) {
+  win_i_inHigh[winPos_i] = inHigh;
+  win_i_inLow[winPos_i] = inLow;
+  const winPos_i2 = winPos_i + 1;
+  sp.winPos_i = winPos_i2;
+  if (winPos_i2 >= sp.winCap_i) {
     sp.winPos_i = 0;
   }
 }
@@ -428,7 +446,8 @@ export function fractalOpenAndFillInternal(
   const sp = FractalStream.of();
   const retCode = fractalOpenImpl(sp, core, inHigh, inLow, startIdx, optInLeftBars, optInRightBars, outBegIdx, outNBElement, outSwingHigh, outSwingLow, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -457,7 +476,8 @@ export function fractalOpenInternal(
   const sink_outSwingLow = new Int32Array(1);
   const retCode = fractalOpenImpl(sp, core, inHigh, inLow, startIdx, optInLeftBars, optInRightBars, outBegIdx, outNBElement, sink_outSwingHigh, sink_outSwingLow, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

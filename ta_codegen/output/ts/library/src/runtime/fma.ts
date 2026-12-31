@@ -15,11 +15,15 @@ const scratch = new DataView(new ArrayBuffer(8));
 
 // V8 inlines calls into one optimized function only up to about 920 bytecode
 // bytes in all, three calls of this body, so the generator copies the body
-// verbatim where a function has more: keep it to the common case. Its window
-// w (|a|, |b|, |c| < 2^500, |p| > 2^-500) lies inside fmaSlow's. In w, an
-// exact product (zero pl) or an exact a*b + c (zero v) leaves th the answer,
-// and exact operands make both common. Test a zero operand, not a zero p: an
-// underflowed product is not exact.
+// verbatim where a function has more: keep it to the common cases. th is the
+// answer for an exact product (zero pl, or a zero operand) and an exact a*b + c
+// (zero v). A factor such as 0.5 makes every product at its site exact, so pl
+// is tested first: the next test would then go either way at random. That one
+// is false for a NaN, which any overflow above leaves in v, and for v2 on a gap
+// of th's grid, the one case th + v can round twice. n is false where pl may be
+// inexact. fmaSlow settles the rest.
+// Keep the unary plus: once fmaSlow has run, V8 boxes th + v on every bar
+// unless both arms are numbers to it.
 /** IEEE binary64 fused multiply-add, correctly rounded to nearest even: C's `fma`. */
 export function fma(a: number, b: number, c: number): number {
   const p = a * b;
@@ -30,10 +34,10 @@ export function fma(a: number, b: number, c: number): number {
   const pl = ((ah * bh - p) + ah * bl + al * bh) + al * bl;
   const th = c + p, z = th - c, tl = (c - (th - z)) + (p - z);
   const v = tl + pl, v2 = v + v;
-  const w = a * a + b * b + c * c < 2 ** 1000 && p * p > 2 ** -1000;
-  return w && (pl === 0 || v === 0) ? th
-    : w && v2 !== (th + v2) - th ? th + v
-    : a === 0 || b === 0 ? p + c : fmaSlow(a, b, c, th, tl, pl);
+  const n = p * p > 2 ** -1000;
+  return n && pl === 0 ? th
+    : n && Math.abs((th + v2) - th - v2) > 0 ? th + v
+    : n && v === 0 || a === 0 || b === 0 ? th : +fmaSlow(a, b, c, th, tl, pl);
 }
 
 // th + RN(tl + pl) is already correctly rounded unless RN(tl + pl) landed

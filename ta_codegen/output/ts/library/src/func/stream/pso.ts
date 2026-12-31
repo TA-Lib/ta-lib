@@ -17,6 +17,8 @@ import type { pso } from '../batch/pso.ts';
 
 /* Using pso_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
+const finite = Number.isFinite;
+
 /**
  * A live PSO stream: one value per closed bar, bit-identical to {@link pso} over
  * the same series. Open it with {@link psoOpen} or {@link psoOpenAndFill}; there
@@ -56,10 +58,13 @@ export class PsoStream {
   x_inLow: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -74,7 +79,7 @@ export class PsoStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -85,10 +90,10 @@ export class PsoStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('PSO advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -103,14 +108,12 @@ export class PsoStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('PSO update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('PSO update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const left = this.left;
+    if (left <= 0 || !finite(high) || !finite(low) || !finite(close)) {
+      return +psoUpdateEvent(this, high, low, close);
     }
     psoStepImpl(this, high, low, close);
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
     return this.cur_outReal;
   }
 
@@ -213,63 +216,82 @@ export class PsoStream {
     c.x_inHigh = this.x_inHigh.slice();
     c.x_inLow = this.x_inLow.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function psoUpdateEvent(sp: PsoStream, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('PSO update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('PSO update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  psoStepImpl(sp, high, low, close);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function psoStepImpl(sp: PsoStream, inHigh: number, inLow: number, inClose: number): void {
-  let tmp = 0;
-  let fastK = 0;
-  let nsk = 0;
-  sp.x_inHigh[sp.today & sp.xMask] = inHigh;
-  sp.x_inLow[sp.today & sp.xMask] = inLow;
-  /* Set the lowest low */
-  tmp = inLow;
-  if (sp.lowestIdx < sp.trailingIdx) {
-    sp.lowestIdx = sp.trailingIdx;
-    sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
-    sp.i = sp.lowestIdx;
-    while (++sp.i <= sp.today) {
-      tmp = sp.x_inLow[sp.i & sp.xMask];
+  const today = sp.today;
+  const x_inHigh = sp.x_inHigh;
+  const xMask = sp.xMask;
+  const term = today & xMask;
+  x_inHigh[term] = inHigh;
+  const x_inLow = sp.x_inLow;
+  x_inLow[term] = inLow;
+  const trailingIdx = sp.trailingIdx;
+  if (sp.lowestIdx < trailingIdx) {
+    sp.lowestIdx = trailingIdx;
+    const lowest = x_inLow[trailingIdx & xMask];
+    sp.lowest = lowest;
+    sp.i = trailingIdx;
+    while (++sp.i <= today) {
+      const i = sp.i;
+      const tmp = x_inLow[i & xMask];
       if (tmp < sp.lowest) {
-        sp.lowestIdx = sp.i;
+        sp.lowestIdx = i;
         sp.lowest = tmp;
       }
     }
-  } else if (tmp <= sp.lowest) {
-    sp.lowestIdx = sp.today;
-    sp.lowest = tmp;
+  } else if (inLow <= sp.lowest) {
+    sp.lowestIdx = today;
+    sp.lowest = inLow;
   }
-  /* Set the highest high */
-  tmp = inHigh;
-  if (sp.highestIdx < sp.trailingIdx) {
-    sp.highestIdx = sp.trailingIdx;
-    sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
-    sp.i = sp.highestIdx;
-    while (++sp.i <= sp.today) {
-      tmp = sp.x_inHigh[sp.i & sp.xMask];
-      if (tmp > sp.highest) {
-        sp.highestIdx = sp.i;
-        sp.highest = tmp;
+  if (sp.highestIdx < trailingIdx) {
+    sp.highestIdx = trailingIdx;
+    const highest = x_inHigh[trailingIdx & xMask];
+    sp.highest = highest;
+    sp.i = trailingIdx;
+    while (++sp.i <= today) {
+      const i2 = sp.i;
+      const tmp2 = x_inHigh[i2 & xMask];
+      if (tmp2 > sp.highest) {
+        sp.highestIdx = i2;
+        sp.highest = tmp2;
       }
     }
-  } else if (tmp >= sp.highest) {
-    sp.highestIdx = sp.today;
-    sp.highest = tmp;
+  } else if (inHigh >= sp.highest) {
+    sp.highestIdx = today;
+    sp.highest = inHigh;
   }
-  if (!(Math.abs(sp.highest - sp.lowest) <= 0.00000000000001 * (Math.abs(sp.highest) + Math.abs(sp.lowest)))) {
-    fastK = (inClose - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
-  } else {
-    fastK = 50.0;
-  }
-  nsk = 0.1 * (fastK - 50.0);
-  sp.ema1 = fma(sp.emaBeta, sp.ema1, sp.emaK * nsk);
-  sp.ema2 = fma(sp.emaBeta, sp.ema2, sp.emaK * sp.ema1);
-  sp.cur_outReal = Math.tanh(0.5 * sp.ema2);
-  sp.trailingIdx = sp.trailingIdx + 1;
-  sp.today = sp.today + 1;
+  const abs = Math.abs;
+  const highest2 = sp.highest;
+  const lowest2 = sp.lowest;
+  const term2 = highest2 - lowest2;
+  const fastK: number = !(abs(term2) <= 0.00000000000001 * (abs(highest2) + abs(lowest2))) ? (inClose - lowest2) / term2 * 100.0 : 50.0;
+  const emaK = sp.emaK;
+  const emaBeta = sp.emaBeta;
+  const ema1 = fma(emaBeta, sp.ema1, emaK * (0.1 * (fastK - 50.0)));
+  sp.ema1 = ema1;
+  const ema2 = fma(emaBeta, sp.ema2, emaK * ema1);
+  sp.ema2 = ema2;
+  sp.cur_outReal = Math.tanh(0.5 * ema2);
+  sp.trailingIdx = trailingIdx + 1;
+  sp.today = today + 1;
 }
 
 function psoOpenImpl(
@@ -439,10 +461,10 @@ function psoOpenImpl(
           const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
           const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
           const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          ema1 = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+          const _n = _p * _p > 2 ** -1000;
+          ema1 = _n && _pl === 0 ? _th
+            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
         }
       }
       if (nBar >= startIdx - lookbackTotal + lookbackEMA) {
@@ -459,10 +481,10 @@ function psoOpenImpl(
             const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
             const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
             const _v = _tl + _pl, _v2 = _v + _v;
-            const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-            ema2 = _w && (_pl === 0 || _v === 0) ? _th
-              : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-              : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+            const _n = _p * _p > 2 ** -1000;
+            ema2 = _n && _pl === 0 ? _th
+              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
           }
         }
       }
@@ -541,10 +563,10 @@ function psoOpenImpl(
           const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
           const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
           const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          ema1 = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+          const _n = _p * _p > 2 ** -1000;
+          ema1 = _n && _pl === 0 ? _th
+            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
         }
       }
       /* Pass 2, over what pass 1 publishes. Keep the comparison ahead of
@@ -568,10 +590,10 @@ function psoOpenImpl(
             const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
             const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
             const _v = _tl + _pl, _v2 = _v + _v;
-            const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-            ema2 = _w && (_pl === 0 || _v === 0) ? _th
-              : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-              : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+            const _n = _p * _p > 2 ** -1000;
+            ema2 = _n && _pl === 0 ? _th
+              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
           }
         }
       }
@@ -641,10 +663,10 @@ function psoOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      ema1 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      ema1 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = emaBeta, _b: number = ema2, _c: number = emaK * ema1;
@@ -656,10 +678,10 @@ function psoOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      ema2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      ema2 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     outReal[((outIdx * outStride) | 0)] = Math.tanh(0.5 * ema2);
     outIdx = outIdx + 1;
@@ -715,7 +737,8 @@ export function psoOpenAndFillInternal(
   const sp = PsoStream.of();
   const retCode = psoOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInEMAPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -744,7 +767,8 @@ export function psoOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = psoOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInEMAPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

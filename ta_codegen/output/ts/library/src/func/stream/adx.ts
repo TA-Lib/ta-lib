@@ -12,6 +12,8 @@ import type { adx } from '../batch/adx.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live ADX stream: one value per closed bar, bit-identical to {@link adx} over
  * the same series. Open it with {@link adxOpen} or {@link adxOpenAndFill}; there
@@ -37,10 +39,13 @@ export class AdxStream {
   prevADX: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -55,7 +60,7 @@ export class AdxStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -66,10 +71,10 @@ export class AdxStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('ADX advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -84,15 +89,57 @@ export class AdxStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('ADX update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const left = this.left;
+    if (left <= 0 || !finite(high) || !finite(low) || !finite(close)) {
+      return +adxUpdateEvent(this, high, low, close);
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('ADX update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const diffP = high - this.prevHigh;
+    this.prevHigh = high;
+    const diffM = this.prevLow - low;
+    this.prevLow = low;
+    const minusSel: number = diffM - diffP > 0.0 ? diffM : 0.0;
+    const plusSel: number = diffP - diffM > 0.0 ? diffP : 0.0;
+    const minusDM1: number = diffM > 0.0 ? minusSel : 0.0;
+    const plusDM1: number = diffP > 0.0 ? plusSel : 0.0;
+    const prevMinusDM = this.prevMinusDM * this.kept + minusDM1;
+    this.prevMinusDM = prevMinusDM;
+    const prevPlusDM = this.prevPlusDM * this.kept + plusDM1;
+    this.prevPlusDM = prevPlusDM;
+    let tempReal = prevMinusDM + prevPlusDM;
+    if (tempReal >= 2.2250738585072014e-308) {
+      tempReal = 100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal);
+      const prevADX = this.prevADX;
+      this.prevADX = prevADX - (prevADX - tempReal) * this.invPeriod;
     }
-    adxStepImpl(this, high, low, close);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const cur_outReal = this.prevADX;
+    this.cur_outReal = cur_outReal;
+    this.left = (left - 1) | 0;
+    return cur_outReal;
+  }
+
+  /** @internal */
+  step(high: number, low: number, _close: number): number {
+    const diffP = high - this.prevHigh;
+    this.prevHigh = high;
+    const diffM = this.prevLow - low;
+    this.prevLow = low;
+    const minusSel: number = diffM - diffP > 0.0 ? diffM : 0.0;
+    const plusSel: number = diffP - diffM > 0.0 ? diffP : 0.0;
+    const minusDM1: number = diffM > 0.0 ? minusSel : 0.0;
+    const plusDM1: number = diffP > 0.0 ? plusSel : 0.0;
+    const prevMinusDM = this.prevMinusDM * this.kept + minusDM1;
+    this.prevMinusDM = prevMinusDM;
+    const prevPlusDM = this.prevPlusDM * this.kept + plusDM1;
+    this.prevPlusDM = prevPlusDM;
+    let tempReal = prevMinusDM + prevPlusDM;
+    if (tempReal >= 2.2250738585072014e-308) {
+      tempReal = 100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal);
+      const prevADX = this.prevADX;
+      this.prevADX = prevADX - (prevADX - tempReal) * this.invPeriod;
+    }
+    const cur_outReal = this.prevADX;
+    this.cur_outReal = cur_outReal;
+    return cur_outReal;
   }
 
   /**
@@ -175,47 +222,44 @@ export class AdxStream {
     c.prevPlusDM = this.prevPlusDM;
     c.prevADX = this.prevADX;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
-function adxStepImpl(sp: AdxStream, inHigh: number, inLow: number, _inClose: number): void {
-  let price = 0;
-  let tempReal = 0;
-  let diffP = 0;
-  let diffM = 0;
-  let minusSel = 0;
-  let plusSel = 0;
-  let minusDM1 = 0;
-  let plusDM1 = 0;
-  let heldMinusDM = 0;
-  let heldPlusDM = 0;
-  /* Calculate the prevMinusDM and prevPlusDM */
-  price = inHigh;
-  diffP = price - sp.prevHigh;
-  /* Plus Delta */
-  sp.prevHigh = price;
-  price = inLow;
-  diffM = sp.prevLow - price;
-  /* Minus Delta */
-  sp.prevLow = price;
-  minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-  plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
-  minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-  plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-  heldMinusDM = sp.prevMinusDM * sp.kept;
-  sp.prevMinusDM = heldMinusDM + minusDM1;
-  heldPlusDM = sp.prevPlusDM * sp.kept;
-  sp.prevPlusDM = heldPlusDM + plusDM1;
-  tempReal = sp.prevMinusDM + sp.prevPlusDM;
-  if (tempReal >= 2.2250738585072014e-308) {
-    tempReal = (100.0 * (Math.abs(sp.prevMinusDM - sp.prevPlusDM) / tempReal));
-    /* Calculate the ADX */
-    sp.prevADX = (sp.prevADX - (sp.prevADX - tempReal) * sp.invPeriod);
+function adxUpdateEvent(sp: AdxStream, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('ADX update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
-  /* Output the ADX */
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('ADX update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  adxStepImpl(sp, high, low, close);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
+function adxStepImpl(sp: AdxStream, inHigh: number, inLow: number, _inClose: number): void {
+  const diffP = inHigh - sp.prevHigh;
+  sp.prevHigh = inHigh;
+  const diffM = sp.prevLow - inLow;
+  sp.prevLow = inLow;
+  const minusSel: number = diffM - diffP > 0.0 ? diffM : 0.0;
+  const plusSel: number = diffP - diffM > 0.0 ? diffP : 0.0;
+  const minusDM1: number = diffM > 0.0 ? minusSel : 0.0;
+  const plusDM1: number = diffP > 0.0 ? plusSel : 0.0;
+  const prevMinusDM = sp.prevMinusDM * sp.kept + minusDM1;
+  sp.prevMinusDM = prevMinusDM;
+  const prevPlusDM = sp.prevPlusDM * sp.kept + plusDM1;
+  sp.prevPlusDM = prevPlusDM;
+  let tempReal = prevMinusDM + prevPlusDM;
+  if (tempReal >= 2.2250738585072014e-308) {
+    tempReal = 100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal);
+    const prevADX = sp.prevADX;
+    sp.prevADX = prevADX - (prevADX - tempReal) * sp.invPeriod;
+  }
   sp.cur_outReal = sp.prevADX;
 }
 
@@ -554,7 +598,8 @@ export function adxOpenAndFillInternal(
   const sp = AdxStream.of();
   const retCode = adxOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -582,7 +627,8 @@ export function adxOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = adxOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

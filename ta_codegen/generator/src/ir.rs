@@ -95,7 +95,7 @@ pub enum Tier {
 }
 
 /// One concrete backend language — what a caller resolves against.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Lang {
     C,
     Rust,

@@ -1329,8 +1329,8 @@ fn fma_fast_path_block(a: &str, b: &str, c: &str, dest: &str, pad: &str) -> Stri
     out
 }
 
-/// `text` with every name but `const`, `let` and `fmaSlow` given a leading
-/// `_`; the prefixed names go into `names`.
+/// `text` with every name but `const`, `let`, `fmaSlow` and `Math.abs` given a
+/// leading `_`; the prefixed names go into `names`.
 fn local_names_prefixed(text: &str, names: &mut BTreeSet<String>) -> String {
     let is_ident = |x: char| x.is_ascii_alphanumeric() || x == '_';
     let mut out = String::with_capacity(text.len() + 32);
@@ -1338,7 +1338,7 @@ fn local_names_prefixed(text: &str, names: &mut BTreeSet<String>) -> String {
     while let Some(c) = rest.chars().next() {
         let len = if is_ident(c) { rest.find(|x| !is_ident(x)).unwrap_or(rest.len()) } else { c.len_utf8() };
         let tok = &rest[..len];
-        if (c.is_ascii_alphabetic() || c == '_') && !matches!(tok, "const" | "let" | "fmaSlow") {
+        if (c.is_ascii_alphabetic() || c == '_') && !matches!(tok, "const" | "let" | "fmaSlow" | "Math" | "abs") {
             names.insert(format!("_{tok}"));
             out.push('_');
         }

@@ -14,6 +14,8 @@ import type { alligator } from '../batch/alligator.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live ALLIGATOR stream: one value per closed bar, bit-identical to
  * {@link alligator} over the same series. Open it with {@link alligatorOpen} or
@@ -47,10 +49,13 @@ export class AlligatorStream {
   cur_outTeeth: number = 0;
   /** @internal */
   cur_outLips: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -65,7 +70,7 @@ export class AlligatorStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -76,10 +81,10 @@ export class AlligatorStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('ALLIGATOR advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -96,17 +101,12 @@ export class AlligatorStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, out?: AlligatorOut): AlligatorOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('ALLIGATOR update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('ALLIGATOR update', 'AlligatorOut');
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('ALLIGATOR update', !Number.isFinite(high) ? 'high' : 'low');
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(high) || !finite(low)) {
+      return alligatorUpdateEvent(this, high, low, out);
     }
     alligatorStepImpl(this, high, low);
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
     if (out === undefined) {
       out = new AlligatorOut();
     }
@@ -131,74 +131,73 @@ export class AlligatorStream {
     if (out !== undefined && (typeof out !== 'object' || out === null)) {
       throw badSink('ALLIGATOR peek', 'AlligatorOut');
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('ALLIGATOR peek', !Number.isFinite(high) ? 'high' : 'low');
+    const finite = Number.isFinite;
+    if (!finite(high) || !finite(low)) {
+      throw nonFiniteBar('ALLIGATOR peek', !finite(high) ? 'high' : 'low');
     }
     const sp = this;
-    const inHigh = high;
-    const inLow = low;
-    let medianPrice = 0;
-    let cur_outJaw = 0;
-    let cur_outLips = 0;
-    let cur_outTeeth = 0;
-    let jaw = sp.jaw;
-    let lips = sp.lips;
-    let teeth = sp.teeth;
-    medianPrice = (inHigh + inLow) / 2.0;
-    {
-      const _a: number = sp.jawBeta, _b: number = jaw, _c: number = sp.jawAlpha * medianPrice;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      jaw = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = sp.teethBeta, _b: number = teeth, _c: number = sp.teethAlpha * medianPrice;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      teeth = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = sp.lipsBeta, _b: number = lips, _c: number = sp.lipsAlpha * medianPrice;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      lips = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    cur_outJaw = jaw;
-    cur_outTeeth = teeth;
-    cur_outLips = lips;
+    const jaw = sp.jaw;
+    const lips = sp.lips;
+    const teeth = sp.teeth;
+    const medianPrice = (high + low) / 2.0;
+    const _a: number = sp.jawBeta;
+    const _c: number = sp.jawAlpha * medianPrice;
+    const _p = _a * jaw;
+    const _t = 134217729 * _a;
+    const _ah = _t - (_t - _a);
+    const _al = _a - _ah;
+    const _t2 = 134217729 * jaw;
+    const _bh = _t2 - (_t2 - jaw);
+    const _bl = jaw - _bh;
+    const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
+    const _th = _c + _p;
+    const _z = _th - _c;
+    const _tl = _c - (_th - _z) + (_p - _z);
+    const _v = _tl + _pl;
+    const _v2 = _v + _v;
+    const term = 2 ** -1000;
+    const _n = _p * _p > term;
+    const jaw2 = _n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || _a === 0 || jaw === 0 ? _th : +fmaSlow(_a, jaw, _c, _th, _tl, _pl);
+    const _a2: number = sp.teethBeta;
+    const _c2: number = sp.teethAlpha * medianPrice;
+    const _p2 = _a2 * teeth;
+    const _t3 = 134217729 * _a2;
+    const _ah2 = _t3 - (_t3 - _a2);
+    const _al2 = _a2 - _ah2;
+    const _t4 = 134217729 * teeth;
+    const _bh2 = _t4 - (_t4 - teeth);
+    const _bl2 = teeth - _bh2;
+    const _pl2 = _ah2 * _bh2 - _p2 + _ah2 * _bl2 + _al2 * _bh2 + _al2 * _bl2;
+    const _th2 = _c2 + _p2;
+    const _z2 = _th2 - _c2;
+    const _tl2 = _c2 - (_th2 - _z2) + (_p2 - _z2);
+    const _v3 = _tl2 + _pl2;
+    const _v2_2 = _v3 + _v3;
+    const _n2 = _p2 * _p2 > term;
+    const teeth2 = _n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a2 === 0 || teeth === 0 ? _th2 : +fmaSlow(_a2, teeth, _c2, _th2, _tl2, _pl2);
+    const _a3: number = sp.lipsBeta;
+    const _c3: number = sp.lipsAlpha * medianPrice;
+    const _p3 = _a3 * lips;
+    const _t5 = 134217729 * _a3;
+    const _ah3 = _t5 - (_t5 - _a3);
+    const _al3 = _a3 - _ah3;
+    const _t6 = 134217729 * lips;
+    const _bh3 = _t6 - (_t6 - lips);
+    const _bl3 = lips - _bh3;
+    const _pl3 = _ah3 * _bh3 - _p3 + _ah3 * _bl3 + _al3 * _bh3 + _al3 * _bl3;
+    const _th3 = _c3 + _p3;
+    const _z3 = _th3 - _c3;
+    const _tl3 = _c3 - (_th3 - _z3) + (_p3 - _z3);
+    const _v4 = _tl3 + _pl3;
+    const _v2_3 = _v4 + _v4;
+    const _n3 = _p3 * _p3 > term;
+    const lips2 = _n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || _a3 === 0 || lips === 0 ? _th3 : +fmaSlow(_a3, lips, _c3, _th3, _tl3, _pl3);
     if (out === undefined) {
       out = new AlligatorOut();
     }
-    out.outJaw = cur_outJaw;
-    out.outTeeth = cur_outTeeth;
-    out.outLips = cur_outLips;
+    out.outJaw = jaw2;
+    out.outTeeth = teeth2;
+    out.outLips = lips2;
     return out;
   }
 
@@ -244,8 +243,9 @@ export class AlligatorStream {
     c.cur_outJaw = this.cur_outJaw;
     c.cur_outTeeth = this.cur_outTeeth;
     c.cur_outLips = this.cur_outLips;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -265,9 +265,29 @@ export class AlligatorOut {
   outLips: number = NaN;
 }
 
+function alligatorUpdateEvent(sp: AlligatorStream, high: number, low: number, out?: AlligatorOut): AlligatorOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('ALLIGATOR update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('ALLIGATOR update', 'AlligatorOut');
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low)) {
+    throw nonFiniteBar('ALLIGATOR update', !Number.isFinite(high) ? 'high' : 'low');
+  }
+  alligatorStepImpl(sp, high, low);
+  sp.left--;
+  if (out === undefined) {
+    out = new AlligatorOut();
+  }
+  out.outJaw = sp.cur_outJaw;
+  out.outTeeth = sp.cur_outTeeth;
+  out.outLips = sp.cur_outLips;
+  return out;
+}
+
 function alligatorStepImpl(sp: AlligatorStream, inHigh: number, inLow: number): void {
-  let medianPrice = 0;
-  medianPrice = (inHigh + inLow) / 2.0;
+  let medianPrice = (inHigh + inLow) / 2.0;
   {
     const _a: number = sp.jawBeta, _b: number = sp.jaw, _c: number = sp.jawAlpha * medianPrice;
     const _p = _a * _b;
@@ -278,10 +298,10 @@ function alligatorStepImpl(sp: AlligatorStream, inHigh: number, inLow: number): 
     const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
     const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
     const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.jaw = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    const _n = _p * _p > 2 ** -1000;
+    sp.jaw = _n && _pl === 0 ? _th
+      : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+      : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
   }
   {
     const _a: number = sp.teethBeta, _b: number = sp.teeth, _c: number = sp.teethAlpha * medianPrice;
@@ -293,10 +313,10 @@ function alligatorStepImpl(sp: AlligatorStream, inHigh: number, inLow: number): 
     const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
     const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
     const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.teeth = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    const _n = _p * _p > 2 ** -1000;
+    sp.teeth = _n && _pl === 0 ? _th
+      : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+      : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
   }
   {
     const _a: number = sp.lipsBeta, _b: number = sp.lips, _c: number = sp.lipsAlpha * medianPrice;
@@ -308,10 +328,10 @@ function alligatorStepImpl(sp: AlligatorStream, inHigh: number, inLow: number): 
     const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
     const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
     const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.lips = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    const _n = _p * _p > 2 ** -1000;
+    sp.lips = _n && _pl === 0 ? _th
+      : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+      : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
   }
   sp.cur_outJaw = sp.jaw;
   sp.cur_outTeeth = sp.teeth;
@@ -438,10 +458,10 @@ function alligatorOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      jaw = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      jaw = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     today += 1;
   }
@@ -464,10 +484,10 @@ function alligatorOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      teeth = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      teeth = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     today += 1;
   }
@@ -490,10 +510,10 @@ function alligatorOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      lips = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      lips = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     today += 1;
   }
@@ -517,10 +537,10 @@ function alligatorOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      jaw = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      jaw = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = teethBeta, _b: number = teeth, _c: number = teethAlpha * medianPrice;
@@ -532,10 +552,10 @@ function alligatorOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      teeth = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      teeth = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = lipsBeta, _b: number = lips, _c: number = lipsAlpha * medianPrice;
@@ -547,10 +567,10 @@ function alligatorOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      lips = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      lips = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     outJaw[((outIdx * outStride) | 0)] = jaw;
     outTeeth[((outIdx * outStride) | 0)] = teeth;
@@ -595,7 +615,8 @@ export function alligatorOpenAndFillInternal(
   const sp = AlligatorStream.of();
   const retCode = alligatorOpenImpl(sp, core, inHigh, inLow, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outJaw, outTeeth, outLips, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -629,7 +650,8 @@ export function alligatorOpenInternal(
   const sink_outLips = new Float64Array(1);
   const retCode = alligatorOpenImpl(sp, core, inHigh, inLow, startIdx, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, sink_outJaw, sink_outTeeth, sink_outLips, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

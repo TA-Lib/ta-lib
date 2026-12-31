@@ -39,8 +39,12 @@ pub struct Registry {
     lookbacks: std::sync::Mutex<HashMap<String, Option<crate::streaming::CalleeLookback>>>,
     /// [`crate::streaming::tuple_subs`] per language and holder kind, on first request.
     tuple_subs: std::sync::Mutex<Vec<(Lang, bool, std::collections::BTreeSet<String>)>>,
+    /// [`crate::streaming::bar_fed_subs`] for TypeScript, on first request.
+    bar_fed: std::sync::OnceLock<std::collections::BTreeSet<String>>,
     /// [`crate::streaming::rare_arm_composers`] for Rust, on first request.
     rare_composers: std::sync::OnceLock<std::collections::BTreeSet<String>>,
+    /// [`Self::is_dispatcher`]'s answers, by dir-name and language.
+    dispatchers: std::sync::Mutex<HashMap<(String, Lang), bool>>,
 }
 
 impl Registry {
@@ -96,7 +100,9 @@ impl Registry {
             base_dir: base_dir.to_path_buf(),
             lookbacks: std::sync::Mutex::new(HashMap::new()),
             tuple_subs: std::sync::Mutex::new(Vec::new()),
+            bar_fed: std::sync::OnceLock::new(),
             rare_composers: std::sync::OnceLock::new(),
+            dispatchers: std::sync::Mutex::new(HashMap::new()),
         };
         registry.tape_set =
             crate::streaming::tape_set(base_dir, &registry.indicators, &registry);
@@ -138,12 +144,38 @@ impl Registry {
         held
     }
 
+    /// Whether another TypeScript stream feeds `key`'s (a dir-name) its own bar.
+    pub fn is_bar_fed(&self, key: &str) -> bool {
+        self.bar_fed
+            .get_or_init(|| crate::streaming::bar_fed_subs(&self.base_dir, &self.indicators, self, Lang::Ts))
+            .contains(key)
+    }
+
     /// Whether a composed Rust stream steps both `key` (a dir-name) and a
     /// function whose `update` leaves for a period of 1, or `key` is that stream.
     pub fn is_near_rare_arm(&self, key: &str, names: &dyn crate::streaming::NameMap) -> bool {
         self.rare_composers
             .get_or_init(|| crate::streaming::rare_arm_composers(&self.base_dir, &self.indicators, self, Lang::Rust, names))
             .contains(key)
+    }
+
+    /// `key`'s (a dir-name) definition with its body, resolved for `lang`.
+    pub fn resolved(&self, key: &str, lang: Lang) -> Option<crate::ir::FuncDef> {
+        crate::streaming::load_resolved(&self.base_dir, key, lang)
+    }
+
+    /// Whether `key`'s stream, resolved for `lang`, only picks another to step.
+    pub fn is_dispatcher(&self, key: &str, lang: Lang) -> bool {
+        let id = (key.to_string(), lang);
+        if let Some(known) = self.dispatchers.lock().expect("dispatchers").get(&id) {
+            return *known;
+        }
+        let func = crate::streaming::load_resolved(&self.base_dir, key, lang)
+            .unwrap_or_else(|| panic!("no definition for `{key}`"));
+        let plan = crate::streaming::validate_streamable(&func, self);
+        let answer = matches!(plan, Ok(crate::streaming::StreamPlan::Dispatch(_)));
+        self.dispatchers.lock().expect("dispatchers").insert(id, answer);
+        answer
     }
 
     /// The MAType labels the period bank `bank_dir` evaluates in window mode;

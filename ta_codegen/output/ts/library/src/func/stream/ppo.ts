@@ -10,12 +10,14 @@ import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
-import { MaStream, maOpenAndFillInternal } from '../stream/ma.ts';
+import { MaStream, maOpenAndFillInternal, maStepTarget } from '../stream/ma.ts';
 import { PARAM_RANGES, ppoLookbackPositional, ppoOptionsOf } from '../shared/ppo.ts';
 import type { PpoOptions, PpoResult } from '../shared/ppo.ts';
 import type { ppo } from '../batch/ppo.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live PPO stream: one value per closed bar, bit-identical to {@link ppo} over
@@ -41,10 +43,13 @@ export class PpoStream {
   // Non-null where the fast path applies: the `sub` handles are then unset.
   /** @internal */
   arm: PpoArmStream | null = null;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -59,7 +64,7 @@ export class PpoStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -70,10 +75,10 @@ export class PpoStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('PPO advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -86,11 +91,9 @@ export class PpoStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('PPO update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('PPO update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +ppoUpdateEvent(this, real);
     }
     const arm = this.arm;
     if (arm === null) {
@@ -99,7 +102,7 @@ export class PpoStream {
       ppoArmStepImpl(arm, real);
       this.cur_outReal = arm.cur_outReal;
     }
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
     return this.cur_outReal;
   }
 
@@ -175,40 +178,50 @@ export class PpoStream {
     } else {
       c.arm = this.arm.clone();
     }
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function ppoUpdateEvent(sp: PpoStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('PPO update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('PPO update', 'real');
+  }
+  const arm = sp.arm;
+  if (arm === null) {
+    ppoStepImpl(sp, real);
+  } else {
+    ppoArmStepImpl(arm, real);
+    sp.cur_outReal = arm.cur_outReal;
+  }
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function ppoStepImpl(sp: PpoStream, inReal: number): void {
-  let tempReal = 0;
-  let cur_tempBuffer = 0;
-  let cur_outReal = 0;
-  cur_tempBuffer = sp.sub0.update(inReal);
-  cur_outReal = sp.sub1.update(inReal);
-  let slowLookback = sp.slowLookback;
-  let windowed = sp.windowed;
+  const cur_tempBuffer = sp.sub0.step(inReal);
+  let cur_outReal = sp.sub1.step(inReal);
+  const slowLookback = sp.slowLookback;
   let zeroRun = sp.zeroRun;
-  if (windowed !== 0) {
-    zeroRun = (Math.abs(inReal) <= 0.0) ? zeroRun + 1 : 0;
-    tempReal = cur_outReal;
+  if (sp.windowed !== 0) {
+    zeroRun = Math.abs(inReal) <= 0.0 ? zeroRun + 1 : 0;
     if (zeroRun > slowLookback) {
       zeroRun = slowLookback;
       cur_outReal = 0.0;
-    } else if (!((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001))) {
-      cur_outReal = (cur_tempBuffer - tempReal) / tempReal * 100.0;
+    } else if (!(-0.00000000000001 < cur_outReal && cur_outReal < 0.00000000000001)) {
+      cur_outReal = (cur_tempBuffer - cur_outReal) / cur_outReal * 100.0;
     } else {
       cur_outReal = 0.0;
     }
+  } else if (!(-0.00000000000001 < cur_outReal && cur_outReal < 0.00000000000001)) {
+    cur_outReal = (cur_tempBuffer - cur_outReal) / cur_outReal * 100.0;
   } else {
-    /* Calculate ((fast MA)-(slow MA))/(slow MA) in the output. */
-    tempReal = cur_outReal;
-    if (!((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001))) {
-      cur_outReal = (cur_tempBuffer - tempReal) / tempReal * 100.0;
-    } else {
-      cur_outReal = 0.0;
-    }
+    cur_outReal = 0.0;
   }
   sp.zeroRun = zeroRun;
   sp.cur_outReal = cur_outReal;
@@ -353,8 +366,8 @@ function ppoOpenImpl(
   if (outNBElement.value < 1) {
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  sp.sub0 = sub0;
-  sp.sub1 = sub1;
+  sp.sub0 = maStepTarget(sub0);
+  sp.sub1 = maStepTarget(sub1);
   sp.slowLookback = slowLookback;
   sp.windowed = windowed;
   sp.zeroRun = zeroRun;
@@ -377,7 +390,8 @@ export function ppoOpenAndFillInternal(
   const sp = PpoStream.of();
   const retCode = ppoOpenImpl(sp, core, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -405,7 +419,8 @@ export function ppoOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = ppoOpenImpl(sp, core, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -609,12 +624,12 @@ class PpoArmStream {
 }
 
 function ppoArmStepImpl(sp: PpoArmStream, inReal: number): void {
-  let _eX = 0;
-  _eX = inReal;
-  sp._eFast = fma(sp._eFastBeta, sp._eFast, sp._eFastK * _eX);
-  sp._eSlow = fma(sp._eSlowBeta, sp._eSlow, sp._eSlowK * _eX);
-  if (!((-0.00000000000001 < sp._eSlow) && (sp._eSlow < 0.00000000000001))) {
-    sp.cur_outReal = (sp._eFast - sp._eSlow) / sp._eSlow * 100.0;
+  const _eFast = fma(sp._eFastBeta, sp._eFast, sp._eFastK * inReal);
+  sp._eFast = _eFast;
+  const _eSlow = fma(sp._eSlowBeta, sp._eSlow, sp._eSlowK * inReal);
+  sp._eSlow = _eSlow;
+  if (!(-0.00000000000001 < _eSlow && _eSlow < 0.00000000000001)) {
+    sp.cur_outReal = (_eFast - _eSlow) / _eSlow * 100.0;
   } else {
     sp.cur_outReal = 0.0;
   }
@@ -738,10 +753,10 @@ function ppoArmOpenImpl(
         const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
         const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
         const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        _eFast = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        const _n = _p * _p > 2 ** -1000;
+        _eFast = _n && _pl === 0 ? _th
+          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
       {
         const _a: number = _eSlowBeta, _b: number = _eSlow, _c: number = _eSlowK * _eX;
@@ -753,10 +768,10 @@ function ppoArmOpenImpl(
         const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
         const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
         const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        _eSlow = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        const _n = _p * _p > 2 ** -1000;
+        _eSlow = _n && _pl === 0 ? _th
+          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
     }
   } else {
@@ -776,10 +791,10 @@ function ppoArmOpenImpl(
         const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
         const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
         const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        _eFast = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        const _n = _p * _p > 2 ** -1000;
+        _eFast = _n && _pl === 0 ? _th
+          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
     }
     _eSlow = 0.0;
@@ -798,10 +813,10 @@ function ppoArmOpenImpl(
         const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
         const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
         const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        _eSlow = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        const _n = _p * _p > 2 ** -1000;
+        _eSlow = _n && _pl === 0 ? _th
+          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
     }
   }
@@ -825,10 +840,10 @@ function ppoArmOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _eFast = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      _eFast = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = _eSlowBeta, _b: number = _eSlow, _c: number = _eSlowK * _eX;
@@ -840,10 +855,10 @@ function ppoArmOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _eSlow = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      _eSlow = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     if (!((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001))) {
       outReal[((_eOutIdx * outStride) | 0)] = (_eFast - _eSlow) / _eSlow * 100.0;

@@ -503,6 +503,39 @@ fn pair_order(l: &LagPair, go: bool, ringed: bool) -> Vec<&str> {
     }
 }
 
+/// TypeScript's stream section `text`, whose `update` tests and moves one field:
+/// `left` runs down to 0 at the count `nextEvent` names, which is itself 0 at a
+/// period of 1, so the bars counted are `nextEvent - left` in every state. Neither
+/// passes 31 bits, where V8 would box it.
+#[must_use]
+pub fn ts(text: &str, name: &str) -> String {
+    let count = |t: &str, pattern: &str, to: &str, at_least: usize| swap(t, name, pattern, to, at_least);
+    let mut o = count(text, r"  outRangeCount: number = 0;", "  left: number = 0;", 1);
+    o = count(&o, r"c\.outRangeCount = this\.outRangeCount;", "c.left = this.left;", 1);
+    // An event's `advance` moves the schedule a bar on with the count.
+    o = count(
+        &o,
+        r"(?m)^    this\.outRangeCount\+\+;\n(    this\.advancedCount\+\+;\n    if \([^\n]+\) \{\n      this\.nextEvent\+\+;\n)    \}\n",
+        "${1}    } else {\n      this.left--;\n    }\n",
+        0,
+    );
+    let at = o.find("\n  update(").expect("an update");
+    let end = at + o[at..].find("\n  }\n").expect("update's end");
+    let mut update = count(&o[at..end], r"\n    if \(this\.outRangeCount >= this\.nextEvent", "\n    const left = this.left;\n    if (left <= 0", 1);
+    update = count(&update, r"this\.outRangeCount\+\+;", "this.left = (left - 1) | 0;", 1);
+    o.replace_range(at..end, &update);
+    o = count(&o, r"\b(this|sp)\.outRangeCount\+\+;", "${1}.left--;", 1);
+    o = count(&o, r"(?m)^( +)sp\.outRangeCount = ([\w.]+);\n +(sp\.nextEvent = [^\n]+;)$", "${1}${3}\n${1}sp.left = sp.nextEvent - ${2};", 0);
+    o = count(&o, r"(?m)^( +)sp\.outRangeCount = ([^;\n]+);\n +(sp\.nextEvent = [^\n]+;)$", "${1}${3}\n${1}sp.left = sp.nextEvent - (${2});", 0);
+    // With a schedule: `RunEvents` arms the handle from this count.
+    o = count(&o, r"\bsp\.outRangeCount = ", "sp.nextEvent = ", 0);
+    o = count(&o, r"\b(this|sp)\.outRangeBegIdx \+ (?:this|sp)\.outRangeCount > ", "${1}.outRangeBegIdx + ${1}.nextEvent - ${1}.left > ", 2);
+    o = count(&o, r"(, |= )(\w+)\.outRangeCount(\)?;)", "${1}${2}.nextEvent - ${2}.left${3}", 1);
+    o = count(&o, r"\b(\w+)\.outRangeCount\b", "(${1}.nextEvent - ${1}.left)", 0);
+    assert!(!o.contains("outRangeCount"), "{name}: outRangeCount is left over");
+    o
+}
+
 /// TypeScript's stream section `text` of a pair without the two fields others tell:
 /// V8 boxes each real, so every one held is two more reads apart in memory, and a
 /// `peek` over thousands of handles costs what it touches.

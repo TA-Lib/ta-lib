@@ -13,6 +13,8 @@ import type { rma } from '../batch/rma.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live RMA stream: one value per closed bar, bit-identical to {@link rma} over
  * the same series. Open it with {@link rmaOpen} or {@link rmaOpenAndFill}; there
@@ -30,10 +32,13 @@ export class RmaStream {
   wBeta: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -48,7 +53,7 @@ export class RmaStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -59,10 +64,10 @@ export class RmaStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('RMA advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -75,15 +80,23 @@ export class RmaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('RMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +rmaUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('RMA update', 'real');
-    }
-    rmaStepImpl(this, real);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const prevRMA = fma(this.wBeta, this.prevRMA, this.wAlpha * real);
+    this.prevRMA = prevRMA;
+    this.cur_outReal = prevRMA;
+    this.left = (left - 1) | 0;
+    return prevRMA;
+  }
+
+  /** @internal */
+  step(real: number): number {
+    const prevRMA = fma(this.wBeta, this.prevRMA, this.wAlpha * real);
+    this.prevRMA = prevRMA;
+    this.cur_outReal = prevRMA;
+    return prevRMA;
   }
 
   /**
@@ -124,15 +137,29 @@ export class RmaStream {
     c.wAlpha = this.wAlpha;
     c.wBeta = this.wBeta;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function rmaUpdateEvent(sp: RmaStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('RMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('RMA update', 'real');
+  }
+  rmaStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function rmaStepImpl(sp: RmaStream, inReal: number): void {
-  sp.prevRMA = fma(sp.wBeta, sp.prevRMA, sp.wAlpha * inReal);
-  sp.cur_outReal = sp.prevRMA;
+  const prevRMA = fma(sp.wBeta, sp.prevRMA, sp.wAlpha * inReal);
+  sp.prevRMA = prevRMA;
+  sp.cur_outReal = prevRMA;
 }
 
 function rmaOpenImpl(
@@ -249,7 +276,8 @@ export function rmaOpenAndFillInternal(
   const sp = RmaStream.of();
   const retCode = rmaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -275,7 +303,8 @@ export function rmaOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = rmaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -401,7 +430,7 @@ export function rmaOpenAndFill(real: ArrayLike<number>, options?: RmaOptions): R
 /** @internal */
 export function rmaStepTape(sp: RmaStream, _tape: Float64Array, _tapeBase: number, _tapeMask: number, inReal: number): number {
   rmaStepImpl(sp, inReal);
-  sp.outRangeCount++;
+  sp.left--;
   return sp.cur_outReal;
 }
 

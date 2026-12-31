@@ -18,6 +18,8 @@ import type { dosc } from '../batch/dosc.ts';
 
 /* Using dosc_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
+const finite = Number.isFinite;
+
 /**
  * A live DOSC stream: one value per closed bar, bit-identical to {@link dosc} over
  * the same series. Open it with {@link doscOpen} or {@link doscOpenAndFill}; there
@@ -65,14 +67,14 @@ export class DoscStream {
   cb_dsBuffer: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
-  // The first outRangeCount `update` cannot take its fast path at: the step
-  // to it lands on a re-sum, or it is the ceiling.
+  // The count `update` cannot take its fast path at, `left` bars from now: the
+  // step to it lands on a re-sum, or it is the ceiling.
   /** @internal */
   nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -87,7 +89,7 @@ export class DoscStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -98,13 +100,14 @@ export class DoscStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('DOSC advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
     this.advancedCount++;
     if (this.outRangeBegIdx + this.nextEvent <= Core.INDEX_MAX) {
       this.nextEvent++;
+    } else {
+      this.left--;
     }
   }
 
@@ -118,14 +121,12 @@ export class DoscStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeCount >= this.nextEvent) {
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
       return +doscUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('DOSC update', 'real');
-    }
     doscStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
     return this.cur_outReal;
   }
 
@@ -212,32 +213,34 @@ export class DoscStream {
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
 function doscRunEvents(sp: DoscStream): void {
+  const count = sp.nextEvent - sp.left;
   let nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
-  if (((sp.outRangeCount - sp.advancedCount) & sp.resumIntervalMask) === 0) {
+  if (((count - sp.advancedCount) & sp.resumIntervalMask) === 0) {
     sp.sumSignal = doscRefresh(sp);
   }
-  const next = sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.resumIntervalMask);
+  const next = count + ((sp.advancedCount - count - 1) & sp.resumIntervalMask);
   if (next < nextEvent) {
     nextEvent = next;
   }
   sp.nextEvent = nextEvent;
+  sp.left = nextEvent - count;
 }
 
 function doscUpdateEvent(sp: DoscStream, real: number): number {
-  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
     throw streamFailure('DOSC update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('DOSC update', 'real');
   }
   doscStepImpl(sp, real);
-  sp.outRangeCount++;
+  sp.left--;
   doscRunEvents(sp);
   return sp.cur_outReal;
 }
@@ -305,39 +308,32 @@ function doscRefresh(sp: DoscStream): number {
 }
 
 function doscStepImpl(sp: DoscStream, inReal: number): void {
-  let gainDelta = 0;
-  let price = 0;
-  let tempValue1 = 0;
-  let tempValue2 = 0;
-  let rsiValue = 0;
-  let signalSum = 0;
-  let heldGain = 0;
-  let heldLoss = 0;
-  price = inReal;
-  tempValue2 = price - sp.prevValue;
-  sp.prevValue = price;
-  heldLoss = sp.prevLoss * sp.kept;
-  heldGain = sp.prevGain * sp.kept;
-  gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-  sp.prevGain = heldGain + gainDelta;
-  sp.prevLoss = heldLoss + (gainDelta - tempValue2);
-  tempValue1 = sp.prevGain + sp.prevLoss;
-  if (tempValue1 >= 2.2250738585072014e-308) {
-    rsiValue = 100.0 * (sp.prevGain / tempValue1);
-  } else {
-    rsiValue = 50.0;
-  }
-  sp.ema1 = fma(sp.beta1, sp.ema1, sp.k1 * rsiValue);
-  sp.ema2 = fma(sp.beta2, sp.ema2, sp.k2 * sp.ema1);
-  sp.cb_dsBuffer[sp.dsBuffer_Idx] = sp.ema2;
-  signalSum = sp.sumSignal + (sp.ema2 - sp.trailingDS);
+  const tempValue2 = inReal - sp.prevValue;
+  sp.prevValue = inReal;
+  const gainDelta: number = tempValue2 > 0.0 ? tempValue2 : 0.0;
+  const prevGain = sp.prevGain * sp.kept + gainDelta;
+  sp.prevGain = prevGain;
+  const prevLoss = sp.prevLoss * sp.kept + (gainDelta - tempValue2);
+  sp.prevLoss = prevLoss;
+  const tempValue1 = prevGain + prevLoss;
+  const rsiValue: number = tempValue1 >= 2.2250738585072014e-308 ? 100.0 * (prevGain / tempValue1) : 50.0;
+  const ema1 = fma(sp.beta1, sp.ema1, sp.k1 * rsiValue);
+  sp.ema1 = ema1;
+  const ema2 = fma(sp.beta2, sp.ema2, sp.k2 * ema1);
+  sp.ema2 = ema2;
+  const dsBuffer_Idx = sp.dsBuffer_Idx;
+  const cb_dsBuffer = sp.cb_dsBuffer;
+  cb_dsBuffer[dsBuffer_Idx] = ema2;
+  const signalSum = sp.sumSignal + (ema2 - sp.trailingDS);
   sp.sumSignal = signalSum;
-  sp.cur_outReal = sp.ema2 - signalSum / sp.optInSignalPeriod;
-  sp.dsBuffer_Idx = sp.dsBuffer_Idx + 1;
-  if (sp.dsBuffer_Idx > sp.maxIdx_dsBuffer) {
+  sp.cur_outReal = ema2 - signalSum / sp.optInSignalPeriod;
+  const dsBuffer_Idx2 = dsBuffer_Idx + 1;
+  sp.dsBuffer_Idx = dsBuffer_Idx2;
+  if (dsBuffer_Idx2 > sp.maxIdx_dsBuffer) {
     sp.dsBuffer_Idx = 0;
   }
-  sp.trailingDS = sp.cb_dsBuffer[sp.dsBuffer_Idx];
+  const trailingDS = cb_dsBuffer[sp.dsBuffer_Idx];
+  sp.trailingDS = trailingDS;
 }
 
 function doscOpenImpl(
@@ -501,10 +497,10 @@ function doscOpenImpl(
             const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
             const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
             const _v = _tl + _pl, _v2 = _v + _v;
-            const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-            ema1 = _w && (_pl === 0 || _v === 0) ? _th
-              : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-              : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+            const _n = _p * _p > 2 ** -1000;
+            ema1 = _n && _pl === 0 ? _th
+              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
           }
         }
         if (n1 >= lookbackEMA1) {
@@ -522,10 +518,10 @@ function doscOpenImpl(
               const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
               const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
               const _v = _tl + _pl, _v2 = _v + _v;
-              const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-              ema2 = _w && (_pl === 0 || _v === 0) ? _th
-                : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-                : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+              const _n = _p * _p > 2 ** -1000;
+              ema2 = _n && _pl === 0 ? _th
+                : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+                : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
             }
           }
           if (n2 >= lookbackEMA2) {
@@ -576,10 +572,10 @@ function doscOpenImpl(
             const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
             const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
             const _v = _tl + _pl, _v2 = _v + _v;
-            const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-            ema1 = _w && (_pl === 0 || _v === 0) ? _th
-              : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-              : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+            const _n = _p * _p > 2 ** -1000;
+            ema1 = _n && _pl === 0 ? _th
+              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
           }
         }
         if (n1 >= lookbackEMA1) {
@@ -600,10 +596,10 @@ function doscOpenImpl(
               const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
               const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
               const _v = _tl + _pl, _v2 = _v + _v;
-              const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-              ema2 = _w && (_pl === 0 || _v === 0) ? _th
-                : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-                : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+              const _n = _p * _p > 2 ** -1000;
+              ema2 = _n && _pl === 0 ? _th
+                : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+                : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
             }
           }
           if (n2 >= lookbackEMA2) {
@@ -734,10 +730,10 @@ function doscOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      ema1 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      ema1 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = beta2, _b: number = ema2, _c: number = k2 * ema1;
@@ -749,10 +745,10 @@ function doscOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      ema2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      ema2 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     dsBuffer[dsBuffer_Idx] = ema2;
     signalSum = sumSignal + (ema2 - trailingDS);
@@ -809,7 +805,7 @@ export function doscOpenAndFillInternal(
   const sp = DoscStream.of();
   const retCode = doscOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     doscRunEvents(sp);
     return sp;
@@ -839,7 +835,7 @@ export function doscOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = doscOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     doscRunEvents(sp);
     return sp;

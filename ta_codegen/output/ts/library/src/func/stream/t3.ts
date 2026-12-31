@@ -13,6 +13,8 @@ import type { t3 } from '../batch/t3.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live T3 stream: one value per closed bar, bit-identical to {@link t3} over the
  * same series. Open it with {@link t3Open} or {@link t3OpenAndFill}; there is
@@ -50,14 +52,14 @@ export class T3Stream {
   c4: number = 0;
   /** @internal */
   cur_outReal: number = 0;
-  // The first outRangeCount `update` cannot take its fast path at: 0 where a
-  // period of 1 leaves the step, else the ceiling.
+  // The count `update` cannot take its fast path at, `left` bars from now: 0
+  // where a period of 1 leaves the step, else the ceiling.
   /** @internal */
   nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -72,7 +74,7 @@ export class T3Stream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -83,10 +85,10 @@ export class T3Stream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('T3 advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -99,14 +101,18 @@ export class T3Stream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeCount >= this.nextEvent) {
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
       return +t3UpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('T3 update', 'real');
-    }
     t3FastStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
+    return this.cur_outReal;
+  }
+
+  /** @internal */
+  step(real: number): number {
+    t3StepImpl(this, real);
     return this.cur_outReal;
   }
 
@@ -148,10 +154,9 @@ export class T3Stream {
     const _tl = _c - (_th - _z) + (_p - _z);
     const _v = _tl + _pl;
     const _v2 = _v + _v;
-    const term = 2 ** 1000;
-    const term2 = _a * _a;
-    const _w = term2 + e1 * e1 + _c * _c < term && _p * _p > 2 ** -1000;
-    const _c2: number = k * (_w && (_pl === 0 || _v === 0) ? _th : _w && _v2 !== _th + _v2 - _th ? _th + _v : _a === 0 || e1 === 0 ? _p + _c : fmaSlow(_a, e1, _c, _th, _tl, _pl));
+    const term = 2 ** -1000;
+    const _n = _p * _p > term;
+    const _c2: number = k * (_n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || _a === 0 || e1 === 0 ? _th : +fmaSlow(_a, e1, _c, _th, _tl, _pl));
     const _p2 = _a * e2;
     const _t3 = 134217729 * e2;
     const _bh2 = _t3 - (_t3 - e2);
@@ -162,8 +167,8 @@ export class T3Stream {
     const _tl2 = _c2 - (_th2 - _z2) + (_p2 - _z2);
     const _v3 = _tl2 + _pl2;
     const _v2_2 = _v3 + _v3;
-    const _w2 = term2 + e2 * e2 + _c2 * _c2 < term && _p2 * _p2 > 2 ** -1000;
-    const _c3: number = k * (_w2 && (_pl2 === 0 || _v3 === 0) ? _th2 : _w2 && _v2_2 !== _th2 + _v2_2 - _th2 ? _th2 + _v3 : _a === 0 || e2 === 0 ? _p2 + _c2 : fmaSlow(_a, e2, _c2, _th2, _tl2, _pl2));
+    const _n2 = _p2 * _p2 > term;
+    const _c3: number = k * (_n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a === 0 || e2 === 0 ? _th2 : +fmaSlow(_a, e2, _c2, _th2, _tl2, _pl2));
     const _p3 = _a * e3;
     const _t4 = 134217729 * e3;
     const _bh3 = _t4 - (_t4 - e3);
@@ -174,8 +179,8 @@ export class T3Stream {
     const _tl3 = _c3 - (_th3 - _z3) + (_p3 - _z3);
     const _v4 = _tl3 + _pl3;
     const _v2_3 = _v4 + _v4;
-    const _w3 = term2 + e3 * e3 + _c3 * _c3 < term && _p3 * _p3 > 2 ** -1000;
-    const e3_2 = _w3 && (_pl3 === 0 || _v4 === 0) ? _th3 : _w3 && _v2_3 !== _th3 + _v2_3 - _th3 ? _th3 + _v4 : _a === 0 || e3 === 0 ? _p3 + _c3 : fmaSlow(_a, e3, _c3, _th3, _tl3, _pl3);
+    const _n3 = _p3 * _p3 > term;
+    const e3_2 = _n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || _a === 0 || e3 === 0 ? _th3 : +fmaSlow(_a, e3, _c3, _th3, _tl3, _pl3);
     const _c4: number = k * e3_2;
     const _p4 = _a * e4;
     const _t5 = 134217729 * e4;
@@ -187,8 +192,8 @@ export class T3Stream {
     const _tl4 = _c4 - (_th4 - _z4) + (_p4 - _z4);
     const _v5 = _tl4 + _pl4;
     const _v2_4 = _v5 + _v5;
-    const _w4 = term2 + e4 * e4 + _c4 * _c4 < term && _p4 * _p4 > 2 ** -1000;
-    const e4_2 = _w4 && (_pl4 === 0 || _v5 === 0) ? _th4 : _w4 && _v2_4 !== _th4 + _v2_4 - _th4 ? _th4 + _v5 : _a === 0 || e4 === 0 ? _p4 + _c4 : fmaSlow(_a, e4, _c4, _th4, _tl4, _pl4);
+    const _n4 = _p4 * _p4 > term;
+    const e4_2 = _n4 && _pl4 === 0 ? _th4 : _n4 && Math.abs(_th4 + _v2_4 - _th4 - _v2_4) > 0 ? _th4 + _v5 : (_n4 && _v5 === 0) || _a === 0 || e4 === 0 ? _th4 : +fmaSlow(_a, e4, _c4, _th4, _tl4, _pl4);
     const _c5: number = k * e4_2;
     const _p5 = _a * e5;
     const _t6 = 134217729 * e5;
@@ -200,8 +205,8 @@ export class T3Stream {
     const _tl5 = _c5 - (_th5 - _z5) + (_p5 - _z5);
     const _v6 = _tl5 + _pl5;
     const _v2_5 = _v6 + _v6;
-    const _w5 = term2 + e5 * e5 + _c5 * _c5 < term && _p5 * _p5 > 2 ** -1000;
-    const e5_2 = _w5 && (_pl5 === 0 || _v6 === 0) ? _th5 : _w5 && _v2_5 !== _th5 + _v2_5 - _th5 ? _th5 + _v6 : _a === 0 || e5 === 0 ? _p5 + _c5 : fmaSlow(_a, e5, _c5, _th5, _tl5, _pl5);
+    const _n5 = _p5 * _p5 > term;
+    const e5_2 = _n5 && _pl5 === 0 ? _th5 : _n5 && Math.abs(_th5 + _v2_5 - _th5 - _v2_5) > 0 ? _th5 + _v6 : (_n5 && _v6 === 0) || _a === 0 || e5 === 0 ? _th5 : +fmaSlow(_a, e5, _c5, _th5, _tl5, _pl5);
     const _c6: number = k * e5_2;
     const _p6 = _a * e6;
     const _t7 = 134217729 * e6;
@@ -213,8 +218,8 @@ export class T3Stream {
     const _tl6 = _c6 - (_th6 - _z6) + (_p6 - _z6);
     const _v7 = _tl6 + _pl6;
     const _v2_6 = _v7 + _v7;
-    const _w6 = term2 + e6 * e6 + _c6 * _c6 < term && _p6 * _p6 > 2 ** -1000;
-    const e6_2 = _w6 && (_pl6 === 0 || _v7 === 0) ? _th6 : _w6 && _v2_6 !== _th6 + _v2_6 - _th6 ? _th6 + _v7 : _a === 0 || e6 === 0 ? _p6 + _c6 : fmaSlow(_a, e6, _c6, _th6, _tl6, _pl6);
+    const _n6 = _p6 * _p6 > term;
+    const e6_2 = _n6 && _pl6 === 0 ? _th6 : _n6 && Math.abs(_th6 + _v2_6 - _th6 - _v2_6) > 0 ? _th6 + _v7 : (_n6 && _v7 === 0) || _a === 0 || e6 === 0 ? _th6 : +fmaSlow(_a, e6, _c6, _th6, _tl6, _pl6);
     const _a2: number = sp.c1;
     const _c7: number = sp.c2 * e5_2;
     const _p7 = _a2 * e6_2;
@@ -230,8 +235,8 @@ export class T3Stream {
     const _tl7 = _c7 - (_th7 - _z7) + (_p7 - _z7);
     const _v8 = _tl7 + _pl7;
     const _v2_7 = _v8 + _v8;
-    const _w7 = _a2 * _a2 + e6_2 * e6_2 + _c7 * _c7 < term && _p7 * _p7 > 2 ** -1000;
-    const _fma6 = _w7 && (_pl7 === 0 || _v8 === 0) ? _th7 : _w7 && _v2_7 !== _th7 + _v2_7 - _th7 ? _th7 + _v8 : _a2 === 0 || e6_2 === 0 ? _p7 + _c7 : fmaSlow(_a2, e6_2, _c7, _th7, _tl7, _pl7);
+    const _n7 = _p7 * _p7 > term;
+    const _fma6 = _n7 && _pl7 === 0 ? _th7 : _n7 && Math.abs(_th7 + _v2_7 - _th7 - _v2_7) > 0 ? _th7 + _v8 : (_n7 && _v8 === 0) || _a2 === 0 || e6_2 === 0 ? _th7 : +fmaSlow(_a2, e6_2, _c7, _th7, _tl7, _pl7);
     const _a3: number = sp.c3;
     const _p8 = _a3 * e4_2;
     const _t10 = 134217729 * _a3;
@@ -246,8 +251,8 @@ export class T3Stream {
     const _tl8 = _fma6 - (_th8 - _z8) + (_p8 - _z8);
     const _v9 = _tl8 + _pl8;
     const _v2_8 = _v9 + _v9;
-    const _w8 = _a3 * _a3 + e4_2 * e4_2 + _fma6 * _fma6 < term && _p8 * _p8 > 2 ** -1000;
-    const _fma7 = _w8 && (_pl8 === 0 || _v9 === 0) ? _th8 : _w8 && _v2_8 !== _th8 + _v2_8 - _th8 ? _th8 + _v9 : _a3 === 0 || e4_2 === 0 ? _p8 + _fma6 : fmaSlow(_a3, e4_2, _fma6, _th8, _tl8, _pl8);
+    const _n8 = _p8 * _p8 > term;
+    const _fma7 = _n8 && _pl8 === 0 ? _th8 : _n8 && Math.abs(_th8 + _v2_8 - _th8 - _v2_8) > 0 ? _th8 + _v9 : (_n8 && _v9 === 0) || _a3 === 0 || e4_2 === 0 ? _th8 : +fmaSlow(_a3, e4_2, _fma6, _th8, _tl8, _pl8);
     const _a4: number = sp.c4;
     const _p9 = _a4 * e3_2;
     const _t12 = 134217729 * _a4;
@@ -262,8 +267,8 @@ export class T3Stream {
     const _tl9 = _fma7 - (_th9 - _z9) + (_p9 - _z9);
     const _v10 = _tl9 + _pl9;
     const _v2_9 = _v10 + _v10;
-    const _w9 = _a4 * _a4 + e3_2 * e3_2 + _fma7 * _fma7 < term && _p9 * _p9 > 2 ** -1000;
-    return _w9 && (_pl9 === 0 || _v10 === 0) ? _th9 : _w9 && _v2_9 !== _th9 + _v2_9 - _th9 ? _th9 + _v10 : _a4 === 0 || e3_2 === 0 ? _p9 + _fma7 : fmaSlow(_a4, e3_2, _fma7, _th9, _tl9, _pl9);
+    const _n9 = _p9 * _p9 > term;
+    return _n9 && _pl9 === 0 ? _th9 : _n9 && Math.abs(_th9 + _v2_9 - _th9 - _v2_9) > 0 ? _th9 + _v10 : (_n9 && _v10 === 0) || _a4 === 0 || e3_2 === 0 ? _th9 : +fmaSlow(_a4, e3_2, _fma7, _th9, _tl9, _pl9);
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */
@@ -295,304 +300,322 @@ export class T3Stream {
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
 function t3UpdateEvent(sp: T3Stream, real: number): number {
-  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
     throw streamFailure('T3 update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('T3 update', 'real');
   }
   t3StepImpl(sp, real);
-  sp.outRangeCount++;
+  sp.left--;
   return sp.cur_outReal;
 }
 
 function t3FastStepImpl(sp: T3Stream, inReal: number): void {
-  {
-    const _a: number = sp.one_minus_k, _b: number = sp.e1, _c: number = sp.k * inReal;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.e1 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.one_minus_k, _b: number = sp.e2, _c: number = sp.k * sp.e1;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.e2 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.one_minus_k, _b: number = sp.e3, _c: number = sp.k * sp.e2;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.e3 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.one_minus_k, _b: number = sp.e4, _c: number = sp.k * sp.e3;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.e4 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.one_minus_k, _b: number = sp.e5, _c: number = sp.k * sp.e4;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.e5 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.one_minus_k, _b: number = sp.e6, _c: number = sp.k * sp.e5;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.e6 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  let _fma15: number;
-  {
-    const _a: number = sp.c1, _b: number = sp.e6, _c: number = sp.c2 * sp.e5;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    _fma15 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  let _fma16: number;
-  {
-    const _a: number = sp.c3, _b: number = sp.e4, _c: number = _fma15;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    _fma16 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.c4, _b: number = sp.e3, _c: number = _fma16;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.cur_outReal = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
+  const _a: number = sp.one_minus_k;
+  const _b: number = sp.e1;
+  const k = sp.k;
+  const _c: number = k * inReal;
+  const _p = _a * _b;
+  const _t = 134217729 * _a;
+  const _ah = _t - (_t - _a);
+  const _al = _a - _ah;
+  const _t2 = 134217729 * _b;
+  const _bh = _t2 - (_t2 - _b);
+  const _bl = _b - _bh;
+  const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
+  const _th = _c + _p;
+  const _z = _th - _c;
+  const _tl = _c - (_th - _z) + (_p - _z);
+  const _v = _tl + _pl;
+  const _v2 = _v + _v;
+  const term = 2 ** -1000;
+  const _n = _p * _p > term;
+  const e1 = _n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
+  sp.e1 = e1;
+  const _b2: number = sp.e2;
+  const _c2: number = k * e1;
+  const _p2 = _a * _b2;
+  const _t3 = 134217729 * _b2;
+  const _bh2 = _t3 - (_t3 - _b2);
+  const _bl2 = _b2 - _bh2;
+  const _pl2 = _ah * _bh2 - _p2 + _ah * _bl2 + _al * _bh2 + _al * _bl2;
+  const _th2 = _c2 + _p2;
+  const _z2 = _th2 - _c2;
+  const _tl2 = _c2 - (_th2 - _z2) + (_p2 - _z2);
+  const _v3 = _tl2 + _pl2;
+  const _v2_2 = _v3 + _v3;
+  const _n2 = _p2 * _p2 > term;
+  const e2 = _n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a === 0 || _b2 === 0 ? _th2 : +fmaSlow(_a, _b2, _c2, _th2, _tl2, _pl2);
+  sp.e2 = e2;
+  const _b3: number = sp.e3;
+  const _c3: number = k * e2;
+  const _p3 = _a * _b3;
+  const _t4 = 134217729 * _b3;
+  const _bh3 = _t4 - (_t4 - _b3);
+  const _bl3 = _b3 - _bh3;
+  const _pl3 = _ah * _bh3 - _p3 + _ah * _bl3 + _al * _bh3 + _al * _bl3;
+  const _th3 = _c3 + _p3;
+  const _z3 = _th3 - _c3;
+  const _tl3 = _c3 - (_th3 - _z3) + (_p3 - _z3);
+  const _v4 = _tl3 + _pl3;
+  const _v2_3 = _v4 + _v4;
+  const _n3 = _p3 * _p3 > term;
+  const e3 = _n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || _a === 0 || _b3 === 0 ? _th3 : +fmaSlow(_a, _b3, _c3, _th3, _tl3, _pl3);
+  sp.e3 = e3;
+  const _b4: number = sp.e4;
+  const _c4: number = k * e3;
+  const _p4 = _a * _b4;
+  const _t5 = 134217729 * _b4;
+  const _bh4 = _t5 - (_t5 - _b4);
+  const _bl4 = _b4 - _bh4;
+  const _pl4 = _ah * _bh4 - _p4 + _ah * _bl4 + _al * _bh4 + _al * _bl4;
+  const _th4 = _c4 + _p4;
+  const _z4 = _th4 - _c4;
+  const _tl4 = _c4 - (_th4 - _z4) + (_p4 - _z4);
+  const _v5 = _tl4 + _pl4;
+  const _v2_4 = _v5 + _v5;
+  const _n4 = _p4 * _p4 > term;
+  const e4 = _n4 && _pl4 === 0 ? _th4 : _n4 && Math.abs(_th4 + _v2_4 - _th4 - _v2_4) > 0 ? _th4 + _v5 : (_n4 && _v5 === 0) || _a === 0 || _b4 === 0 ? _th4 : +fmaSlow(_a, _b4, _c4, _th4, _tl4, _pl4);
+  sp.e4 = e4;
+  const _b5: number = sp.e5;
+  const _c5: number = k * e4;
+  const _p5 = _a * _b5;
+  const _t6 = 134217729 * _b5;
+  const _bh5 = _t6 - (_t6 - _b5);
+  const _bl5 = _b5 - _bh5;
+  const _pl5 = _ah * _bh5 - _p5 + _ah * _bl5 + _al * _bh5 + _al * _bl5;
+  const _th5 = _c5 + _p5;
+  const _z5 = _th5 - _c5;
+  const _tl5 = _c5 - (_th5 - _z5) + (_p5 - _z5);
+  const _v6 = _tl5 + _pl5;
+  const _v2_5 = _v6 + _v6;
+  const _n5 = _p5 * _p5 > term;
+  const e5 = _n5 && _pl5 === 0 ? _th5 : _n5 && Math.abs(_th5 + _v2_5 - _th5 - _v2_5) > 0 ? _th5 + _v6 : (_n5 && _v6 === 0) || _a === 0 || _b5 === 0 ? _th5 : +fmaSlow(_a, _b5, _c5, _th5, _tl5, _pl5);
+  sp.e5 = e5;
+  const _b6: number = sp.e6;
+  const _c6: number = k * e5;
+  const _p6 = _a * _b6;
+  const _t7 = 134217729 * _b6;
+  const _bh6 = _t7 - (_t7 - _b6);
+  const _bl6 = _b6 - _bh6;
+  const _pl6 = _ah * _bh6 - _p6 + _ah * _bl6 + _al * _bh6 + _al * _bl6;
+  const _th6 = _c6 + _p6;
+  const _z6 = _th6 - _c6;
+  const _tl6 = _c6 - (_th6 - _z6) + (_p6 - _z6);
+  const _v7 = _tl6 + _pl6;
+  const _v2_6 = _v7 + _v7;
+  const _n6 = _p6 * _p6 > term;
+  const e6 = _n6 && _pl6 === 0 ? _th6 : _n6 && Math.abs(_th6 + _v2_6 - _th6 - _v2_6) > 0 ? _th6 + _v7 : (_n6 && _v7 === 0) || _a === 0 || _b6 === 0 ? _th6 : +fmaSlow(_a, _b6, _c6, _th6, _tl6, _pl6);
+  sp.e6 = e6;
+  const _a2: number = sp.c1;
+  const _c7: number = sp.c2 * e5;
+  const _p7 = _a2 * e6;
+  const _t8 = 134217729 * _a2;
+  const _ah2 = _t8 - (_t8 - _a2);
+  const _al2 = _a2 - _ah2;
+  const _t9 = 134217729 * e6;
+  const _bh7 = _t9 - (_t9 - e6);
+  const _bl7 = e6 - _bh7;
+  const _pl7 = _ah2 * _bh7 - _p7 + _ah2 * _bl7 + _al2 * _bh7 + _al2 * _bl7;
+  const _th7 = _c7 + _p7;
+  const _z7 = _th7 - _c7;
+  const _tl7 = _c7 - (_th7 - _z7) + (_p7 - _z7);
+  const _v8 = _tl7 + _pl7;
+  const _v2_7 = _v8 + _v8;
+  const _n7 = _p7 * _p7 > term;
+  const _fma15 = _n7 && _pl7 === 0 ? _th7 : _n7 && Math.abs(_th7 + _v2_7 - _th7 - _v2_7) > 0 ? _th7 + _v8 : (_n7 && _v8 === 0) || _a2 === 0 || e6 === 0 ? _th7 : +fmaSlow(_a2, e6, _c7, _th7, _tl7, _pl7);
+  const _a3: number = sp.c3;
+  const _p8 = _a3 * e4;
+  const _t10 = 134217729 * _a3;
+  const _ah3 = _t10 - (_t10 - _a3);
+  const _al3 = _a3 - _ah3;
+  const _t11 = 134217729 * e4;
+  const _bh8 = _t11 - (_t11 - e4);
+  const _bl8 = e4 - _bh8;
+  const _pl8 = _ah3 * _bh8 - _p8 + _ah3 * _bl8 + _al3 * _bh8 + _al3 * _bl8;
+  const _th8 = _fma15 + _p8;
+  const _z8 = _th8 - _fma15;
+  const _tl8 = _fma15 - (_th8 - _z8) + (_p8 - _z8);
+  const _v9 = _tl8 + _pl8;
+  const _v2_8 = _v9 + _v9;
+  const _n8 = _p8 * _p8 > term;
+  const _fma16 = _n8 && _pl8 === 0 ? _th8 : _n8 && Math.abs(_th8 + _v2_8 - _th8 - _v2_8) > 0 ? _th8 + _v9 : (_n8 && _v9 === 0) || _a3 === 0 || e4 === 0 ? _th8 : +fmaSlow(_a3, e4, _fma15, _th8, _tl8, _pl8);
+  const _a4: number = sp.c4;
+  const _p9 = _a4 * e3;
+  const _t12 = 134217729 * _a4;
+  const _ah4 = _t12 - (_t12 - _a4);
+  const _al4 = _a4 - _ah4;
+  const _t13 = 134217729 * e3;
+  const _bh9 = _t13 - (_t13 - e3);
+  const _bl9 = e3 - _bh9;
+  const _pl9 = _ah4 * _bh9 - _p9 + _ah4 * _bl9 + _al4 * _bh9 + _al4 * _bl9;
+  const _th9 = _fma16 + _p9;
+  const _z9 = _th9 - _fma16;
+  const _tl9 = _fma16 - (_th9 - _z9) + (_p9 - _z9);
+  const _v10 = _tl9 + _pl9;
+  const _v2_9 = _v10 + _v10;
+  const _n9 = _p9 * _p9 > term;
+  const cur_outReal = _n9 && _pl9 === 0 ? _th9 : _n9 && Math.abs(_th9 + _v2_9 - _th9 - _v2_9) > 0 ? _th9 + _v10 : (_n9 && _v10 === 0) || _a4 === 0 || e3 === 0 ? _th9 : +fmaSlow(_a4, e3, _fma16, _th9, _tl9, _pl9);
+  sp.cur_outReal = cur_outReal;
 }
 
 function t3StepImpl(sp: T3Stream, inReal: number): void {
   if (sp.optInTimePeriod === 1) {
     sp.cur_outReal = inReal;
-    return;
-  }
-  {
-    const _a: number = sp.one_minus_k, _b: number = sp.e1, _c: number = sp.k * inReal;
+  } else {
+    const _a: number = sp.one_minus_k;
+    const _b: number = sp.e1;
+    const k = sp.k;
+    const _c: number = k * inReal;
     const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.e1 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.one_minus_k, _b: number = sp.e2, _c: number = sp.k * sp.e1;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.e2 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.one_minus_k, _b: number = sp.e3, _c: number = sp.k * sp.e2;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.e3 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.one_minus_k, _b: number = sp.e4, _c: number = sp.k * sp.e3;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.e4 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.one_minus_k, _b: number = sp.e5, _c: number = sp.k * sp.e4;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.e5 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.one_minus_k, _b: number = sp.e6, _c: number = sp.k * sp.e5;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.e6 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  let _fma24: number;
-  {
-    const _a: number = sp.c1, _b: number = sp.e6, _c: number = sp.c2 * sp.e5;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    _fma24 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  let _fma25: number;
-  {
-    const _a: number = sp.c3, _b: number = sp.e4, _c: number = _fma24;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    _fma25 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.c4, _b: number = sp.e3, _c: number = _fma25;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.cur_outReal = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    const _t = 134217729 * _a;
+    const _ah = _t - (_t - _a);
+    const _al = _a - _ah;
+    const _t2 = 134217729 * _b;
+    const _bh = _t2 - (_t2 - _b);
+    const _bl = _b - _bh;
+    const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
+    const _th = _c + _p;
+    const _z = _th - _c;
+    const _tl = _c - (_th - _z) + (_p - _z);
+    const _v = _tl + _pl;
+    const _v2 = _v + _v;
+    const term = 2 ** -1000;
+    const _n = _p * _p > term;
+    const e1 = _n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    sp.e1 = e1;
+    const _b2: number = sp.e2;
+    const _c2: number = k * e1;
+    const _p2 = _a * _b2;
+    const _t3 = 134217729 * _b2;
+    const _bh2 = _t3 - (_t3 - _b2);
+    const _bl2 = _b2 - _bh2;
+    const _pl2 = _ah * _bh2 - _p2 + _ah * _bl2 + _al * _bh2 + _al * _bl2;
+    const _th2 = _c2 + _p2;
+    const _z2 = _th2 - _c2;
+    const _tl2 = _c2 - (_th2 - _z2) + (_p2 - _z2);
+    const _v3 = _tl2 + _pl2;
+    const _v2_2 = _v3 + _v3;
+    const _n2 = _p2 * _p2 > term;
+    const e2 = _n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a === 0 || _b2 === 0 ? _th2 : +fmaSlow(_a, _b2, _c2, _th2, _tl2, _pl2);
+    sp.e2 = e2;
+    const _b3: number = sp.e3;
+    const _c3: number = k * e2;
+    const _p3 = _a * _b3;
+    const _t4 = 134217729 * _b3;
+    const _bh3 = _t4 - (_t4 - _b3);
+    const _bl3 = _b3 - _bh3;
+    const _pl3 = _ah * _bh3 - _p3 + _ah * _bl3 + _al * _bh3 + _al * _bl3;
+    const _th3 = _c3 + _p3;
+    const _z3 = _th3 - _c3;
+    const _tl3 = _c3 - (_th3 - _z3) + (_p3 - _z3);
+    const _v4 = _tl3 + _pl3;
+    const _v2_3 = _v4 + _v4;
+    const _n3 = _p3 * _p3 > term;
+    const e3 = _n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || _a === 0 || _b3 === 0 ? _th3 : +fmaSlow(_a, _b3, _c3, _th3, _tl3, _pl3);
+    sp.e3 = e3;
+    const _b4: number = sp.e4;
+    const _c4: number = k * e3;
+    const _p4 = _a * _b4;
+    const _t5 = 134217729 * _b4;
+    const _bh4 = _t5 - (_t5 - _b4);
+    const _bl4 = _b4 - _bh4;
+    const _pl4 = _ah * _bh4 - _p4 + _ah * _bl4 + _al * _bh4 + _al * _bl4;
+    const _th4 = _c4 + _p4;
+    const _z4 = _th4 - _c4;
+    const _tl4 = _c4 - (_th4 - _z4) + (_p4 - _z4);
+    const _v5 = _tl4 + _pl4;
+    const _v2_4 = _v5 + _v5;
+    const _n4 = _p4 * _p4 > term;
+    const e4 = _n4 && _pl4 === 0 ? _th4 : _n4 && Math.abs(_th4 + _v2_4 - _th4 - _v2_4) > 0 ? _th4 + _v5 : (_n4 && _v5 === 0) || _a === 0 || _b4 === 0 ? _th4 : +fmaSlow(_a, _b4, _c4, _th4, _tl4, _pl4);
+    sp.e4 = e4;
+    const _b5: number = sp.e5;
+    const _c5: number = k * e4;
+    const _p5 = _a * _b5;
+    const _t6 = 134217729 * _b5;
+    const _bh5 = _t6 - (_t6 - _b5);
+    const _bl5 = _b5 - _bh5;
+    const _pl5 = _ah * _bh5 - _p5 + _ah * _bl5 + _al * _bh5 + _al * _bl5;
+    const _th5 = _c5 + _p5;
+    const _z5 = _th5 - _c5;
+    const _tl5 = _c5 - (_th5 - _z5) + (_p5 - _z5);
+    const _v6 = _tl5 + _pl5;
+    const _v2_5 = _v6 + _v6;
+    const _n5 = _p5 * _p5 > term;
+    const e5 = _n5 && _pl5 === 0 ? _th5 : _n5 && Math.abs(_th5 + _v2_5 - _th5 - _v2_5) > 0 ? _th5 + _v6 : (_n5 && _v6 === 0) || _a === 0 || _b5 === 0 ? _th5 : +fmaSlow(_a, _b5, _c5, _th5, _tl5, _pl5);
+    sp.e5 = e5;
+    const _b6: number = sp.e6;
+    const _c6: number = k * e5;
+    const _p6 = _a * _b6;
+    const _t7 = 134217729 * _b6;
+    const _bh6 = _t7 - (_t7 - _b6);
+    const _bl6 = _b6 - _bh6;
+    const _pl6 = _ah * _bh6 - _p6 + _ah * _bl6 + _al * _bh6 + _al * _bl6;
+    const _th6 = _c6 + _p6;
+    const _z6 = _th6 - _c6;
+    const _tl6 = _c6 - (_th6 - _z6) + (_p6 - _z6);
+    const _v7 = _tl6 + _pl6;
+    const _v2_6 = _v7 + _v7;
+    const _n6 = _p6 * _p6 > term;
+    const e6 = _n6 && _pl6 === 0 ? _th6 : _n6 && Math.abs(_th6 + _v2_6 - _th6 - _v2_6) > 0 ? _th6 + _v7 : (_n6 && _v7 === 0) || _a === 0 || _b6 === 0 ? _th6 : +fmaSlow(_a, _b6, _c6, _th6, _tl6, _pl6);
+    sp.e6 = e6;
+    const _a2: number = sp.c1;
+    const _c7: number = sp.c2 * e5;
+    const _p7 = _a2 * e6;
+    const _t8 = 134217729 * _a2;
+    const _ah2 = _t8 - (_t8 - _a2);
+    const _al2 = _a2 - _ah2;
+    const _t9 = 134217729 * e6;
+    const _bh7 = _t9 - (_t9 - e6);
+    const _bl7 = e6 - _bh7;
+    const _pl7 = _ah2 * _bh7 - _p7 + _ah2 * _bl7 + _al2 * _bh7 + _al2 * _bl7;
+    const _th7 = _c7 + _p7;
+    const _z7 = _th7 - _c7;
+    const _tl7 = _c7 - (_th7 - _z7) + (_p7 - _z7);
+    const _v8 = _tl7 + _pl7;
+    const _v2_7 = _v8 + _v8;
+    const _n7 = _p7 * _p7 > term;
+    const _fma24 = _n7 && _pl7 === 0 ? _th7 : _n7 && Math.abs(_th7 + _v2_7 - _th7 - _v2_7) > 0 ? _th7 + _v8 : (_n7 && _v8 === 0) || _a2 === 0 || e6 === 0 ? _th7 : +fmaSlow(_a2, e6, _c7, _th7, _tl7, _pl7);
+    const _a3: number = sp.c3;
+    const _p8 = _a3 * e4;
+    const _t10 = 134217729 * _a3;
+    const _ah3 = _t10 - (_t10 - _a3);
+    const _al3 = _a3 - _ah3;
+    const _t11 = 134217729 * e4;
+    const _bh8 = _t11 - (_t11 - e4);
+    const _bl8 = e4 - _bh8;
+    const _pl8 = _ah3 * _bh8 - _p8 + _ah3 * _bl8 + _al3 * _bh8 + _al3 * _bl8;
+    const _th8 = _fma24 + _p8;
+    const _z8 = _th8 - _fma24;
+    const _tl8 = _fma24 - (_th8 - _z8) + (_p8 - _z8);
+    const _v9 = _tl8 + _pl8;
+    const _v2_8 = _v9 + _v9;
+    const _n8 = _p8 * _p8 > term;
+    const _fma25 = _n8 && _pl8 === 0 ? _th8 : _n8 && Math.abs(_th8 + _v2_8 - _th8 - _v2_8) > 0 ? _th8 + _v9 : (_n8 && _v9 === 0) || _a3 === 0 || e4 === 0 ? _th8 : +fmaSlow(_a3, e4, _fma24, _th8, _tl8, _pl8);
+    const _a4: number = sp.c4;
+    const _p9 = _a4 * e3;
+    const _t12 = 134217729 * _a4;
+    const _ah4 = _t12 - (_t12 - _a4);
+    const _al4 = _a4 - _ah4;
+    const _t13 = 134217729 * e3;
+    const _bh9 = _t13 - (_t13 - e3);
+    const _bl9 = e3 - _bh9;
+    const _pl9 = _ah4 * _bh9 - _p9 + _ah4 * _bl9 + _al4 * _bh9 + _al4 * _bl9;
+    const _th9 = _fma25 + _p9;
+    const _z9 = _th9 - _fma25;
+    const _tl9 = _fma25 - (_th9 - _z9) + (_p9 - _z9);
+    const _v10 = _tl9 + _pl9;
+    const _v2_9 = _v10 + _v10;
+    const _n9 = _p9 * _p9 > term;
+    const cur_outReal = _n9 && _pl9 === 0 ? _th9 : _n9 && Math.abs(_th9 + _v2_9 - _th9 - _v2_9) > 0 ? _th9 + _v10 : (_n9 && _v10 === 0) || _a4 === 0 || e3 === 0 ? _th9 : +fmaSlow(_a4, e3, _fma25, _th9, _tl9, _pl9);
+    sp.cur_outReal = cur_outReal;
   }
 }
 
@@ -727,10 +750,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e1 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e1 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     tempReal += e1;
   }
@@ -748,10 +771,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e1 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e1 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_k, _b: number = e2, _c: number = k * e1;
@@ -763,10 +786,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e2 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     tempReal += e2;
   }
@@ -784,10 +807,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e1 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e1 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_k, _b: number = e2, _c: number = k * e1;
@@ -799,10 +822,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e2 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_k, _b: number = e3, _c: number = k * e2;
@@ -814,10 +837,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e3 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e3 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     tempReal += e3;
   }
@@ -835,10 +858,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e1 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e1 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_k, _b: number = e2, _c: number = k * e1;
@@ -850,10 +873,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e2 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_k, _b: number = e3, _c: number = k * e2;
@@ -865,10 +888,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e3 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e3 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_k, _b: number = e4, _c: number = k * e3;
@@ -880,10 +903,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e4 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e4 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     tempReal += e4;
   }
@@ -901,10 +924,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e1 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e1 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_k, _b: number = e2, _c: number = k * e1;
@@ -916,10 +939,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e2 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_k, _b: number = e3, _c: number = k * e2;
@@ -931,10 +954,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e3 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e3 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_k, _b: number = e4, _c: number = k * e3;
@@ -946,10 +969,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e4 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e4 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_k, _b: number = e5, _c: number = k * e4;
@@ -961,10 +984,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e5 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e5 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     tempReal += e5;
   }
@@ -982,10 +1005,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e1 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e1 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_k, _b: number = e2, _c: number = k * e1;
@@ -997,10 +1020,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e2 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_k, _b: number = e3, _c: number = k * e2;
@@ -1012,10 +1035,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e3 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e3 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_k, _b: number = e4, _c: number = k * e3;
@@ -1027,10 +1050,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e4 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e4 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_k, _b: number = e5, _c: number = k * e4;
@@ -1042,10 +1065,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e5 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e5 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_k, _b: number = e6, _c: number = k * e5;
@@ -1057,10 +1080,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e6 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e6 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
   }
   /* Calculate the constants */
@@ -1084,10 +1107,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e1 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e1 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_k, _b: number = e2, _c: number = k * e1;
@@ -1099,10 +1122,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e2 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_k, _b: number = e3, _c: number = k * e2;
@@ -1114,10 +1137,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e3 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e3 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_k, _b: number = e4, _c: number = k * e3;
@@ -1129,10 +1152,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e4 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e4 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_k, _b: number = e5, _c: number = k * e4;
@@ -1144,10 +1167,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e5 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e5 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = one_minus_k, _b: number = e6, _c: number = k * e5;
@@ -1159,10 +1182,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      e6 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      e6 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     let _fma54: number;
     {
@@ -1175,10 +1198,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma54 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      _fma54 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     let _fma55: number;
     {
@@ -1191,10 +1214,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma55 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      _fma55 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = c4, _b: number = e3, _c: number = _fma55;
@@ -1206,10 +1229,10 @@ function t3OpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      outReal[((outIdx++ * outStride) | 0)] = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      outReal[((outIdx++ * outStride) | 0)] = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
   }
   /* Indicates to the caller the number of output
@@ -1247,8 +1270,8 @@ export function t3OpenAndFillInternal(
   const sp = T3Stream.of();
   const retCode = t3OpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInVFactor, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -1275,8 +1298,8 @@ export function t3OpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = t3OpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInVFactor, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -1412,7 +1435,7 @@ export function t3OpenAndFill(real: ArrayLike<number>, options?: T3Options): T3R
 /** @internal */
 export function t3StepTape(sp: T3Stream, _tape: Float64Array, _tapeBase: number, _tapeMask: number, inReal: number): number {
   t3StepImpl(sp, inReal);
-  sp.outRangeCount++;
+  sp.left--;
   return sp.cur_outReal;
 }
 

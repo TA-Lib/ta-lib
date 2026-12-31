@@ -12,6 +12,8 @@ import type { mcgd } from '../batch/mcgd.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live MCGD stream: one value per closed bar, bit-identical to {@link mcgd} over
  * the same series. Open it with {@link mcgdOpen} or {@link mcgdOpenAndFill}; there
@@ -27,10 +29,13 @@ export class McgdStream {
   period: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -45,7 +50,7 @@ export class McgdStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -56,10 +61,10 @@ export class McgdStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('MCGD advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -72,15 +77,21 @@ export class McgdStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('MCGD update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +mcgdUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('MCGD update', 'real');
+    const prevMD = this.prevMD;
+    const ratio = real / prevMD;
+    const term = ratio * ratio;
+    const tempMD = prevMD + (real - prevMD) / (this.period * (term * term));
+    if (Number.isFinite(tempMD)) {
+      this.prevMD = tempMD;
     }
-    mcgdStepImpl(this, real);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const cur_outReal = this.prevMD;
+    this.cur_outReal = cur_outReal;
+    this.left = (left - 1) | 0;
+    return cur_outReal;
   }
 
   /**
@@ -128,20 +139,31 @@ export class McgdStream {
     c.prevMD = this.prevMD;
     c.period = this.period;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function mcgdUpdateEvent(sp: McgdStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('MCGD update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('MCGD update', 'real');
+  }
+  mcgdStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function mcgdStepImpl(sp: McgdStream, inReal: number): void {
-  let tempMD = 0;
-  let tempReal = 0;
-  let ratio = 0;
-  tempReal = inReal;
-  ratio = tempReal / sp.prevMD;
-  tempMD = sp.prevMD + (tempReal - sp.prevMD) / (sp.period * (ratio * ratio * (ratio * ratio)));
-  if ((Number.isFinite(tempMD))) {
+  const prevMD = sp.prevMD;
+  const ratio = inReal / prevMD;
+  const term = ratio * ratio;
+  const tempMD = prevMD + (inReal - prevMD) / (sp.period * (term * term));
+  if (Number.isFinite(tempMD)) {
     sp.prevMD = tempMD;
   }
   sp.cur_outReal = sp.prevMD;
@@ -249,7 +271,8 @@ export function mcgdOpenAndFillInternal(
   const sp = McgdStream.of();
   const retCode = mcgdOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -275,7 +298,8 @@ export function mcgdOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = mcgdOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

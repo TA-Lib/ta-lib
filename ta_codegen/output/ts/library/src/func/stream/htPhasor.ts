@@ -13,6 +13,8 @@ import type { htPhasor } from '../batch/htPhasor.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live HT_PHASOR stream: one value per closed bar, bit-identical to
  * {@link htPhasor} over the same series. Open it with {@link htPhasorOpen} or
@@ -114,10 +116,13 @@ export class HtPhasorStream {
   cur_outInPhase: number = 0;
   /** @internal */
   cur_outQuadrature: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -132,7 +137,7 @@ export class HtPhasorStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -143,10 +148,10 @@ export class HtPhasorStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('HT_PHASOR advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -162,17 +167,12 @@ export class HtPhasorStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(real: number, out?: HtPhasorOut): HtPhasorOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('HT_PHASOR update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('HT_PHASOR update', 'HtPhasorOut');
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('HT_PHASOR update', 'real');
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
+      return htPhasorUpdateEvent(this, real, out);
     }
     htPhasorStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
     if (out === undefined) {
       out = new HtPhasorOut();
     }
@@ -328,8 +328,9 @@ export class HtPhasorStream {
     c.ring_trailingWMAIdx_inReal = this.ring_trailingWMAIdx_inReal.slice();
     c.cur_outInPhase = this.cur_outInPhase;
     c.cur_outQuadrature = this.cur_outQuadrature;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -347,292 +348,318 @@ export class HtPhasorOut {
   outQuadrature: number = NaN;
 }
 
+function htPhasorUpdateEvent(sp: HtPhasorStream, real: number, out?: HtPhasorOut): HtPhasorOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('HT_PHASOR update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('HT_PHASOR update', 'HtPhasorOut');
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('HT_PHASOR update', 'real');
+  }
+  htPhasorStepImpl(sp, real);
+  sp.left--;
+  if (out === undefined) {
+    out = new HtPhasorOut();
+  }
+  out.outInPhase = sp.cur_outInPhase;
+  out.outQuadrature = sp.cur_outQuadrature;
+  return out;
+}
+
 function htPhasorStepImpl(sp: HtPhasorStream, inReal: number): void {
-  let tempReal = 0;
-  let tempReal2 = 0;
-  let adjustedPrevPeriod = 0;
-  let smoothedValue = 0;
-  let hilbertTempReal = 0;
-  let detrender = 0;
-  let Q1 = 0;
-  let jI = 0;
-  let jQ = 0;
+  const _b: number = sp.period;
+  const _p = 0.075 * _b;
+  const _t = 134217729 * 0.075;
+  const _ah = _t - (_t - 0.075);
+  const _al = 0.075 - _ah;
+  const _t2 = 134217729 * _b;
+  const _bh = _t2 - (_t2 - _b);
+  const _bl = _b - _bh;
+  const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
+  const _th = 0.54 + _p;
+  const _z = _th - 0.54;
+  const _tl = 0.54 - (_th - _z) + (_p - _z);
+  const _v = _tl + _pl;
+  const _v2 = _v + _v;
+  const term = 2 ** -1000;
+  const _n = _p * _p > term;
+  const adjustedPrevPeriod = _n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || false || _b === 0 ? _th : +fmaSlow(0.075, _b, 0.54, _th, _tl, _pl);
+  const periodWMASub_ = sp.periodWMASub + inReal - sp.trailingWMAValue;
+  sp.periodWMASub = periodWMASub_;
+  const periodWMASum = sp.periodWMASum + inReal * 4.0;
+  const ring_trailingWMAIdx_inReal = sp.ring_trailingWMAIdx_inReal;
+  const trailingWMAValue = ring_trailingWMAIdx_inReal[sp.ringPos_trailingWMAIdx];
+  sp.trailingWMAValue = trailingWMAValue;
+  const smoothedValue = periodWMASum * 0.1;
+  sp.periodWMASum = periodWMASum - periodWMASub_;
+  const streamParity = sp.streamParity;
   let Q2 = 0;
   let I2 = 0;
-  let todayValue = 0;
-  let ringPosL_trailingWMAIdx = 0;
-  let ringCapL_trailingWMAIdx = 0;
-  {
-    const _a: number = 0.075, _b: number = sp.period, _c: number = 0.54;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    adjustedPrevPeriod = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  todayValue = inReal;
-  sp.periodWMASub += todayValue;
-  sp.periodWMASub -= sp.trailingWMAValue;
-  sp.periodWMASum += todayValue * 4.0;
-  sp.trailingWMAValue = sp.ring_trailingWMAIdx_inReal[sp.ringPos_trailingWMAIdx];
-  smoothedValue = sp.periodWMASum * 0.1;
-  sp.periodWMASum -= sp.periodWMASub;
-  if (sp.streamParity === 0) {
-    /* Do the Hilbert Transforms for even price bar */
-    hilbertTempReal = sp.a * smoothedValue;
-    detrender = -sp.detrender_Even[sp.hilbertIdx];
-    sp.detrender_Even[sp.hilbertIdx] = hilbertTempReal;
+  if (streamParity === 0) {
+    const a = sp.a;
+    let hilbertTempReal = a * smoothedValue;
+    const hilbertIdx = sp.hilbertIdx;
+    const detrender_Even = sp.detrender_Even;
+    let detrender = -detrender_Even[hilbertIdx];
+    detrender_Even[hilbertIdx] = hilbertTempReal;
     detrender += hilbertTempReal;
     detrender -= sp.prev_detrender_Even;
-    sp.prev_detrender_Even = sp.b * sp.prev_detrender_input_Even;
-    detrender += sp.prev_detrender_Even;
+    const b = sp.b;
+    const prev_detrender_Even = b * sp.prev_detrender_input_Even;
+    sp.prev_detrender_Even = prev_detrender_Even;
+    detrender += prev_detrender_Even;
     sp.prev_detrender_input_Even = smoothedValue;
     detrender *= adjustedPrevPeriod;
-    hilbertTempReal = sp.a * detrender;
-    Q1 = -sp.Q1_Even[sp.hilbertIdx];
-    sp.Q1_Even[sp.hilbertIdx] = hilbertTempReal;
+    hilbertTempReal = a * detrender;
+    const Q1_Even = sp.Q1_Even;
+    let Q1 = -Q1_Even[hilbertIdx];
+    Q1_Even[hilbertIdx] = hilbertTempReal;
     Q1 += hilbertTempReal;
     Q1 -= sp.prev_Q1_Even;
-    sp.prev_Q1_Even = sp.b * sp.prev_Q1_input_Even;
-    Q1 += sp.prev_Q1_Even;
+    const prev_Q1_Even = b * sp.prev_Q1_input_Even;
+    sp.prev_Q1_Even = prev_Q1_Even;
+    Q1 += prev_Q1_Even;
     sp.prev_Q1_input_Even = detrender;
     Q1 *= adjustedPrevPeriod;
     sp.cur_outQuadrature = Q1;
-    sp.cur_outInPhase = sp.I1ForEvenPrev3;
-    hilbertTempReal = sp.a * sp.I1ForEvenPrev3;
-    jI = -sp.jI_Even[sp.hilbertIdx];
-    sp.jI_Even[sp.hilbertIdx] = hilbertTempReal;
+    const I1ForEvenPrev3 = sp.I1ForEvenPrev3;
+    sp.cur_outInPhase = I1ForEvenPrev3;
+    hilbertTempReal = a * I1ForEvenPrev3;
+    const jI_Even = sp.jI_Even;
+    let jI = -jI_Even[hilbertIdx];
+    jI_Even[hilbertIdx] = hilbertTempReal;
     jI += hilbertTempReal;
     jI -= sp.prev_jI_Even;
-    sp.prev_jI_Even = sp.b * sp.prev_jI_input_Even;
-    jI += sp.prev_jI_Even;
-    sp.prev_jI_input_Even = sp.I1ForEvenPrev3;
+    const prev_jI_Even = b * sp.prev_jI_input_Even;
+    sp.prev_jI_Even = prev_jI_Even;
+    jI += prev_jI_Even;
+    sp.prev_jI_input_Even = I1ForEvenPrev3;
     jI *= adjustedPrevPeriod;
-    hilbertTempReal = sp.a * Q1;
-    jQ = -sp.jQ_Even[sp.hilbertIdx];
-    sp.jQ_Even[sp.hilbertIdx] = hilbertTempReal;
+    hilbertTempReal = a * Q1;
+    const jQ_Even = sp.jQ_Even;
+    let jQ = -jQ_Even[hilbertIdx];
+    jQ_Even[hilbertIdx] = hilbertTempReal;
     jQ += hilbertTempReal;
     jQ -= sp.prev_jQ_Even;
-    sp.prev_jQ_Even = sp.b * sp.prev_jQ_input_Even;
-    jQ += sp.prev_jQ_Even;
+    const prev_jQ_Even = b * sp.prev_jQ_input_Even;
+    sp.prev_jQ_Even = prev_jQ_Even;
+    jQ += prev_jQ_Even;
     sp.prev_jQ_input_Even = Q1;
     jQ *= adjustedPrevPeriod;
     if (++sp.hilbertIdx === 3) {
       sp.hilbertIdx = 0;
     }
-    {
-      const _a: number = 0.2, _b: number = Q1 + jI, _c: number = 0.8 * sp.prevQ2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      Q2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = 0.2, _b: number = sp.I1ForEvenPrev3 - jQ, _c: number = 0.8 * sp.prevI2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      I2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    /* The variable I1 is the detrender delayed for
-     * 3 price bars.
-     *
-     * Save the current detrender value for being
-     * used by the "odd" logic later.
-     */
+    const _b2: number = Q1 + jI;
+    const _c: number = 0.8 * sp.prevQ2;
+    const _p2 = 0.2 * _b2;
+    const _t3 = 134217729 * 0.2;
+    const _ah2 = _t3 - (_t3 - 0.2);
+    const _al2 = 0.2 - _ah2;
+    const _t4 = 134217729 * _b2;
+    const _bh2 = _t4 - (_t4 - _b2);
+    const _bl2 = _b2 - _bh2;
+    const _pl2 = _ah2 * _bh2 - _p2 + _ah2 * _bl2 + _al2 * _bh2 + _al2 * _bl2;
+    const _th2 = _c + _p2;
+    const _z2 = _th2 - _c;
+    const _tl2 = _c - (_th2 - _z2) + (_p2 - _z2);
+    const _v3 = _tl2 + _pl2;
+    const _v2_2 = _v3 + _v3;
+    const _n2 = _p2 * _p2 > term;
+    Q2 = _n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || false || _b2 === 0 ? _th2 : +fmaSlow(0.2, _b2, _c, _th2, _tl2, _pl2);
+    const _b3: number = I1ForEvenPrev3 - jQ;
+    const _c2: number = 0.8 * sp.prevI2;
+    const _p3 = 0.2 * _b3;
+    const _t5 = 134217729 * _b3;
+    const _bh3 = _t5 - (_t5 - _b3);
+    const _bl3 = _b3 - _bh3;
+    const _pl3 = _ah2 * _bh3 - _p3 + _ah2 * _bl3 + _al2 * _bh3 + _al2 * _bl3;
+    const _th3 = _c2 + _p3;
+    const _z3 = _th3 - _c2;
+    const _tl3 = _c2 - (_th3 - _z3) + (_p3 - _z3);
+    const _v4 = _tl3 + _pl3;
+    const _v2_3 = _v4 + _v4;
+    const _n3 = _p3 * _p3 > term;
+    I2 = _n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || false || _b3 === 0 ? _th3 : +fmaSlow(0.2, _b3, _c2, _th3, _tl3, _pl3);
     sp.I1ForOddPrev3 = sp.I1ForOddPrev2;
     sp.I1ForOddPrev2 = detrender;
   } else {
-    /* Do the Hilbert Transforms for odd price bar */
-    hilbertTempReal = sp.a * smoothedValue;
-    detrender = -sp.detrender_Odd[sp.hilbertIdx];
-    sp.detrender_Odd[sp.hilbertIdx] = hilbertTempReal;
+    const a2 = sp.a;
+    let hilbertTempReal = a2 * smoothedValue;
+    const hilbertIdx2 = sp.hilbertIdx;
+    const detrender_Odd = sp.detrender_Odd;
+    let detrender = -detrender_Odd[hilbertIdx2];
+    detrender_Odd[hilbertIdx2] = hilbertTempReal;
     detrender += hilbertTempReal;
     detrender -= sp.prev_detrender_Odd;
-    sp.prev_detrender_Odd = sp.b * sp.prev_detrender_input_Odd;
-    detrender += sp.prev_detrender_Odd;
+    const b2 = sp.b;
+    const prev_detrender_Odd = b2 * sp.prev_detrender_input_Odd;
+    sp.prev_detrender_Odd = prev_detrender_Odd;
+    detrender += prev_detrender_Odd;
     sp.prev_detrender_input_Odd = smoothedValue;
     detrender *= adjustedPrevPeriod;
-    hilbertTempReal = sp.a * detrender;
-    Q1 = -sp.Q1_Odd[sp.hilbertIdx];
-    sp.Q1_Odd[sp.hilbertIdx] = hilbertTempReal;
+    hilbertTempReal = a2 * detrender;
+    const Q1_Odd = sp.Q1_Odd;
+    let Q1 = -Q1_Odd[hilbertIdx2];
+    Q1_Odd[hilbertIdx2] = hilbertTempReal;
     Q1 += hilbertTempReal;
     Q1 -= sp.prev_Q1_Odd;
-    sp.prev_Q1_Odd = sp.b * sp.prev_Q1_input_Odd;
-    Q1 += sp.prev_Q1_Odd;
+    const prev_Q1_Odd = b2 * sp.prev_Q1_input_Odd;
+    sp.prev_Q1_Odd = prev_Q1_Odd;
+    Q1 += prev_Q1_Odd;
     sp.prev_Q1_input_Odd = detrender;
     Q1 *= adjustedPrevPeriod;
     sp.cur_outQuadrature = Q1;
-    sp.cur_outInPhase = sp.I1ForOddPrev3;
-    hilbertTempReal = sp.a * sp.I1ForOddPrev3;
-    jI = -sp.jI_Odd[sp.hilbertIdx];
-    sp.jI_Odd[sp.hilbertIdx] = hilbertTempReal;
+    const I1ForOddPrev3 = sp.I1ForOddPrev3;
+    sp.cur_outInPhase = I1ForOddPrev3;
+    hilbertTempReal = a2 * I1ForOddPrev3;
+    const jI_Odd = sp.jI_Odd;
+    let jI = -jI_Odd[hilbertIdx2];
+    jI_Odd[hilbertIdx2] = hilbertTempReal;
     jI += hilbertTempReal;
     jI -= sp.prev_jI_Odd;
-    sp.prev_jI_Odd = sp.b * sp.prev_jI_input_Odd;
-    jI += sp.prev_jI_Odd;
-    sp.prev_jI_input_Odd = sp.I1ForOddPrev3;
+    const prev_jI_Odd = b2 * sp.prev_jI_input_Odd;
+    sp.prev_jI_Odd = prev_jI_Odd;
+    jI += prev_jI_Odd;
+    sp.prev_jI_input_Odd = I1ForOddPrev3;
     jI *= adjustedPrevPeriod;
-    hilbertTempReal = sp.a * Q1;
-    jQ = -sp.jQ_Odd[sp.hilbertIdx];
-    sp.jQ_Odd[sp.hilbertIdx] = hilbertTempReal;
+    hilbertTempReal = a2 * Q1;
+    const jQ_Odd = sp.jQ_Odd;
+    let jQ = -jQ_Odd[hilbertIdx2];
+    jQ_Odd[hilbertIdx2] = hilbertTempReal;
     jQ += hilbertTempReal;
     jQ -= sp.prev_jQ_Odd;
-    sp.prev_jQ_Odd = sp.b * sp.prev_jQ_input_Odd;
-    jQ += sp.prev_jQ_Odd;
+    const prev_jQ_Odd = b2 * sp.prev_jQ_input_Odd;
+    sp.prev_jQ_Odd = prev_jQ_Odd;
+    jQ += prev_jQ_Odd;
     sp.prev_jQ_input_Odd = Q1;
     jQ *= adjustedPrevPeriod;
-    {
-      const _a: number = 0.2, _b: number = Q1 + jI, _c: number = 0.8 * sp.prevQ2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      Q2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = 0.2, _b: number = sp.I1ForOddPrev3 - jQ, _c: number = 0.8 * sp.prevI2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      I2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    /* The varaiable I1 is the detrender delayed for
-     * 3 price bars.
-     *
-     * Save the current detrender value for being
-     * used by the "even" logic later.
-     */
+    const _b4: number = Q1 + jI;
+    const _c3: number = 0.8 * sp.prevQ2;
+    const _p4 = 0.2 * _b4;
+    const _t6 = 134217729 * 0.2;
+    const _ah3 = _t6 - (_t6 - 0.2);
+    const _al3 = 0.2 - _ah3;
+    const _t7 = 134217729 * _b4;
+    const _bh4 = _t7 - (_t7 - _b4);
+    const _bl4 = _b4 - _bh4;
+    const _pl4 = _ah3 * _bh4 - _p4 + _ah3 * _bl4 + _al3 * _bh4 + _al3 * _bl4;
+    const _th4 = _c3 + _p4;
+    const _z4 = _th4 - _c3;
+    const _tl4 = _c3 - (_th4 - _z4) + (_p4 - _z4);
+    const _v5 = _tl4 + _pl4;
+    const _v2_4 = _v5 + _v5;
+    const _n4 = _p4 * _p4 > term;
+    Q2 = _n4 && _pl4 === 0 ? _th4 : _n4 && Math.abs(_th4 + _v2_4 - _th4 - _v2_4) > 0 ? _th4 + _v5 : (_n4 && _v5 === 0) || false || _b4 === 0 ? _th4 : +fmaSlow(0.2, _b4, _c3, _th4, _tl4, _pl4);
+    const _b5: number = I1ForOddPrev3 - jQ;
+    const _c4: number = 0.8 * sp.prevI2;
+    const _p5 = 0.2 * _b5;
+    const _t8 = 134217729 * _b5;
+    const _bh5 = _t8 - (_t8 - _b5);
+    const _bl5 = _b5 - _bh5;
+    const _pl5 = _ah3 * _bh5 - _p5 + _ah3 * _bl5 + _al3 * _bh5 + _al3 * _bl5;
+    const _th5 = _c4 + _p5;
+    const _z5 = _th5 - _c4;
+    const _tl5 = _c4 - (_th5 - _z5) + (_p5 - _z5);
+    const _v6 = _tl5 + _pl5;
+    const _v2_5 = _v6 + _v6;
+    const _n5 = _p5 * _p5 > term;
+    I2 = _n5 && _pl5 === 0 ? _th5 : _n5 && Math.abs(_th5 + _v2_5 - _th5 - _v2_5) > 0 ? _th5 + _v6 : (_n5 && _v6 === 0) || false || _b5 === 0 ? _th5 : +fmaSlow(0.2, _b5, _c4, _th5, _tl5, _pl5);
     sp.I1ForEvenPrev3 = sp.I1ForEvenPrev2;
     sp.I1ForEvenPrev2 = detrender;
   }
-  /* Adjust the period for next price bar */
-  let _fma5: number;
-  {
-    const _a: number = I2, _b: number = sp.prevI2, _c: number = Q2 * sp.prevQ2;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    _fma5 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = 0.8, _b: number = sp.Re, _c: number = 0.2 * _fma5;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.Re = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = 0.8, _b: number = sp.Im, _c: number = 0.2 * (I2 * sp.prevQ2 - Q2 * sp.prevI2);
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.Im = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
+  const _b6: number = sp.prevI2;
+  const _c5: number = Q2 * sp.prevQ2;
+  const _p6 = I2 * _b6;
+  const _t9 = 134217729 * I2;
+  const _ah4 = _t9 - (_t9 - I2);
+  const _al4 = I2 - _ah4;
+  const _t10 = 134217729 * _b6;
+  const _bh6 = _t10 - (_t10 - _b6);
+  const _bl6 = _b6 - _bh6;
+  const _pl6 = _ah4 * _bh6 - _p6 + _ah4 * _bl6 + _al4 * _bh6 + _al4 * _bl6;
+  const _th6 = _c5 + _p6;
+  const _z6 = _th6 - _c5;
+  const _tl6 = _c5 - (_th6 - _z6) + (_p6 - _z6);
+  const _v7 = _tl6 + _pl6;
+  const _v2_6 = _v7 + _v7;
+  const _n6 = _p6 * _p6 > term;
+  const _fma5 = _n6 && _pl6 === 0 ? _th6 : _n6 && Math.abs(_th6 + _v2_6 - _th6 - _v2_6) > 0 ? _th6 + _v7 : (_n6 && _v7 === 0) || I2 === 0 || _b6 === 0 ? _th6 : +fmaSlow(I2, _b6, _c5, _th6, _tl6, _pl6);
+  const _b7: number = sp.Re;
+  const _c6: number = 0.2 * _fma5;
+  const _p7 = 0.8 * _b7;
+  const _t11 = 134217729 * 0.8;
+  const _ah5 = _t11 - (_t11 - 0.8);
+  const _al5 = 0.8 - _ah5;
+  const _t12 = 134217729 * _b7;
+  const _bh7 = _t12 - (_t12 - _b7);
+  const _bl7 = _b7 - _bh7;
+  const _pl7 = _ah5 * _bh7 - _p7 + _ah5 * _bl7 + _al5 * _bh7 + _al5 * _bl7;
+  const _th7 = _c6 + _p7;
+  const _z7 = _th7 - _c6;
+  const _tl7 = _c6 - (_th7 - _z7) + (_p7 - _z7);
+  const _v8 = _tl7 + _pl7;
+  const _v2_7 = _v8 + _v8;
+  const _n7 = _p7 * _p7 > term;
+  const Re = _n7 && _pl7 === 0 ? _th7 : _n7 && Math.abs(_th7 + _v2_7 - _th7 - _v2_7) > 0 ? _th7 + _v8 : (_n7 && _v8 === 0) || false || _b7 === 0 ? _th7 : +fmaSlow(0.8, _b7, _c6, _th7, _tl7, _pl7);
+  sp.Re = Re;
+  const _b8: number = sp.Im;
+  const _c7: number = 0.2 * (I2 * sp.prevQ2 - Q2 * _b6);
+  const _p8 = 0.8 * _b8;
+  const _t13 = 134217729 * _b8;
+  const _bh8 = _t13 - (_t13 - _b8);
+  const _bl8 = _b8 - _bh8;
+  const _pl8 = _ah5 * _bh8 - _p8 + _ah5 * _bl8 + _al5 * _bh8 + _al5 * _bl8;
+  const _th8 = _c7 + _p8;
+  const _z8 = _th8 - _c7;
+  const _tl8 = _c7 - (_th8 - _z8) + (_p8 - _z8);
+  const _v9 = _tl8 + _pl8;
+  const _v2_8 = _v9 + _v9;
+  const _n8 = _p8 * _p8 > term;
+  const Im = _n8 && _pl8 === 0 ? _th8 : _n8 && Math.abs(_th8 + _v2_8 - _th8 - _v2_8) > 0 ? _th8 + _v9 : (_n8 && _v9 === 0) || false || _b8 === 0 ? _th8 : +fmaSlow(0.8, _b8, _c7, _th8, _tl8, _pl8);
+  sp.Im = Im;
   sp.prevQ2 = Q2;
   sp.prevI2 = I2;
-  tempReal = sp.period;
-  if (sp.Im !== 0.0 && sp.Re !== 0.0) {
-    sp.period = 360.0 / (Math.atan(sp.Im / sp.Re) * sp.rad2Deg);
+  if (Im !== 0.0 && Re !== 0.0) {
+    sp.period = 360.0 / (Math.atan(Im / Re) * sp.rad2Deg);
   }
-  tempReal2 = 1.5 * tempReal;
+  const tempReal2 = 1.5 * _b;
   if (sp.period > tempReal2) {
     sp.period = tempReal2;
   }
-  tempReal2 = 0.67 * tempReal;
-  if (sp.period < tempReal2) {
-    sp.period = tempReal2;
+  const tempReal2_2 = 0.67 * _b;
+  if (sp.period < tempReal2_2) {
+    sp.period = tempReal2_2;
   }
   if (sp.period < 6) {
     sp.period = 6;
   } else if (sp.period > 50) {
     sp.period = 50;
   }
-  {
-    const _a: number = 0.2, _b: number = sp.period, _c: number = 0.8 * tempReal;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.period = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  /* Ooof... let's do the next price bar now! */
-  ringCapL_trailingWMAIdx = sp.ringCap_trailingWMAIdx;
-  ringPosL_trailingWMAIdx = sp.ringPos_trailingWMAIdx;
-  sp.ring_trailingWMAIdx_inReal[ringPosL_trailingWMAIdx] = inReal;
-  ringPosL_trailingWMAIdx = ringPosL_trailingWMAIdx + 1;
-  ringPosL_trailingWMAIdx = ringPosL_trailingWMAIdx & (ringPosL_trailingWMAIdx - ringCapL_trailingWMAIdx >> 31);
-  sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx;
-  sp.streamParity = 1 - sp.streamParity;
+  const _b9: number = sp.period;
+  const _c8: number = 0.8 * _b;
+  const _p9 = 0.2 * _b9;
+  const _t14 = 134217729 * 0.2;
+  const _ah6 = _t14 - (_t14 - 0.2);
+  const _al6 = 0.2 - _ah6;
+  const _t15 = 134217729 * _b9;
+  const _bh9 = _t15 - (_t15 - _b9);
+  const _bl9 = _b9 - _bh9;
+  const _pl9 = _ah6 * _bh9 - _p9 + _ah6 * _bl9 + _al6 * _bh9 + _al6 * _bl9;
+  const _th9 = _c8 + _p9;
+  const _z9 = _th9 - _c8;
+  const _tl9 = _c8 - (_th9 - _z9) + (_p9 - _z9);
+  const _v10 = _tl9 + _pl9;
+  const _v2_9 = _v10 + _v10;
+  const _n9 = _p9 * _p9 > term;
+  const period_ = _n9 && _pl9 === 0 ? _th9 : _n9 && Math.abs(_th9 + _v2_9 - _th9 - _v2_9) > 0 ? _th9 + _v10 : (_n9 && _v10 === 0) || false || _b9 === 0 ? _th9 : +fmaSlow(0.2, _b9, _c8, _th9, _tl9, _pl9);
+  sp.period = period_;
+  const ringPosL_trailingWMAIdx = sp.ringPos_trailingWMAIdx;
+  ring_trailingWMAIdx_inReal[ringPosL_trailingWMAIdx] = inReal;
+  const ringPosL_trailingWMAIdx2 = ringPosL_trailingWMAIdx + 1;
+  sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx2 & ((ringPosL_trailingWMAIdx2 - sp.ringCap_trailingWMAIdx) >> 31);
+  sp.streamParity = 1 - streamParity;
 }
 
 function htPhasorOpenImpl(
@@ -850,10 +877,10 @@ function htPhasorOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      adjustedPrevPeriod = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      adjustedPrevPeriod = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     todayValue = inReal[today];
     periodWMASub += todayValue;
@@ -917,10 +944,10 @@ function htPhasorOpenImpl(
         const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
         const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
         const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        Q2 = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        const _n = _p * _p > 2 ** -1000;
+        Q2 = _n && _pl === 0 ? _th
+          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
       {
         const _a: number = 0.2, _b: number = I1ForEvenPrev3 - jQ, _c: number = 0.8 * prevI2;
@@ -932,10 +959,10 @@ function htPhasorOpenImpl(
         const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
         const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
         const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        I2 = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        const _n = _p * _p > 2 ** -1000;
+        I2 = _n && _pl === 0 ? _th
+          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
       /* The variable I1 is the detrender delayed for
        * 3 price bars.
@@ -997,10 +1024,10 @@ function htPhasorOpenImpl(
         const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
         const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
         const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        Q2 = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        const _n = _p * _p > 2 ** -1000;
+        Q2 = _n && _pl === 0 ? _th
+          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
       {
         const _a: number = 0.2, _b: number = I1ForOddPrev3 - jQ, _c: number = 0.8 * prevI2;
@@ -1012,10 +1039,10 @@ function htPhasorOpenImpl(
         const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
         const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
         const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        I2 = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        const _n = _p * _p > 2 ** -1000;
+        I2 = _n && _pl === 0 ? _th
+          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
       /* The varaiable I1 is the detrender delayed for
        * 3 price bars.
@@ -1038,10 +1065,10 @@ function htPhasorOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma14 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      _fma14 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = 0.8, _b: number = Re, _c: number = 0.2 * _fma14;
@@ -1053,10 +1080,10 @@ function htPhasorOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      Re = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      Re = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = 0.8, _b: number = Im, _c: number = 0.2 * (I2 * prevQ2 - Q2 * prevI2);
@@ -1068,10 +1095,10 @@ function htPhasorOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      Im = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      Im = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     prevQ2 = Q2;
     prevI2 = I2;
@@ -1102,10 +1129,10 @@ function htPhasorOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      period = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      period = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     /* Ooof... let's do the next price bar now! */
     today += 1;
@@ -1181,7 +1208,8 @@ export function htPhasorOpenAndFillInternal(
   const sp = HtPhasorStream.of();
   const retCode = htPhasorOpenImpl(sp, core, inReal, startIdx, outBegIdx, outNBElement, outInPhase, outQuadrature, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -1204,7 +1232,8 @@ export function htPhasorOpenInternal(
   const sink_outQuadrature = new Float64Array(1);
   const retCode = htPhasorOpenImpl(sp, core, inReal, startIdx, outBegIdx, outNBElement, sink_outInPhase, sink_outQuadrature, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

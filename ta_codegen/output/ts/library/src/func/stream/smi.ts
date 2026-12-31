@@ -17,6 +17,8 @@ import type { smi } from '../batch/smi.ts';
 
 /* Using smi_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
+const finite = Number.isFinite;
+
 /**
  * A live SMI stream: one value per closed bar, bit-identical to {@link smi} over
  * the same series. Open it with {@link smiOpen} or {@link smiOpenAndFill}; there
@@ -72,10 +74,13 @@ export class SmiStream {
   cur_outSMI: number = 0;
   /** @internal */
   cur_outSMISignal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -90,7 +95,7 @@ export class SmiStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -101,10 +106,10 @@ export class SmiStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('SMI advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -122,17 +127,12 @@ export class SmiStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number, out?: SmiOut): SmiOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('SMI update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('SMI update', 'SmiOut');
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('SMI update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(high) || !finite(low) || !finite(close)) {
+      return smiUpdateEvent(this, high, low, close, out);
     }
     smiStepImpl(this, high, low, close);
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
     if (out === undefined) {
       out = new SmiOut();
     }
@@ -231,9 +231,8 @@ export class SmiStream {
     const _tl = _c - (_th - _z) + (_p - _z);
     const _v = _tl + _pl;
     const _v2 = _v + _v;
-    const term3 = 2 ** 1000;
-    const term4 = _a * _a;
-    const _w = term4 + emaSlowNum * emaSlowNum + _c * _c < term3 && _p * _p > 2 ** -1000;
+    const term3 = 2 ** -1000;
+    const _n = _p * _p > term3;
     const _c2: number = kSlow * (highest - lowest);
     const _p2 = _a * emaSlowDen;
     const _t3 = 134217729 * emaSlowDen;
@@ -245,10 +244,10 @@ export class SmiStream {
     const _tl2 = _c2 - (_th2 - _z2) + (_p2 - _z2);
     const _v3 = _tl2 + _pl2;
     const _v2_2 = _v3 + _v3;
-    const _w2 = term4 + emaSlowDen * emaSlowDen + _c2 * _c2 < term3 && _p2 * _p2 > 2 ** -1000;
+    const _n2 = _p2 * _p2 > term3;
     const _a2: number = sp.betaFast;
     const kFast = sp.kFast;
-    const _c3: number = kFast * (_w && (_pl === 0 || _v === 0) ? _th : _w && _v2 !== _th + _v2 - _th ? _th + _v : _a === 0 || emaSlowNum === 0 ? _p + _c : fmaSlow(_a, emaSlowNum, _c, _th, _tl, _pl));
+    const _c3: number = kFast * (_n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || _a === 0 || emaSlowNum === 0 ? _th : +fmaSlow(_a, emaSlowNum, _c, _th, _tl, _pl));
     const _p3 = _a2 * emaFastNum;
     const _t4 = 134217729 * _a2;
     const _ah2 = _t4 - (_t4 - _a2);
@@ -262,9 +261,8 @@ export class SmiStream {
     const _tl3 = _c3 - (_th3 - _z3) + (_p3 - _z3);
     const _v4 = _tl3 + _pl3;
     const _v2_3 = _v4 + _v4;
-    const term5 = _a2 * _a2;
-    const _w3 = term5 + emaFastNum * emaFastNum + _c3 * _c3 < term3 && _p3 * _p3 > 2 ** -1000;
-    const _c4: number = kFast * (_w2 && (_pl2 === 0 || _v3 === 0) ? _th2 : _w2 && _v2_2 !== _th2 + _v2_2 - _th2 ? _th2 + _v3 : _a === 0 || emaSlowDen === 0 ? _p2 + _c2 : fmaSlow(_a, emaSlowDen, _c2, _th2, _tl2, _pl2));
+    const _n3 = _p3 * _p3 > term3;
+    const _c4: number = kFast * (_n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a === 0 || emaSlowDen === 0 ? _th2 : +fmaSlow(_a, emaSlowDen, _c2, _th2, _tl2, _pl2));
     const _p4 = _a2 * emaFastDen;
     const _t6 = 134217729 * emaFastDen;
     const _bh4 = _t6 - (_t6 - emaFastDen);
@@ -275,11 +273,11 @@ export class SmiStream {
     const _tl4 = _c4 - (_th4 - _z4) + (_p4 - _z4);
     const _v5 = _tl4 + _pl4;
     const _v2_4 = _v5 + _v5;
-    const _w4 = term5 + emaFastDen * emaFastDen + _c4 * _c4 < term3 && _p4 * _p4 > 2 ** -1000;
-    const halfDen = 0.5 * (_w4 && (_pl4 === 0 || _v5 === 0) ? _th4 : _w4 && _v2_4 !== _th4 + _v2_4 - _th4 ? _th4 + _v5 : _a2 === 0 || emaFastDen === 0 ? _p4 + _c4 : fmaSlow(_a2, emaFastDen, _c4, _th4, _tl4, _pl4));
+    const _n4 = _p4 * _p4 > term3;
+    const halfDen = 0.5 * (_n4 && _pl4 === 0 ? _th4 : _n4 && Math.abs(_th4 + _v2_4 - _th4 - _v2_4) > 0 ? _th4 + _v5 : (_n4 && _v5 === 0) || _a2 === 0 || emaFastDen === 0 ? _th4 : +fmaSlow(_a2, emaFastDen, _c4, _th4, _tl4, _pl4));
     let smiValue = 0;
     if (halfDen >= 2.2250738585072014e-308) {
-      smiValue = 100.0 * (_w3 && (_pl3 === 0 || _v4 === 0) ? _th3 : _w3 && _v2_3 !== _th3 + _v2_3 - _th3 ? _th3 + _v4 : _a2 === 0 || emaFastNum === 0 ? _p3 + _c3 : fmaSlow(_a2, emaFastNum, _c3, _th3, _tl3, _pl3)) / halfDen;
+      smiValue = 100.0 * (_n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || _a2 === 0 || emaFastNum === 0 ? _th3 : +fmaSlow(_a2, emaFastNum, _c3, _th3, _tl3, _pl3)) / halfDen;
     }
     const _a3: number = sp.betaSignal;
     const _c5: number = sp.kSignal * smiValue;
@@ -296,8 +294,8 @@ export class SmiStream {
     const _tl5 = _c5 - (_th5 - _z5) + (_p5 - _z5);
     const _v6 = _tl5 + _pl5;
     const _v2_5 = _v6 + _v6;
-    const _w5 = _a3 * _a3 + prevSignal * prevSignal + _c5 * _c5 < term3 && _p5 * _p5 > 2 ** -1000;
-    const prevSignal2 = _w5 && (_pl5 === 0 || _v6 === 0) ? _th5 : _w5 && _v2_5 !== _th5 + _v2_5 - _th5 ? _th5 + _v6 : _a3 === 0 || prevSignal === 0 ? _p5 + _c5 : fmaSlow(_a3, prevSignal, _c5, _th5, _tl5, _pl5);
+    const _n5 = _p5 * _p5 > term3;
+    const prevSignal2 = _n5 && _pl5 === 0 ? _th5 : _n5 && Math.abs(_th5 + _v2_5 - _th5 - _v2_5) > 0 ? _th5 + _v6 : (_n5 && _v6 === 0) || _a3 === 0 || prevSignal === 0 ? _th5 : +fmaSlow(_a3, prevSignal, _c5, _th5, _tl5, _pl5);
     if (out === undefined) {
       out = new SmiOut();
     }
@@ -358,8 +356,9 @@ export class SmiStream {
     c.x_inLow = this.x_inLow.slice();
     c.cur_outSMI = this.cur_outSMI;
     c.cur_outSMISignal = this.cur_outSMISignal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -377,143 +376,169 @@ export class SmiOut {
   outSmiSignal: number = NaN;
 }
 
+function smiUpdateEvent(sp: SmiStream, high: number, low: number, close: number, out?: SmiOut): SmiOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('SMI update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('SMI update', 'SmiOut');
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('SMI update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  smiStepImpl(sp, high, low, close);
+  sp.left--;
+  if (out === undefined) {
+    out = new SmiOut();
+  }
+  out.outSmi = sp.cur_outSMI;
+  out.outSmiSignal = sp.cur_outSMISignal;
+  return out;
+}
+
 function smiStepImpl(sp: SmiStream, inHigh: number, inLow: number, inClose: number): void {
-  let tmp = 0;
-  let num = 0;
-  let den = 0;
-  let halfDen = 0;
-  let smiValue = 0;
-  sp.x_inHigh[sp.today & sp.xMask] = inHigh;
-  sp.x_inLow[sp.today & sp.xMask] = inLow;
-  /* Set the lowest low */
-  tmp = inLow;
-  if (sp.lowestIdx < sp.trailingIdx) {
-    sp.lowestIdx = sp.trailingIdx;
-    sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
-    sp.i = sp.lowestIdx;
-    while (++sp.i <= sp.today) {
-      tmp = sp.x_inLow[sp.i & sp.xMask];
+  const today = sp.today;
+  const x_inHigh = sp.x_inHigh;
+  const xMask = sp.xMask;
+  const term = today & xMask;
+  x_inHigh[term] = inHigh;
+  const x_inLow = sp.x_inLow;
+  x_inLow[term] = inLow;
+  const trailingIdx = sp.trailingIdx;
+  if (sp.lowestIdx < trailingIdx) {
+    sp.lowestIdx = trailingIdx;
+    const lowest = x_inLow[trailingIdx & xMask];
+    sp.lowest = lowest;
+    sp.i = trailingIdx;
+    while (++sp.i <= today) {
+      const i = sp.i;
+      const tmp = x_inLow[i & xMask];
       if (tmp < sp.lowest) {
-        sp.lowestIdx = sp.i;
+        sp.lowestIdx = i;
         sp.lowest = tmp;
       }
     }
-  } else if (tmp <= sp.lowest) {
-    sp.lowestIdx = sp.today;
-    sp.lowest = tmp;
+  } else if (inLow <= sp.lowest) {
+    sp.lowestIdx = today;
+    sp.lowest = inLow;
   }
-  /* Set the highest high */
-  tmp = inHigh;
-  if (sp.highestIdx < sp.trailingIdx) {
-    sp.highestIdx = sp.trailingIdx;
-    sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
-    sp.i = sp.highestIdx;
-    while (++sp.i <= sp.today) {
-      tmp = sp.x_inHigh[sp.i & sp.xMask];
-      if (tmp > sp.highest) {
-        sp.highestIdx = sp.i;
-        sp.highest = tmp;
+  if (sp.highestIdx < trailingIdx) {
+    sp.highestIdx = trailingIdx;
+    const highest = x_inHigh[trailingIdx & xMask];
+    sp.highest = highest;
+    sp.i = trailingIdx;
+    while (++sp.i <= today) {
+      const i2 = sp.i;
+      const tmp2 = x_inHigh[i2 & xMask];
+      if (tmp2 > sp.highest) {
+        sp.highestIdx = i2;
+        sp.highest = tmp2;
       }
     }
-  } else if (tmp >= sp.highest) {
-    sp.highestIdx = sp.today;
-    sp.highest = tmp;
+  } else if (inHigh >= sp.highest) {
+    sp.highestIdx = today;
+    sp.highest = inHigh;
   }
-  den = sp.highest - sp.lowest;
-  num = inClose - (sp.highest + sp.lowest) * 0.5;
-  {
-    const _a: number = sp.betaSlow, _b: number = sp.emaSlowNum, _c: number = sp.kSlow * num;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.emaSlowNum = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.betaSlow, _b: number = sp.emaSlowDen, _c: number = sp.kSlow * den;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.emaSlowDen = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.betaFast, _b: number = sp.emaFastNum, _c: number = sp.kFast * sp.emaSlowNum;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.emaFastNum = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.betaFast, _b: number = sp.emaFastDen, _c: number = sp.kFast * sp.emaSlowDen;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.emaFastDen = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  /* A denominator of zero means every range that reached it was zero, and
-   * so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
-   * (#112) convention. The test is against the smallest normal double, not
-   * a band: the range carries the quote unit, and TA_IS_ZERO zeroes the
-   * oscillator for any instrument quoted below it (issue #253). Not
-   * against 0 either: in a flat run both EMAs only decay, and on their
-   * subnormal floor the quotient is rounding noise, up to +/-200.
-   */
-  halfDen = 0.5 * sp.emaFastDen;
+  const _a: number = sp.betaSlow;
+  const _b: number = sp.emaSlowNum;
+  const highest2 = sp.highest;
+  const kSlow = sp.kSlow;
+  const _c: number = kSlow * (inClose - (highest2 + sp.lowest) * 0.5);
+  const _p = _a * _b;
+  const _t = 134217729 * _a;
+  const _ah = _t - (_t - _a);
+  const _al = _a - _ah;
+  const _t2 = 134217729 * _b;
+  const _bh = _t2 - (_t2 - _b);
+  const _bl = _b - _bh;
+  const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
+  const _th = _c + _p;
+  const _z = _th - _c;
+  const _tl = _c - (_th - _z) + (_p - _z);
+  const _v = _tl + _pl;
+  const _v2 = _v + _v;
+  const term2 = 2 ** -1000;
+  const _n = _p * _p > term2;
+  const emaSlowNum = _n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
+  sp.emaSlowNum = emaSlowNum;
+  const _b2: number = sp.emaSlowDen;
+  const _c2: number = kSlow * (highest2 - sp.lowest);
+  const _p2 = _a * _b2;
+  const _t3 = 134217729 * _b2;
+  const _bh2 = _t3 - (_t3 - _b2);
+  const _bl2 = _b2 - _bh2;
+  const _pl2 = _ah * _bh2 - _p2 + _ah * _bl2 + _al * _bh2 + _al * _bl2;
+  const _th2 = _c2 + _p2;
+  const _z2 = _th2 - _c2;
+  const _tl2 = _c2 - (_th2 - _z2) + (_p2 - _z2);
+  const _v3 = _tl2 + _pl2;
+  const _v2_2 = _v3 + _v3;
+  const _n2 = _p2 * _p2 > term2;
+  const emaSlowDen = _n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a === 0 || _b2 === 0 ? _th2 : +fmaSlow(_a, _b2, _c2, _th2, _tl2, _pl2);
+  sp.emaSlowDen = emaSlowDen;
+  const _a2: number = sp.betaFast;
+  const _b3: number = sp.emaFastNum;
+  const kFast = sp.kFast;
+  const _c3: number = kFast * emaSlowNum;
+  const _p3 = _a2 * _b3;
+  const _t4 = 134217729 * _a2;
+  const _ah2 = _t4 - (_t4 - _a2);
+  const _al2 = _a2 - _ah2;
+  const _t5 = 134217729 * _b3;
+  const _bh3 = _t5 - (_t5 - _b3);
+  const _bl3 = _b3 - _bh3;
+  const _pl3 = _ah2 * _bh3 - _p3 + _ah2 * _bl3 + _al2 * _bh3 + _al2 * _bl3;
+  const _th3 = _c3 + _p3;
+  const _z3 = _th3 - _c3;
+  const _tl3 = _c3 - (_th3 - _z3) + (_p3 - _z3);
+  const _v4 = _tl3 + _pl3;
+  const _v2_3 = _v4 + _v4;
+  const _n3 = _p3 * _p3 > term2;
+  const emaFastNum = _n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || _a2 === 0 || _b3 === 0 ? _th3 : +fmaSlow(_a2, _b3, _c3, _th3, _tl3, _pl3);
+  sp.emaFastNum = emaFastNum;
+  const _b4: number = sp.emaFastDen;
+  const _c4: number = kFast * emaSlowDen;
+  const _p4 = _a2 * _b4;
+  const _t6 = 134217729 * _b4;
+  const _bh4 = _t6 - (_t6 - _b4);
+  const _bl4 = _b4 - _bh4;
+  const _pl4 = _ah2 * _bh4 - _p4 + _ah2 * _bl4 + _al2 * _bh4 + _al2 * _bl4;
+  const _th4 = _c4 + _p4;
+  const _z4 = _th4 - _c4;
+  const _tl4 = _c4 - (_th4 - _z4) + (_p4 - _z4);
+  const _v5 = _tl4 + _pl4;
+  const _v2_4 = _v5 + _v5;
+  const _n4 = _p4 * _p4 > term2;
+  const emaFastDen = _n4 && _pl4 === 0 ? _th4 : _n4 && Math.abs(_th4 + _v2_4 - _th4 - _v2_4) > 0 ? _th4 + _v5 : (_n4 && _v5 === 0) || _a2 === 0 || _b4 === 0 ? _th4 : +fmaSlow(_a2, _b4, _c4, _th4, _tl4, _pl4);
+  sp.emaFastDen = emaFastDen;
+  const halfDen = 0.5 * emaFastDen;
+  let smiValue = 0;
   if (halfDen >= 2.2250738585072014e-308) {
-    smiValue = 100.0 * sp.emaFastNum / halfDen;
-  } else {
-    smiValue = 0.0;
+    smiValue = 100.0 * emaFastNum / halfDen;
   }
-  {
-    const _a: number = sp.betaSignal, _b: number = sp.prevSignal, _c: number = sp.kSignal * smiValue;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.prevSignal = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
+  const _a3: number = sp.betaSignal;
+  const _b5: number = sp.prevSignal;
+  const _c5: number = sp.kSignal * smiValue;
+  const _p5 = _a3 * _b5;
+  const _t7 = 134217729 * _a3;
+  const _ah3 = _t7 - (_t7 - _a3);
+  const _al3 = _a3 - _ah3;
+  const _t8 = 134217729 * _b5;
+  const _bh5 = _t8 - (_t8 - _b5);
+  const _bl5 = _b5 - _bh5;
+  const _pl5 = _ah3 * _bh5 - _p5 + _ah3 * _bl5 + _al3 * _bh5 + _al3 * _bl5;
+  const _th5 = _c5 + _p5;
+  const _z5 = _th5 - _c5;
+  const _tl5 = _c5 - (_th5 - _z5) + (_p5 - _z5);
+  const _v6 = _tl5 + _pl5;
+  const _v2_5 = _v6 + _v6;
+  const _n5 = _p5 * _p5 > term2;
+  const prevSignal = _n5 && _pl5 === 0 ? _th5 : _n5 && Math.abs(_th5 + _v2_5 - _th5 - _v2_5) > 0 ? _th5 + _v6 : (_n5 && _v6 === 0) || _a3 === 0 || _b5 === 0 ? _th5 : +fmaSlow(_a3, _b5, _c5, _th5, _tl5, _pl5);
+  sp.prevSignal = prevSignal;
   sp.cur_outSMI = smiValue;
-  sp.cur_outSMISignal = sp.prevSignal;
-  sp.trailingIdx = sp.trailingIdx + 1;
-  sp.today = sp.today + 1;
+  sp.cur_outSMISignal = prevSignal;
+  sp.trailingIdx = trailingIdx + 1;
+  sp.today = today + 1;
 }
 
 function smiOpenImpl(
@@ -720,10 +745,10 @@ function smiOpenImpl(
           const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
           const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
           const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          emaSlowNum = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+          const _n = _p * _p > 2 ** -1000;
+          emaSlowNum = _n && _pl === 0 ? _th
+            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
         }
         {
           const _a: number = betaSlow, _b: number = emaSlowDen, _c: number = kSlow * den;
@@ -735,10 +760,10 @@ function smiOpenImpl(
           const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
           const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
           const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          emaSlowDen = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+          const _n = _p * _p > 2 ** -1000;
+          emaSlowDen = _n && _pl === 0 ? _th
+            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
         }
       }
       if (nBar >= startIdx - lookbackTotal + lookbackSlow) {
@@ -756,10 +781,10 @@ function smiOpenImpl(
             const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
             const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
             const _v = _tl + _pl, _v2 = _v + _v;
-            const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-            emaFastNum = _w && (_pl === 0 || _v === 0) ? _th
-              : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-              : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+            const _n = _p * _p > 2 ** -1000;
+            emaFastNum = _n && _pl === 0 ? _th
+              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
           }
           {
             const _a: number = betaFast, _b: number = emaFastDen, _c: number = kFast * emaSlowDen;
@@ -771,10 +796,10 @@ function smiOpenImpl(
             const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
             const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
             const _v = _tl + _pl, _v2 = _v + _v;
-            const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-            emaFastDen = _w && (_pl === 0 || _v === 0) ? _th
-              : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-              : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+            const _n = _p * _p > 2 ** -1000;
+            emaFastDen = _n && _pl === 0 ? _th
+              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
           }
         }
       }
@@ -798,10 +823,10 @@ function smiOpenImpl(
             const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
             const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
             const _v = _tl + _pl, _v2 = _v + _v;
-            const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-            prevSignal = _w && (_pl === 0 || _v === 0) ? _th
-              : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-              : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+            const _n = _p * _p > 2 ** -1000;
+            prevSignal = _n && _pl === 0 ? _th
+              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
           }
         }
       }
@@ -873,10 +898,10 @@ function smiOpenImpl(
           const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
           const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
           const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          emaSlowNum = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+          const _n = _p * _p > 2 ** -1000;
+          emaSlowNum = _n && _pl === 0 ? _th
+            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
         }
         {
           const _a: number = betaSlow, _b: number = emaSlowDen, _c: number = kSlow * den;
@@ -888,10 +913,10 @@ function smiOpenImpl(
           const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
           const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
           const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          emaSlowDen = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+          const _n = _p * _p > 2 ** -1000;
+          emaSlowDen = _n && _pl === 0 ? _th
+            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
         }
       }
       /* Stage 2: the fast EMA, over what stage 1 publishes.
@@ -926,10 +951,10 @@ function smiOpenImpl(
             const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
             const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
             const _v = _tl + _pl, _v2 = _v + _v;
-            const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-            emaFastNum = _w && (_pl === 0 || _v === 0) ? _th
-              : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-              : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+            const _n = _p * _p > 2 ** -1000;
+            emaFastNum = _n && _pl === 0 ? _th
+              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
           }
           {
             const _a: number = betaFast, _b: number = emaFastDen, _c: number = kFast * emaSlowDen;
@@ -941,10 +966,10 @@ function smiOpenImpl(
             const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
             const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
             const _v = _tl + _pl, _v2 = _v + _v;
-            const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-            emaFastDen = _w && (_pl === 0 || _v === 0) ? _th
-              : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-              : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+            const _n = _p * _p > 2 ** -1000;
+            emaFastDen = _n && _pl === 0 ? _th
+              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
           }
         }
       }
@@ -973,10 +998,10 @@ function smiOpenImpl(
             const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
             const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
             const _v = _tl + _pl, _v2 = _v + _v;
-            const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-            prevSignal = _w && (_pl === 0 || _v === 0) ? _th
-              : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-              : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+            const _n = _p * _p > 2 ** -1000;
+            prevSignal = _n && _pl === 0 ? _th
+              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
           }
         }
       }
@@ -1036,10 +1061,10 @@ function smiOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      emaSlowNum = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      emaSlowNum = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = betaSlow, _b: number = emaSlowDen, _c: number = kSlow * den;
@@ -1051,10 +1076,10 @@ function smiOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      emaSlowDen = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      emaSlowDen = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = betaFast, _b: number = emaFastNum, _c: number = kFast * emaSlowNum;
@@ -1066,10 +1091,10 @@ function smiOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      emaFastNum = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      emaFastNum = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = betaFast, _b: number = emaFastDen, _c: number = kFast * emaSlowDen;
@@ -1081,10 +1106,10 @@ function smiOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      emaFastDen = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      emaFastDen = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     /* A denominator of zero means every range that reached it was zero, and
      * so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
@@ -1110,10 +1135,10 @@ function smiOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevSignal = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      prevSignal = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     outSMI[((outIdx * outStride) | 0)] = smiValue;
     outSMISignal[((outIdx * outStride) | 0)] = prevSignal;
@@ -1181,7 +1206,8 @@ export function smiOpenAndFillInternal(
   const sp = SmiStream.of();
   const retCode = smiOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outSMI, outSMISignal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -1213,7 +1239,8 @@ export function smiOpenInternal(
   const sink_outSMISignal = new Float64Array(1);
   const retCode = smiOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, sink_outSMI, sink_outSMISignal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

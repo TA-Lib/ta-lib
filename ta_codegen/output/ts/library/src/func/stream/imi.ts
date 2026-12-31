@@ -12,6 +12,8 @@ import type { imi } from '../batch/imi.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live IMI stream: one value per closed bar, bit-identical to {@link imi} over
  * the same series. Open it with {@link imiOpen} or {@link imiOpenAndFill}; there
@@ -33,10 +35,13 @@ export class ImiStream {
   win_i_inClose: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -51,7 +56,7 @@ export class ImiStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -62,10 +67,10 @@ export class ImiStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('IMI advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -79,14 +84,12 @@ export class ImiStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('IMI update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(open) || !Number.isFinite(close)) {
-      throw nonFiniteBar('IMI update', !Number.isFinite(open) ? 'open' : 'close');
+    const left = this.left;
+    if (left <= 0 || !finite(open) || !finite(close)) {
+      return +imiUpdateEvent(this, open, close);
     }
     imiStepImpl(this, open, close);
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
     return this.cur_outReal;
   }
 
@@ -157,41 +160,49 @@ export class ImiStream {
     c.win_i_inOpen = this.win_i_inOpen.slice();
     c.win_i_inClose = this.win_i_inClose.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function imiUpdateEvent(sp: ImiStream, open: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('IMI update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(open) || !Number.isFinite(close)) {
+    throw nonFiniteBar('IMI update', !Number.isFinite(open) ? 'open' : 'close');
+  }
+  imiStepImpl(sp, open, close);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function imiStepImpl(sp: ImiStream, inOpen: number, inClose: number): void {
-  let upsum = 0;
-  let downsum = 0;
+  const winPos_i = sp.winPos_i;
+  const term = winPos_i + sp.winCap_i;
+  const win_i_inOpen = sp.win_i_inOpen;
+  win_i_inOpen[term] = inOpen;
+  const win_i_inClose = sp.win_i_inClose;
+  win_i_inClose[term] = inClose;
+  let upsum = 0.0;
+  let downsum = 0.0;
   let i = 0;
-  let diff = 0;
-  let up = 0;
-  sp.win_i_inOpen[sp.winPos_i + sp.winCap_i] = inOpen;
-  sp.win_i_inClose[sp.winPos_i + sp.winCap_i] = inClose;
-  upsum = 0.0;
-  downsum = 0.0;
   for (i = sp.optInTimePeriod - 1; i >= 0; i -= 1) {
-    diff = sp.win_i_inClose[sp.winPos_i + sp.winCap_i - i] - sp.win_i_inOpen[sp.winPos_i + sp.winCap_i - i];
-    /* max(diff, 0) spelled with fabs is branch-free in every backend. Java
-     * compiles a ternary to a branch and gcc an if/else; either mispredicts
-     * on random data, though the if/else retires fewer instructions.
-     */
-    up = (diff + Math.abs(diff)) * 0.5;
+    const diff = win_i_inClose[term - i] - win_i_inOpen[term - i];
+    const up = (diff + Math.abs(diff)) * 0.5;
     upsum += up;
     downsum += up - diff;
   }
-  /* #112: an all-flat window (every close==open) leaves upsum==downsum==0.
-   * Guard the 0/0 so a successful call never emits NaN; IMI is a 0..100
-   * oscillator, so no up/down bias returns its neutral center, 50.0.
-   */
-  sp.cur_outReal = (upsum + downsum === 0.0) ? 50.0 : 100.0 * (upsum / (upsum + downsum));
-  sp.win_i_inOpen[sp.winPos_i] = inOpen;
-  sp.win_i_inClose[sp.winPos_i] = inClose;
-  sp.winPos_i = sp.winPos_i + 1;
-  if (sp.winPos_i >= sp.winCap_i) {
+  const term2 = upsum + downsum;
+  const cur_outReal: number = term2 === 0.0 ? 50.0 : 100.0 * (upsum / term2);
+  sp.cur_outReal = cur_outReal;
+  win_i_inOpen[winPos_i] = inOpen;
+  win_i_inClose[winPos_i] = inClose;
+  const winPos_i2 = winPos_i + 1;
+  sp.winPos_i = winPos_i2;
+  if (winPos_i2 >= sp.winCap_i) {
     sp.winPos_i = 0;
   }
 }
@@ -294,7 +305,8 @@ export function imiOpenAndFillInternal(
   const sp = ImiStream.of();
   const retCode = imiOpenImpl(sp, core, inOpen, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -321,7 +333,8 @@ export function imiOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = imiOpenImpl(sp, core, inOpen, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

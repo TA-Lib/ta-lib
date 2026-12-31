@@ -12,6 +12,8 @@ import type { minindex } from '../batch/minindex.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live MININDEX stream: one value per closed bar, bit-identical to
  * {@link minindex} over the same series. Open it with {@link minindexOpen} or
@@ -37,10 +39,13 @@ export class MinindexStream {
   x_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outInteger: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -55,7 +60,7 @@ export class MinindexStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -66,10 +71,10 @@ export class MinindexStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('MININDEX advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -82,14 +87,12 @@ export class MinindexStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('MININDEX update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('MININDEX update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +minindexUpdateEvent(this, real);
     }
     minindexStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
     return this.cur_outInteger;
   }
 
@@ -162,16 +165,28 @@ export class MinindexStream {
     c.xMask = this.xMask;
     c.x_inReal = this.x_inReal.slice();
     c.cur_outInteger = this.cur_outInteger;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function minindexUpdateEvent(sp: MinindexStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('MININDEX update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('MININDEX update', 'real');
+  }
+  minindexStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outInteger;
+}
+
 function minindexStepImpl(sp: MinindexStream, inReal: number): void {
-  let tmp = 0;
   sp.x_inReal[sp.today & sp.xMask] = inReal;
-  tmp = inReal;
+  let tmp = inReal;
   if (sp.lowestIdx < sp.trailingIdx) {
     sp.lowestIdx = sp.trailingIdx;
     sp.lowest = sp.x_inReal[sp.lowestIdx & sp.xMask];
@@ -313,7 +328,8 @@ export function minindexOpenAndFillInternal(
   const sp = MinindexStream.of();
   const retCode = minindexOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -339,7 +355,8 @@ export function minindexOpenInternal(
   const sink_outInteger = new Int32Array(1);
   const retCode = minindexOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outInteger, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

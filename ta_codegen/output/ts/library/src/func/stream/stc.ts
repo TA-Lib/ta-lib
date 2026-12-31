@@ -15,6 +15,8 @@ import type { stc } from '../batch/stc.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live STC stream: one value per closed bar, bit-identical to {@link stc} over
  * the same series. Open it with {@link stcOpen} or {@link stcOpenAndFill}; there
@@ -76,10 +78,13 @@ export class StcStream {
   cb_pfSufLo: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -94,7 +99,7 @@ export class StcStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -105,10 +110,10 @@ export class StcStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('STC advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -121,14 +126,12 @@ export class StcStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('STC update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('STC update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +stcUpdateEvent(this, real);
     }
     stcStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
     return this.cur_outReal;
   }
 
@@ -172,8 +175,8 @@ export class StcStream {
     const _tl = _c - (_th - _z) + (_p - _z);
     const _v = _tl + _pl;
     const _v2 = _v + _v;
-    const term = 2 ** 1000;
-    const _w = _a * _a + prevFast * prevFast + _c * _c < term && _p * _p > 2 ** -1000;
+    const term = 2 ** -1000;
+    const _n = _p * _p > term;
     const _a2: number = sp.slowBeta;
     const _c2: number = sp.slowK * real;
     const _p2 = _a2 * prevSlow;
@@ -189,8 +192,8 @@ export class StcStream {
     const _tl2 = _c2 - (_th2 - _z2) + (_p2 - _z2);
     const _v3 = _tl2 + _pl2;
     const _v2_2 = _v3 + _v3;
-    const _w2 = _a2 * _a2 + prevSlow * prevSlow + _c2 * _c2 < term && _p2 * _p2 > 2 ** -1000;
-    const lineValue = (_w && (_pl === 0 || _v === 0) ? _th : _w && _v2 !== _th + _v2 - _th ? _th + _v : _a === 0 || prevFast === 0 ? _p + _c : fmaSlow(_a, prevFast, _c, _th, _tl, _pl)) - (_w2 && (_pl2 === 0 || _v3 === 0) ? _th2 : _w2 && _v2_2 !== _th2 + _v2_2 - _th2 ? _th2 + _v3 : _a2 === 0 || prevSlow === 0 ? _p2 + _c2 : fmaSlow(_a2, prevSlow, _c2, _th2, _tl2, _pl2));
+    const _n2 = _p2 * _p2 > term;
+    const lineValue = (_n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || _a === 0 || prevFast === 0 ? _th : +fmaSlow(_a, prevFast, _c, _th, _tl, _pl)) - (_n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a2 === 0 || prevSlow === 0 ? _th2 : +fmaSlow(_a2, prevSlow, _c2, _th2, _tl2, _pl2));
     if (lineRing_Idx === 0) {
       lineHi = lineValue;
       lineLo = lineValue;
@@ -253,9 +256,8 @@ export class StcStream {
     const _tl3 = pf - (_th3 - _z3) + (_p3 - _z3);
     const _v4 = _tl3 + _pl3;
     const _v2_3 = _v4 + _v4;
-    const term2 = 0.5 * 0.5;
-    const _w3 = term2 + _b * _b + pf * pf < term && _p3 * _p3 > 2 ** -1000;
-    const pf2 = _w3 && (_pl3 === 0 || _v4 === 0) ? _th3 : _w3 && _v2_3 !== _th3 + _v2_3 - _th3 ? _th3 + _v4 : _b === 0 ? _p3 + pf : fmaSlow(0.5, _b, pf, _th3, _tl3, _pl3);
+    const _n3 = _p3 * _p3 > term;
+    const pf2 = _n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || false || _b === 0 ? _th3 : +fmaSlow(0.5, _b, pf, _th3, _tl3, _pl3);
     if (pfRing_Idx === 0) {
       pfHi = pf2;
       pfLo = pf2;
@@ -313,8 +315,9 @@ export class StcStream {
     const _tl4 = pff - (_th4 - _z4) + (_p4 - _z4);
     const _v5 = _tl4 + _pl4;
     const _v2_4 = _v5 + _v5;
-    const _w4 = term2 + _b2 * _b2 + pff * pff < term && _p4 * _p4 > 2 ** -1000;
-    return _w4 && (_pl4 === 0 || _v5 === 0) ? _th4 : _w4 && _v2_4 !== _th4 + _v2_4 - _th4 ? _th4 + _v5 : _b2 === 0 ? _p4 + pff : fmaSlow(0.5, _b2, pff, _th4, _tl4, _pl4);
+    const _n4 = _p4 * _p4 > term;
+    const pff2 = _n4 && _pl4 === 0 ? _th4 : _n4 && Math.abs(_th4 + _v2_4 - _th4 - _v2_4) > 0 ? _th4 + _v5 : (_n4 && _v5 === 0) || false || _b2 === 0 ? _th4 : +fmaSlow(0.5, _b2, pff, _th4, _tl4, _pl4);
+    return pff2;
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */
@@ -356,55 +359,71 @@ export class StcStream {
     c.cb_pfSufHi = this.cb_pfSufHi.slice();
     c.cb_pfSufLo = this.cb_pfSufLo.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function stcUpdateEvent(sp: StcStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('STC update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('STC update', 'real');
+  }
+  stcStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function stcStepImpl(sp: StcStream, inReal: number): void {
-  let tempReal = 0;
-  let lineValue = 0;
-  let lowest = 0;
-  let highest = 0;
-  let range = 0;
-  let sufHi = 0;
-  let sufLo = 0;
-  let i = 0;
-  tempReal = inReal;
-  {
-    const _a: number = sp.fastBeta, _b: number = sp.prevFast, _c: number = sp.fastK * tempReal;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.prevFast = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.slowBeta, _b: number = sp.prevSlow, _c: number = sp.slowK * tempReal;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.prevSlow = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  lineValue = sp.prevFast - sp.prevSlow;
-  sp.cb_lineRing[sp.lineRing_Idx] = lineValue;
-  if (sp.lineRing_Idx === 0) {
+  let tempReal = inReal;
+  const _a: number = sp.fastBeta;
+  const _b: number = sp.prevFast;
+  const _c: number = sp.fastK * inReal;
+  const _p = _a * _b;
+  const _t = 134217729 * _a;
+  const _ah = _t - (_t - _a);
+  const _al = _a - _ah;
+  const _t2 = 134217729 * _b;
+  const _bh = _t2 - (_t2 - _b);
+  const _bl = _b - _bh;
+  const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
+  const _th = _c + _p;
+  const _z = _th - _c;
+  const _tl = _c - (_th - _z) + (_p - _z);
+  const _v = _tl + _pl;
+  const _v2 = _v + _v;
+  const term = 2 ** -1000;
+  const _n = _p * _p > term;
+  const prevFast = _n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
+  sp.prevFast = prevFast;
+  const _a2: number = sp.slowBeta;
+  const _b2: number = sp.prevSlow;
+  const _c2: number = sp.slowK * inReal;
+  const _p2 = _a2 * _b2;
+  const _t3 = 134217729 * _a2;
+  const _ah2 = _t3 - (_t3 - _a2);
+  const _al2 = _a2 - _ah2;
+  const _t4 = 134217729 * _b2;
+  const _bh2 = _t4 - (_t4 - _b2);
+  const _bl2 = _b2 - _bh2;
+  const _pl2 = _ah2 * _bh2 - _p2 + _ah2 * _bl2 + _al2 * _bh2 + _al2 * _bl2;
+  const _th2 = _c2 + _p2;
+  const _z2 = _th2 - _c2;
+  const _tl2 = _c2 - (_th2 - _z2) + (_p2 - _z2);
+  const _v3 = _tl2 + _pl2;
+  const _v2_2 = _v3 + _v3;
+  const _n2 = _p2 * _p2 > term;
+  const prevSlow = _n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a2 === 0 || _b2 === 0 ? _th2 : +fmaSlow(_a2, _b2, _c2, _th2, _tl2, _pl2);
+  sp.prevSlow = prevSlow;
+  const lineValue = prevFast - prevSlow;
+  const lineRing_Idx = sp.lineRing_Idx;
+  const cb_lineRing = sp.cb_lineRing;
+  cb_lineRing[lineRing_Idx] = lineValue;
+  if (lineRing_Idx === 0) {
     sp.lineHi = lineValue;
     sp.lineLo = lineValue;
   } else {
@@ -415,127 +434,140 @@ function stcStepImpl(sp: StcStream, inReal: number): void {
       sp.lineLo = lineValue;
     }
   }
-  highest = sp.lineHi;
-  lowest = sp.lineLo;
-  if (sp.lineRing_Idx < sp.lastIdx) {
-    tempReal = sp.cb_lineSufHi[sp.lineRing_Idx + 1];
+  let highest = sp.lineHi;
+  let lowest = sp.lineLo;
+  const lastIdx = sp.lastIdx;
+  if (lineRing_Idx < lastIdx) {
+    tempReal = sp.cb_lineSufHi[lineRing_Idx + 1];
     if (tempReal > highest) {
       highest = tempReal;
     }
-    tempReal = sp.cb_lineSufLo[sp.lineRing_Idx + 1];
+    tempReal = sp.cb_lineSufLo[lineRing_Idx + 1];
     if (tempReal < lowest) {
       lowest = tempReal;
     }
   }
-  sp.lineRing_Idx = sp.lineRing_Idx + 1;
-  if (sp.lineRing_Idx > sp.maxIdx_lineRing) {
+  const lineRing_Idx2 = lineRing_Idx + 1;
+  sp.lineRing_Idx = lineRing_Idx2;
+  if (lineRing_Idx2 > sp.maxIdx_lineRing) {
     sp.lineRing_Idx = 0;
   }
   if (sp.lineRing_Idx === 0) {
-    sufHi = sp.cb_lineRing[sp.lastIdx];
-    sufLo = sufHi;
-    sp.cb_lineSufHi[sp.lastIdx] = sufHi;
-    sp.cb_lineSufLo[sp.lastIdx] = sufLo;
-    i = sp.lastIdx;
+    let sufHi = cb_lineRing[lastIdx];
+    let sufLo = sufHi;
+    const cb_lineSufHi = sp.cb_lineSufHi;
+    cb_lineSufHi[lastIdx] = sufHi;
+    const cb_lineSufLo = sp.cb_lineSufLo;
+    cb_lineSufLo[lastIdx] = sufHi;
+    let i = lastIdx;
     while (i > 0) {
       i -= 1;
-      tempReal = sp.cb_lineRing[i];
+      tempReal = cb_lineRing[i];
       if (tempReal > sufHi) {
         sufHi = tempReal;
       }
       if (tempReal < sufLo) {
         sufLo = tempReal;
       }
-      sp.cb_lineSufHi[i] = sufHi;
-      sp.cb_lineSufLo[i] = sufLo;
+      cb_lineSufHi[i] = sufHi;
+      cb_lineSufLo[i] = sufLo;
     }
   }
-  range = highest - lowest;
+  const range = highest - lowest;
   if (range > 0.0) {
     sp.frac1 = (lineValue - lowest) / range * 100.0;
   }
-  {
-    const _a: number = 0.5, _b: number = sp.frac1 - sp.pf, _c: number = sp.pf;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.pf = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  sp.cb_pfRing[sp.pfRing_Idx] = sp.pf;
-  if (sp.pfRing_Idx === 0) {
-    sp.pfHi = sp.pf;
-    sp.pfLo = sp.pf;
+  const _b3: number = sp.frac1 - sp.pf;
+  const _c3: number = sp.pf;
+  const _p3 = 0.5 * _b3;
+  const _t5 = 134217729 * 0.5;
+  const _ah3 = _t5 - (_t5 - 0.5);
+  const _al3 = 0.5 - _ah3;
+  const _t6 = 134217729 * _b3;
+  const _bh3 = _t6 - (_t6 - _b3);
+  const _bl3 = _b3 - _bh3;
+  const _pl3 = _ah3 * _bh3 - _p3 + _ah3 * _bl3 + _al3 * _bh3 + _al3 * _bl3;
+  const _th3 = _c3 + _p3;
+  const _z3 = _th3 - _c3;
+  const _tl3 = _c3 - (_th3 - _z3) + (_p3 - _z3);
+  const _v4 = _tl3 + _pl3;
+  const _v2_3 = _v4 + _v4;
+  const _n3 = _p3 * _p3 > term;
+  const pf = _n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || false || _b3 === 0 ? _th3 : +fmaSlow(0.5, _b3, _c3, _th3, _tl3, _pl3);
+  sp.pf = pf;
+  const pfRing_Idx = sp.pfRing_Idx;
+  sp.cb_pfRing[pfRing_Idx] = pf;
+  if (pfRing_Idx === 0) {
+    sp.pfHi = pf;
+    sp.pfLo = pf;
   } else {
-    if (sp.pf > sp.pfHi) {
-      sp.pfHi = sp.pf;
+    if (pf > sp.pfHi) {
+      sp.pfHi = pf;
     }
-    if (sp.pf < sp.pfLo) {
-      sp.pfLo = sp.pf;
-    }
-  }
-  highest = sp.pfHi;
-  lowest = sp.pfLo;
-  if (sp.pfRing_Idx < sp.lastIdx) {
-    tempReal = sp.cb_pfSufHi[sp.pfRing_Idx + 1];
-    if (tempReal > highest) {
-      highest = tempReal;
-    }
-    tempReal = sp.cb_pfSufLo[sp.pfRing_Idx + 1];
-    if (tempReal < lowest) {
-      lowest = tempReal;
+    if (pf < sp.pfLo) {
+      sp.pfLo = pf;
     }
   }
-  sp.pfRing_Idx = sp.pfRing_Idx + 1;
-  if (sp.pfRing_Idx > sp.maxIdx_pfRing) {
+  let highest2 = sp.pfHi;
+  let lowest2 = sp.pfLo;
+  if (pfRing_Idx < lastIdx) {
+    tempReal = sp.cb_pfSufHi[pfRing_Idx + 1];
+    if (tempReal > highest2) {
+      highest2 = tempReal;
+    }
+    tempReal = sp.cb_pfSufLo[pfRing_Idx + 1];
+    if (tempReal < lowest2) {
+      lowest2 = tempReal;
+    }
+  }
+  const pfRing_Idx2 = pfRing_Idx + 1;
+  sp.pfRing_Idx = pfRing_Idx2;
+  if (pfRing_Idx2 > sp.maxIdx_pfRing) {
     sp.pfRing_Idx = 0;
   }
   if (sp.pfRing_Idx === 0) {
-    sufHi = sp.cb_pfRing[sp.lastIdx];
-    sufLo = sufHi;
-    sp.cb_pfSufHi[sp.lastIdx] = sufHi;
-    sp.cb_pfSufLo[sp.lastIdx] = sufLo;
-    i = sp.lastIdx;
-    while (i > 0) {
-      i -= 1;
-      tempReal = sp.cb_pfRing[i];
-      if (tempReal > sufHi) {
-        sufHi = tempReal;
-      }
-      if (tempReal < sufLo) {
-        sufLo = tempReal;
-      }
-      sp.cb_pfSufHi[i] = sufHi;
-      sp.cb_pfSufLo[i] = sufLo;
+    stcCold0(sp, tempReal);
+  }
+  const range2 = highest2 - lowest2;
+  if (range2 > 0.0) {
+    sp.frac2 = (sp.pf - lowest2) / range2 * 100.0;
+  }
+  const _b4: number = sp.frac2 - sp.pff;
+  const _c4: number = sp.pff;
+  const _p4 = 0.5 * _b4;
+  const _t7 = 134217729 * _b4;
+  const _bh4 = _t7 - (_t7 - _b4);
+  const _bl4 = _b4 - _bh4;
+  const _pl4 = _ah3 * _bh4 - _p4 + _ah3 * _bl4 + _al3 * _bh4 + _al3 * _bl4;
+  const _th4 = _c4 + _p4;
+  const _z4 = _th4 - _c4;
+  const _tl4 = _c4 - (_th4 - _z4) + (_p4 - _z4);
+  const _v5 = _tl4 + _pl4;
+  const _v2_4 = _v5 + _v5;
+  const _n4 = _p4 * _p4 > term;
+  const pff = _n4 && _pl4 === 0 ? _th4 : _n4 && Math.abs(_th4 + _v2_4 - _th4 - _v2_4) > 0 ? _th4 + _v5 : (_n4 && _v5 === 0) || false || _b4 === 0 ? _th4 : +fmaSlow(0.5, _b4, _c4, _th4, _tl4, _pl4);
+  sp.pff = pff;
+  sp.cur_outReal = pff;
+}
+
+function stcCold0(sp: StcStream, tempReal: number): void {
+  let sufHi = sp.cb_pfRing[sp.lastIdx];
+  let sufLo = sufHi;
+  sp.cb_pfSufHi[sp.lastIdx] = sufHi;
+  sp.cb_pfSufLo[sp.lastIdx] = sufLo;
+  let i = sp.lastIdx;
+  while (i > 0) {
+    i -= 1;
+    tempReal = sp.cb_pfRing[i];
+    if (tempReal > sufHi) {
+      sufHi = tempReal;
     }
+    if (tempReal < sufLo) {
+      sufLo = tempReal;
+    }
+    sp.cb_pfSufHi[i] = sufHi;
+    sp.cb_pfSufLo[i] = sufLo;
   }
-  range = highest - lowest;
-  if (range > 0.0) {
-    sp.frac2 = (sp.pf - lowest) / range * 100.0;
-  }
-  {
-    const _a: number = 0.5, _b: number = sp.frac2 - sp.pff, _c: number = sp.pff;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.pff = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  sp.cur_outReal = sp.pff;
 }
 
 function stcOpenImpl(
@@ -730,10 +762,10 @@ function stcOpenImpl(
         const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
         const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
         const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        prevSlow = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        const _n = _p * _p > 2 ** -1000;
+        prevSlow = _n && _pl === 0 ? _th
+          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
     }
   }
@@ -749,10 +781,10 @@ function stcOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevFast = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      prevFast = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = slowBeta, _b: number = prevSlow, _c: number = slowK * tempReal;
@@ -764,10 +796,10 @@ function stcOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevSlow = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      prevSlow = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
   }
   /* A zero range holds the previous fraction (0.0 before any), and the test
@@ -805,10 +837,10 @@ function stcOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevFast = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      prevFast = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = slowBeta, _b: number = prevSlow, _c: number = slowK * tempReal;
@@ -820,10 +852,10 @@ function stcOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevSlow = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      prevSlow = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     lineValue = prevFast - prevSlow;
     nLine = nLine + 1;
@@ -892,10 +924,10 @@ function stcOpenImpl(
           const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
           const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
           const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          pf = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+          const _n = _p * _p > 2 ** -1000;
+          pf = _n && _pl === 0 ? _th
+            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
         }
       }
       nPF = nPF + 1;
@@ -964,10 +996,10 @@ function stcOpenImpl(
             const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
             const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
             const _v = _tl + _pl, _v2 = _v + _v;
-            const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-            pff = _w && (_pl === 0 || _v === 0) ? _th
-              : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-              : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+            const _n = _p * _p > 2 ** -1000;
+            pff = _n && _pl === 0 ? _th
+              : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+              : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
           }
         }
       }
@@ -988,10 +1020,10 @@ function stcOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevFast = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      prevFast = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = slowBeta, _b: number = prevSlow, _c: number = slowK * tempReal;
@@ -1003,10 +1035,10 @@ function stcOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevSlow = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      prevSlow = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     lineValue = prevFast - prevSlow;
     lineRing[lineRing_Idx] = lineValue;
@@ -1070,10 +1102,10 @@ function stcOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      pf = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      pf = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     pfRing[pfRing_Idx] = pf;
     if (pfRing_Idx === 0) {
@@ -1136,10 +1168,10 @@ function stcOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      pff = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      pff = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     outReal[((outIdx++ * outStride) | 0)] = pff;
     today = today + 1;
@@ -1213,7 +1245,8 @@ export function stcOpenAndFillInternal(
   const sp = StcStream.of();
   const retCode = stcOpenImpl(sp, core, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -1241,7 +1274,8 @@ export function stcOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = stcOpenImpl(sp, core, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

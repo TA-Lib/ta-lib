@@ -13,6 +13,8 @@ import type { skew } from '../batch/skew.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live SKEW stream: one value per closed bar, bit-identical to {@link skew} over
  * the same series. Open it with {@link skewOpen} or {@link skewOpenAndFill}; there
@@ -56,10 +58,13 @@ export class SkewStream {
   x_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -74,7 +79,7 @@ export class SkewStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -85,10 +90,10 @@ export class SkewStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('SKEW advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -101,14 +106,12 @@ export class SkewStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('SKEW update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('SKEW update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +skewUpdateEvent(this, real);
     }
     skewStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
     return this.cur_outReal;
   }
 
@@ -159,9 +162,9 @@ export class SkewStream {
     const _tl = _c - (_th - _z) + (_p - _z);
     const _v = _tl + _pl;
     const _v2 = _v + _v;
-    const term2 = 2 ** 1000;
-    const _w = _a * _a + residue * residue + _c * _c < term2 && _p * _p > 2 ** -1000;
-    let moment3 = _w && (_pl === 0 || _v === 0) ? _th : _w && _v2 !== _th + _v2 - _th ? _th + _v : _a === 0 || residue === 0 ? _p + _c : fmaSlow(_a, residue, _c, _th, _tl, _pl);
+    const term2 = 2 ** -1000;
+    const _n = _p * _p > term2;
+    let moment3 = _n && _pl === 0 ? _th : _n && Math.abs(_th + _v2 - _th - _v2) > 0 ? _th + _v : (_n && _v === 0) || _a === 0 || residue === 0 ? _th : +fmaSlow(_a, residue, _c, _th, _tl, _pl);
     if (moment2 < 0.01 * peak2 || sp.barsSinceReseed - 1 <= 0) {
       const windowStart = i - sp.nbInitialElementNeeded;
       let tempReal = 0;
@@ -200,8 +203,8 @@ export class SkewStream {
       const _tl2 = _c2 - (_th2 - _z2) + (_p2 - _z2);
       const _v3 = _tl2 + _pl2;
       const _v2_2 = _v3 + _v3;
-      const _w2 = _a2 * _a2 + residue * residue + _c2 * _c2 < term2 && _p2 * _p2 > 2 ** -1000;
-      moment3 = _w2 && (_pl2 === 0 || _v3 === 0) ? _th2 : _w2 && _v2_2 !== _th2 + _v2_2 - _th2 ? _th2 + _v3 : _a2 === 0 || residue === 0 ? _p2 + _c2 : fmaSlow(_a2, residue, _c2, _th2, _tl2, _pl2);
+      const _n2 = _p2 * _p2 > term2;
+      moment3 = _n2 && _pl2 === 0 ? _th2 : _n2 && Math.abs(_th2 + _v2_2 - _th2 - _v2_2) > 0 ? _th2 + _v3 : (_n2 && _v3 === 0) || _a2 === 0 || residue === 0 ? _th2 : +fmaSlow(_a2, residue, _c2, _th2, _tl2, _pl2);
       if (moment2 < 0.01 * total2) {
         shift += residue;
         total1 = 0.0;
@@ -233,8 +236,8 @@ export class SkewStream {
         const _tl3 = _c3 - (_th3 - _z3) + (_p3 - _z3);
         const _v4 = _tl3 + _pl3;
         const _v2_3 = _v4 + _v4;
-        const _w3 = _a3 * _a3 + residue * residue + _c3 * _c3 < term2 && _p3 * _p3 > 2 ** -1000;
-        moment3 = _w3 && (_pl3 === 0 || _v4 === 0) ? _th3 : _w3 && _v2_3 !== _th3 + _v2_3 - _th3 ? _th3 + _v4 : _a3 === 0 || residue === 0 ? _p3 + _c3 : fmaSlow(_a3, residue, _c3, _th3, _tl3, _pl3);
+        const _n3 = _p3 * _p3 > term2;
+        moment3 = _n3 && _pl3 === 0 ? _th3 : _n3 && Math.abs(_th3 + _v2_3 - _th3 - _v2_3) > 0 ? _th3 + _v4 : (_n3 && _v4 === 0) || _a3 === 0 || residue === 0 ? _th3 : +fmaSlow(_a3, residue, _c3, _th3, _tl3, _pl3);
       }
     }
     const denominator = moment2 * Math.sqrt(moment2);
@@ -275,35 +278,42 @@ export class SkewStream {
     c.xMask = this.xMask;
     c.x_inReal = this.x_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function skewUpdateEvent(sp: SkewStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('SKEW update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('SKEW update', 'real');
+  }
+  skewStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function skewStepImpl(sp: SkewStream, inReal: number): void {
   let tempReal = 0;
-  let dev = 0;
-  let dev2 = 0;
-  let residue = 0;
-  let residueSq = 0;
-  let moment2 = 0;
   let moment3 = 0;
   let skewness = 0;
-  let denominator = 0;
   let windowStart = 0;
   sp.x_inReal[sp.i & sp.xMask] = inReal;
-  dev = inReal - sp.shift;
-  dev2 = dev * dev;
+  let dev = inReal - sp.shift;
+  let dev2 = dev * dev;
   sp.total1 += dev;
   sp.total2 += dev2;
   sp.total3 += dev2 * dev;
   if (sp.total2 > sp.peak2) {
     sp.peak2 = sp.total2;
   }
-  residue = sp.total1 * sp.invPeriod;
-  residueSq = residue * residue;
-  moment2 = sp.total2 - sp.dPeriod * residueSq;
+  let residue = sp.total1 * sp.invPeriod;
+  let residueSq = residue * residue;
+  let moment2 = sp.total2 - sp.dPeriod * residueSq;
   {
     const _a: number = 2.0 * sp.dPeriod * residueSq, _b: number = residue, _c: number = sp.total3 - 3.0 * residue * sp.total2;
     const _p = _a * _b;
@@ -314,10 +324,10 @@ function skewStepImpl(sp: SkewStream, inReal: number): void {
     const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
     const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
     const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    moment3 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+    const _n = _p * _p > 2 ** -1000;
+    moment3 = _n && _pl === 0 ? _th
+      : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+      : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
   }
   /* Each bar rounds the cubic sum by at most eps times the peak second
    * sum to the power 3/2, so G1's error grows as (peak/M2)^(3/2), at most
@@ -355,10 +365,10 @@ function skewStepImpl(sp: SkewStream, inReal: number): void {
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      moment3 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      moment3 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     /* The left-to-right sum can miss the mean by more than the window's
      * spread, and the trigger would then fire again on every bar. Adding
@@ -391,10 +401,10 @@ function skewStepImpl(sp: SkewStream, inReal: number): void {
         const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
         const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
         const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        moment3 = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        const _n = _p * _p > 2 ** -1000;
+        moment3 = _n && _pl === 0 ? _th
+          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
     }
     sp.peak2 = sp.total2;
@@ -404,7 +414,7 @@ function skewStepImpl(sp: SkewStream, inReal: number): void {
    * scale: a denominator under it comes with cubed deviations that have
    * lost their precision in the subnormals.
    */
-  denominator = moment2 * Math.sqrt(moment2);
+  let denominator = moment2 * Math.sqrt(moment2);
   if (denominator < 2.2250738585072014e-308) {
     skewness = 0.0;
   } else {
@@ -533,10 +543,10 @@ function skewOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      moment3 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      moment3 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     /* Each bar rounds the cubic sum by at most eps times the peak second
      * sum to the power 3/2, so G1's error grows as (peak/M2)^(3/2), at most
@@ -574,10 +584,10 @@ function skewOpenImpl(
         const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
         const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
         const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        moment3 = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        const _n = _p * _p > 2 ** -1000;
+        moment3 = _n && _pl === 0 ? _th
+          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
       /* The left-to-right sum can miss the mean by more than the window's
        * spread, and the trigger would then fire again on every bar. Adding
@@ -610,10 +620,10 @@ function skewOpenImpl(
           const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
           const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
           const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          moment3 = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+          const _n = _p * _p > 2 ** -1000;
+          moment3 = _n && _pl === 0 ? _th
+            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
         }
       }
       peak2 = total2;
@@ -784,10 +794,10 @@ function skewOpenSinkFrame(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      moment3 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      moment3 = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     /* Each bar rounds the cubic sum by at most eps times the peak second
      * sum to the power 3/2, so G1's error grows as (peak/M2)^(3/2), at most
@@ -825,10 +835,10 @@ function skewOpenSinkFrame(
         const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
         const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
         const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        moment3 = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+        const _n = _p * _p > 2 ** -1000;
+        moment3 = _n && _pl === 0 ? _th
+          : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+          : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
       }
       /* The left-to-right sum can miss the mean by more than the window's
        * spread, and the trigger would then fire again on every bar. Adding
@@ -861,10 +871,10 @@ function skewOpenSinkFrame(
           const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
           const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
           const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          moment3 = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+          const _n = _p * _p > 2 ** -1000;
+          moment3 = _n && _pl === 0 ? _th
+            : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+            : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
         }
       }
       peak2 = total2;
@@ -1026,7 +1036,8 @@ export function skewOpenAndFillInternal(
   const sp = SkewStream.of();
   const retCode = skewOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -1052,7 +1063,8 @@ export function skewOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = skewOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

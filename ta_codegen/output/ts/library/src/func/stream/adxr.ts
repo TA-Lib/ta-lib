@@ -13,6 +13,8 @@ import type { adxr } from '../batch/adxr.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live ADXR stream: one value per closed bar, bit-identical to {@link adxr} over
  * the same series. Open it with {@link adxrOpen} or {@link adxrOpenAndFill}; there
@@ -32,10 +34,13 @@ export class AdxrStream {
   lagBuf0: Float64Array = new Float64Array(1);
   /** @internal */
   sub0!: AdxStream;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -50,7 +55,7 @@ export class AdxrStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -61,10 +66,10 @@ export class AdxrStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('ADXR advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -79,15 +84,21 @@ export class AdxrStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('ADXR update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const left = this.left;
+    if (left <= 0 || !finite(high) || !finite(low) || !finite(close)) {
+      return +adxrUpdateEvent(this, high, low, close);
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('ADXR update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
-    }
-    adxrStepImpl(this, high, low, close);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const cur_adx = this.sub0.step(high, low, close);
+    const lagBuf0 = this.lagBuf0;
+    const lagTap0_0 = lagBuf0[this.lagPos0];
+    const lagPosL0 = this.lagPos0;
+    lagBuf0[lagPosL0] = cur_adx;
+    const lagPosL0_2 = lagPosL0 + 1;
+    this.lagPos0 = lagPosL0_2 & ((lagPosL0_2 - this.lagCap0) >> 31);
+    const cur_outReal = (cur_adx + lagTap0_0) / 2.0;
+    this.cur_outReal = cur_outReal;
+    this.left = (left - 1) | 0;
+    return cur_outReal;
   }
 
   /**
@@ -135,30 +146,34 @@ export class AdxrStream {
     c.lagCap0 = this.lagCap0;
     c.lagBuf0 = this.lagBuf0.slice();
     c.sub0 = this.sub0.clone();
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function adxrUpdateEvent(sp: AdxrStream, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('ADXR update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('ADXR update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  adxrStepImpl(sp, high, low, close);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function adxrStepImpl(sp: AdxrStream, inHigh: number, inLow: number, inClose: number): void {
-  let cur_adx = 0;
-  let cur_outReal = 0;
-  let lagIn0 = 0;
-  let lagTap0_0 = 0;
-  let lagCapL0 = 0;
-  let lagPosL0 = 0;
-  cur_adx = sp.sub0.update(inHigh, inLow, inClose);
-  lagIn0 = cur_adx;
-  lagTap0_0 = sp.lagBuf0[sp.lagPos0];
-  cur_outReal = ((cur_adx + lagTap0_0) / 2.0);
-  lagCapL0 = sp.lagCap0;
-  lagPosL0 = sp.lagPos0;
-  sp.lagBuf0[lagPosL0] = lagIn0;
-  lagPosL0 = lagPosL0 + 1;
-  lagPosL0 = lagPosL0 & (lagPosL0 - lagCapL0 >> 31);
-  sp.lagPos0 = lagPosL0;
-  sp.cur_outReal = cur_outReal;
+  const cur_adx = sp.sub0.step(inHigh, inLow, inClose);
+  const lagBuf0 = sp.lagBuf0;
+  const lagTap0_0 = lagBuf0[sp.lagPos0];
+  const lagPosL0 = sp.lagPos0;
+  lagBuf0[lagPosL0] = cur_adx;
+  const lagPosL0_2 = lagPosL0 + 1;
+  sp.lagPos0 = lagPosL0_2 & ((lagPosL0_2 - sp.lagCap0) >> 31);
+  sp.cur_outReal = (cur_adx + lagTap0_0) / 2.0;
 }
 
 function adxrOpenImpl(
@@ -283,7 +298,8 @@ export function adxrOpenAndFillInternal(
   const sp = AdxrStream.of();
   const retCode = adxrOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -311,7 +327,8 @@ export function adxrOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = adxrOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

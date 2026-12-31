@@ -12,6 +12,8 @@ import type { minmaxindex } from '../batch/minmaxindex.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live MINMAXINDEX stream: one value per closed bar, bit-identical to
  * {@link minmaxindex} over the same series. Open it with {@link minmaxindexOpen}
@@ -43,10 +45,13 @@ export class MinmaxindexStream {
   cur_outMinIdx: number = 0;
   /** @internal */
   cur_outMaxIdx: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -61,7 +66,7 @@ export class MinmaxindexStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -72,10 +77,10 @@ export class MinmaxindexStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('MINMAXINDEX advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -91,17 +96,12 @@ export class MinmaxindexStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(real: number, out?: MinmaxindexOut): MinmaxindexOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('MINMAXINDEX update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('MINMAXINDEX update', 'MinmaxindexOut');
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('MINMAXINDEX update', 'real');
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
+      return minmaxindexUpdateEvent(this, real, out);
     }
     minmaxindexStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
     if (out === undefined) {
       out = new MinmaxindexOut();
     }
@@ -234,8 +234,9 @@ export class MinmaxindexStream {
     c.x_inReal = this.x_inReal.slice();
     c.cur_outMinIdx = this.cur_outMinIdx;
     c.cur_outMaxIdx = this.cur_outMaxIdx;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -253,12 +254,30 @@ export class MinmaxindexOut {
   outMaxIdx: number = NaN;
 }
 
+function minmaxindexUpdateEvent(sp: MinmaxindexStream, real: number, out?: MinmaxindexOut): MinmaxindexOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('MINMAXINDEX update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('MINMAXINDEX update', 'MinmaxindexOut');
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('MINMAXINDEX update', 'real');
+  }
+  minmaxindexStepImpl(sp, real);
+  sp.left--;
+  if (out === undefined) {
+    out = new MinmaxindexOut();
+  }
+  out.outMinIdx = sp.cur_outMinIdx;
+  out.outMaxIdx = sp.cur_outMaxIdx;
+  return out;
+}
+
 function minmaxindexStepImpl(sp: MinmaxindexStream, inReal: number): void {
-  let tmpHigh = 0;
-  let tmpLow = 0;
   sp.x_inReal[sp.today & sp.xMask] = inReal;
-  tmpHigh = inReal;
-  tmpLow = tmpHigh;
+  let tmpHigh = inReal;
+  let tmpLow = tmpHigh;
   if (sp.highestIdx < sp.trailingIdx) {
     sp.highestIdx = sp.trailingIdx;
     sp.highest = sp.x_inReal[sp.highestIdx & sp.xMask];
@@ -444,7 +463,8 @@ export function minmaxindexOpenAndFillInternal(
   const sp = MinmaxindexStream.of();
   const retCode = minmaxindexOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outMinIdx, outMaxIdx, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -471,7 +491,8 @@ export function minmaxindexOpenInternal(
   const sink_outMaxIdx = new Int32Array(1);
   const retCode = minmaxindexOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outMinIdx, sink_outMaxIdx, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

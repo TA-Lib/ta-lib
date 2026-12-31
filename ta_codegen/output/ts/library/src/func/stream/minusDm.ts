@@ -14,6 +14,8 @@ import type { minusDm } from '../batch/minusDm.ts';
 
 /* Using minus_dm_ALT1 for TA_ALT={ALL_API,TS} */
 
+const finite = Number.isFinite;
+
 /**
  * A live MINUS_DM stream: one value per closed bar, bit-identical to
  * {@link minusDm} over the same series. Open it with {@link minusDmOpen} or
@@ -35,10 +37,14 @@ export class MinusDmStream {
   prevMinusDM: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The count `update` cannot take its fast path at, `left` bars from now: 0
+  // where a period of 1 leaves the step, else the ceiling.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -53,7 +59,7 @@ export class MinusDmStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -64,10 +70,10 @@ export class MinusDmStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('MINUS_DM advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -81,15 +87,22 @@ export class MinusDmStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('MINUS_DM update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const left = this.left;
+    if (left <= 0 || !finite(high) || !finite(low)) {
+      return +minusDmUpdateEvent(this, high, low);
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('MINUS_DM update', !Number.isFinite(high) ? 'high' : 'low');
-    }
-    minusDmStepImpl(this, high, low);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const diffP = high - this.prevHigh;
+    this.prevHigh = high;
+    const diffM = this.prevLow - low;
+    this.prevLow = low;
+    const minusDM1: number = diffM - diffP > 0.0 ? diffM : 0.0;
+    const tempReal = this.prevMinusDM * this.kept;
+    const prevMinusDM = tempReal + minusDM1;
+    const prevMinusDM_ = tempReal > prevMinusDM ? tempReal : prevMinusDM;
+    this.prevMinusDM = prevMinusDM_;
+    this.cur_outReal = prevMinusDM_;
+    this.left = (left - 1) | 0;
+    return prevMinusDM_;
   }
 
   /**
@@ -169,49 +182,45 @@ export class MinusDmStream {
     c.kept = this.kept;
     c.prevMinusDM = this.prevMinusDM;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function minusDmUpdateEvent(sp: MinusDmStream, high: number, low: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('MINUS_DM update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low)) {
+    throw nonFiniteBar('MINUS_DM update', !Number.isFinite(high) ? 'high' : 'low');
+  }
+  minusDmStepImpl(sp, high, low);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function minusDmStepImpl(sp: MinusDmStream, inHigh: number, inLow: number): void {
   if (sp.optInTimePeriod <= 1) {
-    let price = 0;
-    let diffP = 0;
-    let diffM = 0;
-    let minusDM1 = 0;
-    price = inHigh;
-    diffP = price - sp.prevHigh;
-    /* Plus Delta */
-    sp.prevHigh = price;
-    price = inLow;
-    diffM = sp.prevLow - price;
-    /* Minus Delta */
-    sp.prevLow = price;
-    minusDM1 = (diffM > 0.0) ? diffM : 0.0;
-    minusDM1 = (diffP < diffM) ? minusDM1 : 0.0;
-    sp.cur_outReal = minusDM1;
+    const diffP = inHigh - sp.prevHigh;
+    sp.prevHigh = inHigh;
+    const diffM = sp.prevLow - inLow;
+    sp.prevLow = inLow;
+    const minusDM1: number = diffM > 0.0 ? diffM : 0.0;
+    const minusDM1_2: number = diffP < diffM ? minusDM1 : 0.0;
+    sp.cur_outReal = minusDM1_2;
   } else {
-    let price = 0;
-    let tempReal = 0;
-    let diffP = 0;
-    let diffM = 0;
-    let minusDM1 = 0;
-    price = inHigh;
-    diffP = price - sp.prevHigh;
-    /* Plus Delta */
-    sp.prevHigh = price;
-    price = inLow;
-    diffM = sp.prevLow - price;
-    /* Minus Delta */
-    sp.prevLow = price;
-    tempReal = diffM - diffP;
-    minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-    tempReal = sp.prevMinusDM * sp.kept;
-    sp.prevMinusDM = tempReal + minusDM1;
-    sp.prevMinusDM = (tempReal > sp.prevMinusDM) ? tempReal : sp.prevMinusDM;
-    sp.cur_outReal = sp.prevMinusDM;
+    const diffP2 = inHigh - sp.prevHigh;
+    sp.prevHigh = inHigh;
+    const diffM2 = sp.prevLow - inLow;
+    sp.prevLow = inLow;
+    const minusDM1_3: number = diffM2 - diffP2 > 0.0 ? diffM2 : 0.0;
+    const tempReal = sp.prevMinusDM * sp.kept;
+    const prevMinusDM = tempReal + minusDM1_3;
+    const prevMinusDM_ = tempReal > prevMinusDM ? tempReal : prevMinusDM;
+    sp.prevMinusDM = prevMinusDM_;
+    sp.cur_outReal = prevMinusDM_;
   }
 }
 
@@ -546,7 +555,8 @@ export function minusDmOpenAndFillInternal(
   const sp = MinusDmStream.of();
   const retCode = minusDmOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = sp.optInTimePeriod <= 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -573,7 +583,8 @@ export function minusDmOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = minusDmOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = sp.optInTimePeriod <= 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

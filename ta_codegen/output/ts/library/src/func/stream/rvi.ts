@@ -13,6 +13,8 @@ import type { rvi } from '../batch/rvi.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live RVI stream: one value per closed bar, bit-identical to {@link rvi} over
  * the same series. Open it with {@link rviOpen} or {@link rviOpenAndFill}; there
@@ -60,10 +62,13 @@ export class RviStream {
   x_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -78,7 +83,7 @@ export class RviStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -89,10 +94,10 @@ export class RviStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('RVI advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -106,14 +111,18 @@ export class RviStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('RVI update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('RVI update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +rviUpdateEvent(this, real);
     }
     rviStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
+    return this.cur_outReal;
+  }
+
+  /** @internal */
+  step(real: number): number {
+    rviStepImpl(this, real);
     return this.cur_outReal;
   }
 
@@ -221,29 +230,34 @@ export class RviStream {
     c.xMask = this.xMask;
     c.x_inReal = this.x_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function rviUpdateEvent(sp: RviStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('RVI update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('RVI update', 'real');
+  }
+  rviStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function rviStepImpl(sp: RviStream, inReal: number): void {
-  let tempReal = 0;
-  let meanValue1 = 0;
-  let variance = 0;
-  let sigma = 0;
-  let delta = 0;
-  let upValue = 0;
-  let dnValue = 0;
-  let total = 0;
   sp.x_inReal[sp.today & sp.xMask] = inReal;
-  tempReal = inReal - sp.shift;
+  let tempReal = inReal - sp.shift;
   sp.periodTotal1 += tempReal;
   tempReal *= tempReal;
   sp.periodTotal2 += tempReal;
   sp.peakTotal2 = (sp.periodTotal2 > sp.peakTotal2) ? sp.periodTotal2 : sp.peakTotal2;
-  meanValue1 = sp.periodTotal1 * sp.invPeriod;
-  variance = sp.periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+  let meanValue1 = sp.periodTotal1 * sp.invPeriod;
+  let variance = sp.periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
   tempReal = sp.x_inReal[sp.trailingIdx & sp.xMask] - sp.shift;
   sp.periodTotal1 -= tempReal;
   tempReal *= tempReal;
@@ -251,13 +265,39 @@ function rviStepImpl(sp: RviStream, inReal: number): void {
   sp.trailingIdx += 1;
   sp.barsSinceReseed -= 1;
   if (variance < 1e-6 * (sp.peakTotal2 * sp.invPeriod) || sp.barsSinceReseed <= 0) {
-    sp.barsSinceReseed = ((32 * sp.optInStdDevPeriod) | 0);
-    sp.windowStart = sp.today - sp.nbInitialElementNeeded;
-    tempReal = 0.0;
-    for (sp.j = sp.windowStart; sp.j <= sp.today; sp.j += 1) {
-      tempReal += sp.x_inReal[sp.j & sp.xMask];
-    }
-    sp.shift = tempReal * sp.invPeriod;
+    variance = +rviCold0(sp, inReal);
+  }
+  let sigma = Math.sqrt(variance);
+  let delta = inReal - sp.x_inReal[(sp.today - 1) & sp.xMask];
+  let upValue = (delta > 0.0) ? sigma : 0.0;
+  let dnValue = (delta < 0.0) ? sigma : 0.0;
+  sp.prevUp = fma(sp.wBeta, sp.prevUp, sp.wAlpha * upValue);
+  sp.prevDn = fma(sp.wBeta, sp.prevDn, sp.wAlpha * dnValue);
+  let total = sp.prevUp + sp.prevDn;
+  sp.cur_outReal = (total === 0.0) ? 50.0 : 100.0 * (sp.prevUp / total);
+  sp.today += 1;
+}
+
+function rviCold0(sp: RviStream, inReal: number): number {
+  sp.barsSinceReseed = ((32 * sp.optInStdDevPeriod) | 0);
+  sp.windowStart = sp.today - sp.nbInitialElementNeeded;
+  let tempReal = 0.0;
+  for (sp.j = sp.windowStart; sp.j <= sp.today; sp.j += 1) {
+    tempReal += sp.x_inReal[sp.j & sp.xMask];
+  }
+  sp.shift = tempReal * sp.invPeriod;
+  sp.periodTotal1 = 0.0;
+  sp.periodTotal2 = 0.0;
+  for (sp.j = sp.windowStart; sp.j <= sp.today; sp.j += 1) {
+    tempReal = sp.x_inReal[sp.j & sp.xMask] - sp.shift;
+    sp.periodTotal1 += tempReal;
+    tempReal *= tempReal;
+    sp.periodTotal2 += tempReal;
+  }
+  let meanValue1 = sp.periodTotal1 * sp.invPeriod;
+  let variance = sp.periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+  if (variance < 1e-6 * (sp.periodTotal2 * sp.invPeriod)) {
+    sp.shift = inReal;
     sp.periodTotal1 = 0.0;
     sp.periodTotal2 = 0.0;
     for (sp.j = sp.windowStart; sp.j <= sp.today; sp.j += 1) {
@@ -268,37 +308,16 @@ function rviStepImpl(sp: RviStream, inReal: number): void {
     }
     meanValue1 = sp.periodTotal1 * sp.invPeriod;
     variance = sp.periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
-    if (variance < 1e-6 * (sp.periodTotal2 * sp.invPeriod)) {
-      sp.shift = inReal;
-      sp.periodTotal1 = 0.0;
-      sp.periodTotal2 = 0.0;
-      for (sp.j = sp.windowStart; sp.j <= sp.today; sp.j += 1) {
-        tempReal = sp.x_inReal[sp.j & sp.xMask] - sp.shift;
-        sp.periodTotal1 += tempReal;
-        tempReal *= tempReal;
-        sp.periodTotal2 += tempReal;
-      }
-      meanValue1 = sp.periodTotal1 * sp.invPeriod;
-      variance = sp.periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
-    }
-    sp.peakTotal2 = sp.periodTotal2;
-    if (variance < 1e-12 * (sp.periodTotal2 * sp.invPeriod)) {
-      variance = 0.0;
-    }
-    tempReal = sp.x_inReal[sp.windowStart & sp.xMask] - sp.shift;
-    sp.periodTotal1 -= tempReal;
-    tempReal *= tempReal;
-    sp.periodTotal2 -= tempReal;
   }
-  sigma = Math.sqrt(variance);
-  delta = inReal - sp.x_inReal[(sp.today - 1) & sp.xMask];
-  upValue = (delta > 0.0) ? sigma : 0.0;
-  dnValue = (delta < 0.0) ? sigma : 0.0;
-  sp.prevUp = fma(sp.wBeta, sp.prevUp, sp.wAlpha * upValue);
-  sp.prevDn = fma(sp.wBeta, sp.prevDn, sp.wAlpha * dnValue);
-  total = sp.prevUp + sp.prevDn;
-  sp.cur_outReal = (total === 0.0) ? 50.0 : 100.0 * (sp.prevUp / total);
-  sp.today += 1;
+  sp.peakTotal2 = sp.periodTotal2;
+  if (variance < 1e-12 * (sp.periodTotal2 * sp.invPeriod)) {
+    variance = 0.0;
+  }
+  tempReal = sp.x_inReal[sp.windowStart & sp.xMask] - sp.shift;
+  sp.periodTotal1 -= tempReal;
+  tempReal *= tempReal;
+  sp.periodTotal2 -= tempReal;
+  return variance;
 }
 
 function rviOpenImpl(
@@ -541,10 +560,10 @@ function rviOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevUp = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      prevUp = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = wBeta, _b: number = prevDn, _c: number = wAlpha * dnValue;
@@ -556,10 +575,10 @@ function rviOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevDn = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      prevDn = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     today += 1;
     i -= 1;
@@ -640,10 +659,10 @@ function rviOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevUp = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      prevUp = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     {
       const _a: number = wBeta, _b: number = prevDn, _c: number = wAlpha * dnValue;
@@ -655,10 +674,10 @@ function rviOpenImpl(
       const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
       const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
       const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevDn = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
+      const _n = _p * _p > 2 ** -1000;
+      prevDn = _n && _pl === 0 ? _th
+        : _n && Math.abs((_th + _v2) - _th - _v2) > 0 ? _th + _v
+        : _n && _v === 0 || _a === 0 || _b === 0 ? _th : +fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
     total = prevUp + prevDn;
     outReal[((outIdx++ * outStride) | 0)] = (total === 0.0) ? 50.0 : 100.0 * (prevUp / total);
@@ -714,7 +733,8 @@ export function rviOpenAndFillInternal(
   const sp = RviStream.of();
   const retCode = rviOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -741,7 +761,8 @@ export function rviOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = rviOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

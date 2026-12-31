@@ -12,6 +12,8 @@ import type { cti } from '../batch/cti.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CTI stream: one value per closed bar, bit-identical to {@link cti} over
  * the same series. Open it with {@link ctiOpen} or {@link ctiOpenAndFill}; there
@@ -57,10 +59,13 @@ export class CtiStream {
   x_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -75,7 +80,7 @@ export class CtiStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -86,10 +91,10 @@ export class CtiStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CTI advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -102,14 +107,12 @@ export class CtiStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CTI update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('CTI update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +ctiUpdateEvent(this, real);
     }
     ctiStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
     return this.cur_outReal;
   }
 
@@ -216,29 +219,38 @@ export class CtiStream {
     c.xMask = this.xMask;
     c.x_inReal = this.x_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function ctiUpdateEvent(sp: CtiStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CTI update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('CTI update', 'real');
+  }
+  ctiStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function ctiStepImpl(sp: CtiStream, inReal: number): void {
-  let x = 0;
-  let trailingX = 0;
-  let ssX = 0;
-  let spXY = 0;
   let tempReal = 0;
   let windowStart = 0;
   sp.x_inReal[sp.today & sp.xMask] = inReal;
   /* The incoming bar is zero bars ago, so it moves sumX and sumX2 and
    * leaves sumXY alone.
    */
-  x = inReal - sp.shift;
+  let x = inReal - sp.shift;
   sp.sumX += x;
   sp.sumX2 += x * x;
   sp.peakX2 = (sp.sumX2 > sp.peakX2) ? sp.sumX2 : sp.peakX2;
-  ssX = sp.sumX2 - sp.sumX * sp.sumX * sp.invPeriod;
-  spXY = sp.sumXY - sp.sumX * sp.sumY * sp.invPeriod;
+  let ssX = sp.sumX2 - sp.sumX * sp.sumX * sp.invPeriod;
+  let spXY = sp.sumXY - sp.sumX * sp.sumY * sp.invPeriod;
   /* Re-anchor and rebuild when the shift has gone stale: the price sum of
    * squares has shrunk below 1e-6 of the LARGEST sumX2 held since the last
    * rebuild, OR at least every 32 windows. Measure against that peak, not
@@ -294,7 +306,7 @@ function ctiStepImpl(sp: CtiStream, inReal: number): void {
   /* Save the trailing value before writing the output, since the input and
    * output might be the same array.
    */
-  trailingX = sp.x_inReal[sp.trailingIdx & sp.xMask] - sp.shift;
+  let trailingX = sp.x_inReal[sp.trailingIdx & sp.xMask] - sp.shift;
   sp.trailingIdx += 1;
   /* THE SIGN. y here is BARS AGO, so it runs backward in time and a rising
    * series correlates NEGATIVELY with it. Ehlers' listing counts the same
@@ -595,7 +607,8 @@ export function ctiOpenAndFillInternal(
   const sp = CtiStream.of();
   const retCode = ctiOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -621,7 +634,8 @@ export function ctiOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = ctiOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

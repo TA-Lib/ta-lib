@@ -4475,6 +4475,7 @@ fn a_period_of_1_leaves_every_step_it_leaves_in_c() {
         text[at..at + text[at..].find(close).unwrap()].to_string()
     };
     let (mut split, mut whole) = (0, 0);
+    let mut modes = Vec::new();
     for name in crate::common::all_indicators() {
         let up = name.to_uppercase();
         let c = read(format!("src/ta_func/ta_{up}.c"));
@@ -4489,7 +4490,18 @@ fn a_period_of_1_leaves_every_step_it_leaves_in_c() {
         assert_eq!(go.matches(" == 1 {\n\t\tsp.left += -1 << 31\n").count(), if in_go { 2 } else { 0 }, "{name}: Go's opens");
         assert_eq!(go.matches("\n\tsp.left = IndexMax + 1 - ").count(), if in_go || inlined_in_go { 2 } else { 0 }, "{name}: Go's opens");
         assert_eq!(ts.matches(" === 1 ? 0 : Core.INDEX_MAX + 1 - ").count(), if in_c { 2 } else { 0 }, "{name}: TypeScript's opens");
-        assert_eq!(ts.matches("FastStepImpl(").count(), if in_c { 2 } else { 0 }, "{name}");
+        // The step below the first event, which `update` holds itself where it is short.
+        let ts_update = block(&ts, "\n  update(", "\n  }\n");
+        let ts_step = if ts_update.contains("FastStepImpl(this, ") { block(&ts, "FastStepImpl(sp: ", "\n}\n") } else { ts_update.clone() };
+        // A mode of its own for a period of 1 leaves TypeScript's step alone.
+        let mode = ts.contains(" <= 1 ? 0 : Core.INDEX_MAX + 1 - ");
+        if mode {
+            assert!(!in_c && ts.matches(" <= 1 ? 0 : Core.INDEX_MAX + 1 - ").count() == 2, "{name}: TypeScript's opens");
+            assert!(!ts_step.contains("Period <= 1"), "{name}: TypeScript's step tests the period");
+            modes.push(name.clone());
+        }
+        assert_eq!(ts.matches("FastStepImpl(").count(), if ts_update.contains("FastStepImpl(") { 2 } else { 0 }, "{name}");
+        assert!(!(in_c || mode) || !ts_update.contains(&format!("{}StepImpl(", ta_codegen_lib::backends::common::camel_words(&up))), "{name}: TypeScript's update takes the whole step");
         let java = read(format!("ta_codegen/output/java/fragments/Core_{up}.java"));
         for (lang, text, last) in [("C#", &cs, " == 1 ? int.MinValue : 0)"), ("Java", &java, " == 1 ? Integer.MIN_VALUE : 0)")] {
             assert_eq!(text.matches(last).count(), if in_c { 2 } else { 0 }, "{up}: {lang}'s opens");
@@ -4500,7 +4512,7 @@ fn a_period_of_1_leaves_every_step_it_leaves_in_c() {
             continue;
         }
         split += 1;
-        assert!(!block(&ts, "FastStepImpl(sp: ", "\n}\n").contains("Period === 1"), "{name}: TypeScript's step tests the period");
+        assert!(!ts_step.contains("Period === 1"), "{name}: TypeScript's step tests the period");
         let update = block(&go, "Stream) Update(", "\n}\n");
         assert_eq!(update.contains("\tif left <= 0 {"), in_go && !seeded_in_go, "{name}: {update}");
         assert_eq!(update.contains("\tif sp.left <= 0 {"), inlined_in_go || seeded_in_go, "{name}: {update}");
@@ -4531,6 +4543,7 @@ fn a_period_of_1_leaves_every_step_it_leaves_in_c() {
             assert!(block(&rs, scalar, "\n    }\n").contains(&format!("Core::{name}_rare_step_impl(&mut self.state")), "{name}: {update}");
         }
     }
+    assert_eq!(modes, ["minus_di", "minus_dm", "plus_di", "plus_dm"], "TypeScript leaves another mode of a period of 1");
     assert!(split >= 14 && whole >= 2, "{split} functions split, {whole} of them whole");
 }
 

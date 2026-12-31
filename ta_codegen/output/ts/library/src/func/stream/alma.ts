@@ -12,6 +12,8 @@ import type { alma } from '../batch/alma.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live ALMA stream: one value per closed bar, bit-identical to {@link alma} over
  * the same series. Open it with {@link almaOpen} or {@link almaOpenAndFill}; there
@@ -35,14 +37,14 @@ export class AlmaStream {
   cb_weights: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
-  // The first outRangeCount `update` cannot take its fast path at: 0 where a
-  // period of 1 leaves the step, else the ceiling.
+  // The count `update` cannot take its fast path at, `left` bars from now: 0
+  // where a period of 1 leaves the step, else the ceiling.
   /** @internal */
   nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -57,7 +59,7 @@ export class AlmaStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -68,10 +70,10 @@ export class AlmaStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('ALMA advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -84,14 +86,18 @@ export class AlmaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeCount >= this.nextEvent) {
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
       return +almaUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('ALMA update', 'real');
-    }
     almaFastStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
+    return this.cur_outReal;
+  }
+
+  /** @internal */
+  step(real: number): number {
+    almaStepImpl(this, real);
     return this.cur_outReal;
   }
 
@@ -153,62 +159,66 @@ export class AlmaStream {
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
 function almaUpdateEvent(sp: AlmaStream, real: number): number {
-  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
     throw streamFailure('ALMA update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('ALMA update', 'real');
   }
   almaStepImpl(sp, real);
-  sp.outRangeCount++;
+  sp.left--;
   return sp.cur_outReal;
 }
 
 function almaFastStepImpl(sp: AlmaStream, inReal: number): void {
-  let sum = 0;
-  let j = 0;
+  const winPos_j = sp.winPos_j;
+  const win_j_inReal = sp.win_j_inReal;
+  const term = winPos_j + sp.winCap_j;
+  win_j_inReal[term] = inReal;
+  let sum = 0.0;
   let w = 0;
-  sp.win_j_inReal[sp.winPos_j + sp.winCap_j] = inReal;
-  sum = 0.0;
-  w = 0;
+  let j = 0;
   for (j = sp.lookbackTotal; j >= 0; j -= 1) {
-    sum += sp.cb_weights[w] * sp.win_j_inReal[sp.winPos_j + sp.winCap_j - j];
+    sum += sp.cb_weights[w] * win_j_inReal[term - j];
     w += 1;
   }
   sp.cur_outReal = sum;
-  sp.win_j_inReal[sp.winPos_j] = inReal;
-  sp.winPos_j = sp.winPos_j + 1;
-  if (sp.winPos_j >= sp.winCap_j) {
+  win_j_inReal[winPos_j] = inReal;
+  const winPos_j2 = winPos_j + 1;
+  sp.winPos_j = winPos_j2;
+  if (winPos_j2 >= sp.winCap_j) {
     sp.winPos_j = 0;
   }
 }
 
 function almaStepImpl(sp: AlmaStream, inReal: number): void {
-  let sum = 0;
-  let j = 0;
-  let w = 0;
   if (sp.optInTimePeriod === 1) {
     sp.cur_outReal = inReal;
-    return;
-  }
-  sp.win_j_inReal[sp.winPos_j + sp.winCap_j] = inReal;
-  sum = 0.0;
-  w = 0;
-  for (j = sp.lookbackTotal; j >= 0; j -= 1) {
-    sum += sp.cb_weights[w] * sp.win_j_inReal[sp.winPos_j + sp.winCap_j - j];
-    w += 1;
-  }
-  sp.cur_outReal = sum;
-  sp.win_j_inReal[sp.winPos_j] = inReal;
-  sp.winPos_j = sp.winPos_j + 1;
-  if (sp.winPos_j >= sp.winCap_j) {
-    sp.winPos_j = 0;
+  } else {
+    const winPos_j = sp.winPos_j;
+    const win_j_inReal = sp.win_j_inReal;
+    const term = winPos_j + sp.winCap_j;
+    win_j_inReal[term] = inReal;
+    let sum = 0.0;
+    let w = 0;
+    let j = 0;
+    for (j = sp.lookbackTotal; j >= 0; j -= 1) {
+      sum += sp.cb_weights[w] * win_j_inReal[term - j];
+      w += 1;
+    }
+    sp.cur_outReal = sum;
+    win_j_inReal[winPos_j] = inReal;
+    const winPos_j2 = winPos_j + 1;
+    sp.winPos_j = winPos_j2;
+    if (winPos_j2 >= sp.winCap_j) {
+      sp.winPos_j = 0;
+    }
   }
 }
 
@@ -373,8 +383,8 @@ export function almaOpenAndFillInternal(
   const sp = AlmaStream.of();
   const retCode = almaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInSigma, optInOffset, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -402,8 +412,8 @@ export function almaOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = almaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInSigma, optInOffset, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -545,17 +555,15 @@ export function almaOpenAndFill(real: ArrayLike<number>, options?: AlmaOptions):
 
 /** @internal */
 export function almaStepTape(sp: AlmaStream, tape: Float64Array, tapeBase: number, tapeMask: number, _inReal: number): number {
-  let sum = 0;
   let j = 0;
+  let sum = 0.0;
   let w = 0;
-  sum = 0.0;
-  w = 0;
   for (j = sp.lookbackTotal; j >= 0; j -= 1) {
     sum += sp.cb_weights[w] * tape[(tapeBase - j) & tapeMask];
     w += 1;
   }
   sp.cur_outReal = sum;
-  sp.outRangeCount++;
+  sp.left--;
   return sp.cur_outReal;
 }
 

@@ -88,7 +88,7 @@ fn a_loop_with_three_fused_sites_copies_the_fast_path_in() {
     ];
     let text = ts::generate(&func, &enums, make_registry(), make_helpers());
     assert_eq!(text.matches("fmaSlow(_a, _b, _c, _th, _tl, _pl)").count(), 2, "{text}");
-    assert!(text.contains("\n      x = _w && "), "{text}");
+    assert!(text.contains("\n      x = _n && _pl === 0 ? _th\n"), "{text}");
     assert!(text.contains("\n    outReal[i++] = fma(x, y, inReal[i]);\n"), "{text}");
     assert!(text.contains("\n    x = (x > y) ? fma(x, y, x) : y;\n"), "{text}");
     assert!(text.contains("\n  x = fma(x, y, x);\n"), "{text}");

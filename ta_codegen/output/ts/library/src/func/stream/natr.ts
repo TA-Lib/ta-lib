@@ -13,6 +13,8 @@ import type { natr } from '../batch/natr.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live NATR stream: one value per closed bar, bit-identical to {@link natr} over
  * the same series. Open it with {@link natrOpen} or {@link natrOpenAndFill}; there
@@ -32,10 +34,13 @@ export class NatrStream {
   lag1_inClose: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -50,7 +55,7 @@ export class NatrStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -61,10 +66,10 @@ export class NatrStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('NATR advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -79,15 +84,28 @@ export class NatrStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('NATR update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const left = this.left;
+    if (left <= 0 || !finite(high) || !finite(low) || !finite(close)) {
+      return +natrUpdateEvent(this, high, low, close);
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('NATR update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const tempCY = this.lag1_inClose;
+    let greatest = high - low;
+    const abs = Math.abs;
+    const val2 = abs(tempCY - high);
+    if (val2 > greatest) {
+      greatest = val2;
     }
-    natrStepImpl(this, high, low, close);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const val3 = abs(tempCY - low);
+    if (val3 > greatest) {
+      greatest = val3;
+    }
+    const prevATR = fma(this.wBeta, this.prevATR, this.wAlpha * greatest);
+    this.prevATR = prevATR;
+    const answer: number = close !== 0.0 ? prevATR / close * 100.0 : 0.0;
+    this.lag1_inClose = close;
+    this.cur_outReal = answer;
+    this.left = (left - 1) | 0;
+    return answer;
   }
 
   /**
@@ -159,38 +177,41 @@ export class NatrStream {
     c.wBeta = this.wBeta;
     c.lag1_inClose = this.lag1_inClose;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function natrUpdateEvent(sp: NatrStream, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('NATR update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('NATR update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  natrStepImpl(sp, high, low, close);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function natrStepImpl(sp: NatrStream, inHigh: number, inLow: number, inClose: number): void {
-  let tempValue = 0;
-  let val2 = 0;
-  let val3 = 0;
-  let greatest = 0;
-  let tempCY = 0;
-  let tempLT = 0;
-  let tempHT = 0;
-  /* Find the greatest of the 3 values. */
-  tempLT = inLow;
-  tempHT = inHigh;
-  tempCY = sp.lag1_inClose;
-  greatest = tempHT - tempLT;
-  /* val1 */
-  val2 = Math.abs(tempCY - tempHT);
+  const tempCY = sp.lag1_inClose;
+  let greatest = inHigh - inLow;
+  const abs = Math.abs;
+  const val2 = abs(tempCY - inHigh);
   if (val2 > greatest) {
     greatest = val2;
   }
-  val3 = Math.abs(tempCY - tempLT);
+  const val3 = abs(tempCY - inLow);
   if (val3 > greatest) {
     greatest = val3;
   }
-  sp.prevATR = fma(sp.wBeta, sp.prevATR, sp.wAlpha * greatest);
-  tempValue = inClose;
-  if (tempValue !== 0.0) {
-    sp.cur_outReal = sp.prevATR / tempValue * 100.0;
+  const prevATR = fma(sp.wBeta, sp.prevATR, sp.wAlpha * greatest);
+  sp.prevATR = prevATR;
+  if (inClose !== 0.0) {
+    sp.cur_outReal = prevATR / inClose * 100.0;
   } else {
     sp.cur_outReal = 0.0;
   }
@@ -427,7 +448,8 @@ export function natrOpenAndFillInternal(
   const sp = NatrStream.of();
   const retCode = natrOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -455,7 +477,8 @@ export function natrOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = natrOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

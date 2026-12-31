@@ -12,6 +12,8 @@ import type { zscore } from '../batch/zscore.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live ZSCORE stream: one value per closed bar, bit-identical to {@link zscore}
  * over the same series. Open it with {@link zscoreOpen} or
@@ -51,10 +53,13 @@ export class ZscoreStream {
   x_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -69,7 +74,7 @@ export class ZscoreStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -80,10 +85,10 @@ export class ZscoreStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('ZSCORE advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -96,14 +101,12 @@ export class ZscoreStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('ZSCORE update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('ZSCORE update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +zscoreUpdateEvent(this, real);
     }
     zscoreStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = (left - 1) | 0;
     return this.cur_outReal;
   }
 
@@ -202,33 +205,41 @@ export class ZscoreStream {
     c.xMask = this.xMask;
     c.x_inReal = this.x_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function zscoreUpdateEvent(sp: ZscoreStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('ZSCORE update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('ZSCORE update', 'real');
+  }
+  zscoreStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function zscoreStepImpl(sp: ZscoreStream, inReal: number): void {
-  let x = 0;
-  let numer = 0;
-  let tempReal = 0;
-  let meanValue1 = 0;
-  let variance = 0;
   sp.x_inReal[sp.i & sp.xMask] = inReal;
   /* Add the incoming value, measured against the shift. */
-  x = inReal;
-  tempReal = x - sp.shift;
+  let x = inReal;
+  let tempReal = x - sp.shift;
   sp.periodTotal1 += tempReal;
   tempReal *= tempReal;
   sp.periodTotal2 += tempReal;
   sp.peakTotal2 = (sp.periodTotal2 > sp.peakTotal2) ? sp.periodTotal2 : sp.peakTotal2;
-  meanValue1 = sp.periodTotal1 * sp.invPeriod;
-  variance = sp.periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+  let meanValue1 = sp.periodTotal1 * sp.invPeriod;
+  let variance = sp.periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
   /* Form the numerator from the shifted value, as the sums are: x minus
    * a rounded mean loses the digits a low-spread series has, and dividing
    * by a small deviation turns that loss into the result's relative error.
    */
-  numer = x - sp.shift - meanValue1;
+  let numer = x - sp.shift - meanValue1;
   /* Remove the trailing value (prepares the next window). */
   tempReal = sp.x_inReal[sp.trailingIdx & sp.xMask] - sp.shift;
   sp.periodTotal1 -= tempReal;
@@ -822,7 +833,8 @@ export function zscoreOpenAndFillInternal(
   const sp = ZscoreStream.of();
   const retCode = zscoreOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -848,7 +860,8 @@ export function zscoreOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = zscoreOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
