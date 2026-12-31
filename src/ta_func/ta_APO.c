@@ -259,7 +259,7 @@ TA_LIB_API TA_RetCode TA_APO( int    startIdx,
                _slowTotal += inReal[_i] - _slowLeaving;
                _slowLeaving = inReal[_slowTrailing];
                _slowTrailing += 1;
-               outReal[_outIdx] = _fastTotal / (double)optInFastPeriod - _slowTotal / (double)optInSlowPeriod;
+               outReal[_outIdx] = TA_DIVIDE_DIFF(_fastTotal, (double)optInFastPeriod, _slowTotal, (double)optInSlowPeriod);
                _outIdx += 1;
                _i += 1;
             }
@@ -647,7 +647,7 @@ TA_RetCode TA_S_APO( int    startIdx,
                _slowTotal += (double)inReal[_i] - _slowLeaving;
                _slowLeaving = (double)inReal[_slowTrailing];
                _slowTrailing += 1;
-               outReal[_outIdx] = _fastTotal / (double)optInFastPeriod - _slowTotal / (double)optInSlowPeriod;
+               outReal[_outIdx] = TA_DIVIDE_DIFF(_fastTotal, (double)optInFastPeriod, _slowTotal, (double)optInSlowPeriod);
                _outIdx += 1;
                _i += 1;
             }

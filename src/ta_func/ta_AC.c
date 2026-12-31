@@ -275,7 +275,7 @@ TA_LIB_API TA_RetCode TA_AC( int    startIdx,
             medianPrice = (inHigh[i] + inLow[i]) / 2.0;
             sumFast += medianPrice - trailingFast;
             sumSlow += medianPrice - trailingSlow;
-            osc = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
+            osc = TA_DIVIDE_DIFF(sumFast, (double)optInFastPeriod, sumSlow, (double)optInSlowPeriod);
             trailingFast = (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
             trailingSlow = (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
             trailingFastIdx = trailingFastIdx + 1;
@@ -297,7 +297,7 @@ TA_LIB_API TA_RetCode TA_AC( int    startIdx,
             medianPrice = (inHigh[i] + inLow[i]) / 2.0;
             sumFast += medianPrice - trailingFast;
             sumSlow += medianPrice - trailingSlow;
-            osc = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
+            osc = TA_DIVIDE_DIFF(sumFast, (double)optInFastPeriod, sumSlow, (double)optInSlowPeriod);
             trailingFast = (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
             trailingSlow = (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
             trailingFastIdx = trailingFastIdx + 1;
@@ -643,7 +643,7 @@ TA_RetCode TA_S_AC( int    startIdx,
             medianPrice = ((double)inHigh[i] + (double)inLow[i]) / 2.0;
             sumFast += medianPrice - trailingFast;
             sumSlow += medianPrice - trailingSlow;
-            osc = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
+            osc = TA_DIVIDE_DIFF(sumFast, (double)optInFastPeriod, sumSlow, (double)optInSlowPeriod);
             trailingFast = ((double)inHigh[trailingFastIdx] + (double)inLow[trailingFastIdx]) / 2.0;
             trailingSlow = ((double)inHigh[trailingSlowIdx] + (double)inLow[trailingSlowIdx]) / 2.0;
             trailingFastIdx = trailingFastIdx + 1;
@@ -661,7 +661,7 @@ TA_RetCode TA_S_AC( int    startIdx,
             medianPrice = ((double)inHigh[i] + (double)inLow[i]) / 2.0;
             sumFast += medianPrice - trailingFast;
             sumSlow += medianPrice - trailingSlow;
-            osc = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
+            osc = TA_DIVIDE_DIFF(sumFast, (double)optInFastPeriod, sumSlow, (double)optInSlowPeriod);
             trailingFast = ((double)inHigh[trailingFastIdx] + (double)inLow[trailingFastIdx]) / 2.0;
             trailingSlow = ((double)inHigh[trailingSlowIdx] + (double)inLow[trailingSlowIdx]) / 2.0;
             trailingFastIdx = trailingFastIdx + 1;
@@ -1228,7 +1228,7 @@ static TA_OPEN_INLINE TA_RetCode TA_AC_OpenBody( struct TA_AC_Stream **stream, c
          medianPrice = (inHigh[i] + inLow[i]) / 2.0;
          sumFast += medianPrice - (inHigh[trailingFastIdx] + inLow[trailingFastIdx]) / 2.0;
          sumSlow += medianPrice - (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0;
-         osc = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
+         osc = TA_DIVIDE_DIFF(sumFast, (double)optInFastPeriod, sumSlow, (double)optInSlowPeriod);
          i = i + 1;
          trailingFastIdx = trailingFastIdx + 1;
          trailingSlowIdx = trailingSlowIdx + 1;
@@ -1355,7 +1355,7 @@ static TA_OPEN_INLINE TA_RetCode TA_AC_OpenBody( struct TA_AC_Stream **stream, c
          slow = sumSlow + (medianPrice - (inHigh[trailingSlowIdx] + inLow[trailingSlowIdx]) / 2.0);
          sumFast = fast;
          sumSlow = slow;
-         osc = fast / (double)optInFastPeriod - slow / (double)optInSlowPeriod;
+         osc = TA_DIVIDE_DIFF(fast, (double)optInFastPeriod, slow, (double)optInSlowPeriod);
          i = i + 1;
          trailingFastIdx = trailingFastIdx + 1;
          trailingSlowIdx = trailingSlowIdx + 1;

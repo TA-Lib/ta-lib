@@ -1211,6 +1211,31 @@ TA_RetCode max( int    startIdx,
     }
 }
 
+/// Two running totals over their periods divide as one pair in C, in a bar loop
+/// only: a stream's step keeps the plain divides. APO's sites are the inlined
+/// SMA arm.
+#[test]
+fn a_difference_of_two_averages_divides_as_a_pair() {
+    let (registry, helpers) = (make_registry(), make_helpers());
+    let mut fired = Vec::new();
+    for name in common::all_indicators() {
+        let (func, enums) = load_indicator(&name);
+        let c = backends::c::generate(&func, &enums, registry, helpers);
+        if c.contains("TA_DIVIDE_DIFF(") {
+            fired.push(name);
+        }
+    }
+    fired.sort();
+    assert_eq!(fired, ["ac", "ao", "apo"]);
+    let (mut func, enums) = load_indicator("ao");
+    func.streaming = true;
+    let c = backends::c::generate(&func, &enums, registry, helpers);
+    let step = &c[c.find("TA_AO_StepImpl(").expect("AO streams")..];
+    let step = &step[..step.find("\n}\n").expect("a whole function")];
+    assert!(step.contains("/ (double)sp->optInFastPeriod"), "{step}");
+    assert!(!step.contains("TA_DIVIDE_DIFF("), "{step}");
+}
+
 /// OBV and WAD add or subtract a step on whether the close rose, a coin flip. OBV: C
 /// and Rust select the step in batch (C's two precisions), open, step and peek,
 /// C's step and peek in the form for a step no loop carries;

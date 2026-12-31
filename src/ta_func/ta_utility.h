@@ -502,6 +502,23 @@ static inline unsigned long long taBitsOf( double v )
    #define TA_MIN_LT_UNPREDICTABLE(a, b) (((a) < (b)) ? (a) : (b))
 #endif
 
+/* TA_DIVIDE_DIFF(a, p, b, q) is `a / p - b / q`, bit for bit. gcc on x86 divides
+ * the pair in one DIVPD, which costs what one DIVSD does; clang keeps the
+ * plain form: where it packs the running totals too (AO), this one undoes that.
+ */
+#ifdef TA_ZERO_PICK_ASM
+   typedef double ta_pair __attribute__((vector_size(16)));
+   static __inline__ __attribute__((always_inline)) double ta_divide_diff( double a, double p, double b, double q )
+   {
+      ta_pair n = { a, b }, d = { p, q };
+      n /= d;
+      return n[0] - n[1];
+   }
+   #define TA_DIVIDE_DIFF(a, p, b, q) ta_divide_diff( (a), (p), (b), (q) )
+#else
+   #define TA_DIVIDE_DIFF(a, p, b, q) ((a) / (p) - (b) / (q))
+#endif
+
 /* TA_RELEASED_MIN(fresh, bound, x) is `fresh < bound || x > bound ? fresh :
  * bound`: the lower of the two, unless x crossed the bound. MAX is the mirror.
  * x86 has no select on two compares, so there it is two picks in a row, the

@@ -2374,6 +2374,12 @@ impl ExprEmitter for CExpr<'_> {
                 }
             }
         }
+        if self.ctx.looped {
+            if let Some(q) = divide_diff(left, op, right) {
+                let [a, p, b, q] = q.map(|e| self.walk(e));
+                return format!("TA_DIVIDE_DIFF({a}, {p}, {b}, {q})");
+            }
+        }
         let op_str = match op {
             BinOp::Add => "+",
             BinOp::Sub => "-",
@@ -2633,6 +2639,25 @@ fn unpredictable_min_max<'e>(target: &Expr, value: &'e Expr, ctx: &CRenderCtx) -
         _ => return None,
     };
     Some((if is_max { "TA_MAX_GT_UNPREDICTABLE" } else { "TA_MIN_LT_UNPREDICTABLE" }, [then_e.as_ref(), else_e.as_ref()]))
+}
+
+/// `a / (double)p - b / (double)q`, two running totals over their periods, as
+/// the operands of `TA_DIVIDE_DIFF(a, p, b, q)`: one packed divide, which gcc
+/// does not form itself.
+fn divide_diff<'e>(left: &'e Expr, op: &BinOp, right: &'e Expr) -> Option<[&'e Expr; 4]> {
+    let quotient = |e: &'e Expr| match e {
+        Expr::BinOp(n, BinOp::Div, d)
+            if matches!(d.as_ref(), Expr::Cast(t, v) if *t == VarType::Real && matches!(v.as_ref(), Expr::Var(_))) =>
+        {
+            Some((n.as_ref(), d.as_ref()))
+        }
+        _ => None,
+    };
+    if !matches!(op, BinOp::Sub) {
+        return None;
+    }
+    let ((a, p), (b, q)) = (quotient(left)?, quotient(right)?);
+    Some([a, p, b, q])
 }
 
 /// An [`super::select_rule::admitted_step`] that adds under one order and

@@ -218,7 +218,7 @@ TA_LIB_API TA_RetCode TA_AO( int    startIdx,
          sumFast += medianPrice - trailingFast;
          sumSlow += medianPrice - trailingSlow;
          i = i + 1;
-         tempReal = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
+         tempReal = TA_DIVIDE_DIFF(sumFast, (double)optInFastPeriod, sumSlow, (double)optInSlowPeriod);
          /* Read both trailing bars before writing the output. When startIdx is
           * clamped to the lookback the longer window's trailing index equals
           * outIdx exactly, so a store hoisted above this would read back the
@@ -431,7 +431,7 @@ TA_RetCode TA_S_AO( int    startIdx,
          sumFast += medianPrice - trailingFast;
          sumSlow += medianPrice - trailingSlow;
          i = i + 1;
-         tempReal = sumFast / (double)optInFastPeriod - sumSlow / (double)optInSlowPeriod;
+         tempReal = TA_DIVIDE_DIFF(sumFast, (double)optInFastPeriod, sumSlow, (double)optInSlowPeriod);
          trailingFast = ((double)inHigh[i - (int)optInFastPeriod] + (double)inLow[i - (int)optInFastPeriod]) / 2.0;
          trailingSlow = ((double)inHigh[i - (int)optInSlowPeriod] + (double)inLow[i - (int)optInSlowPeriod]) / 2.0;
          outReal[outIdx] = tempReal;
@@ -785,7 +785,7 @@ static TA_OPEN_INLINE TA_RetCode TA_AO_OpenBody( struct TA_AO_Stream **stream, c
          i = i + 1;
          trailingFastIdx = trailingFastIdx + 1;
          trailingSlowIdx = trailingSlowIdx + 1;
-         outReal[outIdx * outStride] = fast / (double)optInFastPeriod - slow / (double)optInSlowPeriod;
+         outReal[outIdx * outStride] = TA_DIVIDE_DIFF(fast, (double)optInFastPeriod, slow, (double)optInSlowPeriod);
          outIdx += 1;
       }
       *outNBElement= outIdx;
