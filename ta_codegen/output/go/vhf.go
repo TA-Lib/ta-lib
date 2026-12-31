@@ -8,6 +8,8 @@ package talib
 
 import "math"
 
+// Using vhf_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES}
+
 func (c *Core) vhfLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 28
@@ -22,11 +24,28 @@ func (c *Core) vhfImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 	var outIdx int32
 	var lookbackTotal int32
 	var i int32
+	var b int32
 	var highest float64
 	var lowest float64
 	var sumChange float64
 	var prev float64
 	var tempReal float64
+	var x0 float64
+	var x1 float64
+	var x2 float64
+	var d0 float64
+	var d1 float64
+	var d2 float64
+	var sum0 float64
+	var sum1 float64
+	var sum2 float64
+	var sum3 float64
+	var high0 float64
+	var high1 float64
+	var high2 float64
+	var low0 float64
+	var low1 float64
+	var low2 float64
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -49,16 +68,108 @@ func (c *Core) vhfImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 	}
 	outIdx = 0
 	today = startIdx
-	if _n0 := int(endIdx) - int(today) + 1; _n0 > 0 {
-		_r2 := inReal[today:][:_n0]
-		_r3 := outReal[outIdx:][:_n0]
-		for _k1 := range _r2 {
-			highest = _r2[_k1]
+	if optInTimePeriod >= 4 {
+		for today+3 <= endIdx {
+			b = today - optInTimePeriod + 1
+			x0 = inReal[b]
+			x1 = inReal[b+1]
+			x2 = inReal[b+2]
+			d0 = math.Abs(x0 - inReal[b-1])
+			d1 = math.Abs(x1 - x0)
+			d2 = math.Abs(x2 - x1)
+			sum0 = d0 + d1 + d2
+			sum1 = d1 + d2
+			sum2 = d2
+			sum3 = 0.0
+			prev = x2
+			highest = inReal[today]
+			lowest = highest
+			i = b + 3
+			if _n0 := int(today) - int(i) + 1; _n0 > 0 {
+				_r2 := inReal[i:][:_n0]
+				for _k1 := range _r2 {
+					tempReal = _r2[_k1]
+					d0 = math.Abs(tempReal - prev)
+					prev = tempReal
+					sum0 += d0
+					sum1 += d0
+					sum2 += d0
+					sum3 += d0
+					if tempReal > highest {
+						highest = tempReal
+					}
+					if tempReal < lowest {
+						lowest = tempReal
+					}
+				}
+			}
+			high2 = selF(x2 > highest, x2, highest)
+			low2 = selF(x2 < lowest, x2, lowest)
+			high1 = selF(x1 > high2, x1, high2)
+			low1 = selF(x1 < low2, x1, low2)
+			high0 = selF(x0 > high1, x0, high1)
+			low0 = selF(x0 < low1, x0, low1)
+			tempReal = inReal[today+1]
+			d0 = math.Abs(tempReal - prev)
+			prev = tempReal
+			sum1 += d0
+			sum2 += d0
+			sum3 += d0
+			high1 = selF(tempReal > high1, tempReal, high1)
+			low1 = selF(tempReal < low1, tempReal, low1)
+			high2 = selF(tempReal > high2, tempReal, high2)
+			low2 = selF(tempReal < low2, tempReal, low2)
+			highest = selF(tempReal > highest, tempReal, highest)
+			lowest = selF(tempReal < lowest, tempReal, lowest)
+			tempReal = inReal[today+2]
+			d0 = math.Abs(tempReal - prev)
+			prev = tempReal
+			sum2 += d0
+			sum3 += d0
+			high2 = selF(tempReal > high2, tempReal, high2)
+			low2 = selF(tempReal < low2, tempReal, low2)
+			highest = selF(tempReal > highest, tempReal, highest)
+			lowest = selF(tempReal < lowest, tempReal, lowest)
+			tempReal = inReal[today+3]
+			d0 = math.Abs(tempReal - prev)
+			prev = tempReal
+			sum3 += d0
+			highest = selF(tempReal > highest, tempReal, highest)
+			lowest = selF(tempReal < lowest, tempReal, lowest)
+			if sum0 > 0.0 {
+				outReal[outIdx] = (high0 - low0) / sum0
+			} else {
+				outReal[outIdx] = 0.0
+			}
+			if sum1 > 0.0 {
+				outReal[outIdx+1] = (high1 - low1) / sum1
+			} else {
+				outReal[outIdx+1] = 0.0
+			}
+			if sum2 > 0.0 {
+				outReal[outIdx+2] = (high2 - low2) / sum2
+			} else {
+				outReal[outIdx+2] = 0.0
+			}
+			if sum3 > 0.0 {
+				outReal[outIdx+3] = (highest - lowest) / sum3
+			} else {
+				outReal[outIdx+3] = 0.0
+			}
+			outIdx += 4
+			today += 4
+		}
+	}
+	if _n3 := int(endIdx) - int(today) + 1; _n3 > 0 {
+		_r5 := inReal[today:][:_n3]
+		_r6 := outReal[outIdx:][:_n3]
+		for _k4 := range _r5 {
+			highest = _r5[_k4]
 			lowest = highest
 			prev = highest
 			sumChange = 0.0
 			for i = optInTimePeriod; i >= 0; i -= 1 {
-				tempReal = inReal[today+int32(_k1)-i]
+				tempReal = inReal[today+int32(_k4)-i]
 				if i < optInTimePeriod {
 					sumChange += math.Abs(tempReal - prev)
 					if tempReal > highest {
@@ -71,12 +182,12 @@ func (c *Core) vhfImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 				prev = tempReal
 			}
 			if sumChange > 0.0 {
-				_r3[_k1] = (highest - lowest) / sumChange
+				_r6[_k4] = (highest - lowest) / sumChange
 			} else {
-				_r3[_k1] = 0.0
+				_r6[_k4] = 0.0
 			}
 		}
-		outIdx += int32(_n0)
+		outIdx += int32(_n3)
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx

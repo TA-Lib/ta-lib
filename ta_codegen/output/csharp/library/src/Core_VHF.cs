@@ -7,6 +7,8 @@
 
 using System;
 
+/* Using vhf_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
+
 namespace TALib;
 
 public partial class Core
@@ -23,6 +25,7 @@ public partial class Core
     *  MMDDYY BY     Description
     *  -------------------------------------------------------------------
     *  090426 MF,CC  Initial version (#346).
+    *  123126 MF,CC  Batch takes each change once for four bars.
     */
    /// <summary>
    /// Number of leading input bars <c>Vhf</c> consumes before it can produce its
@@ -82,11 +85,28 @@ public partial class Core
       int outIdx;
       int lookbackTotal;
       int i;
+      int b;
       double highest;
       double lowest;
       double sumChange;
       double prev;
       double tempReal;
+      double x0;
+      double x1;
+      double x2;
+      double d0;
+      double d1;
+      double d2;
+      double sum0;
+      double sum1;
+      double sum2;
+      double sum3;
+      double high0;
+      double high1;
+      double high2;
+      double low0;
+      double low1;
+      double low2;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -113,6 +133,97 @@ public partial class Core
       }
       outIdx = 0;
       today = startIdx;
+      /* 4 bars a pass. Each change their windows share is taken once and added to
+       * all 4 sums oldest first, as the base adds it: the same bits. From period 4
+       * on, today is always a shared bar. A pass reads its windows before it writes
+       * their outputs, and the next pass reads past them, so outReal may alias
+       * inReal.
+       */
+      if( optInTimePeriod >= 4 ) {
+         while( today + 3 <= endIdx ) {
+            b = today - optInTimePeriod + 1;
+            x0 = inReal[b];
+            x1 = inReal[b + 1];
+            x2 = inReal[b + 2];
+            d0 = Math.Abs(x0 - inReal[b - 1]);
+            d1 = Math.Abs(x1 - x0);
+            d2 = Math.Abs(x2 - x1);
+            sum0 = d0 + d1 + d2;
+            sum1 = d1 + d2;
+            sum2 = d2;
+            sum3 = 0.0;
+            prev = x2;
+            highest = inReal[today];
+            lowest = highest;
+            for( i = b + 3; i <= today; i += 1 ) {
+               tempReal = inReal[i];
+               d0 = Math.Abs(tempReal - prev);
+               prev = tempReal;
+               sum0 += d0;
+               sum1 += d0;
+               sum2 += d0;
+               sum3 += d0;
+               highest = MaxGt(tempReal, highest);
+               lowest = MinLt(tempReal, lowest);
+            }
+            /* Window k drops the k oldest bars and gains the k newest. */
+            high2 = MaxGt(x2, highest);
+            low2 = MinLt(x2, lowest);
+            high1 = MaxGt(x1, high2);
+            low1 = MinLt(x1, low2);
+            high0 = MaxGt(x0, high1);
+            low0 = MinLt(x0, low1);
+            tempReal = inReal[today + 1];
+            d0 = Math.Abs(tempReal - prev);
+            prev = tempReal;
+            sum1 += d0;
+            sum2 += d0;
+            sum3 += d0;
+            high1 = MaxGt(tempReal, high1);
+            low1 = MinLt(tempReal, low1);
+            high2 = MaxGt(tempReal, high2);
+            low2 = MinLt(tempReal, low2);
+            highest = MaxGt(tempReal, highest);
+            lowest = MinLt(tempReal, lowest);
+            tempReal = inReal[today + 2];
+            d0 = Math.Abs(tempReal - prev);
+            prev = tempReal;
+            sum2 += d0;
+            sum3 += d0;
+            high2 = MaxGt(tempReal, high2);
+            low2 = MinLt(tempReal, low2);
+            highest = MaxGt(tempReal, highest);
+            lowest = MinLt(tempReal, lowest);
+            tempReal = inReal[today + 3];
+            d0 = Math.Abs(tempReal - prev);
+            prev = tempReal;
+            sum3 += d0;
+            highest = MaxGt(tempReal, highest);
+            lowest = MinLt(tempReal, lowest);
+            if( sum0 > 0.0 ) {
+               outReal[outIdx] = (high0 - low0) / sum0;
+            } else {
+               outReal[outIdx] = 0.0;
+            }
+            if( sum1 > 0.0 ) {
+               outReal[outIdx + 1] = (high1 - low1) / sum1;
+            } else {
+               outReal[outIdx + 1] = 0.0;
+            }
+            if( sum2 > 0.0 ) {
+               outReal[outIdx + 2] = (high2 - low2) / sum2;
+            } else {
+               outReal[outIdx + 2] = 0.0;
+            }
+            if( sum3 > 0.0 ) {
+               outReal[outIdx + 3] = (highest - lowest) / sum3;
+            } else {
+               outReal[outIdx + 3] = 0.0;
+            }
+            outIdx += 4;
+            today += 4;
+         }
+      }
       while( today <= endIdx ) {
          /* The two windows are NOT co-terminal: the extrema span the
           * optInTimePeriod newest closes, while the optInTimePeriod changes reach
@@ -163,11 +274,28 @@ public partial class Core
       int outIdx;
       int lookbackTotal;
       int i;
+      int b;
       double highest;
       double lowest;
       double sumChange;
       double prev;
       double tempReal;
+      double x0;
+      double x1;
+      double x2;
+      double d0;
+      double d1;
+      double d2;
+      double sum0;
+      double sum1;
+      double sum2;
+      double sum3;
+      double high0;
+      double high1;
+      double high2;
+      double low0;
+      double low1;
+      double low2;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -193,6 +321,90 @@ public partial class Core
       }
       outIdx = 0;
       today = startIdx;
+      if( optInTimePeriod >= 4 ) {
+         while( today + 3 <= endIdx ) {
+            b = today - optInTimePeriod + 1;
+            x0 = (double)inReal[b];
+            x1 = (double)inReal[b + 1];
+            x2 = (double)inReal[b + 2];
+            d0 = Math.Abs(x0 - (double)inReal[b - 1]);
+            d1 = Math.Abs(x1 - x0);
+            d2 = Math.Abs(x2 - x1);
+            sum0 = d0 + d1 + d2;
+            sum1 = d1 + d2;
+            sum2 = d2;
+            sum3 = 0.0;
+            prev = x2;
+            highest = (double)inReal[today];
+            lowest = highest;
+            for( i = b + 3; i <= today; i += 1 ) {
+               tempReal = (double)inReal[i];
+               d0 = Math.Abs(tempReal - prev);
+               prev = tempReal;
+               sum0 += d0;
+               sum1 += d0;
+               sum2 += d0;
+               sum3 += d0;
+               highest = MaxGt(tempReal, highest);
+               lowest = MinLt(tempReal, lowest);
+            }
+            high2 = MaxGt(x2, highest);
+            low2 = MinLt(x2, lowest);
+            high1 = MaxGt(x1, high2);
+            low1 = MinLt(x1, low2);
+            high0 = MaxGt(x0, high1);
+            low0 = MinLt(x0, low1);
+            tempReal = (double)inReal[today + 1];
+            d0 = Math.Abs(tempReal - prev);
+            prev = tempReal;
+            sum1 += d0;
+            sum2 += d0;
+            sum3 += d0;
+            high1 = MaxGt(tempReal, high1);
+            low1 = MinLt(tempReal, low1);
+            high2 = MaxGt(tempReal, high2);
+            low2 = MinLt(tempReal, low2);
+            highest = MaxGt(tempReal, highest);
+            lowest = MinLt(tempReal, lowest);
+            tempReal = (double)inReal[today + 2];
+            d0 = Math.Abs(tempReal - prev);
+            prev = tempReal;
+            sum2 += d0;
+            sum3 += d0;
+            high2 = MaxGt(tempReal, high2);
+            low2 = MinLt(tempReal, low2);
+            highest = MaxGt(tempReal, highest);
+            lowest = MinLt(tempReal, lowest);
+            tempReal = (double)inReal[today + 3];
+            d0 = Math.Abs(tempReal - prev);
+            prev = tempReal;
+            sum3 += d0;
+            highest = MaxGt(tempReal, highest);
+            lowest = MinLt(tempReal, lowest);
+            if( sum0 > 0.0 ) {
+               outReal[outIdx] = (high0 - low0) / sum0;
+            } else {
+               outReal[outIdx] = 0.0;
+            }
+            if( sum1 > 0.0 ) {
+               outReal[outIdx + 1] = (high1 - low1) / sum1;
+            } else {
+               outReal[outIdx + 1] = 0.0;
+            }
+            if( sum2 > 0.0 ) {
+               outReal[outIdx + 2] = (high2 - low2) / sum2;
+            } else {
+               outReal[outIdx + 2] = 0.0;
+            }
+            if( sum3 > 0.0 ) {
+               outReal[outIdx + 3] = (highest - lowest) / sum3;
+            } else {
+               outReal[outIdx + 3] = 0.0;
+            }
+            outIdx += 4;
+            today += 4;
+         }
+      }
       while( today <= endIdx ) {
          highest = (double)inReal[today];
          lowest = highest;

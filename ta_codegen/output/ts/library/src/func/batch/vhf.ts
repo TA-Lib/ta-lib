@@ -13,6 +13,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090426 MF,CC  Initial version (#346).
+ *  123126 MF,CC  Batch takes each change once for four bars.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -23,6 +24,8 @@ import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, vhfLookbackPositional, vhfOptionsOf } from '../shared/vhf.ts';
 import type { VhfOptions, VhfResult, vhfLookback } from '../shared/vhf.ts';
+
+/* Using vhf_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 /** @internal */
 export function vhfImpl(
@@ -39,11 +42,28 @@ export function vhfImpl(
   let outIdx = 0;
   let lookbackTotal = 0;
   let i = 0;
+  let b = 0;
   let highest = 0;
   let lowest = 0;
   let sumChange = 0;
   let prev = 0;
   let tempReal = 0;
+  let x0 = 0;
+  let x1 = 0;
+  let x2 = 0;
+  let d0 = 0;
+  let d1 = 0;
+  let d2 = 0;
+  let sum0 = 0;
+  let sum1 = 0;
+  let sum2 = 0;
+  let sum3 = 0;
+  let high0 = 0;
+  let high1 = 0;
+  let high2 = 0;
+  let low0 = 0;
+  let low1 = 0;
+  let low2 = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -67,6 +87,125 @@ export function vhfImpl(
   }
   outIdx = 0;
   today = startIdx;
+  /* 4 bars a pass. Each change their windows share is taken once and added to
+   * all 4 sums oldest first, as the base adds it: the same bits. From period 4
+   * on, today is always a shared bar. A pass reads its windows before it writes
+   * their outputs, and the next pass reads past them, so outReal may alias
+   * inReal.
+   */
+  if (optInTimePeriod >= 4) {
+    while (today + 3 <= endIdx) {
+      b = today - optInTimePeriod + 1;
+      x0 = inReal[b];
+      x1 = inReal[b + 1];
+      x2 = inReal[b + 2];
+      d0 = Math.abs(x0 - inReal[b - 1]);
+      d1 = Math.abs(x1 - x0);
+      d2 = Math.abs(x2 - x1);
+      sum0 = d0 + d1 + d2;
+      sum1 = d1 + d2;
+      sum2 = d2;
+      sum3 = 0.0;
+      prev = x2;
+      highest = inReal[today];
+      lowest = highest;
+      for (i = b + 3; i <= today; i += 1) {
+        tempReal = inReal[i];
+        d0 = Math.abs(tempReal - prev);
+        prev = tempReal;
+        sum0 += d0;
+        sum1 += d0;
+        sum2 += d0;
+        sum3 += d0;
+        if (tempReal > highest) {
+          highest = tempReal;
+        }
+        if (tempReal < lowest) {
+          lowest = tempReal;
+        }
+      }
+      /* Window k drops the k oldest bars and gains the k newest. */
+      high2 = (x2 > highest) ? x2 : highest;
+      low2 = (x2 < lowest) ? x2 : lowest;
+      high1 = (x1 > high2) ? x1 : high2;
+      low1 = (x1 < low2) ? x1 : low2;
+      high0 = (x0 > high1) ? x0 : high1;
+      low0 = (x0 < low1) ? x0 : low1;
+      tempReal = inReal[today + 1];
+      d0 = Math.abs(tempReal - prev);
+      prev = tempReal;
+      sum1 += d0;
+      sum2 += d0;
+      sum3 += d0;
+      if (tempReal > high1) {
+        high1 = tempReal;
+      }
+      if (tempReal < low1) {
+        low1 = tempReal;
+      }
+      if (tempReal > high2) {
+        high2 = tempReal;
+      }
+      if (tempReal < low2) {
+        low2 = tempReal;
+      }
+      if (tempReal > highest) {
+        highest = tempReal;
+      }
+      if (tempReal < lowest) {
+        lowest = tempReal;
+      }
+      tempReal = inReal[today + 2];
+      d0 = Math.abs(tempReal - prev);
+      prev = tempReal;
+      sum2 += d0;
+      sum3 += d0;
+      if (tempReal > high2) {
+        high2 = tempReal;
+      }
+      if (tempReal < low2) {
+        low2 = tempReal;
+      }
+      if (tempReal > highest) {
+        highest = tempReal;
+      }
+      if (tempReal < lowest) {
+        lowest = tempReal;
+      }
+      tempReal = inReal[today + 3];
+      d0 = Math.abs(tempReal - prev);
+      prev = tempReal;
+      sum3 += d0;
+      if (tempReal > highest) {
+        highest = tempReal;
+      }
+      if (tempReal < lowest) {
+        lowest = tempReal;
+      }
+      if (sum0 > 0.0) {
+        outReal[outIdx] = (high0 - low0) / sum0;
+      } else {
+        outReal[outIdx] = 0.0;
+      }
+      if (sum1 > 0.0) {
+        outReal[outIdx + 1] = (high1 - low1) / sum1;
+      } else {
+        outReal[outIdx + 1] = 0.0;
+      }
+      if (sum2 > 0.0) {
+        outReal[outIdx + 2] = (high2 - low2) / sum2;
+      } else {
+        outReal[outIdx + 2] = 0.0;
+      }
+      if (sum3 > 0.0) {
+        outReal[outIdx + 3] = (highest - lowest) / sum3;
+      } else {
+        outReal[outIdx + 3] = 0.0;
+      }
+      outIdx += 4;
+      today += 4;
+    }
+  }
   while (today <= endIdx) {
     /* The two windows are NOT co-terminal: the extrema span the
      * optInTimePeriod newest closes, while the optInTimePeriod changes reach

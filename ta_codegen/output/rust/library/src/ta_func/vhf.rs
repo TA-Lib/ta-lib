@@ -23,10 +23,13 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090426 MF,CC  Initial version (#346).
+ *  123126 MF,CC  Batch takes each change once for four bars.
  */
 
 // Import types from parent module
 use super::*;
+
+/* Using vhf_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 impl Core {
     /// Lookback period for [`Core::vhf`]: the number of leading input values consumed before the
@@ -108,11 +111,28 @@ impl Core {
         let mut outIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
         let mut i: usize = 0_usize;
+        let mut b: usize = 0_usize;
         let mut highest: f64 = 0.0_f64;
         let mut lowest: f64 = 0.0_f64;
         let mut sumChange: f64 = 0.0_f64;
         let mut prev: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
+        let mut x0: f64 = 0.0_f64;
+        let mut x1: f64 = 0.0_f64;
+        let mut x2: f64 = 0.0_f64;
+        let mut d0: f64 = 0.0_f64;
+        let mut d1: f64 = 0.0_f64;
+        let mut d2: f64 = 0.0_f64;
+        let mut sum0: f64 = 0.0_f64;
+        let mut sum1: f64 = 0.0_f64;
+        let mut sum2: f64 = 0.0_f64;
+        let mut sum3: f64 = 0.0_f64;
+        let mut high0: f64 = 0.0_f64;
+        let mut high1: f64 = 0.0_f64;
+        let mut high2: f64 = 0.0_f64;
+        let mut low0: f64 = 0.0_f64;
+        let mut low1: f64 = 0.0_f64;
+        let mut low2: f64 = 0.0_f64;
         *outBegIdx = 0;
         *outNBElement = 0;
         lookbackTotal = self.vhf_lookback(optInTimePeriod).unwrap_or(usize::MAX);
@@ -126,6 +146,97 @@ impl Core {
         let inReal = &inReal[..=endIdx];
         outIdx = 0;
         today = startIdx;
+        // 4 bars a pass. Each change their windows share is taken once and added to
+        // all 4 sums oldest first, as the base adds it: the same bits. From period 4
+        // on, today is always a shared bar. A pass reads its windows before it writes
+        // their outputs, and the next pass reads past them, so outReal may alias
+        // inReal.
+        if optInTimePeriod >= 4 {
+            while today + 3 <= endIdx {
+                b = today - (optInTimePeriod as usize) + 1;
+                x0 = inReal[b];
+                x1 = inReal[b + 1];
+                x2 = inReal[b + 2];
+                d0 = (x0 - inReal[b - 1]).abs();
+                d1 = (x1 - x0).abs();
+                d2 = (x2 - x1).abs();
+                sum0 = d0 + d1 + d2;
+                sum1 = d1 + d2;
+                sum2 = d2;
+                sum3 = 0.0;
+                prev = x2;
+                highest = inReal[today];
+                lowest = highest;
+                for i in b + 3..today + 1 {
+                    tempReal = inReal[i];
+                    d0 = (tempReal - prev).abs();
+                    prev = tempReal;
+                    sum0 += d0;
+                    sum1 += d0;
+                    sum2 += d0;
+                    sum3 += d0;
+                    highest = c_max(tempReal, highest);
+                    lowest = c_min(tempReal, lowest);
+                }
+                i = today + 1;
+                // Window k drops the k oldest bars and gains the k newest.
+                high2 = if x2 > highest { x2 } else { highest };
+                low2 = if x2 < lowest { x2 } else { lowest };
+                high1 = if x1 > high2 { x1 } else { high2 };
+                low1 = if x1 < low2 { x1 } else { low2 };
+                high0 = if x0 > high1 { x0 } else { high1 };
+                low0 = if x0 < low1 { x0 } else { low1 };
+                tempReal = inReal[today + 1];
+                d0 = (tempReal - prev).abs();
+                prev = tempReal;
+                sum1 += d0;
+                sum2 += d0;
+                sum3 += d0;
+                high1 = c_max(tempReal, high1);
+                low1 = c_min(tempReal, low1);
+                high2 = c_max(tempReal, high2);
+                low2 = c_min(tempReal, low2);
+                highest = c_max(tempReal, highest);
+                lowest = c_min(tempReal, lowest);
+                tempReal = inReal[today + 2];
+                d0 = (tempReal - prev).abs();
+                prev = tempReal;
+                sum2 += d0;
+                sum3 += d0;
+                high2 = c_max(tempReal, high2);
+                low2 = c_min(tempReal, low2);
+                highest = c_max(tempReal, highest);
+                lowest = c_min(tempReal, lowest);
+                tempReal = inReal[today + 3];
+                d0 = (tempReal - prev).abs();
+                prev = tempReal;
+                sum3 += d0;
+                highest = c_max(tempReal, highest);
+                lowest = c_min(tempReal, lowest);
+                if sum0 > 0.0 {
+                    outReal[outIdx] = (high0 - low0) / sum0;
+                } else {
+                    outReal[outIdx] = 0.0;
+                }
+                if sum1 > 0.0 {
+                    outReal[outIdx + 1] = (high1 - low1) / sum1;
+                } else {
+                    outReal[outIdx + 1] = 0.0;
+                }
+                if sum2 > 0.0 {
+                    outReal[outIdx + 2] = (high2 - low2) / sum2;
+                } else {
+                    outReal[outIdx + 2] = 0.0;
+                }
+                if sum3 > 0.0 {
+                    outReal[outIdx + 3] = (highest - lowest) / sum3;
+                } else {
+                    outReal[outIdx + 3] = 0.0;
+                }
+                outIdx += 4;
+                today += 4;
+            }
+        }
         while today <= endIdx {
             // The two windows are NOT co-terminal: the extrema span the
             // optInTimePeriod newest closes, while the optInTimePeriod changes reach
