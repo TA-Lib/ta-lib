@@ -44,7 +44,6 @@ int server_verify_comparisons(void);
  * in a floor asking whether a test group verified anything: `comparisons` also
  * counts server_verify_lookback_parity, which compares no number. */
 int server_verify_value_comparisons(void);
-int server_verify_failures(void);
 
 /* Verify a C function call against all active servers.
  *
@@ -74,6 +73,11 @@ int server_verify_failures(void);
  * must be float-representable. Languages with no single-precision surface are
  * skipped; a server that does not acknowledge the float path fails. */
 void server_verify_set_float(int on);
+
+/* The bound held to a language that never fuses, where the caller's data leaves
+ * mostly rounding: about 3x the largest deviation measured. 0 restores
+ * CODEGEN_UNFUSED_TOL. */
+void server_verify_set_unfused_tol(double tol);
 
 /* 1 if a live pipe serves the single-precision tier. A float-mode call asserts
  * it compared something only under this, not under server_verify_active(). */

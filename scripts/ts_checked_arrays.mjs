@@ -1,7 +1,7 @@
 // Bounds-checked typed arrays for the TypeScript server, the analogue of the
 // JVM's, the CLR's and safe Rust's index checks:
 //
-//   NODE_OPTIONS=--import=<abs path to this file> ./ta_regtest --codegen --language=c,ts
+//   NODE_OPTIONS=--import=<abs path to this file> ./ta_regtest_unfused --codegen
 //
 // A typed array read past its end yields undefined and a write is dropped, so an
 // off-by-one in a ring buffer or an output store changes values only when the

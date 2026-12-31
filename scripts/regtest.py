@@ -279,8 +279,8 @@ def main():
 
     # 5. regtest — --codegen runs the C reference tests and the cross-language
     #    verification in the same process, which is what lets server_verify ride
-    #    the hand-written tests (it is gated on them running). TypeScript never
-    #    fuses, so its servers are held to the C of a second program.
+    #    the hand-written tests (it is gated on them running). A second program,
+    #    over C that never fuses, sweeps the TypeScript servers bit for bit.
     rc = 0
     if not no_regtest:
         print("\n" + "=" * 60)
@@ -302,7 +302,7 @@ def main():
         plain = [a for a in codegen_args
                  if not a.startswith(("--codegen", "--language="))]
         for program, names in (
-                ("ta_regtest", [x for x in langs if x not in ("ts", "tswasm")]),
+                ("ta_regtest", langs),
                 ("ta_regtest_unfused", [x for x in langs if x in ("ts", "tswasm")])):
             if langs and not names:
                 continue

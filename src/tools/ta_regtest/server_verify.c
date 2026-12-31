@@ -245,7 +245,6 @@ static int              g_comparisons;
  * "did this group verify anything" has to read this one or a lookback-parity
  * call satisfies it (#427). */
 static int              g_valueComparisons;
-static int g_failures = 0;
 
 /* Lookback numbers compared with the in-process library, summed over pipes. */
 static int              g_lookbackValues;
@@ -335,11 +334,6 @@ int server_verify_comparisons(void)
 int server_verify_value_comparisons(void)
 {
     return g_valueComparisons;
-}
-
-int server_verify_failures(void)
-{
-    return g_failures;
 }
 
 int server_verify_lookback_values(void)
@@ -526,6 +520,13 @@ static int g_svFloat;
 void server_verify_set_float(int on)
 {
     g_svFloat = on;
+}
+
+static double g_svUnfusedTol = CODEGEN_UNFUSED_TOL;
+
+void server_verify_set_unfused_tol(double tol)
+{
+    g_svUnfusedTol = tol > 0.0 ? tol : CODEGEN_UNFUSED_TOL;
 }
 
 static int g_svRideWhole;
@@ -795,7 +796,7 @@ static ErrorNumber compare_output_tol(const char *funcName,
     /* A real over the transcendental bound does not fail here: it lands in the
      * function's TRANSCENDENTAL MAX, which fails the --codegen run at its end
      * with every function's maximum complete. */
-    if( tol > 0.0 && crefRetCode == TA_SUCCESS && crefOutNbElement > 0
+    if( tol > 0.0 && codegen_lang_served(g_pipeLang[g_curPipe]) && crefRetCode == TA_SUCCESS && crefOutNbElement > 0
         && (v == CTOL_MATCH || (v == CTOL_VALUE && !d.isInt)) )
     {
         const char *lang = g_pipeLang[g_curPipe];
@@ -845,7 +846,7 @@ static ErrorNumber compare_output_tol(const char *funcName,
 
 /* ---- Main entry point ---- */
 
-static ErrorNumber verify_vector(
+ErrorNumber server_verify(
     const char       *funcName,
     TA_Integer        startIdx,
     TA_Integer        endIdx,
@@ -886,9 +887,12 @@ static ErrorNumber verify_vector(
          * drifted apart, leaving C# bitwise here and tolerant there. */
         /* The servers take the float path only when returning arrays; an
          * out_hash is always of the double tier. */
-        double transcTol = codegen_lang_transcendental_tol(lang);
-        int isTranscendental = handle && codegen_call_is_transcendental(handle, optParams, nbOptParams);
-        int bitwise = !g_svFloat && !(transcTol > 0.0 && isTranscendental);
+        double tol = codegen_lang_transcendental_tol(lang);
+        if( !handle || !codegen_call_is_transcendental(handle, optParams, nbOptParams) )
+            tol = 0.0;
+        if( !codegen_lang_served(lang) )
+            tol = g_svUnfusedTol;
+        int bitwise = !g_svFloat && !(tol > 0.0);
 
         if( g_svFloat && !codegen_lang_serves_float(lang) )
             continue;
@@ -982,7 +986,7 @@ static ErrorNumber verify_vector(
             err = compare_output_tol(funcName, g_respBuf,
                                      crefRetCode, crefOutBegIdx, crefOutNbElement,
                                      outReal, outInteger,
-                                     g_svFloat ? CODEGEN_TOL_BITWISE : transcTol);
+                                     g_svFloat && codegen_lang_served(lang) ? CODEGEN_TOL_BITWISE : tol);
             if( err != TA_TEST_PASS )
                 return err;
             g_comparisons++;
@@ -991,26 +995,6 @@ static ErrorNumber verify_vector(
     }
 
     return TA_TEST_PASS;
-}
-
-ErrorNumber server_verify(
-    const char       *funcName,
-    TA_Integer        startIdx,
-    TA_Integer        endIdx,
-    int               nbBars,
-    TA_RetCode        crefRetCode,
-    TA_Integer        crefOutBegIdx,
-    TA_Integer        crefOutNbElement,
-    const TA_Real    *inputs[],
-    const double      optParams[],
-    int               nbOptParams,
-    const TA_Real    *outReal[],
-    const TA_Integer *outInteger[])
-{
-    ErrorNumber errNb = verify_vector(funcName, startIdx, endIdx, nbBars, crefRetCode, crefOutBegIdx, crefOutNbElement, inputs, optParams, nbOptParams, outReal, outInteger);
-    if( errNb != TA_TEST_PASS )
-        g_failures++;
-    return errNb;
 }
 
 /* ---- Lookback-tier vs batch-tier agreement, per server (issue #256) ----

@@ -157,7 +157,7 @@ double codegen_lang_transcendental_tol(const char *lang)
 
 /* TypeScript and its WASM engine never fuse a product and a sum, so the C with
  * their bits is ta_regtest_unfused's, which serves them and nothing else. Here
- * they are held only to the distance the spec states (docs: rD2), on prices. */
+ * they are held only to the distance the spec states (rD2). */
 #ifdef TA_REGTEST_UNFUSED
 #define FUSES_APART(lang) 0
 int codegen_lang_served(const char *lang)
@@ -6200,7 +6200,7 @@ static int language_matches_filter(const char *filter, const char *name)
 {
     char filterCopy[1024];
     char *token;
-    if( filter == NULL ) return codegen_lang_served(name);
+    if( filter == NULL ) return 1;
     strncpy(filterCopy, filter, sizeof(filterCopy) - 1);
     filterCopy[sizeof(filterCopy) - 1] = '\0';
     token = strtok(filterCopy, ",");
@@ -6210,6 +6210,12 @@ static int language_matches_filter(const char *filter, const char *name)
         token = strtok(NULL, ",");
     }
     return 0;
+}
+
+/* The languages the sweep of --codegen holds here, bit for bit. */
+static int sweeps_language(const char *filter, const char *name)
+{
+    return codegen_lang_served(name) && language_matches_filter(filter, name);
 }
 
 /* ---- Cross-language timing table (Task 12) ---- */
@@ -6222,7 +6228,7 @@ static void print_timing_table(const char *languageFilter)
     /* Collect which language columns to show */
     int showLang[NUM_LANGUAGES];
     for( unsigned int li = 0; li < NUM_LANGUAGES; li++ )
-        showLang[li] = language_matches_filter(languageFilter, ALL_LANGUAGES[li].name);
+        showLang[li] = sweeps_language(languageFilter, ALL_LANGUAGES[li].name);
 
     printf("\n");
     printf("=============================================\n");
@@ -6340,7 +6346,7 @@ static void write_markdown_report(const char *filepath, const char *languageFilt
     /* Collect which languages to include */
     int showLang[NUM_LANGUAGES];
     for( unsigned int li = 0; li < NUM_LANGUAGES; li++ ) {
-        showLang[li] = language_matches_filter(languageFilter, ALL_LANGUAGES[li].name);
+        showLang[li] = sweeps_language(languageFilter, ALL_LANGUAGES[li].name);
     }
 
     /* Git SHA */
@@ -8054,7 +8060,7 @@ int codegen_call_is_transcendental(const TA_FuncHandle *handle,
  * `codegen_output_field`, which ranks per type. A longer output is truncated
  * and fails as a count mismatch, so keep this above the longest call either
  * gate makes. */
-#define CODEGEN_TOL_MAX_OUT 8192
+#define CODEGEN_TOL_MAX_OUT 32768
 CTolVerdict codegen_compare_tol(const char *resp,
                                 unsigned int nbOutput, const int *outIsInteger,
                                 const void *const *outBufs,
@@ -8081,7 +8087,7 @@ CTolVerdict codegen_compare_tol(const char *resp,
         codegen_output_field(field, sizeof(field), outIsInteger, o);
         if( outIsInteger[o] )
         {
-            TA_Integer srv[CODEGEN_TOL_MAX_OUT];
+            static TA_Integer srv[CODEGEN_TOL_MAX_OUT];
             int cnt = json_get_int_array(resp, field, srv, CODEGEN_TOL_MAX_OUT);
             if( cnt != goldNb )
             { detail->output = (int)o; detail->isInt = 1; detail->srvCount = cnt; return CTOL_COUNT; }
@@ -8097,7 +8103,7 @@ CTolVerdict codegen_compare_tol(const char *resp,
         }
         else
         {
-            TA_Real srv[CODEGEN_TOL_MAX_OUT];
+            static TA_Real srv[CODEGEN_TOL_MAX_OUT];
             int cnt = json_get_double_array(resp, field, srv, CODEGEN_TOL_MAX_OUT);
             if( cnt != goldNb )
             { detail->output = (int)o; detail->isInt = 0; detail->srvCount = cnt; return CTOL_COUNT; }
@@ -8232,6 +8238,13 @@ static int xlang_illcond(const char *name, int shape)
             strcmp(name, "HT_TRENDMODE") == 0);
 }
 
+/* STC over a straight line: its MACD settles on a constant, and the %K of a
+ * range that is rounding alone answers 0, 50 or 100. */
+static int xlang_illcond_unfused(const char *name, int shape)
+{
+    return shape == FUZZ_MONO_UP && strcmp(name, "STC") == 0;
+}
+
 /* A tolerance-lane call is held to its language's bound unless a row names its
  * language, function and shape: no wildcard, and a call matching no row is not
  * loosened. A bound is about 3x the largest deviation measured, and a row that
@@ -8259,6 +8272,19 @@ static XlangTolRow g_xlangTolRows[] = {
     /* A ROC of +/-3e37 bars cancels to 1e-16 of its operands, so the 1 ULP by
      * which Go's exp differs from glibc on some ALMA weights moves the output. */
     { XLANG_HOST_GLIBC_X86_64, "go", "KSTEXT", FUZZ_DOMAIN_MAX, 4e-3, 0, 0.0 }, /* measured 1.296e-3 */
+#ifndef TA_REGTEST_UNFUSED
+    /* What is left once the operands cancel is rounding, which one fused step
+     * and two plain ones do differently. */
+#define TS_ROW(func, shape, tol) { 1, "ts", func, shape, tol, 0, 0.0 }, { 1, "tswasm", func, shape, tol, 0, 0.0 }
+    TS_ROW("DEMA",        FUZZ_EXTREME,    1e-7),  /* measured 2.980e-8 */
+    TS_ROW("KVO",         FUZZ_EXTREME,    5e-10), /* measured 1.674e-10 */
+    TS_ROW("ROOFING",     FUZZ_EXTREME,    3e-10), /* measured 1.051e-10 */
+    TS_ROW("WAVETREND",   FUZZ_CANDLE,     1e-9),  /* measured 3.050e-10 */
+    TS_ROW("KST",         FUZZ_DOMAIN_MAX, 50.0),  /* measured 16 */
+    TS_ROW("KSTEXT",      FUZZ_DOMAIN_MAX, 50.0),  /* measured 16 */
+    TS_ROW("PPO",         FUZZ_DOMAIN_MAX, 6e-10), /* measured 2.076e-10 */
+    TS_ROW("SWAK_BUTTER", FUZZ_DOMAIN_MAX, 5e-10), /* measured 1.659e-10 */
+#endif
 };
 #define NB_XLANG_TOL_ROWS ((int)(sizeof(g_xlangTolRows)/sizeof(g_xlangTolRows[0])))
 
@@ -10367,8 +10393,6 @@ static void xlang_one_function(const TA_FuncInfo *funcInfo, void *opaqueData)
                                   kind[k] != FUZZ_VEC_REJECT &&
                                   (apart || codegen_call_is_transcendental(funcInfo->handle, vec[k],
                                                                            (int)funcInfo->nbOptInput));
-                    if( apart && shape != FUZZ_RANDWALK )
-                        continue;
                     /* Chaotic phase of a null signal — not comparable across
                      * libms. Gated on tolPath, so exactly the servers that
                      * cannot be held bitwise on transcendentals skip it
@@ -10376,6 +10400,8 @@ static void xlang_one_function(const TA_FuncInfo *funcInfo, void *opaqueData)
                      * golden stay bitwise there. */
                     if( tolPath && xlang_illcond(funcInfo->name, shape) )
                     { ctx->illcondSkipped++; continue; }
+                    if( apart && xlang_illcond_unfused(funcInfo->name, shape) )
+                        continue;
                     /* curUnst != 0 forces the hex transport even for a seed
                      * server — see xlang_hash_call for why abstract_call cannot
                      * carry an unstable period. */
@@ -11350,7 +11376,7 @@ ErrorNumber test_codegen(const TA_History *history,
 
     for( unsigned int i = 0; i < NUM_LANGUAGES; i++ )
     {
-        if( !language_matches_filter(languageFilter, ALL_LANGUAGES[i].name) )
+        if( !sweeps_language(languageFilter, ALL_LANGUAGES[i].name) )
             continue;
 
         errNb = test_codegen_for_language(&ALL_LANGUAGES[i], (int)i, history,
@@ -11361,6 +11387,12 @@ ErrorNumber test_codegen(const TA_History *history,
         langsTested++;
     }
 
+    if( langsTested == 0 && !codegen_lang_served("ts") && language_matches_filter(languageFilter, "ts") )
+    {
+        printf("\nThe hand-written cases held TypeScript to C. ta_regtest_unfused --codegen "
+               "sweeps it, bit for bit.\n");
+        return TA_TEST_PASS;
+    }
     if( langsTested == 0 )
     {
         printf("\nNo languages matched filter '%s'\n",
@@ -11772,7 +11804,7 @@ ErrorNumber test_codegen(const TA_History *history,
 
 
         for( unsigned int li = 0; li < NUM_LANGUAGES; li++ ) {
-            if( !language_matches_filter(languageFilter, ALL_LANGUAGES[li].name) )
+            if( !sweeps_language(languageFilter, ALL_LANGUAGES[li].name) )
                 continue;
             double avg = langMeasured[li] > 0 ? langSum[li] / langMeasured[li] : 0;
             char avgStr[40];

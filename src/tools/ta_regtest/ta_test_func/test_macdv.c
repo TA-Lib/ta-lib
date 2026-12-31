@@ -138,11 +138,14 @@ ErrorNumber test_func_macdv( TA_History *history )
    if( retValue != TA_TEST_PASS )
       return retValue;
 
+   /* In a flat run the spread and the ATR both die away: measured 1.862e-2. */
+   server_verify_set_unfused_tol( 0.06 );
    retValue = test_macdv_flat( history );
    if( retValue != TA_TEST_PASS )
       return retValue;
 
    retValue = test_macdv_long_flat( history );
+   server_verify_set_unfused_tol( 0.0 );
    if( retValue != TA_TEST_PASS )
       return retValue;
 

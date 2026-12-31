@@ -81,7 +81,7 @@ static int svLanguageEnabled( const char *filter, const char *name )
 {
    char filterCopy[1024];
    char *token;
-   if( filter == NULL ) return codegen_lang_served(name);
+   if( filter == NULL ) return 1;
    strncpy(filterCopy, filter, sizeof(filterCopy) - 1);
    filterCopy[sizeof(filterCopy) - 1] = '\0';
    token = strtok(filterCopy, ",");
@@ -327,16 +327,6 @@ static ErrorNumber regtest_main( int argc, char **argv )
    }
    if( codegenLanguageFilter == NULL )
       codegenLanguageFilter = "ts,tswasm";
-#else
-   if( doCodegenTest && codegenLanguageFilter != NULL &&
-       ( svLanguageEnabled( codegenLanguageFilter, "ts" ) ||
-         svLanguageEnabled( codegenLanguageFilter, "tswasm" ) ) )
-   {
-      printf( "Error: TypeScript never fuses a product and a sum, so its bits are not this "
-              "program's. Run bin/ta_regtest_unfused --codegen (scripts/build.py servers "
-              "builds it).\n" );
-      return TA_REGTEST_BAD_USER_PARAM;
-   }
 #endif
 
    /* Some tests are using randomness: the range sweeps pick their startIdx and
@@ -632,7 +622,7 @@ static ErrorNumber regtest_main( int argc, char **argv )
     * package ships under `./js/abstract`. The success line carries the function
     * count, so a gate can grep it under --language=c,ts, where a missing server
     * is already a failure. */
-   if( retValue == TA_TEST_PASS && doCodegenTest &&
+   if( retValue == TA_TEST_PASS && doCodegenTest && codegen_lang_served("ts") &&
        svLanguageEnabled( codegenLanguageFilter, "ts" ) )
    {
       CodegenPipe tsAbstractPipe;
@@ -659,7 +649,7 @@ static ErrorNumber regtest_main( int argc, char **argv )
    }
    /* The same two passes against the routed `ta-lib/abstract`, with the engine
     * forced; the transport holds every abstract_call reply to its evidence. */
-   if( retValue == TA_TEST_PASS && doCodegenTest &&
+   if( retValue == TA_TEST_PASS && doCodegenTest && codegen_lang_served("tswasm") &&
        svLanguageEnabled( codegenLanguageFilter, "tswasm" ) )
    {
       CodegenPipe tswasmAbstractPipe;
@@ -733,7 +723,14 @@ static ErrorNumber regtest_main( int argc, char **argv )
       CodegenPipe svPipes[SV_MAX_PIPES];
       const char *svPipeLang[SV_MAX_PIPES] = {0};
       int nbSvPipes = 0;
-      if( doCodegenTest )
+#ifdef TA_REGTEST_UNFUSED
+      /* The hand-written cases bound C's own accuracy, which counts on fma:
+       * ta_regtest runs them, with these servers. */
+      const int groups = 0;
+#else
+      const int groups = 1;
+#endif
+      if( doCodegenTest && groups )
       {
          char svPathC[1024];
          char svPathRust[1024];
@@ -790,7 +787,8 @@ static ErrorNumber regtest_main( int argc, char **argv )
          }
       }
 
-      retValue = test_with_simulator();
+      if( groups )
+         retValue = test_with_simulator();
 
       if( nbSvPipes > 0 )
       {
@@ -1009,35 +1007,26 @@ static ErrorNumber testTAFunction_ALL( void )
     * function), or only the corpus and parameters the sweep already sends,
     * where a routed call duplicates a comparison instead of adding one. The
     * reason belongs on a SERVER_VERIFY: line in that group's file header. */
-   #ifdef TA_REGTEST_UNFUSED
-      #define DO_TEST_RUNS(wantSv) (wantSv)
-      /* A bound on C's own accuracy counts on fma: here only a server can fail. */
-      #define DO_TEST_FAILED(ret) ((ret) != TA_TEST_PASS && \
-         (server_verify_failures() > 0 || ((ret) >= TA_SV_RETCODE_MISMATCH && (ret) <= TA_SV_LOOKBACK_VALUE_MISMATCH)))
-   #else
-      #define DO_TEST_RUNS(wantSv) 1
-      #define DO_TEST_FAILED(ret) ((ret) != TA_TEST_PASS)
-   #endif
    #define DO_TEST(func,str) DO_TEST_FULL(func,str,NULL,1)
    #define DO_TEST_LBL(func,str,label) DO_TEST_FULL(func,str,label,1)
    #define DO_TEST_NOSV(func,str) DO_TEST_FULL(func,str,NULL,0)
    #define DO_TEST_LBL_NOSV(func,str,label) DO_TEST_FULL(func,str,label,0)
    #define DO_TEST_FULL(func,str,label,wantSv) \
       { \
-      if( DO_TEST_RUNS(wantSv) && filterMatches(functionFilter, str, tagEntryMatches) ) \
+      if( filterMatches(functionFilter, str, tagEntryMatches) ) \
       { \
          int svBefore = server_verify_value_comparisons(); \
          printf( "%*s: Testing....", TAG_W, displayTag(str,label) ); \
          fflush(stdout); \
          showFeedback(); \
          retValue = func( &history ); \
-         if( DO_TEST_FAILED(retValue) ) \
+         if( retValue != TA_TEST_PASS ) \
          { \
             printf( "\nFailed group [%s] with code=%d\n", str, retValue ); \
             return retValue; \
          } \
          hideFeedback(); \
-         if( (wantSv) && retValue == TA_TEST_PASS && server_verify_active() && \
+         if( (wantSv) && server_verify_active() && \
              server_verify_value_comparisons() == svBefore ) \
          { \
             printf( "\nSERVER_VERIFY MISSING [%s]: the group ran under --codegen " \
@@ -1284,7 +1273,9 @@ static void printUsage(void)
       printf( "       Cross-language BITWISE parity gate (issue #113): diff each\n" );
       printf( "       language server against the in-process C library on\n" );
       printf( "       seed-generated inputs, comparing full-precision output hashes\n" );
-      printf( "       with no tolerance. Honors --function and --language (rust, java,\n" );
+      printf( "       with no tolerance (TypeScript, which never fuses a multiply and\n" );
+      printf( "       an add, within 1e-10; ta_regtest_unfused compares its bits).\n" );
+      printf( "       Honors --function and --language (rust, java,\n" );
       printf( "       csharp, ts, tswasm, go).\n" );
       printf( "       Run from the bin directory (needs the language servers).\n" );
       printf( "\n" );

@@ -466,6 +466,7 @@ jobs:
           export NODE_OPTIONS="--import=$PWD/scripts/ts_checked_arrays.mjs"
           export TA_TS_CHECKED_LOG="$log"
           cd bin
+          ./ta_regtest --codegen --language=c,ts
           ./ta_regtest_unfused --codegen --language=ts
           ./ta_regtest_unfused --xlang-hash --language=ts
           if ! grep -q taCodegenServe "$log"; then

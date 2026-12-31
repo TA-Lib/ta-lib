@@ -1234,6 +1234,9 @@ def main():
                             '--no-tests=error'], check=True, cwd=build_dir)
         else:
             cmake_build(build_dir, target=cmake_target, jobs=args.jobs)
+        if args.target == 'regtest' and serves_ts(args.language) and os.name != 'nt':
+            subprocess.run([os.path.join(root_dir, 'bin', 'ta_regtest_unfused'), '--codegen'],
+                           check=True, cwd=os.path.join(root_dir, 'bin'))
     else:
         print(f"Error: Unknown target '{args.target}'. Run with 'help' to see available targets.")
         sys.exit(1)
