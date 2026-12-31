@@ -287,11 +287,26 @@ def main():
         if rc != 0:
             sys.exit(f"synth_gate: FAIL — --codegen exited {rc}")
 
+        # The same leg for the TypeScript servers, against C built without fma.
+        rc, _ = run([sys.executable, os.path.join(wt, "scripts", "build.py"),
+                     "ta_regtest_unfused"], cwd=wt, capture=True)
+        if rc != 0:
+            sys.exit(f"synth_gate: FAIL — ta_regtest_unfused build exited {rc}")
+        rc, out_ts = run(["./ta_regtest_unfused", "--codegen", "--function=SYNTH"],
+                         cwd=os.path.join(wt, "bin"), capture=True)
+        if rc != 0:
+            sys.exit(f"synth_gate: FAIL — ta_regtest_unfused --codegen exited {rc}")
+        out1 += out_ts
+
         # Leg 2: batch bitwise parity vs the in-process C golden.
         rc, out2 = run(["./ta_regtest", "--xlang-hash", "--function=SYNTH"],
                        cwd=os.path.join(wt, "bin"), capture=True)
         if rc != 0:
             sys.exit(f"synth_gate: FAIL — --xlang-hash exited {rc}")
+        rc, _ = run(["./ta_regtest_unfused", "--xlang-hash", "--function=SYNTH"],
+                    cwd=os.path.join(wt, "bin"), capture=True)
+        if rc != 0:
+            sys.exit(f"synth_gate: FAIL — ta_regtest_unfused --xlang-hash exited {rc}")
 
         # Leg 3: hand-derived golden VALUES, all four servers. Legs 1 and 2 are
         # both comparative — stream against batch, and three languages against

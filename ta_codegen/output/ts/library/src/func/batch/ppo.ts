@@ -455,6 +455,34 @@ export function ppoImpl(
     }
     _eOutIdx += 1;
     _eToday = _eSlowStart + 1;
+    while (_eToday < endIdx) {
+      _eX = inReal[_eToday++];
+      _eFastNew = _eFastHeld + _eFastBetaNowK * _eX;
+      _eFastHeld = _eFastBetaBackK * _eX;
+      _eFastBack = _eFastBeta2 * _eFastBack + _eFastNew;
+      _eSlowNew = _eSlowHeld + _eSlowBetaNowK * _eX;
+      _eSlowHeld = _eSlowBetaBackK * _eX;
+      _eSlowBack = _eSlowBeta2 * _eSlowBack + _eSlowNew;
+      if (!((-0.00000000000001 < _eSlowBack) && (_eSlowBack < 0.00000000000001))) {
+        outReal[_eOutIdx] = (_eFastBack - _eSlowBack) / _eSlowBack * 100.0;
+      } else {
+        outReal[_eOutIdx] = 0.0;
+      }
+      _eOutIdx += 1;
+      _eX = inReal[_eToday++];
+      _eFastNew = _eFastHeld + _eFastBetaNowK * _eX;
+      _eFastHeld = _eFastBetaBackK * _eX;
+      _eFast = _eFastBeta2 * _eFast + _eFastNew;
+      _eSlowNew = _eSlowHeld + _eSlowBetaNowK * _eX;
+      _eSlowHeld = _eSlowBetaBackK * _eX;
+      _eSlow = _eSlowBeta2 * _eSlow + _eSlowNew;
+      if (!((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001))) {
+        outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
+      } else {
+        outReal[_eOutIdx] = 0.0;
+      }
+      _eOutIdx += 1;
+    }
     while (_eToday <= endIdx) {
       _eX = inReal[_eToday++];
       _eFastNew = _eFastHeld + _eFastBetaNowK * _eX;

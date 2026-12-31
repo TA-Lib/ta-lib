@@ -41,6 +41,13 @@ combination** (`TA_REGTEST_BAD_USER_PARAM`): the self-contained ones `return` fr
 the rest while reading as if it had run both. `scripts/regtest.py` accepts
 neither: they are their own runs (`scripts/build.py xlang-hash` / `ref`).
 
+**TypeScript never fuses a multiply and an add**, so `bin/ta_regtest_unfused`
+(`scripts/build.py ta_regtest_unfused`) holds its two servers: this program, linked
+with C whose every `fma` is a plain product and sum. It takes `--codegen` or
+`--xlang-hash`, runs the server legs only, and compares bit for bit. `ta_regtest`
+refuses `ts` and `tswasm` in `--codegen`, and in `--xlang-hash` holds them to the
+shipped C at `CODEGEN_UNFUSED_TOL`, on random-walk prices only.
+
 ## Key Files
 
 | File | Purpose |

@@ -308,6 +308,36 @@ export function temaImpl(
   scaled3 = weight3 * prevEMA3;
   outReal[0] = scaled3 + (scaled1 - scaled2);
   outIdx = 1;
+  while (today < endIdx) {
+    prevEMA1In = inReal[today++];
+    prevEMA1New = prevEMA1Held + prevEMA1In;
+    prevEMA1Held = emaBeta * prevEMA1In;
+    prevEMA1Back = emaBeta2 * prevEMA1Back + prevEMA1New;
+    prevEMA2New = prevEMA2Held + prevEMA1Back;
+    prevEMA2Held = emaBeta * prevEMA1Back;
+    prevEMA2Back = emaBeta2 * prevEMA2Back + prevEMA2New;
+    prevEMA3New = prevEMA3Held + prevEMA2Back;
+    prevEMA3Held = emaBeta * prevEMA2Back;
+    prevEMA3Back = emaBeta2 * prevEMA3Back + prevEMA3New;
+    scaled1 = weight1 * prevEMA1Back;
+    scaled2 = weight2 * prevEMA2Back;
+    scaled3 = weight3 * prevEMA3Back;
+    outReal[outIdx++] = scaled3 + (scaled1 - scaled2);
+    prevEMA1In = inReal[today++];
+    prevEMA1New = prevEMA1Held + prevEMA1In;
+    prevEMA1Held = emaBeta * prevEMA1In;
+    prevEMA1 = emaBeta2 * prevEMA1 + prevEMA1New;
+    prevEMA2New = prevEMA2Held + prevEMA1;
+    prevEMA2Held = emaBeta * prevEMA1;
+    prevEMA2 = emaBeta2 * prevEMA2 + prevEMA2New;
+    prevEMA3New = prevEMA3Held + prevEMA2;
+    prevEMA3Held = emaBeta * prevEMA2;
+    prevEMA3 = emaBeta2 * prevEMA3 + prevEMA3New;
+    scaled1 = weight1 * prevEMA1;
+    scaled2 = weight2 * prevEMA2;
+    scaled3 = weight3 * prevEMA3;
+    outReal[outIdx++] = scaled3 + (scaled1 - scaled2);
+  }
   while (today <= endIdx) {
     prevEMA1In = inReal[today++];
     prevEMA1New = prevEMA1Held + prevEMA1In;

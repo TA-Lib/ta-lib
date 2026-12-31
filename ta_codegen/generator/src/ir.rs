@@ -341,13 +341,14 @@ impl FuncDef {
     }
 
     /// This definition as the npm package's WASM engine computes its batch call,
-    /// where that is not the crate's own body: an alternate claims it, or the
-    /// body steps its averages differently where nothing fuses. The claim reads as RUST's, ahead of any other.
+    /// where that is not the crate's own body: an alternate claims it, or its
+    /// averages step differently where nothing fuses. The claim reads as RUST's,
+    /// ahead of any other.
     #[must_use]
     pub fn for_wasm(&self) -> Option<Self> {
         let claimed = self.alternates.iter().rev().find(|a| a.claims_wasm());
         let body = claimed.map_or_else(|| self.batch_body(Lang::Rust), |a| &a.body);
-        let own = unfused_body(self, body);
+        let own = unfused_body(self, body, Tier::Batch);
         if claimed.is_none() && own.is_none() {
             return None;
         }
@@ -463,8 +464,11 @@ impl FuncDef {
             out.resolved_stream_body = Some(crate::backends::ir_cleanup::join_pre_checks(stream));
         }
         if lang == Lang::Ts {
-            for body in [Some(&mut out.body), Some(&mut out.private_body), out.resolved_stream_body.as_mut()].into_iter().flatten() {
-                if let Some(own) = unfused_body(self, body) {
+            if let Some(own) = unfused_body(self, out.stream_source(), Tier::Stream) {
+                out.resolved_stream_body = Some(own);
+            }
+            for body in [&mut out.body, &mut out.private_body] {
+                if let Some(own) = unfused_body(self, body, Tier::Batch) {
                     *body = own;
                 }
             }
@@ -503,8 +507,8 @@ impl FuncDef {
 }
 
 /// `body` as the backends that never fuse compute it, where that differs.
-fn unfused_body(func: &FuncDef, body: &[Statement]) -> Option<Vec<Statement>> {
-    crate::backends::two_bars_back::rewrite(func, body)
+fn unfused_body(func: &FuncDef, body: &[Statement], tier: Tier) -> Option<Vec<Statement>> {
+    crate::backends::two_bars_back::rewrite(func, body, tier)
         .or_else(|| crate::backends::ir_cleanup::hold_rested_averages(body))
 }
 

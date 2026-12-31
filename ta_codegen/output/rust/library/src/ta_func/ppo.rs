@@ -1077,6 +1077,38 @@ impl Core {
             }
             _eOutIdx += 1;
             _eToday = _eSlowStart + 1;
+            carry!(let _eFastBack_c = _eFastBack);
+            carry!(let _eSlowBack_c = _eSlowBack);
+            carry!(let _eFast_c = _eFast);
+            carry!(let _eSlow_c = _eSlow);
+            while _eToday < endIdx {
+                _eX = inReal[{ let _v = _eToday; _eToday += 1; _v }];
+                _eFastNew = fmadd!(_eFastBetaNowK, _eX, _eFastHeld);
+                _eFastHeld = _eFastBetaBackK * _eX;
+                _eFastBack = fmadd!(_eFastBeta2, _eFastBack @ _eFastBack_c, _eFastNew);
+                _eSlowNew = fmadd!(_eSlowBetaNowK, _eX, _eSlowHeld);
+                _eSlowHeld = _eSlowBetaBackK * _eX;
+                _eSlowBack = fmadd!(_eSlowBeta2, _eSlowBack @ _eSlowBack_c, _eSlowNew);
+                if !(_eSlowBack.abs() < 1e-14) {
+                    outReal[_eOutIdx] = (_eFastBack - _eSlowBack) / _eSlowBack * 100.0;
+                } else {
+                    outReal[_eOutIdx] = 0.0;
+                }
+                _eOutIdx += 1;
+                _eX = inReal[{ let _v = _eToday; _eToday += 1; _v }];
+                _eFastNew = fmadd!(_eFastBetaNowK, _eX, _eFastHeld);
+                _eFastHeld = _eFastBetaBackK * _eX;
+                _eFast = fmadd!(_eFastBeta2, _eFast @ _eFast_c, _eFastNew);
+                _eSlowNew = fmadd!(_eSlowBetaNowK, _eX, _eSlowHeld);
+                _eSlowHeld = _eSlowBetaBackK * _eX;
+                _eSlow = fmadd!(_eSlowBeta2, _eSlow @ _eSlow_c, _eSlowNew);
+                if !(_eSlow.abs() < 1e-14) {
+                    outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
+                } else {
+                    outReal[_eOutIdx] = 0.0;
+                }
+                _eOutIdx += 1;
+            }
             while _eToday <= endIdx {
                 _eX = inReal[{ let _v = _eToday; _eToday += 1; _v }];
                 _eFastNew = fmadd!(_eFastBetaNowK, _eX, _eFastHeld);

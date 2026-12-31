@@ -236,6 +236,40 @@ export function trixImpl(
    * write the 1-day rate-of-change of EMA3 into the output.
    */
   outIdx = 0;
+  while (today < endIdx) {
+    tempReal = prevEMA3;
+    prevEMA1In = inReal[today++];
+    prevEMA1New = prevEMA1Held + prevEMA1In;
+    prevEMA1Held = emaBeta * prevEMA1In;
+    prevEMA1Back = emaBeta2 * prevEMA1Back + prevEMA1New;
+    prevEMA2New = prevEMA2Held + prevEMA1Back;
+    prevEMA2Held = emaBeta * prevEMA1Back;
+    prevEMA2Back = emaBeta2 * prevEMA2Back + prevEMA2New;
+    prevEMA3New = prevEMA3Held + prevEMA2Back;
+    prevEMA3Held = emaBeta * prevEMA2Back;
+    prevEMA3Back = emaBeta2 * prevEMA3Back + prevEMA3New;
+    if (tempReal !== 0.0) {
+      outReal[outIdx++] = (prevEMA3Back / tempReal - 1.0) * 100.0;
+    } else {
+      outReal[outIdx++] = 0.0;
+    }
+    tempReal = prevEMA3Back;
+    prevEMA1In = inReal[today++];
+    prevEMA1New = prevEMA1Held + prevEMA1In;
+    prevEMA1Held = emaBeta * prevEMA1In;
+    prevEMA1 = emaBeta2 * prevEMA1 + prevEMA1New;
+    prevEMA2New = prevEMA2Held + prevEMA1;
+    prevEMA2Held = emaBeta * prevEMA1;
+    prevEMA2 = emaBeta2 * prevEMA2 + prevEMA2New;
+    prevEMA3New = prevEMA3Held + prevEMA2;
+    prevEMA3Held = emaBeta * prevEMA2;
+    prevEMA3 = emaBeta2 * prevEMA3 + prevEMA3New;
+    if (tempReal !== 0.0) {
+      outReal[outIdx++] = (prevEMA3 / tempReal - 1.0) * 100.0;
+    } else {
+      outReal[outIdx++] = 0.0;
+    }
+  }
   while (today <= endIdx) {
     tempReal = prevEMA3;
     prevEMA1In = inReal[today++];

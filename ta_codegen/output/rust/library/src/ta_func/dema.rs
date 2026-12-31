@@ -498,6 +498,30 @@ impl Core {
         // write the DEMA into the output.
         outReal[0] = 2.0 * prevEMA1 - prevEMA2;
         outIdx = 1;
+        carry!(let prevEMA1Back_c = prevEMA1Back);
+        carry!(let prevEMA2Back_c = prevEMA2Back);
+        carry!(let prevEMA1_c = prevEMA1);
+        carry!(let prevEMA2_c = prevEMA2);
+        while today < endIdx {
+            prevEMA1In = inReal[{ let _v = today; today += 1; _v }];
+            prevEMA1New = fmadd!(emaBetaNowK, prevEMA1In, prevEMA1Held);
+            prevEMA1Held = emaBetaBackK * prevEMA1In;
+            prevEMA1Back = fmadd!(emaBeta2, prevEMA1Back @ prevEMA1Back_c, prevEMA1New);
+            prevEMA2New = fmadd!(emaBetaNowK, prevEMA1Back, prevEMA2Held);
+            prevEMA2Held = emaBetaBackK * prevEMA1Back;
+            prevEMA2Back = fmadd!(emaBeta2, prevEMA2Back @ prevEMA2Back_c, prevEMA2New);
+            outReal[outIdx] = 2.0 * prevEMA1Back - prevEMA2Back;
+            outIdx += 1;
+            prevEMA1In = inReal[{ let _v = today; today += 1; _v }];
+            prevEMA1New = fmadd!(emaBetaNowK, prevEMA1In, prevEMA1Held);
+            prevEMA1Held = emaBetaBackK * prevEMA1In;
+            prevEMA1 = fmadd!(emaBeta2, prevEMA1 @ prevEMA1_c, prevEMA1New);
+            prevEMA2New = fmadd!(emaBetaNowK, prevEMA1, prevEMA2Held);
+            prevEMA2Held = emaBetaBackK * prevEMA1;
+            prevEMA2 = fmadd!(emaBeta2, prevEMA2 @ prevEMA2_c, prevEMA2New);
+            outReal[outIdx] = 2.0 * prevEMA1 - prevEMA2;
+            outIdx += 1;
+        }
         if today <= endIdx {
             let _wn: usize = endIdx - today + 1;
             let _w0 = &inReal[today..][.._wn];

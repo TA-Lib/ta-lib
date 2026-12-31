@@ -466,8 +466,8 @@ jobs:
           export NODE_OPTIONS="--import=$PWD/scripts/ts_checked_arrays.mjs"
           export TA_TS_CHECKED_LOG="$log"
           cd bin
-          ./ta_regtest --codegen --language=c,ts
-          ./ta_regtest --xlang-hash --language=c,ts
+          ./ta_regtest_unfused --codegen --language=ts
+          ./ta_regtest_unfused --xlang-hash --language=ts
           if ! grep -q taCodegenServe "$log"; then
             echo "::error::No TypeScript server loaded scripts/ts_checked_arrays.mjs, so the leg above ran unchecked. NODE_OPTIONS must reach the node that ta_regtest spawns."
             exit 1

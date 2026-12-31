@@ -418,6 +418,26 @@ export function apoImpl(
     outReal[_eOutIdx] = _eFast - _eSlow;
     _eOutIdx += 1;
     _eToday = _eSlowStart + 1;
+    while (_eToday < endIdx) {
+      _eX = inReal[_eToday++];
+      _eFastNew = _eFastHeld + _eFastBetaNowK * _eX;
+      _eFastHeld = _eFastBetaBackK * _eX;
+      _eFastBack = _eFastBeta2 * _eFastBack + _eFastNew;
+      _eSlowNew = _eSlowHeld + _eSlowBetaNowK * _eX;
+      _eSlowHeld = _eSlowBetaBackK * _eX;
+      _eSlowBack = _eSlowBeta2 * _eSlowBack + _eSlowNew;
+      outReal[_eOutIdx] = _eFastBack - _eSlowBack;
+      _eOutIdx += 1;
+      _eX = inReal[_eToday++];
+      _eFastNew = _eFastHeld + _eFastBetaNowK * _eX;
+      _eFastHeld = _eFastBetaBackK * _eX;
+      _eFast = _eFastBeta2 * _eFast + _eFastNew;
+      _eSlowNew = _eSlowHeld + _eSlowBetaNowK * _eX;
+      _eSlowHeld = _eSlowBetaBackK * _eX;
+      _eSlow = _eSlowBeta2 * _eSlow + _eSlowNew;
+      outReal[_eOutIdx] = _eFast - _eSlow;
+      _eOutIdx += 1;
+    }
     while (_eToday <= endIdx) {
       _eX = inReal[_eToday++];
       _eFastNew = _eFastHeld + _eFastBetaNowK * _eX;

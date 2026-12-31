@@ -715,9 +715,40 @@ fn ts_never_fuses_and_only_wavetrend_holds_its_average() {
             held.push(name);
         }
     }
-    assert_eq!(held, ["wavetrend"]);
+    assert_eq!(held, ["wavetrend"].into_iter().filter(|n| common::swept(n)).collect::<Vec<_>>());
     let (func, enums) = load_indicator("wavetrend");
     assert!(!backends::c::generate(&func, &enums, registry, helpers).contains("ap != esa"));
+}
+
+/// A step from two bars back rounds differently, so it may reach no backend that
+/// fuses, and TypeScript and the WASM engine have to take it together.
+#[test]
+fn only_ts_and_wasm_step_several_averages_from_two_bars_back() {
+    let registry = make_registry();
+    let helpers = make_helpers();
+    let (mut ts, mut wasm) = (Vec::new(), Vec::new());
+    let steps = |src: &str| {
+        src.split(|c: char| !c.is_alphanumeric() && c != '_')
+            .filter_map(|word| word.strip_suffix("Held"))
+            .any(|avg| !avg.is_empty() && src.contains(&format!("{avg}Back")) && src.contains(&format!("{avg}New")))
+    };
+    for name in discover_indicators() {
+        let (func, enums) = load_indicator(&name);
+        let batch = backends::ts::generate(&func, &enums, registry, helpers);
+        if steps(&batch) {
+            ts.push(name.clone());
+        }
+        let rust = backends::rust_lang::generate(&func, &enums, registry, helpers);
+        if steps(&rust) {
+            assert!(rust.contains("#[cfg(ta_lib_npm)]"), "{name}: the crate steps from two bars back");
+            wasm.push(name.clone());
+        }
+        let c = backends::c::generate(&func, &enums, registry, helpers);
+        assert!(!steps(&c), "{name}: C steps from two bars back");
+    }
+    assert_eq!(ts, wasm);
+    let listed = ["apo", "cvi", "dema", "ppo", "pvo", "tema", "trix"];
+    assert_eq!(ts, listed.into_iter().filter(|n| common::swept(n)).collect::<Vec<_>>());
 }
 
 /// Issue #156: the runtime FMA dispatch trio (public dispatcher +

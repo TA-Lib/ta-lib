@@ -599,6 +599,44 @@ impl Core {
         scaled3 = weight3 * prevEMA3;
         outReal[0] = scaled3 + (scaled1 - scaled2);
         outIdx = 1;
+        carry!(let prevEMA1Back_c = prevEMA1Back);
+        carry!(let prevEMA2Back_c = prevEMA2Back);
+        carry!(let prevEMA3Back_c = prevEMA3Back);
+        carry!(let prevEMA1_c = prevEMA1);
+        carry!(let prevEMA2_c = prevEMA2);
+        carry!(let prevEMA3_c = prevEMA3);
+        while today < endIdx {
+            prevEMA1In = inReal[{ let _v = today; today += 1; _v }];
+            prevEMA1New = prevEMA1Held + prevEMA1In;
+            prevEMA1Held = emaBeta * prevEMA1In;
+            prevEMA1Back = fmadd!(emaBeta2, prevEMA1Back @ prevEMA1Back_c, prevEMA1New);
+            prevEMA2New = prevEMA2Held + prevEMA1Back;
+            prevEMA2Held = emaBeta * prevEMA1Back;
+            prevEMA2Back = fmadd!(emaBeta2, prevEMA2Back @ prevEMA2Back_c, prevEMA2New);
+            prevEMA3New = prevEMA3Held + prevEMA2Back;
+            prevEMA3Held = emaBeta * prevEMA2Back;
+            prevEMA3Back = fmadd!(emaBeta2, prevEMA3Back @ prevEMA3Back_c, prevEMA3New);
+            scaled1 = weight1 * prevEMA1Back;
+            scaled2 = weight2 * prevEMA2Back;
+            scaled3 = weight3 * prevEMA3Back;
+            outReal[outIdx] = scaled3 + (scaled1 - scaled2);
+            outIdx += 1;
+            prevEMA1In = inReal[{ let _v = today; today += 1; _v }];
+            prevEMA1New = prevEMA1Held + prevEMA1In;
+            prevEMA1Held = emaBeta * prevEMA1In;
+            prevEMA1 = fmadd!(emaBeta2, prevEMA1 @ prevEMA1_c, prevEMA1New);
+            prevEMA2New = prevEMA2Held + prevEMA1;
+            prevEMA2Held = emaBeta * prevEMA1;
+            prevEMA2 = fmadd!(emaBeta2, prevEMA2 @ prevEMA2_c, prevEMA2New);
+            prevEMA3New = prevEMA3Held + prevEMA2;
+            prevEMA3Held = emaBeta * prevEMA2;
+            prevEMA3 = fmadd!(emaBeta2, prevEMA3 @ prevEMA3_c, prevEMA3New);
+            scaled1 = weight1 * prevEMA1;
+            scaled2 = weight2 * prevEMA2;
+            scaled3 = weight3 * prevEMA3;
+            outReal[outIdx] = scaled3 + (scaled1 - scaled2);
+            outIdx += 1;
+        }
         if today <= endIdx {
             let _wn: usize = endIdx - today + 1;
             let _w0 = &inReal[today..][.._wn];

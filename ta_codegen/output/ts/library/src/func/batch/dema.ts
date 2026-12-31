@@ -248,6 +248,24 @@ export function demaImpl(
    */
   outReal[0] = 2.0 * prevEMA1 - prevEMA2;
   outIdx = 1;
+  while (today < endIdx) {
+    prevEMA1In = inReal[today++];
+    prevEMA1New = prevEMA1Held + emaBetaNowK * prevEMA1In;
+    prevEMA1Held = emaBetaBackK * prevEMA1In;
+    prevEMA1Back = emaBeta2 * prevEMA1Back + prevEMA1New;
+    prevEMA2New = prevEMA2Held + emaBetaNowK * prevEMA1Back;
+    prevEMA2Held = emaBetaBackK * prevEMA1Back;
+    prevEMA2Back = emaBeta2 * prevEMA2Back + prevEMA2New;
+    outReal[outIdx++] = 2.0 * prevEMA1Back - prevEMA2Back;
+    prevEMA1In = inReal[today++];
+    prevEMA1New = prevEMA1Held + emaBetaNowK * prevEMA1In;
+    prevEMA1Held = emaBetaBackK * prevEMA1In;
+    prevEMA1 = emaBeta2 * prevEMA1 + prevEMA1New;
+    prevEMA2New = prevEMA2Held + emaBetaNowK * prevEMA1;
+    prevEMA2Held = emaBetaBackK * prevEMA1;
+    prevEMA2 = emaBeta2 * prevEMA2 + prevEMA2New;
+    outReal[outIdx++] = 2.0 * prevEMA1 - prevEMA2;
+  }
   while (today <= endIdx) {
     prevEMA1In = inReal[today++];
     prevEMA1New = prevEMA1Held + emaBetaNowK * prevEMA1In;

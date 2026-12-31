@@ -207,6 +207,10 @@ def show_help():
                         wrong ten bars -- which MC/DC cannot see (pb_primer's
                         bars are identical) and the differential gates see only
                         where the data happens to straddle.
+    ta_regtest_unfused  bin/ta_regtest_unfused: ta_regtest over C that never fuses a
+                        multiply and an add, which is what the TypeScript servers
+                        are compared to bit for bit. Takes --codegen or
+                        --xlang-hash; servers, regtest and xlang-hash build it too.
     regtest             Full pipeline: servers (cargo) + C tests + codegen verification
     refdata             Build ta_refdata and refresh the reference CSVs the
                         function pages chart (website/src/.vuepress/public/
@@ -1016,6 +1020,7 @@ def library_backends(lang_filter):
 TARGET_PREREQS = {
     'all':          PREREQS_BUILD_BASIC,
     'ta_regtest':   PREREQS_BUILD_BASIC,
+    'ta_regtest_unfused': PREREQS_BUILD_CODEGEN + [PREREQS_GCC],
     'ta_bench_icount': PREREQS_BUILD_BASIC,
     'ta_codegen':   PREREQS_BUILD_CODEGEN,
     'generate':     PREREQS_BUILD_CODEGEN,
@@ -1204,6 +1209,8 @@ def main():
 
     if args.target == 'all':
         cmake_build(build_dir, jobs=args.jobs)
+    elif args.target == 'ta_regtest_unfused':
+        build_unfused(root_dir, build_dir, args.jobs)
     elif args.target in SIMPLE_TARGETS:
         cmake_target = SIMPLE_TARGETS[args.target]
         # Under --sanitize the binary lives only in cmake-build-asan/bin/. Build

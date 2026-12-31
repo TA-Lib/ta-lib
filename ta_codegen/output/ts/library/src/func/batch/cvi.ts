@@ -54,6 +54,12 @@ export function cviImpl(
   let today = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
+  let prevEMANew = 0;
+  let prevEMAHeld = 0;
+  let prevEMABack = 0;
+  let emaBeta2 = 0;
+  let emaBetaNowK = 0;
+  let emaBetaBackK = 0;
   let emaRing!: Float64Array;
   let emaRing_Idx = 0;
   let maxIdx_emaRing = 0;
@@ -112,8 +118,14 @@ export function cviImpl(
   if (emaBeta < 0.5) {
     emaBeta = 1.0 - optInK_1;
   }
+  emaBeta2 = emaBeta * emaBeta;
+  emaBetaBackK = 1.0 - emaBeta2;
+  emaBetaNowK = emaBetaBackK / (1.0 + emaBeta);
+  emaBetaBackK = emaBetaBackK - emaBetaNowK;
   if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
     prevEMA = inHigh[0] - inLow[0];
+    prevEMAHeld = emaBeta * prevEMA;
+    prevEMABack = 0.0;
     today = 1;
   } else {
     today = startIdx - lookbackTotal;
@@ -124,6 +136,8 @@ export function cviImpl(
       today += 1;
     }
     prevEMA = tempReal / optInTimePeriod;
+    prevEMAHeld = emaBeta * prevEMA;
+    prevEMABack = 0.0;
   }
   /* The ring keeps only the newest optInROCPeriod values, so pushing every EMA
    * value from the seed bar on leaves exactly the lagged terms the output
@@ -136,7 +150,11 @@ export function cviImpl(
   }
   while (today < startIdx) {
     tempReal = inHigh[today] - inLow[today];
-    prevEMA = optInK_1 * tempReal + emaBeta * prevEMA;
+    prevEMANew = prevEMAHeld + emaBetaNowK * tempReal;
+    prevEMAHeld = emaBetaBackK * tempReal;
+    prevEMANew = emaBeta2 * prevEMABack + prevEMANew;
+    prevEMABack = prevEMA;
+    prevEMA = prevEMANew;
     today += 1;
     emaRing[emaRing_Idx] = prevEMA;
     emaRing_Idx++;
@@ -148,9 +166,55 @@ export function cviImpl(
    * exactly optInROCPeriod rather than one less.
    */
   outIdx = 0;
+  while (today < endIdx) {
+    tempReal = inHigh[today] - inLow[today];
+    prevEMANew = prevEMAHeld + emaBetaNowK * tempReal;
+    prevEMAHeld = emaBetaBackK * tempReal;
+    prevEMABack = emaBeta2 * prevEMABack + prevEMANew;
+    today += 1;
+    laggedEMA = emaRing[emaRing_Idx];
+    emaRing[emaRing_Idx] = prevEMABack;
+    emaRing_Idx++;
+    if (emaRing_Idx > maxIdx_emaRing) {
+      emaRing_Idx = 0;
+    }
+    /* In a flat run the EMA decays to a subnormal floor, where the ROC is
+     * rounding noise: below the smallest normal double it answers 0. A NaN
+     * still reaches the divide.
+     */
+    if (!(Math.abs(laggedEMA) < 2.2250738585072014e-308)) {
+      outReal[outIdx++] = 100.0 * ((prevEMABack - laggedEMA) / laggedEMA);
+    } else {
+      outReal[outIdx++] = 0.0;
+    }
+    tempReal = inHigh[today] - inLow[today];
+    prevEMANew = prevEMAHeld + emaBetaNowK * tempReal;
+    prevEMAHeld = emaBetaBackK * tempReal;
+    prevEMA = emaBeta2 * prevEMA + prevEMANew;
+    today += 1;
+    laggedEMA = emaRing[emaRing_Idx];
+    emaRing[emaRing_Idx] = prevEMA;
+    emaRing_Idx++;
+    if (emaRing_Idx > maxIdx_emaRing) {
+      emaRing_Idx = 0;
+    }
+    /* In a flat run the EMA decays to a subnormal floor, where the ROC is
+     * rounding noise: below the smallest normal double it answers 0. A NaN
+     * still reaches the divide.
+     */
+    if (!(Math.abs(laggedEMA) < 2.2250738585072014e-308)) {
+      outReal[outIdx++] = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
+    } else {
+      outReal[outIdx++] = 0.0;
+    }
+  }
   while (today <= endIdx) {
     tempReal = inHigh[today] - inLow[today];
-    prevEMA = optInK_1 * tempReal + emaBeta * prevEMA;
+    prevEMANew = prevEMAHeld + emaBetaNowK * tempReal;
+    prevEMAHeld = emaBetaBackK * tempReal;
+    prevEMANew = emaBeta2 * prevEMABack + prevEMANew;
+    prevEMABack = prevEMA;
+    prevEMA = prevEMANew;
     today += 1;
     laggedEMA = emaRing[emaRing_Idx];
     emaRing[emaRing_Idx] = prevEMA;

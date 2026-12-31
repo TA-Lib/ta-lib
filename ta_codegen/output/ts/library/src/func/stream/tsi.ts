@@ -40,26 +40,6 @@ export class TsiStream {
   /** @internal */
   prevClose: number = 0;
   /** @internal */
-  emaFirstNumHeld: number = 0;
-  /** @internal */
-  emaFirstNumBack: number = 0;
-  /** @internal */
-  betaFirst2: number = 0;
-  /** @internal */
-  emaFirstDenHeld: number = 0;
-  /** @internal */
-  emaFirstDenBack: number = 0;
-  /** @internal */
-  emaSecondNumHeld: number = 0;
-  /** @internal */
-  emaSecondNumBack: number = 0;
-  /** @internal */
-  betaSecond2: number = 0;
-  /** @internal */
-  emaSecondDenHeld: number = 0;
-  /** @internal */
-  emaSecondDenBack: number = 0;
-  /** @internal */
   cur_outReal: number = 0;
   // The first count past the ceiling, `left` bars from now.
   /** @internal */
@@ -114,9 +94,25 @@ export class TsiStream {
     if (left <= 0 || !finite(real)) {
       return +tsiUpdateEvent(this, real);
     }
-    tsiStepImpl(this, real);
+    const mom = real - this.prevClose;
+    this.prevClose = real;
+    const betaFirst = this.betaFirst;
+    const emaFirstDen = betaFirst * this.emaFirstDen + Math.abs(mom);
+    this.emaFirstDen = emaFirstDen;
+    const emaFirstNum = betaFirst * this.emaFirstNum + mom;
+    this.emaFirstNum = emaFirstNum;
+    const betaSecond = this.betaSecond;
+    const emaSecondNum = betaSecond * this.emaSecondNum + emaFirstNum;
+    this.emaSecondNum = emaSecondNum;
+    const emaSecondDen = betaSecond * this.emaSecondDen + emaFirstDen;
+    this.emaSecondDen = emaSecondDen;
+    let tsiValue = 0;
+    if (emaSecondDen >= 2.2250738585072014e-308) {
+      tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
+    }
+    this.cur_outReal = tsiValue;
     this.left = (left - 1) | 0;
-    return this.cur_outReal;
+    return tsiValue;
   }
 
   /**
@@ -137,39 +133,19 @@ export class TsiStream {
     let mom = 0;
     let absMom = 0;
     let tsiValue = 0;
-    let emaFirstNumNew = 0;
-    let emaFirstDenNew = 0;
-    let emaSecondNumNew = 0;
-    let emaSecondDenNew = 0;
     let cur_outReal = 0;
-    let emaFirstDen = 0;
-    let emaFirstDenBack = sp.emaFirstDenBack;
-    let emaFirstDenHeld = sp.emaFirstDenHeld;
-    let emaFirstNum = 0;
-    let emaFirstNumBack = sp.emaFirstNumBack;
-    let emaFirstNumHeld = sp.emaFirstNumHeld;
-    let emaSecondDen = 0;
-    let emaSecondDenBack = sp.emaSecondDenBack;
-    let emaSecondDenHeld = sp.emaSecondDenHeld;
-    let emaSecondNum = 0;
-    let emaSecondNumBack = sp.emaSecondNumBack;
-    let emaSecondNumHeld = sp.emaSecondNumHeld;
+    let emaFirstDen = sp.emaFirstDen;
+    let emaFirstNum = sp.emaFirstNum;
+    let emaSecondDen = sp.emaSecondDen;
+    let emaSecondNum = sp.emaSecondNum;
     let prevClose = sp.prevClose;
     mom = inReal - prevClose;
     absMom = Math.abs(mom);
     /* In any other order Go 1.27 reloads one of these sums every bar. */
-    emaFirstDenNew = emaFirstDenHeld + absMom;
-    emaFirstDenNew = sp.betaFirst2 * emaFirstDenBack + emaFirstDenNew;
-    emaFirstDen = emaFirstDenNew;
-    emaFirstNumNew = emaFirstNumHeld + mom;
-    emaFirstNumNew = sp.betaFirst2 * emaFirstNumBack + emaFirstNumNew;
-    emaFirstNum = emaFirstNumNew;
-    emaSecondNumNew = emaSecondNumHeld + emaFirstNum;
-    emaSecondNumNew = sp.betaSecond2 * emaSecondNumBack + emaSecondNumNew;
-    emaSecondNum = emaSecondNumNew;
-    emaSecondDenNew = emaSecondDenHeld + emaFirstDen;
-    emaSecondDenNew = sp.betaSecond2 * emaSecondDenBack + emaSecondDenNew;
-    emaSecondDen = emaSecondDenNew;
+    emaFirstDen = sp.betaFirst * emaFirstDen + absMom;
+    emaFirstNum = sp.betaFirst * emaFirstNum + mom;
+    emaSecondNum = sp.betaSecond * emaSecondNum + emaFirstNum;
+    emaSecondDen = sp.betaSecond * emaSecondDen + emaFirstDen;
     if (emaSecondDen >= 2.2250738585072014e-308) {
       tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
     } else {
@@ -199,16 +175,6 @@ export class TsiStream {
     c.emaSecondNum = this.emaSecondNum;
     c.emaSecondDen = this.emaSecondDen;
     c.prevClose = this.prevClose;
-    c.emaFirstNumHeld = this.emaFirstNumHeld;
-    c.emaFirstNumBack = this.emaFirstNumBack;
-    c.betaFirst2 = this.betaFirst2;
-    c.emaFirstDenHeld = this.emaFirstDenHeld;
-    c.emaFirstDenBack = this.emaFirstDenBack;
-    c.emaSecondNumHeld = this.emaSecondNumHeld;
-    c.emaSecondNumBack = this.emaSecondNumBack;
-    c.betaSecond2 = this.betaSecond2;
-    c.emaSecondDenHeld = this.emaSecondDenHeld;
-    c.emaSecondDenBack = this.emaSecondDenBack;
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -232,34 +198,19 @@ function tsiUpdateEvent(sp: TsiStream, real: number): number {
 function tsiStepImpl(sp: TsiStream, inReal: number): void {
   const mom = inReal - sp.prevClose;
   sp.prevClose = inReal;
-  const absMom = Math.abs(mom);
-  const emaFirstDenNew = sp.emaFirstDenHeld + absMom;
   const betaFirst = sp.betaFirst;
-  sp.emaFirstDenHeld = betaFirst * absMom;
-  const betaFirst2 = sp.betaFirst2;
-  const emaFirstDenNew2 = betaFirst2 * sp.emaFirstDenBack + emaFirstDenNew;
-  sp.emaFirstDenBack = sp.emaFirstDen;
-  sp.emaFirstDen = emaFirstDenNew2;
-  const emaFirstNumNew = sp.emaFirstNumHeld + mom;
-  sp.emaFirstNumHeld = betaFirst * mom;
-  const emaFirstNumNew2 = betaFirst2 * sp.emaFirstNumBack + emaFirstNumNew;
-  sp.emaFirstNumBack = sp.emaFirstNum;
-  sp.emaFirstNum = emaFirstNumNew2;
-  const emaSecondNumNew = sp.emaSecondNumHeld + emaFirstNumNew2;
+  const emaFirstDen = betaFirst * sp.emaFirstDen + Math.abs(mom);
+  sp.emaFirstDen = emaFirstDen;
+  const emaFirstNum = betaFirst * sp.emaFirstNum + mom;
+  sp.emaFirstNum = emaFirstNum;
   const betaSecond = sp.betaSecond;
-  sp.emaSecondNumHeld = betaSecond * emaFirstNumNew2;
-  const betaSecond2 = sp.betaSecond2;
-  const emaSecondNumNew2 = betaSecond2 * sp.emaSecondNumBack + emaSecondNumNew;
-  sp.emaSecondNumBack = sp.emaSecondNum;
-  sp.emaSecondNum = emaSecondNumNew2;
-  const emaSecondDenNew = sp.emaSecondDenHeld + emaFirstDenNew2;
-  sp.emaSecondDenHeld = betaSecond * emaFirstDenNew2;
-  const emaSecondDenNew2 = betaSecond2 * sp.emaSecondDenBack + emaSecondDenNew;
-  sp.emaSecondDenBack = sp.emaSecondDen;
-  sp.emaSecondDen = emaSecondDenNew2;
+  const emaSecondNum = betaSecond * sp.emaSecondNum + emaFirstNum;
+  sp.emaSecondNum = emaSecondNum;
+  const emaSecondDen = betaSecond * sp.emaSecondDen + emaFirstDen;
+  sp.emaSecondDen = emaSecondDen;
   let tsiValue = 0;
-  if (emaSecondDenNew2 >= 2.2250738585072014e-308) {
-    tsiValue = 100.0 * (emaSecondNumNew2 / emaSecondDenNew2);
+  if (emaSecondDen >= 2.2250738585072014e-308) {
+    tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
   }
   sp.cur_outReal = tsiValue;
 }
@@ -298,20 +249,6 @@ function tsiOpenImpl(
   let outIdx = 0;
   let nBar = 0;
   let nSecond = 0;
-  let emaFirstNumNew = 0;
-  let emaFirstNumHeld = 0;
-  let emaFirstNumBack = 0;
-  let betaFirst2 = 0;
-  let emaFirstDenNew = 0;
-  let emaFirstDenHeld = 0;
-  let emaFirstDenBack = 0;
-  let emaSecondNumNew = 0;
-  let emaSecondNumHeld = 0;
-  let emaSecondNumBack = 0;
-  let betaSecond2 = 0;
-  let emaSecondDenNew = 0;
-  let emaSecondDenHeld = 0;
-  let emaSecondDenBack = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -360,24 +297,14 @@ function tsiOpenImpl(
    * hold an output written a bar earlier.
    */
   betaFirst = (optInFirstPeriod - 1) / (optInFirstPeriod + 1);
-  betaFirst2 = betaFirst * betaFirst;
   kFirst = 1.0 - betaFirst;
   betaSecond = (optInSecondPeriod - 1) / (optInSecondPeriod + 1);
-  betaSecond2 = betaSecond * betaSecond;
   kSecond = 1.0 - betaSecond;
   lookbackFirst = emaLookbackPositional(optInFirstPeriod, core);
   emaFirstNum = 0.0;
-  emaFirstNumHeld = betaFirst * emaFirstNum;
-  emaFirstNumBack = 0.0;
   emaFirstDen = 0.0;
-  emaFirstDenHeld = betaFirst * emaFirstDen;
-  emaFirstDenBack = 0.0;
   emaSecondNum = 0.0;
-  emaSecondNumHeld = betaSecond * emaSecondNum;
-  emaSecondNumBack = 0.0;
   emaSecondDen = 0.0;
-  emaSecondDenHeld = betaSecond * emaSecondDen;
-  emaSecondDenBack = 0.0;
   sumFirstNum = 0.0;
   sumFirstDen = 0.0;
   sumSecondNum = 0.0;
@@ -395,42 +322,18 @@ function tsiOpenImpl(
       absMom = Math.abs(mom);
       if (nBar === 0) {
         emaFirstNum = mom / kFirst;
-        emaFirstNumHeld = betaFirst * emaFirstNum;
-        emaFirstNumBack = 0.0;
         emaFirstDen = absMom / kFirst;
-        emaFirstDenHeld = betaFirst * emaFirstDen;
-        emaFirstDenBack = 0.0;
       } else {
-        emaFirstNumNew = emaFirstNumHeld + mom;
-        emaFirstNumHeld = betaFirst * mom;
-        emaFirstNumNew = betaFirst2 * emaFirstNumBack + emaFirstNumNew;
-        emaFirstNumBack = emaFirstNum;
-        emaFirstNum = emaFirstNumNew;
-        emaFirstDenNew = emaFirstDenHeld + absMom;
-        emaFirstDenHeld = betaFirst * absMom;
-        emaFirstDenNew = betaFirst2 * emaFirstDenBack + emaFirstDenNew;
-        emaFirstDenBack = emaFirstDen;
-        emaFirstDen = emaFirstDenNew;
+        emaFirstNum = betaFirst * emaFirstNum + mom;
+        emaFirstDen = betaFirst * emaFirstDen + absMom;
       }
       if (nBar >= startIdx - lookbackTotal + lookbackFirst) {
         if (nBar === startIdx - lookbackTotal + lookbackFirst) {
           emaSecondNum = emaFirstNum / kSecond;
-          emaSecondNumHeld = betaSecond * emaSecondNum;
-          emaSecondNumBack = 0.0;
           emaSecondDen = emaFirstDen / kSecond;
-          emaSecondDenHeld = betaSecond * emaSecondDen;
-          emaSecondDenBack = 0.0;
         } else {
-          emaSecondNumNew = emaSecondNumHeld + emaFirstNum;
-          emaSecondNumHeld = betaSecond * emaFirstNum;
-          emaSecondNumNew = betaSecond2 * emaSecondNumBack + emaSecondNumNew;
-          emaSecondNumBack = emaSecondNum;
-          emaSecondNum = emaSecondNumNew;
-          emaSecondDenNew = emaSecondDenHeld + emaFirstDen;
-          emaSecondDenHeld = betaSecond * emaFirstDen;
-          emaSecondDenNew = betaSecond2 * emaSecondDenBack + emaSecondDenNew;
-          emaSecondDenBack = emaSecondDen;
-          emaSecondDen = emaSecondDenNew;
+          emaSecondNum = betaSecond * emaSecondNum + emaFirstNum;
+          emaSecondDen = betaSecond * emaSecondDen + emaFirstDen;
         }
       }
       nBar = nBar + 1;
@@ -454,23 +357,11 @@ function tsiOpenImpl(
         sumFirstDen = sumFirstDen + absMom;
         if (nBar === optInFirstPeriod - 1) {
           emaFirstNum = sumFirstNum / optInFirstPeriod / kFirst;
-          emaFirstNumHeld = betaFirst * emaFirstNum;
-          emaFirstNumBack = 0.0;
           emaFirstDen = sumFirstDen / optInFirstPeriod / kFirst;
-          emaFirstDenHeld = betaFirst * emaFirstDen;
-          emaFirstDenBack = 0.0;
         }
       } else {
-        emaFirstNumNew = emaFirstNumHeld + mom;
-        emaFirstNumHeld = betaFirst * mom;
-        emaFirstNumNew = betaFirst2 * emaFirstNumBack + emaFirstNumNew;
-        emaFirstNumBack = emaFirstNum;
-        emaFirstNum = emaFirstNumNew;
-        emaFirstDenNew = emaFirstDenHeld + absMom;
-        emaFirstDenHeld = betaFirst * absMom;
-        emaFirstDenNew = betaFirst2 * emaFirstDenBack + emaFirstDenNew;
-        emaFirstDenBack = emaFirstDen;
-        emaFirstDen = emaFirstDenNew;
+        emaFirstNum = betaFirst * emaFirstNum + mom;
+        emaFirstDen = betaFirst * emaFirstDen + absMom;
       }
       /* Stage 2: the second EMA, over what stage 1 publishes.
        *
@@ -491,23 +382,11 @@ function tsiOpenImpl(
           sumSecondDen = sumSecondDen + emaFirstDen;
           if (nSecond === optInSecondPeriod - 1) {
             emaSecondNum = sumSecondNum / optInSecondPeriod / kSecond;
-            emaSecondNumHeld = betaSecond * emaSecondNum;
-            emaSecondNumBack = 0.0;
             emaSecondDen = sumSecondDen / optInSecondPeriod / kSecond;
-            emaSecondDenHeld = betaSecond * emaSecondDen;
-            emaSecondDenBack = 0.0;
           }
         } else {
-          emaSecondNumNew = emaSecondNumHeld + emaFirstNum;
-          emaSecondNumHeld = betaSecond * emaFirstNum;
-          emaSecondNumNew = betaSecond2 * emaSecondNumBack + emaSecondNumNew;
-          emaSecondNumBack = emaSecondNum;
-          emaSecondNum = emaSecondNumNew;
-          emaSecondDenNew = emaSecondDenHeld + emaFirstDen;
-          emaSecondDenHeld = betaSecond * emaFirstDen;
-          emaSecondDenNew = betaSecond2 * emaSecondDenBack + emaSecondDenNew;
-          emaSecondDenBack = emaSecondDen;
-          emaSecondDen = emaSecondDenNew;
+          emaSecondNum = betaSecond * emaSecondNum + emaFirstNum;
+          emaSecondDen = betaSecond * emaSecondDen + emaFirstDen;
         }
       }
       nBar = nBar + 1;
@@ -535,26 +414,10 @@ function tsiOpenImpl(
     prevClose = inReal[today];
     absMom = Math.abs(mom);
     /* In any other order Go 1.27 reloads one of these sums every bar. */
-    emaFirstDenNew = emaFirstDenHeld + absMom;
-    emaFirstDenHeld = betaFirst * absMom;
-    emaFirstDenNew = betaFirst2 * emaFirstDenBack + emaFirstDenNew;
-    emaFirstDenBack = emaFirstDen;
-    emaFirstDen = emaFirstDenNew;
-    emaFirstNumNew = emaFirstNumHeld + mom;
-    emaFirstNumHeld = betaFirst * mom;
-    emaFirstNumNew = betaFirst2 * emaFirstNumBack + emaFirstNumNew;
-    emaFirstNumBack = emaFirstNum;
-    emaFirstNum = emaFirstNumNew;
-    emaSecondNumNew = emaSecondNumHeld + emaFirstNum;
-    emaSecondNumHeld = betaSecond * emaFirstNum;
-    emaSecondNumNew = betaSecond2 * emaSecondNumBack + emaSecondNumNew;
-    emaSecondNumBack = emaSecondNum;
-    emaSecondNum = emaSecondNumNew;
-    emaSecondDenNew = emaSecondDenHeld + emaFirstDen;
-    emaSecondDenHeld = betaSecond * emaFirstDen;
-    emaSecondDenNew = betaSecond2 * emaSecondDenBack + emaSecondDenNew;
-    emaSecondDenBack = emaSecondDen;
-    emaSecondDen = emaSecondDenNew;
+    emaFirstDen = betaFirst * emaFirstDen + absMom;
+    emaFirstNum = betaFirst * emaFirstNum + mom;
+    emaSecondNum = betaSecond * emaSecondNum + emaFirstNum;
+    emaSecondDen = betaSecond * emaSecondDen + emaFirstDen;
     if (emaSecondDen >= 2.2250738585072014e-308) {
       tsiValue = 100.0 * (emaSecondNum / emaSecondDen);
     } else {
@@ -572,16 +435,6 @@ function tsiOpenImpl(
   sp.emaSecondNum = emaSecondNum;
   sp.emaSecondDen = emaSecondDen;
   sp.prevClose = prevClose;
-  sp.emaFirstNumHeld = emaFirstNumHeld;
-  sp.emaFirstNumBack = emaFirstNumBack;
-  sp.betaFirst2 = betaFirst2;
-  sp.emaFirstDenHeld = emaFirstDenHeld;
-  sp.emaFirstDenBack = emaFirstDenBack;
-  sp.emaSecondNumHeld = emaSecondNumHeld;
-  sp.emaSecondNumBack = emaSecondNumBack;
-  sp.betaSecond2 = betaSecond2;
-  sp.emaSecondDenHeld = emaSecondDenHeld;
-  sp.emaSecondDenBack = emaSecondDenBack;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;
 }
