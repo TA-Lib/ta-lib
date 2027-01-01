@@ -121,13 +121,11 @@ export class GatorStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
       return gatorUpdateEvent(this, high, low, out);
     }
-    gatorStepImpl(this, high, low);
     this.left = left - 1;
     if (out === undefined) {
       out = new GatorOut();
     }
-    out.outUpper = this.cur_outUpper;
-    out.outLower = this.cur_outLower;
+    gatorStepImpl(this, high, low, out);
     return out;
   }
 
@@ -259,17 +257,15 @@ function gatorUpdateEvent(sp: GatorStream, high: number, low: number, out?: Gato
   if (!Number.isFinite(high) || !Number.isFinite(low)) {
     throw nonFiniteBar('GATOR update', !Number.isFinite(high) ? 'high' : 'low');
   }
-  gatorStepImpl(sp, high, low);
-  sp.left--;
   if (out === undefined) {
     out = new GatorOut();
   }
-  out.outUpper = sp.cur_outUpper;
-  out.outLower = sp.cur_outLower;
+  gatorStepImpl(sp, high, low, out);
+  sp.left--;
   return out;
 }
 
-function gatorStepImpl(sp: GatorStream, inHigh: number, inLow: number): void {
+function gatorStepImpl(sp: GatorStream, inHigh: number, inLow: number, out: GatorOut): void {
   const ringCap_lateLowerIdx = sp.ringCap_lateLowerIdx;
   if (ringCap_lateLowerIdx === 0) {
     sp.ring_lateLowerIdx_derived[0] = (inHigh + inLow) / 2.0;
@@ -291,7 +287,8 @@ function gatorStepImpl(sp: GatorStream, inHigh: number, inLow: number): void {
   sp.nowUpper = nowUpper;
   const nowLower = sp.nowLowerAlpha * medianPrice3 + sp.nowLowerBeta * sp.nowLower;
   sp.nowLower = nowLower;
-  sp.cur_outUpper = Math.abs(lateUpper - nowUpper);
+  const cur_outUpper = Math.abs(lateUpper - nowUpper);
+  sp.cur_outUpper = cur_outUpper;
   const spread = lateLower - nowLower;
   const negSpread = nowLower - lateLower;
   const cur_outLower = spread < negSpread ? spread : negSpread;
@@ -304,6 +301,8 @@ function gatorStepImpl(sp: GatorStream, inHigh: number, inLow: number): void {
   ring_lateUpperIdx_derived[ringPosL_lateUpperIdx] = medianPrice3;
   const ringPosL_lateUpperIdx2 = ringPosL_lateUpperIdx + 1;
   sp.ringPos_lateUpperIdx = ringPosL_lateUpperIdx2 & ((ringPosL_lateUpperIdx2 - ringCap_lateUpperIdx) >> 31);
+  out.outUpper = cur_outUpper;
+  out.outLower = cur_outLower;
 }
 
 function gatorOpenImpl(

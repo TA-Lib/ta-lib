@@ -113,13 +113,11 @@ export class StochStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return stochUpdateEvent(this, high, low, close, out);
     }
-    stochStepImpl(this, high, low, close);
     this.left = left - 1;
     if (out === undefined) {
       out = new StochOut();
     }
-    out.outSlowK = this.cur_outSlowK;
-    out.outSlowD = this.cur_outSlowD;
+    stochStepImpl(this, high, low, close, out);
     return out;
   }
 
@@ -276,17 +274,15 @@ function stochUpdateEvent(sp: StochStream, high: number, low: number, close: num
   if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
     throw nonFiniteBar('STOCH update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
   }
-  stochStepImpl(sp, high, low, close);
-  sp.left--;
   if (out === undefined) {
     out = new StochOut();
   }
-  out.outSlowK = sp.cur_outSlowK;
-  out.outSlowD = sp.cur_outSlowD;
+  stochStepImpl(sp, high, low, close, out);
+  sp.left--;
   return out;
 }
 
-function stochStepImpl(sp: StochStream, inHigh: number, inLow: number, inClose: number): void {
+function stochStepImpl(sp: StochStream, inHigh: number, inLow: number, inClose: number, out: StochOut): void {
   const today = sp.today;
   const x_inHigh = sp.x_inHigh;
   const xMask = sp.xMask;
@@ -342,6 +338,8 @@ function stochStepImpl(sp: StochStream, inHigh: number, inLow: number, inClose: 
   const cur_outSlowD = sp.sub1.update(cur_tempBuffer2);
   sp.cur_outSlowK = cur_tempBuffer2;
   sp.cur_outSlowD = cur_outSlowD;
+  out.outSlowK = cur_tempBuffer2;
+  out.outSlowD = cur_outSlowD;
 }
 
 function stochOpenImpl(

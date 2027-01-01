@@ -93,14 +93,11 @@ export class MaenvStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
       return maenvUpdateEvent(this, real, out);
     }
-    maenvStepImpl(this, real);
     this.left = left - 1;
     if (out === undefined) {
       out = new MaenvOut();
     }
-    out.outUpperBand = this.cur_outRealUpperBand;
-    out.outMiddleBand = this.cur_outRealMiddleBand;
-    out.outLowerBand = this.cur_outRealLowerBand;
+    maenvStepImpl(this, real, out);
     return out;
   }
 
@@ -210,22 +207,24 @@ function maenvUpdateEvent(sp: MaenvStream, real: number, out?: MaenvOut): MaenvO
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('MAENV update', 'real');
   }
-  maenvStepImpl(sp, real);
-  sp.left--;
   if (out === undefined) {
     out = new MaenvOut();
   }
-  out.outUpperBand = sp.cur_outRealUpperBand;
-  out.outMiddleBand = sp.cur_outRealMiddleBand;
-  out.outLowerBand = sp.cur_outRealLowerBand;
+  maenvStepImpl(sp, real, out);
+  sp.left--;
   return out;
 }
 
-function maenvStepImpl(sp: MaenvStream, inReal: number): void {
+function maenvStepImpl(sp: MaenvStream, inReal: number, out: MaenvOut): void {
   const cur_outRealMiddleBand = sp.sub0.step(inReal);
-  sp.cur_outRealUpperBand = cur_outRealMiddleBand * sp.upFactor;
+  const cur_outRealUpperBand = cur_outRealMiddleBand * sp.upFactor;
+  sp.cur_outRealUpperBand = cur_outRealUpperBand;
   sp.cur_outRealMiddleBand = cur_outRealMiddleBand;
-  sp.cur_outRealLowerBand = cur_outRealMiddleBand * sp.dnFactor;
+  const cur_outRealLowerBand = cur_outRealMiddleBand * sp.dnFactor;
+  sp.cur_outRealLowerBand = cur_outRealLowerBand;
+  out.outUpperBand = cur_outRealUpperBand;
+  out.outMiddleBand = cur_outRealMiddleBand;
+  out.outLowerBand = cur_outRealLowerBand;
 }
 
 function maenvOpenImpl(

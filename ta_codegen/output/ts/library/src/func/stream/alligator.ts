@@ -105,14 +105,11 @@ export class AlligatorStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
       return alligatorUpdateEvent(this, high, low, out);
     }
-    alligatorStepImpl(this, high, low);
     this.left = left - 1;
     if (out === undefined) {
       out = new AlligatorOut();
     }
-    out.outJaw = this.cur_outJaw;
-    out.outTeeth = this.cur_outTeeth;
-    out.outLips = this.cur_outLips;
+    alligatorStepImpl(this, high, low, out);
     return out;
   }
 
@@ -234,18 +231,15 @@ function alligatorUpdateEvent(sp: AlligatorStream, high: number, low: number, ou
   if (!Number.isFinite(high) || !Number.isFinite(low)) {
     throw nonFiniteBar('ALLIGATOR update', !Number.isFinite(high) ? 'high' : 'low');
   }
-  alligatorStepImpl(sp, high, low);
-  sp.left--;
   if (out === undefined) {
     out = new AlligatorOut();
   }
-  out.outJaw = sp.cur_outJaw;
-  out.outTeeth = sp.cur_outTeeth;
-  out.outLips = sp.cur_outLips;
+  alligatorStepImpl(sp, high, low, out);
+  sp.left--;
   return out;
 }
 
-function alligatorStepImpl(sp: AlligatorStream, inHigh: number, inLow: number): void {
+function alligatorStepImpl(sp: AlligatorStream, inHigh: number, inLow: number, out: AlligatorOut): void {
   const medianPrice = (inHigh + inLow) / 2.0;
   const jaw = sp.jawAlpha * medianPrice + sp.jawBeta * sp.jaw;
   sp.jaw = jaw;
@@ -256,6 +250,9 @@ function alligatorStepImpl(sp: AlligatorStream, inHigh: number, inLow: number): 
   sp.cur_outJaw = jaw;
   sp.cur_outTeeth = teeth;
   sp.cur_outLips = lips;
+  out.outJaw = jaw;
+  out.outTeeth = teeth;
+  out.outLips = lips;
 }
 
 function alligatorOpenImpl(

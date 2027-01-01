@@ -98,13 +98,11 @@ export class MinmaxindexStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
       return minmaxindexUpdateEvent(this, real, out);
     }
-    minmaxindexStepImpl(this, real);
     this.left = left - 1;
     if (out === undefined) {
       out = new MinmaxindexOut();
     }
-    out.outMinIdx = this.cur_outMinIdx;
-    out.outMaxIdx = this.cur_outMaxIdx;
+    minmaxindexStepImpl(this, real, out);
     return out;
   }
 
@@ -261,17 +259,15 @@ function minmaxindexUpdateEvent(sp: MinmaxindexStream, real: number, out?: Minma
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('MINMAXINDEX update', 'real');
   }
-  minmaxindexStepImpl(sp, real);
-  sp.left--;
   if (out === undefined) {
     out = new MinmaxindexOut();
   }
-  out.outMinIdx = sp.cur_outMinIdx;
-  out.outMaxIdx = sp.cur_outMaxIdx;
+  minmaxindexStepImpl(sp, real, out);
+  sp.left--;
   return out;
 }
 
-function minmaxindexStepImpl(sp: MinmaxindexStream, inReal: number): void {
+function minmaxindexStepImpl(sp: MinmaxindexStream, inReal: number, out: MinmaxindexOut): void {
   const x_inReal = sp.x_inReal;
   const today = sp.today;
   const xMask = sp.xMask;
@@ -313,10 +309,14 @@ function minmaxindexStepImpl(sp: MinmaxindexStream, inReal: number): void {
     sp.lowestIdx = today;
     sp.lowest = inReal;
   }
-  sp.cur_outMaxIdx = sp.highestIdx;
-  sp.cur_outMinIdx = sp.lowestIdx;
+  const cur_outMaxIdx = sp.highestIdx;
+  sp.cur_outMaxIdx = cur_outMaxIdx;
+  const cur_outMinIdx = sp.lowestIdx;
+  sp.cur_outMinIdx = cur_outMinIdx;
   sp.trailingIdx = trailingIdx + 1;
   sp.today = today + 1;
+  out.outMinIdx = cur_outMinIdx;
+  out.outMaxIdx = cur_outMaxIdx;
 }
 
 function minmaxindexOpenImpl(

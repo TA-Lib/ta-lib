@@ -2156,6 +2156,73 @@ const FOLDED: i32 = 640;
 /// what other streams that hold this one lose of their caller's limit.
 const FOLDED_RANGE: i32 = 846;
 
+/// `text`, a stream section, with a step of several outputs handed the caller's sink: each
+/// answer goes there from the local that holds it, and the field keeps it for `value`. Not
+/// written inside `update` like a single output's: V8 inlines the two up to its limit each.
+fn sink_filled(text: &str) -> Option<String> {
+    let method = text.find("\n  update(")? + 1;
+    let head = method + text[method..].find("{\n")? + 2;
+    let end = head + text[head..].find("\n  }\n")? + 1;
+    let from = head + text[head..end].find("\n    }\n")? + "\n    }\n".len();
+    let lines: Vec<&str> = text[from..end].lines().map(|l| l.trim().trim_end_matches(';')).collect();
+    let [call, count, no_sink @ "if (out === undefined) {", new_sink, "}", written @ .., "return out"] = &lines[..] else { return None };
+    let (step, bars) = call.strip_suffix(')')?.split_once("(this, ")?;
+    let class = new_sink.strip_prefix("out = new ")?.strip_suffix("()")?;
+    let pairs: Vec<(&str, &str)> = written.iter().map(|l| l.split_once(" = this.")).collect::<Option<_>>()?;
+
+    let event = text[end..].find("UpdateEvent(sp: ").map(|i| end + i)?;
+    let fill: String = pairs.iter().map(|(to, field)| format!("  {to} = sp.{field};\n")).collect();
+    let made = |this: &str, pad: &str| format!("{pad}{no_sink}\n{pad}  {new_sink};\n{pad}}}\n{pad}{step}({this}, {bars}, out);\n");
+    let stepped = event + text[event..].find(&format!("  {step}(sp, {bars});\n"))?;
+    let after = stepped + text[stepped..].find('\n')? + 1;
+    let counted = after + text[after..].find('\n')? + 1;
+    let tail = format!("  {no_sink}\n    {new_sink};\n  }}\n{fill}  return out;\n}}\n");
+    // Nothing else may call the step: it would have no sink to hand over.
+    if !text[counted..].starts_with(&tail) || text.matches(&format!("{step}(")).count() != 3 {
+        return None;
+    }
+
+    let at = text.find(&format!("\nfunction {step}(sp: "))? + 1;
+    let open = at + text[at..].find(" {\n")? + 3;
+    let close = open + text[open..].find("\n}\n")? + 1;
+    let toks = tokens(&text[open..close]);
+    if toks.iter().any(|t| t == "out") {
+        return None;
+    }
+    let mut reader = Reader { toks, at: 0 };
+    let mut list = Vec::new();
+    while reader.at < reader.toks.len() {
+        reader.stmt(&mut list);
+    }
+    let answers: Vec<String> = pairs.iter().map(|(_, field)| format!("sp.{field}")).collect();
+    let mut answer = Reader { toks: tokens(&format!("{ANSWER}({});", answers.join(", "))), at: 0 };
+    answer.stmt(&mut list);
+    let mut list = stored_once(list, &text[at..open])?;
+    let Some(S::Do(E::Call(_, values))) = list.pop() else { return None };
+    // Where a field is all that holds an answer, the sink would be filled as it is now.
+    if !values.iter().any(is_local_or_number) || !values.iter().all(|v| matches!(v, E::Name(_) | E::Num(_))) {
+        return None;
+    }
+    let mut body = String::new();
+    print(&list, "  ", &writes(&list), &mut body);
+    for ((to, _), value) in pairs.iter().zip(&values) {
+        let _ = writeln!(body, "  {to} = {};", show(value));
+    }
+    let signature = text[at..open].replacen("): void {", &format!(", out: {class}): void {{"), 1);
+
+    let mut edits = [
+        (from, end, format!("    {count};\n{}    return out;\n", made("this", "    "))),
+        (stepped, counted + tail.len(), format!("{}{}  return out;\n}}\n", made("sp", "  "), &text[after..counted])),
+        (at, close, format!("{signature}{body}")),
+    ];
+    edits.sort_by_key(|e| std::cmp::Reverse(e.0));
+    let mut o = text.to_string();
+    for (from, to, by) in edits {
+        o.replace_range(from..to, &by);
+    }
+    Some(o)
+}
+
 /// `text`, a stream section, with the step `update` and `step` call written inside
 /// each, where it has no loop and the whole stays well under what V8 inlines.
 #[must_use]
@@ -2163,7 +2230,7 @@ pub fn fold_step(text: &str) -> String {
     if AS_RENDERED.get() {
         return text.to_string();
     }
-    let text = folded(text, "update").unwrap_or_else(|| text.to_string());
+    let text = folded(text, "update").or_else(|| sink_filled(text)).unwrap_or_else(|| text.to_string());
     // V8 inlines a function of under 28 bytes whatever its order, and the step it calls
     // then waits behind the caller's other streams: held inside, the two go in as one.
     folded(&text, "step").unwrap_or(text)
@@ -2636,6 +2703,26 @@ mod tests {
         for other in others {
             let out = step("a b c", &other);
             assert!(out.contains("> next ?") && out.matches('?').count() + out.matches("* +(").count() == 2, "{other}");
+        }
+    }
+
+    #[test]
+    fn a_step_of_several_outputs_fills_the_sink_it_is_handed() {
+        let text = |step: &str, more: &str| {
+            let sink = |this: &str, pad: &str| format!("{pad}if (out === undefined) {{\n{pad}  out = new XOut();\n{pad}}}\n{pad}out.a = {this}.cur_a;\n{pad}out.b = {this}.cur_b;\n{pad}return out;\n");
+            format!(
+                "class X {{\n  update(real: number, out?: XOut): XOut {{\n    const left = this.left;\n    if (left <= 0 || !finite(real)) {{\n      return xUpdateEvent(this, real, out);\n    }}\n    xStepImpl(this, real);\n    this.left = left - 1;\n{}  }}\n}}\n\nfunction xUpdateEvent(sp: X, real: number, out?: XOut): XOut {{\n  xStepImpl(sp, real);\n  sp.left--;\n{}}}\n\nfunction xStepImpl(sp: X, inReal: number): void {{\n{step}}}\n{more}",
+                sink("this", "    "),
+                sink("sp", "  ")
+            )
+        };
+        let step = "  const s = sp.s + inReal;\n  sp.s = s;\n  sp.cur_a = s;\n  sp.cur_b = s * 2.0;\n";
+        let out = super::fold_step(&text(step, ""));
+        assert!(out.contains("  this.left = left - 1;\n    if (out === undefined) {\n      out = new XOut();\n    }\n    xStepImpl(this, real, out);\n    return out;\n"), "{out}");
+        assert!(out.contains("  xStepImpl(sp, real, out);\n  sp.left--;\n  return out;\n}"), "{out}");
+        assert!(out.contains("function xStepImpl(sp: X, inReal: number, out: XOut): void {") && out.contains("  sp.cur_b = cur_b;\n  out.a = s;\n  out.b = cur_b;\n}"), "{out}");
+        for kept in [text(step, "\nfunction xOther(sp: X): void {\n  xStepImpl(sp, 1.0);\n}\n"), text("  sp.cur_a = inReal;\n  xOther(sp);\n  sp.cur_b = inReal;\n", ""), text("  const out = inReal;\n  sp.cur_a = out;\n  sp.cur_b = out;\n", "")] {
+            assert_eq!(super::fold_step(&kept), kept);
         }
     }
 

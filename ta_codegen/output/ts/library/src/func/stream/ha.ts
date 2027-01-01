@@ -94,15 +94,11 @@ export class HaStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return haUpdateEvent(this, open, high, low, close, out);
     }
-    haStepImpl(this, open, high, low, close);
     this.left = left - 1;
     if (out === undefined) {
       out = new HaOut();
     }
-    out.outHaOpen = this.cur_outHAOpen;
-    out.outHaHigh = this.cur_outHAHigh;
-    out.outHaLow = this.cur_outHALow;
-    out.outHaClose = this.cur_outHAClose;
+    haStepImpl(this, open, high, low, close, out);
     return out;
   }
 
@@ -252,19 +248,15 @@ function haUpdateEvent(sp: HaStream, open: number, high: number, low: number, cl
   if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
     throw nonFiniteBar('HA update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
   }
-  haStepImpl(sp, open, high, low, close);
-  sp.left--;
   if (out === undefined) {
     out = new HaOut();
   }
-  out.outHaOpen = sp.cur_outHAOpen;
-  out.outHaHigh = sp.cur_outHAHigh;
-  out.outHaLow = sp.cur_outHALow;
-  out.outHaClose = sp.cur_outHAClose;
+  haStepImpl(sp, open, high, low, close, out);
+  sp.left--;
   return out;
 }
 
-function haStepImpl(sp: HaStream, inOpen: number, inHigh: number, inLow: number, inClose: number): void {
+function haStepImpl(sp: HaStream, inOpen: number, inHigh: number, inLow: number, inClose: number, out: HaOut): void {
   const haOpen = (sp.haOpen + sp.haClose) / 2.0;
   sp.haOpen = haOpen;
   const haClose = (inOpen + inHigh + inLow + inClose) / 4.0;
@@ -287,6 +279,10 @@ function haStepImpl(sp: HaStream, inOpen: number, inHigh: number, inLow: number,
   sp.cur_outHAHigh = haHigh;
   sp.cur_outHALow = haLow;
   sp.cur_outHAClose = haClose;
+  out.outHaOpen = haOpen;
+  out.outHaHigh = haHigh;
+  out.outHaLow = haLow;
+  out.outHaClose = haClose;
 }
 
 function haOpenImpl(

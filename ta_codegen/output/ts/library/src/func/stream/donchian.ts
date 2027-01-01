@@ -106,14 +106,11 @@ export class DonchianStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
       return donchianUpdateEvent(this, high, low, out);
     }
-    donchianStepImpl(this, high, low);
     this.left = left - 1;
     if (out === undefined) {
       out = new DonchianOut();
     }
-    out.outUpperBand = this.cur_outRealUpperBand;
-    out.outMiddleBand = this.cur_outRealMiddleBand;
-    out.outLowerBand = this.cur_outRealLowerBand;
+    donchianStepImpl(this, high, low, out);
     return out;
   }
 
@@ -269,18 +266,15 @@ function donchianUpdateEvent(sp: DonchianStream, high: number, low: number, out?
   if (!Number.isFinite(high) || !Number.isFinite(low)) {
     throw nonFiniteBar('DONCHIAN update', !Number.isFinite(high) ? 'high' : 'low');
   }
-  donchianStepImpl(sp, high, low);
-  sp.left--;
   if (out === undefined) {
     out = new DonchianOut();
   }
-  out.outUpperBand = sp.cur_outRealUpperBand;
-  out.outMiddleBand = sp.cur_outRealMiddleBand;
-  out.outLowerBand = sp.cur_outRealLowerBand;
+  donchianStepImpl(sp, high, low, out);
+  sp.left--;
   return out;
 }
 
-function donchianStepImpl(sp: DonchianStream, inHigh: number, inLow: number): void {
+function donchianStepImpl(sp: DonchianStream, inHigh: number, inLow: number, out: DonchianOut): void {
   const today = sp.today;
   const x_inHigh = sp.x_inHigh;
   const xMask = sp.xMask;
@@ -327,10 +321,15 @@ function donchianStepImpl(sp: DonchianStream, inHigh: number, inLow: number): vo
   }
   const highest2 = sp.highest;
   sp.cur_outRealUpperBand = highest2;
-  sp.cur_outRealLowerBand = sp.lowest;
-  sp.cur_outRealMiddleBand = (highest2 + sp.lowest) / 2.0;
+  const cur_outRealLowerBand = sp.lowest;
+  sp.cur_outRealLowerBand = cur_outRealLowerBand;
+  const cur_outRealMiddleBand = (highest2 + cur_outRealLowerBand) / 2.0;
+  sp.cur_outRealMiddleBand = cur_outRealMiddleBand;
   sp.trailingIdx = trailingIdx + 1;
   sp.today = today + 1;
+  out.outUpperBand = highest2;
+  out.outMiddleBand = cur_outRealMiddleBand;
+  out.outLowerBand = cur_outRealLowerBand;
 }
 
 function donchianOpenImpl(

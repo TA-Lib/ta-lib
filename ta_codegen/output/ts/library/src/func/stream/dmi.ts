@@ -105,14 +105,11 @@ export class DmiStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return dmiUpdateEvent(this, high, low, close, out);
     }
-    dmiStepImpl(this, high, low, close);
     this.left = left - 1;
     if (out === undefined) {
       out = new DmiOut();
     }
-    out.outPlusDi = this.cur_outPlusDI;
-    out.outMinusDi = this.cur_outMinusDI;
-    out.outAdx = this.cur_outADX;
+    dmiStepImpl(this, high, low, close, out);
     return out;
   }
 
@@ -239,30 +236,23 @@ function dmiUpdateEvent(sp: DmiStream, high: number, low: number, close: number,
   if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
     throw nonFiniteBar('DMI update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
   }
-  dmiStepImpl(sp, high, low, close);
-  sp.left--;
   if (out === undefined) {
     out = new DmiOut();
   }
-  out.outPlusDi = sp.cur_outPlusDI;
-  out.outMinusDi = sp.cur_outMinusDI;
-  out.outAdx = sp.cur_outADX;
+  dmiStepImpl(sp, high, low, close, out);
+  sp.left--;
   return out;
 }
 
-function dmiStepImpl(sp: DmiStream, inHigh: number, inLow: number, inClose: number): void {
+function dmiStepImpl(sp: DmiStream, inHigh: number, inLow: number, inClose: number, out: DmiOut): void {
   const diffP = inHigh - sp.prevHigh;
   sp.prevHigh = inHigh;
   const diffM = sp.prevLow - inLow;
   sp.prevLow = inLow;
-  const up = diffP * +(diffP > 0.0);
-  const down = diffM * +(diffM > 0.0);
-  const minusDM1 = diffM * +(diffM > up);
-  const plusDM1 = diffP * +(diffP > down);
   const kept = sp.kept;
-  const prevMinusDM = sp.prevMinusDM * kept + minusDM1;
+  const prevMinusDM = sp.prevMinusDM * kept + diffM * +(diffM > diffP * +(diffP > 0.0));
   sp.prevMinusDM = prevMinusDM;
-  const prevPlusDM = sp.prevPlusDM * kept + plusDM1;
+  const prevPlusDM = sp.prevPlusDM * kept + diffP * +(diffP > diffM * +(diffM > 0.0));
   sp.prevPlusDM = prevPlusDM;
   const prevClose = sp.prevClose;
   const top = prevClose > inHigh ? prevClose : inHigh;
@@ -284,7 +274,11 @@ function dmiStepImpl(sp: DmiStream, inHigh: number, inLow: number, inClose: numb
   }
   sp.cur_outPlusDI = plusDI;
   sp.cur_outMinusDI = minusDI;
-  sp.cur_outADX = sp.prevADX;
+  const cur_outADX = sp.prevADX;
+  sp.cur_outADX = cur_outADX;
+  out.outPlusDi = plusDI;
+  out.outMinusDi = minusDI;
+  out.outAdx = cur_outADX;
 }
 
 function dmiOpenImpl(

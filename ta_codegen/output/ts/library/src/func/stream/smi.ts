@@ -129,13 +129,11 @@ export class SmiStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return smiUpdateEvent(this, high, low, close, out);
     }
-    smiStepImpl(this, high, low, close);
     this.left = left - 1;
     if (out === undefined) {
       out = new SmiOut();
     }
-    out.outSmi = this.cur_outSMI;
-    out.outSmiSignal = this.cur_outSMISignal;
+    smiStepImpl(this, high, low, close, out);
     return out;
   }
 
@@ -307,17 +305,15 @@ function smiUpdateEvent(sp: SmiStream, high: number, low: number, close: number,
   if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
     throw nonFiniteBar('SMI update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
   }
-  smiStepImpl(sp, high, low, close);
-  sp.left--;
   if (out === undefined) {
     out = new SmiOut();
   }
-  out.outSmi = sp.cur_outSMI;
-  out.outSmiSignal = sp.cur_outSMISignal;
+  smiStepImpl(sp, high, low, close, out);
+  sp.left--;
   return out;
 }
 
-function smiStepImpl(sp: SmiStream, inHigh: number, inLow: number, inClose: number): void {
+function smiStepImpl(sp: SmiStream, inHigh: number, inLow: number, inClose: number, out: SmiOut): void {
   const today = sp.today;
   const x_inHigh = sp.x_inHigh;
   const xMask = sp.xMask;
@@ -386,6 +382,8 @@ function smiStepImpl(sp: SmiStream, inHigh: number, inLow: number, inClose: numb
   sp.cur_outSMISignal = prevSignal;
   sp.trailingIdx = trailingIdx + 1;
   sp.today = today + 1;
+  out.outSmi = smiValue;
+  out.outSmiSignal = prevSignal;
 }
 
 function smiOpenImpl(

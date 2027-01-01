@@ -104,14 +104,11 @@ export class BbandsStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
       return bbandsUpdateEvent(this, real, out);
     }
-    bbandsStepImpl(this, real);
     this.left = left - 1;
     if (out === undefined) {
       out = new BbandsOut();
     }
-    out.outUpperBand = this.cur_outRealUpperBand;
-    out.outMiddleBand = this.cur_outRealMiddleBand;
-    out.outLowerBand = this.cur_outRealLowerBand;
+    bbandsStepImpl(this, real, out);
     return out;
   }
 
@@ -245,14 +242,11 @@ function bbandsUpdateEvent(sp: BbandsStream, real: number, out?: BbandsOut): Bba
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('BBANDS update', 'real');
   }
-  bbandsStepImpl(sp, real);
-  sp.left--;
   if (out === undefined) {
     out = new BbandsOut();
   }
-  out.outUpperBand = sp.cur_outRealUpperBand;
-  out.outMiddleBand = sp.cur_outRealMiddleBand;
-  out.outLowerBand = sp.cur_outRealLowerBand;
+  bbandsStepImpl(sp, real, out);
+  sp.left--;
   return out;
 }
 
@@ -263,7 +257,7 @@ function bbandsWindowEvent(tap: SmaStream, win: VarStream): void {
   tap.left = left;
 }
 
-function bbandsStepImpl(sp: BbandsStream, inReal: number): void {
+function bbandsStepImpl(sp: BbandsStream, inReal: number, out: BbandsOut): void {
   const sub1 = sp.sub1;
   const win = sub1.sub0;
   const tap = sp.tap;
@@ -283,13 +277,16 @@ function bbandsStepImpl(sp: BbandsStream, inReal: number): void {
     cur_outRealUpperBand = tempReal2 + tempReal;
     cur_outRealLowerBand = tempReal2 - tempReal;
   } else {
-    const tempReal = cur_outRealUpperBand;
+    const tempReal3 = cur_outRealUpperBand;
     cur_outRealUpperBand = tempReal2 + cur_outRealUpperBand * optInNbDevUp;
-    cur_outRealLowerBand = tempReal2 - tempReal * sp.optInNbDevDn;
+    cur_outRealLowerBand = tempReal2 - tempReal3 * sp.optInNbDevDn;
   }
   sp.cur_outRealUpperBand = cur_outRealUpperBand;
   sp.cur_outRealMiddleBand = tempReal2;
   sp.cur_outRealLowerBand = cur_outRealLowerBand;
+  out.outUpperBand = cur_outRealUpperBand;
+  out.outMiddleBand = tempReal2;
+  out.outLowerBand = cur_outRealLowerBand;
 }
 
 function bbandsOpenImpl(

@@ -112,13 +112,11 @@ export class KvoStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close) || !isNumber(volume)) {
       return kvoUpdateEvent(this, high, low, close, volume, out);
     }
-    kvoStepImpl(this, high, low, close, volume);
     this.left = left - 1;
     if (out === undefined) {
       out = new KvoOut();
     }
-    out.outKvo = this.cur_outKVO;
-    out.outKvoSignal = this.cur_outKVOSignal;
+    kvoStepImpl(this, high, low, close, volume, out);
     return out;
   }
 
@@ -248,21 +246,18 @@ function kvoUpdateEvent(sp: KvoStream, high: number, low: number, close: number,
   if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close) || !Number.isFinite(volume)) {
     throw nonFiniteBar('KVO update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : !Number.isFinite(close) ? 'close' : 'volume');
   }
-  kvoStepImpl(sp, high, low, close, volume);
-  sp.left--;
   if (out === undefined) {
     out = new KvoOut();
   }
-  out.outKvo = sp.cur_outKVO;
-  out.outKvoSignal = sp.cur_outKVOSignal;
+  kvoStepImpl(sp, high, low, close, volume, out);
+  sp.left--;
   return out;
 }
 
-function kvoStepImpl(sp: KvoStream, inHigh: number, inLow: number, inClose: number, inVolume: number): void {
-  let vf = 0;
+function kvoStepImpl(sp: KvoStream, inHigh: number, inLow: number, inClose: number, inVolume: number, out: KvoOut): void {
+  const hlc = inHigh + inLow + inClose;
+  const dmToday = inHigh - inLow;
   let trend = 0;
-  let hlc = inHigh + inLow + inClose;
-  let dmToday = inHigh - inLow;
   if (hlc > sp.prevHlc) {
     trend = 1.0;
   } else if (hlc < sp.prevHlc) {
@@ -275,20 +270,25 @@ function kvoStepImpl(sp: KvoStream, inHigh: number, inLow: number, inClose: numb
   } else {
     sp.cm = sp.cm + dmToday;
   }
-  if (sp.cm === 0.0) {
-    vf = 0.0;
-  } else {
-    vf = inVolume * Math.abs(2.0 * (dmToday / sp.cm) - 1.0) * 100.0 * trend;
+  const cm = sp.cm;
+  let vf = 0;
+  if (cm !== 0.0) {
+    vf = inVolume * Math.abs(2.0 * (dmToday / cm) - 1.0) * 100.0 * trend;
   }
-  sp.emaFast = sp.kFast * vf + sp.betaFast * sp.emaFast;
-  sp.emaSlow = sp.kSlow * vf + sp.betaSlow * sp.emaSlow;
-  let kvoValue = sp.emaFast - sp.emaSlow;
-  sp.signalValue = sp.kSignal * kvoValue + sp.betaSignal * sp.signalValue;
+  const emaFast = sp.kFast * vf + sp.betaFast * sp.emaFast;
+  sp.emaFast = emaFast;
+  const emaSlow = sp.kSlow * vf + sp.betaSlow * sp.emaSlow;
+  sp.emaSlow = emaSlow;
+  const kvoValue = emaFast - emaSlow;
+  const signalValue = sp.kSignal * kvoValue + sp.betaSignal * sp.signalValue;
+  sp.signalValue = signalValue;
   sp.cur_outKVO = kvoValue;
-  sp.cur_outKVOSignal = sp.signalValue;
+  sp.cur_outKVOSignal = signalValue;
   sp.prevHlc = hlc;
   sp.prevDm = dmToday;
   sp.prevTrend = trend;
+  out.outKvo = kvoValue;
+  out.outKvoSignal = signalValue;
 }
 
 function kvoOpenImpl(

@@ -91,14 +91,11 @@ export class KdjStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return kdjUpdateEvent(this, high, low, close, out);
     }
-    kdjStepImpl(this, high, low, close);
     this.left = left - 1;
     if (out === undefined) {
       out = new KdjOut();
     }
-    out.outK = this.cur_outK;
-    out.outD = this.cur_outD;
-    out.outJ = this.cur_outJ;
+    kdjStepImpl(this, high, low, close, out);
     return out;
   }
 
@@ -210,25 +207,26 @@ function kdjUpdateEvent(sp: KdjStream, high: number, low: number, close: number,
   if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
     throw nonFiniteBar('KDJ update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
   }
-  kdjStepImpl(sp, high, low, close);
-  sp.left--;
   if (out === undefined) {
     out = new KdjOut();
   }
-  out.outK = sp.cur_outK;
-  out.outD = sp.cur_outD;
-  out.outJ = sp.cur_outJ;
+  kdjStepImpl(sp, high, low, close, out);
+  sp.left--;
   return out;
 }
 
-function kdjStepImpl(sp: KdjStream, inHigh: number, inLow: number, inClose: number): void {
+function kdjStepImpl(sp: KdjStream, inHigh: number, inLow: number, inClose: number, out: KdjOut): void {
   const subOut0 = (scratchStochOut ??= new StochOut());
   sp.sub0.update(inHigh, inLow, inClose, subOut0);
   const cur_outK = subOut0.outSlowK;
   const cur_outD = subOut0.outSlowD;
   sp.cur_outK = cur_outK;
   sp.cur_outD = cur_outD;
-  sp.cur_outJ = 3.0 * cur_outK - 2.0 * cur_outD;
+  const cur_outJ = 3.0 * cur_outK - 2.0 * cur_outD;
+  sp.cur_outJ = cur_outJ;
+  out.outK = cur_outK;
+  out.outD = cur_outD;
+  out.outJ = cur_outJ;
 }
 
 function kdjOpenImpl(

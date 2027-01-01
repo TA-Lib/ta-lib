@@ -118,14 +118,11 @@ export class MacdvStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return macdvUpdateEvent(this, high, low, close, out);
     }
-    macdvStepImpl(this, high, low, close);
     this.left = left - 1;
     if (out === undefined) {
       out = new MacdvOut();
     }
-    out.outMacdv = this.cur_outMACDV;
-    out.outMacdvSignal = this.cur_outMACDVSignal;
-    out.outMacdvHist = this.cur_outMACDVHist;
+    macdvStepImpl(this, high, low, close, out);
     return out;
   }
 
@@ -265,18 +262,15 @@ function macdvUpdateEvent(sp: MacdvStream, high: number, low: number, close: num
   if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
     throw nonFiniteBar('MACDV update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
   }
-  macdvStepImpl(sp, high, low, close);
-  sp.left--;
   if (out === undefined) {
     out = new MacdvOut();
   }
-  out.outMacdv = sp.cur_outMACDV;
-  out.outMacdvSignal = sp.cur_outMACDVSignal;
-  out.outMacdvHist = sp.cur_outMACDVHist;
+  macdvStepImpl(sp, high, low, close, out);
+  sp.left--;
   return out;
 }
 
-function macdvStepImpl(sp: MacdvStream, inHigh: number, inLow: number, inClose: number): void {
+function macdvStepImpl(sp: MacdvStream, inHigh: number, inLow: number, inClose: number, out: MacdvOut): void {
   const tempCY = sp.lag1_inClose;
   let greatest = inHigh - inLow;
   const abs = Math.abs;
@@ -309,8 +303,12 @@ function macdvStepImpl(sp: MacdvStream, inHigh: number, inLow: number, inClose: 
   sp.prevSignal = prevSignal;
   sp.cur_outMACDV = lineValue;
   sp.cur_outMACDVSignal = prevSignal;
-  sp.cur_outMACDVHist = lineValue - prevSignal;
+  const cur_outMACDVHist = lineValue - prevSignal;
+  sp.cur_outMACDVHist = cur_outMACDVHist;
   sp.lag1_inClose = inClose;
+  out.outMacdv = lineValue;
+  out.outMacdvSignal = prevSignal;
+  out.outMacdvHist = cur_outMACDVHist;
 }
 
 function macdvOpenImpl(

@@ -102,14 +102,11 @@ export class KcStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return kcUpdateEvent(this, high, low, close, out);
     }
-    kcStepImpl(this, high, low, close);
     this.left = left - 1;
     if (out === undefined) {
       out = new KcOut();
     }
-    out.outUpperBand = this.cur_outRealUpperBand;
-    out.outMiddleBand = this.cur_outRealMiddleBand;
-    out.outLowerBand = this.cur_outRealLowerBand;
+    kcStepImpl(this, high, low, close, out);
     return out;
   }
 
@@ -233,18 +230,15 @@ function kcUpdateEvent(sp: KcStream, high: number, low: number, close: number, o
   if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
     throw nonFiniteBar('KC update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
   }
-  kcStepImpl(sp, high, low, close);
-  sp.left--;
   if (out === undefined) {
     out = new KcOut();
   }
-  out.outUpperBand = sp.cur_outRealUpperBand;
-  out.outMiddleBand = sp.cur_outRealMiddleBand;
-  out.outLowerBand = sp.cur_outRealLowerBand;
+  kcStepImpl(sp, high, low, close, out);
+  sp.left--;
   return out;
 }
 
-function kcStepImpl(sp: KcStream, inHigh: number, inLow: number, inClose: number): void {
+function kcStepImpl(sp: KcStream, inHigh: number, inLow: number, inClose: number, out: KcOut): void {
   const cur_tempTP = sp.sub0.step(inHigh, inLow, inClose);
   const cur_tempATR = sp.sub1.step(inHigh, inLow, inClose);
   let cur_outRealMiddleBand = sp.sub2.update(cur_tempTP);
@@ -259,6 +253,9 @@ function kcStepImpl(sp: KcStream, inHigh: number, inLow: number, inClose: number
   sp.cur_outRealUpperBand = cur_outRealUpperBand;
   sp.cur_outRealMiddleBand = cur_outRealMiddleBand;
   sp.cur_outRealLowerBand = cur_outRealLowerBand;
+  out.outUpperBand = cur_outRealUpperBand;
+  out.outMiddleBand = cur_outRealMiddleBand;
+  out.outLowerBand = cur_outRealLowerBand;
 }
 
 function kcOpenImpl(

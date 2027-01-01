@@ -92,13 +92,11 @@ export class StochrsiStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
       return stochrsiUpdateEvent(this, real, out);
     }
-    stochrsiStepImpl(this, real);
     this.left = left - 1;
     if (out === undefined) {
       out = new StochrsiOut();
     }
-    out.outFastK = this.cur_outFastK;
-    out.outFastD = this.cur_outFastD;
+    stochrsiStepImpl(this, real, out);
     return out;
   }
 
@@ -203,17 +201,15 @@ function stochrsiUpdateEvent(sp: StochrsiStream, real: number, out?: StochrsiOut
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('STOCHRSI update', 'real');
   }
-  stochrsiStepImpl(sp, real);
-  sp.left--;
   if (out === undefined) {
     out = new StochrsiOut();
   }
-  out.outFastK = sp.cur_outFastK;
-  out.outFastD = sp.cur_outFastD;
+  stochrsiStepImpl(sp, real, out);
+  sp.left--;
   return out;
 }
 
-function stochrsiStepImpl(sp: StochrsiStream, inReal: number): void {
+function stochrsiStepImpl(sp: StochrsiStream, inReal: number, out: StochrsiOut): void {
   const cur_tempRSIBuffer = sp.sub0.step(inReal);
   const subOut1 = (scratchStochfOut ??= new StochfOut());
   sp.sub1.update(cur_tempRSIBuffer, cur_tempRSIBuffer, cur_tempRSIBuffer, subOut1);
@@ -221,6 +217,8 @@ function stochrsiStepImpl(sp: StochrsiStream, inReal: number): void {
   const cur_outFastD = subOut1.outFastD;
   sp.cur_outFastK = cur_outFastK;
   sp.cur_outFastD = cur_outFastD;
+  out.outFastK = cur_outFastK;
+  out.outFastD = cur_outFastD;
 }
 
 function stochrsiOpenImpl(

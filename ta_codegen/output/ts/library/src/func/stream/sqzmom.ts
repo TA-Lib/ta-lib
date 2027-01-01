@@ -115,13 +115,11 @@ export class SqzmomStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return sqzmomUpdateEvent(this, high, low, close, out);
     }
-    sqzmomStepImpl(this, high, low, close);
     this.left = left - 1;
     if (out === undefined) {
       out = new SqzmomOut();
     }
-    out.outMomentum = this.cur_outMomentum;
-    out.outSqueeze = this.cur_outSqueeze;
+    sqzmomStepImpl(this, high, low, close, out);
     return out;
   }
 
@@ -255,13 +253,11 @@ function sqzmomUpdateEvent(sp: SqzmomStream, high: number, low: number, close: n
   if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
     throw nonFiniteBar('SQZMOM update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
   }
-  sqzmomStepImpl(sp, high, low, close);
-  sp.left--;
   if (out === undefined) {
     out = new SqzmomOut();
   }
-  out.outMomentum = sp.cur_outMomentum;
-  out.outSqueeze = sp.cur_outSqueeze;
+  sqzmomStepImpl(sp, high, low, close, out);
+  sp.left--;
   return out;
 }
 
@@ -272,7 +268,7 @@ function sqzmomWindowEvent(tap: SmaStream, win: VarStream): void {
   tap.left = left;
 }
 
-function sqzmomStepImpl(sp: SqzmomStream, inHigh: number, inLow: number, inClose: number): void {
+function sqzmomStepImpl(sp: SqzmomStream, inHigh: number, inLow: number, inClose: number, out: SqzmomOut): void {
   const cur_tempDev = sp.sub0.step(inHigh, inLow);
   const cur_tempKCM = sp.sub1.step(inClose);
   const cur_tempDev2 = inClose - (cur_tempDev + cur_tempKCM) / 2.0;
@@ -309,6 +305,8 @@ function sqzmomStepImpl(sp: SqzmomStream, inHigh: number, inLow: number, inClose
   }
   sp.cur_outMomentum = cur_outMomentum;
   sp.cur_outSqueeze = cur_outSqueeze;
+  out.outMomentum = cur_outMomentum;
+  out.outSqueeze = cur_outSqueeze;
 }
 
 function sqzmomOpenImpl(

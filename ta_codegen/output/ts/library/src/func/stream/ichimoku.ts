@@ -98,15 +98,11 @@ export class IchimokuStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
       return ichimokuUpdateEvent(this, high, low, out);
     }
-    ichimokuStepImpl(this, high, low);
     this.left = left - 1;
     if (out === undefined) {
       out = new IchimokuOut();
     }
-    out.outTenkanSen = this.cur_outTenkanSen;
-    out.outKijunSen = this.cur_outKijunSen;
-    out.outSenkouSpanA = this.cur_outSenkouSpanA;
-    out.outSenkouSpanB = this.cur_outSenkouSpanB;
+    ichimokuStepImpl(this, high, low, out);
     return out;
   }
 
@@ -226,19 +222,15 @@ function ichimokuUpdateEvent(sp: IchimokuStream, high: number, low: number, out?
   if (!Number.isFinite(high) || !Number.isFinite(low)) {
     throw nonFiniteBar('ICHIMOKU update', !Number.isFinite(high) ? 'high' : 'low');
   }
-  ichimokuStepImpl(sp, high, low);
-  sp.left--;
   if (out === undefined) {
     out = new IchimokuOut();
   }
-  out.outTenkanSen = sp.cur_outTenkanSen;
-  out.outKijunSen = sp.cur_outKijunSen;
-  out.outSenkouSpanA = sp.cur_outSenkouSpanA;
-  out.outSenkouSpanB = sp.cur_outSenkouSpanB;
+  ichimokuStepImpl(sp, high, low, out);
+  sp.left--;
   return out;
 }
 
-function ichimokuStepImpl(sp: IchimokuStream, inHigh: number, inLow: number): void {
+function ichimokuStepImpl(sp: IchimokuStream, inHigh: number, inLow: number, out: IchimokuOut): void {
   const cur_tempT = sp.sub0.step(inHigh, inLow);
   const cur_tempK = sp.sub1.step(inHigh, inLow);
   const cur_outSenkouSpanB = sp.sub2.step(inHigh, inLow);
@@ -247,6 +239,10 @@ function ichimokuStepImpl(sp: IchimokuStream, inHigh: number, inLow: number): vo
   sp.cur_outKijunSen = cur_tempK;
   sp.cur_outSenkouSpanA = cur_outSenkouSpanA;
   sp.cur_outSenkouSpanB = cur_outSenkouSpanB;
+  out.outTenkanSen = cur_tempT;
+  out.outKijunSen = cur_tempK;
+  out.outSenkouSpanA = cur_outSenkouSpanA;
+  out.outSenkouSpanB = cur_outSenkouSpanB;
 }
 
 function ichimokuOpenImpl(

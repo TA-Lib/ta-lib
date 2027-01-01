@@ -106,13 +106,11 @@ export class KstextStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
       return kstextUpdateEvent(this, real, out);
     }
-    kstextStepImpl(this, real);
     this.left = left - 1;
     if (out === undefined) {
       out = new KstextOut();
     }
-    out.outKst = this.cur_outKST;
-    out.outKstSignal = this.cur_outKSTSignal;
+    kstextStepImpl(this, real, out);
     return out;
   }
 
@@ -231,17 +229,15 @@ function kstextUpdateEvent(sp: KstextStream, real: number, out?: KstextOut): Kst
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('KSTEXT update', 'real');
   }
-  kstextStepImpl(sp, real);
-  sp.left--;
   if (out === undefined) {
     out = new KstextOut();
   }
-  out.outKst = sp.cur_outKST;
-  out.outKstSignal = sp.cur_outKSTSignal;
+  kstextStepImpl(sp, real, out);
+  sp.left--;
   return out;
 }
 
-function kstextStepImpl(sp: KstextStream, inReal: number): void {
+function kstextStepImpl(sp: KstextStream, inReal: number, out: KstextOut): void {
   const cur_kstBuffer = sp.sub0.step(inReal);
   const cur_kstBuffer2 = sp.sub1.update(cur_kstBuffer);
   const cur_tempBuffer = sp.sub2.step(inReal);
@@ -254,6 +250,8 @@ function kstextStepImpl(sp: KstextStream, inReal: number): void {
   const cur_outKSTSignal = sp.sub8.update(cur_kstBuffer3);
   sp.cur_outKST = cur_kstBuffer3;
   sp.cur_outKSTSignal = cur_outKSTSignal;
+  out.outKst = cur_kstBuffer3;
+  out.outKstSignal = cur_outKSTSignal;
 }
 
 function kstextOpenImpl(

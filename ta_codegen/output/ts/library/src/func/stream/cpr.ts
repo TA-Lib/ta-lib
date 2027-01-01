@@ -93,14 +93,11 @@ export class CprStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return cprUpdateEvent(this, high, low, close, out);
     }
-    cprStepImpl(this, high, low, close);
     this.left = left - 1;
     if (out === undefined) {
       out = new CprOut();
     }
-    out.outUpperBand = this.cur_outRealUpperBand;
-    out.outMiddleBand = this.cur_outRealMiddleBand;
-    out.outLowerBand = this.cur_outRealLowerBand;
+    cprStepImpl(this, high, low, close, out);
     return out;
   }
 
@@ -222,33 +219,30 @@ function cprUpdateEvent(sp: CprStream, high: number, low: number, close: number,
   if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
     throw nonFiniteBar('CPR update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
   }
-  cprStepImpl(sp, high, low, close);
-  sp.left--;
   if (out === undefined) {
     out = new CprOut();
   }
-  out.outUpperBand = sp.cur_outRealUpperBand;
-  out.outMiddleBand = sp.cur_outRealMiddleBand;
-  out.outLowerBand = sp.cur_outRealLowerBand;
+  cprStepImpl(sp, high, low, close, out);
+  sp.left--;
   return out;
 }
 
-function cprStepImpl(sp: CprStream, inHigh: number, inLow: number, inClose: number): void {
-  /* Read all three inputs before any store: an output may alias an input,
-   * and at startIdx 1 the slot written is the slot read.
-   */
-  let h = sp.lag1_inHigh;
-  let l = sp.lag1_inLow;
-  let c = sp.lag1_inClose;
-  let p = (h + l + c) / 3.0;
-  let bc = (h + l) / 2.0;
-  let tc = p - bc + p;
+function cprStepImpl(sp: CprStream, inHigh: number, inLow: number, inClose: number, out: CprOut): void {
+  const term = sp.lag1_inHigh + sp.lag1_inLow;
+  const p = (term + sp.lag1_inClose) / 3.0;
+  const bc = term / 2.0;
+  const tc = p - bc + p;
   sp.cur_outRealMiddleBand = p;
-  sp.cur_outRealUpperBand = (tc < bc) ? bc : tc;
-  sp.cur_outRealLowerBand = (tc < bc) ? tc : bc;
+  const cur_outRealUpperBand = tc < bc ? bc : tc;
+  sp.cur_outRealUpperBand = cur_outRealUpperBand;
+  const cur_outRealLowerBand = tc < bc ? tc : bc;
+  sp.cur_outRealLowerBand = cur_outRealLowerBand;
   sp.lag1_inHigh = inHigh;
   sp.lag1_inLow = inLow;
   sp.lag1_inClose = inClose;
+  out.outUpperBand = cur_outRealUpperBand;
+  out.outMiddleBand = p;
+  out.outLowerBand = cur_outRealLowerBand;
 }
 
 function cprOpenImpl(

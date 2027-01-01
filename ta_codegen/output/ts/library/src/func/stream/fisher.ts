@@ -108,13 +108,11 @@ export class FisherStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
       return fisherUpdateEvent(this, high, low, out);
     }
-    fisherStepImpl(this, high, low);
     this.left = left - 1;
     if (out === undefined) {
       out = new FisherOut();
     }
-    out.outFisher = this.cur_outFisher;
-    out.outTrigger = this.cur_outTrigger;
+    fisherStepImpl(this, high, low, out);
     return out;
   }
 
@@ -286,17 +284,15 @@ function fisherUpdateEvent(sp: FisherStream, high: number, low: number, out?: Fi
   if (!Number.isFinite(high) || !Number.isFinite(low)) {
     throw nonFiniteBar('FISHER update', !Number.isFinite(high) ? 'high' : 'low');
   }
-  fisherStepImpl(sp, high, low);
-  sp.left--;
   if (out === undefined) {
     out = new FisherOut();
   }
-  out.outFisher = sp.cur_outFisher;
-  out.outTrigger = sp.cur_outTrigger;
+  fisherStepImpl(sp, high, low, out);
+  sp.left--;
   return out;
 }
 
-function fisherStepImpl(sp: FisherStream, inHigh: number, inLow: number): void {
+function fisherStepImpl(sp: FisherStream, inHigh: number, inLow: number, out: FisherOut): void {
   const x_inHigh = sp.x_inHigh;
   const today = sp.today;
   const xMask = sp.xMask;
@@ -329,15 +325,15 @@ function fisherStepImpl(sp: FisherStream, inHigh: number, inLow: number): void {
     sp.highest = price;
   }
   if (sp.lowestIdx < trailingIdx) {
-    let tempHigh = x_inHigh[trailingIdx & xMask];
-    let tempLow = x_inLow[trailingIdx & xMask];
+    let tempHigh2 = x_inHigh[trailingIdx & xMask];
+    let tempLow2 = x_inLow[trailingIdx & xMask];
     let i_ = trailingIdx;
-    let lowest = (tempHigh + tempLow) / 2.0;
+    let lowest = (tempHigh2 + tempLow2) / 2.0;
     let lowestIdx = trailingIdx;
     while (++i_ <= today) {
-      tempHigh = x_inHigh[i_ & xMask];
-      tempLow = x_inLow[i_ & xMask];
-      tempReal = (tempHigh + tempLow) / 2.0;
+      tempHigh2 = x_inHigh[i_ & xMask];
+      tempLow2 = x_inLow[i_ & xMask];
+      tempReal = (tempHigh2 + tempLow2) / 2.0;
       if (tempReal < lowest) {
         lowestIdx = i_;
         lowest = tempReal;
@@ -364,10 +360,13 @@ function fisherStepImpl(sp: FisherStream, inHigh: number, inLow: number): void {
   }
   const fish = 0.5 * Math.log((1.0 + sp.smoothed) / (1.0 - sp.smoothed)) + 0.5 * sp.prevFish;
   sp.cur_outFisher = fish;
-  sp.cur_outTrigger = sp.prevFish;
+  const cur_outTrigger = sp.prevFish;
+  sp.cur_outTrigger = cur_outTrigger;
   sp.prevFish = fish;
   sp.trailingIdx = trailingIdx + 1;
   sp.today = today + 1;
+  out.outFisher = fish;
+  out.outTrigger = cur_outTrigger;
 }
 
 function fisherOpenImpl(

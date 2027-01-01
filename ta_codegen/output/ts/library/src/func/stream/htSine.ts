@@ -190,13 +190,11 @@ export class HtSineStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
       return htSineUpdateEvent(this, real, out);
     }
-    htSineStepImpl(this, real);
     this.left = left - 1;
     if (out === undefined) {
       out = new HtSineOut();
     }
-    out.outSine = this.cur_outSine;
-    out.outLeadSine = this.cur_outLeadSine;
+    htSineStepImpl(this, real, out);
     return out;
   }
 
@@ -501,17 +499,15 @@ function htSineUpdateEvent(sp: HtSineStream, real: number, out?: HtSineOut): HtS
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('HT_SINE update', 'real');
   }
-  htSineStepImpl(sp, real);
-  sp.left--;
   if (out === undefined) {
     out = new HtSineOut();
   }
-  out.outSine = sp.cur_outSine;
-  out.outLeadSine = sp.cur_outLeadSine;
+  htSineStepImpl(sp, real, out);
+  sp.left--;
   return out;
 }
 
-function htSineStepImpl(sp: HtSineStream, inReal: number): void {
+function htSineStepImpl(sp: HtSineStream, inReal: number, out: HtSineOut): void {
   const adjustedPrevPeriod = 0.075 * sp.period + 0.54;
   const periodWMASub_ = sp.periodWMASub + inReal - sp.trailingWMAValue;
   sp.periodWMASub = periodWMASub_;
@@ -529,113 +525,95 @@ function htSineStepImpl(sp: HtSineStream, inReal: number): void {
   let I2 = 0;
   if (streamParity === 0) {
     const a = sp.a;
-    let hilbertTempReal = a * smoothedValue;
+    const hilbertTempReal = a * smoothedValue;
     const hilbertIdx = sp.hilbertIdx;
     const detrender_Even = sp.detrender_Even;
-    let detrender = -detrender_Even[hilbertIdx];
+    const detrender = -detrender_Even[hilbertIdx];
     detrender_Even[hilbertIdx] = hilbertTempReal;
-    detrender += hilbertTempReal;
-    detrender -= sp.prev_detrender_Even;
+    const detrender2 = detrender + hilbertTempReal - sp.prev_detrender_Even;
     const b = sp.b;
     const prev_detrender_Even = b * sp.prev_detrender_input_Even;
     sp.prev_detrender_Even = prev_detrender_Even;
-    detrender += prev_detrender_Even;
     sp.prev_detrender_input_Even = smoothedValue;
-    detrender *= adjustedPrevPeriod;
-    hilbertTempReal = a * detrender;
+    const detrender3 = (detrender2 + prev_detrender_Even) * adjustedPrevPeriod;
+    const hilbertTempReal2 = a * detrender3;
     const Q1_Even = sp.Q1_Even;
-    let Q1 = -Q1_Even[hilbertIdx];
-    Q1_Even[hilbertIdx] = hilbertTempReal;
-    Q1 += hilbertTempReal;
-    Q1 -= sp.prev_Q1_Even;
+    const Q1 = -Q1_Even[hilbertIdx];
+    Q1_Even[hilbertIdx] = hilbertTempReal2;
+    const Q1_2 = Q1 + hilbertTempReal2 - sp.prev_Q1_Even;
     const prev_Q1_Even = b * sp.prev_Q1_input_Even;
     sp.prev_Q1_Even = prev_Q1_Even;
-    Q1 += prev_Q1_Even;
-    sp.prev_Q1_input_Even = detrender;
-    Q1 *= adjustedPrevPeriod;
+    sp.prev_Q1_input_Even = detrender3;
+    const Q1_3 = (Q1_2 + prev_Q1_Even) * adjustedPrevPeriod;
     const I1ForEvenPrev3 = sp.I1ForEvenPrev3;
-    hilbertTempReal = a * I1ForEvenPrev3;
+    const hilbertTempReal3 = a * I1ForEvenPrev3;
     const jI_Even = sp.jI_Even;
-    let jI = -jI_Even[hilbertIdx];
-    jI_Even[hilbertIdx] = hilbertTempReal;
-    jI += hilbertTempReal;
-    jI -= sp.prev_jI_Even;
+    const jI = -jI_Even[hilbertIdx];
+    jI_Even[hilbertIdx] = hilbertTempReal3;
+    const jI2 = jI + hilbertTempReal3 - sp.prev_jI_Even;
     const prev_jI_Even = b * sp.prev_jI_input_Even;
     sp.prev_jI_Even = prev_jI_Even;
-    jI += prev_jI_Even;
     sp.prev_jI_input_Even = I1ForEvenPrev3;
-    jI *= adjustedPrevPeriod;
-    hilbertTempReal = a * Q1;
+    const jI3 = (jI2 + prev_jI_Even) * adjustedPrevPeriod;
+    const hilbertTempReal4 = a * Q1_3;
     const jQ_Even = sp.jQ_Even;
-    let jQ = -jQ_Even[hilbertIdx];
-    jQ_Even[hilbertIdx] = hilbertTempReal;
-    jQ += hilbertTempReal;
-    jQ -= sp.prev_jQ_Even;
+    const jQ = -jQ_Even[hilbertIdx];
+    jQ_Even[hilbertIdx] = hilbertTempReal4;
+    const jQ2 = jQ + hilbertTempReal4 - sp.prev_jQ_Even;
     const prev_jQ_Even = b * sp.prev_jQ_input_Even;
     sp.prev_jQ_Even = prev_jQ_Even;
-    jQ += prev_jQ_Even;
-    sp.prev_jQ_input_Even = Q1;
-    jQ *= adjustedPrevPeriod;
+    sp.prev_jQ_input_Even = Q1_3;
+    const jQ3 = (jQ2 + prev_jQ_Even) * adjustedPrevPeriod;
     if (++sp.hilbertIdx === 3) {
       sp.hilbertIdx = 0;
     }
-    Q2 = 0.2 * (Q1 + jI) + 0.8 * sp.prevQ2;
-    I2 = 0.2 * (I1ForEvenPrev3 - jQ) + 0.8 * sp.prevI2;
+    Q2 = 0.2 * (Q1_3 + jI3) + 0.8 * sp.prevQ2;
+    I2 = 0.2 * (I1ForEvenPrev3 - jQ3) + 0.8 * sp.prevI2;
     sp.I1ForOddPrev3 = sp.I1ForOddPrev2;
-    sp.I1ForOddPrev2 = detrender;
+    sp.I1ForOddPrev2 = detrender3;
   } else {
     const a2 = sp.a;
-    let hilbertTempReal = a2 * smoothedValue;
+    const hilbertTempReal5 = a2 * smoothedValue;
     const hilbertIdx2 = sp.hilbertIdx;
     const detrender_Odd = sp.detrender_Odd;
-    let detrender = -detrender_Odd[hilbertIdx2];
-    detrender_Odd[hilbertIdx2] = hilbertTempReal;
-    detrender += hilbertTempReal;
-    detrender -= sp.prev_detrender_Odd;
+    const detrender4 = -detrender_Odd[hilbertIdx2];
+    detrender_Odd[hilbertIdx2] = hilbertTempReal5;
+    const detrender5 = detrender4 + hilbertTempReal5 - sp.prev_detrender_Odd;
     const b2 = sp.b;
     const prev_detrender_Odd = b2 * sp.prev_detrender_input_Odd;
     sp.prev_detrender_Odd = prev_detrender_Odd;
-    detrender += prev_detrender_Odd;
     sp.prev_detrender_input_Odd = smoothedValue;
-    detrender *= adjustedPrevPeriod;
-    hilbertTempReal = a2 * detrender;
+    const detrender6 = (detrender5 + prev_detrender_Odd) * adjustedPrevPeriod;
+    const hilbertTempReal6 = a2 * detrender6;
     const Q1_Odd = sp.Q1_Odd;
-    let Q1 = -Q1_Odd[hilbertIdx2];
-    Q1_Odd[hilbertIdx2] = hilbertTempReal;
-    Q1 += hilbertTempReal;
-    Q1 -= sp.prev_Q1_Odd;
+    const Q1_4 = -Q1_Odd[hilbertIdx2];
+    Q1_Odd[hilbertIdx2] = hilbertTempReal6;
+    const Q1_5 = Q1_4 + hilbertTempReal6 - sp.prev_Q1_Odd;
     const prev_Q1_Odd = b2 * sp.prev_Q1_input_Odd;
     sp.prev_Q1_Odd = prev_Q1_Odd;
-    Q1 += prev_Q1_Odd;
-    sp.prev_Q1_input_Odd = detrender;
-    Q1 *= adjustedPrevPeriod;
+    sp.prev_Q1_input_Odd = detrender6;
+    const Q1_6 = (Q1_5 + prev_Q1_Odd) * adjustedPrevPeriod;
     const I1ForOddPrev3 = sp.I1ForOddPrev3;
-    hilbertTempReal = a2 * I1ForOddPrev3;
+    const hilbertTempReal7 = a2 * I1ForOddPrev3;
     const jI_Odd = sp.jI_Odd;
-    let jI = -jI_Odd[hilbertIdx2];
-    jI_Odd[hilbertIdx2] = hilbertTempReal;
-    jI += hilbertTempReal;
-    jI -= sp.prev_jI_Odd;
+    const jI4 = -jI_Odd[hilbertIdx2];
+    jI_Odd[hilbertIdx2] = hilbertTempReal7;
+    const jI5 = jI4 + hilbertTempReal7 - sp.prev_jI_Odd;
     const prev_jI_Odd = b2 * sp.prev_jI_input_Odd;
     sp.prev_jI_Odd = prev_jI_Odd;
-    jI += prev_jI_Odd;
     sp.prev_jI_input_Odd = I1ForOddPrev3;
-    jI *= adjustedPrevPeriod;
-    hilbertTempReal = a2 * Q1;
+    const hilbertTempReal8 = a2 * Q1_6;
     const jQ_Odd = sp.jQ_Odd;
-    let jQ = -jQ_Odd[hilbertIdx2];
-    jQ_Odd[hilbertIdx2] = hilbertTempReal;
-    jQ += hilbertTempReal;
-    jQ -= sp.prev_jQ_Odd;
+    const jQ4 = -jQ_Odd[hilbertIdx2];
+    jQ_Odd[hilbertIdx2] = hilbertTempReal8;
+    const jQ5 = jQ4 + hilbertTempReal8 - sp.prev_jQ_Odd;
     const prev_jQ_Odd = b2 * sp.prev_jQ_input_Odd;
     sp.prev_jQ_Odd = prev_jQ_Odd;
-    jQ += prev_jQ_Odd;
-    sp.prev_jQ_input_Odd = Q1;
-    jQ *= adjustedPrevPeriod;
-    Q2 = 0.2 * (Q1 + jI) + 0.8 * sp.prevQ2;
-    I2 = 0.2 * (I1ForOddPrev3 - jQ) + 0.8 * sp.prevI2;
+    sp.prev_jQ_input_Odd = Q1_6;
+    Q2 = 0.2 * (Q1_6 + (jI5 + prev_jI_Odd) * adjustedPrevPeriod) + 0.8 * sp.prevQ2;
+    I2 = 0.2 * (I1ForOddPrev3 - (jQ5 + prev_jQ_Odd) * adjustedPrevPeriod) + 0.8 * sp.prevI2;
     sp.I1ForEvenPrev3 = sp.I1ForEvenPrev2;
-    sp.I1ForEvenPrev2 = detrender;
+    sp.I1ForEvenPrev2 = detrender6;
   }
   const Re = 0.2 * (I2 * sp.prevI2 + Q2 * sp.prevQ2) + 0.8 * sp.Re;
   sp.Re = Re;
@@ -722,8 +700,10 @@ function htSineStepImpl(sp: HtSineStream, inReal: number): void {
   }
   const sin = Math.sin;
   const DCPhase = sp.DCPhase;
-  sp.cur_outSine = sin(DCPhase * sp.deg2Rad);
-  sp.cur_outLeadSine = sin((DCPhase + 45) * sp.deg2Rad);
+  const cur_outSine = sin(DCPhase * sp.deg2Rad);
+  sp.cur_outSine = cur_outSine;
+  const cur_outLeadSine = sin((DCPhase + 45) * sp.deg2Rad);
+  sp.cur_outLeadSine = cur_outLeadSine;
   const smoothPrice_Idx2 = smoothPrice_Idx + 1;
   sp.smoothPrice_Idx = smoothPrice_Idx2;
   if (smoothPrice_Idx2 > sp.maxIdx_smoothPrice) {
@@ -734,6 +714,8 @@ function htSineStepImpl(sp: HtSineStream, inReal: number): void {
   const ringPosL_trailingWMAIdx2 = ringPosL_trailingWMAIdx + 1;
   sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx2 & ((ringPosL_trailingWMAIdx2 - sp.ringCap_trailingWMAIdx) >> 31);
   sp.streamParity = 1 - streamParity;
+  out.outSine = cur_outSine;
+  out.outLeadSine = cur_outLeadSine;
 }
 
 function htSineOpenImpl(

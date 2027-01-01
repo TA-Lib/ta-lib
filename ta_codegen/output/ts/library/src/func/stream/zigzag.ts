@@ -100,14 +100,11 @@ export class ZigzagStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
       return zigzagUpdateEvent(this, high, low, out);
     }
-    zigzagStepImpl(this, high, low);
     this.left = left - 1;
     if (out === undefined) {
       out = new ZigzagOut();
     }
-    out.outZigZag = this.cur_outZigZag;
-    out.outTrend = this.cur_outTrend;
-    out.outPivotIdx = this.cur_outPivotIdx;
+    zigzagStepImpl(this, high, low, out);
     return out;
   }
 
@@ -260,18 +257,15 @@ function zigzagUpdateEvent(sp: ZigzagStream, high: number, low: number, out?: Zi
   if (!Number.isFinite(high) || !Number.isFinite(low)) {
     throw nonFiniteBar('ZIGZAG update', !Number.isFinite(high) ? 'high' : 'low');
   }
-  zigzagStepImpl(sp, high, low);
-  sp.left--;
   if (out === undefined) {
     out = new ZigzagOut();
   }
-  out.outZigZag = sp.cur_outZigZag;
-  out.outTrend = sp.cur_outTrend;
-  out.outPivotIdx = sp.cur_outPivotIdx;
+  zigzagStepImpl(sp, high, low, out);
+  sp.left--;
   return out;
 }
 
-function zigzagStepImpl(sp: ZigzagStream, inHigh: number, inLow: number): void {
+function zigzagStepImpl(sp: ZigzagStream, inHigh: number, inLow: number, out: ZigzagOut): void {
   const barsSincePivot = sp.barsSincePivot + 1;
   const barIdx = sp.barIdx + 1;
   sp.barIdx = barIdx;
@@ -299,9 +293,15 @@ function zigzagStepImpl(sp: ZigzagStream, inHigh: number, inLow: number): void {
     sp.pivot = pivot_;
     sp.barsSincePivot = barsSincePivot - ((isExt * barsSincePivot) | 0);
   }
-  sp.cur_outZigZag = sp.pivot;
-  sp.cur_outTrend = sp.trend;
-  sp.cur_outPivotIdx = barIdx - sp.barsSincePivot;
+  const cur_outZigZag = sp.pivot;
+  sp.cur_outZigZag = cur_outZigZag;
+  const cur_outTrend = sp.trend;
+  sp.cur_outTrend = cur_outTrend;
+  const cur_outPivotIdx = barIdx - sp.barsSincePivot;
+  sp.cur_outPivotIdx = cur_outPivotIdx;
+  out.outZigZag = cur_outZigZag;
+  out.outTrend = cur_outTrend;
+  out.outPivotIdx = cur_outPivotIdx;
 }
 
 function zigzagOpenImpl(

@@ -106,13 +106,11 @@ export class AroonStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
       return aroonUpdateEvent(this, high, low, out);
     }
-    aroonStepImpl(this, high, low);
     this.left = left - 1;
     if (out === undefined) {
       out = new AroonOut();
     }
-    out.outAroonDown = this.cur_outAroonDown;
-    out.outAroonUp = this.cur_outAroonUp;
+    aroonStepImpl(this, high, low, out);
     return out;
   }
 
@@ -268,17 +266,15 @@ function aroonUpdateEvent(sp: AroonStream, high: number, low: number, out?: Aroo
   if (!Number.isFinite(high) || !Number.isFinite(low)) {
     throw nonFiniteBar('AROON update', !Number.isFinite(high) ? 'high' : 'low');
   }
-  aroonStepImpl(sp, high, low);
-  sp.left--;
   if (out === undefined) {
     out = new AroonOut();
   }
-  out.outAroonDown = sp.cur_outAroonDown;
-  out.outAroonUp = sp.cur_outAroonUp;
+  aroonStepImpl(sp, high, low, out);
+  sp.left--;
   return out;
 }
 
-function aroonStepImpl(sp: AroonStream, inHigh: number, inLow: number): void {
+function aroonStepImpl(sp: AroonStream, inHigh: number, inLow: number, out: AroonOut): void {
   const today = sp.today;
   const x_inHigh = sp.x_inHigh;
   const xMask = sp.xMask;
@@ -325,10 +321,14 @@ function aroonStepImpl(sp: AroonStream, inHigh: number, inLow: number): void {
   }
   const optInTimePeriod = sp.optInTimePeriod;
   const factor = sp.factor;
-  sp.cur_outAroonUp = factor * (optInTimePeriod - (today - sp.highestIdx));
-  sp.cur_outAroonDown = factor * (optInTimePeriod - (today - sp.lowestIdx));
+  const cur_outAroonUp = factor * (optInTimePeriod - (today - sp.highestIdx));
+  sp.cur_outAroonUp = cur_outAroonUp;
+  const cur_outAroonDown = factor * (optInTimePeriod - (today - sp.lowestIdx));
+  sp.cur_outAroonDown = cur_outAroonDown;
   sp.trailingIdx = trailingIdx + 1;
   sp.today = today + 1;
+  out.outAroonDown = cur_outAroonDown;
+  out.outAroonUp = cur_outAroonUp;
 }
 
 function aroonOpenImpl(
