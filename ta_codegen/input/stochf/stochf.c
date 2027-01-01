@@ -354,6 +354,7 @@ TA_RetCode stochf(int startIdx, int endIdx,
 /* PRAGMA TA_ALT={BATCH,GO} gc keeps the block scan slower than the rescan */
 /* PRAGMA TA_ALT={BATCH,TS} V8 gains nothing from the block scan */
 /* PRAGMA TA_ALT={BATCH,JAVA} C2 is slower with it at the default period */
+/* PRAGMA TA_ALT={BATCH,WASM} on x86-64 V8 makes the block scan's picks branches */
 TA_RetCode stochf_ALT1(int startIdx, int endIdx,
    const double inHigh[],
    const double inLow[],
